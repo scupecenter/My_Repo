@@ -40,6 +40,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.736 (2026-11-28): sub-tasks under a task or a register record (migration 0620, mirror `db/sql/619_sub_tasks.sql`). Additive. `GET`/`POST /sub-tasks/{kind}/{parent_id}` and `PATCH /sub-tasks/{kind}/{parent_id}/{sub_task_id}` (`kind` task or record; a record by its logical `entity_id`). A sub-task has a title, an optional owner, a status (open, doing, done), a progress 0 to 100 and an optional due date; the list carries the roll-up (total, done, mean progress), which is information only and never changes the parent. Read: whoever may view the parent in its region. Write: the entry level of the parent's module and region; the owner of a sub-task may also change its own status and progress. Removing hides, never deletes. Audit `sub_task_create`, `sub_task_update`, `sub_task_remove`. Global records take none (422).
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -24903,6 +24904,75 @@ paths:
         '204': {description: Open again.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /sub-tasks/{kind}/{parent_id}:
+    parameters:
+      - {name: kind, in: path, required: true, description: 'The parent: `task`, or `record` (a register record, named by its logical `entity_id`).', schema: {type: string, enum: [task, record]}}
+      - {name: parent_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [tasks]
+      operationId: listSubTasks
+      summary: Sub-tasks of a task or a register record, with the roll-up (0.15.736)
+      description: 0.15.736 (migration 0620). The sub-tasks that are not removed, oldest first, and the roll-up (how many, how many done, mean progress). Whoever may view the parent (module `sites` for a task, the register's module for a record, in its region) reads. `can_edit` tells whether the caller holds the entry level there. The roll-up is information only and never changes the parent. 404 for a parent the caller cannot see; 422 for a global record (no region, no sub-tasks).
+      x-db-path: sub_tasks_json
+      responses:
+        '200':
+          description: The sub-tasks.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubTaskList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [tasks]
+      operationId: createSubTask
+      summary: Add a sub-task (0.15.736)
+      description: Needs the entry level of the parent's module in its region. The owner (optional) must be an active user who can see that region and module. A progress of 100 means done; above 0 on an open sub-task means doing. Audit `sub_task_create`.
+      x-db-path: sub_task_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SubTaskInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubTaskSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sub-tasks/{kind}/{parent_id}/{sub_task_id}:
+    parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [task, record]}}
+      - {name: parent_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: sub_task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: updateSubTask
+      summary: Change or remove a sub-task (0.15.736)
+      description: If-Match is the sub-task `version` (412 when it moved). The entry level of the parent's module and region may change anything; the sub-task's own owner may change only `state` and `progress`. Sending removed true hides it (never deleted). Audit `sub_task_update` or `sub_task_remove`.
+      x-db-path: sub_task_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SubTaskInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubTaskSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /plan-freezes:
     get:
       tags: [reports]
@@ -29171,6 +29241,52 @@ components:
         parent_id: { type: [string, 'null'], format: uuid, description: '0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.' }
         cell_key: { type: [string, 'null'], maxLength: 80, description: '0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread.' }
         created_at: { type: string, format: date-time }
+    SubTaskInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        owner_id: { type: [string, 'null'], format: uuid }
+        state: { type: string, enum: [open, doing, done] }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        due_date: { type: [string, 'null'], format: date }
+        removed: { type: boolean, description: 'true hides the sub-task (PATCH only).' }
+    SubTaskSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    SubTask:
+      type: object
+      required: [id, title, state, progress, version, mine]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        state: { type: string, enum: [open, doing, done] }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        due_date: { type: [string, 'null'], format: date }
+        owner_id: { type: [string, 'null'], format: uuid }
+        owner_name: { type: [string, 'null'] }
+        version: { type: integer }
+        mine: { type: boolean, description: 'The caller owns it.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SubTaskList:
+      type: object
+      required: [items, rollup, can_edit]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SubTask'}
+        rollup:
+          type: object
+          required: [total, done, progress]
+          properties:
+            total: { type: integer }
+            done: { type: integer }
+            progress: { type: integer, minimum: 0, maximum: 100 }
+        can_edit: { type: boolean }
     TaskChecklistItem:
       type: object
       required: [id, position, label, done, done_by, done_at]
@@ -32493,12 +32609,21 @@ components:
         inline: { type: boolean }
         composers: { type: boolean }
         navigation: { type: boolean }
+    UiParentProgress:
+      type: object
+      additionalProperties: false
+      required: [enabled, tasks, records]
+      properties:
+        enabled: {type: boolean, default: false}
+        tasks: {type: boolean, default: true}
+        records: {type: boolean, default: true}
         pages: { type: boolean }
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, parent_progress]
       properties:
+        parent_progress: { $ref: '#/components/schemas/UiParentProgress' }
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
         inbox: { $ref: '#/components/schemas/UiInbox' }
@@ -32526,6 +32651,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        parent_progress: { $ref: '#/components/schemas/UiParentProgress' }
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
         inbox: { $ref: '#/components/schemas/UiInbox' }
