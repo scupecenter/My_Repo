@@ -1,5 +1,7 @@
 # Default warranty months by contractor and scope (GR-4 follow-up)
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/dashboard/warranty-default-months.controller.ts`, `apps/api/src/dashboard/warranty-default-months.schema.ts`.
+
 Display and prefill only. No grant, role, permission, visibility or security change. No record is created or changed by the table.
 
 ## Agreed
