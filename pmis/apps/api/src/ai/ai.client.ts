@@ -71,7 +71,9 @@ export function redactText(text: string, redact: string[]): string {
 }
 
 export interface AiReply { text: string; requestBytes: number; responseBytes: number }
-export interface AiCallOpts { onToken?: (token: string) => void }
+/** One image for a vision call, carried as a data URL part (the OpenAI-compatible shape; Ollama and the vision servers read it). */
+export interface AiImage { mime: string; data_base64: string }
+export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[] }
 
 /** Reads one server-sent-events body (OpenAI-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
 async function readStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
@@ -118,7 +120,10 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
 export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const body = JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: true });
+  const content: unknown = opts.images?.length
+    ? [{ type: "text", text: prompt }, ...opts.images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mime};base64,${im.data_base64}` } }))]
+    : prompt;
+  const body = JSON.stringify({ model, messages: [{ role: "user", content }], stream: true });
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {

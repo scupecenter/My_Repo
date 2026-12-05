@@ -11,6 +11,11 @@ export class AiFeaturesController {
     return this.svc.draftText(body);
   }
 
+  @Post("ai/doc-reading")
+  async docReading(@Body() body: unknown) {
+    return this.svc.docReading(body);
+  }
+
   @Post("ai/data-quality")
   async dataQuality(@Body() body: unknown) {
     return this.svc.dataQuality(body);
