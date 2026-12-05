@@ -237,6 +237,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
+  // The R-3 A database (migration 3670): the suite switches the register rules supplier_required, reportable_required and impact_required on, which every
+  // other suite that creates an order, an incident or a change must not meet.
+  const r3a = `${dbName}_r3a`;
+  const r3aDb = await buildDatabase(adminUrl, r3a, appPassword);
+  process.env.TEST_DATABASE_URL_R3A = r3aDb.appUrl;
+  process.env.TEST_SUPER_URL_R3A = r3aDb.superUrl;
   // The gate moved-past / no-microwave database (migration 0134): the suite runs the one-time backfill, which reads every active site of its database, and
   // reads the gates, the milestones and the overrides of its sites, so it shares no database.
   const gmp = `${dbName}_gmp`;

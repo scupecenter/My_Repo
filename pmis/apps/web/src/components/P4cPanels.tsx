@@ -1,7 +1,7 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
+import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useProcurementSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { errText, FormDialog } from './FormDialog';
@@ -175,9 +175,11 @@ export function AdvanceSelect({ siteId, value, onChange, editable, invalid }: { 
 }
 
 /** D58: the company of the Contractors list an invoice names as its supplier (`supplier_party_id`). */
-export function SupplierSelect({ value, onChange, editable, invalid }: { value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean }) {
+export function SupplierSelect({ value, onChange, editable, invalid, source = 'invoices' }: { value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean; source?: 'invoices' | 'procurement' }) {
   const { t } = useTranslation();
-  const q = useInvoiceSuppliers(editable);
+  const qi = useInvoiceSuppliers(editable && source === 'invoices');
+  const qp = useProcurementSuppliers(editable && source === 'procurement');
+  const q = source === 'procurement' ? qp : qi;
   const items = q.data ?? [];
   const cur = typeof value === 'string' ? value : '';
   const chosen = items.find((i) => i.id === cur);
@@ -192,7 +194,7 @@ export function SupplierSelect({ value, onChange, editable, invalid }: { value: 
           </select>
         )
         : <div className="font-semibold" data-testid="reg-view-supplier_party_id">{chosen ? chosen.name : cur ? cur.slice(0, 8) : '—'}</div>}
-      <p className="text-sm text-mute">{t('p4c.supplier_hint')}</p>
+      <p className="text-sm text-mute">{t(source === 'procurement' ? 'p4c.supplier_hint_order' : 'p4c.supplier_hint')}</p>
     </div>
   );
 }
