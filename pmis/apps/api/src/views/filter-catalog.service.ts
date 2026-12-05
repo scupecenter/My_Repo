@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
@@ -108,6 +108,7 @@ const G = {
   custom: { key: 'custom', label_en: 'Custom fields', label_ar: 'حقول مخصصة' },
   task: { key: 'task', label_en: 'Task', label_ar: 'المهمة' },
   record: { key: 'record', label_en: 'Record', label_ar: 'السجل' },
+  related: { key: 'related', label_en: 'Related records', label_ar: 'السجلات المرتبطة' },
   fields: { key: 'fields', label_en: 'Fields', label_ar: 'الحقول' },
   dates: { key: 'dates', label_en: 'Dates', label_ar: 'التواريخ' },
 } as const satisfies Record<string, FilterGroupInfo>;
@@ -166,7 +167,7 @@ const siteMasterMenu = (screen: string): SiteMasterMenu | null => {
   const m = /^site-master-([a-z_]{2,20})$/.exec(screen)?.[1];
   return m && SITE_MASTER_MENU_KEYS.includes(m) ? (m as SiteMasterMenu) : null;
 };
-/** Admin list screens with a filter builder (pilot) and the module grant of their list endpoint. */
+/** Admin list screens with a filter builder and the module grant of their list endpoint. */
 const ADMIN_SCREENS: Record<string, string> = { users: 'admin.users', assignments: 'admin.users' };
 const isSitesLike = (screen: string): boolean => screen === 'sites' || screen === 'sites-stream' || screen === 'dashboard' || siteMasterMenu(screen) !== null;
 
@@ -234,7 +235,7 @@ export class FilterCatalogService {
   }
 
   /**
-   * The module grant a pilot admin screen (users, assignments) needs, or null for the other screens. These lists have no saved views and no region scope: their
+   * The module grant an admin list screen (users, assignments) needs, or null for the other screens. These lists have no saved views and no region scope: their
    * own list endpoint asks for the module view grant, and the filter fields ask for the same one, so a filter never reaches a list the caller cannot open.
    */
   static adminModuleOf(screen: string): string | null {
@@ -326,6 +327,19 @@ export class FilterCatalogService {
           G.milestones,
         ),
       );
+    }
+    // N-089: fields of the records related to the site (the same rows the caller may read: row-level security applies inside the subquery)
+    const open = Prisma.sql`('entry', 'in_review', 'in_approval')`;
+    out.push(
+      field('rel_records_open', 'Open register records (all registers)', 'سجلات مفتوحة (كل السجلات)', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state IN ${open})::numeric`, undefined, G.related),
+      field('rel_records_approved', 'Approved register records (all registers)', 'سجلات معتمدة (كل السجلات)', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state = 'approved' AND rr.is_current)::numeric`, undefined, G.related),
+      field('rel_records_returned', 'Records returned for correction', 'سجلات أُعيدت للتصحيح', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state IN ${open} AND rr.return_count > 0)::numeric`, undefined, G.related),
+    );
+    const regs = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null }[]>`
+      SELECT register_key, name_en, name_ar FROM register_definitions WHERE is_active AND enabled AND site_scoped ORDER BY sort_order, register_key LIMIT 60`;
+    for (const rg of regs.filter((x) => CODE.test(`rel_open_${x.register_key}`))) {
+      out.push(field(`rel_open_${rg.register_key}`, `Open records: ${rg.name_en}`, `سجلات مفتوحة: ${rg.name_ar ?? rg.name_en}`, 'number',
+        Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.register_key = ${rg.register_key} AND rr.state IN ${open})::numeric`, undefined, G.related));
     }
     const custom = await this.db.tx.$queryRaw<
       {

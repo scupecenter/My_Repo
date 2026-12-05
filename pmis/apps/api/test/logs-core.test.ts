@@ -3,6 +3,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, PASSWORD, adminApi, grantProfile, loggedIn, makeAdmin, makeUser, startApp } from './helpers';
 import { GECOL, createRec, patch, team } from './reg-helpers';
+import { monthInZone } from './report-month';
 import { LogsService } from '../src/logs/logs.service';
 import { JobRunsService } from '../src/logs/job-runs.service';
 import { parseDevice } from '../src/logs/context';
@@ -312,7 +313,7 @@ describe('security alerts', () => {
     const { api } = await adminApi(app, db);
     const cur = await api.call('get', '/settings/security-alerts');
     expect(cur.status).toBe(200);
-    const body = { reason: 'tighten for the pilot', failed_sign_ins: { count: 2, minutes: 15 }, failed_by_ip: { count: 20, minutes: 15 }, large_export_rows: 100, new_ip: true };
+    const body = { reason: 'tighten the limits', failed_sign_ins: { count: 2, minutes: 15 }, failed_by_ip: { count: 20, minutes: 15 }, large_export_rows: 100, new_ip: true };
     const bad = await api.call('put', '/settings/security-alerts', body, { 'If-Match': String(cur.headers.etag) });
     expect(bad.status).toBe(422);
     expect(bad.body.errors).toContainEqual(expect.objectContaining({ path: '/failed_sign_ins/count' }));
@@ -484,7 +485,9 @@ describe('exports, System Log, deployments and the activity report', () => {
     expect((await plain.call('get', '/system-log')).status).toBe(403);
     expect((await plain.call('get', '/admin/deployments')).status).toBe(403);
 
-    const month = new Date().toISOString().slice(0, 7);
+    // the report reads the month in the calc timezone (setting calc.timezone, default Africa/Tripoli), not the UTC month (see report-month.test.ts)
+    const zone = (await db.query(`SELECT coalesce(public.log_setting('calc.timezone', '"Africa/Tripoli"'::jsonb) #>> '{}', 'Africa/Tripoli') AS tz`)).rows[0].tz as string;
+    const month = monthInZone(new Date(), zone);
     const rep = await api.call('get', `/reports/activity?month=${month}`);
     expect(rep.status).toBe(200);
     expect(rep.body.month).toBe(month);

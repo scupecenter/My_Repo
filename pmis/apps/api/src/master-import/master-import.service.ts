@@ -1,9 +1,10 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
+import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
@@ -23,11 +24,11 @@ import { TPL_SHEET } from '../templates/templates.service';
 import type { UploadedFile } from '../templates/upload.interceptor';
 import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
 import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
-import { RegisterSheets, RegisterTemplate, loadRegisterMaps, readRegisterSheets, registerSheetNames } from './register-sheets';
+import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
 import { limit } from '../ops/ops-limits';
 
 /**
- * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report of the parallel run.
+ * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report.
  * The file passes the same package guard as a template (macros, embedded objects, external links, size, zip bomb). The database identifies it,
  * checks its structure and writes the differences (mi_stage_run); nothing else changes until an admin applies the run (mi_apply_run, reason and
  * step-up), which enters the typed task columns through the TPL-MASTER staging and the normal batch flow. Every use goes to the System Log and the audit.
@@ -86,6 +87,7 @@ export class MasterImportService {
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly syslog: SyslogService,
+    private readonly limiter: RateLimiter,
     private readonly storage: StorageService,
     private readonly view: TaskViewService,
     private readonly jobs: ImportJobsService,
@@ -114,6 +116,14 @@ export class MasterImportService {
 
   // ------------------------------------------------------------------ upload (preview)
   async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
+    const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
+    if (perMinute > 0) {
+      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
+      if (wait > 0) {
+        await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
+        throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
+      }
+    }
     await this.requireUse();
     if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the Site Master as the form field "file".' }]);
     const sha = sha256(file.buffer);
@@ -366,6 +376,14 @@ export class MasterImportService {
   }
 
   async apply(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
+    if (perMinute > 0) {
+      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
+      if (wait > 0) {
+        await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
+        throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
+      }
+    }
     const version = parseIfMatch(ifMatch);
     const body = parse(applyBody, raw);
     const run = await this.getRun(auth, id);
@@ -441,7 +459,9 @@ export class MasterImportService {
     if (!guard.ok) throw new ProblemException(422, 'template_rejected', { detail: guard.detail ?? 'The file is not accepted.', extra: { reason: guard.reason ?? 'not_xlsx' } });
     const repacked = normalizeSpreadsheetPrefixes(buf);
     const source = repacked && guardXlsx(fileName, repacked).ok ? repacked : buf;
-    const maps = loadRegisterMaps();
+    const aliasRows = await this.db.tx.$queryRaw<{ register: string; template_header: string; label: string }[]>(Prisma.sql`
+      SELECT register, template_header, label FROM register_header_aliases WHERE is_active ORDER BY register, label`);
+    const maps = withHeaderAliases(loadRegisterMaps(), aliasRows);
     const tpl = await this.db.tx.$queryRaw<RegisterTemplate[]>(Prisma.sql`
       SELECT d.template_id, d.register_key, v.version, v.columns FROM template_definitions d JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
       WHERE d.kind = 'register' AND d.is_active AND d.template_id = ANY(${maps.map((m) => m.template_id)}::text[])`);

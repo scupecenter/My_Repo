@@ -1,17 +1,22 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
+import { QueryFallback } from '@/components/States';
+import { EntityRelatedButton } from '@/components/EntityRelated';
+import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useMe } from '@/api/hooks';
 import { useRegisterRecord, useUpdateRecord } from '@/api/registers';
 import { useRegions } from '@/api/sites';
 import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
-import { HistoryDialog } from '@/components/HistoryDialog';
+import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
-import { useConfigGaps, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
+import { useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
+import { LoadingSkeleton } from '@/components/States';
+import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { InlinePanel } from '@/components/InlinePanel';
@@ -24,12 +29,14 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
+import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
+import { MaterialsFlowTab } from './WarehouseFlow';
 
-type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gaps';
+type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
-type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; rules: Rule[] };
-const EMPTY: Form = { code: '', name_en: '', name_ar: '', uom: '', category: '', serial_tracked: false, code_source: 'internal_provisional', rules: [] };
+type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
+const EMPTY: Form = { code: '', name_en: '', name_ar: '', uom: '', category: '', serial_tracked: false, code_source: 'internal_provisional', expiry_date: '', rules: [] };
 /** A need rule as the API takes it back (no id; Q107 status kept). */
 const ruleBody = (r: Rule) => ({ need_unit: r.need_unit, quantity: r.quantity ?? null, status: r.status ?? 'pending_configuration', quantity_rule: r.quantity_rule ?? null, applies_when: r.applies_when ?? null });
 const TONE: Record<string, string> = { pending: 'bg-lateBg text-lateInk', posted: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
@@ -46,6 +53,7 @@ function Items() {
   const save = useSaveItem<WarehouseItem>('/warehouse/items', 'wh-items');
   const del = useDeleteItem();
   const [hist, setHist] = useState<WarehouseItem | null>(null);
+  const [sup, setSup] = useState<{ id: string; code: string } | null>(null);
   const histQ = useItemHistory(hist?.id ?? null);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [f, setF] = useState<Form>(EMPTY);
@@ -57,7 +65,7 @@ function Items() {
   const items = list.data?.items ?? [];
   const close = () => { setDlg(null); setFe({}); setErr(null); };
   const open = (d: Dlg) => {
-    setF(d && d.mode === 'edit' ? { code: d.item.code, name_en: d.item.name_en ?? '', name_ar: d.item.name_ar ?? '', uom: d.item.uom ?? '', category: d.item.category ?? '', serial_tracked: !!d.item.serial_tracked, code_source: d.item.code_source ?? 'internal_provisional', rules: d.item.need_rules ?? [] } : EMPTY);
+    setF(d && d.mode === 'edit' ? { code: d.item.code, name_en: d.item.name_en ?? '', name_ar: d.item.name_ar ?? '', uom: d.item.uom ?? '', category: d.item.category ?? '', serial_tracked: !!d.item.serial_tracked, code_source: d.item.code_source ?? 'internal_provisional', expiry_date: d.item.expiry_date ?? '', rules: d.item.need_rules ?? [] } : EMPTY);
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
@@ -76,7 +84,7 @@ function Items() {
     }
     if (dlg.mode === 'off') body = { is_active: false, reason };
     else {
-      const all: Record<string, unknown> = { name_en: f.name_en.trim(), name_ar: f.name_ar.trim() || null, uom: f.uom.trim(), category: f.category.trim() || null, serial_tracked: f.serial_tracked, code_source: f.code_source };
+      const all: Record<string, unknown> = { name_en: f.name_en.trim(), name_ar: f.name_ar.trim() || null, uom: f.uom.trim(), category: f.category.trim() || null, serial_tracked: f.serial_tracked, code_source: f.code_source, expiry_date: f.expiry_date || null };
       const cur = dlg.mode === 'edit' ? dlg.item : null;
       body = { ...(cur ? Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== ((cur as Record<string, unknown>)[k] ?? null))) : { code: f.code.trim(), ...all }), reason };
       // need rules (Q107): sent only when the quantity or the status of one changed
@@ -120,28 +128,37 @@ function Items() {
     { id: 'uom', label: t('wh.uom'), w: 90, text: (x) => x.uom ?? '', cell: (x) => x.uom },
     { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => x.category ?? '—' },
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')) },
+    { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
+    { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
+      <button className="btn" data-testid={`wh-sup-open-${x.code}`} title={t('wh.sup_open_hint')} onClick={() => setSup({ id: x.id, code: x.code })}>{t('wh.sup_open')}</button>
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>
       {x.is_active && <>
       <button className="btn" data-testid={`wh-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>
       <button className="btn" data-testid={`wh-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button>
-      {x.deletable && <button className="btn" data-testid={`wh-del-${x.code}`} onClick={() => open({ mode: 'del', item: x })}>{t('wh.delete')}</button>}</>}</span> : null },
+      {x.deletable && <button className="btn" data-testid={`wh-del-${x.code}`} onClick={() => open({ mode: 'del', item: x })}>{t('wh.delete')}</button>}</>}
+      <EntityLockButton kind="wh_item" id={x.id} testid={`wh-lock-${x.code}`} /></span> : null },
   ];
   return (
     <div data-testid="wh-items">
+      {admin && <EntityColumnLocks kind="wh_item" testid="wh-column-locks" options={[
+        ...(['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'code_source', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'progress_item_code'] as const).map((c) => ({ code: c, label: t(`wh.${c === 'serial_tracked' ? 'serial' : c}`, { defaultValue: c }) })),
+        ...cols.map((c) => ({ code: c.code, label: colLabel(c) })),
+      ]} />}
       <StandardTable<WarehouseItem> headTestId={(id) => (id.startsWith('cv_') ? `wh-colh-${id.slice(3)}` : undefined)} screen="warehouse-items" testid="wh-item-table" cols={stdCols} rows={items} rowId={(x) => x.id} rowTestId={(x) => `wh-item-${x.code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-items" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
-        extra={<label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label>}
+        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
-      {hist && <HistoryDialog testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
+      {sup && <ItemSuppliersDialog item={sup} onClose={() => setSup(null)} />}
+      {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
           // Restore = the old values through the normal writer (PATCH items/:id): rights, locks, reason and audit as for any edit
           // every field the item writer accepts; the code (identity), version and timestamps are not restorable
-          const EDITABLE = ['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'progress_item_code', 'code_source', 'is_active'];
+          const EDITABLE = ['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'progress_item_code', 'code_source', 'is_active'];
           const body: Record<string, unknown> = Object.fromEntries(e.changes.filter((c) => EDITABLE.includes(c.field)).map((c) => [c.field, c.from ?? null]));
           const cc = e.changes.find((c) => c.field === 'custom');
           if (cc) {
@@ -172,6 +189,10 @@ function Items() {
               <select className="input mt-1 font-normal" data-testid="wh-f-code_source" value={f.code_source} onChange={(e) => set('code_source')(e.target.value)}>
                 {['master', 'internal_provisional'].map((c) => <option key={c} value={c}>{t(`wh.cs_${c}`)}</option>)}
               </select>
+            </label>
+            <label className="block text-sm font-semibold">{t('wh.expiry_date')}
+              <DateInput className="input mt-1 font-normal" data-testid="wh-f-expiry_date" value={f.expiry_date} onChange={(e) => set('expiry_date')(e.target.value)} />
+              <span className="block text-mute font-normal" data-testid="wh-expiry-hint">{t('wh.expiry_hint')}</span>
             </label>
             {cols.map((c) => (
               <label key={c.code} className="block text-sm font-semibold">{colLabel(c)}
@@ -209,7 +230,7 @@ function Items() {
   );
 }
 
-function Movements() {
+function Movements({ movementId }: { movementId?: string | null }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
   const [adv, setAdv] = useState('');
@@ -218,6 +239,16 @@ function Movements() {
   const [reversing, setReversing] = useState<string | null>(null);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
+  // A-08: a ?movement= link opens the movement: expand its edit form when it is editable, and bring its row into view.
+  /* eslint-disable react-hooks/set-state-in-effect -- opening a linked movement is a one-shot external trigger (the URL), not derived state */
+  useEffect(() => {
+    if (!movementId || !list.isSuccess) return;
+    const m = (list.data?.items ?? []).find((x) => x.id === movementId);
+    if (!m) return;
+    if (m.status === 'pending' && m.register_record_id) setEditing(m.id);
+    document.querySelector(`[data-testid="wh-mv-${m.doc_no ?? m.id}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [movementId, list.isSuccess, list.data]);
+  /* eslint-enable react-hooks/set-state-in-effect */
   const stdCols: StdCol<StockMovement>[] = [
     { id: 'doc_no', label: t('wh.doc_no'), w: 150, pinned: true, text: (m) => m.doc_no ?? '', cell: (m) => <span className="mono font-bold">{m.register_record_id ? <Link className="underline" to={`/registers/warehouse?record=${m.register_record_id}`}>{m.doc_no ?? '—'}</Link> : (m.doc_no ?? '—')}</span> },
     { id: 'type', label: t('wh.type'), w: 220, multi: true, text: (m) => (m.record_type ?? m.kind).toUpperCase(),
@@ -232,7 +263,7 @@ function Movements() {
   ];
   return (
     <div data-testid="wh-movements">
-      <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })}
+      <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })} activeId={movementId ?? null}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-movements" noun="documents"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
@@ -335,6 +366,7 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
       <label className="block text-sm font-semibold">{t('wh.qx_serials')}
         <textarea className="input mt-1 min-h-16 font-normal" dir="ltr" data-testid="wh-qx-serials" value={serials} onChange={(e) => setSerials(e.target.value)} />
       </label>
+      <ScanButton testId="wh-qx-scan" onScan={(v) => setSerials((x) => (x.split('\n').map((l) => l.trim()).includes(v) ? x : `${x.trimEnd()}${x.trim() ? '\n' : ''}${v}\n`))} />
     </FormDialog>
   );
 }
@@ -363,7 +395,8 @@ function Stock() {
       <StandardTable<StockLevel> screen="warehouse-stock" testid="wh-stock-table" cols={stdCols} rows={items} rowId={(s) => s.item_id} rowTestId={(s) => `wh-stock-${s.item_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-stock" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-stock-search"
-        views={<SavedViews<Record<string, unknown>> screen="warehouse-stock" value={{ q }} empty={{ q: '' }} onApply={(v) => setQ(String(v.q ?? ''))} />} />
+        views={<SavedViews<Record<string, unknown>> screen="warehouse-stock" value={{ q }} empty={{ q: '' }} onApply={(v) => setQ(String(v.q ?? ''))} />}
+        extra={<ScanButton testId="wh-stock-scan" onScan={setQ} />} />
       {exit && <ExitDialog row={exit} onClose={() => setExit(null)} />}
     </div>
   );
@@ -444,7 +477,7 @@ function Gaps() {
   const q = useConfigGaps();
   const regs = useRegions().data ?? [];
   const admin = isAdmin(useMe(true).data);
-  if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <QueryFallback queries={[q]} />;
   if (q.isError || !q.data) return <p role="alert" className="text-lateInk">{t('errors.generic')}</p>;
   const g = q.data;
   const rn = (id: number) => { const r = regs.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || String(id); };
@@ -458,22 +491,121 @@ function Gaps() {
   );
 }
 
+/** N-101 (0.15.851): the material gate log: one row each time a posted delivery or return note passes the gate of its site. */
+function GateLog() {
+  const { t } = useTranslation();
+  const list = useGateLog('');
+  const posted = useMovements('posted');
+  const add = useAddGateLog();
+  const [open, setOpen] = useState(false);
+  const [mv, setMv] = useState('');
+  const [dir, setDir] = useState<'in' | 'out'>('in');
+  const [vehicle, setVehicle] = useState('');
+  const [driver, setDriver] = useState('');
+  const siteDocs = (posted.data?.items ?? []).filter((m) => !!m.site_id);
+  return (
+    <div className="space-y-3" data-testid="wh-gate">
+      <div className="flex items-center gap-2">
+        <p className="text-sm text-mute">{t('wh.gate_note')}</p>
+        <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
+      </div>
+      {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
+        <table className="w-full text-sm" data-testid="wh-gate-table">
+          <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>
+          <tbody>
+            {(list.data?.items ?? []).map((g) => (
+              <tr key={g.id} className="border-b border-line" data-testid={`wh-gate-${g.id}`}>
+                <td className="py-1">{new Date(g.passed_at).toLocaleString()}</td>
+                <td className="mono">{g.doc_no ?? '—'}</td>
+                <td>{g.site_code ?? '—'}</td>
+                <td><span className={`chip ${g.direction === 'in' ? 'bg-doneBg text-doneInk' : 'bg-waitBg text-waitInk'}`}>{t(`wh.gate_${g.direction}`)}</span></td>
+                <td>{g.vehicle ?? '—'}</td>
+                <td>{g.driver ?? '—'}</td>
+              </tr>
+            ))}
+            {(list.data?.items ?? []).length === 0 && <tr><td colSpan={6} className="py-3 text-center text-mute" data-testid="wh-gate-empty">{t('wh.gate_empty')}</td></tr>}
+          </tbody>
+        </table>
+      )}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
+          onSubmit={() => add.mutate({ movement_id: mv, direction: dir, ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}), ...(driver.trim() ? { driver: driver.trim() } : {}) }, { onSuccess: () => { setOpen(false); setMv(''); setVehicle(''); setDriver(''); } })}>
+          <label className="block text-sm font-semibold">{t('wh.gate_movement')}
+            <select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
+              <option value="">{t('wh.gate_pick')}</option>
+              {siteDocs.map((m) => <option key={m.id} value={m.id}>{m.doc_no ?? m.id.slice(0, 8)} · {m.site_code ?? ''} · {(m.record_type ?? m.kind).toUpperCase()}</option>)}
+            </select>
+          </label>
+          <div className="flex gap-1" role="radiogroup" aria-label={t('wh.gate_direction')}>
+            {(['in', 'out'] as const).map((x) => <button key={x} type="button" role="radio" aria-checked={dir === x} data-testid={`wh-gate-dir-${x}`} onClick={() => setDir(x)} className={`btn px-2 py-1 text-xs ${dir === x ? 'btn-accent' : ''}`}>{t(`wh.gate_${x}`)}</button>)}
+          </div>
+          <label className="block text-sm font-semibold">{t('wh.gate_vehicle')}<input className="input mt-1 w-full font-normal" data-testid="wh-gate-vehicle" value={vehicle} onChange={(e) => setVehicle(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('wh.gate_driver')}<input className="input mt-1 w-full font-normal" data-testid="wh-gate-driver" value={driver} onChange={(e) => setDriver(e.target.value)} /></label>
+        </FormDialog>
+      )}
+    </div>
+  );
+}
+
+/** N-101 (0.15.851): the material demand of the plan: the confirmed need of the sites with open planned tasks in the window. */
+function Demand() {
+  const { t } = useTranslation();
+  const [days, setDays] = useState(90);
+  const q = useWhDemand(days);
+  return (
+    <div className="space-y-3" data-testid="wh-demand">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm text-mute">{t('wh.demand_note')}</p>
+        <label className="ms-auto flex items-center gap-2 text-sm">{t('wh.demand_days')}
+          <select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            {[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+        </label>
+      </div>
+      {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (
+        <>
+          <p className="text-sm" data-testid="wh-demand-sites">{t('wh.demand_sites', { count: q.data!.planned_sites })}</p>
+          <table className="w-full text-sm" data-testid="wh-demand-table">
+            <thead><tr className="border-b border-line text-xs text-mute"><th className="py-1 text-start">{t('wh.demand_unit')}</th><th className="text-start">{t('wh.demand_item')}</th><th className="text-end">{t('wh.demand_needed')}</th><th className="text-end">{t('wh.demand_short')}</th><th className="text-end">{t('wh.demand_sites_col')}</th></tr></thead>
+            <tbody>
+              {q.data!.items.map((g) => (
+                <tr key={`${g.need_unit}|${g.need_group}`} className="border-b border-line" data-testid={`wh-demand-${g.need_group}`}>
+                  <td className="py-1">{g.need_unit}{g.pending && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`wh-demand-pending-${g.need_group}`}>{t('wh.demand_pending')}</span>}</td>
+                  <td>{g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group}</td>
+                  <td className="text-end font-semibold">{g.needed}</td>
+                  <td className={`text-end ${g.short > 0 ? 'font-semibold text-lateInk' : ''}`}>{g.short}</td>
+                  <td className="text-end">{g.sites}</td>
+                </tr>
+              ))}
+              {q.data!.items.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-mute" data-testid="wh-demand-empty">{t('wh.demand_empty')}</td></tr>}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Warehouse() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('items');
+  const [sp] = useSearchParams();
+  const wanted = sp.get('tab');
+  // A-08: a related-records link may name one movement (?movement=) without a tab; open the movements tab.
+  const movementId = sp.get('movement');
+  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).find((x) => x === wanted) ?? (movementId ? 'movements' : 'items'));
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
         <h1 className="text-2xl font-bold">{t('wh.title')}</h1>
         <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
-      <div role="tablist" className="mb-3 flex gap-1 border-b border-line">
-        {(['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).map((k) => (
+      <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
+        {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gaps' && <Gaps />}
+      {tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }

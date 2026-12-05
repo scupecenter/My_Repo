@@ -1,7 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
+import { ApiError } from "@/api/client";
+import { useCompanyScoreRanking } from "@/api/companyScore";
+import { avgTotal, bestFirst, scoreTone } from "@/lib/companyScoreGroups";
 import { Card } from "./dashboardBits";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
@@ -38,16 +42,14 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
       testid="dash-ops-scorecard"
       className="xl:col-span-2 print:break-inside-avoid"
       aside={
-        <Link to="/reports/contractors" className="text-sm text-accent underline">
+        <Link to="/companies?tab=ranking" className="text-sm text-accent underline">
           {t("dash.ops.open_performance")}
         </Link>
       }
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.scorecard_hint")}</p>
       {!s.available ? (
-        <p className="text-mute" data-testid="dash-scorecard-unavailable">
-          {t("dash.ops.unavailable_scorecard")}
-        </p>
+        <NoAccess testid="dash-scorecard-unavailable" reason={t("dash.ops.unavailable_scorecard")} />
       ) : (
         <div data-testid="dash-scorecard">
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
@@ -107,6 +109,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
             </span>
           </div>
           {s.worst && s.worst.length > 0 && (
+            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.ops.scorecard_title")}>
             <table className="w-full text-sm" data-testid="dash-scorecard-worst">
               <thead className="text-mute">
                 <tr>
@@ -137,9 +140,47 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
+      <CompanyScoreBlock />
     </Card>
+  );
+}
+
+/**
+ * K6: the company score (K5) on the scorecard: the average, the three best and the three lowest companies with a total. The same numbers as
+ * Reports > Contractors > Company score. Left out without the contractors view or without any total.
+ */
+function CompanyScoreBlock() {
+  const { t } = useTranslation();
+  const q = useCompanyScoreRanking();
+  if (q.error instanceof ApiError && q.error.status === 403) return null;
+  const scored = bestFirst(q.data?.items ?? []).filter((i) => i.total !== null);
+  if (!scored.length) return null;
+  const best = scored.slice(0, 3);
+  const low = scored.length > 3 ? scored.slice(-3).reverse() : [];
+  const row = (s: (typeof scored)[number]) => (
+    <li key={s.party_id} className="flex items-center gap-2" data-testid={`dash-cscore-${s.name}`}>
+      <span className="min-w-0 flex-1 truncate" title={s.name}>{s.name}</span>
+      <span className={`chip tnum ${scoreTone(s.total)}`}>{s.total}</span>
+      {s.manual && <span className="chip bg-card2 text-xs" title={s.adjustment?.reason}>{t("companyScore.manual")}</span>}
+    </li>
+  );
+  return (
+    <div className="mt-4 border-t border-line pt-3" data-testid="dash-company-score">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <b>{t("dash.ops.cscore_title")}</b>
+        <span className="chip border border-line" title={t("dash.ops.cscore_avg_hint")} data-testid="dash-cscore-avg">
+          {t("companyScore.avg")} <b className="ms-1 tnum">{avgTotal(scored)}</b>
+        </span>
+        <Link to="/reports/contractors" className="ms-auto text-sm text-accent underline">{t("dash.ops.cscore_open")}</Link>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 text-sm">
+        <div><p className="mb-1 text-xs text-mute">{t("dash.ops.cscore_best")}</p><ul className="space-y-1">{best.map(row)}</ul></div>
+        {low.length > 0 && <div><p className="mb-1 text-xs text-mute">{t("dash.ops.cscore_low")}</p><ul className="space-y-1">{low.map(row)}</ul></div>}
+      </div>
+    </div>
   );
 }

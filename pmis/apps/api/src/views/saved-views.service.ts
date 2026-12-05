@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -29,11 +29,21 @@ const columnsSchema = z.object({
   // W8 item 4 (0.15.68): the Display options of the view
   display: z.object({
     size: z.enum(['sm', 'md', 'lg']).optional(),
-    align: z.enum(['start', 'center']).optional(),
+    align: z.enum(['start', 'center', 'end']).optional(),
     wrap: z.boolean().optional(),
     zebra: z.boolean().optional(),
     groupbar: z.boolean().optional(),
+    rangeedit: z.boolean().optional(),
   }).strict().optional(),
+  // 0.15.590: the person's conditional formatting rules of the view (display only)
+  rules: z.array(z.object({
+    id: z.string().min(1).max(40),
+    col: colId.min(1),
+    op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead']),
+    value: z.union([z.string().max(120), z.number().finite()]).optional(),
+    tone: z.enum(['red', 'amber', 'green', 'blue', 'grey']),
+    scope: z.enum(['cell', 'row']),
+  }).strict()).max(20).optional(),
 }).strict();
 const sortSchema = z.array(z.object({ id: colId, dir: z.enum(['asc', 'desc']) }).strict()).max(5);
 const filtersSchema = z.record(z.string().max(100), z.unknown()).refine((f) => Object.keys(f).length <= 50, { message: 'At most 50 filters.' });
@@ -336,9 +346,10 @@ export class SavedViewsService {
     return { items, retention_days: days };
   }
 
-  async getDraft(auth: AuthContext, key: string): Promise<unknown> {
+  async getDraft(auth: AuthContext, key: string, optional = false): Promise<unknown> {
     await this.checkDraftTarget(auth, key);
     const d = await this.run<unknown>(Prisma.sql`SELECT dr_get(${key}::text) AS r`);
+    if (!d && optional) return null;
     if (!d) throw problems.notFound('There is no draft.');
     return d;
   }
