@@ -3,7 +3,7 @@ import { API_BASE } from '@/api/client';
 import { problem } from './handlers';
 
 const B = API_BASE.replace(/\/$/, '');
-const ok = <T,>(d: T) => HttpResponse.json(d);
+const ok = (d: Parameters<typeof HttpResponse.json>[0]) => HttpResponse.json(d);
 const rows = () => [
   { id: 1, setting: 'ui.training_mode', at: '2026-11-29T10:00:00Z', actor: 'emp-42', reason: 'Practice data back', changes: [{ field: 'on', before: false, after: true }, { field: 'text_en', before: '', after: 'Practice data' }, { field: 'text_ar', before: '', after: '' }], before: { on: true, text_en: 'Practice data', text_ar: '' }, after: { on: false, text_en: '', text_ar: '' } },
   { id: 2, setting: 'ui.training_mode', at: '2026-11-29T09:00:00Z', actor: 'emp-42', reason: 'Turn it off', changes: [{ field: 'on', before: true, after: false }], before: { on: true, text_en: 'Practice data', text_ar: '' }, after: { on: false, text_en: '', text_ar: '' } },
