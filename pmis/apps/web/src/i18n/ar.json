@@ -11485,6 +11485,22 @@
     "editing_task_other": "{{names}} يحرّرون هذه المهمة الآن",
     "editing_join": "، "
   },
+  "invoiceMatch": {
+    "title": "مطابقة الفاتورة والاستلام",
+    "order": "الطلب {{no}}",
+    "ordered": "قيمة الطلب",
+    "received": "قيمة المستلم",
+    "before": "المفوتر سابقا",
+    "this": "هذه الفاتورة",
+    "over_by": "فُوتر أكثر من المستلم بمقدار {{n}} (هامش التسامح {{pct}}٪).",
+    "state_matched": "مطابقة",
+    "state_over_billed": "فوترة زائدة",
+    "state_under_billed": "مستلم ولم يُفوتر بعد",
+    "state_no_order": "لا يوجد طلب على هذه الفاتورة",
+    "state_no_baseline": "الطلب بلا بنود كميات تعاقدية",
+    "state_received_not_visible": "سجلات الاستلام غير ظاهرة لك",
+    "state_not_visible": "غير ظاهر"
+  },
   "capture": {
     "dictate": "إملاء صوتي",
     "dictate_stop": "إيقاف الإملاء",
