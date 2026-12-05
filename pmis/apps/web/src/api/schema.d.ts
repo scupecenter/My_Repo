@@ -31409,6 +31409,15 @@ export interface components {
             by_milestone?: {
                 [key: string]: number;
             };
+            /** @description Migration 7200: applicable, done and plan counts per milestone code for the region (cancelled sites left out). */
+            by_milestone_detail?: {
+                [key: string]: {
+                    applicable: number;
+                    done: number;
+                    /** @description Applicable milestones whose baseline is due by the reference date. */
+                    plan: number;
+                };
+            };
         };
         /** @description 0.15.18: the F13 sections of the dashboard (owner decisions 2026-11-15). */
         DashboardExtras: {

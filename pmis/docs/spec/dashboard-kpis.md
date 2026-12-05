@@ -360,7 +360,7 @@ They are listed so that the P3 backlog is complete (BP §06 dict rows 540–570)
 | Issues | OV-08, SC-23 (counted per owner, sites for "sites with an open issue", Q36), age in working days | Needs `issues.view`. See Q124. |
 | Health index | PX-03 (formula version 1), bands from the setting `dashboard.health_bands` (Q35) | Approved, Q121 (0046). Closes G-D20. |
 | Delay attribution | PX-02 (draft) | Attribution periods and suspension days since 0046 (Q122, section 11). |
-| Regions | OV-14 reduced to counts reached per milestone, progress, health and late tasks per region | No applicable and plan counts per cell (G-D06 stays open). |
+| Regions | OV-14 reduced to counts reached per milestone, progress, health and late tasks per region | Applicable, done and plan counts per region and milestone: `by_milestone_detail` (migration 7200, closes G-D06 for the API; the heat table in the page is not built). |
 | Reference date | Q34: default today; a past date reads the weekly snapshot dated that day, otherwise it is computed from dated facts; `basis.source` says which | The legacy "period from" is not kept. |
 | Snapshots | PX-08 and DB-12: `site_snapshots` per site, `progress_snapshots` per region and for the project (Project Status, headline, pipeline, streams, health); written by `dash_snapshot_take`, never rewritten | Every Thursday (D186, since 0059; Sunday from 0046) and on the last day of each month (Q127, sections 11 and 12). |
 

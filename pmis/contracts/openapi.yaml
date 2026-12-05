@@ -40475,6 +40475,7 @@ components:
         forecast_date: {type: [string, 'null'], format: date, description: '0.15.269 (migration 0545): the forecast completion date of the region from its remaining work and recent rate; null when it cannot be forecast.'}
         health_score: {type: [number, 'null']}
         by_milestone: {type: object, additionalProperties: {type: integer}, description: 'Sites that reached each milestone, by code.'}
+        by_milestone_detail: {type: object, additionalProperties: {type: object, required: [applicable, done, plan], properties: {applicable: {type: integer}, done: {type: integer}, plan: {type: integer, description: 'Applicable milestones whose baseline is due by the reference date.'}}}, description: 'Migration 7200: applicable, done and plan counts per milestone code for the region (cancelled sites left out).'}
     DashboardExtras:
       type: object
       description: '0.15.18: the F13 sections of the dashboard (owner decisions 2026-11-15).'
