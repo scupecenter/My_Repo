@@ -8960,6 +8960,7 @@
     "filtered": "Showing only: {{label}}",
     "clear": "Show all"
   },
+
   "levelsOv": {
     "title": "Approval levels",
     "note": "Every task and register record is approved on {{n}} fixed levels. This is one read-only view of how each kind is set up. The rules are edited in the Responsibility Matrix.",
@@ -8984,6 +8985,14 @@
     "never": "Never changed. Replies are on.",
     "readonly": "Only a System Admin can change this.",
     "confirm": "Save the comment thread settings?"
+  },
+  "dnd": {
+    "instructions": "Press M to pick up, the arrow keys to choose where, Enter to drop, Escape to cancel.",
+    "picked": "Picked up {{item}}.",
+    "over": "Over {{zone}}.",
+    "over_none": "Not over a drop place.",
+    "dropped": "Dropped on {{zone}}.",
+    "cancelled": "Move cancelled."
   },
   "schedules": {
     "title": "Schedules",
