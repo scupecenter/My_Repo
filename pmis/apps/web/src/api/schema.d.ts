@@ -16946,6 +16946,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ready reports the caller may run (0.15.598)
+         * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
+         */
+        get: operations["getReportLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a ready report (0.15.598)
+         * @description 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+         */
+        post: operations["runReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A ready report as an A4 PDF (0.15.599)
+         * @description 0.15.599. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
+         */
+        post: operations["getReportPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a report to system users by email (0.15.601)
+         * @description 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+         */
+        post: operations["sendReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The delivery log (0.15.601)
+         * @description 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
+         */
+        get: operations["listReportDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/deliveries/{id}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The saved figures of a delivery (0.15.601)
+         * @description 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+         */
+        get: operations["getReportSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report schedules (0.15.602)
+         * @description 0.15.602. The caller's own live schedules, with the state of the unattended switch.
+         */
+        get: operations["listReportSchedules"];
+        /**
+         * Create or change a report schedule (0.15.602)
+         * @description 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+         */
+        put: operations["saveReportSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove (hide) a report schedule (0.15.602)
+         * @description 0.15.602. The row stays, hidden.
+         */
+        delete: operations["removeReportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -31724,6 +31888,173 @@ export interface components {
                 sort_order?: number;
                 is_active?: boolean;
             }[];
+        };
+        ReportRunInput: {
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportSendInput: {
+            recipients: string[];
+            note?: string;
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportSendResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            as_of: string;
+            recipients: number;
+        };
+        ReportDeliveries: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                report_key: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+                /** Format: date-time */
+                as_of: string;
+                row_count: number;
+                note?: string | null;
+                /** Format: uuid */
+                created_by: string;
+                created_by_name: string;
+                /** Format: date-time */
+                created_at: string;
+                recipients: {
+                    /** Format: uuid */
+                    user_id: string;
+                    name: string;
+                    /** @enum {string} */
+                    status: "queued" | "skipped" | "failed";
+                    error?: string | null;
+                }[];
+            }[];
+        };
+        ReportScheduleInput: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            report_key: string;
+            params?: components["schemas"]["ReportRunInput"];
+            recipients: string[];
+            note?: string;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number;
+            day_of_month?: number;
+            enabled?: boolean;
+        };
+        ReportSchedule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            report_key: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            recipients: string[];
+            note?: string | null;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number | null;
+            day_of_month?: number | null;
+            enabled: boolean;
+            /** Format: uuid */
+            owner_id: string;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            last_error?: string | null;
+            /** Format: uuid */
+            last_delivery_id?: string | null;
+            /** Format: date-time */
+            next_due_at: string;
+        };
+        ReportSchedules: {
+            unattended: boolean;
+            items: components["schemas"]["ReportSchedule"][];
+        };
+        ReportLibrary: {
+            groups: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            items: {
+                key: string;
+                group: string;
+                title_en: string;
+                title_ar: string;
+                /** @enum {string} */
+                group_by: "state" | "region" | "record_type" | "site_code";
+                /** @enum {string} */
+                default_view: "table" | "grouped" | "chart" | "cards";
+            }[];
+        };
+        ReportRun: {
+            key: string;
+            title_en: string;
+            title_ar: string;
+            /** Format: date-time */
+            as_of: string;
+            /** @enum {string} */
+            freshness: "live";
+            params: {
+                region_id: number | null;
+                from: string | null;
+                to: string | null;
+                company_id: string | null;
+                group_by: string;
+            };
+            columns: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                /** @enum {string} */
+                kind: "text" | "number" | "date";
+            }[];
+            rows: {
+                [key: string]: unknown;
+            }[];
+            truncated: boolean;
+            groups: {
+                key: string;
+                label: string;
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            }[];
+            totals: {
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            };
+            chart: {
+                /** @enum {string} */
+                type: "bar";
+                series: {
+                    label: string;
+                    value: number;
+                }[];
+            };
         };
     };
     responses: {
@@ -61994,6 +62325,241 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The library. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLibrary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    runReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The PDF file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description The PDF engine is not installed on the host. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sendReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendInput"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSendResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listReportDeliveries: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDeliveries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getReportSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listReportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description The saved schedule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
 }
