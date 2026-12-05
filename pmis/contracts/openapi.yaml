@@ -170,6 +170,7 @@ info:
     - 0.15.342 (2026-11-27): logistics depth, phase 3 (migration 0413, mirror `db/sql/412_logistics_rma.sql`). Additive. Reorder limits: `GET /warehouse/reorder-limits` (optional `below=true`) and `PUT /warehouse/reorder-limits/{item_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; null level clears). Supplier returns (RMA): `GET /warehouse/rma`, `POST /warehouse/rma` (needs the warehouse create right) and `POST /warehouse/rma/{rma_id}/status`; tracking only, the stock still leaves quarantine through the existing returned-to-supplier exit. New schemas `ReorderLimit` and `WarehouseRma`. No permission change.
     - 0.15.340 (2026-11-27): field mode, phase 1 (migration 0411, mirror `db/sql/410_field_pwa.sql`). Additive: `UiFeatures` and `UiFeaturesPatch` gain `field_pwa` (`UiFieldPwa`: the switch, off by default, the read-cache hours, the queue size, the largest photo, the retry interval); `POST /snags/{snag_id}/photos` and `POST /snags/{snag_id}/submit` accept `Idempotency-Key` (a replay of a queued action returns the first answer; kept in the API process for 24 h). No permission change; the server checks the rights again when a queued action is sent.
     - 0.15.837 (2026-11-29): the weather and access note of the field screen (N-078; migration 0837, mirror `db/sql/837_weather_window.sql`). Additive: `UiMap` (in `UiFeatures` and `UiFeaturesPatch`) gains `weather_mode` (`off` default; `manual` = a note the office writes itself in English and Arabic, nothing leaves the server; `forecast` = the days of the chosen site from the server forecast cache of the weather overlay, `GET /weather/forecast`, shown only while `weather.config` is on) and `weather_note_en` and `weather_note_ar` (the manual note, at most 500 characters each). No endpoint, no permission change, no external account or key, no call from the browser to a weather host.
+    - 0.15.845 (2026-11-29): saved-view pills (N-079; migration 0845, mirror `db/sql/845_view_pills.sql`). Additive: `UiFeatures` and `UiFeaturesPatch` gain `view_pills` (`UiViewPills`: `enabled`, default true); a stored value without the section takes the seed. No endpoint, no permission change.
     - 0.15.341 (2026-11-27): the site map on real tiles, field mode phase 2 (migration 0412, mirror `db/sql/411_map_tiles.sql`; design note approved, option C). Additive: `UiFeatures` and `UiFeaturesPatch` gain `map` (`UiMap`: the switch, off by default; a same-origin tile URL template, empty by default; zoom range, attribution, start view). Only a path on this server is accepted, never another host, so the Content-Security-Policy is unchanged; tiles are served by the customer server. No endpoint, no permission change.
     - 0.15.244 (2026-11-27): list-value colours reach the register fields (item 15 of the improvement research, owner request 2026-11-27; no migration; CHANGELOG ListCellDisplay). Additive. `RegisterField.options[]` (and the child-list column options) gain the optional `colour` of the list value as set in Settings, Lists (#RRGGBB; absent when none). Display only: no permission, visibility, validation or stored-data change; a value keeps storing its code.
     - 0.15.242 (2026-11-27): generic if/then alert rules, notifications only (migration 0342, mirror `db/sql/341_alert_rules.sql`; CHANGELOG AlertRules; item 13 of the 2026-11-27 improvement research). Additive. A System Admin manages the rules in Settings: `GET /settings/alert-rules` (the rules plus the closed catalogues the form offers), `POST /settings/alert-rules`, `PUT /settings/alert-rules/{id}` (If-Match, a reason, audited `alert_rule_create`/`alert_rule_update`). A rule is a closed condition kind with closed params (`weekly_status_missing`: the regions without a Weekly status update of the current working week; `record_idle` `{register_key, state, days}`: the current records of the register in the state for at least days), a closed audience (`system_admin`, or `module` with a module key: the users whose assignment reaches the module) and a title/body template in English and Arabic with placeholders. The daily job fires the enabled rules: one in-app notification per recipient, deduped by (rule, period, target), in the recipient's language; a rule never changes a record, a state or a holder. `NotificationKind` gains `alert_rule` (in-app only).
@@ -32480,6 +32481,13 @@ components:
         weather_note_en: { type: string, maxLength: 500, description: 'The manual weather and access note in English (mode manual).' }
         weather_note_ar: { type: string, maxLength: 500, description: 'The manual weather and access note in Arabic (mode manual).' }
         route_link_url: { type: string, maxLength: 200, description: '0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section.' }
+    UiViewPills:
+      type: object
+      description: '0.15.845. Saved-view tabs as pills a person can reorder. `enabled` (default true); when off the tabs stay plain.'
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
     UiUnsavedGuard:
       type: object
       description: '0.15.262. The unsaved-changes guard: the master switch and one switch per area.'
@@ -32497,7 +32505,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, view_pills]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -32517,6 +32525,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        view_pills: { $ref: '#/components/schemas/UiViewPills' }
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
@@ -32544,6 +32553,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        view_pills: { $ref: '#/components/schemas/UiViewPills' }
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }

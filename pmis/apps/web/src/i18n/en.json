@@ -7300,6 +7300,8 @@
     "transfer_hint": "The new owner must be active and hold the right to share views.",
     "transferred": "View handed over",
     "pin_home": "Pin to home",
+    "pill_earlier": "Move this view earlier",
+    "pill_later": "Move this view later",
     "unpin_home": "Unpin from home",
     "pinned_home": "Pinned to the home dashboard",
     "unpinned_home": "Unpinned from the home dashboard"
@@ -10607,6 +10609,9 @@
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
+    "pills_title": "Saved-view tabs as pills",
+    "pills_note": "Show the saved views of a screen as rounded pills that each person can put in their own order. The order is kept on that person's device.",
+    "pills_enabled": "Pills the person can reorder",
     "guard_comment": "A comment you typed",
     "guard_message": "A message reply you typed",
     "guard_pages": "Full pages",
