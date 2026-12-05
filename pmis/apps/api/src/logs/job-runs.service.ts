@@ -118,6 +118,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.run('backup_check', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT backup_missing_check() AS n`)[0]?.n ?? 0));
   }
 
+  /** 6207 (ML-04): the sites of today's and the next working day's Daily Plan whose cached forecast crosses a Weather threshold alert the region's entry holders. Off while the overlay is off. */
+  weatherRiskAlert(): Promise<number | null> {
+    return this.run('weather_risk_alert', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT weather_risk_job_run() AS n`)[0]?.n ?? 0));
+  }
+
   purge(): Promise<number | null> {
     return this.run('log_purge', async (tx) => {
       // migration 0055: the mail outbox (sent, given up, logged and suppressed mails older than mail.retention_days) goes with the logs
