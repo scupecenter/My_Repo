@@ -115,7 +115,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
           <Popover.Root open={menu} onOpenChange={setMenu}>
             <Popover.Trigger asChild><button type="button" className="btn min-h-11" data-testid="studio-add-menu" aria-haspopup="menu" disabled={!isDraft && !canEdit}><Plus size={14} aria-hidden />{t('studio.add_new')}</button></Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content align="start" sideOffset={6} role="menu" aria-label={t('studio.add_new')} className="card z-[60] w-64 p-1 shadow-lg" data-testid="studio-add-menu-list">
+              <Popover.Content align="start" sideOffset={6} role="menu" aria-label={t('studio.add_new')} className="mo-popover card z-[60] w-64 p-1 shadow-lg" data-testid="studio-add-menu-list">
                 <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-task" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('task')}>{t('studio.menu_task')}</button>
                 <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-milestone" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('milestone')}>{t('studio.new_milestone')}</button>
                 <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-gate" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('gate')}>{t('studio.new_gate')}</button>

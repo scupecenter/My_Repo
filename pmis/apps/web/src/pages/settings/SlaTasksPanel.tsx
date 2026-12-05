@@ -71,8 +71,8 @@ export function SlaTasksPanel() {
         </table>
       </div>
       {dlg && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="sla-tasks-dialog">
-          <div className="card w-full max-w-md space-y-3 p-4">
+        <div role="dialog" aria-modal="true" className="mo-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-state="open" data-testid="sla-tasks-dialog">
+          <div className="mo-dialog card w-full max-w-md space-y-3 p-4" data-state="open">
             <h3 className="font-bold">{dlg.no_sla ? t('slaTasks.dialog_none') : t('slaTasks.dialog_clear')}: {dlg.task.task_code}</h3>
             <label className="block text-sm">{t('slaTasks.reason')}<input className="input mt-1 w-full" data-testid="sla-tasks-reason" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
             <div className="flex justify-end gap-2">

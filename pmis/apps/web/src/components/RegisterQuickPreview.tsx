@@ -15,8 +15,8 @@ export function RegisterQuickPreview({ def, record, onClose, onOpen }: { def: Re
   return (
     <Dialog.Root open={!!record} onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="register-quick-preview" className="card fixed inset-x-0 top-[12%] z-[70] mx-auto max-h-[75vh] w-[min(520px,94vw)] space-y-3 overflow-y-auto p-5"
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[70] bg-scrim/60" />
+        <Dialog.Content data-testid="register-quick-preview" className="mo-dialog card fixed inset-x-0 top-[12%] z-[70] mx-auto max-h-[75vh] w-[min(520px,94vw)] space-y-3 overflow-y-auto p-5"
           onKeyDown={(e) => { if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); onClose(); } }}>
           <Dialog.Title className="flex flex-wrap items-center gap-2 font-bold">
             {record?.site_code && <span className="mono" dir="ltr">{record.site_code}</span>}
