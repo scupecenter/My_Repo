@@ -1,5 +1,6 @@
 import { Building2, Copy, KeyRound, Lock, Pencil, RotateCcw, ShieldCheck, ShieldOff, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
+import { QueryError } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { useCopyAssignments, useEditAssignments, useEndAssignments, useGroups, useMfa, useProfiles, useSetMfa, useUser } from '@/api/admin';
@@ -146,7 +147,7 @@ export function UserDetailPage() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [dlg, setDlg] = useState<null | 'assign' | 'edit' | 'end' | 'copy' | 'reset' | 'identity' | 'admin' | 'unadmin' | 'org' | 'tf_on' | 'tf_off' | 'tf_reset' | 'tf_code'>(null);
   const ar = i18n.language === 'ar';
-  if (q.isError) return <p role="alert" data-testid="user-missing">{t('errors.generic')}</p>;
+  if (q.isError) return <QueryError error={q.error} onRetry={() => void q.refetch()} testid="user-missing" />;
   const u = q.data;
   if (!u) return <p>{t('common.loading')}</p>;
   const isSysAdmin = (u.groups ?? []).some((g) => g.is_system_admins);

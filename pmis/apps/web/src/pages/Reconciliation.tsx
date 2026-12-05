@@ -280,6 +280,7 @@ function RunDetail({ id }: { id: string }) {
           </tbody>
         </table>
         {diffs.isLoading && <LoadingSkeleton />}
+        {diffs.isError && <ErrorState onRetry={() => void diffs.refetch()} />}
         {diffs.isSuccess && !diffs.data.items.length && <EmptyState testid="mi-no-diffs" title={t('mi.no_diffs')} />}
       </div>
       {/* 0.15.4 (migration 0085): every site of the file with its status and its missing data; the sites opened by a historical load are locked again here */}
