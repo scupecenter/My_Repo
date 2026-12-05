@@ -291,6 +291,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/link-triggers'],
   ['put', '/settings/link-triggers/:id'],
   ['post', '/settings/link-triggers/:id/preview'],
+  // Contract 0.15.4240 (4240): automation recipes, trigger -> action builder (I-1).
+  ['get', '/settings/automation-recipes'],
+  ['post', '/settings/automation-recipes'],
+  ['put', '/settings/automation-recipes/:id'],
+  ['post', '/settings/automation-recipes/:id/preview'],
+  ['get', '/settings/automation-recipes/:id/runs'],
   ['get', '/me/link-proposals'],
   ['post', '/link-proposals/:id/apply'],
   ['post', '/link-proposals/:id/dismiss'],

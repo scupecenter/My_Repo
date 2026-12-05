@@ -2727,6 +2727,47 @@ export const settingsHandlers = [
     if (!LINK_TRIGGERS.some((t) => t.id === String(params.id))) return problem(404, 'not_found', 'Not found');
     return HttpResponse.json({ dry_run: true, total: 1, items: [{ source_code: 'INV-001', target_register: 'procurement', target_code: 'PO-001', before: '2031-01-01', after: '2031-02-01' }] });
   }),
+  // ------------------------------------------------------------------ automation recipes (0.15.4240, migration 4240): trigger -> action builder (I-1)
+  http.get(`${B}/settings/automation-recipes`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      recipes: RECIPES,
+      registers: [{ register_key: 'invoices', name_en: 'Invoices', name_ar: 'الفواتير', fields: [{ code: 'due_date', field_type: 'date' }, { code: 'stage', field_type: 'list' }, { code: 'remark', field_type: 'text' }] }],
+      states: ['entry', 'in_review', 'in_approval', 'approved', 'voided'],
+      executed_now: ['assign', 'set_field', 'notify'],
+      phase_2: ['set_status', 'comment', 'create_task', 'create_record', 'webhook'],
+    });
+  }),
+  http.post(`${B}/settings/automation-recipes`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!Array.isArray(b.actions) || b.actions.length < 1) return fields({ path: '/actions', code: 'invalid' });
+    const id = `00000000-0000-4000-8000-00000000e${String(RECIPES.length + 1).padStart(3, '0')}`;
+    RECIPES.push({ id, name: String(b.name), register_key: String(b.register_key), trigger_event: String(b.trigger_event), trigger_field: (b.trigger_field as string | null) ?? null, trigger_value: (b.trigger_value as string | null) ?? null, schedule_every_hours: (b.schedule_every_hours as number | null) ?? null, trigger_filter: {}, actions: b.actions as never[], enabled: b.enabled === true, rev: 1, runs: 0, last_fired: null });
+    return HttpResponse.json({ id });
+  }),
+  http.put(`${B}/settings/automation-recipes/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const x = RECIPES.find((t) => t.id === String(params.id));
+    if (!x) return problem(404, 'not_found', 'Not found');
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (typeof b.enabled === 'boolean') x.enabled = b.enabled;
+    x.rev += 1;
+    return HttpResponse.json({ id: x.id });
+  }),
+  http.post(`${B}/settings/automation-recipes/:id/preview`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const x = RECIPES.find((t) => t.id === String(params.id));
+    if (!x) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({ dry_run: true, recipe: x.name, register_key: x.register_key, trigger_event: x.trigger_event, current_records: 1, sample: [{ id: '00000000-0000-4000-8000-00000000a001', code: 'INV-001' }], executed_now: ['assign', 'set_field', 'notify'], phase_2: [] });
+  }),
+  http.get(`${B}/settings/automation-recipes/:id/runs`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!RECIPES.some((t) => t.id === String(params.id))) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({ items: [] });
+  }),
   http.get(`${B}/me/link-proposals`, ({ request }) => {
     const g = guard(); if (g) return g;
     const st = new URL(request.url).searchParams.get('status') ?? 'open';
@@ -2958,6 +2999,7 @@ export const settingsHandlers = [
 import { SEC_LOG } from './settingsData';
 const SEC_LOG_LEN = () => SEC_LOG.length;
 const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; source_field: string; target_field: string; enabled: boolean; rev: number }[] = [];
+const RECIPES: { id: string; name: string; register_key: string; trigger_event: string; trigger_field: string | null; trigger_value: string | null; schedule_every_hours: number | null; trigger_filter: Record<string, unknown>; actions: never[]; enabled: boolean; rev: number; runs: number; last_fired: string | null }[] = [];
 const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; target_register: string; target_record: string; target_version: number; target_code: string | null; target_field: string; before: string | null; after: string; created_at: string; closed_at: string | null; new_record: string | null }[] = [
   { id: '00000000-0000-4000-8000-00000000b001', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a001', target_version: 1, target_code: 'PO-001', target_field: 'delivery_date', before: '2031-01-01', after: '2031-02-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
   { id: '00000000-0000-4000-8000-00000000b002', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a002', target_version: 1, target_code: 'PO-002', target_field: 'delivery_date', before: null, after: '2031-03-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },

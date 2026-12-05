@@ -235,6 +235,8 @@ import { AlertRulesController } from './settings/alert-rules.controller';
 import { AlertRulesService } from './settings/alert-rules.service';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
+import { AutomationRecipesController } from './settings/automation-recipes.controller';
+import { AutomationRecipesService } from './settings/automation-recipes.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';
 import { HistoricalWaiverService } from './settings/historical-waiver.service';
 import { DataResetController } from './settings/data-reset.controller';
@@ -363,7 +365,7 @@ OpsLimitsController,
 StartChecklistController,
       JobRegistryController, LinkFillsController,
       WeeklyDraftController, 
-LinkTriggersController, 
+LinkTriggersController, AutomationRecipesController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
@@ -433,7 +435,7 @@ OpsLimitsService,
 StartChecklistService,
       JobRegistryService, LinkFillsService,
       WeeklyDraftService, 
-LinkTriggersService, 
+LinkTriggersService, AutomationRecipesService,
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
