@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { StateChip } from '@/components/StateChip';
 import { kindOfState } from '@/lib/stateKinds';
+import { NoAccess } from './NoAccess';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useSiteLinked } from '@/api/p4c';
@@ -15,7 +16,7 @@ export function SiteLinkedRecords({ siteId }: { siteId: string }) {
   const q = useSiteLinked(siteId);
   const denied = q.error instanceof ApiError && q.error.status === 403;
   if (q.isLoading) return <p className="text-mute" data-testid="site-linked-loading">{t('common.loading')}</p>;
-  if (denied) return <p className="card p-6 text-mute" data-testid="site-linked-denied">{t('site.linked_denied')}</p>;
+  if (denied) return <div className="card p-6"><NoAccess testid="site-linked-denied" /></div>;
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="site-linked-error">{t('site.linked_failed')}</p>;
   const regs = q.data ?? [];
   if (regs.length === 0) return <p className="card p-6 text-mute" data-testid="site-linked-empty">{t('site.linked_empty')}</p>;
