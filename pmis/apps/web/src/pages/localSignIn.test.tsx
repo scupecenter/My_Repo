@@ -398,6 +398,7 @@ describe('hybrid mode list', () => {
       // contract 0.13.2: follow-up group C (Q267 cancel of a mistaken Quality snag record)
       // contract 0.14.0: site creation (Q460): the draft and its life
       // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
+      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/calendar/engine', 'PUT /settings/calendar/engine', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
       // contract 0.14.3: the one-time historical-load document waiver (Q462)
       // contract 0.14.5: the site map of the dashboard (OV-12)
       // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
