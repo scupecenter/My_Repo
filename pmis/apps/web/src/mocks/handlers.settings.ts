@@ -682,6 +682,8 @@ const PM_CATALOGUE = { registers: [{ key: 'procurement', name_en: 'Procurement',
 const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOGUE });
 
 const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
+const RD = { default: true, external: false, registers: {} as Record<string, boolean>, version: 1, updated_at: null as string | null };
+const recalcView = () => ({ default: RD.default, external: RD.external, registers: RD.registers, updated_at: RD.updated_at, updated_by: null, version: RD.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 const dupRowsView = () => ({ default: DR.default, registers: DR.registers, updated_at: DR.updated_at, updated_by: null, version: DR.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 /** 0.15.731: API tokens (off by default) and the tokens, kept in memory. A token is read-only with an end date; the secret is shown once. */
 const tokCfg: { enabled: boolean; max_days: number; max_per_user: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -1285,6 +1287,24 @@ export const settingsHandlers = [
     if (DR.default === b.default && JSON.stringify(DR.registers) === JSON.stringify(b.registers ?? {})) return problem(409, 'invalid_transition', 'These values are already set.');
     Object.assign(DR, { default: b.default as 'first' | 'last', registers: (b.registers ?? {}) as Record<string, 'first' | 'last'>, version: DR.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(dupRowsView(), tag(DR.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.7290 (7290): recalculate derived values after an import
+  http.get(`${B}/settings/imports/recalculate-derivatives`, () => { const g = guard(); if (g) return g; return HttpResponse.json(recalcView(), tag(RD.version)); }),
+  http.put(`${B}/settings/imports/recalculate-derivatives`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RD.version); if (p) return p;
+    const b = await body<{ default?: unknown; external?: unknown; registers?: Record<string, unknown>; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.default !== 'boolean') errs.push({ path: '/default', code: 'invalid' });
+    if (typeof b.external !== 'boolean') errs.push({ path: '/external', code: 'invalid' });
+    Object.entries(b.registers ?? {}).forEach(([k, v]) => { if (typeof v !== 'boolean') errs.push({ path: `/registers/${k}`, code: 'invalid' }); });
+    if (errs.length) return fields(...errs);
+    if (RD.default === b.default && RD.external === b.external && JSON.stringify(RD.registers) === JSON.stringify(b.registers ?? {})) return problem(409, 'invalid_transition', 'These values are already set.');
+    Object.assign(RD, { default: b.default as boolean, external: b.external as boolean, registers: (b.registers ?? {}) as Record<string, boolean>, version: RD.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(recalcView(), tag(RD.version));
   }),
 
   // ------------------------------------------------------------------ 0.15.322: the upload policy of the imports (D49 part 3)
