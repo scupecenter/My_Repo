@@ -148,7 +148,7 @@ export function AutomationCentre() {
             {runs.data && runs.data.runs.length === 0 && <tr><td colSpan={4} className="p-2 text-center text-mute" data-testid="au-no-runs">{t('automation.no_runs')}</td></tr>}
           </tbody>
         </table>
-        <Link className="text-xs underline" to="/admin/logs/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
+        <Link className="text-xs underline" to="/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
 
       <AssignmentRules />
