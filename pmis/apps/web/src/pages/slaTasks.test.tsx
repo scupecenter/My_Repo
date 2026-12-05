@@ -17,7 +17,7 @@ describe('Settings, SLA status of every task', () => {
     expect(within(panel).getByTestId('sla-task-A2')).toHaveAttribute('data-mode', 'undecided');
     expect(within(panel).getByTestId('sla-task-B1')).toHaveAttribute('data-mode', 'none');
     expect(within(panel).getByTestId('sla-task-NEW9')).toHaveAttribute('data-draft', 'true');
-    expect(within(panel).getByTestId('sla-task-edit-NEW9')).toHaveAttribute('href', '/admin/settings/workflow/editor');
+    expect(within(panel).getByTestId('sla-task-edit-NEW9')).toHaveAttribute('href', '/admin/settings/workflow');
     expect(within(panel).getByTestId('sla-tasks-banner')).toHaveAttribute('data-undecided', '2');
   });
 
