@@ -30,4 +30,8 @@ describe('design quality (UX-3)', () => {
       expect(s, f).not.toMatch(/return <p[^>]*>\{t\('common\.loading'\)\}<\/p>/);
     }
   });
+  it('has no bare Loading line left: only two titled drawers keep the word, and every other read uses the shared states', () => {
+    const hits = sources(root).filter((f) => !f.endsWith('components/States.tsx')).flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => l.includes("common.loading')}") ).map(() => f));
+    expect(hits.map((h) => h.replace(root, '')).sort()).toEqual(['/components/RegisterDrawer.tsx', '/components/TaskDrawer.tsx']);
+  });
 });

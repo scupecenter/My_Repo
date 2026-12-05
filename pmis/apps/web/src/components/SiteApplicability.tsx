@@ -1,4 +1,5 @@
 import { AlertTriangle, History, ShieldCheck } from 'lucide-react';
+import { QueryFallback } from './States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -31,7 +32,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
     setErr(errText(e, t));
   };
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="scope-error">{errText(q.error, t)}</p>;
-  if (!a) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!a) return <QueryFallback queries={[q]} />;
   type TaskRow = (typeof a.tasks)[number];
   const appliesText = (x: TaskRow) => (x.applies === null ? '–' : x.applies ? t('scope.applies') : t('scope.na'));
   const taskCols: StdCol<TaskRow>[] = [

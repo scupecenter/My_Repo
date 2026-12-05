@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { QueryFallback } from './States';
 import { NoAccess } from './NoAccess';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -13,8 +14,8 @@ export function SiteLinkedRecords({ siteId }: { siteId: string }) {
   const { t, i18n } = useTranslation();
   const q = useSiteLinked(siteId);
   const denied = q.error instanceof ApiError && q.error.status === 403;
-  if (q.isLoading) return <p className="text-mute" data-testid="site-linked-loading">{t('common.loading')}</p>;
   if (denied) return <div className="card p-6"><NoAccess testid="site-linked-denied" /></div>;
+  if (q.isLoading || q.isError) return <QueryFallback queries={[q]} testid="site-linked-loading" />;
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="site-linked-error">{t('site.linked_failed')}</p>;
   const regs = q.data ?? [];
   if (regs.length === 0) return <p className="card p-6 text-mute" data-testid="site-linked-empty">{t('site.linked_empty')}</p>;

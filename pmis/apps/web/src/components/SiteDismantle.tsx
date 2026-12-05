@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { QueryFallback } from './States';
 import { NoAccess } from './NoAccess';
 import { Link } from 'react-router-dom';
 import { useRegisterRecords } from '@/api/registers';
@@ -32,8 +33,8 @@ export function SiteDismantle({ siteId }: { siteId: string }) {
         <p className="me-auto text-sm text-mute" data-testid="site-dismantle-count">{t('site.dismantle_count', { count: rows.length })}</p>
         <Link className="btn" to="/registers/dismantle" data-testid="site-dismantle-open">{t('site.dismantle_open')}</Link>
       </div>
-      {q.isLoading ? <p className="text-mute">{t('common.loading')}</p>
-        : denied ? <div className="card p-6"><NoAccess testid="site-dismantle-denied" /></div>
+      {denied ? <div className="card p-6"><NoAccess testid="site-dismantle-denied" /></div>
+        : (q.isLoading || q.isError) ? <QueryFallback queries={[q]} />
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="site-dismantle-error">{t('site.dismantle_failed')}</p>
         : rows.length === 0 ? <p className="card p-6 text-mute" data-testid="site-dismantle-empty">{t('site.dismantle_empty')}</p>
         : <StandardTable screen="site-dismantle" testid="site-dismantle-table" cols={cols} rows={rows} rowId={(r) => r.id} rowTestId={() => 'site-dismantle-row'} exportName="site-dismantle" noun="records" />}

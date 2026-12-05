@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { fieldErrors } from '@/api/auth';
@@ -20,7 +21,7 @@ export function InviteAccept() {
   const [again, setAgain] = useState('');
   const [mismatch, setMismatch] = useState(false);
 
-  if (preview.isLoading) return <Shell testid="invite-loading"><p className="text-mute">{t('common.loading')}</p></Shell>;
+  if (preview.isLoading) return <Shell testid="invite-loading"><QueryFallback queries={[preview]} testid="invite-loading-state" /></Shell>;
   if (preview.isError || !preview.data) {
     // One answer for every link that does not work: the page never says why.
     const limited = preview.error instanceof ApiError && preview.error.status === 429;

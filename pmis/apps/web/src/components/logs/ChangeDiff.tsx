@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import { QueryFallback } from '../States';
 import { useTranslation } from 'react-i18next';
 import { useEntityChanges, type FieldChange } from '@/api/logs';
 import { fmtDateTime } from '@/lib/time';
@@ -27,7 +28,7 @@ export function ChangeDiff({ entityType, entityId }: { entityType: string; entit
   return (
     <div className="mt-3" data-testid="change-diff">
       <h4 className="mb-1 font-semibold">{t('logs.diff_title')}</h4>
-      {q.isLoading && <p className="text-sm text-mute">{t('common.loading')}</p>}
+      {(q.isLoading || q.isError) && <QueryFallback queries={[q]} />}
       {q.isError && <p role="alert" className="text-sm text-lateInk">{t('errors.generic')}</p>}
       {q.isSuccess && groups.length === 0 && <p className="text-sm text-mute" data-testid="change-diff-empty">{t('logs.fh_empty')}</p>}
       <ol className="space-y-2">

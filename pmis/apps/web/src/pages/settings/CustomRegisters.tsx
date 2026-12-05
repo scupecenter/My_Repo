@@ -1,4 +1,5 @@
 import { Eye, EyeOff, Pencil, Plus, Power } from 'lucide-react';
+import { QueryFallback } from '@/components/States';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +52,7 @@ export function CustomRegisters() {
           <Plus size={14} aria-hidden /> {t('custreg.new')}
         </button>
       </div>
-      {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
+      {(q.isLoading || q.isError) ? <QueryFallback queries={[q]} /> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>
       ) : (
         <table className="w-full text-sm" data-testid="custreg-table">
