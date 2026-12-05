@@ -4943,6 +4943,7 @@
       "generated_form": "Generated form"
     },
     "lib": {
+      "loading": "Document type",
       "title": "Document Library",
       "code": "Code",
       "kind": "Kind",
