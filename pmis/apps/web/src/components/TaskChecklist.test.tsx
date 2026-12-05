@@ -11,7 +11,7 @@ describe('TaskChecklistPanel', () => {
   it('adds an item, ticks it (who and when show), unticks it and removes it', async () => {
     await signIn('pm');
     const u = userEvent.setup();
-    renderApp(<TaskChecklistPanel taskId={TASK} />, { locale: 'en' });
+    renderApp(<TaskChecklistPanel taskId={TASK} taskCode="A1" />, { locale: 'en' });
     expect(await screen.findByTestId('tchk-none')).toBeInTheDocument();
     await u.type(screen.getByTestId('tchk-label'), 'Check the earthing');
     await u.click(screen.getByTestId('tchk-add'));
@@ -29,7 +29,7 @@ describe('TaskChecklistPanel', () => {
 
   it('a reader without the edit right sees the list but no add form and no remove button', async () => {
     await signIn('auditor');
-    renderApp(<TaskChecklistPanel taskId={TASK} />, { locale: 'ar' });
+    renderApp(<TaskChecklistPanel taskId={TASK} taskCode="A1" />, { locale: 'ar' });
     expect(await screen.findByTestId('task-checklist')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'قائمة التحقق' })).toBeInTheDocument();
     expect(screen.queryByTestId('tchk-label')).toBeNull();
