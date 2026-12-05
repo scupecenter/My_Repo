@@ -298,6 +298,8 @@ info:
     - 0.15.882 (2026-11-29): F5, a Quality inspection can only name a snag of its own site (migration 0882, mirror `db/sql/882_quality_snag_site.sql`). No endpoint or schema change. A save of a Quality inspection that names a snag of another site answers 422 `validation_failed` on `/snag_id` (`snag_other_site`); rows that already disagree are left as they are. No grant, role, permission or default change.
     - 0.15.859 (2026-11-29): the relations map of a site (L8; migration 0859, mirror `db/sql/859_site_relations_map.sql`). Additive, read only. New `GET /registers/site-relations/{site_id}` (`getSiteRelations`): `nodes` (the enabled site registers with records the caller can see, with the count and whether they take part in a declared link) and `edges` (each active declared link whose source register has records at the site, with exact counts `rows`, `resolved` and `broken` over all the records of the site). No table, no grant, role or permission change; the register view and the region rule apply as for the lists.
     - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
+    - 0.15.1099 (2026-11-30): the on_target_void policy of the declared register links (R3-20 / LH-5, migration 1099, mirror `db/sql/1099_link_on_target_void.sql`). Additive. `register_links.on_target_void` (`allow`, `warn`, `block`; default `warn`): `RegisterLinkEntry` gains it and the catalogue save accepts it. New `GET /registers/{register_key}/records/{record_id}/void-link-check` (`voidLinkCheck`): per active non-allow link targeting the record, how many current rows point at it (counts only). The void refuses with 409 `link_target_blocked` while an active `block` link has a current row pointing at the record; with the default no link blocks. No grant, role or permission change.
+    - 0.15.1001 (2026-11-29): the state of each linked record in the Linked records view of a site (migration 1000). Additive, read only. Each entry of `links` in `GET /registers/site-linked/{site_id}` also carries `state` (the workflow state of the target). The rows returned and who sees them are unchanged; voided targets are still not listed.
     - 0.15.959 (2026-11-30): one Pipeline card and the treemap inside Region health (DB-M; migration 0959, mirror `db/sql/958_dash_pipeline_merge.sql`). The dashboard cards `sites_treemap` and `pipeline_funnel` (0802) leave the Settings > Dashboard catalogue: the funnel is a style of the Pipeline card (Rings, Track, Flow, List, Funnel; Rings by default, List on a phone; the existing pipeline-variant setting A or B still picks the default) and the treemap is a style of the Region health card. No endpoint, field or permission changes. A saved layout that names a removed card is ignored by the screen.
     - 0.15.958 (2026-11-30): a dashboard card per discipline (DB-K, DB-X; migration 0958, mirror `db/sql/957_dash_kpi_disciplines.sql`). Additive. The card code `kpi_disciplines` joins the dashboard settings catalogue (Settings > Dashboard shows, hides and orders it like the other cards). No endpoint, field or permission changes: the card reads GET /dashboard (streams) and GET /dashboard/ops (procurement, power and fiber). A tile counts the sites that reached the last stage of the stream, out of the sites the stream applies to, never summed weights.
     - 0.15.957 (2026-11-29): a `scan` register column type (decision 5 item 2; migration 0957, mirror `db/sql/956_register_scan_column.sql`; builds on 0.15.956). Additive. `RegisterColumnType` gains `scan`: a text column whose record form shows the camera scan button next to the input; `RegisterField.scan` (true) tells the form. Values are plain text. No new table, no permission change.
@@ -18491,6 +18493,37 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/{register_key}/records/{record_id}/void-link-check:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: voidLinkCheck
+      summary: 'LH-5 (0.15.1099): the preflight of the void dialog - per active non-allow link targeting this record, how many current rows point at it (counts only)'
+      x-db-path: reg_void_link_check
+      responses:
+        '200':
+          description: The pointing rows per link (counts only, never which rows).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, field_code, policy, rows]
+                      properties:
+                        register_key: { type: string }
+                        field_code: { type: string }
+                        policy: { type: string, enum: [warn, block] }
+                        rows: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /registers/{register_key}/records/{record_id}/void:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -27734,6 +27767,7 @@ components:
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
+        on_target_void: { type: string, enum: [allow, warn, block], description: 'LH-5 (0.15.1099): what the void of a linked target means for the rows pointing at it. Default warn; block refuses the void while a current row points at the record.' }
     RegisterLinkCatalogue:
       type: object
       required: [links, version, can_edit]
