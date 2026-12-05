@@ -139,6 +139,10 @@ import { ForecastMethodController } from './dashboard/forecast-method.controller
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
+import { SystemValuesController } from './settings/system-values.controller';
+import { SystemValuesService } from './settings/system-values.service';
+import { WeatherController } from './weather/weather.controller';
+import { WeatherService } from './weather/weather.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
 import { GoalsController } from './dashboard/goals.controller';
@@ -156,6 +160,8 @@ import { DashboardFinanceService } from './dashboard/dashboard-finance.service';
 import { DelayPeriodsController } from './dashboard/delay-periods.controller';
 import { DelayPeriodsService } from './dashboard/delay-periods.service';
 import { TaskChecklistController } from './workflow/task-checklist.controller';
+import { TimeController } from './time/time.controller';
+import { TimeService } from './time/time.service';
 import { TaskChecklistService } from './workflow/task-checklist.service';
 import { ProjectStatusService } from './dashboard/project-status.service';
 import { WeightsController } from './dashboard/weights.controller';
@@ -354,12 +360,20 @@ export function appModuleFor(config: AppConfig) {
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
       NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
-TrainingModeController, CapacityController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, StartChecklistController, OpsLimitsController, GuestAccessController, ApiTokensController, AccessTransparencyController, JobRegistryController, LinkFillsController, WeeklyDraftController, LinkTriggersController,
-ApprovalLimitsController,
+TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController,
+OpsLimitsController, 
+StartChecklistController,
+      JobRegistryController, LinkFillsController,
+      WeeklyDraftController, 
+LinkTriggersController, 
+GuestAccessController,
+      CapacityController,
+      ApprovalLimitsController,
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
+      TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
       OnAirBoardController, // 0.15.896 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
@@ -377,6 +391,8 @@ ApprovalLimitsController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+      SystemValuesController, // 0.15.2785 (own line)
+      WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
@@ -406,21 +422,80 @@ ApprovalLimitsController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
-      CustomWidgetsService, CustomRegistersService, DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService, InvitationsService,
-      AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService, DepartmentsService, MessagesService, AnnouncementsService,
-      IdempotencyService, RegionsService, RolesService, PermissionsService, AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService,
-      MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService,
-      SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService, NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService,
-      ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService, TrainingModeService, CapacityService, DashboardService,
-      DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService,
-      DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService,
-      AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, HealthChecks, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService,
-      DownloadLocksService, NewDeviceService, StartChecklistService, OpsLimitsService, GuestAccessService, ApiTokensService, AccessTransparencyService, SecurityPagesService, JobRegistryService, LinkFillsService, WeeklyDraftService, LinkTriggersService, ApprovalLimitsService, PartialCreditService,
-      TaskChecklistService, MediaExportService, DashboardFinanceService, MediaService, GeoService, DataQualityService, SnapshotWeekdayService, DashboardTabActivitiesService, StageTimesService, ProgressRagService, ChangeLogService, OutboundService, ForecastMethodService, CurveSourceService,
-      DashboardFlowService, ProgressCurveService, ForecastWindowService, WarrantyDefaultMonthsService, SchedulesService, FileLimitsService, PasskeyService, DuplicateRowsSettingsService, TemplateNoticeSettingsService, ScenarioService, ListCataloguesService, 
-      { provide: MailPort, useClass: OutboxMail }, MasterImportService, MappingService, ContractorsService, CompanyRecordsService, CompanyOnboardingService, ContractorPerformanceService, CompanyScoreService, SavedViewsService, FilterCatalogService, LabelsService, RecordTemplatesService,
-      SearchService, MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, AbsencesService, ReassignmentService, DailyPlanService, StaffRegistryService, DataResetService, DataResetArchiveService, MaintenanceService, LibraryMenuService,
-      DataHubService, FinanceHubService, FinanceControlsService, FinanceBudgetService, DashboardCacheService, SessionGuard, DashboardCacheInvalidator, TxInterceptor, ExportLockInterceptor, ProblemFilter,
+      CustomWidgetsService, // 0.15.594 (own line)
+      CustomRegistersService,
+      { provide: APP_CONFIG, useValue: config },
+      DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
+      InvitationsService, // 0091
+      AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
+      DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
+      AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
+      NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
+TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService,
+OpsLimitsService, 
+StartChecklistService,
+      JobRegistryService, LinkFillsService,
+      WeeklyDraftService, 
+LinkTriggersService, 
+GuestAccessService,
+      CapacityService, HealthChecks,
+      PartialCreditService, // 0.15.269 progress standards
+      TaskChecklistService, // 0.15.887 (own line)
+      TimeService, // 0.15.1452 (own line)
+      MediaExportService, // media export (own line)
+      DashboardFinanceService, // 0.15.206 (own line)
+      MediaService, // 0.15.292
+      GeoService, // 0.15.539 (own line)
+      DataQualityService, // 0.15.538
+      SnapshotWeekdayService, // 0.15.430 (own line)
+      DashboardTabActivitiesService, // 0.15.1220 (own line)
+      StageTimesService, // 0.15.482 (own line)
+      ProgressRagService, // 0.15.432 (own line)
+      ChangeLogService, // 0.15.433 (own line)
+      OutboundService, // 0.15.475 (own line)
+      ForecastMethodService, // 0.15.474 (own line)
+      CurveSourceService, // 0.15.1190 (own line)
+      DashboardFlowService,
+      ProgressCurveService, // 0.15.1190 (own line)
+      ForecastWindowService, // 0.15.431 (own line)
+      WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      SystemValuesService, // 0.15.2785 (own line)
+      WeatherService, // 0.15.2770 (own line)
+      SchedulesService, // 0.15.2772 (own line)
+      FileLimitsService, // 0.15.2771 (own line)
+      PasskeyService, // S4
+      DuplicateRowsSettingsService,
+      TemplateNoticeSettingsService,
+      ScenarioService, // P1 (0052)
+      ListCataloguesService,
+      // P8 mails (MailPort) go through P9's mail outbox
+      { provide: MailPort, useClass: OutboxMail },
+      MasterImportService, MappingService,
+      ContractorsService,
+      CompanyRecordsService, CompanyOnboardingService,
+      ContractorPerformanceService,
+      CompanyScoreService,
+      SavedViewsService, FilterCatalogService,
+      LabelsService, // 0.15.620
+      RecordTemplatesService, // 0.15.621
+      SearchService, // 0.15.17 (F4)
+      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
+      AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
+      DailyPlanService, // 0.15.67 (migration 0149)
+      StaffRegistryService, // 0.15.56 (0142)
+      DataResetService, DataResetArchiveService, MaintenanceService, // 0.15.62 (0146)
+      LibraryMenuService, // 0.15.70 (0151, W5)
+      DataHubService, // 0.15.311 (0400)
+      FinanceHubService, // 0.15.361 (0406)
+      FinanceControlsService, // 0.15.1065 (GR-7)
+      FinanceBudgetService, // 0.15.673 (0673)
+      DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
+      { provide: APP_GUARD, useClass: SessionGuard },
+      { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
+      { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
+      { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
+      { provide: APP_FILTER, useClass: ProblemFilter },
+      ApprovalLimitsService,
     ],
   })
   class AppModule {}
