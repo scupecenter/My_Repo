@@ -22,7 +22,7 @@ export function PageTitle() {
   const pn = useUiProductName();
   const def = route.key ? defs.data?.find((d) => d.register_key === route.key) : undefined;
   const regName = def ? ((ar && def.name_ar) || def.name_en) : '';
-  let head: string | null = null;
+  let head: string | null;
   if (route.kind === 'register') head = regName || null;
   else if (route.kind === 'record') {
     const code = record.data?.site_code ?? '';
