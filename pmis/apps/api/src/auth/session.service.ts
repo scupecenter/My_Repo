@@ -32,6 +32,10 @@ interface LoadedRow {
   theme: string;
   ui_brand: string | null;
   brand: string;
+  view_as_user_id: string | null;
+  view_as_started_at: Date | null;
+  view_as_name: string | null;
+  view_as_employee_id: string | null;
 }
 
 export const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -83,8 +87,9 @@ export class SessionService {
              (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - make_interval(hours => ops_limit('session.idle_hours'))) AS valid,
              (s.revoked_at IS NOT NULL) AS revoked,
              u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme,
-             u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
-      FROM user_sessions s JOIN users u ON u.id = s.user_id
+             u.ui_brand, ui_effective_brand(u.ui_brand) AS brand,
+             s.view_as_user_id::text AS view_as_user_id, s.view_as_started_at, va.display_name AS view_as_name, va.employee_id AS view_as_employee_id
+      FROM user_sessions s JOIN users u ON u.id = s.user_id LEFT JOIN users va ON va.id = s.view_as_user_id
       WHERE s.token_hash = ${sha256Hex(token)}`);
     const r = rows[0];
     if (r && !r.valid && !r.revoked && onExpired) onExpired(r.id); // migration 0045: security log session_expired (once per session)
@@ -93,6 +98,7 @@ export class SessionService {
       session: {
         id: r.id, authMethod: r.auth_method, csrfToken: r.csrf_token, createdAt: r.created_at, lastActivityAt: r.last_activity_at,
         expiresAt: r.expires_at, stepupAt: r.stepup_at, twoFactor: r.two_factor, dbNow: r.db_now,
+        viewAs: r.view_as_user_id ? { userId: r.view_as_user_id, displayName: r.view_as_name ?? '', employeeId: r.view_as_employee_id?.trim() || null, startedAt: r.view_as_started_at ?? r.db_now } : null,
       },
       user: {
         id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone,

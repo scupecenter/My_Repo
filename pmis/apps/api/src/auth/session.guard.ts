@@ -61,6 +61,14 @@ export class SessionGuard implements CanActivate {
       await this.sessions.touch(session.id, screen && SCREEN_RE.test(screen) ? screen : null);
     }
 
+    // 0905 (N-092, view-as): a view-as session is read-only. Only the two view-as doors and signing out may write.
+    if (session.viewAs && !SAFE_METHODS.has(req.method)) {
+      const p = req.path;
+      if (!p.endsWith('/settings/view-as/start') && !p.endsWith('/settings/view-as/end') && !p.endsWith('/auth/logout')) {
+        throw new ProblemException(403, 'view_as_read_only', { detail: 'Read-only while you view the workspace as another user. End the view-as first.' });
+      }
+    }
+
     const state = await this.states.get(user.id, user.email, user.status);
     req.auth = { session, user, state, ip: req.ip ?? null, live };
 
