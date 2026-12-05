@@ -1,5 +1,7 @@
 # Executive weekly pack (dashboard item 7, migration 0861, contract 0.15.861)
 
+Status (checked against main 2026-12-04): built, code found: `db/sql/861_weekly_pack.sql`.
+
 No new table, job, endpoint or setting: the pack is a new content kind of the existing Master export and its schedule (Settings > Data > Scheduled export).
 
 ## What the owner gets
