@@ -3,8 +3,8 @@
 --
 --   1. sites.site_code is unique among non-cancelled sites only: a cancelled site releases its Site ID; a merged (hidden) site keeps it. The partial unique
 --      index is the hard rule. site_new_clean (the 0185 wrapper over site_new_clean_core) turns the cancelled-only duplicate error into the warning
---      duplicate_cancelled - never a block; an active site with the Site ID still blocks. Every create path (the manual form, the New sites template, bulk
---      batches, Master creation) keeps calling site_new_clean and so gets the same warning: no create path changes.
+--      duplicate_cancelled - never a block; an active site or an open draft holding the Site ID still blocks. Every create path (the manual form,
+--      the New sites template, bulk batches, Master creation) keeps calling site_new_clean and so gets the same warning: no create path changes.
 --   2. site_uncancel_guard: restoring a cancelled site whose Site ID an active site now holds is refused (duplicate_active_site, with the active site in
 --      extra): change the Site ID of the site being restored (site_admin_change_code), or leave it cancelled. A BEFORE trigger on overall_status, so every
 --      restore path (the Change Control withdrawal of 0061 and any future one) is covered without touching it.
@@ -59,7 +59,8 @@ BEGIN
   IF NOT dup OR jsonb_array_length(rest) > 0 THEN RETURN res; END IF;
   code := res -> 'clean' ->> 'site_code';
   IF code IS NULL OR code = ''
-     OR EXISTS (SELECT 1 FROM public.sites s WHERE s.overall_status <> 'cancelled' AND public.site_new_code(s.site_code) = code) THEN RETURN res; END IF;
+     OR EXISTS (SELECT 1 FROM public.sites s WHERE s.overall_status <> 'cancelled' AND public.site_new_code(s.site_code) = code)
+     OR EXISTS (SELECT 1 FROM public.site_drafts d WHERE d.site_code = code AND d.status IN ('entry', 'in_approval') AND d.id IS DISTINCT FROM p_draft) THEN RETURN res; END IF;
   RETURN jsonb_set(jsonb_set(res, '{errors}', rest), '{warnings}', coalesce(res -> 'warnings', '[]'::jsonb)
     || public.site_new_err('site_code', 'duplicate_cancelled', 'A cancelled site with this Site ID exists. The Site ID can be used again.')
     || public.site_new_dup_warnings(res -> 'clean', p_draft));
