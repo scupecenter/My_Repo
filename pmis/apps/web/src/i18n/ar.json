@@ -6181,6 +6181,8 @@
     "type_number": "رقم",
     "type_currency": "عملة",
     "type_percentage": "نسبة مئوية",
+    "type_rating": "تقييم (1–10)",
+    "type_duration": "مدة (س:د:ث)",
     "type_date": "تاريخ",
     "type_datetime": "تاريخ ووقت",
     "type_yes_no": "نعم / لا",
@@ -6343,6 +6345,9 @@
     "no_rows": "لا توجد أسطر بعد.",
     "add_row": "إضافة سطر",
     "item_code": "رمز صنف المخزن",
+    "rating": "تقييم",
+    "rating_star": "{{n}} من 10",
+    "duration_hint": "س:د:ث",
     "rows_one": "سطر واحد",
     "rows_other": "{{count}} أسطر"
   },
