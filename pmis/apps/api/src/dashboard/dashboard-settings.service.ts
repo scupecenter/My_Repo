@@ -18,6 +18,7 @@ interface SettingsJson {
   stale_idle_days: number;
   ops_stale_days: number;
   invoice_due_soon_days: number;
+  permit_expiring_days: number;
   updated_at: string | null;
   updated_by: string | null;
   catalogue: unknown;
@@ -67,6 +68,7 @@ export class DashboardSettingsService {
       stale_idle_days: j.stale_idle_days,
       ops_stale_days: j.ops_stale_days,
       invoice_due_soon_days: j.invoice_due_soon_days,
+      permit_expiring_days: j.permit_expiring_days,
       catalogue: j.catalogue,
       updated_at: j.updated_at,
       updated_by,
@@ -100,6 +102,9 @@ export class DashboardSettingsService {
         : {}),
       ...(b.invoice_due_soon_days !== undefined
         ? { invoice_due_soon_days: b.invoice_due_soon_days }
+        : {}),
+      ...(b.permit_expiring_days !== undefined
+        ? { permit_expiring_days: b.permit_expiring_days }
         : {}),
     };
     const r = await this.db.tx.$queryRaw<{ j: SettingsJson }[]>(Prisma.sql`

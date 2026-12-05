@@ -27094,6 +27094,8 @@ export interface components {
             ops_stale_days?: number;
             /** @description 0.15.2775 (migration 2775): an open invoice due within this many days counts as due soon on the L4 ops card (default 7). Optional on a save; absent keeps the stored value. */
             invoice_due_soon_days?: number;
+            /** @description 0.15.2802 (migration 2802): an approved, dated permit whose validity ends within this many days counts as expiring on the permits card (default 14). Optional on a save; absent keeps the stored value. */
+            permit_expiring_days?: number;
         };
         /** @description 0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on. */
         OutboundOverview: {

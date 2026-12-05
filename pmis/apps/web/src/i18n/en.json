@@ -7041,6 +7041,7 @@
     "ops_thresholds_note": "When the L4 ops card counts an open risk or issue as stale, and an open invoice as due soon.",
     "ops_stale_days": "Stale after (days)",
     "invoice_due_soon_days": "Invoice due soon within (days)",
+    "permit_expiring_days": "Permit expiring within (days)",
     "title": "Dashboard",
     "note": "Global settings of the dashboard: targets, KPI thresholds, and the cards each tab shows and their order. Every save needs a reason, is audited and is versioned. Each user's own layout and saved filters stay in the browser.",
     "targets": "Targets",

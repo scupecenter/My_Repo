@@ -573,6 +573,7 @@ let dashState = {
   tabs: { pmo: { order: [] as string[], hidden: [] as string[] }, cw: { order: [] as string[], hidden: [] as string[] }, te: { order: [] as string[], hidden: [] as string[] } },
   ops_stale_days: 30,
   invoice_due_soon_days: 7,
+  permit_expiring_days: 14,
   updated_at: null as string | null,
   updated_by: null as null | { id: string; display_name: string; employee_id: string | null },
 };
@@ -868,10 +869,11 @@ export const settingsHandlers = [
   http.get(`${B}/settings/dashboard`, () => { const g = guard(); if (g) return g; return HttpResponse.json(dashView(), tag(dashState.version)); }),
   http.put(`${B}/settings/dashboard`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { targets: typeof dashState.targets; thresholds: typeof dashState.thresholds; tabs: typeof dashState.tabs; ops_stale_days?: number; invoice_due_soon_days?: number };
+    const b = (await request.json()) as { targets: typeof dashState.targets; thresholds: typeof dashState.thresholds; tabs: typeof dashState.tabs; ops_stale_days?: number; invoice_due_soon_days?: number; permit_expiring_days?: number };
     dashState = { ...dashState, version: dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs,
       ...(b.ops_stale_days !== undefined ? { ops_stale_days: b.ops_stale_days } : {}),
       ...(b.invoice_due_soon_days !== undefined ? { invoice_due_soon_days: b.invoice_due_soon_days } : {}),
+      ...(b.permit_expiring_days !== undefined ? { permit_expiring_days: b.permit_expiring_days } : {}),
       updated_at: new Date().toISOString() };
     return HttpResponse.json(dashView(), tag(dashState.version));
   }),
