@@ -7,6 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { pgInfo } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
+import { limit } from '../ops/ops-limits';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
@@ -40,9 +41,6 @@ const approveBody = z.object({ reason: z.string().max(2000), scope_hash: z.strin
 const partsQuery = z.string().regex(/^[a-z_]{2,40}(,[a-z_]{2,40}){0,63}$/).optional();
 const runBody = z.object({ confirm_text: confirm }).strict();
 const settingsBody = z.object({ reason: z.string().max(2000), request_expiry_minutes: z.unknown(), backup_max_age_hours: z.unknown(), cooloff_minutes: z.unknown().optional() }).passthrough();
-
-/** How long the database part of a run may take (one transaction). */
-const RUN_TIMEOUT_MS = 60 * 60 * 1000;
 
 /**
  * The project data reset in Settings (owner decisions 2026-11-24, migration 0146, contract 0.15.62). Every rule is decided by the database doors
@@ -234,7 +232,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     return this.db.client.$transaction(async (tx) => {
       await applyContext(tx, rc);
       return this.db.runIn(tx, fn, rc);
-    }, { maxWait: 10_000, timeout: opts.timeout ?? 30_000 });
+    }, { maxWait: 10_000, timeout: opts.timeout ?? limit('tx.query_seconds') * 1000 });
   }
 
   private async background(id: string, rc: RequestContext, qdir: string): Promise<void> {
@@ -256,7 +254,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       await this.maintenance.drain(15_000);
       try {
         await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_execute(${id}::uuid) AS r`),
-          { timeout: RUN_TIMEOUT_MS });
+          { timeout: limit('tx.data_reset_seconds') * 1000 });
         committed = true;
       } catch (e) {
         const msg = (pgInfo(e)?.message ?? (e instanceof Error ? e.message : 'unknown error')).replace(/\s+/g, ' ').slice(0, 1500);

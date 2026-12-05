@@ -11,6 +11,7 @@ import { SyslogService } from '../auth/syslog.service';
 import { StepUpService } from '../auth/step-up.service';
 import { IdempotencyService } from '../common/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
+import { limit } from '../ops/ops-limits';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { attachmentHeader, safePart } from '../documents/naming';
@@ -121,7 +122,7 @@ export class MediaExportService {
         await applyContext(tx, { ip: null, userAgent: null, requestId: null, userId });
         return this.db.runIn(tx, fn);
       },
-      { maxWait: 10_000, timeout: 600_000 },
+      { maxWait: 10_000, timeout: limit('exports.tx_seconds') * 1000 },
     );
   }
 

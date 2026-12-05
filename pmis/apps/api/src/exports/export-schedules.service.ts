@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { ProblemException } from '../common/problem';
+import { limit } from '../ops/ops-limits';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
@@ -144,7 +145,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.export_schedules')) AS ok`;
       if (!lock[0]?.ok) return [] as UnattendedRow[];
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT export_schedules_due_unattended() AS r`)[0]?.r ?? [];
-    }, { maxWait: 10_000, timeout: 30_000 });
+    }, { maxWait: 10_000, timeout: limit('tx.query_seconds') * 1000 });
     let started = 0;
     for (const s of due) {
       const gos: (() => void)[] = [];
@@ -169,7 +170,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
             }
             return true;
           });
-        }, { maxWait: 10_000, timeout: 60_000 });
+        }, { maxWait: 10_000, timeout: limit('tx.jobs_seconds') * 1000 });
         if (ok) { for (const go of gos) go(); started += gos.length; }
       } catch (e) {
         this.log.warn(`unattended export ${s.id}: ${e instanceof Error ? e.message : String(e)}`);
