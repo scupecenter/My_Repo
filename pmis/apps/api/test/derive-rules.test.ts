@@ -10,6 +10,7 @@ import { partyWithContract } from './p4b-helpers';
  * Migration 0363: cross-register derive. The GECOL record shows the contractor of the Procurement record of its site (the seeded rule) to a viewer who has NO right
  * on Procurement, only the configured value and never the Procurement record; the rules are edited through the settings door (reason, If-Match, validated), and a
  * disabled rule shows nothing.
+ * Migration 4279 (F8): the GECOL rules read through the declared link (procurement_record_id), so the linked order wins over the latest same-site order.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -62,5 +63,36 @@ describe('derive rules', () => {
     expect((await read()).procurement_contractor).toBeUndefined();
     // a person without the Settings right cannot edit
     expect((await t.entry.api.call('put', '/settings/derive-rules', { reason: 'no', rules: [] }, { 'If-Match': `"${off.body.version}"` })).status).toBe(403);
+  });
+  it('follows the declared link, not the latest same-site order (F8, 4279)', async () => {
+    // the first case in this file switches every rule off; switch them back on (the afterAll restores the saved setting)
+    const admin0 = await plainAdmin(app, db);
+    const cur0 = (await admin0.api.call('get', '/settings/derive-rules')).body as { version: number; rules: Record<string, unknown>[] };
+    expect((await admin0.api.call('put', '/settings/derive-rules', { reason: 'F8 test', rules: cur0.rules.map((r) => ({ ...r, enabled: true })) }, { 'If-Match': `"${cur0.version}"` })).status).toBe(200);
+    const t = await team(app, db, 'gecol', 'gecol', 7);
+    const oldParty = await partyWithContract(db, { name: 'Derive Old Co', type: 'cw_contractor' });
+    const newParty = await partyWithContract(db, { name: 'Derive New Co', type: 'cw_contractor' });
+    const mkOrder = (pr: string, party: string, at: string) => db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, current_level, external_party_id)
+       VALUES (gen_random_uuid(), 1, 'procurement', $1, 7, 'approved', true, $2::jsonb, $3::timestamptz, 3, $4) RETURNING id, entity_id`,
+      [t.site.id, JSON.stringify({ pr_no: pr }), at, party]);
+    const oldOrder = (await mkOrder('PR-OLD-8', oldParty, '2026-01-05 09:00:00+02')).rows[0];
+    await mkOrder('PR-NEW-8', newParty, '2026-01-06 09:00:00+02');
+    // the GECOL record names the OLDER order through its declared link
+    const g = (await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, current_level)
+       VALUES (gen_random_uuid(), 1, 'gecol', $1, 7, 'approved', true, $2::jsonb, now(), 3) RETURNING id`,
+      [t.site.id, JSON.stringify({ pr_no: 'GP-8', request_date: '2026-01-05', procurement_record_id: oldOrder.entity_id })])).rows[0];
+    const body = (await t.entry.api.call('get', recPath('gecol', g.id))).body as Record<string, any>;
+    expect(body.derived.procurement_pr_no).toBe('PR-OLD-8');   // the linked order, not the latest same-site one
+    expect(body.derived.procurement_contractor).toMatchObject({ name: 'Derive Old Co', type: 'cw_contractor' });
+    expect(body.procurement_pr_no).toBe('PR-OLD-8');
+    // the setting itself carries the link
+    const admin = await plainAdmin(app, db);
+    const cur = (await admin.api.call('get', '/settings/derive-rules')).body as { rules: Record<string, unknown>[] };
+    for (const key of ['gecol_procurement_contractor', 'gecol_procurement_pr_no']) {
+      const rule = cur.rules.find((r) => r.key === key);
+      expect(rule).toMatchObject({ link_field: 'procurement_record_id', site_fallback: true });
+    }
   });
 });
