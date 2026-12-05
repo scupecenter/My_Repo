@@ -11834,7 +11834,10 @@
     "kind_link_trigger": "اقتراح رابط",
     "kind_data_reset": "تصفير البيانات",
     "kind_site_draft": "موقع جديد",
-    "kind_library_form_template": "قالب نموذج"
+    "kind_library_form_template": "قالب نموذج",
+    "kind_task_approval": "اعتماد مهمة",
+    "kind_register_approval": "اعتماد سجل",
+    "kind_import_intake": "اسم في استيراد البيانات"
   },
   "myDay": {
     "title": "يومي",
