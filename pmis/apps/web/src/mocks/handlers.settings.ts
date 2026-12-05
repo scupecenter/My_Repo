@@ -617,6 +617,9 @@ let csState = { version: 0, source: 'snapshots', updated_at: null as string | nu
 const csView = () => ({ ...csState });
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
 const fmView = () => ({ ...fmState });
+// register page size (contract 0.15.4070, SET-DEEP-21): the setting registers.page_size, default 100 (the size the code used before)
+let rpsState = { page_size: 100, version: 0, updated_at: null as string | null };
+const rpsView = () => ({ ...rpsState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
@@ -1001,6 +1004,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     ragState = { version: ragState.version + 1, saved, updated_at: new Date().toISOString() };
     return HttpResponse.json(ragView(), tag(ragState.version));
+  }),
+  // ------------------------------------------------------------------ register page size (contract 0.15.4070, SET-DEEP-21)
+  http.get(`${B}/settings/register-page-size`, () => { const g = guard(); if (g) return g; return HttpResponse.json(rpsView(), tag(rpsState.version)); }),
+  http.put(`${B}/settings/register-page-size`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, rpsState.version); if (p) return p;
+    const b = (await request.json()) as { page_size?: number; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!Number.isInteger(b.page_size) || b.page_size! < 10 || b.page_size! > 500) errs.push({ path: '/page_size', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    rpsState = { page_size: b.page_size!, version: rpsState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(rpsView(), tag(rpsState.version));
   }),
   // ------------------------------------------------------------------ change log of the dashboard and goals settings (contract 0.15.433, settings review gap 6)
   http.get(`${B}/settings/change-log`, ({ request }) => {
