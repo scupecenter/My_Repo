@@ -231,6 +231,13 @@ export async function superDbTplst(): Promise<PgClient> {
   return c;
 }
 
+/** Superuser connection to the template-workflow-publish database (migration 7503; see global-setup). */
+export async function superDbTplwp(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_TPLWP });
+  await c.connect();
+  return c;
+}
+
 export async function superDbHw(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_HW });
   await c.connect();
