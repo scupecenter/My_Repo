@@ -315,6 +315,13 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
     expect(src.source_register_key).toBe('issues');
     expect(src.eid).toBe(src.rec_eid);
     expect(src.register_entity_id).toBeNull();
+    // the read path of snags.service (SNAG_SELECT source_record_id / source_record_code) resolves the record from the source link
+    const read = (await db.query(`SELECT (SELECT r.id::text FROM register_records r WHERE r.entity_id = s.source_entity_id ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1) AS source_record_id,
+        (SELECT r.data ->> 'record_code' FROM register_records r WHERE r.entity_id = s.source_entity_id ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1) AS source_record_code,
+        (SELECT r.data ->> 'record_code' FROM register_records r WHERE r.id = $2) AS expected_code
+      FROM snags s WHERE s.site_id = $1`, [site.id, bad])).rows[0] as { source_record_id: string; source_record_code: string | null; expected_code: string | null };
+    expect(read.source_record_id).toBe(String(bad));
+    expect(read.source_record_code).toBe(read.expected_code);
     expect(await targetFires(on.rows[0].j.id, 'autosnag', bad)).toBe(1);
     expect(await targetFires(on.rows[0].j.id, 'autosnag', linked)).toBe(0);
     await db.query(`SELECT alert_rules_run('2031-04-22'::date) AS n`);
