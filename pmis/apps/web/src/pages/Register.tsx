@@ -138,13 +138,14 @@ import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
+const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "cale", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
   advanced?: FilterTree;
   layout?: string;
   board_by?: string;
   lane?: string;
   calf?: string;
+  cale?: string;
   chx?: string;
   chm?: string;
   chk?: string;
@@ -162,6 +163,7 @@ const VIEW_EMPTY: RegisterView = {
   board_by: "",
   lane: "",
   calf: "",
+  cale: "",
   chx: "",
   chm: "",
   chk: "",
@@ -264,6 +266,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const calDates = dateFields(def);
   const calParam = sp.get("calf") ?? "";
   const calField = calDates.find((x) => x.code === calParam) ?? calDates[0];
+  // E14: an optional second date field turns each record into a bar whose end can be resized (`cale`, kept with the saved views)
+  const calEnd = calDates.find((x) => x.code === (sp.get("cale") ?? "") && x.code !== calField?.code);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const regions = useRegions();
   // F16: As-Built splits CW BOQ / TE BOQ and Dismantle splits CW / TE by record_type (the server filter); the first tab is the default.
@@ -607,6 +611,29 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       },
     );
   };
+  // E14: more than one date of a record saved in one edit (a calendar bar moved with its end, or its end resized); undo for 8 seconds
+  const setDates = (r: RegisterRecord, patch: Record<string, string>) => {
+    const before: Record<string, unknown> = {};
+    for (const k of Object.keys(patch)) before[k] = r.data[k] ?? null;
+    save.mutate(
+      { record: r, patch: { data: patch } },
+      {
+        onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        onSuccess: (saved) =>
+          toast(t("calview.dates_saved"), "ok", {
+            ms: 8000,
+            action: {
+              label: t("common.undo"),
+              onClick: () =>
+                save.mutate(
+                  { record: saved, patch: { data: before } },
+                  { onSuccess: () => toast(t("registers.inline_undone")), onError: (e) => toast(registerErrorMessage(t, e), "err") },
+                ),
+            },
+          }),
+      },
+    );
+  };
   // a risk dragged to another cell of the matrix (N-077): probability and impact are saved together through the normal edit path; undo for 8 seconds
   const rateRisk = (r: RegisterRecord, probability: number, impact: number) => {
     const before = { probability: r.data.probability ?? null, impact: r.data.impact ?? null };
@@ -864,6 +891,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 pvc: layout === "pivot" ? (sp.get("pvc") ?? "") : "",
                 pvm: layout === "pivot" ? (sp.get("pvm") ?? "") : "",
                 calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
+                cale: layout === "calendar" ? (sp.get("cale") ?? "") : "",
                 tl: layout === "timeline" ? (sp.get("tl") ?? "") : "",
                 ...(advTree ? { advanced: advTree } : {}),
               }}
@@ -956,6 +984,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("calview.field")}</span>
                 <select className="input w-auto py-1" data-testid="register-calendar-field" value={calField?.code ?? ""} onChange={(e) => setParams({ calf: e.target.value === calDates[0]?.code ? "" : e.target.value })}>
                   {calDates.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
+                </select>
+                <span className="text-mute">{t("calview.end_field")}</span>
+                <select className="input w-auto py-1" data-testid="register-calendar-end" value={calEnd?.code ?? ""} onChange={(e) => setParams({ cale: e.target.value })}>
+                  <option value="">{t("calview.end_none")}</option>
+                  {calDates.filter((x) => x.code !== calField?.code).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
                 </select>
               </label>
             ) : view === "vertical" && layout === "board" ? (
@@ -1314,7 +1347,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onDrill={(conds) => setParams({ adv: encodeFilter(pivotDrillTree(conds, advTree)), layout: "", view: "" })} />
           )}
           {layout === "calendar" && (
-            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} admin={admin} onMove={moveCard} onRefused={(why) => toast(why, "err")} />
+            <RegisterCalendar def={def} records={real} field={calField} endField={calEnd} onOpen={setRecord} partial={partial} admin={admin} onMove={moveCard} onSetDates={setDates} onRefused={(why) => toast(why, "err")} />
           )}
           {layout === "timeline" && (
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />

@@ -56,6 +56,7 @@ The system models the standard telecom site-delivery pipeline:
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Register calendar date drag**: in a register's Calendar layout, drag a record to another day to save its date field (the normal edit path, with undo); a locked record or a locked field refuses. Plan `pmis/docs/plans/2026-11-29-register-calendar-drag.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
+- **Resize on the register calendar**: pick an End date field in the Layout panel and each record is a bar; drag or use the arrow keys on its end handle to change the end, saved as a normal edit with undo. Plan `pmis/docs/plans/2026-11-29-calendar-resize.md`.
 - **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 

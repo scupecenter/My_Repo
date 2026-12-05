@@ -30,6 +30,21 @@ async function toMonth(u: ReturnType<typeof userEvent.setup>, title: RegExp) {
 }
 
 describe('V2 register calendar', () => {
+  it('E14: the Layout panel offers an End date field, kept in the URL as cale, that is never the start field', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<App />, { route: '/registers/procurement?layout=calendar' });
+    await screen.findByTestId('register-calendar');
+    await u.click(screen.getByTestId('register-view'));
+    const end = await screen.findByTestId('register-calendar-end');
+    expect(end).toHaveValue('');
+    const start = (screen.getByTestId('register-calendar-field') as HTMLSelectElement).value;
+    expect(within(end).queryByRole('option', { name: new RegExp(`^${start}$`) })).toBeNull();
+    const pick = Array.from((end as HTMLSelectElement).options).find((o) => o.value && o.value !== start)!;
+    await u.selectOptions(end, pick.value);
+    expect(where()).toContain(`cale=${pick.value}`);
+  }, T);
+
   it('Procurement: Calendar in the Layout panel, items on the PR Date, the field is chosen in the panel and kept in the URL', async () => {
     const u = userEvent.setup();
     await signIn('pm');
