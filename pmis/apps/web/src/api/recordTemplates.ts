@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { components } from './schema';
 
-/** Record templates (contract 0.15.621; sharing and the per-register default FT-19, contract 0.15.4250). The list is the caller's own plus the shared ones. */
+/** Record templates (contract 0.15.621; sharing and the per-register default FT-19, contract 0.15.4260). The list is the caller's own plus the shared ones. */
 export type RecordTemplate = components['schemas']['RecordTemplate'];
 export type RecordTemplateInput = components['schemas']['RecordTemplateInput'];
 
