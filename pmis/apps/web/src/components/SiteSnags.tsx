@@ -1,5 +1,6 @@
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
+import { RecordFilesButton } from './RecordFiles';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -10,6 +11,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { DictateButton } from './DictateButton';
 import { FormDialog } from './FormDialog';
 import { RecordVideo } from './RecordVideo';
+import { RecordChecklistPanel } from './RecordChecklist';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
@@ -113,6 +115,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
         ))}
         {!photos.length && <li className="text-mute">{t('snags.no_photos')}</li>}
       </ul>
+      <div className="mt-2"><RecordChecklistPanel kind="snag" entityId={snag.id} /></div>
       {can('upload') && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {shots.length > 0 && (
@@ -145,11 +148,9 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
         {can('submit') && <button className="btn btn-primary ms-auto" data-testid={`snag-submit-${snag.id}`} disabled={busy} onClick={() => run('submit')}><Check size={14} />{t('snags.submit')}</button>}
         {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
-
-      <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
+      <div className="mt-2 flex gap-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /><RecordFilesButton kind="snag" id={snag.id} testid={`snag-files-${snag.id}`} /></div>
 
       <FormDialog open={!!deciding} onClose={() => setDeciding(null)} title={t(`snags.evidence_${deciding?.decision ?? 'accept'}_prompt`)} testid="snag-evidence-dialog" busy={ev.isPending} onSubmit={decide} />
-
       <RejectDialog open={rejecting} title={t('snags.reject_title', { title: snag.title ?? '' })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', note)} />
     </li>
   );

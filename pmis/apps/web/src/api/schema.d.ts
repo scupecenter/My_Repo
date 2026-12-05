@@ -10066,6 +10066,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/file-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The owner tables of stored files (0.15.923)
+         * @description 0.15.923 (FR-4). One catalogue of where files are owned: per source the names, the kind of record that owns the files, the permission module that governs reading them, the active flag and the order. Holds no files. Anyone signed in reads it.
+         */
+        get: operations["listFileSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/file-sources/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the name, active flag or order of a file source (reason, If-Match, audited)
+         * @description 0.15.923 (FR-4). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, columns and module are code. A source is hidden with `is_active` false, never deleted. 404 for an unknown source. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         */
+        patch: operations["patchFileSource"];
+        trace?: never;
+    };
+    "/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live files of one record from every file source (0.15.923)
+         * @description 0.15.923 (FR-4). The live (not withdrawn, not rejected, current) stored files owned by the record `kind`/`id`, read from the active file sources of that kind: name, type, size, SHA-256, upload time and scan state (`clean`, `pending_rescan`, `infected`, `legacy`). The storage key is never returned and no download path changes. The owner record must be readable (404 otherwise); files whose source module the caller lacks for the owner's region are counted in `hidden`, never described. 422 for an unknown kind or a bad id.
+         */
+        get: operations["listRecordFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{kind}/{id}/related": {
         parameters: {
             query?: never;
@@ -15934,6 +15994,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/checklists/{kind}/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The checklist of a record with its roll-up percent (0.15.1066, UX-6)
+         * @description No right of its own. Reading needs the right that reads the parent (task and snag `sites.view`, register record the view right of the register's module, in the record's region; otherwise 404). `can_edit` says whether the caller holds the matching edit right. `pct` is done / total, or by the item weights when the kind is listed in the Settings section `checklists.weighted_kinds`; null with no items.
+         */
+        get: operations["listRecordChecklist"];
+        put?: never;
+        /**
+         * Add an item to the checklist of a record (0.15.1066, UX-6)
+         * @description Needs the edit right of the parent (403 `action_forbidden`). At most 50 items per record. `weight` (1 to 100, default 1) counts only where the kind is weighted in Settings. Not audited, like 0887.
+         */
+        post: operations["addRecordChecklistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/checklists/{kind}/{entity_id}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an item from the checklist (0.15.1066, UX-6)
+         * @description Needs the edit right of the parent. The later items move up one place.
+         */
+        delete: operations["removeRecordChecklistItem"];
+        options?: never;
+        head?: never;
+        /**
+         * Tick or untick an item (0.15.1066, UX-6)
+         * @description Needs the edit right of the parent. Records who ticked and when; unticking clears both. Idempotent.
+         */
+        patch: operations["setRecordChecklistItem"];
+        trace?: never;
+    };
     "/tasks/{task_id}/checklist": {
         parameters: {
             query?: never;
@@ -18385,6 +18502,15 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
+        /** @description 0.15.1066 (UX-6): the checklist roll-up of a record (Settings > Screens). */
+        UiChecklists: {
+            /** @description The record kinds whose roll-up counts the item weights; the others count each item once. */
+            weighted_kinds?: ("task" | "snag" | "register_record")[];
+            /** @description 0.15.1067. The codes of the link types (FR-2) whose linked records count as sub-items of a record checklist. Empty means none. */
+            sub_item_link_types?: string[];
+            /** @description 0.15.1067. The states of a linked record that count as done (default approved, closed, completed, done). */
+            done_states?: string[];
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -20074,6 +20200,38 @@ export interface components {
             };
             /** Format: date-time */
             done_at: string | null;
+        };
+        RecordChecklistItem: components["schemas"]["TaskChecklistItem"] & {
+            weight: number;
+        };
+        /** @description 0.15.1066 (UX-6). The checklist of a task, a snag or a register record with its roll-up. */
+        RecordChecklist: {
+            /** @enum {string} */
+            kind: "task" | "snag" | "register_record";
+            /** Format: uuid */
+            entity_id: string;
+            can_edit: boolean;
+            done: number;
+            total: number;
+            /** @description done / total in percent, or by weights when the kind is weighted in Settings; null with no items. */
+            pct: number | null;
+            weighted: boolean;
+            items: components["schemas"]["RecordChecklistItem"][];
+            /** @description 0.15.1067 (UX-6 step 2). The linked records that count as sub-items (empty unless Settings > Screens lists link types). They are included in done, total and pct. */
+            sub_items?: components["schemas"]["RecordChecklistSubItem"][];
+        };
+        /** @description 0.15.1067 (UX-6 step 2). A record linked to this one (FR-2) that counts as a sub-item of its checklist. */
+        RecordChecklistSubItem: {
+            link_type: string;
+            link_name_en: string;
+            link_name_ar: string;
+            kind: string;
+            id: string;
+            label: string;
+            state: string | null;
+            href: string | null;
+            /** @description The state of the linked record is listed in Settings checklists.done_states. */
+            done: boolean;
         };
         TaskChecklist: {
             /** Format: uuid */
@@ -23479,6 +23637,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            checklists: components["schemas"]["UiChecklists"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23504,6 +23663,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            checklists?: components["schemas"]["UiChecklists"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
@@ -27461,6 +27621,45 @@ export interface components {
             /** Format: uuid */
             id: string;
             items: components["schemas"]["RecordLink"][];
+            hidden: number;
+        };
+        FileSource: {
+            source: string;
+            name_en: string;
+            name_ar: string | null;
+            owner_kind: string;
+            module_key: string;
+            is_active: boolean;
+            sort_order: number;
+            version: number;
+        };
+        FileSourceList: {
+            items: components["schemas"]["FileSource"][];
+        };
+        FileSourcePatch: {
+            name_en?: string;
+            name_ar?: string | null;
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        RecordFile: {
+            source: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            mime_type: string;
+            size_bytes: number;
+            sha256: string;
+            /** Format: date-time */
+            uploaded_at: string;
+            /** @enum {string} */
+            scan_status: "clean" | "pending_rescan" | "infected" | "legacy";
+        };
+        RecordFileList: {
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            items: components["schemas"]["RecordFile"][];
             hidden: number;
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
@@ -49666,6 +49865,91 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listFileSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sources, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSourceList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    patchFileSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["FileSourcePatch"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listRecordFiles: {
+        parameters: {
+            query: {
+                kind: string;
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordFileList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listEntityRelated: {
         parameters: {
             query?: never;
@@ -60270,6 +60554,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManualPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listRecordChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items in order, with the count done and the roll-up. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordChecklist"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addRecordChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label: string;
+                    weight?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The new item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordChecklistItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeRecordChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setRecordChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    done: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordChecklistItem"];
                 };
             };
             401: components["responses"]["Unauthorized"];
