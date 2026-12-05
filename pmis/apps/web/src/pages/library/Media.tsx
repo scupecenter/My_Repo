@@ -17,6 +17,8 @@ import { useToast } from '@/components/Toast';
 import { useRememberedView } from '@/lib/viewPreference';
 import { LibraryTabs } from './LibraryTabs';
 import { MediaCompare } from './MediaCompare';
+import { formatInstantDay } from '@/lib/format';
+import { fmtDate } from '@/lib/time';
 
 /** View modes of the gallery (kept per user through the shared remembered-view store, screen key library-media). */
 const MODES = ['grid', 'list', 'site', 'date', 'map'] as const;
@@ -66,7 +68,7 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
         <p className="truncate font-semibold" title={typeName}>{typeName}</p>
         <p className="flex flex-wrap items-center gap-1 text-mute">
           {site?.code && <span className="mono">{site.code}</span>}
-          <span>{new Date(it.uploaded_at).toLocaleDateString(ar ? 'ar-LY' : 'en-GB')}</span>
+          <span>{formatInstantDay(new Date(it.uploaded_at), ar ? 'ar' : 'en')}</span>
           {it.state !== 'current' && <span className="chip bg-lockBg text-lockInk" data-testid="media-state">{t(`media.state_${it.state}`)}</span>}
           <GeoChips it={it} />
         </p>
@@ -97,7 +99,7 @@ function Row({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick;
       </span>
       <span className="min-w-0 flex-1 truncate font-semibold" title={typeName}>{typeName}</span>
       <span className="mono w-28 truncate text-mute">{site?.code ?? ''}</span>
-      <span className="w-28 text-mute">{new Date(it.uploaded_at).toLocaleDateString(ar ? 'ar-LY' : 'en-GB')}</span>
+      <span className="w-28 text-mute">{formatInstantDay(new Date(it.uploaded_at), ar ? 'ar' : 'en')}</span>
       <span className="flex w-32 flex-wrap gap-1">{it.state !== 'current' && <span className="chip bg-lockBg text-lockInk" data-testid="media-state">{t(`media.state_${it.state}`)}</span>}<GeoChips it={it} /></span>
       <span className="flex items-center gap-1">
         <Tip text={t('media.view')}><button type="button" className="btn px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></button></Tip>
@@ -198,7 +200,7 @@ export function LibraryMedia() {
       ? <ul className={gridCls} data-testid="media-grid">{items.map((it) => <Card key={`${it.kind}-${it.id}`} it={it} ar={ar} pick={pick} onOpen={setViewing} />)}</ul>
       : <div className="space-y-4" data-testid={`media-by-${mode}`}>{groupItems(items, mode, t('media.group_none')).map((g) => (
         <section key={g.key} aria-label={g.label} data-testid={`media-group-${g.key || 'none'}`}>
-          <h3 className="mb-2 text-sm font-semibold"><span className={mode === 'site' ? 'mono' : ''}>{mode === 'date' && g.key ? new Date(g.key).toLocaleDateString(ar ? 'ar-LY' : 'en-GB') : g.label}</span> <span className="text-mute">({g.items.length})</span></h3>
+          <h3 className="mb-2 text-sm font-semibold"><span className={mode === 'site' ? 'mono' : ''}>{mode === 'date' && g.key ? fmtDate(g.key, i18n.language) : g.label}</span> <span className="text-mute">({g.items.length})</span></h3>
           <ul className={gridCls}>{g.items.map((it) => <Card key={`${it.kind}-${it.id}`} it={it} ar={ar} pick={pick} onOpen={setViewing} />)}</ul>
         </section>))}</div>;
   const sel = (k: keyof MediaFilter, label: string, opts: { v: string; l: string }[]) => (

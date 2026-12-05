@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useGecolHlcCounts } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
+import { fmtDateTime } from '@/lib/time';
+import i18n from 'i18next';
 
 type StateRow = { state: string; count: number };
 
@@ -31,7 +33,7 @@ export function GecolHlcCounts() {
     <section className="card space-y-4 p-4" data-testid="page-gecol-hlc-counts">
       <h2 className="font-bold">{t('gecolHlcCounts.title')}</h2>
       <p className="text-sm text-mute">{t('gecolHlcCounts.note')}</p>
-      <p className="text-xs text-mute">{t('gecolHlcCounts.as_of')}: {new Date(d.as_of).toLocaleString()}</p>
+      <p className="text-xs text-mute">{t('gecolHlcCounts.as_of')}: {fmtDateTime(d.as_of, i18n.language)}</p>
       <div className="grid gap-4 md:grid-cols-3">
         <div className="space-y-1">
           <h3 className="font-semibold">{t('gecolHlcCounts.gecol')}</h3>

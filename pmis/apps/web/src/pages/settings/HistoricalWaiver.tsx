@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 import { DateInput } from '@/components/DateInput';
+import { fmtDateTime } from '@/lib/time';
 
 /**
  * Settings, historical load (contract 0.14.3, decision on owner question Q462). The one-time waiver that lets a System Admin accept the historical tasks of the
@@ -23,7 +24,7 @@ export function HistoricalWaiver() {
   const w = q.data;
   const errs = fieldErrors(set.error);
   const today = new Date().toISOString().slice(0, 10);
-  const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(i18n.language === 'ar' ? 'ar' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+  const when = (iso: string | null | undefined) => (iso ? fmtDateTime(iso, i18n.language) : '—');
   const done = (msg: string) => ({ onSuccess: () => { toast(msg); setDialog(null); setCutoff(''); } });
   if (!w) return <section className="card p-4" data-testid="page-historical-waiver"><QueryFallback queries={[q]} testid="hw-loading" /></section>;
 

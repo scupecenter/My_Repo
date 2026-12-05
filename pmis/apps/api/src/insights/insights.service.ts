@@ -38,7 +38,7 @@ function visits(ids: Prisma.Sql): Prisma.Sql {
     ), v AS (
       SELECT seg.task_id, seg.kind, seg.start_at, seg.end_at, seg.holder,
         extract(epoch FROM coalesce(seg.end_at, now()) - seg.start_at)::float8 AS seconds,
-        cal_workdays_between((seg.start_at AT TIME ZONE 'Africa/Tripoli')::date, (coalesce(seg.end_at, now()) AT TIME ZONE 'Africa/Tripoli')::date) AS wd
+        cal_workdays_between(cal_local_date(seg.start_at), cal_local_date(coalesce(seg.end_at, now()))) AS wd
       FROM seg WHERE seg.kind <> 'other'
     )`;
 }
@@ -172,7 +172,7 @@ export class InsightsService {
           { path: `/${key}`, code: "invalid", message: `${key} is a date.` },
         ]);
       conds.push(
-        Prisma.sql`(v.end_at AT TIME ZONE 'Africa/Tripoli')::date ${Prisma.raw(op)} ${d}::date`,
+        Prisma.sql`cal_local_date(v.end_at) ${Prisma.raw(op)} ${d}::date`,
       );
     }
     const keyExpr =
@@ -259,7 +259,7 @@ export class InsightsService {
     const wd = since
       ? ((
           await this.db.tx.$queryRaw<{ wd: number | null }[]>(Prisma.sql`
-          SELECT cal_workdays_between((${since.at}::timestamptz AT TIME ZONE 'Africa/Tripoli')::date, cal_today()) AS wd`)
+          SELECT cal_workdays_between(cal_local_date(${since.at}::timestamptz), cal_today()) AS wd`)
         )[0]?.wd ?? null)
       : null;
     return {
@@ -360,7 +360,7 @@ export class InsightsService {
         WHERE st.entity_type = ${entity} AND NOT st.admin_override AND (${visible}) AND (${regionCond})
       ), w AS (
         SELECT s.region_id, s.group_key, s.to_state,
-          cal_workdays_between((s.at AT TIME ZONE 'Africa/Tripoli')::date, (s.next_at AT TIME ZONE 'Africa/Tripoli')::date) AS wd
+          cal_workdays_between(cal_local_date(s.at), cal_local_date(s.next_at)) AS wd
         FROM s WHERE s.next_at IS NOT NULL
       )
       SELECT w.region_id, w.group_key, w.to_state AS state, count(*) AS count,

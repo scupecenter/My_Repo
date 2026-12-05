@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useMatrixCoverage } from '@/api/sites';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { QueryFallback } from '@/components/States';
+import { fmtDateTime } from '@/lib/time';
 
 const TONE: Record<string, string> = { ok: 'text-ok', empty: 'text-bad font-semibold', no_active_holder: 'text-warn font-semibold' };
 
@@ -29,7 +30,7 @@ export function MatrixCoverageScreen() {
     <section className="card space-y-3 p-4" data-testid="page-matrix-coverage">
       <h2 className="font-bold">{t('matrixCoverage.title')}</h2>
       <p className="text-sm text-mute">{t('matrixCoverage.note')}</p>
-      <p className="text-xs text-mute">{t('matrixCoverage.as_of')}: {new Date(d.as_of).toLocaleString()} · {t('matrixCoverage.version')}: {d.workflow_version}</p>
+      <p className="text-xs text-mute">{t('matrixCoverage.as_of')}: {fmtDateTime(d.as_of, i18n.language)} · {t('matrixCoverage.version')}: {d.workflow_version}</p>
       <NoGrantsBadge modules={d.modules_without_grants} />
       <p className="text-sm" data-testid="mc-summary">{t('matrixCoverage.summary', { ok: d.summary.ok, empty: d.summary.empty, nobody: d.summary.no_active_holder, cells: d.summary.cells })}</p>
       <div className="flex flex-wrap items-center gap-3 text-sm">
