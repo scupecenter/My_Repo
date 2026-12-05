@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5130 (2026-12-05, deep review A1-18 / LNK-28): a weekly status update may name the site, the task and the issue it is about (migration 5130, mirror `db/sql/5130_status_update_links.sql`). Additive. `StatusUpdateInput` and `StatusUpdatePatch` gain the optional `site_id`, `task_id` and `issue_id`; on a patch, sending any link field replaces the whole link set (an omitted field is cleared). `StatusUpdate` gains the resolved `site`, `task` and `issue` (each null when not linked): the site with its code and names, the task with its code and names, the issue with its title and the id of its register record (for the drawer link). `x_status_post` and `x_status_edit` validate every given id: the row must exist and be visible on the Sites regions of the caller, and a task or an issue given with a site must belong to it (`validation_failed`, `not_found` on the field). The links are recorded in the audit rows. Reads stay open to everyone who can read Sites; writes stay lead-only.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -39,7 +40,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
-    - 0.15.4230 (2026-12-03): an optional site on a weekly status update (gap 28 of the links and relations review 2026-12-03; migration 4230, mirror `db/sql/4230_status_update_site.sql`). Additive. `StatusUpdateInput` and `StatusUpdatePatch` gain the optional nullable `site_id`, `StatusUpdate` gains `site` (id, site_code, name; null = the update is about the region or the team as a whole, as before) and `GET /status-updates` gains the `site_id` filter. The feature ships off: `GET`/`PUT /settings/status-site-link` (`StatusSiteLink`, `StatusSiteLinkInput`: `enabled` and a `reason`; every signed-in user reads, a System Admin or an all-regions delegate of `admin.settings` writes, step-up, If-Match, audited `status_site_link_update`) holds the setting `status.site_link`. A site is accepted only while the feature is on, only one the caller may view on `sites`, and on a region update only a site of that region (422 `/site_id`). The write right is unchanged (the lead rule of X7); the author may set or clear the site inside the week of the update. No permission change.
+    - 0.15.5146 (2026-12-05, LNK-28 follow-up; reconciles gap 28 / 0.15.4230 onto 0.15.5130): the switch `status.site_link` for the links of a weekly status update (migration 5146, mirror `db/sql/5146_status_link_setting.sql`). Additive. The columns `site_id`, `task_id` and `issue_id` are the 5130 ones (no 4230 column). `GET /status-updates` gains the `site_id` filter. The feature ships off: `GET`/`PUT /settings/status-site-link` (`StatusSiteLink`, `StatusSiteLinkInput`: `enabled` and a `reason`; every signed-in user reads, a System Admin or an all-regions delegate of `admin.settings` writes, step-up, If-Match, audited `status_site_link_update`) holds the setting. While it is off, a `site_id` on `POST`/`PATCH /status-updates` is refused (403 `action_forbidden`); clearing a link is always allowed. No permission change.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -17290,7 +17291,7 @@ paths:
     get:
       tags: [settings]
       operationId: getStatusSiteLink
-      summary: The site-on-a-status-update switch (0.15.4230)
+      summary: The site-on-a-status-update switch (0.15.5146)
       description: Every signed-in user reads (the Weekly status form needs it). `can_edit` is true only for a System Admin or an all-regions delegate of `admin.settings`.
       responses:
         '200':
@@ -17305,7 +17306,7 @@ paths:
       tags: [settings]
       operationId: setStatusSiteLink
       summary: Switch the site on a status update (System Admin or all-regions delegate, step-up, reason, If-Match, audited)
-      description: 0.15.4230. Audited as `status_site_link_update`. While off, a `site_id` on `POST /status-updates` or `PATCH /status-updates/{update_id}` is refused 403 `action_forbidden`.
+      description: 0.15.5146. Audited as `status_site_link_update`. While off, a `site_id` on `POST /status-updates` or `PATCH /status-updates/{update_id}` is refused 403 `action_forbidden`.
       x-step-up: true
       x-db-path: admin_set_status_site_link
       parameters:
@@ -39382,7 +39383,9 @@ components:
         team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
-        site_id: {type: [string, 'null'], format: uuid, description: '0.15.4230: the site the update is about (the feature `status.site_link` must be on; a region update takes only a site of its region).'}
+        site_id: {type: [string, 'null'], format: uuid, description: '0.15.5130 (A1-18): the site the update is about. It must exist and be visible on the Sites regions of the caller.'}
+        task_id: {type: [string, 'null'], format: uuid, description: '0.15.5130 (A1-18): the task the update is about. With site_id, it must belong to that site.'}
+        issue_id: {type: [string, 'null'], format: uuid, description: '0.15.5130 (A1-18): the issue (the approved projection of the Issues register) the update is about. With site_id, it must belong to that site.'}
     StatusUpdatePatch:
       type: object
       additionalProperties: false
@@ -39390,10 +39393,12 @@ components:
       properties:
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
-        site_id: {type: [string, 'null'], format: uuid, description: '0.15.4230: set or clear (null) the site of the update.'}
+        site_id: {type: [string, 'null'], format: uuid, description: '0.15.5130 (A1-18): sending any of site_id, task_id or issue_id replaces the whole link set; an omitted field is cleared. Omit all three to leave the links untouched.'}
+        task_id: {type: [string, 'null'], format: uuid}
+        issue_id: {type: [string, 'null'], format: uuid}
     StatusUpdate:
       type: object
-      required: [id, scope, region_id, team, week_start, week_end, health, summary, author, version, created_at, updated_at, editable, site]
+      required: [id, scope, region_id, team, week_start, week_end, health, summary, author, version, created_at, updated_at, editable, site, task, issue]
       properties:
         id: {type: string, format: uuid}
         scope: {type: string, enum: [region, team]}
@@ -39408,14 +39413,32 @@ components:
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         editable: {type: boolean, description: 'true for the author until the end of the week.'}
-        site:
-          type: [object, 'null']
-          description: '0.15.4230: the site the update names; null when it covers the region or the team as a whole.'
-          required: [id, site_code, name]
-          properties:
-            id: {type: string, format: uuid}
-            site_code: {type: string}
-            name: {type: string}
+        site: {oneOf: [{$ref: '#/components/schemas/StatusUpdateSiteLink'}, {type: 'null'}], description: '0.15.5130 (A1-18): the linked site, null when the update names none.'}
+        task: {oneOf: [{$ref: '#/components/schemas/StatusUpdateTaskLink'}, {type: 'null'}], description: '0.15.5130 (A1-18): the linked task, null when the update names none.'}
+        issue: {oneOf: [{$ref: '#/components/schemas/StatusUpdateIssueLink'}, {type: 'null'}], description: '0.15.5130 (A1-18): the linked issue, null when the update names none.'}
+    StatusUpdateSiteLink:
+      type: object
+      required: [id, site_code, name, name_ar]
+      properties:
+        id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+        name_ar: {type: [string, 'null']}
+    StatusUpdateTaskLink:
+      type: object
+      required: [id, task_code, name_en, name_ar]
+      properties:
+        id: {type: string, format: uuid}
+        task_code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+    StatusUpdateIssueLink:
+      type: object
+      required: [id, record_id, title]
+      properties:
+        id: {type: string, format: uuid, description: 'The logical record (the entity_id); every version of the issue shares it.'}
+        record_id: {type: [string, 'null'], format: uuid, description: 'The current register record of the issue; the drawer link /registers/issues?record= uses it.'}
+        title: {type: string}
     StatusSiteLink:
       type: object
       required: [enabled, updated_at, updated_by, version, can_edit]

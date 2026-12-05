@@ -730,7 +730,7 @@ export const settingsHandlers = [
     const j = { ...threadCfg, can_edit: isAdmin() };
     return HttpResponse.json(j, tag(j.version));
   }),
-  // 4230 (gap 28): the switch of the site field on a weekly status update (off by default)
+  // 5146 (gap 28 / LNK-28): the switch of the site field on a weekly status update (off by default)
   http.get(`${B}/settings/status-site-link`, () => { const g = guard(); if (g) return g; const j = { ...statusLinkCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/status-site-link`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

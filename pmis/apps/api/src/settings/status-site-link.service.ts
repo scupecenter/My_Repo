@@ -18,7 +18,7 @@ interface StateJson {
 }
 
 /**
- * 4230 (contract 0.15.4230, gap 28 of the links and relations review 2026-12-03): the switch for an optional site on a weekly status
+ * 5146 (contract 0.15.5146, gap 28 of the links and relations review 2026-12-03): the switch for an optional site on a weekly status
  * update (setting `status.site_link`, off by default). Every signed-in user reads the state (the form needs it); the write needs a
  * System Admin or an all-regions delegate of admin.settings, a reason, step-up and If-Match, audited as status_site_link_update.
  */

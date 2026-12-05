@@ -50,8 +50,8 @@ describe('A site on a weekly status update', () => {
     expect(screen.getByTestId('status-region')).toHaveValue('1');
     await u.type(screen.getByTestId('status-summary'), 'CW on plan at TR101');
     await u.click(screen.getByTestId('status-dialog-submit'));
-    const chip = await screen.findByRole('link', { name: 'TR101' });
-    expect(chip.getAttribute('href')).toBe(`/sites/${siteIdOf(0)}`);
+    const chip = (await screen.findAllByText('TR101', { selector: 'b' }))[0].closest('a');
+    expect(chip?.getAttribute('href')).toBe(`/sites/${siteIdOf(0)}`);
   });
 
   it('the toolbar filters the list by the named site while the switch is on', async () => {

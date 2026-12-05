@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { StatusSiteLinkService } from './status-site-link.service';
 
-/** The site-on-a-status-update switch (contract tag `settings`, 0.15.4230, migration 4230). */
+/** The site-on-a-status-update switch (contract tag `settings`, 0.15.5146, migration 5146). */
 @Controller('settings')
 export class StatusSiteLinkController {
   constructor(private readonly svc: StatusSiteLinkService) {}

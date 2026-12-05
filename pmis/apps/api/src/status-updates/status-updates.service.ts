@@ -21,13 +21,23 @@ const postSchema = z
     team: z.string().min(1).max(50).optional(),
     health,
     summary: z.string().trim().min(1).max(4000),
-    site_id: z.string().uuid().nullable().optional(),
+    // 5130 (A1-18): the optional site, task and issue the update is about; x_status_post validates them
+    site_id: uuidSchema.nullish(),
+    task_id: uuidSchema.nullish(),
+    issue_id: uuidSchema.nullish(),
   })
   .strict();
 const patchSchema = z
-  .object({ health: health.optional(), summary: z.string().trim().min(1).max(4000).optional(), site_id: z.string().uuid().nullable().optional() })
+  .object({
+    health: health.optional(),
+    summary: z.string().trim().min(1).max(4000).optional(),
+    // 5130 (A1-18): sending any link field replaces the whole link set (an omitted field is cleared)
+    site_id: uuidSchema.nullish(),
+    task_id: uuidSchema.nullish(),
+    issue_id: uuidSchema.nullish(),
+  })
   .strict()
-  .refine((v) => v.health !== undefined || v.summary !== undefined || v.site_id !== undefined, 'send health, summary or site_id');
+  .refine((v) => v.health !== undefined || v.summary !== undefined || v.site_id !== undefined || v.task_id !== undefined || v.issue_id !== undefined, 'send health, summary or a link');
 
 interface Row {
   id: string;
@@ -47,11 +57,29 @@ interface Row {
   site_code: string | null;
   site_name: string | null;
   ts: string;
+  site_id: string | null;
+  task_id: string | null;
+  issue_id: string | null;
+  site_code: string | null;
+  site_name: string | null;
+  site_name_ar: string | null;
+  task_code: string | null;
+  task_name_en: string | null;
+  task_name_ar: string | null;
+  issue_title: string | null;
+  issue_record_id: string | null;
 }
 
-export interface StatusUpdateDto extends Omit<Row, 'author_id' | 'ts' | 'site_id' | 'site_code' | 'site_name'> {
+/** 5130 (A1-18): the resolved links of a status update (null when the update names none). */
+export interface StatusUpdateSiteLink { id: string; site_code: string; name: string; name_ar: string | null }
+export interface StatusUpdateTaskLink { id: string; task_code: string; name_en: string; name_ar: string | null }
+export interface StatusUpdateIssueLink { id: string; record_id: string | null; title: string }
+
+export interface StatusUpdateDto extends Omit<Row, 'author_id' | 'ts' | 'site_id' | 'task_id' | 'issue_id' | 'site_code' | 'site_name' | 'site_name_ar' | 'task_code' | 'task_name_en' | 'task_name_ar' | 'issue_title' | 'issue_record_id'> {
   author: UserRefDto;
-  site: { id: string; site_code: string; name: string } | null;
+  site: StatusUpdateSiteLink | null;
+  task: StatusUpdateTaskLink | null;
+  issue: StatusUpdateIssueLink | null;
 }
 
 /** Region health (contract 0.15.241, item 12): one row per visible region; the update fields are null when nothing was posted this week. */
@@ -82,17 +110,29 @@ export class StatusUpdatesService {
       SELECT u.id::text AS id, u.scope, u.region_id, u.team, u.week_start::text AS week_start, (u.week_start + 6)::text AS week_end, u.health, u.summary,
         u.author_id::text AS author_id, u.version, u.created_at, u.updated_at,
         (u.author_id = ${auth.user.id}::uuid AND cal_today() <= u.week_start + 6) AS editable,
-        u.site_id::text AS site_id, s.site_code, s.name AS site_name,
-        to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ts
-      FROM status_updates u LEFT JOIN sites s ON s.id = u.site_id WHERE ${where} ${tail}`);
+        to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ts,
+        u.site_id::text AS site_id, u.task_id::text AS task_id, u.issue_id::text AS issue_id,
+        s.site_code AS site_code, s.name AS site_name, s.name_ar AS site_name_ar,
+        td.code AS task_code, td.name_en AS task_name_en, td.name_ar AS task_name_ar,
+        i.title AS issue_title, i.register_record_id::text AS issue_record_id
+      FROM status_updates u
+      LEFT JOIN sites s ON s.id = u.site_id
+      LEFT JOIN task_instances ti ON ti.id = u.task_id
+      LEFT JOIN task_definitions td ON td.id = ti.task_def_id
+      LEFT JOIN issues i ON i.id = u.issue_id
+      WHERE ${where} ${tail}`);
   }
 
   private async dtos(rows: Row[]): Promise<StatusUpdateDto[]> {
     const refs = await this.view.userRefs([...new Set(rows.map((r) => r.author_id))]);
     const unknown: UserRefDto = { id: '00000000-0000-0000-0000-000000000000', display_name: 'Unknown', employee_id: null };
-    return rows.map(({ author_id, ts, site_id, site_code, site_name, ...r }) => {
+    return rows.map(({ author_id, ts, site_id, task_id, issue_id, site_code, site_name, site_name_ar, task_code, task_name_en, task_name_ar, issue_title, issue_record_id, ...r }) => {
       void ts;
-      return { ...r, author: refs.get(author_id) ?? unknown, site: site_id && site_code ? { id: site_id, site_code, name: site_name ?? '' } : null };
+      // 5130 (A1-18): the resolved link objects; a dangling row (a dropped join partner) reads as no link
+      const site = site_id && site_code ? { id: site_id, site_code, name: site_name ?? '', name_ar: site_name_ar } : null;
+      const task = task_id && task_code ? { id: task_id, task_code, name_en: task_name_en ?? '', name_ar: task_name_ar } : null;
+      const issue = issue_id && issue_title !== null ? { id: issue_id, record_id: issue_record_id, title: issue_title } : null;
+      return { ...r, site, task, issue, author: refs.get(author_id) ?? unknown };
     });
   }
 
@@ -182,7 +222,7 @@ export class StatusUpdatesService {
     const b = parse(postSchema, raw);
     await this.access.requireRegions('sites', 'view');
     const id = await this.call<string>(
-      Prisma.sql`SELECT x_status_post(${b.scope}::text, ${b.region_id ?? null}::int, ${b.team ?? null}::text, ${b.health}::text, ${b.summary}::text, ${b.site_id ?? null}::uuid)::text AS r`);
+      Prisma.sql`SELECT x_status_post(${b.scope}::text, ${b.region_id ?? null}::int, ${b.team ?? null}::text, ${b.health}::text, ${b.summary}::text, ${b.site_id ?? null}::uuid, ${b.task_id ?? null}::uuid, ${b.issue_id ?? null}::uuid)::text AS r`);
     return this.one(auth, id);
   }
 
@@ -191,8 +231,10 @@ export class StatusUpdatesService {
     const b = parse(patchSchema, raw);
     await this.access.requireRegions('sites', 'view');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    // 5130 (A1-18): any link field in the body replaces the whole link set (an omitted field is cleared)
+    const setLinks = b.site_id !== undefined || b.task_id !== undefined || b.issue_id !== undefined;
     await this.call<unknown>(
-      Prisma.sql`SELECT true AS r FROM (SELECT x_status_edit(${id}::uuid, ${version}::int, ${b.health ?? null}::text, ${b.summary ?? null}::text, ${b.site_id === undefined ? null : b.site_id}::uuid, ${b.site_id !== undefined}::boolean)) v`);
+      Prisma.sql`SELECT true AS r FROM (SELECT x_status_edit(${id}::uuid, ${version}::int, ${b.health ?? null}::text, ${b.summary ?? null}::text, ${setLinks}::boolean, ${b.site_id ?? null}::uuid, ${b.task_id ?? null}::uuid, ${b.issue_id ?? null}::uuid)) v`);
     return this.one(auth, id);
   }
 }

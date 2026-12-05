@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * Gap 28 (migration 4230): a weekly status update can name one site, behind the status.site_link switch (off by default). Regions 6 and 7; the
+ * Gap 28 (switch migration 5146, columns 5130): a weekly status update can name one site, behind the status.site_link switch (off by default). Regions 6 and 7; the
  * lists are filtered by author because other suites write updates too. The suite puts the switch back to off.
  */
 const A = 6;
@@ -44,7 +44,7 @@ const input = (o: Record<string, unknown> = {}) => ({ scope: 'region', region_id
 const mine = (res: { body: { items: { id: string; author: { id: string } }[] } }, who: Actor) => res.body.items.filter((i) => i.author.id === who.user.id);
 const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/status-site-link', body, tag === undefined ? {} : { 'If-Match': tag });
 
-describe('a site on a weekly status update (4230)', () => {
+describe('a site on a weekly status update (5146 over 5130)', () => {
   it('the switch is off by default: everyone reads it, and a site on a write is refused', async () => {
     const cur = await readerA.api.call('get', '/settings/status-site-link');
     expect(cur.status).toBe(200);
@@ -83,11 +83,15 @@ describe('a site on a weekly status update (4230)', () => {
   });
 
   it('refuses a site the caller cannot view, a site of another region, and an unknown site', async () => {
-    expect((await leadA.api.call('post', '/status-updates', input({ site_id: siteB.id }))).status).toBe(404);
+    const hidden = await leadA.api.call('post', '/status-updates', input({ site_id: siteB.id }));
+    expect(hidden.status).toBe(422);
+    expect(hidden.body.errors?.[0]?.path).toBe('/site_id');
     const wrong = await leadAB.api.call('post', '/status-updates', input({ site_id: siteB.id }));
     expect(wrong.status).toBe(422);
     expect(wrong.body.errors?.[0]?.path).toBe('/site_id');
-    expect((await leadA.api.call('post', '/status-updates', input({ site_id: '00000000-0000-4000-8000-000000000000' }))).status).toBe(404);
+    const unknown = await leadA.api.call('post', '/status-updates', input({ site_id: '00000000-0000-4000-8000-000000000000' }));
+    expect(unknown.status).toBe(422);
+    expect(unknown.body.errors?.[0]?.path).toBe('/site_id');
   });
 
   it('the author sets and clears the site on an edit; the version moves and a stale If-Match is 412', async () => {

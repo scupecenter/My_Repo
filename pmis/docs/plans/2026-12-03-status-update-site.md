@@ -1,6 +1,6 @@
 # A site on a weekly status update (gap 28)
 
-Status: built. Migration 4230 (mirror `db/sql/4230_status_update_site.sql`), contract history 0.15.4230.
+Status: built, reconciled on 2026-12-05. The columns are the 5130 ones (A1-18, PR #2976); the switch is migration 5146 (mirror `db/sql/5146_status_link_setting.sql`), contract history 0.15.5146. Migration 4230 is dropped. The text below is the original plan (4230); where it says site column, read the 5130 columns.
 
 ## The gap
 `status_updates` stored a region or a team only. The weekly draft reads the site's tasks, issues and MS6 live,

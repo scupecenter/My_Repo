@@ -107,6 +107,13 @@ function workload(region: number | null) {
 const everyComment = (): Comment[] => [...db().tasks, ...db().extra].flatMap((t) => t.comments ?? []).concat(Object.values(db().x.regComments).flat());
 
 const planFreezes: { id: string; label: string; note: string | null; site_count: number; row_count: number; frozen_at: string; frozen_by_name: string }[] = [];
+/** The link object of a site id: the mock site when the id is one of the generated sites, else the fixed fixture site. */
+const mockSiteLink = (id: string): NonNullable<StatusUpdate['site']> => {
+  const si = siteIndex(id);
+  if (Number.isInteger(si) && si >= 0 && si < SITE_COUNT) { const m = siteMeta(si); return { id: m.id, site_code: m.code, name: m.name, name_ar: null }; }
+  return { id, site_code: 'WM105', name: 'WM105 Tripoli', name_ar: null };
+};
+
 export const xHandlers = [
   // ---- X1
   http.get(`${B}/notifications`, ({ request }) => { const g = guard(); if (g) return g; return inboxPage(new URL(request.url).searchParams); }),
@@ -386,28 +393,28 @@ export const xHandlers = [
   }),
   http.post(`${B}/status-updates`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { scope?: string; region_id?: number; team?: string; health?: string; summary?: string; site_id?: string | null };
+    const b = (await request.json()) as { scope?: string; region_id?: number; team?: string; health?: string; summary?: string; site_id?: string | null; task_id?: string | null; issue_id?: string | null };
     if (!['region', 'team'].includes(b.scope ?? '')) return invalid('/scope');
     if (b.scope === 'region' && !b.region_id) return invalid('/region_id', 'required');
     if (b.scope === 'region' && b.team) return invalid('/team');
     if (b.scope === 'team' && !b.team) return invalid('/team', 'required');
     if (!['on_track', 'at_risk', 'off_track'].includes(b.health ?? '')) return invalid('/health');
     if (!b.summary?.trim() || b.summary.length > 4000) return invalid('/summary');
-    let site: StatusUpdate['site'] = null;
+    // the links ship off (Settings > Weekly status): a link is refused while the switch is off
+    if ((b.site_id || b.task_id || b.issue_id) && !statusSiteLinkOn()) return problem(403, 'action_forbidden', 'Links on a status update are off (Settings > Weekly status).');
     if (b.site_id) {
-      if (!statusSiteLinkOn()) return problem(403, 'action_forbidden', 'A site on a status update is off (Settings > Weekly status).');
       const si = siteIndex(b.site_id);
-      if (si < 0 || si >= SITE_COUNT) return problem(404, 'not_found', 'The site does not exist or is not visible to you.');
-      const m = siteMeta(si);
-      if (b.scope === 'region' && m.region_id !== b.region_id) return invalid('/site_id');
-      site = { id: m.id, site_code: m.code, name: m.name };
+      if (si >= 0 && si < SITE_COUNT && b.scope === 'region' && siteMeta(si).region_id !== b.region_id) return invalid('/site_id');
     }
     if (!isLead() || (viewer()?.key === 'reviewer' && !b.region_id)) return problem(403, 'action_forbidden', 'Only a lead of this region, or a System Admin, writes its status update.');
     const today = tripoliToday();
     const week = weekStartOf(today);
     const end = new Date(`${week}T00:00:00Z`); end.setUTCDate(end.getUTCDate() + 6);
     const at = new Date().toISOString();
-    const u: StatusUpdate = { id: crypto.randomUUID(), scope: b.scope as 'region', region_id: b.region_id ?? null, team: (b.team as 'cw') ?? null, week_start: week, week_end: end.toISOString().slice(0, 10), health: b.health as 'on_track', summary: b.summary.trim(), site, author: me(), version: 1, created_at: at, updated_at: at, editable: true };
+    const u: StatusUpdate = { id: crypto.randomUUID(), scope: b.scope as 'region', region_id: b.region_id ?? null, team: (b.team as 'cw') ?? null, week_start: week, week_end: end.toISOString().slice(0, 10), health: b.health as 'on_track', summary: b.summary.trim(), author: me(), version: 1, created_at: at, updated_at: at, editable: true,
+      site: b.site_id ? mockSiteLink(b.site_id) : null,
+      task: b.task_id ? { id: b.task_id, task_code: 'D14', name_en: 'PAT', name_ar: null } : null,
+      issue: b.issue_id ? { id: b.issue_id, record_id: '50000000-0000-4000-8000-000000000002', title: 'Access blocked' } : null };
     db().x.statuses.push(u); save();
     return HttpResponse.json(u, { status: 201, headers: { ETag: '"1"' } });
   }),
@@ -418,22 +425,18 @@ export const xHandlers = [
     const h = request.headers.get('If-Match');
     if (!h) return problem(428, 'precondition_required', 'If-Match is required');
     if (Number(h.replace(/"/g, '')) !== u.version) return problem(412, 'precondition_failed', 'The update changed; reload and retry');
-    const b = (await request.json()) as { health?: string; summary?: string; site_id?: string | null };
-    if (!Object.keys(b).length || Object.keys(b).some((k) => !['health', 'summary', 'site_id'].includes(k))) return invalid('/');
+    const b = (await request.json()) as { health?: string; summary?: string; site_id?: string | null; task_id?: string | null; issue_id?: string | null };
+    if (!Object.keys(b).length || Object.keys(b).some((k) => !['health', 'summary', 'site_id', 'task_id', 'issue_id'].includes(k))) return invalid('/');
     if (u.author.id !== me().id || !isLead()) return problem(403, 'action_forbidden', 'Only the author edits a status update.');
     if (tripoliToday() > u.week_end) return problem(409, 'invalid_transition', 'The week of this update has ended.');
     if (b.health) { if (!['on_track', 'at_risk', 'off_track'].includes(b.health)) return invalid('/health'); u.health = b.health as 'on_track'; }
     if (b.summary !== undefined) { if (!b.summary.trim() || b.summary.length > 4000) return invalid('/summary'); u.summary = b.summary.trim(); }
-    if (b.site_id !== undefined) {
-      if (b.site_id === null) u.site = null;
-      else {
-        if (!statusSiteLinkOn()) return problem(403, 'action_forbidden', 'A site on a status update is off (Settings > Weekly status).');
-        const si = siteIndex(b.site_id);
-        if (si < 0 || si >= SITE_COUNT) return problem(404, 'not_found', 'The site does not exist or is not visible to you.');
-        const m = siteMeta(si);
-        if (u.scope === 'region' && m.region_id !== u.region_id) return invalid('/site_id');
-        u.site = { id: m.id, site_code: m.code, name: m.name };
-      }
+    if ((b.site_id || b.task_id || b.issue_id) && !statusSiteLinkOn()) return problem(403, 'action_forbidden', 'Links on a status update are off (Settings > Weekly status).');
+    // A1-18 (0.15.5130): any link field replaces the whole set (an absent one clears)
+    if ('site_id' in b || 'task_id' in b || 'issue_id' in b) {
+      u.site = b.site_id ? mockSiteLink(b.site_id) : null;
+      u.task = b.task_id ? { id: b.task_id, task_code: 'D14', name_en: 'PAT', name_ar: null } : null;
+      u.issue = b.issue_id ? { id: b.issue_id, record_id: '50000000-0000-4000-8000-000000000002', title: 'Access blocked' } : null;
     }
     u.version += 1; u.updated_at = new Date().toISOString(); save();
     return HttpResponse.json({ ...u, editable: true }, { headers: { ETag: `"${u.version}"` } });

@@ -11278,13 +11278,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The site-on-a-status-update switch (0.15.4230)
+         * The site-on-a-status-update switch (0.15.5146)
          * @description Every signed-in user reads (the Weekly status form needs it). `can_edit` is true only for a System Admin or an all-regions delegate of `admin.settings`.
          */
         get: operations["getStatusSiteLink"];
         /**
          * Switch the site on a status update (System Admin or all-regions delegate, step-up, reason, If-Match, audited)
-         * @description 0.15.4230. Audited as `status_site_link_update`. While off, a `site_id` on `POST /status-updates` or `PATCH /status-updates/{update_id}` is refused 403 `action_forbidden`.
+         * @description 0.15.5146. Audited as `status_site_link_update`. While off, a `site_id` on `POST /status-updates` or `PATCH /status-updates/{update_id}` is refused 403 `action_forbidden`.
          */
         put: operations["setStatusSiteLink"];
         post?: never;
@@ -30301,18 +30301,32 @@ export interface components {
             summary: string;
             /**
              * Format: uuid
-             * @description 0.15.4230: the site the update is about (the feature `status.site_link` must be on; a region update takes only a site of its region).
+             * @description 0.15.5130 (A1-18): the site the update is about. It must exist and be visible on the Sites regions of the caller.
              */
             site_id?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.5130 (A1-18): the task the update is about. With site_id, it must belong to that site.
+             */
+            task_id?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.5130 (A1-18): the issue (the approved projection of the Issues register) the update is about. With site_id, it must belong to that site.
+             */
+            issue_id?: string | null;
         };
         StatusUpdatePatch: {
             health?: components["schemas"]["StatusHealth"];
             summary?: string;
             /**
              * Format: uuid
-             * @description 0.15.4230: set or clear (null) the site of the update.
+             * @description 0.15.5130 (A1-18): sending any of site_id, task_id or issue_id replaces the whole link set; an omitted field is cleared. Omit all three to leave the links untouched.
              */
             site_id?: string | null;
+            /** Format: uuid */
+            task_id?: string | null;
+            /** Format: uuid */
+            issue_id?: string | null;
         };
         StatusUpdate: {
             /** Format: uuid */
@@ -30339,14 +30353,39 @@ export interface components {
             updated_at: string;
             /** @description true for the author until the end of the week. */
             editable: boolean;
-            /** @description 0.15.4230: the site the update names; null when it covers the region or the team as a whole. */
-            site: {
-                /** Format: uuid */
-                id: string;
-                site_code: string;
-                name: string;
-            } | null;
+            /** @description 0.15.5130 (A1-18): the linked site, null when the update names none. */
+            site: components["schemas"]["StatusUpdateSiteLink"] | null;
+            /** @description 0.15.5130 (A1-18): the linked task, null when the update names none. */
+            task: components["schemas"]["StatusUpdateTaskLink"] | null;
+            /** @description 0.15.5130 (A1-18): the linked issue, null when the update names none. */
+            issue: components["schemas"]["StatusUpdateIssueLink"] | null;
         };
+        StatusUpdateSiteLink: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name: string;
+            name_ar: string | null;
+        };
+        StatusUpdateTaskLink: {
+            /** Format: uuid */
+            id: string;
+            task_code: string;
+            name_en: string;
+            name_ar: string | null;
+        };
+        StatusUpdateIssueLink: {
+            /**
+             * Format: uuid
+             * @description The logical record (the entity_id); every version of the issue shares it.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The current register record of the issue; the drawer link /registers/issues?record= uses it.
+             */
+            record_id: string | null;
+            title: string;
         StatusSiteLink: {
             enabled: boolean;
             /** Format: date-time */

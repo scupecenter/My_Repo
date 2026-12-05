@@ -9,7 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings > Screens > Weekly status (gap 28; migration 4230, contract 0.15.4230). Off by default. When on, a weekly status update
+ * Settings > Screens > Weekly status (gap 28; migration 5146, contract 0.15.5146). Off by default. When on, a weekly status update
  * can name one site (a region update only a site of its region); the update lists it and the list filters by it. A System Admin or
  * an all-regions delegate of admin.settings changes it with a reason and a step-up (audited).
  */
