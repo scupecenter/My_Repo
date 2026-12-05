@@ -24384,7 +24384,7 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item";
+            type: "text" | "long_text" | "email" | "phone" | "link" | "datetime" | "number" | "currency" | "percentage" | "date" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "document" | "child_list" | "computed" | "auto_number" | "file";
             /** @description A `scan` column (0.15.957): the form shows the scan button next to the text input. */
             scan?: boolean;
             /** @description Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes. */
@@ -24429,7 +24429,7 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "yes_no" | "user" | "list" | "task" | "issue" | "risk";
+            type: "text" | "long_text" | "email" | "phone" | "link" | "datetime" | "number" | "currency" | "percentage" | "date" | "yes_no" | "user" | "list" | "task" | "issue" | "risk";
             required?: boolean;
             list?: components["schemas"]["ListRef"];
             options?: {
