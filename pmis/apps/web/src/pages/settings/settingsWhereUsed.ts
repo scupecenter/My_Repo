@@ -40,6 +40,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'data/historical': { en: 'The historical load rules: which old records skip the usual checks.', ar: 'قواعد التحميل التاريخي: السجلات القديمة التي تتخطى الفحوص المعتادة.' },
   'data/counts': { en: 'The GECOL and HLC counts shown on site profiles and the dashboard.', ar: 'أعداد GECOL وHLC الظاهرة في ملفات المواقع ولوحة المعلومات.' },
   'data/export': { en: 'The scheduled exports and who receives them.', ar: 'التصديرات المجدولة ومن يستلمها.' },
+  'data/bundle': { en: 'Download the listed settings as one file and load such a file back. Every change is previewed first and then saved through the normal save of that setting, with a reason and an audit entry. System administrators only.', ar: 'تنزيل الإعدادات المذكورة في ملف واحد وإعادة تحميل ملف كهذا. تُعرض كل التغييرات أولًا ثم تُحفظ عبر الحفظ المعتاد لكل إعداد بسبب وقيد في سجل التدقيق. لمسؤولي النظام فقط.' },
   'data/structure': { en: 'Editing the site structure through a template instead of one by one.', ar: 'تعديل هيكل الموقع عبر قالب بدل التعديل واحدًا واحدًا.' },
   'data/quality': { en: 'The data quality report and the checks it runs on registers and sites.', ar: 'تقرير جودة البيانات والفحوص التي يجريها على السجلات والمواقع.' },
   'data/reset': { en: 'Clears test data before go-live. System administrators only.', ar: 'يمسح بيانات التجربة قبل الإطلاق. لمسؤولي النظام فقط.' },
