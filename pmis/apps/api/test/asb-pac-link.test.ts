@@ -44,7 +44,7 @@ beforeAll(async () => {
   asbCode = `PACLINK_${TAG}`;
 });
 afterAll(async () => {
-  await db.query(`UPDATE settings SET value = '"as_built"'::jsonb WHERE key = 'forms.pac_qty_source'`);
+  await db.query(`UPDATE settings SET value = '"net"'::jsonb WHERE key = 'forms.pac_qty_source'`);
   await db.end();
   await app.close();
 });
@@ -54,7 +54,25 @@ describe('CW PAC quantities from As-Built (RG-ASB)', () => {
     expect(await mine()).toEqual([expect.objectContaining({ item_code: `IT-${TAG}`, qty: '8', remark: '' })]);
   });
 
-  it('a linked As-Built item with an approved CW record above 0 replaces the net quantity and says so', async () => {
+  it('the default source is net: an As-Built quantity does not change the printed row, and the warning line names the difference (Q33)', async () => {
+    expect((await db.query(`SELECT value #>> '{}' AS v FROM settings WHERE key = 'forms.pac_qty_source'`)).rows[0].v).toBe('net');
+    await db.query(`INSERT INTO as_built_items (code, section, name_en, unit, warehouse_item_id, sort_order) VALUES ($1, 'cw', $2, 'pcs', $3, 999)`, [asbCode, `As-built ${TAG}`, itemId]);
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'as_built', 'cw_part', $1, $2, false, true, 'approved', 1, 3, 0, $3, $4::jsonb)`,
+      [flow.site.id, R, admin.user.id, JSON.stringify({ [`q_${asbCode.toLowerCase()}`]: 5 })]);
+    expect(await mine()).toEqual([expect.objectContaining({ qty: '8', remark: '' })]);
+    const w = (await db.query(`SELECT lib_cw_pac_asb_warnings((SELECT t.id FROM library_form_templates t WHERE lib_cw_form_kind(t.id) = 'pac' LIMIT 1), $1::uuid) AS j`, [flow.site.id])).rows[0].j;
+    expect(w).toEqual([`IT-${TAG}: As-Built 5, net DN - RN 8`]);
+    await db.query(`UPDATE register_records SET data = jsonb_build_object($2::text, 8) WHERE register_key = 'as_built' AND site_id = $1`, [flow.site.id, `q_${asbCode.toLowerCase()}`]);
+    const same = (await db.query(`SELECT lib_cw_pac_asb_warnings((SELECT t.id FROM library_form_templates t WHERE lib_cw_form_kind(t.id) = 'pac' LIMIT 1), $1::uuid) AS j`, [flow.site.id])).rows[0].j;
+    expect(same).toEqual([]);
+    await db.query(`DELETE FROM register_records WHERE register_key = 'as_built' AND site_id = $1`, [flow.site.id]);
+    await db.query(`DELETE FROM as_built_items WHERE code = $1`, [asbCode]);
+  });
+
+  it('with the setting as_built, a linked As-Built item with an approved CW record above 0 replaces the net quantity and says so', async () => {
+    await db.query(`UPDATE settings SET value = '"as_built"'::jsonb WHERE key = 'forms.pac_qty_source'`);
     await db.query(`INSERT INTO as_built_items (code, section, name_en, unit, warehouse_item_id, sort_order) VALUES ($1, 'cw', $2, 'pcs', $3, 999)`, [asbCode, `As-built ${TAG}`, itemId]);
     await db.query(
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
@@ -66,7 +84,6 @@ describe('CW PAC quantities from As-Built (RG-ASB)', () => {
   it('the setting net gives the net quantity again, and a zero As-Built quantity is ignored', async () => {
     await db.query(`UPDATE settings SET value = '"net"'::jsonb WHERE key = 'forms.pac_qty_source'`);
     expect(await mine()).toEqual([expect.objectContaining({ qty: '8', remark: '' })]);
-    await db.query(`UPDATE settings SET value = '"as_built"'::jsonb WHERE key = 'forms.pac_qty_source'`);
     await db.query(`UPDATE register_records SET data = jsonb_build_object($2::text, 0) WHERE register_key = 'as_built' AND site_id = $1`, [flow.site.id, `q_${asbCode.toLowerCase()}`]);
     expect(await mine()).toEqual([expect.objectContaining({ qty: '8', remark: '' })]);
   });
@@ -74,7 +91,7 @@ describe('CW PAC quantities from As-Built (RG-ASB)', () => {
   it('the Settings door reads and saves forms.pac_qty_source with a reason, a version and an audit row', async () => {
     const cur = await admin.api.call('get', '/warehouse/pac-settings');
     expect(cur.status).toBe(200);
-    expect(cur.body.qty_source).toBe('as_built');
+    expect(cur.body.qty_source).toBe('net');
     expect((await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'net' })).status).toBe(422);
     expect((await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'other', reason: 'bad source test' })).status).toBe(422);
     expect((await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'net', reason: 'stale test' }, { 'If-Match': '"99"' })).status).toBe(412);
@@ -82,6 +99,6 @@ describe('CW PAC quantities from As-Built (RG-ASB)', () => {
     expect(saved.status).toBe(200);
     expect(saved.body.qty_source).toBe('net');
     expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'pac_qty_source_update'`)).rows[0].n).toBeGreaterThan(0);
-    expect((await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'as_built', reason: 'Back to the default source' })).status).toBe(200);
+    expect((await admin.api.call('put', '/warehouse/pac-settings', { qty_source: 'net', reason: 'Back to the default source' })).status).toBe(200);
   });
 });
