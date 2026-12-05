@@ -23,6 +23,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
 import { IntegrityCard } from '../SecurityLog';
 import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLarge';
+import { DataTable } from '@/components/DataTable';
 
 const DEFS: ColDef[] = [
   { id: 'at', w: 160, min: 110, pinned: true }, { id: 'actor', w: 210, min: 120 }, { id: 'action', w: 150, min: 90 }, { id: 'entity', w: 130, min: 80 }, { id: 'site', w: 90, min: 60 }, { id: 'region', w: 100, min: 60 },
@@ -35,21 +36,14 @@ export function Diff({ before, after }: { before?: Record<string, unknown> | nul
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
   if (!keys.length) return <p className="text-mute" data-testid="diff-empty">{t('logs.no_diff')}</p>;
   return (
-    <table className="w-full text-sm" data-testid="audit-diff">
-      <thead className="text-mute"><tr><th className="p-1 text-start">{t('logs.d_field')}</th><th className="p-1 text-start">{t('logs.d_before')}</th><th className="p-1 text-start">{t('logs.d_after')}</th></tr></thead>
-      <tbody>
-        {keys.map((k) => {
-          const changed = JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]);
-          return (
-            <tr key={k} data-testid={`diff-row-${k}`} data-changed={changed} className={changed ? 'bg-waitBg' : ''}>
-              <td className="mono p-1" dir="ltr">{k}{changed && <span className="sr-only"> ({t('logs.d_changed')})</span>}</td>
-              <td className={`mono p-1 ${changed ? 'text-lateInk line-through' : ''}`} dir="auto" data-testid={`diff-before-${k}`}>{valueText(before?.[k])}</td>
-              <td className={`mono p-1 ${changed ? 'font-bold text-doneInk' : ''}`} dir="auto" data-testid={`diff-after-${k}`}>{valueText(after?.[k])}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <DataTable<string> testid="audit-diff" thClass="p-1 text-start" tdClass="p-1" headClass="text-mute" rows={keys} rowKey={(k) => k}
+      rowClass={(k) => (JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]) ? 'bg-waitBg' : '')}
+      rowTestId={(k) => `diff-row-${k}`} rowAttrs={(k) => ({ 'data-changed': String(JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k])) })}
+      cols={[
+        { id: 'f', head: t('logs.d_field'), td: 'mono', tdAttrs: () => ({ dir: 'ltr' }), cell: (k) => <>{k}{JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]) && <span className="sr-only"> ({t('logs.d_changed')})</span>}</> },
+        { id: 'b', head: t('logs.d_before'), td: (k) => `mono ${JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]) ? 'text-lateInk line-through' : ''}`, tdAttrs: (k) => ({ dir: 'auto', 'data-testid': `diff-before-${k}` }), cell: (k) => valueText(before?.[k]) },
+        { id: 'a', head: t('logs.d_after'), td: (k) => `mono ${JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]) ? 'font-bold text-doneInk' : ''}`, tdAttrs: (k) => ({ dir: 'auto', 'data-testid': `diff-after-${k}` }), cell: (k) => valueText(after?.[k]) },
+      ]} />
   );
 }
 
