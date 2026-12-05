@@ -1011,7 +1011,7 @@
     "linked_failed": "The linked records could not be loaded.",
     "linked_no_links": "No link declared",
     "relations_title": "Relations map",
-    "relations_hint": "The declared links between the registers of this site, with how many records hold a link and how many of those are broken. Read only.",
+    "relations_hint": "The declared links of this site (to other registers, lists such as clusters, contacts and documents, and warehouse items), with how many records hold a link and how many of those are broken. Read only.",
     "relations_none": "No declared link has records at this site.",
     "relations_rows": "{{rows}} linked, {{broken}} broken",
     "relations_failed": "The relations map could not be loaded.",
