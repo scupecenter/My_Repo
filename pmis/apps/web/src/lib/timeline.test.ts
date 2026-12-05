@@ -33,3 +33,15 @@ describe('cross-site timeline model', () => {
     expect(m.rows[1]!.points.map((p) => p.key)).toEqual(['issued_on', 'valid_to']);
   });
 });
+
+describe('timeline order links (V-4 rollout)', () => {
+  it('links the chosen dates in the order listed and flags a later column dated before the one it follows', () => {
+    const m = buildTimeline([{ id: 'a', code: 'A', values: { x: '2026-03-10', y: '2026-03-01', z: '2026-04-01' } }], ['x', 'y', 'z'], '2026-03-15')!;
+    const r = m.rows[0]!;
+    expect(r.links.map((l) => [l.from, l.to, l.conflict])).toEqual([['x', 'y', true], ['y', 'z', false]]);
+    expect(r.conflicts).toBe(1);
+  });
+  it('has no link with a single date', () => {
+    expect(buildTimeline([{ id: 'a', code: 'A', values: { x: '2026-03-10' } }], ['x', 'y'], '2026-03-15')!.rows[0]!.links).toEqual([]);
+  });
+});

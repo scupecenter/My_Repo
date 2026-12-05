@@ -155,6 +155,15 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-gantt">
+        <div>
+          <h2 className="font-bold">{t('ui.gantt_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.gantt_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-gantt-deps" checked={v.gantt?.deps !== false} onChange={(e) => set('gantt', { ...v.gantt, deps: e.target.checked })} />{t('ui.gantt_deps')}</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-gantt-ghost" checked={v.gantt?.ghost !== false} onChange={(e) => set('gantt', { ...v.gantt, ghost: e.target.checked })} />{t('ui.gantt_ghost')}</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-gantt-critical" checked={v.gantt?.critical !== false} onChange={(e) => set('gantt', { ...v.gantt, critical: e.target.checked })} />{t('ui.gantt_critical')}</label>
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-field-first">
         <div>
           <h2 className="font-bold">{t('ui.ff_title')}</h2>
