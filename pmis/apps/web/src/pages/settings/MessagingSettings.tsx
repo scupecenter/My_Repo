@@ -33,7 +33,7 @@ export function MessagingSettings() {
   const ro = !cur.can_edit;
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
   const num = (s: string, d: number | undefined) => { const n = Number(s); return Number.isFinite(n) && n >= 1 ? Math.floor(n) : (d ?? 1); };
-  const numField = (key: 'edit_window_minutes' | 'delete_window_minutes' | 'max_body_length' | 'max_attachments_per_message' | 'max_attachment_size_mb' | 'max_record_links', testid: string, label: string, max = 100000) => (
+  const numField = (key: 'edit_window_minutes' | 'delete_window_minutes' | 'max_body_length' | 'max_attachments_per_message' | 'max_attachment_size_mb' | 'max_record_links' | 'retention_days', testid: string, label: string, max = 100000) => (
     <label className="flex items-center gap-2 text-sm">{t(label)}
       <input type="number" min={1} max={max} className="input w-24" data-testid={testid} value={v[key] ?? ''} onChange={(e) => patch({ [key]: num(e.target.value, v[key]) })} /></label>
   );
@@ -63,6 +63,11 @@ export function MessagingSettings() {
         <legend className="px-1 text-xs font-semibold text-mute">{t('mset.links')}</legend>
         {toggle('allow_record_links', 'mset-links-enabled', 'mset.links_enabled')}
         {numField('max_record_links', 'mset-links-max', 'mset.links_max', 20)}
+      </fieldset>
+      <fieldset className="space-y-2 rounded border border-line p-3" disabled={ro || !v.enabled}>
+        <legend className="px-1 text-xs font-semibold text-mute">{t('mset.retention')}</legend>
+        {numField('retention_days', 'mset-retention-days', 'mset.retention_days', 100000)}
+        <p className="text-xs text-mute">{t('mset.retention_note')}</p>
       </fieldset>
       <fieldset className="space-y-2 rounded border border-line p-3" disabled={ro || !v.enabled}>
         <legend className="px-1 text-xs font-semibold text-mute">{t('mset.editing')}</legend>
