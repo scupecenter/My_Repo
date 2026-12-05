@@ -482,6 +482,7 @@
     "logs.integrity": "Integrity checks",
     "contractor_reports": "Contractor reports",
     "daily_plan": "Daily Plan",
+    "follow_up": "Follow-up",
     "group_library": "Library",
     "library.forms": "Forms",
     "library.archive": "Archive",
@@ -492,10 +493,6 @@
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
     "incidents": "Incidents & Security"
-  },
-  "toast": {
-    "done": "Done",
-    "close": "Close the message"
   },
   "fup": {
     "title": "Follow-up",
@@ -528,6 +525,10 @@
     "hide_note": "Do not want this list?",
     "hide_link": "Hide it in Appearance",
     "note": "This page only gathers what other screens already show. Nothing here changes data."
+  },
+  "toast": {
+    "done": "Done",
+    "close": "Close the message"
   },
   "top": {
     "whats_new": "What's new",
