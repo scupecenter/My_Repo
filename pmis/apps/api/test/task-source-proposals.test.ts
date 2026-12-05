@@ -13,12 +13,12 @@ afterAll(async () => {
 });
 
 describe('task source proposals (8024)', () => {
-  it('seeds the three proposed rows inactive', async () => {
+  it('seeds the two proposed rows inactive', async () => {
     const rows = await q<{ register_key: string; task_code: string; date_field: string; is_active: boolean }>(
       db,
-      `SELECT register_key, task_code, date_field, is_active FROM register_task_sources WHERE (register_key, task_code) IN (('as_built','D15'),('dismantle','E1'),('dismantle','E2')) ORDER BY register_key, task_code`,
+      `SELECT register_key, task_code, date_field, is_active FROM register_task_sources WHERE (register_key, task_code) IN (('as_built','D15'),('dismantle','E1')) ORDER BY register_key, task_code`,
     );
-    expect(rows.map((r) => `${r.register_key}:${r.task_code}:${r.date_field}`)).toEqual(['as_built:D15:as_built_date', 'dismantle:E1:rfd_date', 'dismantle:E2:work_end_date']);
+    expect(rows.map((r) => `${r.register_key}:${r.task_code}:${r.date_field}`)).toEqual(['as_built:D15:as_built_date', 'dismantle:E1:rfd_date']);
     expect(rows.every((r) => r.is_active === false)).toBe(true);
   });
   it('leaves the existing active rows alone', async () => {

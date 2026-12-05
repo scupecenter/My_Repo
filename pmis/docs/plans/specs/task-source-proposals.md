@@ -7,19 +7,18 @@ Status: built, proposed rows seeded INACTIVE. Migration 8024.
 The rows are edited in Settings (0770): add a row, choose register, task, date field and conditions, switch it on or off, with a reason and an audit entry. Nothing is hard-coded.
 
 ## What this adds
-Three proposed rows (two registers), `is_active = false`, so no behaviour changes until the owner switches one on in Settings > Registers > Task source rules. Every reader filters on `is_active`.
+Two proposed rows (two registers), `is_active = false`, so no behaviour changes until the owner switches one on in Settings > Registers > Task source rules. Every reader filters on `is_active`.
 
 | Register | Task | Date field | Note |
 |---|---|---|---|
 | as_built | D15 As-Built | as_built_date | the As-Built record's date closes D15 |
 | dismantle | E1 Ready for dismantle (RFD) | rfd_date | RFD date |
-| dismantle | E2 Dismantle (CW and TE) | work_end_date | work end date |
 
 The registers are currently disabled (`enabled = false`). The rows only matter once the register is enabled.
 
 ## Decisions for Ahmed
 1. Switch on D15 from as_built? (D15 is today closed by hand, TE vendor party.)
-2. Switch on E1 and E2 from dismantle? E1 and E2 are not counted tasks.
+2. Switch on E1 from dismantle? E1 is not a counted task. E2 is not proposed (it spans the CW and TE parts).
    (D17 is not proposed: an active row from 0062 already closes it from readiness_handover with om_acceptance_date.)
 3. Registers with no date field that could close a task, not seeded: contractors (safety_cert_expiry is an expiry), quality, issues (delay_date is not a completion), risks, change_control (suspension and resumption dates), meetings, warehouse (not site scoped, the save door refuses it). Which of these should create tasks, and from which task code and field?
 4. For rows switched on, conditions (`data_eq`, `data_in`) can narrow them, for example by record type.
