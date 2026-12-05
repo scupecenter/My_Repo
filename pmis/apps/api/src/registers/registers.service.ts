@@ -98,6 +98,8 @@ interface RecordRow {
   is_current: boolean;
   register_key: string;
   record_type: string | null;
+  /** FT-12 (0.15.4255): the user-defined milestone flag on the logical record. */
+  is_milestone: boolean;
   site_id: string | null;
   site_code: string | null;
   region_id: number | null;
@@ -397,7 +399,7 @@ export class RegistersService {
   private baseSelect(auth: AuthContext, where: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Prisma.Sql {
     const actor = auth.user.id;
     return Prisma.sql`
-      SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.version_no, r.supersedes_id::text AS supersedes_id, r.is_current, r.register_key, r.record_type,
+      SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.version_no, r.supersedes_id::text AS supersedes_id, r.is_current, r.register_key, r.record_type, r.is_milestone,
         r.site_id::text AS site_id, s.site_code, r.region_id, r.state, r.current_level, r.levels_required, reg_levels(r.id) AS n_levels,
         r.ball_in_court_user_id::text AS pinned, reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) AS data, r.custom, r.external_party_id::text AS external_party_id, r.return_count, r.last_return_note,
         r.self_approval, r.historical_direct_approved, r.task_id::text AS task_id, td.code AS task_code, r.created_by::text AS created_by, r.created_at, r.updated_at, r.approved_at,
@@ -673,6 +675,8 @@ export class RegistersService {
         is_current: r.is_current,
         register_key: r.register_key,
         record_type: r.record_type,
+        is_milestone: r.is_milestone,
+        can_mark_milestone: await can(module, 'edit', r.region_id),
         site_id: r.site_id,
         site_code: r.site_code,
         region_id: r.region_id,
