@@ -40,6 +40,8 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1740 (2026-12-02): a date proposal from the Gantt chart works for every open stage, not only stages with a milestone task (migration 1740, mirror `db/sql/1740_gantt_stage_date_proposal.sql`). Additive, no path or payload change: `POST /sites/{site_id}/date-proposals` and the approved feed resolve the stage's dated task as the last active task of the stage that carries a planned date, a milestone task still winning when the stage has one. No table, grant, role or permission change.
+    - 0.15.839 (2026-11-29): move a milestone date from the Gantt chart (migration 0839). Additive. `POST /sites/{site_id}/date-proposals` enters one Change Control draft (Baseline Re-plan) for the planned date of the milestone task of a stage; the date moves only at the final approval (the feed of the approved record writes it, recalculates the site and audits `milestone_date_applied`). Rights and approval levels are those of Change Control; no table, no permission and no screen right changes.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -4818,6 +4820,49 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/GateEvent' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /sites/{site_id}/date-proposals:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: proposeMilestoneDate
+      summary: Move the planned date of a milestone (a Change Control proposal)
+      description: |
+        0.15.839. Drag or resize in the Gantt chart. One Change Control draft (`Baseline Re-plan`, `field_item` `task.planned_date.<stage code>`, the planned date now as Old
+        Value, the new one as New Value, the reason, today as Request Date), entered by the caller as L1 like `POST /sites/{site_id}/change-proposals`; the same rights and
+        approval levels apply and nothing is widened. The date of the milestone task of the stage (the active task that is marked as the milestone task, not N/A, not skipped,
+        not approved) changes only at the final approval: the task and the site are recalculated and the change is audited (`milestone_date_applied`). A withdrawn change
+        changes nothing. Field codes: `/stage_code` `unknown_milestone`, `/new_date` `invalid_date` or `unchanged`, `/reason` `required`.
+      x-db-path: site_propose_date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stage_code, new_date, reason]
+              properties:
+                stage_code: { type: string, description: 'The stage (milestone) code, for example MS6.' }
+                new_date: { type: string, format: date }
+                reason: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [record_id, change_id, stage_code, new_date]
+                properties:
+                  record_id: { type: string, format: uuid, description: 'The Change Control draft (register `change_control`), in entry.' }
+                  change_id: { type: string }
+                  stage_code: { type: string }
+                  old_date: { type: [string, 'null'], format: date }
+                  new_date: { type: string, format: date }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }

@@ -2922,6 +2922,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/date-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the planned date of a milestone (a Change Control proposal)
+         * @description 0.15.839. Drag or resize in the Gantt chart. One Change Control draft (`Baseline Re-plan`, `field_item` `task.planned_date.<stage code>`, the planned date now as Old
+         *     Value, the new one as New Value, the reason, today as Request Date), entered by the caller as L1 like `POST /sites/{site_id}/change-proposals`; the same rights and
+         *     approval levels apply and nothing is widened. The date of the milestone task of the stage (the active task that is marked as the milestone task, not N/A, not skipped,
+         *     not approved) changes only at the final approval: the task and the site are recalculated and the change is audited (`milestone_date_applied`). A withdrawn change
+         *     changes nothing. Field codes: `/stage_code` `unknown_milestone`, `/new_date` `invalid_date` or `unchanged`, `/reason` `required`.
+         */
+        post: operations["proposeMilestoneDate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/change-proposals": {
         parameters: {
             query?: never;
@@ -36700,6 +36726,54 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["GateEvent"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    proposeMilestoneDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The stage (milestone) code, for example MS6. */
+                    stage_code: string;
+                    /** Format: date */
+                    new_date: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The Change Control draft (register `change_control`), in entry.
+                         */
+                        record_id: string;
+                        change_id: string;
+                        stage_code: string;
+                        /** Format: date */
+                        old_date?: string | null;
+                        /** Format: date */
+                        new_date: string;
                     };
                 };
             };

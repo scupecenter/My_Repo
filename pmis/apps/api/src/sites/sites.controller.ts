@@ -21,6 +21,13 @@ export class SitesController {
     return draft;
   }
 
+  /** Contract 0.15.839 (migration 0839): move the planned date of a milestone (a Change Control proposal; the date moves on approval). */
+  @Post(':id/date-proposals')
+  @HttpCode(201)
+  proposeDate(@Param('id') id: string, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.sites.proposeDate(id, body);
+  }
+
   /** Contract 0.15.4 (migration 0085): switch the workflow locks of many sites (a selection, or the sites of a Master import run or of an import batch), one reason. */
   @Post('workflow-locks')
   @HttpCode(200)
