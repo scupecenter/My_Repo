@@ -292,7 +292,8 @@ export async function hashFast(password: string): Promise<string> {
 
 async function freeEmployeeId(db: PgClient): Promise<string> {
   for (;;) {
-    const id = String(randomInt(1000, 9000));
+    // 1001..1020 are the demo_seed block (tools/demo-seed, db/seed-plan.md): never hand them to a random test user
+    const id = String(randomInt(1021, 9000));
     const r = await db.query('SELECT 1 FROM users WHERE employee_id = $1', [id]);
     if (r.rowCount === 0) return id;
   }
