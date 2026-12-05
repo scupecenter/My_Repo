@@ -2392,6 +2392,11 @@ export const settingsHandlers = [
           if (!['card_keys', 'still'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'absence_warnings') {
+        for (const k of Object.keys(o)) {
+          if (!['assignments', 'daily_plan', 'capacity'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
 
       } else if (name === 'calendar_feed') {
         for (const k of Object.keys(o)) {
