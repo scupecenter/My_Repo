@@ -419,7 +419,7 @@ describe('the historical load: no locks, missing data as warnings, every site wi
     expect(sites.status).toBe(200);
     expect(sites.body.items).toEqual([expect.objectContaining({ site_id: hist.id, workflow_locks: false })]);
   });
-  // ------------------------------------------------------------------ 0092: the historical load approved directly (owner decision 2026-11-12)
+  // ------------------------------------------------------------------ 0092: the historical load approved directly (recorded decision 2026-11-12)
   const direct = async (id: string) => (await q<{ state: string; flag: boolean; batch: string | null; admin_override: boolean; approved_date: string | null; level: number; version: number }>(db,
     `SELECT state::text AS state, historical_direct_approved AS flag, historical_direct_batch_id::text AS batch, admin_override, approved_date::text AS approved_date,
        current_level AS level, version FROM task_instances WHERE id = $1`, [id]))[0]!;

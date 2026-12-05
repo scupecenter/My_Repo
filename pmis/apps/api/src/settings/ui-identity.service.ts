@@ -11,7 +11,7 @@ import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
 
-/** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
+/** The UI designs (recorded decision 2026-11-19, migration 0130). `current` is today's look and the default. */
 export const UI_BRANDS = ['current', 'aljeel', 'executive', 'field', 'obsidian', 'sahara'] as const;
 export type UiBrand = (typeof UI_BRANDS)[number];
 

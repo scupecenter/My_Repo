@@ -10,7 +10,7 @@ import { SettingsRoutes } from '@/pages/settings/Settings';
 import { renderApp, signIn } from '@/test/utils';
 import { LibraryMedia } from './Media';
 
-/** Library > Media and Settings > Documents > Media (owner decisions GAL-1 and LIB-1). */
+/** Library > Media and Settings > Documents > Media (recorded decisions GAL-1 and LIB-1). */
 const item = (id: string, over: Partial<MediaItem> = {}): MediaItem => ({
   kind: 'snag_photo', id, uploaded_at: '2026-11-20T10:00:00Z', state: 'current', mime_type: 'image/png', size_bytes: 100, shot_type: null,
   type: { code: 'S1', name_en: 'Cable snag', name_ar: 'ملاحظة كابل', kind: 'photo' }, site: { id: 's1', code: 'GS-1' } as never, link: { kind: 'snag', snag_id: 'x', site_id: 's1' } as never,

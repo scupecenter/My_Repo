@@ -1,4 +1,4 @@
-# Plan: Dismantle register, stream views, document section (owner decisions 2026-10-31)
+# Plan: Dismantle register, stream views, document section (recorded decisions 2026-10-31)
 
 Status: agreed with the product owner, not yet built.
 Base: main @ 99638c3 (PR #47, contract 0.4.6, migration 0020).

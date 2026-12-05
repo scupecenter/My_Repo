@@ -1,4 +1,4 @@
--- Migration 0050 (owner decisions 2026-11-02): old 3-level items become L1 / L2, and Permits & HSE is entered per stream. The conversion function and
+-- Migration 0050 (recorded decisions 2026-11-02): old 3-level items become L1 / L2, and Permits & HSE is entered per stream. The conversion function and
 -- the Matrix-only row are closed to the application role; the database refuses a TE permit from a CW-only member whatever the API does.
 
 -- @case LV-01

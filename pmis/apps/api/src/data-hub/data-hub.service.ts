@@ -29,7 +29,7 @@ const CHANGE_WINDOW_DAYS = 45;
 const MAX_ITEMS = 5;
 
 /**
- * The Data hub landing page (owner decision 2026-11-27): the pieces that need a rule of their own, in one call. It reuses the batch list and the template catalogue
+ * The Data hub landing page (recorded decision 2026-11-27): the pieces that need a rule of their own, in one call. It reuses the batch list and the template catalogue
  * (so the same visibility rules apply: nothing is shown that those screens would not show) and reads the caller's own template downloads from the audit rows every
  * download already writes. The other widgets (exports, integrity, comparison, reset, recycle bin) use the existing endpoints of their screens.
  */

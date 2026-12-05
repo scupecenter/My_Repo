@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDbPstd } from './helpers';
 
 /**
- * Migration 0548 (0.15.269, owner decision 2026-11-27): the milestone and phase-gate date rule. On a site whose workflow is
+ * Migration 0548 (0.15.269, recorded decision 2026-11-27): the milestone and phase-gate date rule. On a site whose workflow is
  * version 2 or newer, a milestone task's date is the date of its last linked (predecessor) task and is set automatically, never
  * typed; a phase gate takes the milestone's date and nothing else, while its conditions and Change Control suspensions still
  * decide open/blocked. Sites on version 1 keep today's behaviour exactly: typed milestone dates, gates take the latest of their

@@ -1,6 +1,6 @@
 # ADR 0015: Gate date from all conditions, gate history and effective-date suspensions
 
-- Status: Accepted, 2026-11-04. Owner answers Q9 and Q180 of 2026-11-04 (`docs/spec/owner-answers-2026-11-04.md`, binding owner decisions; plan `docs/plans/2026-11-04-owner-answers-gap.md` section P1).
+- Status: Accepted, 2026-11-04. Owner answers Q9 and Q180 of 2026-11-04 (`docs/spec/owner-answers-2026-11-04.md`, binding recorded decisions; plan `docs/plans/2026-11-04-owner-answers-gap.md` section P1).
 - Changes a domain fact of owner-answers-2026-11-04.md ("A gate date equals the previous milestone date. A Suspension→Resumption in Change Control shifts it."), which may only change through an ADR.
 - Related: rules.md sections 2.2 and 2.3, migrations `0017_sla_calendar_gates` (gate_eval), `0018_calc_owner_answers` (gate lock, calc_gate_watch), `0052_p1_sla_calendar_gates` (`db/sql/051_p1_sla_calendar_gates.sql`), contract 0.12.0.
 

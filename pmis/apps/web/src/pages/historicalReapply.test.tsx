@@ -14,7 +14,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { ReconciliationPage } from './Reconciliation';
 
 /**
- * Contract 0.15.36 (owner decision 2026-11-17, "Re-apply the file with direct approval"): on the Master import run screen, a run whose file another run already
+ * Contract 0.15.36 (recorded decision 2026-11-17, "Re-apply the file with direct approval"): on the Master import run screen, a run whose file another run already
  * applied says so, and a System Admin (while the historical-load waiver is open) can re-apply it with direct approval: the reason and the step-up of the apply,
  * the direct approval forced, the register sheets on, `historical_load.reapply` sent. English and Arabic.
  */
