@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -102,6 +102,10 @@ const NEED_STATUSES = [
  * Migration 0053 (work package P7: Q105, Q106, Q107, D6): the numbering service (`/number-sequences`), the TE dispatch view of each site (the Q65 date and
  * the need-based Workspace status, side by side), the region WL vendors (Setting tblRegionVendor, D58) and the list of the owner data still missing.
  */
+const pacPut = z
+  .object({ qty_source: z.enum(["as_built", "net"]), reason })
+  .strict();
+
 @Injectable()
 export class WarehouseConfigService {
   constructor(
@@ -423,5 +427,21 @@ export class WarehouseConfigService {
         "The site does not exist or is not visible to you.",
       );
     return rows[0].d;
+  }
+
+  // ------------------------------------------------------------------ CW PAC quantity source (RG-ASB, migration 2912)
+  /** Where the CW PAC form takes its quantities: as_built (default) or net, with its version. */
+  async getPacSettings(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, "warehouse");
+    return this.call(Prisma.sql`SELECT pac_qty_source_json() AS r`);
+  }
+
+  async putPacSettings(ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown> & { version: number }> {
+    const version = ifMatch === undefined || ifMatch.trim() === "" ? null : parseIfMatch(ifMatch);
+    await this.access.requireAdmin("warehouse_items", "edit");
+    const b = parse(pacPut, raw);
+    return this.call(
+      Prisma.sql`SELECT admin_save_pac_qty_source(${b.qty_source}::text, ${b.reason}::text, ${version}::int) AS r`,
+    );
   }
 }
