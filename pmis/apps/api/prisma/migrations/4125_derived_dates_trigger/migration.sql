@@ -79,3 +79,8 @@ END $$;
 DROP TRIGGER IF EXISTS b_reg_derive_dates ON public.register_records;
 CREATE TRIGGER b_reg_derive_dates BEFORE INSERT OR UPDATE OF data ON public.register_records
   FOR EACH ROW WHEN (NEW.register_key IN ('warranty_dlp', 'tools_equipment')) EXECUTE FUNCTION public.reg_derive_dates();
+
+-- Rights (house convention, as 0883/0062): the definer owns the function, PUBLIC is closed, only the definer executes it.
+ALTER FUNCTION public.reg_derive_dates() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.reg_derive_dates() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.reg_derive_dates() TO pmis_definer;
