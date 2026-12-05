@@ -147,11 +147,10 @@ describe('relations map: table links and item fields (migration 3731)', () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const site = await makeSite(db, REGION, { prefix: `${PREFIX}T`.toUpperCase() });
-    await insert('meetings', site.id, 'approved', { minutes_doc_id: '00000000-0000-4000-8000-000000000002' });
-    await insert('meetings', site.id, 'approved', {});
+    await insert('rf_design', site.id, 'approved', { hld_doc_id: '00000000-0000-4000-8000-000000000002' });
     const r = await db.query(`SELECT site_relations_map($1::uuid) AS j`, [site.id]);
     const m = r.rows[0].j as { edges: { kind: string; from: string; field: string; to: string; to_name_en?: string; rows: number; resolved: number; broken: number }[] };
-    expect(m.edges.find((e) => e.from === 'meetings' && e.field === 'minutes_doc_id')).toMatchObject({ kind: 'table', to: 'document_slot', to_name_en: 'Site documents', rows: 1, resolved: 0, broken: 1 });
+    expect(m.edges.find((e) => e.from === 'rf_design' && e.field === 'hld_doc_id')).toMatchObject({ kind: 'table', to: 'document_slot', to_name_en: 'Site documents', rows: 1, resolved: 0, broken: 1 });
     expect(m.edges.filter((e) => e.kind === 'register').every((e) => e.to_name_en === undefined)).toBe(true);
     await db.query('ROLLBACK');
   });
