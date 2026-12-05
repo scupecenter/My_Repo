@@ -14,6 +14,8 @@ const schedule = z
     unit: z.enum(["week", "month"]),
     next_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     active: z.boolean().optional(),
+    owner_id: z.guid().nullable().optional(),
+    after_close_days: z.number().int().min(1).max(365).nullable().optional(),
   })
   .strict();
 
@@ -23,3 +25,7 @@ export const pmSchedulesPutSchema = z
     schedules: z.array(schedule).max(100),
   })
   .strict();
+
+/** PUT /settings/pm-schedules/auto body (migration 1455): the system switch of the hourly timer. */
+export const pmAutoPutSchema = z.object({ enabled: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
+export const pmAutoNotifyPutSchema = z.object({ enabled: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
