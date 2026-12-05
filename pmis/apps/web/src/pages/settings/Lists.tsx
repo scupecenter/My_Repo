@@ -482,7 +482,7 @@ export function Lists() {
       )}
       {cur && !mirrored(cur) && <ImportValues list={cur} />}
       {cur && !mirrored(cur) && <BindColumn list={cur} />}
-      {copySrc && <CopyListDialog list={copySrc} onClose={() => setCopySrc(null)} />}
+      {copySrc && <CopyListDialog list={copySrc} existing={all.map((c) => c.code)} onClose={() => setCopySrc(null)} />}
       {dlg && (
         <ListDialog
           dlg={dlg}
@@ -613,7 +613,7 @@ function BindColumn({ list }: { list: ListCatalogue }) {
 
 /** Private copy of a list: a new draft list (the owner's review queue, `pending`) carrying every value of the source, bound to no column yet.
  *  The name and the code can change before the copy is made; the reason is optional (a default goes when empty). */
-function CopyListDialog({ list, onClose }: { list: ListCatalogue; onClose: () => void }) {
+function CopyListDialog({ list, existing, onClose }: { list: ListCatalogue; existing: string[]; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const createList = useCreateList();
@@ -623,19 +623,31 @@ function CopyListDialog({ list, onClose }: { list: ListCatalogue; onClose: () =>
   const [nameAr, setNameAr] = useState(list.name_ar ? `${list.name_ar} (${t("lists.copy_suffix")})` : "");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const valid = /^[A-Z][A-Za-z0-9]{1,40}$/.test(code.trim()) && nameEn.trim().length >= 2;
+  /** A copy half made (the list created, a value refused): a retry resumes it instead of colliding with its own code. */
+  const [made, setMade] = useState<{ code: string; done: string[] } | null>(null);
+  const duplicate = existing.some((c) => c.toLowerCase() === code.trim().toLowerCase()) && made?.code !== code.trim();
+  const valid = /^[A-Z][A-Za-z0-9]{1,40}$/.test(code.trim()) && nameEn.trim().length >= 2 && !duplicate;
   const submit = async (reason: string) => {
     const why = reason.trim() || t("lists.copy_reason_default", { code: list.code });
     setErr(null);
     setBusy(true);
+    const target = code.trim();
+    const done = new Set(made?.code === target ? made.done : []);
+    let created = made?.code === target;
     try {
-      await createList.mutateAsync({ code: code.trim(), name_en: nameEn.trim(), name_ar: nameAr.trim() || null, description: list.description, critical: false, allow_other: list.allow_other, value_type: list.value_type ?? "text", multi_select: list.multi_select, parent_catalogue: list.parent_catalogue, reason: why });
+      if (!created) {
+        await createList.mutateAsync({ code: target, name_en: nameEn.trim(), name_ar: nameAr.trim() || null, description: list.description, critical: false, allow_other: list.allow_other, value_type: list.value_type ?? "text", multi_select: list.multi_select, parent_catalogue: list.parent_catalogue, reason: why });
+        created = true;
+      }
       for (const v of list.values) {
-        await addValue.mutateAsync({ code: code.trim(), body: { code: v.code, label_en: v.label_en, label_ar: v.label_ar, aliases: v.aliases, groups: v.groups, sort_order: v.sort_order, is_active: v.is_active, colour: v.colour ?? null, reason: why } });
+        if (done.has(v.code)) continue;
+        await addValue.mutateAsync({ code: target, body: { code: v.code, label_en: v.label_en, label_ar: v.label_ar, aliases: v.aliases, groups: v.groups, sort_order: v.sort_order, is_active: v.is_active, colour: v.colour ?? null, is_default: v.is_default, parent_code: list.parent_catalogue ? (v.parent_code ?? null) : null, reason: why } });
+        done.add(v.code);
       }
       toast(t("lists.copy_done", { count: list.values.length }));
       onClose();
     } catch (e) {
+      if (created) setMade({ code: target, done: [...done] });
       setErr(errText(e, t));
     } finally {
       setBusy(false);
