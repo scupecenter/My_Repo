@@ -9,6 +9,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3280 (2026-12-02): I1, the invoice-receipt match of one invoice, and the receipt match fields of the Invoices register (migration 3280, mirror `db/sql/3280_invoice_match_fields.sql`). Additive, read only. New `GET /finance-hub/invoice-match/{entity_id}` (`getInvoiceMatch`): for the invoice's order, the ordered value (Contract Quantities lines), the received value (posted warehouse receipts), the amount invoiced before (other invoices of the order, not Cancelled) and this invoice, with `state` matched, over_billed (total billed above received beyond `finance_hub.match_tolerance_pct`), under_billed, no_order, no_baseline, received_not_visible or not_visible, and `over_billed_by`. `mode` is `block` when `finance_hub.block_payment` is on, else `warn` (the match only shows). Derived on read, never stored; a part the caller may not view is null. The controls figures and this match share one reader. (2) Invoices records carry `data.receipt_total_qty`, `data.receipt_total_value` and `data.match_state` (the 0889 derived-field pattern: computed on read, never typed, never stored; register validation refuses them with `field_read_only`). The receipts are the posted PL / OPEN documents of the invoice's order (the 0320 order-documents set narrowed to receipts) read under the caller's Warehouse view; the value prices the received lines at the order's Contract Quantities unit prices under the caller's contract_boq view; `match_state` is matched, over_billed or under_received, the order's invoiced total against the received value within the same tolerance. A part the caller may not view leaves its key absent; an invoice without an order carries none of them. No new table, column, policy, role or permission key.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -7919,6 +7920,22 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FinanceControls'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/invoice-match/{entity_id}:
+    get:
+      tags: [finance]
+      operationId: getInvoiceMatch
+      summary: The invoice-receipt (3-way) match of one invoice (0.15.3280)
+      description: Order value, received value, invoiced before and this invoice, and the verdict, derived on read. Each figure is null when the caller cannot view its register. Nothing is stored or refused here.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The match.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvoiceMatch'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /finance-hub/summary:
@@ -32248,6 +32265,21 @@ components:
         aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
+    InvoiceMatch:
+      type: object
+      description: 0.15.3280 (I1). The invoice-receipt match of one invoice; derived, read only.
+      required: [state, mode, tolerance_pct, order_id, po_wo_no, ordered_value, received_value, invoiced_before, this_invoice, over_billed_by]
+      properties:
+        state: { type: string, enum: [matched, over_billed, under_billed, no_order, no_baseline, received_not_visible, not_visible] }
+        mode: { type: string, enum: [warn, block], description: 'block when finance_hub.block_payment is on.' }
+        tolerance_pct: { type: number }
+        order_id: { type: [string, 'null'] }
+        po_wo_no: { type: [string, 'null'] }
+        ordered_value: { type: [number, 'null'] }
+        received_value: { type: [number, 'null'] }
+        invoiced_before: { type: [number, 'null'] }
+        this_invoice: { type: [number, 'null'] }
+        over_billed_by: { type: [number, 'null'] }
     FinanceControls:
       type: object
       description: 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register.
