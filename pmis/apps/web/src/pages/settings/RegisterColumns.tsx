@@ -143,7 +143,7 @@ function RegisterColumnsOf() {
   const saveCol = async (c: RegisterColumn, patch: Partial<RegisterColumnPatch>) => {
     if (inReason.trim().length < 3) throw new Error(t('regcols.inline_need_reason'));
     try { await upd.mutateAsync({ code: c.code, version: c.version, patch: { ...patch, reason: inReason.trim() } as RegisterColumnPatch }); toast(t('regcols.saved')); }
-    catch (e) { throw new Error(errText(e, t)); }
+    catch (e) { throw new Error(errText(e, t), { cause: e }); }
   };
   /** Drag and drop: the dragged column takes the place of the one it is dropped on (the arrows are the keyboard way). */
   const dropOn = (onto: string) => {
