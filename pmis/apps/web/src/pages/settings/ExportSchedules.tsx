@@ -26,7 +26,7 @@ export function ExportSchedulesScreen() {
   const [f, setF] = useState<ExportScheduleInput | null>(null);
   const [reason, setReason] = useState('');
   const ar = i18n.language.startsWith('ar');
-  if (!q.data) return <section className="card p-4" data-testid="page-export-schedules"><QueryFallback queries={[q]} testid="es-loading" /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="page-export-schedules"><QueryFallback queries={[q]} testid="es-loading" variant="table" /></section>;
   const wd = (n: number) => t(`exportSchedules.weekday_${n}`);
   const when = (s: { cadence: string; weekday?: number; day_of_month?: number }) =>
     s.cadence === 'daily' ? t('exportSchedules.daily') : s.cadence === 'weekly' ? t('exportSchedules.weekly_on', { day: wd(s.weekday ?? 0) }) : t('exportSchedules.monthly_on', { day: s.day_of_month ?? 1 });

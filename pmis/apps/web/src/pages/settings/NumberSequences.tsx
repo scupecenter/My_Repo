@@ -26,7 +26,7 @@ export function NumberSequences() {
   const admin = isAdmin(useMe(true).data);
   const [row, setRow] = useState<NumberSequence | null>(null);
   const [f, setF] = useState<Form | null>(null);
-  if (!q.data) return <QueryFallback queries={[q]} testid="seq-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="seq-loading" variant="table" />;
   const open = (s: NumberSequence) => { setRow(s); setF(formOf(s)); save.reset(); };
   const close = () => { setRow(null); setF(null); };
   const diff = (s: NumberSequence, x: Form): SequencePatch => {

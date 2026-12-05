@@ -8,6 +8,7 @@ import { useArchive, useFormTemplates, usePreviewForm, useTemplateOps, type Libr
 import { FormDialog } from '@/components/FormDialog';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { PacQtySource } from './PacQtySource';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
@@ -142,7 +143,7 @@ export function FormTemplates() {
     const name = path.split('.').slice(-1)[0]!.replace(/[^a-z0-9_]/gi, '_').toLowerCase();
     setF((x) => (x.bindings.split('\n').some((l) => l.trim().startsWith(`${name} =`)) ? x : { ...x, bindings: `${x.bindings.trim() ? `${x.bindings.trim()}\n` : ''}${name} = ${path}` }));
   };
-  if (!q.data) return <QueryFallback queries={[q]} />;
+  if (!q.data) return <QueryFallback queries={[q]} variant="table" />;
   const field = (k: keyof typeof f, label: string, extra: Record<string, unknown> = {}) => (
     <label className="block text-sm font-semibold">{label}<input className="input mt-1 w-full" data-testid={`ft-${k}`} value={f[k]} onChange={(e) => set(k, e.target.value)} {...extra} /></label>
   );
@@ -192,6 +193,7 @@ v{x.version} <span className={`chip ${TONE[x.status] ?? ''}`}>{t(`ft.status.${x.
       {!q.data.length ? <EmptyState testid="ft-empty" title={t('ft.none')} /> : (
         <StandardTable<NonNullable<typeof q.data>[number]> screen="form-templates" testid="ft-table" cols={ftCols} rows={q.data} rowId={(x) => String(x.id)} rowTestId={(x) => `ft-row-${x.code}-v${x.version}`} rowAttrs={(x) => ({ 'data-status': x.status })} noun="items" exportName="form-templates" />
       )}
+      <PacQtySource />
       <ReferencePanel onBind={addBinding} />
       <ChecklistBuilder onBuild={(fl, name) => {
         setFile(fl);

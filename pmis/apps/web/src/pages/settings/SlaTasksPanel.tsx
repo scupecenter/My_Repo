@@ -25,7 +25,7 @@ export function SlaTasksPanel() {
   const [dlg, setDlg] = useState<null | { task: SlaTaskItem; no_sla: boolean }>(null);
   const [why, setWhy] = useState('');
   const d = q.data;
-  if (!d) return <section className="card p-4" data-testid="sla-tasks"><QueryFallback queries={[q]} testid="sla-tasks-loading" /></section>;
+  if (!d) return <section className="card p-4" data-testid="sla-tasks"><QueryFallback queries={[q]} testid="sla-tasks-loading" variant="table" /></section>;
   const rows = d.items.filter((i) => filter === 'all' || (filter === 'draft' ? i.in_draft : i.mode === filter));
   const chip = (m: string) => (m === 'set' ? 'bg-doneBg text-doneInk' : m === 'none' ? 'bg-waitBg text-waitInk' : 'bg-lateBg text-lateInk');
   const cols: StdCol<SlaTaskItem>[] = [
