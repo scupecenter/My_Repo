@@ -58,6 +58,7 @@ import { DuplicateRowsCard } from './DuplicateRows';
 import { HeaderAliases } from './HeaderAliases';
 import { SiteMerge } from './SiteMerge';
 import { KanbanWip } from './KanbanWip';
+import { SamlScreen } from './Saml';
 import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
 import { SiteMasterColumns } from './SiteMasterColumns';
@@ -138,6 +139,8 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'map' }, { key: 'weather' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
+  // FT-03: outside systems. SAML single sign-on first; System Admin only.
+  { key: 'integrations', advanced: true, sections: [{ key: 'saml', adminOnly: true }] },
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
 ];
@@ -314,6 +317,10 @@ export function SettingsRoutes() {
         <Route path="all" element={<SettingsIndex />} />
         <Route path="access" element={<AccessHub />} />
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
+        <Route path="integrations" element={<TabFrame tab="integrations" />}>
+          <Route index element={<Navigate to="saml" replace />} />
+          <Route path="saml" element={<SamlScreen />} />
+        </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
