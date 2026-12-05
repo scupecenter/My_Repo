@@ -65,6 +65,7 @@ import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
+import { PresenceSettingsPage } from './Presence';
 import { SecurityPages } from './SecurityPages';
 import { FileLimitsSettings } from './FileLimitsSettings';
 import { SystemValues } from './SystemValues';
@@ -132,7 +133,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'alerts', sections: [{ key: 'overview' }, { key: 'policy' }, { key: 'expiry', adminOnly: true }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
   // DLP months is a data-protection rule, so it moved here from SLA
   // N-050: the whole tab is hidden from view-only roles (useSecurityVisible); 'pages' is where a System Admin allows a role
-  { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }] },
+  { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'presence', adminOnly: true }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'map' }, { key: 'weather' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
@@ -425,6 +426,7 @@ export function SettingsRoutes() {
           <Route path="guests" element={<GuestAccess />} />
           <Route path="newdevice" element={<NewDeviceCode />} />
           <Route path="passkeys" element={<Passkeys />} />
+          <Route path="presence" element={<PresenceSettingsPage />} />
           <Route path="explain" element={<AccessExplanationSettings />} />
           <Route path="review" element={<AccessReviewSettings />} />
           <Route path="viewlog" element={<ViewLogSettingsPage />} />

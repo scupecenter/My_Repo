@@ -308,4 +308,7 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type PresenceShare = S['PresenceShare'];
+export type PresenceSettings = S['PresenceSettings'];
+export type PresenceOnline = S['PresenceOnline'];
 export type SiteCompare = S['SiteCompare'];

@@ -608,6 +608,12 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard-target-policy'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
+  // Contract 0.15.903 (migration 0903; apps/api: security): opt-in shared presence (Profile; Settings, Security, Presence).
+  ['get', '/me/presence-share'],
+  ['put', '/me/presence-share'],
+  ['get', '/settings/presence-settings'],
+  ['put', '/settings/presence-settings'],
+  ['get', '/presence/online'],
   ['get', '/settings/access-explanation'],
   ['get', '/settings/access-review'],
   ['get', '/settings/view-log-settings'],
