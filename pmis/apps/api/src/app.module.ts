@@ -253,6 +253,8 @@ import { EntityKindsController } from './relations/entity-kinds.controller';
 import { EntityKindsService } from './relations/entity-kinds.service';
 import { LinkTypesController } from './relations/link-types.controller';
 import { LinkTypesService } from './relations/link-types.service';
+import { FileSourcesController } from './relations/file-sources.controller';
+import { FileSourcesService } from './relations/file-sources.service';
 import { P4cController } from './registers/p4c.controller';
 import { FleetController } from './registers/fleet.controller';
 import { FleetService } from './registers/fleet.service';
@@ -350,13 +352,10 @@ import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
-import { FileSourcesController } from './relations/file-sources.controller';
-import { FileSourcesService } from './relations/file-sources.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
-      FileSourcesController,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       FileLimitsController, // 0.15.2771 (own line)
@@ -430,15 +429,17 @@ GuestAccessController,
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
+      EntityKindsController,
+      LinkTypesController,
+      FileSourcesController,
     ],
     providers: [
-      FileSourcesService,
       CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
-      DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
+      DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
       InvitationsService, // 0091
-      AccessService, AuthService, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
+      AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
       DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
@@ -474,8 +475,6 @@ GuestAccessService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
-      SystemValuesService, // 0.15.2785 (own line)
-      WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       PasskeyService, // S4
@@ -510,6 +509,9 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
+      EntityKindsService,
+      LinkTypesService,
+      FileSourcesService,
     ],
   })
   class AppModule {}
