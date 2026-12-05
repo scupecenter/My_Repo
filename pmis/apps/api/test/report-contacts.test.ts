@@ -36,7 +36,7 @@ const contact = async (p: string, name: string, email: string | null) => {
 };
 const setSwitch = async (enabled: boolean) => {
   const cur = await admin.api.call('get', '/settings/report-contacts');
-  const r = await admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled, reports: ['company_score'] }, { 'If-Match': cur.headers.etag });
+  const r = await admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled, reports: ['company_score'] }, { 'If-Match': cur.headers.etag as string });
   expect(r.status).toBe(200);
 };
 const policy = (kinds: object, mode = 'internal_only') => db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'mail.policy'`, [JSON.stringify({ version: 1, enabled: true, mode, internal_domains: [], kinds })]);
@@ -120,7 +120,7 @@ describe('reports to company contacts', () => {
     await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": true, "reports": ["company_score"]}'::jsonb WHERE key = 'reports.company_contacts'`);
     const cur = await admin.api.call('get', '/settings/report-contacts');
     expect(cur.body).toMatchObject({ text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'], allow_upload: false, allow_executables: false, max_attachment_kb: 5120 });
-    const put = (b: object) => admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled: true, reports: ['company_score'], ...b }, { 'If-Match': cur.headers.etag });
+    const put = (b: object) => admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled: true, reports: ['company_score'], ...b }, { 'If-Match': cur.headers.etag as string });
     expect((await put({ max_attachment_kb: 50 })).status).toBe(422);
     expect((await put({ max_attachment_kb: 20000 })).status).toBe(422);
     expect((await put({ allowed_types: ['pdf', 'made_up'] })).status).toBe(422);
