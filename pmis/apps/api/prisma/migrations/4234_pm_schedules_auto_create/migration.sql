@@ -49,7 +49,7 @@ BEGIN
     IF jsonb_typeof(g -> 'auto_create') = 'boolean' AND (g ->> 'auto_create')::boolean THEN
       IF coalesce(g ->> 'auto_create_by', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
         errs := errs || public.reg_err_item(p || '/auto_create_by', 'required', 'The person the timer creates the draft as (an active user).');
-      ELSIF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id::text = g ->> 'auto_create_by' AND u.status = 'active') THEN
+      ELSIF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id::text = g ->> 'auto_create_by' AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass) THEN
         errs := errs || public.reg_err_item(p || '/auto_create_by', 'unknown_user', 'Not an active user.');
       END IF;
     ELSIF g ? 'auto_create_by' AND g ->> 'auto_create_by' IS NOT NULL AND btrim(g ->> 'auto_create_by') <> '' THEN
@@ -86,6 +86,10 @@ BEGIN
       AND (x ->> 'auto_create') = 'true'
       AND (x ->> 'next_due')::date <= today LOOP
     BEGIN
+      -- the creator must still be a live person: a deactivated, deleted or break-glass user creates nothing (the failure is audited below)
+      IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id::text = s ->> 'auto_create_by' AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass) THEN
+        RAISE EXCEPTION 'the creator of the schedule is not an active user';
+      END IF;
       -- the actor of the run is the schedule's named creator (the API sets the same two GUCs once per transaction, 003:24)
       PERFORM set_config('app.user_id', s ->> 'auto_create_by', true);
       PERFORM set_config('app.region_ids', public.app_resolve_region_ids((s ->> 'auto_create_by')::uuid), true);
@@ -94,6 +98,8 @@ BEGIN
         CASE WHEN coalesce(s ->> 'record_type', '') <> '' THEN s ->> 'record_type' ELSE NULL::text END,
         coalesce(s -> 'data', '{}'::jsonb), NULL::jsonb, NULL::uuid, false);
       PERFORM public.pm_schedule_mark_generated(s ->> 'id', rid);
+      PERFORM public.log_audit_write('pm_schedule_auto_created', 'register_record', rid::text, '{}'::jsonb,
+        jsonb_build_object('schedule', s ->> 'id', 'register', s ->> 'register_key', 'record', rid, 'created_by', s ->> 'auto_create_by'), 'automatic draft created');
       created := created + 1;
     EXCEPTION WHEN others THEN
       -- one schedule's failure (lost right, duplicate one-per-site record, invalid data) never stops the run
