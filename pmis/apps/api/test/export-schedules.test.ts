@@ -121,4 +121,22 @@ describe('scheduled Master export', () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM document_export_jobs WHERE requested_by = $1`, [a.user.id])).rows[0].n).toBe(1);
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);
   });
+  it('FT-16: a weekly pack can name up to 20 active people to mail a dashboard link; anything else is refused', async () => {
+    const a = await plainAdmin(app, db);
+    const b = await plainAdmin(app, db);
+    const put = (body: unknown) => a.api.call('put', '/exports/schedules', body);
+    const pack = { name: 'Pack to people', cadence: 'weekly', weekday: 1, spec: { pack: 'weekly' } };
+    const ok = await put({ ...pack, mail_to: [b.user.id] });
+    expect(ok.status).toBe(200);
+    const row = (ok.body.items as Array<{ name: string; mail_to?: string[]; mail_to_people?: Array<{ id: string }> }>).find((i) => i.name === 'Pack to people');
+    expect(row?.mail_to).toEqual([b.user.id]);
+    expect(row?.mail_to_people?.map((x) => x.id)).toEqual([b.user.id]);
+    expect((await put({ name: 'Parts', cadence: 'daily', spec: { parts: ['sites'] }, mail_to: [b.user.id] })).status).toBe(422);      // only with the weekly pack
+    expect((await put({ ...pack, mail_to: ['not-a-uuid'] })).status).toBe(422);
+    expect((await put({ ...pack, mail_to: [b.user.id, b.user.id] })).status).toBe(422);                                            // duplicates
+    expect((await put({ ...pack, mail_to: Array.from({ length: 21 }, () => crypto.randomUUID()) })).status).toBe(422);              // more than 20
+    expect((await put({ ...pack, mail_to: [crypto.randomUUID()] })).status).toBe(422);                                             // not an active person
+    await db.query(`UPDATE users SET status = 'disabled' WHERE id = $1`, [b.user.id]);
+    expect((await put({ ...pack, mail_to: [b.user.id] })).status).toBe(422);
+  });
 });

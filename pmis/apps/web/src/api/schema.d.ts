@@ -17341,6 +17341,8 @@ export interface components {
             mail?: boolean;
             /** @description 0.15.584. Start it when due without the owner signed in (only while the system switch is ON). */
             unattended?: boolean;
+            /** @description FT-16 (8048). Up to 20 different active people who get a mail with a link to the live dashboard when the weekly pack is done. Needs spec.pack = weekly (422 otherwise). */
+            mail_to?: string[];
         };
         ExportSchedule: {
             /** Format: uuid */
@@ -17364,6 +17366,10 @@ export interface components {
             mail?: boolean;
             /** @description 0.15.584. */
             unattended?: boolean;
+            /** @description FT-16 (8048). */
+            mail_to?: string[];
+            /** @description FT-16 (8048). The active people of mail_to, for display. */
+            mail_to_people?: components["schemas"]["UserPickerItem"][];
             created_at: string;
             last_started_at?: string | null;
             /** Format: uuid */

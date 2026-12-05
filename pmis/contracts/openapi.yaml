@@ -26554,6 +26554,7 @@ components:
         enabled: { type: boolean }
         mail: { type: boolean, description: '0.15.584. Mail the owner when the export is done or failed.' }
         unattended: { type: boolean, description: '0.15.584. Start it when due without the owner signed in (only while the system switch is ON).' }
+        mail_to: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: 'FT-16 (8048). Up to 20 different active people who get a mail with a link to the live dashboard when the weekly pack is done. Needs spec.pack = weekly (422 otherwise).' }
     ExportSchedule:
       type: object
       required: [id, name, cadence, spec, enabled, created_at, next_due_at, due]
@@ -26574,6 +26575,8 @@ components:
         enabled: { type: boolean }
         mail: { type: boolean, description: '0.15.584.' }
         unattended: { type: boolean, description: '0.15.584.' }
+        mail_to: { type: array, items: { type: string, format: uuid }, description: 'FT-16 (8048).' }
+        mail_to_people: { type: array, items: { $ref: '#/components/schemas/UserPickerItem' }, description: 'FT-16 (8048). The active people of mail_to, for display.' }
         created_at: { type: string }
         last_started_at: { type: [string, 'null'] }
         last_job_id: { type: [string, 'null'], format: uuid }

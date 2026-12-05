@@ -10232,6 +10232,8 @@
     "unattended_tag": "unattended",
     "mail_tag": "mail",
     "mail": "Mail me when the export is done or failed (a text mail with a link, no file attached)",
+    "mail_to": "Also mail these people when the weekly pack is done (up to 20)",
+    "mail_to_hint": "Each person gets a text mail with a link to the dashboard. They read it behind their own sign-in and rights; no file and no figures are in the mail. Nothing is sent when the list is empty.",
     "unattended": "Run when due without me signed in",
     "unattended_off": "Unattended runs are off in this system: this schedule starts when you open Exports until a System Admin turns them on."
   },

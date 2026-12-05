@@ -62,6 +62,26 @@ describe('Settings, Scheduled export', () => {
     expect(await screen.findByText('Weekly pack (PDF)')).toBeInTheDocument();
   });
 
+  it('FT-16: the weekly pack can mail people a dashboard link; other schedules offer no recipients; the people are kept on the schedule', async () => {
+    await signIn('pm');
+    page();
+    fireEvent.click(await screen.findByTestId('es-new'));
+    expect(screen.queryByTestId('es-mail-to')).toBeNull();
+    fireEvent.change(screen.getByTestId('es-name'), { target: { value: 'Pack for the board' } });
+    fireEvent.click(screen.getByTestId('es-pack'));
+    expect(screen.getByTestId('es-mail-to')).toHaveTextContent('up to 20');
+    fireEvent.change(screen.getByTestId('es-mail-to-picker-search'), { target: { value: '10' } });
+    await waitFor(() => expect(document.querySelectorAll('[data-testid^="es-mail-to-picker-opt-"]').length).toBeGreaterThan(0));
+    fireEvent.click(document.querySelector('[data-testid^="es-mail-to-picker-opt-"]') as HTMLElement);
+    await waitFor(() => expect(document.querySelectorAll('[data-testid^="es-mail-to-picker-chip-"]').length).toBe(1));
+    expect(document.querySelectorAll('[data-testid^="es-mail-to-picker-chip-"]').length).toBe(1);
+    fireEvent.click(screen.getByTestId('es-save'));
+    expect(await screen.findByText('Pack for the board')).toBeInTheDocument();
+    const row = screen.getByText('Pack for the board').closest('tr') as HTMLElement;
+    fireEvent.click(row.querySelector('[data-testid^="es-edit-"]') as HTMLElement);
+    await waitFor(() => expect(document.querySelectorAll('[data-testid^="es-mail-to-picker-chip-"]').length).toBe(1));
+  });
+
   it('is in Arabic too', async () => {
     await signIn('pm');
     page({ locale: 'ar' });
