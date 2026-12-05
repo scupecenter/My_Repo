@@ -100,6 +100,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Change Control | Procurement order, task | register link, typed by pick-list | `procurement_order_id`, `affected_task_code` (0325); the order shows the change-pending mark through `record_related` | chosen |
 | Issues | Task | text field filled by a task picker | `blocked_gate_or_task` (the task code) | chosen |
 | Register decisions, task approvals, snags | Notifications | `x_notify_watchers`, policy in setting `notifications.policy` | `notifications` | derived |
+| Report schedule (Report Center) | System users (owner and each recipient) | owner by id, recipients as an id list checked on save (`report_schedules`, migration 1847) |
 | Custom metric widget (dashboard) | Any register (records, region scope of its module), sites | read only, computed | `custom_widgets_json()`, `dash_custom_cards()`, `admin_save_custom_widgets()` | derived; definitions in setting `dashboard.custom_widgets`, each one a card of the dashboard catalogue (0886) |
 | Page help bubble | The page title and its settings gear | derived display, nothing stored | a ? beside the title opens three lines made from the title; a page may pass its own | chosen, never sent
 | Dashboard share link | Users (creator, revoker) | foreign key | `created_by`, `revoked_by` (0561) | chosen |
@@ -339,6 +340,7 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Report Center formats.** No new relation; `reports/{key}/xlsx|docx|png` run the same report as `/run` and the PDF route, follow Settings > Reports formats (csv for Excel, pdf for Word and picture) and the export lock.
 
 **Report Center alerts.** `report_schedules.alert` (1849) is read by the schedule job (`report_schedules_due_unattended` row, then the report run as the owner); met: the send path of 1847 as before; not met: `report_schedule_alert_result` and no delivery. Same switch `export.unattended` and lock `disable_export`.
+**Report Center alerts.** `report_schedules.alert` (1849) is read by the schedule job (`report_schedules_due_unattended` row, then the report run as the owner); met: the send path of 0896 as before; not met: `report_schedule_alert_result` and no delivery. Same switch `export.unattended` and lock `disable_export`.
 
 **Report Center calculated columns and colours.** No new relation; `applyLayout` runs on the finished run (after the register read and its grants, regions and row rules) so it only combines figures already shown. `calc` and `colours` are run options, so `/run`, the PDF, Word, Excel and picture routes, `send` and schedule `params` all apply them; export lock and format settings are unchanged.
 
@@ -347,6 +349,7 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Report Center data sources.** `register_definitions` (enabled, active, kind register) is read to build a source report `src_<register_key>` (the same list columns as a ready report); the run reads through `RegistersService.listRecords`, so the module view grant, regions and row rules apply as on the register screen. Registers that already have a ready report are not repeated.
 
 **Report Center join.** `ReportsService.joinRun` runs the right source with `runBase` (its own `RegistersService.listRecords` read: module grant, regions, row rules of the caller) and `joinRuns` matches rows in memory; no database join, no new read path. The result then takes the layout (calculated columns, colours) like any run.
+**Report Center saved designs.** `report_designs` (1870, owner users.id) holds options only; its three functions are the only way in. A shared design is listed to every signed-in user, but opening one only fills the page's options in: the run (`/reports/{key}/run`) reads the register under the reader's own grants, regions and row rules. Data reset: KEEP.
 
 **Report Center canvas.** `applyCanvas` (report-layout.ts) runs after `joinRun` and `applyLayout` and only reorders, hides and sizes `ReportRun.columns` (`available_columns` keeps the full list); PDF/Word (`WIDTH_PX`), Excel (`WIDTH_CHARS`) and CSV read the placed columns. No read, grant or export-lock code is touched.
 
