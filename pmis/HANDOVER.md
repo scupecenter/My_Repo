@@ -14,6 +14,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **N-136 (2026-12-02):** the weather overlay is built behind an off switch (Settings > Screens > Weather, migration 2770, contract 0.15.2770, spec `docs/specs/n136-weather-overlay.md`). It adds one cache table, `site_weather`, and a job that calls a free weather source (Open-Meteo for non-commercial use, or MET Norway). The owner decides which source fits the organisation's licence before turning it on.
 
+> **Public intake forms (2026-12-05, migration 4243; I-5):** admin-defined forms over a register (`public_forms`, 32-hex token, fields/required/site/expiry/cap); strangers submit without an account (`public_form_submit`, 20 pending/hour anti-spam); an entry holder or admin accepts (inserts an entry-state record through normal validation) or rejects. Public web page + unauthenticated endpoint are a follow-up slice. Plan: `docs/plans/2026-12-05-public-intake-forms.md`.
+
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
