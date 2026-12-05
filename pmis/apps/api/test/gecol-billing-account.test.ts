@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { superDb } from './helpers';
 
-/** R-3 3a (migration 4106): the GECOL billing account (customer) number. */
+/** R-3 3a (migration 8062): the GECOL billing account (customer) number. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();

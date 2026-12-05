@@ -16,4 +16,4 @@
 - GECOL: one optional text field.
 
 ## Rollout
-- Migration 4106 with its byte-identical db/sql mirror, additive and idempotent. Not run locally; CI is the first run.
+- Migration 8062 with its byte-identical db/sql mirror, additive and idempotent. Not run locally; CI is the first run.
