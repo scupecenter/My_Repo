@@ -22,6 +22,9 @@ Schedules (Settings > Data > Scheduled export, migration 0251) start when their 
 - To stop all unattended runs at once: switch it OFF, or use the lock `disable_export`.
 
 - **Expiry list (migration 1536, contract 0.15.1536).** `pack: expiry` in a schedule spec (or `POST /exports/master`) writes one xlsx: the approved current records of the enabled sources of Settings > Alerts > Expiry that are overdue or inside the longest lead time, read as the owner with the owner's regions (the dashboard alerts-strip rule). A register the owner may not view is named on the Info sheet. It runs on the same path as every scheduled export, so the export lock `disable_export`, the system switch for unattended runs and the mail notice apply.
+
+- A further one-file list (overdue approvals, SLA breaches) is added in three places: its kind in `EXTRA_PACKS` (expiry-pack.service.ts), a service that implements `ExtraPack` and one `case` in `MasterExportService.extra()`. The schedule check in the database (`export_schedule_save`) lists the allowed kinds, so a new kind also needs a migration that patches that list in place, as 1536 does.
+
 ## Report builder (`/reports`)
 
 A report is a saved view of the screen `register-<key>`: the filters as the AND/OR tree (`filters.advanced`) and the export columns in order (`columns.order`). It reuses saved views, so it is private by default, versioned, shared with the views.share right, and hidden fields are stripped per reader. Run is `POST /exports/master` with a `view` block. Schedule is `PUT /exports/schedules` with `spec.view` and the mail option. Register exports have no sort, so none is offered. No new table, no migration, no permission change; the export grant, regions and field rules are re-checked on every run. The page is linked from the Data hub.
