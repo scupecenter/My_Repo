@@ -17012,8 +17012,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a text notice of a report to saved company contacts (0.15.827)
-         * @description 0.15.827. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+         * Send a text notice of a report to saved company contacts (0.15.854)
+         * @description 0.15.854. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
          */
         post: operations["sendReportToContacts"];
         delete?: never;
@@ -17138,13 +17138,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The switch "send to company contacts" (0.15.827)
-         * @description 0.15.827. Any signed-in user reads it. OFF by default. The response carries an ETag.
+         * The switch "send to company contacts" (0.15.854)
+         * @description 0.15.854. Any signed-in user reads it. OFF by default. The response carries an ETag.
          */
         get: operations["getReportsCompanyContacts"];
         /**
-         * Switch sending to company contacts ON or OFF (0.15.827)
-         * @description 0.15.827. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+         * Switch sending to company contacts ON or OFF (0.15.854)
+         * @description 0.15.854. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
          */
         put: operations["setReportsCompanyContacts"];
         post?: never;
@@ -17428,7 +17428,7 @@ export interface components {
                     status: "queued" | "skipped" | "failed";
                     error?: string | null;
                 }[];
-                /** @description 0.15.827. The company contacts that got a notice. */
+                /** @description 0.15.854. The company contacts that got a notice. */
                 contacts?: {
                     /** Format: uuid */
                     contact_id: string;
@@ -17447,7 +17447,7 @@ export interface components {
             report_key: string;
             params?: components["schemas"]["ReportRunInput"];
             recipients: string[];
-            /** @description 0.15.827. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON. */
+            /** @description 0.15.854. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON. */
             contact_ids?: string[];
             note?: string;
             /** @enum {string} */

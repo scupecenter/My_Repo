@@ -29,7 +29,7 @@ export class ReportsController {
     return r;
   }
 
-  /** The switch "send to company contacts" (0825). OFF by default; a System Admin turns it ON with a reason. Nothing external is sent while it is OFF. */
+  /** The switch "send to company contacts" (0854). OFF by default; a System Admin turns it ON with a reason. Nothing external is sent while it is OFF. */
   @Get('settings/reports/company-contacts')
   async getCompanyContacts(@Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getCompanyContactsSwitch();
@@ -82,7 +82,7 @@ export class ReportsController {
     return this.svc.send(auth, key, body);
   }
 
-  /** A text notice to the saved contacts of a company (0825). Refuses while the switch in Settings > Data > Reports is OFF; a file-out action, so the export lock applies. */
+  /** A text notice to the saved contacts of a company (0854). Refuses while the switch in Settings > Data > Reports is OFF; a file-out action, so the export lock applies. */
   @ExportAction()
   @Post('reports/:key/send-contacts')
   sendContacts(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {

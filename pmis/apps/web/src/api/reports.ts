@@ -47,7 +47,7 @@ export function useRemoveReportSchedule() {
   });
 }
 
-/** 0.15.827: a text notice to saved company contacts, behind a switch that is OFF by default (Settings > Data > Reports). */
+/** 0.15.854: a text notice to saved company contacts, behind a switch that is OFF by default (Settings > Data > Reports). */
 export type ReportsCompanyContacts = S['ReportsCompanyContacts'];
 export type ReportSendContactsInput = S['ReportSendContactsInput'];
 export type ReportSendContactsResult = S['ReportSendContactsResult'];

@@ -7,7 +7,7 @@ import { useCompanyContactsSwitch } from '@/api/reports';
 export interface PickedContact { id: string; label: string }
 
 /**
- * Saved company contacts for a report notice (Report Center step 7, contract 0.15.827). Pick a company, then tick its contacts that have an email address (up to 20 in all).
+ * Saved company contacts for a report notice (Report Center step 7, contract 0.15.854). Pick a company, then tick its contacts that have an email address (up to 20 in all).
  * It is usable only while the switch in Settings > Data > Reports is ON; while OFF it shows why and offers nothing. The mail is a notice with no figures.
  */
 export function CompanyContactsPicker({ picked, onChange, testid }: { picked: PickedContact[]; onChange: (p: PickedContact[]) => void; testid: string }) {
