@@ -96,3 +96,4 @@ BEGIN
   END IF;
   EXECUTE def;
 END $$;
+CREATE INDEX entity_features_kind_idx ON entity_features (kind);
