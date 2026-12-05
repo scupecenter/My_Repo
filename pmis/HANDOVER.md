@@ -14,6 +14,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **N-136 (2026-12-02):** the weather overlay is built behind an off switch (Settings > Screens > Weather, migration 2770, contract 0.15.2770, spec `docs/specs/n136-weather-overlay.md`). It adds one cache table, `site_weather`, and a job that calls a free weather source (Open-Meteo for non-commercial use, or MET Norway). The owner decides which source fits the organisation's licence before turning it on.
 
+> **Workload + record time (2026-12-05, migration 4242; I-4):** per-person workload view (`workload_summary()` — capacity from `capacity.plan`, assigned open records/tasks, logged minutes, load % ok/tight/over) and time on records (`record_estimates`, `record_time_entries`, 720 min/person/day cap). Task time (1452) and region/skill capacity (0666) unchanged. Web Workload page is a follow-up slice. Plan: `docs/plans/2026-12-05-workload-record-time.md`.
+
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
