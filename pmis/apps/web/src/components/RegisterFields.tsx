@@ -5,7 +5,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
-import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
+import { ChildListInput, DurationInput, FileFieldInput, MultiSiteInput, MultiUserInput, RatingInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
 
@@ -50,6 +50,10 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       return <DateInput className="input mono" min={DATE_MIN} max={DATE_MAX} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
     case 'number':
       return <input type="number" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
+    case 'rating':
+      return <RatingInput id={id} value={value} onChange={onChange} disabled={ro} />;
+    case 'duration':
+      return <DurationInput id={id} value={value} onChange={onChange} disabled={ro} />;
     case 'yes_no':
       return (
         <label className="flex items-center gap-2">
