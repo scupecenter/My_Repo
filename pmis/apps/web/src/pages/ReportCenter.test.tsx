@@ -1,0 +1,32 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { renderApp, signIn } from '@/test/utils';
+import { ReportCenter, reportCsv } from './ReportCenter';
+
+/** Report Center step 2: library, run, display modes, as-of stamp, download and print. */
+const page = () => renderApp(<Routes><Route path="/reports/center" element={<ReportCenter />} /></Routes>, { route: '/reports/center' });
+
+describe('Report Center', () => {
+  it('runs a report, shows the as-of stamp and groups with totals, and switches display', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    expect(await screen.findByTestId('rc-asof')).toHaveTextContent(/As of/);
+    expect(screen.getByTestId('rc-total')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('rc-mode-chart'));
+    expect(screen.getByTestId('rc-chart')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('rc-mode-table'));
+    expect(screen.getByTestId('rc-table')).toBeInTheDocument();
+    expect(screen.getByTestId('rc-download')).toHaveAttribute('aria-label', 'Download');
+    expect(screen.getByTestId('rc-print')).toBeInTheDocument();
+  });
+
+  it('the CSV starts with the as-of line and quotes cells', () => {
+    const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
+    expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');
+    expect(csv).toContain('"x""y"');
+  });
+});
