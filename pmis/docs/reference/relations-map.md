@@ -347,6 +347,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
+**Dashboard filter follow (DB-B2).** No table. `GET /dashboard/issues-trend` takes optional `region_id`, intersected with `wf_actor_regions('issues','view')`; `GET /project-status/snapshots` `region_id` is now sent by the dashboard; the region health card is narrowed in the browser.
 
 
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.

@@ -678,9 +678,9 @@ export function Dashboard() {
   const prevStream = (code: string) => pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
-  const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
+  const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend", q.region_id);
   const sparks = useSparklines(!!d);
-  const snaps = useProjectStatusSnapshots(!!d);
+  const snaps = useProjectStatusSnapshots(!!d, q.region_id);
   const psByPhase = useProjectStatusByPhase(q, !!d);
   const [exporting, setExporting] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -2996,7 +2996,7 @@ export function Dashboard() {
                 </>
               ),
 
-              region_health: <RegionHealthCard d={d} />,
+              region_health: <RegionHealthCard d={d} regionId={q.region_id} />,
             },
             (code, node) => {
               const closed = isCollapsed(code);
@@ -3040,7 +3040,8 @@ export function Dashboard() {
 const REGION_HEALTH_TONE: Record<string, string> = { on_track: "bg-openBg text-openInk", at_risk: "bg-waitBg text-waitInk", off_track: "bg-lateBg text-lateInk" };
 
 /** Item 12 (0.15.241): the region health card — the current-week Weekly-status health of every visible region, with the missing-update flag. */
-function RegionHealthCard({ d }: { d: Dash }) {
+/** DB-B2: the dashboard region filter narrows the list (browser side; the server already limits it to the caller's regions). */
+function RegionHealthCard({ d, regionId = "" }: { d: Dash; regionId?: string }) {
   const { t, i18n } = useTranslation();
   // DB-M: the treemap of sites by region and status is a style of this card
   const [style, setStyle] = useState<"list" | "treemap">("list");
@@ -3080,7 +3081,7 @@ function RegionHealthCard({ d }: { d: Dash }) {
       ) : (
         <>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {q.data.items.map((r) => (
+            {q.data.items.filter((r) => !regionId || String(r.region_id) === regionId).map((r) => (
               <li
                 key={r.region_id}
                 className="flex items-center gap-2 rounded-lg border border-line px-2 py-1"

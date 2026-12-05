@@ -36,6 +36,9 @@ describe("issues weekly trend (contract 0.15.869)", () => {
     }
     expect((await admin.api.call("get", "/dashboard/issues-trend?weeks=4")).body.items).toHaveLength(4);
     expect((await admin.api.call("get", "/dashboard/issues-trend?weeks=3")).status).toBe(422);
+    // 0.15.1052: the region filter narrows, validates, and cannot reach a region the caller does not have
+    expect((await admin.api.call("get", "/dashboard/issues-trend?region_id=1")).status).toBe(200);
+    expect((await admin.api.call("get", "/dashboard/issues-trend?region_id=8")).status).toBe(422);
     expect((await admin.api.call("get", "/dashboard/issues-trend?weeks=53")).status).toBe(422);
     const none = await actor(app, db, { level: "entry", grants: G("sites", "view"), regions: [7], modules: null });
     expect((await none.api.call("get", "/dashboard/issues-trend")).status).toBe(403);

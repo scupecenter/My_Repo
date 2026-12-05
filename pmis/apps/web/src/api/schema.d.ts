@@ -59223,6 +59223,8 @@ export interface operations {
         parameters: {
             query?: {
                 weeks?: number;
+                /** @description 0.15.1052. The dashboard region filter: only that region, and only when it is one of the caller issues regions (otherwise `available` is false). 422 outside 1 to 7. */
+                region_id?: number;
             };
             header?: never;
             path?: never;
