@@ -31,7 +31,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   plan_markup: { enabled: false }, // PM-1 (0.15.2400): pins and markups on site plans, default off
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' },
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' },
-  unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
+  unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true },
   my_day: { enabled: true, change_days: 3 },
   field_first: { tab_bar: false, pull_refresh: false, one_hand: false },
   // 0.15.849 (B-025): refresh intervals, the recent-records count and the timeline colour row (were constants in the code).
