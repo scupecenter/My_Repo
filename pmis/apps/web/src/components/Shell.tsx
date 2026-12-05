@@ -21,7 +21,7 @@ import { useFieldPwaSettings } from '@/api/fieldPwa';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
-import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
+import { applyLocale, applyTheme, currentLocale, currentTheme, paintLocale } from '@/i18n';
 import { HYBRID } from '@/lib/hybrid';
 import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
@@ -153,9 +153,27 @@ function ShellFrame() {
   const userLocale = me.data?.user.locale;
   // a choice already made in this browser stays; a browser with none (a new device) takes the saved one
   const theme: 'light' | 'dark' = localStorage.getItem('pmis.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
-  const lang: 'en' | 'ar' = localStorage.getItem('pmis.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
+  // 4581: the language dimension (the personal choice, else the organization default of Settings > Identity). A language chosen in
+  // this browser stays first; then a personal Arabic saved before the dimension existed (the column default is English, so an `ar`
+  // there is always a real choice); then the dimension; then the saved column, else the code language.
+  const dimLang = userAppearance?.language;
+  const lang: 'en' | 'ar' = localStorage.getItem('pmis.locale') !== null
+    ? currentLocale()
+    : userLocale === 'ar'
+      ? 'ar'
+      : dimLang === 'ar' || dimLang === 'en'
+        ? dimLang
+        : userLocale === 'en'
+          ? 'en'
+          : currentLocale();
   useEffect(() => { if (theme !== currentTheme()) applyTheme(theme); }, [theme]);
-  useEffect(() => { if (lang !== currentLocale()) applyLocale(lang); }, [lang]);
+  // a language from the dimension paints without becoming a choice of this browser; only the saved column is remembered (0.15.42)
+  useEffect(() => {
+    if (lang === currentLocale()) return;
+    if (localStorage.getItem('pmis.locale') === null && (dimLang === 'ar' || dimLang === 'en')) paintLocale(lang);
+    else applyLocale(lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, dimLang]);
 
   const allowed = new Set(me.data?.effective.nav ?? []);
   const unread = useUnreadTotal(allowed.has('messages')).data ?? 0;
@@ -227,7 +245,14 @@ function ShellFrame() {
     </div>
   );
 
-  const switchLang = () => { const l = lang === 'en' ? 'ar' : 'en'; applyLocale(l); savePref({ locale: l }); };
+  const switchLang = () => {
+    const l = lang === 'en' ? 'ar' : 'en';
+    applyLocale(l); savePref({ locale: l });
+    // 4581: the same choice as the appearance dimension, so it wins over the organization default on every device; while the
+    // admin locked the personal appearance the column alone carries it (the write is refused and ignored).
+    const v = me.data?.user.version;
+    if (v !== undefined) updateProfile.mutate({ version: Number(v), patch: { ui_prefs: { language: l } } }, { onError: () => undefined });
+  };
   const switchTheme = () => { const n = theme === 'light' ? 'dark' : 'light'; applyTheme(n); savePref({ theme: n }); };
 
   // TV mode (/dashboard?tv=1): the Dashboard alone, larger, refreshed every minute, for a wall screen. Esc or the button leaves it. Same data and permissions as the normal page.

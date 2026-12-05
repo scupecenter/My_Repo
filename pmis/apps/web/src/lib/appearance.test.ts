@@ -34,8 +34,34 @@ describe('appearance profiles (0241)', () => {
   it('every preset fills all seven dimensions', () => {
     for (const p of Object.values(APPEARANCE_PRESETS)) {
       // the look dimensions only: where the notification panel sits (inbox_*) is a working choice, not part of a look
-      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode')) expect(p.prefs).toHaveProperty(k);
+      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode' && x !== 'language')) expect(p.prefs).toHaveProperty(k);
     }
     expect(APPEARANCE_PRESETS.night.theme).toBe('dark');
+  });
+
+  it('4581: sanitize keeps the language dimension, drops a bad value', () => {
+    expect(sanitizeAppearance({ language: 'ar' })).toEqual({ language: 'ar' });
+    expect(sanitizeAppearance({ language: 'fr' })).toEqual({});
+  });
+
+  it('4581: paint switches the language and the direction without an attribute and without remembering a choice', () => {
+    paint({ language: 'ar' });
+    const el = document.documentElement;
+    expect(el.lang).toBe('ar');
+    expect(el.dir).toBe('rtl');
+    expect(el.hasAttribute('data-ui-language')).toBe(false);
+    expect(localStorage.getItem('pmis.locale')).toBe(null);
+    paint({ language: 'en' });
+    expect(el.lang).toBe('en');
+    expect(el.dir).toBe('ltr');
+  });
+
+  it('4581: a language chosen in this browser always wins over the painted one', () => {
+    localStorage.setItem('pmis.locale', 'en');
+    document.documentElement.lang = 'en';
+    document.documentElement.dir = 'ltr';
+    paint({ language: 'ar' });
+    expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.dir).toBe('ltr');
   });
 });

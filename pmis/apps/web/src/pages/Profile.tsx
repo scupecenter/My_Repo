@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { DefaultViewsSection } from '@/components/DefaultViewsSection';
 import { useTranslation } from 'react-i18next';
 import { fieldErrors } from '@/api/auth';
@@ -31,7 +31,7 @@ import { visibleNavItems } from '@/lib/visibleNav';
 import { useNavLayout } from '@/api/settings';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@/api/types';
-import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } from '@/i18n';
+import { applyLocale, applyTheme, currentLocale, currentTheme, paintLocale, setThemeFollowsDevice, themeFollowsDevice, type Locale } from '@/i18n';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
 
 const E164 = /^\+[1-9][0-9]{7,14}$/;
@@ -208,6 +208,8 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   const choice = p.identity.allow_user_choice;
   const [draft, setDraft] = useState<Appearance>(() => sanitizeAppearance(p.ui_prefs));
   const [theme, setTheme] = useState<'light' | 'dark'>(p.theme);
+  // 4581: the language the preview started from, put back on leave (paint() alone does not revert `language: default`)
+  const startLang = useRef<Locale>(currentLocale());
   // the live preview: paint the draft over the organization defaults; on leave without Apply the saved set comes back
   const shown: Appearance = { ...(p.identity.defaults ?? {}), ...draft };
   // the theme attribute only is painted for the preview; the saved choice (localStorage included) changes on Apply, like the top-bar button
@@ -215,7 +217,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   useEffect(() => {
     paint(shown);
     paintTheme(theme);
-    return () => { paint(p.appearance); paintTheme(currentTheme()); };
+    return () => { paint(p.appearance); paintTheme(currentTheme()); if (currentLocale() !== startLang.current) paintLocale(startLang.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(shown), theme]);
   const patch: { ui_prefs?: Appearance; theme?: 'light' | 'dark' } = {
@@ -223,11 +225,23 @@ function AppearanceSection({ p }: { p: MyProfile }) {
     ...(theme !== p.theme ? { theme } : {}),
   };
   const dirty = Object.keys(patch).length > 0;
+  // 4581: an applied language takes effect like the top-bar button (remembered in this browser); `default` hands back to the
+  // organization default (the browser choice is cleared) without writing a new one.
+  const applyLang = () => {
+    const lg = patch.ui_prefs?.language;
+    if (lg === 'ar' || lg === 'en') applyLocale(lg);
+    else if (lg === 'default') {
+      localStorage.removeItem('pmis.locale');
+      const d = p.identity.defaults?.language;
+      paintLocale(d === 'ar' || d === 'en' ? d : 'en');
+    }
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!dirty || !choice || save.isPending) return;
     save.mutate({ version: p.version, patch }, { onSuccess: () => {
       if (patch.theme) applyTheme(patch.theme);
+      applyLang();
       // the menu style applies in this browser too (the side menu keeps its own switch afterwards)
       const ms = patch.ui_prefs?.menu_style;
       if (ms) { storePref('pmis.nav.icons', ms === 'rail'); storePref('pmis.nav.auto', ms === 'autohide'); }
