@@ -147,4 +147,8 @@ export function useHidePlanFreeze() {
 // ---------------------------------------------------------------------------------------------------------------- time in stage (0.15.482)
 export const useSiteStageTimes = (siteId: string) => useQuery({ queryKey: ['stage-times', 'site', siteId], queryFn: () => api.get<import('./types').SiteStageTimes>(`/sites/${siteId}/stage-times`) });
 export const useStageTimesReport = (region: string) => useQuery({ queryKey: ['stage-times', 'report', region], queryFn: () => api.get<import('./types').StageTimesReport>('/reports/stage-times', { query: { region_id: region || undefined } }) });
+
+export interface TeamCalendarItem { task_id: string; site_id: string; site_code: string; name_en: string; date: string; late: boolean; holder: { id: string; display_name: string; employee_id: string | null } | null }
+/** N-087: open tasks with a planned date and the person each is pinned to, for the caller's own regions (read only). */
+export const useTeamCalendar = (enabled: boolean) => useQuery({ queryKey: ['team-calendar'], enabled, queryFn: () => api.get<{ items: TeamCalendarItem[] }>('/reports/team-calendar').then((r) => r.items) });
 export const useSiteCompare = (a: string, b: string) => useQuery({ queryKey: ['stage-times', 'compare', a, b], enabled: !!a && !!b && a !== b, queryFn: () => api.get<import('./types').SiteCompare>('/reports/site-compare', { query: { a, b } }) });
