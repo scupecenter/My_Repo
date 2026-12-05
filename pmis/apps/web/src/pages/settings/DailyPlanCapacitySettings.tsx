@@ -29,7 +29,9 @@ export function DailyPlanCapacitySettings() {
   const regions = useRegions();
   const [form, setForm] = useState<Form | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <p className="text-mute" data-testid="dpc-loading">{q.isError ? errText(q.error, t) : t('common.loading')}</p>;
+  if (!q.data) return q.isError
+    ? <p role="alert" className="text-mute" data-testid="dpc-loading">{errText(q.error, t)}</p>
+    : <p className="text-mute" data-testid="dpc-loading">{t('common.loading')}</p>;
   const f = form ?? toForm(q.data);
   const errs = fieldErrors(set.error);
   const rowOf = (id: number) => f.regions[String(id)] ?? { sites: '', contractor: '' };
