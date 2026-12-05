@@ -12,6 +12,7 @@ import type { TaskDetail, TaskRegisterField } from '@/api/types';
 import { DocSlots } from './DocSlots';
 import { DraftBar, useDraft } from './DraftBar';
 import { DrawerFrame, DrawerTabs, panelProps, useReportDirty, type DrawerNav } from './DrawerFrame';
+import { ErrorState } from './States';
 import { EditingNotice } from './EditingNotice';
 import { useCommentReaction, useCommentResolved } from '@/api/x';
 import { CommentsPanel } from './Comments';
@@ -216,7 +217,8 @@ export function TaskDrawer({ taskId, onClose, registerFields = [], nav, intent }
   const q = useTask(taskId);
   return (
     <DrawerFrame name="task" testid="task-drawer" link={q.data ? `/sites/${q.data.site_id}?task=${q.data.id}` : undefined} open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
-      {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="font-bold">{t('common.loading')}</Dialog.Title></div>}
+      {q.isError ? <div className="p-4"><ErrorState onRetry={() => void q.refetch()} testid="task-drawer-error" /></div>
+        : q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="font-bold">{t('common.loading')}</Dialog.Title></div>}
     </DrawerFrame>
   );
 }
