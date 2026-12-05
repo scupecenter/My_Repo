@@ -14,6 +14,7 @@ import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
+import { JobEngineService } from '../jobs/job-engine.service';
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
@@ -76,10 +77,10 @@ interface OverviewJson {
 @Injectable()
 export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("outbound");
-  private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
 
   constructor(
+    private readonly engine: JobEngineService,
     private readonly db: DbService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
@@ -88,13 +89,10 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.processQueue(), EVERY_MS);
-    this.timer.unref();
+    this.engine.every({ code: 'outbound_queue', everyMs: EVERY_MS }, () => this.processQueue());
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
     if (this.busy) await this.busy.catch(() => undefined);
   }
 

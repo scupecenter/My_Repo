@@ -24,6 +24,7 @@ const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forb
 const fields = (path: string, code: string) => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code }] });
 const JOB_CODES = ['notification_policy', 'daily_digest', 'weekly_digest', 'sla_escalation', 'module_no_grants', 'expiry_radar', 'template_change_notice', 'approval_digest', 'contractor_alerts'];
 type JobRegistryRow = { code: string; label_en: string; label_ar: string; cadence: string; is_active: boolean; updated_at: string | null; updated_by_name: string | null };
+let engineOn = false;
 const jobRegistry = (): JobRegistryRow[] => {
   const d = db() as Db & { jobRegistry?: JobRegistryRow[] };
   if (!d.jobRegistry) d.jobRegistry = JOB_CODES.map((code) => ({ code, label_en: code.replaceAll('_', ' '), label_ar: code.replaceAll('_', ' '), cadence: 'daily', is_active: true, updated_at: null, updated_by_name: null }));
@@ -110,7 +111,7 @@ export const logsWebHandlers = [
   // FR-8 (migration 1097): the scheduler registry and the settings registry.
   http.get(`${B}/settings/job-registry`, () => {
     const g = guard(); if (g) return g;
-    return HttpResponse.json({ version: S().registryVersion, can_edit: isAdmin(), items: jobRegistry().map((r) => ({ ...r })) });
+    return HttpResponse.json({ version: S().registryVersion, can_edit: isAdmin(), engine: engineOn, items: jobRegistry().map((r) => ({ ...r })) });
   }),
   http.put(`${B}/settings/job-registry`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -120,6 +121,13 @@ export const logsWebHandlers = [
     const map = new Map(jobRegistry().map((r) => [r.code, r]));
     for (const j of b.jobs) { const r = map.get(j.code); if (!r) return fields('/jobs', 'unknown'); r.is_active = j.is_active; r.updated_at = '2026-11-30T08:00:00Z'; r.updated_by_name = 'Ahmed Omran'; }
     return HttpResponse.json({ version: s.registryVersion, can_edit: true, items: jobRegistry().map((r) => ({ ...r })) });
+  }),
+  http.put(`${B}/settings/job-engine`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { engine?: boolean; reason?: string };
+    if (typeof b.engine !== 'boolean' || typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
+    const s = S(); s.registryVersion += 1; engineOn = b.engine;
+    return HttpResponse.json({ version: s.registryVersion, can_edit: true, engine: engineOn, items: jobRegistry().map((r) => ({ ...r })) });
   }),
   http.get(`${B}/settings/registry`, () => {
     const g = needAdmin(); if (g) return g;

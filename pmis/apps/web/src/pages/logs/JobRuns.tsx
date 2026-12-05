@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useJobRegistry, useSaveJobRegistry } from '@/api/jobRegistry';
+import { useJobRegistry, useSaveJobEngine, useSaveJobRegistry } from '@/api/jobRegistry';
 import { useDeployments, useJobRuns } from '@/api/logs';
 import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
@@ -15,6 +15,7 @@ function JobRegistryPanel() {
   const { t, i18n } = useTranslation();
   const q = useJobRegistry();
   const save = useSaveJobRegistry();
+  const saveEngine = useSaveJobEngine();
   const [off, setOff] = useState<Record<string, boolean>>({});
   const [reason, setReason] = useState('');
   if (q.isLoading || q.isError || !q.data) return null;
@@ -23,6 +24,17 @@ function JobRegistryPanel() {
     <div className="card space-y-2 p-3" data-testid="job-registry">
       <h2 className="font-semibold">{t('logs.job_registry_title')}</h2>
       <p className="text-xs text-mute">{t('logs.job_registry_sub')}</p>
+      <div className="flex items-center gap-2" data-testid="job-engine">
+        <span className="text-sm font-medium">{t('logs.job_engine_title')}</span>
+        <span className="text-xs text-mute" data-testid="job-engine-state">{t(q.data.engine ? 'logs.job_registry_on' : 'logs.job_registry_off')}</span>
+        {q.data.can_edit && (
+          <button className="btn" data-testid="job-engine-toggle" disabled={reason.trim().length < 3 || saveEngine.isPending}
+            onClick={() => void saveEngine.mutateAsync({ version: q.data.version, engine: !q.data.engine, reason: reason.trim() }).then(() => { setOff({}); setReason(''); })}>
+            {t(q.data.engine ? 'logs.job_engine_turn_off' : 'logs.job_engine_turn_on')}
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-mute">{t('logs.job_engine_sub')}</p>
       <table className="w-full text-sm"><tbody>
         {q.data.items.map((r) => {
           const on = off[r.code] ?? r.is_active;
