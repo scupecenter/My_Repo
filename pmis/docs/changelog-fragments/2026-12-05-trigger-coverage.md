@@ -1,0 +1,1 @@
+- Trigger coverage (migration 4151; G-B20, G-B21): entry-time link checks for 4 registers (links.entry_checks setting), custom-field validation for 12 more.
