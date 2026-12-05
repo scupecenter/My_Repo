@@ -1,4 +1,5 @@
 import { Megaphone, TriangleAlert } from 'lucide-react';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -23,7 +24,7 @@ function Checklist({ id, label, options, value, onChange }: { id: string; label:
         {options.length === 0 && <p className="text-sm text-mute">{t('annNew.none_defined')}</p>}
         {options.map((o) => (
           <label key={o.id} className="flex items-center gap-2 py-0.5 text-sm font-normal">
-            <input type="checkbox" data-testid={o.testid} checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />{o.name}
+            <PlainInput type="yes_no" code={o.id} value={value.includes(o.id) ? 'true' : ''} onChange={(v) => onChange(v === 'true' ? [...value, o.id] : value.filter((x) => x !== o.id))} extra={{ testid: o.testid }} />{o.name}
           </label>
         ))}
       </div>
@@ -54,11 +55,11 @@ function NewAnnouncementDialog({ onClose }: { onClose: () => void }) {
         { title: title.trim(), body, audience: all ? { all: true } : { all: false, user_ids: users.map((u) => u.id), group_ids: gs, role_ids: rs, department_ids: ds } },
         { onSuccess: (a) => { toast(t('annNew.sent', { count: a.recipient_count })); onClose(); } })}>
       <p className="flex gap-2 rounded-md bg-waitBg p-2 text-sm text-waitInk" role="note" data-testid="ann-warning"><TriangleAlert size={16} className="mt-0.5 shrink-0" /><span>{t('annNew.warning')}</span></p>
-      <label className="block text-sm font-semibold">{t('annNew.field_title')}<input className="input mt-1 font-normal" data-testid="ann-title" maxLength={TITLE_MAX} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label className="block text-sm font-semibold">{t('annNew.field_body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="ann-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      <label className="block text-sm font-semibold">{t('annNew.field_title')}<PlainInput type="text" code="title" value={title} onChange={setTitle} extra={{ id: 'ann-title', testid: 'ann-title', className: 'input mt-1 font-normal', maxLength: TITLE_MAX }} /></label>
+      <label className="block text-sm font-semibold">{t('annNew.field_body')}<PlainInput type="longtext" code="body" value={body} onChange={setBody} extra={{ testid: 'ann-body', className: 'input mt-1 min-h-28 font-normal', maxLength: BODY_MAX }} /></label>
       <div className="space-y-2 rounded-md border border-line p-3">
         <div className="text-sm font-semibold">{t('annNew.audience')}</div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ann-all" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('annNew.everyone')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="all" value={all ? 'true' : ''} onChange={(v) => setAll(v === 'true')} extra={{ testid: 'ann-all' }} />{t('annNew.everyone')}</label>
         {!all && (
           <div className="space-y-2">
             <div><span className="text-sm font-semibold">{t('annNew.users')}</span><PeoplePicker id="ann-users" value={users} onChange={setUsers} /></div>
