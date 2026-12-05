@@ -3469,6 +3469,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/files/{file_id}/ocr-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest the document number and date from the indexed or OCR text (suggestion only)
+         * @description 0.15.4094 (REG-PROP-7). Needs `view` on the Documents screen in the file's region (404 outside the caller's regions, like a download). Reads the stored text of the file
+         *     (`document_texts` status `done` or `ocr`; `text_status` says what was there) and returns `suggestion.number[]` and `suggestion.date[]`: up to three candidates each, a labelled match first
+         *     (lower-scored guesses after), dates ISO. When the file's slot sits on a register record, `fields.number_fields` and `fields.date_fields` list its `scan` and `date` columns (code and labels)
+         *     the record form can offer the values for. Nothing is stored or filled: the person confirms or types over the suggestion.
+         */
+        get: operations["documentOcrSuggestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/{file_id}/download": {
         parameters: {
             query?: never;
@@ -37769,6 +37792,29 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    documentOcrSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     downloadFile: {

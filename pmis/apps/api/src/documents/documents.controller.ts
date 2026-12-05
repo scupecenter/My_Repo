@@ -116,6 +116,11 @@ export class DocumentsController {
     return this.docs.list(auth, q);
   }
 
+  @Get('files/:id/ocr-suggestion')
+  ocrSuggest(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.docs.ocrSuggest(auth, id);
+  }
+
   @ExportAction({ category: 'uploaded_files' })
   @Get('files/:id/download')
   async download(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
