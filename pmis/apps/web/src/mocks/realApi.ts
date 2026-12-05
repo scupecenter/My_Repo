@@ -306,7 +306,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/entity-locks/overview'],
   ['get', '/admin/document-search-index'],
   ['put', '/admin/document-search-index/ocr-enabled'],
-  ['put', '/admin/document-search-index/ocr-options'],
   ['get', '/me/push'],
   ['get', '/me/calendar-feed'],
   ['post', '/me/calendar-feed'],
@@ -521,6 +520,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar-confirmation'],
   ['get', '/settings/calendar/reminder-days'],
   ['put', '/settings/calendar/reminder-days'],
+  ['get', '/settings/calendar/engine'],
+  ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
   // Contract 0.15.660: project start checklist
@@ -681,6 +682,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
   ['get', '/tasks/:task_id/checklist'],
+  // Contract 0.15.1452: time tracking (ENG-12)
+  ['get', '/time/week'], ['put', '/time/entries'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'], ['post', '/time/timer/start'], ['post', '/time/timer/stop'],
   ['post', '/tasks/:task_id/checklist'],
   ['patch', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/tasks/:task_id/checklist/:item_id'],
