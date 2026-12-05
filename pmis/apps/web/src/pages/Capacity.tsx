@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
-import { useCapacityPlan } from '@/api/settings';
+import { useCapacityPeople, useCapacityPlan } from '@/api/settings';
 import { useRegions } from '@/api/sites';
-import type { CapacityCell } from '@/api/types';
+import type { CapacityCell, CapacityHoursCell } from '@/api/types';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
 
-const TONE: Record<CapacityCell['status'], string> = { none: 'bg-card2 text-mute', ok: 'bg-openBg text-openInk', tight: 'bg-waitBg text-waitInk', over: 'bg-lateBg text-lateInk' };
+const TONE: Record<CapacityCell['status'] | CapacityHoursCell['status'], string> = { none: 'bg-card2 text-mute', ok: 'bg-openBg text-openInk', tight: 'bg-waitBg text-waitInk', over: 'bg-lateBg text-lateInk' };
 
 /** Short date of a week's Monday, in the language of the page. */
 const weekLabel = (d: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-LY' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
@@ -20,8 +20,10 @@ const weekLabel = (d: string, lang: string) => new Intl.DateTimeFormat(lang === 
 export function Capacity() {
   const { t, i18n } = useTranslation();
   const [region, setRegion] = useState('');
+  const [view, setView] = useState<'regions' | 'people'>('regions');
   const regions = useRegions();
   const q = useCapacityPlan(region);
+  const pq = useCapacityPeople(region, view === 'people');
   const lang = i18n.language;
   const body = () => {
     if (q.isLoading) return <LoadingSkeleton testid="capacity-loading" />;
@@ -67,6 +69,43 @@ export function Capacity() {
       </div>
     );
   };
+  const peopleBody = () => {
+    if (pq.isLoading) return <LoadingSkeleton testid="capacity-people-loading" />;
+    if (pq.error instanceof ApiError && pq.error.status === 403) return <NoPermission testid="capacity-forbidden" />;
+    if (pq.isError || !pq.data) return <ErrorState onRetry={() => void pq.refetch()} testid="capacity-people-error" />;
+    const p = pq.data;
+    if (!p.enabled) return <EmptyState title={t('capacity.people_empty')} hint={t('capacity.people_empty_hint')} testid="capacity-people-off" />;
+    const unassigned = p.unassigned.demand_hours.some((n) => n > 0) || p.unassigned.unestimated.some((n) => n > 0);
+    if (!p.people.length && !unassigned) return <EmptyState title={t('capacity.people_none')} testid="capacity-people-none" />;
+    return (
+      <section className="card overflow-x-auto p-3" data-testid="capacity-people">
+        <table className="w-full text-sm">
+          <thead><tr><th scope="col" className="p-1 text-start">{t('capacity.person')}</th>{p.weeks.map((w) => <th key={w} scope="col" className="p-1 text-center text-xs font-semibold text-mute">{weekLabel(w, lang)}</th>)}</tr></thead>
+          <tbody>
+            {p.people.map((x) => (
+              <tr key={x.person.id} data-testid={`capacity-person-${x.person.employee_id ?? x.person.id}`}>
+                <th scope="row" className="p-1 text-start font-semibold">{x.person.display_name}{x.off_matrix && <span className="chip ms-2 bg-card2 text-mute" data-testid={`capacity-off-matrix-${x.person.employee_id}`} title={t('capacity.off_matrix_tip')}>{t('capacity.off_matrix')}</span>}</th>
+                {x.cells.map((c, i) => (
+                  <td key={i} className="p-1 text-center">
+                    <span className={`chip w-full justify-center ${TONE[c.status]}`} data-status={c.status} data-testid={`capacity-person-cell-${x.person.employee_id ?? x.person.id}-${i}`}
+                      title={t('capacity.person_tip', { demand: c.demand_hours, capacity: c.capacity_hours })}>
+                      {c.status === 'none' ? '-' : c.load_pct === null ? t('capacity.no_crew') : `${c.load_pct}%`}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {unassigned && (
+              <tr data-testid="capacity-unassigned">
+                <th scope="row" className="p-1 text-start text-xs font-semibold text-mute">{t('capacity.unassigned')}</th>
+                {p.unassigned.demand_hours.map((n, i) => <td key={i} className="p-1 text-center text-xs text-mute">{n || ''}</td>)}
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+    );
+  };
   return (
     <div className="space-y-4" data-testid="page-capacity">
       <PageHeader title={t('capacity.title')} subtitle={t('capacity.subtitle')} settings="capacity" />
@@ -76,7 +115,10 @@ export function Capacity() {
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
         </select>
       } tools={<Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>} />
-      {body()}
+      <div role="group" className="flex gap-2" aria-label={t('capacity.title')}>
+        {(['regions', 'people'] as const).map((k) => <button key={k} type="button" aria-pressed={view === k} className={`btn ${view === k ? 'btn-accent' : ''}`} data-testid={`capacity-view-${k}`} onClick={() => setView(k)}>{t(`capacity.view_${k}`)}</button>)}
+      </div>
+      {view === 'people' ? peopleBody() : body()}
     </div>
   );
 }

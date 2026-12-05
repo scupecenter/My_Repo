@@ -8625,6 +8625,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/capacity/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The weekly hours of each person against the effort of the open tasks they hold (ENG-16)
+         * @description Capacity = weekly hours of the person (own entry, else the default) x utilization. Demand = open tasks the person has claimed (open, entry, in review, in approval; not N/A) by planned date, else due date (late ones count in the first week), times the effort of the task definition in hours. Unclaimed tasks are one separate row, never split over people. Empty with `enabled` false while `by_person.enabled` is off. Needs `view` on `sites` and `reports`, region scoped; a region-limited caller sees only people who hold tasks in those regions. No permission change.
+         */
+        get: operations["getCapacityPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/login-page": {
         parameters: {
             query?: never;
@@ -15043,8 +15063,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Open and late tasks per holder (0.4.10, X5)
-         * @description A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b).
+         * Open and late tasks per holder (0.4.10, X5; effort weight 0.15.731)
+         * @description A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b). 0.15.731 adds `days` and `unestimated`, the open tasks weighted by the effort entries of the `capacity.plan` setting (0666), read through its door, with no permission change.
          */
         get: operations["getWorkload"];
         put?: never;
@@ -25823,6 +25843,8 @@ export interface components {
             days_per_week: number;
             utilization_pct: number;
             horizon_weeks: number;
+            by_person: components["schemas"]["CapacityByPerson"];
+            people: components["schemas"]["CapacityPerson"][];
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -25837,6 +25859,8 @@ export interface components {
             days_per_week: number;
             utilization_pct: number;
             horizon_weeks: number;
+            by_person?: components["schemas"]["CapacityByPerson"];
+            people?: components["schemas"]["CapacityPerson"][];
         };
         CapacityCell: {
             capacity_days: number;
@@ -25866,6 +25890,52 @@ export interface components {
                     name_ar: string;
                     cells: components["schemas"]["CapacityCell"][];
                 }[];
+            }[];
+        };
+        /** @description ENG-16. The by-person view of /capacity. Off by default. Efforts stay in person-days; hours = person_days x hours_per_day. */
+        CapacityByPerson: {
+            /** @default false */
+            enabled: boolean;
+            /** @default 8 */
+            hours_per_day: number;
+            /** @default 40 */
+            default_weekly_hours: number;
+        };
+        CapacityPerson: {
+            /** Format: uuid */
+            user_id: string;
+            /** @description The weekly hours of a person who differs from the default. */
+            weekly_hours: number;
+        };
+        CapacityHoursCell: {
+            capacity_hours: number;
+            demand_hours: number;
+            /** @description Null when the person has no capacity. */
+            load_pct: number | null;
+            /** @enum {string} */
+            status: "none" | "ok" | "tight" | "over";
+        };
+        CapacityPeople: {
+            /** @description False while by_person.enabled is off; the other fields are then empty. */
+            enabled: boolean;
+            /** @description The Monday of each week. */
+            weeks: string[];
+            undated_tasks: number;
+            /** @description Open tasks nobody has claimed. Their hours are not split over the people who could take them. */
+            unassigned: {
+                unestimated: number[];
+                demand_hours: number[];
+            };
+            people: {
+                person: components["schemas"]["UserRef"];
+                weekly_hours: number;
+                /** @description True when the person has an own entry; false when the default applies. */
+                configured: boolean;
+                /** @description True when the person is named in no Responsibility Matrix cell (directly, by a current role assignment or through a group). A warning only. */
+                off_matrix: boolean;
+                /** @description Per week: claimed tasks with no effort entry. */
+                unestimated: number[];
+                cells: components["schemas"]["CapacityHoursCell"][];
             }[];
         };
         /** @description 0.15.97. Settings, Screens, Login page (setting `ui.login_page`, migration 0197). */
@@ -30243,10 +30313,18 @@ export interface components {
                     review?: number;
                     approve?: number;
                 };
+                /** @description 0.15.731. Sum of the person-days of the holder’s open tasks that have an effort entry in the capacity.plan setting (0666), one decimal; a task with several effort entries sums them. Zero when no task has an entry. */
+                days: number;
+                /** @description 0.15.731. Open tasks of the holder with no effort entry in capacity.plan: they carry no days until one is added. */
+                unestimated: number;
             }[];
             no_holder: {
                 open: number;
                 late: number;
+                /** @description 0.15.731. As items.days, for the tasks no one can hold. */
+                days: number;
+                /** @description 0.15.731. As items.unestimated, for the tasks no one can hold. */
+                unestimated: number;
             };
         };
         BlockedBy: {
@@ -47079,6 +47157,31 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCapacityPeople: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan by person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityPeople"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getLoginPage: {

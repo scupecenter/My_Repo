@@ -2,6 +2,8 @@
 
 Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
 
+
+Owner approval relayed 2026-11-28 (expert suggestion list, item 2). No spec text existed, so the choices below are mine and are open to change.
 No spec text existed, so the choices below are open to change.
 
 ## What it does
@@ -17,3 +19,7 @@ Crews and skills per region against the planned tasks, week by week. Settings > 
 
 ## Checked connections
 Region scope (`reportRegions` pattern), settings guard triggers, nav catalogue (`nav_item_catalogue` row, `NAV_KEYS`, derived like the workload), screen-settings gear, mock API, real API list, Arabic RTL and English.
+
+## Workload link (view-mode item 2, 2026-11-28, 0.15.731)
+
+The Workload screen (X5) weights its rows with the efforts of this plan: `GET /reports/workload` items and `no_holder` gain `days` (the open tasks summed by the person-days of their effort entries, one decimal) and `unestimated` (open tasks with no effort entry). Read through `capacity_plan_cfg()`: no new write path, no permission change, no migration. The web table gains a Load column with the heat-bar language and an unestimated chip, EN/AR. The weekly region/skill grid stays on the Capacity screen; per-person capacity and effort from history stay out.
