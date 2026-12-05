@@ -115,7 +115,7 @@ const SEED: { specializations: string[]; scopes: Row[] } = {
     { scope: 'CW', exempt: false, allowed: [], allowed_groups: ['CW'] }, { scope: 'Tower Erection', exempt: false, allowed: [], allowed_groups: ['CW'] },
     { scope: 'Site Adaption', exempt: false, allowed: [], allowed_groups: ['CW'] }, { scope: 'TE Installation', exempt: false, allowed: ['TE'], allowed_groups: [] },
     { scope: 'CW Dismantle', exempt: false, allowed: ['DISMANTLE'], allowed_groups: ['CW'] }, { scope: 'TE Dismantle', exempt: false, allowed: ['TE', 'DISMANTLE'], allowed_groups: ['CW'] },
-    { scope: 'STA', exempt: false, allowed: [], allowed_groups: [] }, { scope: 'ST', exempt: false, allowed: [], allowed_groups: [] },
+    { scope: 'STA', exempt: false, allowed: [], allowed_groups: ['AN'] }, { scope: 'ST', exempt: false, allowed: [], allowed_groups: ['AN'] },
     { scope: 'GECOL', exempt: false, allowed: ['GECOL'], allowed_groups: ['CW'] }, { scope: 'HLC', exempt: true, allowed: ['FIBER'], allowed_groups: [] },
   ],
 };
@@ -254,6 +254,54 @@ describe('Q97: Procurement refuses a team whose specialization does not match th
     expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('HLC', $1) AS p`, [cw.team]))[0]!.p.message).toMatch(/cannot take a HLC order/);
     expect((await q<{ p: unknown }>(db, `SELECT team_scope_problem('HLC', $1) AS p`, [(await makeTeam(['FIBER'])).team]))[0]!.p).toBeNull();
     expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('Unknown Scope', $1) AS p`, [cw.team]))[0]!.p.message).toMatch(/not in the team \/ scope match table/);
+  });
+
+  it('STA and ST need an analysis specialization (5156, D37): no team passes, a CW or TE team is refused, an AN team passes, the admin may still tick CW', async () => {
+    const seeded = (await getMatch()).body;
+    expect(seeded.groups).toEqual(['CW', 'TE', 'AN']);
+    expect(seeded.catalogue.find((c: { code: string }) => c.code === 'ANALYSIS')).toMatchObject({ is_active: false, groups: ['AN'], group: 'AN' });
+    expect(seeded.scopes.filter((x: Row) => x.scope === 'STA' || x.scope === 'ST').map((x: Row) => x.allowed_groups)).toEqual([['AN'], ['AN']]);
+    const sta = (team: string, party: string) => ({ site_id: t.site.id, external_party_id: party, data: { scope: 'STA', delivery: 'Outsourced', order_status: 'Open', team_id: team } });
+    const cw = await makeTeam(['TOWER_RT']);
+    const te = await makeTeam(['TE']);
+    const an = await makeTeam(['ANALYSIS']);
+    // the order without a team is not checked (the provider is verified through the contractor / contract)
+    await createRec(t, { scope: 'STA', delivery: 'Outsourced', pr_no: 'PR-STA2', pr_date: '2026-01-05', order_status: 'Open' });
+    // a CW or TE team is refused with the analysis wording
+    for (const x of [cw, te]) {
+      const r = await t.entry.api.call('post', recPath('procurement'), sta(x.team, x.party));
+      expect(r.status).toBe(422);
+      expect(r.body.code).toBe('team_scope_mismatch');
+      expect(r.body.detail).toMatch(/needs an analysis specialization/);
+    }
+    expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('ST', $1) AS p`, [cw.team]))[0]!.p.message).toMatch(/ST needs an analysis specialization/);
+    // the analysis specialization is inactive until the admin activates it: a team that holds it is not matched yet
+    expect((await t.entry.api.call('post', recPath('procurement'), sta(an.team, an.party))).status).toBe(422);
+    const cur = await getMatch();
+    try {
+      await admin.api.stepUp(admin.user.password);
+      const on = await putMatch(admin, cur.body.version, { reason: 'activate the analysis specialization', specializations: [...CODES, 'ANALYSIS'], scopes: SEED.scopes });
+      expect(on.status).toBe(200);
+      expect(on.body.specializations).toContain('ANALYSIS');
+      const ok = await createRec(t, { scope: 'STA', delivery: 'Outsourced', order_status: 'Open', team_id: an.team }, { external_party_id: an.party });
+      expect(ok.data.team_id).toBe(an.team);
+      await createRec(t, { scope: 'ST', delivery: 'Outsourced', order_status: 'Open', team_id: an.team }, { external_party_id: an.party });
+      // an analysis team still cannot take a civil order
+      const civil = await t.entry.api.call('post', recPath('procurement'), { site_id: t.site.id, external_party_id: an.party, data: { ...PROC, team_id: an.team } });
+      expect(civil.status).toBe(422);
+      // the admin may tick the group CW on STA: then a CW team passes
+      const withCw = SEED.scopes.map((x) => (x.scope === 'STA' ? { ...x, allowed_groups: ['CW', 'AN'] } : x));
+      const on2 = await putMatch(admin, on.body.version, { reason: 'let CW teams take STA for this test', specializations: [...CODES, 'ANALYSIS'], scopes: withCw });
+      expect(on2.status).toBe(200);
+      expect(on2.body.scopes.find((x: Row) => x.scope === 'STA').allowed_groups).toEqual(['AN', 'CW']);
+      await createRec(t, { scope: 'STA', delivery: 'Outsourced', order_status: 'Open', team_id: cw.team }, { external_party_id: cw.party });
+      // an unknown group is still refused
+      const bad = await putMatch(admin, on2.body.version, { reason: 'bad group', specializations: CODES, scopes: SEED.scopes.map((x) => (x.scope === 'STA' ? { ...x, allowed_groups: ['XX'] } : x)) });
+      expect(bad.status).toBe(422);
+    } finally {
+      await restoreSeed();
+    }
+    expect((await getMatch()).body.catalogue.find((c: { code: string }) => c.code === 'ANALYSIS')).toMatchObject({ is_active: false });
   });
 
   it('checks again at submit, so a draft saved before the admin changed the table is refused then', async () => {
