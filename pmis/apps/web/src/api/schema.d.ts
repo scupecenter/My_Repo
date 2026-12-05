@@ -23344,6 +23344,15 @@ export interface components {
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
+        /** @description 0.15.841. How numbers and dates are written. `digits`: latn (Latin digits, default) or native (the digits of the language); `date_style`: medium (default) or short. */
+        UiFormat: {
+            /** @enum {string} */
+            digits: "latn" | "native";
+            /** @enum {string} */
+            date_style: "medium" | "short";
+            /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
+            route_link_url?: string;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -23375,6 +23384,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            format: components["schemas"]["UiFormat"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
@@ -23400,6 +23410,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            format?: components["schemas"]["UiFormat"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];

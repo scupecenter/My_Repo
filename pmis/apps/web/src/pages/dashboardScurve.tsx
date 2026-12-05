@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { na } from "@/lib/dashFormat";
+import { getFormatPolicy, localeOf } from "@/lib/format";
 import { Link } from "react-router-dom";
 import type { ProjectStatusSnapshot } from "@/api/dashboard";
 import { EChart, type Palette } from "@/components/EChart";
@@ -50,7 +51,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
   const dates = useMemo(() => (showForecast ? [...series.map((x) => x.date), forecast] : series.map((x) => x.date)), [series, showForecast, forecast]);
   const lastSnap = (snaps?.items ?? []).filter((s) => s.scope !== "region").sort((a, b) => (a.taken_on < b.taken_on ? 1 : -1))[0];
   const fmtDate = (iso: string | null) =>
-    iso === null ? na() : new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(`${iso}T00:00:00Z`));
+    iso === null ? na() : new Intl.DateTimeFormat(i18n.language.startsWith("ar") ? localeOf(i18n.language) : i18n.language, { dateStyle: getFormatPolicy().date_style, timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
   const build = useMemo(
     () => (p: Palette, rtl: boolean) => ({
