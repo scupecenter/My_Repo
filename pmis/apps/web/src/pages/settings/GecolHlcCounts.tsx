@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useGecolHlcCounts } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 type StateRow = { state: string; count: number };
 
@@ -58,12 +59,12 @@ export function GecolHlcCounts() {
       <div>
         <h3 className="mb-1 font-semibold">{t('gecolHlcCounts.procurement')} ({d.procurement.total})</h3>
         {d.procurement.by_scope_state.length === 0 ? <p className="text-sm text-mute">{empty}</p> : (
-          <table className="w-full max-w-md text-sm" data-testid="ghc-procurement">
-            <thead><tr className="text-start text-mute"><th className="text-start">{t('gecolHlcCounts.scope')}</th><th className="text-start">{t('gecolHlcCounts.state')}</th><th className="text-end">{t('gecolHlcCounts.count')}</th></tr></thead>
-            <tbody>
-              {d.procurement.by_scope_state.map((r) => <tr key={`${r.scope ?? ''}|${r.state}`}><td>{r.scope ?? t('gecolHlcCounts.no_scope')}</td><td>{r.state}</td><td className="text-end tabular-nums">{r.count}</td></tr>)}
-            </tbody>
-          </table>
+          <StandardTable<NonNullable<ReturnType<typeof useGecolHlcCounts>['data']>['procurement']['by_scope_state'][number]> screen="settings-gecol-hlc-procurement" testid="ghc-procurement" cols={([
+            { id: 'scope', label: t('gecolHlcCounts.scope'), w: 180, cell: (r) => <>{r.scope ?? t('gecolHlcCounts.no_scope')}</>, text: (r) => r.scope ?? t('gecolHlcCounts.no_scope') },
+            { id: 'state', label: t('gecolHlcCounts.state'), w: 160, cell: (r) => <>{r.state}</>, text: (r) => r.state },
+            { id: 'count', label: t('gecolHlcCounts.count'), w: 90, cell: (r) => <span className="block text-end tabular-nums">{r.count}</span>, text: (r) => String(r.count) },
+          ] as StdCol<NonNullable<ReturnType<typeof useGecolHlcCounts>['data']>['procurement']['by_scope_state'][number]>[])} rows={d.procurement.by_scope_state} rowId={(r) => `${r.scope ?? ''}|${r.state}`}
+            empty={empty} exportName="gecol-hlc-procurement" noun="records" />
         )}
       </div>
     </section>

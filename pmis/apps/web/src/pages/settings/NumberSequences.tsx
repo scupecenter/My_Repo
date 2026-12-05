@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNumberSequences, useSaveNumberSequence, type SequencePatch } from '@/api/numberSequences';
 import type { NumberSequence } from '@/api/types';
 import { InlinePanel } from '@/components/InlinePanel';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useMe } from '@/api/hooks';
@@ -44,23 +45,17 @@ export function NumberSequences() {
       <h2 className="font-bold">{t('seq.title')}</h2>
       <p className="text-sm text-mute">{t('seq.note')}</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-line bg-card2 text-mute">{['key', 'for', 'pattern', 'reset', 'next', 'preview', 'active'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(`seq.col_${c}`)}</th>)}<th /></tr></thead>
-          <tbody>
-            {q.data.map((s) => (
-              <tr key={s.key} className="border-b border-line last:border-0" data-testid={`seq-row-${s.key}`}>
-                <td className="mono px-3 py-2" dir="ltr">{s.key}</td>
-                <td className="px-3 py-2">{(s.record_type ?? s.form_kind ?? '').toUpperCase()}{s.region_code ? ` · ${s.region_code}` : ''}</td>
-                <td className="mono px-3 py-2" dir="ltr">{s.pattern}</td>
-                <td className="px-3 py-2">{t(`seq.reset_${s.reset}`)}</td>
-                <td className="px-3 py-2" dir="ltr">{s.next_value}</td>
-                <td className="mono px-3 py-2" dir="ltr">{s.next_preview ?? '—'}</td>
-                <td className="px-3 py-2">{t(s.is_active === false ? 'wh.no' : 'wh.yes')}</td>
-                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {!!q.data.length && <StandardTable<NumberSequence> screen="settings-number-sequences" testid="seq" cols={([
+          { id: 'key', label: t('seq.col_key'), w: 120, cell: (s) => <span className="mono" dir="ltr">{s.key}</span>, text: (s) => s.key },
+          { id: 'for', label: t('seq.col_for'), w: 160, cell: (s) => <>{(s.record_type ?? s.form_kind ?? '').toUpperCase()}{s.region_code ? ` · ${s.region_code}` : ''}</>, text: (s) => `${(s.record_type ?? s.form_kind ?? '').toUpperCase()}${s.region_code ? ` · ${s.region_code}` : ''}` },
+          { id: 'pattern', label: t('seq.col_pattern'), w: 160, cell: (s) => <span className="mono" dir="ltr">{s.pattern}</span>, text: (s) => s.pattern },
+          { id: 'reset', label: t('seq.col_reset'), w: 100, cell: (s) => <>{t(`seq.reset_${s.reset}`)}</>, text: (s) => t(`seq.reset_${s.reset}`) },
+          { id: 'next', label: t('seq.col_next'), w: 80, cell: (s) => <span dir="ltr">{s.next_value}</span>, text: (s) => String(s.next_value) },
+          { id: 'preview', label: t('seq.col_preview'), w: 140, cell: (s) => <span className="mono" dir="ltr">{s.next_preview ?? '—'}</span>, text: (s) => s.next_preview ?? '' },
+          { id: 'active', label: t('seq.col_active'), w: 80, cell: (s) => <>{t(s.is_active === false ? 'wh.no' : 'wh.yes')}</>, text: (s) => t(s.is_active === false ? 'wh.no' : 'wh.yes') },
+          { id: 'actions', label: '', w: 90, action: true, cell: (s) => <span className="text-end">{admin && <button className="btn" data-testid={`seq-edit-${s.key}`} onClick={() => open(s)}>{t('common.edit')}</button>}</span>, text: () => '' },
+        ] as StdCol<NumberSequence>[])} rows={q.data} rowId={(s) => s.key} rowTestId={(s) => `seq-row-${s.key}`}
+          empty={t('seq.empty')} exportName="number-sequences" noun="records" />}
       </div>
       {!q.data.length && <EmptyState testid="seq-empty" title={t('seq.empty')} hint={t('seq.empty_hint')} />}
       {row && f && (
