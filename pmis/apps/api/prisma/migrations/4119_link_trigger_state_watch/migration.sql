@@ -90,7 +90,7 @@ BEGIN
     SELECT to_jsonb(x) - 'created_at' - 'updated_at' INTO after FROM public.link_triggers x WHERE x.id = tid;
     PERFORM public.log_audit_write('link_trigger_update', 'link_trigger', tid::text, before, after, btrim(p_reason));
   END IF;
-  RETURN jsonb_build_object('id', tid);
+  RETURN jsonb_build_object('id', tid, 'watch_state', coalesce((after ->> 'watch_state')::boolean, false));
 END $$;
 
 CREATE OR REPLACE FUNCTION link_triggers_run() RETURNS integer
