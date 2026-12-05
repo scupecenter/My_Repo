@@ -6790,6 +6790,9 @@
     "wip_over": "(over the limit)",
     "wip_under": "(within the limit)",
     "note": "Counts only. Nothing is saved or changed until you confirm.",
+    "gecol_summary": "{{records}} GECOL records. Warning now: {{now}}. Warning with this value: {{after}}.",
+    "gecol_change": "Would start warning: {{added}}. Would stop warning: {{removed}}.",
+    "gecol_sample": "{{before}} → {{after}} warnings",
     "cperf_summary": "{{total}} contractors. With these values: red {{red}}, amber {{amber}}, good {{ok}}, not enough data {{none}}.",
     "cperf_change": "Contractors whose level changes: {{changed}}. Now: red {{red}}, amber {{amber}}."
   },

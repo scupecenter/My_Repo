@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useImpactPreview } from '@/api/settingImpact';
-import type { ContractorImpactPreview, IdleImpactPreview, WipImpactPreview } from '@/api/types';
+import type { ContractorImpactPreview, GecolImpactPreview, IdleImpactPreview, WipImpactPreview } from '@/api/types';
 
 /**
  * Affected-preview inside the confirm step of a risky setting (SL-7, 0.15.941): the counts the value about to be saved would change on live data. It never blocks the save and stores nothing.
@@ -42,6 +42,28 @@ export function WipImpact({ limits }: { limits: Record<string, number | null> })
       {changed.length > 0 && (
         <ul className="list-disc ps-5" data-testid="impact-wip-columns">
           {changed.map((c) => <li key={c.key}>{name(c)}: {t('impact.wip_column', { count: c.count, limit: c.limit_after ?? t('board.wip_none') })}{' '}{c.over_after ? t('impact.wip_over') : t('impact.wip_under')}</li>)}
+        </ul>
+      )}
+      <p className="text-xs text-mute">{t('impact.note')}</p>
+    </div>
+  );
+}
+
+/** The GECOL order warnings (migration 3823): how many GECOL records warn now and how many would warn under the config about to be saved. */
+export function GecolImpact({ cfg }: { cfg: { enabled: boolean; chains: string[][]; billing_after: string | null } }) {
+  const { t } = useTranslation();
+  const q = useImpactPreview<GecolImpactPreview>('gecol.order_warnings', { enabled: cfg.enabled, chains: cfg.chains, billing_after: cfg.billing_after });
+  if (q.isPending) return <p className="text-sm text-mute" role="status" data-testid="impact-loading">{t('impact.loading')}</p>;
+  if (q.isError || !q.data) return <p className="text-sm text-mute" data-testid="impact-unavailable">{t('impact.unavailable')}</p>;
+  const d = q.data;
+  return (
+    <div className="space-y-1 rounded border border-line p-3 text-sm" data-testid="impact-gecol">
+      <h3 className="font-semibold">{t('impact.title')}</h3>
+      <p data-testid="impact-gecol-summary">{t('impact.gecol_summary', { records: d.records, now: d.warn_now, after: d.warn_after })}</p>
+      <p data-testid="impact-gecol-change">{t('impact.gecol_change', { added: d.newly_warned, removed: d.cleared })}</p>
+      {d.samples.length > 0 && (
+        <ul className="list-disc ps-5" data-testid="impact-gecol-samples">
+          {d.samples.map((s) => <li key={s.record_id}><bdi>{s.label}</bdi>: {t('impact.gecol_sample', { before: s.before, after: s.after })}</li>)}
         </ul>
       )}
       <p className="text-xs text-mute">{t('impact.note')}</p>

@@ -31761,6 +31761,28 @@ export interface components {
             ok: number;
             insufficient: number;
         };
+        GecolImpactPreview: {
+            /** @enum {string} */
+            key: "gecol.order_warnings";
+            current?: {
+                [key: string]: unknown;
+            };
+            proposed?: {
+                [key: string]: unknown;
+            };
+            records: number;
+            warn_now: number;
+            warn_after: number;
+            newly_warned: number;
+            cleared: number;
+            samples: {
+                /** Format: uuid */
+                record_id: string;
+                label: string;
+                before: number;
+                after: number;
+            }[];
+        };
         TaskSourceRule: {
             register_key: string;
             task_code: string;
@@ -51225,7 +51247,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"];
+                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"] | components["schemas"]["GecolImpactPreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];
