@@ -61,3 +61,5 @@ E2 (two parts, CW and TE), E3 (warehouse), B14 / B15 / D18 (warranty kinds do no
 4. For rows switched on, conditions (`data_eq`, `data_in`) can narrow them, for example by record type.
 5. The dismantle, as_built and rf_design registers may still be disabled (`enabled = false`); the rows only matter once the register is enabled.
 6. Not changed: no new table, column, function, permission key or grant. The save door (`admin_save_register_task_sources`) and the Settings screen are unchanged.
+7. Open question, warehouse E3 ('Return to warehouse'): which warehouse date closes it (`doc_date` was proposed, not agreed)? Warehouse is not site scoped, so `reg_link_task` cannot link a record to the task of a site and the Settings save refuses the register. It needs another route, or a site on the document.
+8. Open question, warranty_dlp B14 (CW DLP period): B14 is a computed task, not an approval task, so a register approval should not close it. Should the warranty record drive it at all, and from which date (`start_date` was proposed)? warranty_dlp also holds equipment warranties (kind SiteDlp or Equipment), so a condition on the kind would be needed.
