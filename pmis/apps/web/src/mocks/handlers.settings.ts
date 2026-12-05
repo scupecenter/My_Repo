@@ -458,7 +458,7 @@ export function cleanNavLayout(raw: unknown): { layout: unknown; errors: { path:
 /** 0.14.6: imports.async_rows (a store saved before 0.14.6 starts from the seed). */
 const IM = () => (C().imports ??= initCfg().imports);
 const TN = { enabled: true, days: 14, version: 1, updated_at: null as string | null };
-const ISW = { smtp: true, web_push: true, jobs: true, version: 1, updated_at: null as string | null };
+const ISW = { smtp: false, web_push: false, jobs: false, version: 1, updated_at: null as string | null };
 const iswView = () => ({ smtp: ISW.smtp, web_push: ISW.web_push, jobs: ISW.jobs, updated_at: ISW.updated_at, updated_by: null, version: ISW.version, can_edit: isAdmin() });
 const tplNoticeView = () => ({ enabled: TN.enabled, days: TN.days, default_days: 14, min: 1, max: 365, updated_at: TN.updated_at, updated_by: null, version: TN.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 const importsView = () => {
