@@ -333,7 +333,7 @@ describe('0127: gates the site moved past are open, milestones with no date take
           }
           await db.query(`SET LOCAL ROLE ${role}`);
           await expect(db.query(sql)).rejects.toThrow(role === 'hgd_forger' && sql.startsWith('UPDATE task_instances')
-            ? /written only through wf_\* functions|written only by GSDN Workspace/ : /written only by GSDN Workspace/);
+            ? /written only through wf_\* functions|written only by PMIS/ : /written only by PMIS/);
         } finally {
           await db.query('ROLLBACK');
         }

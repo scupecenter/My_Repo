@@ -213,7 +213,7 @@ describe('0144: the Master sheet reads "Pending" and "N/A" as the owner means th
       await db.query(`SELECT set_config('pmis.mina_task', $1, true)`, [d8]);
       await db.query('SET LOCAL ROLE pmis_definer');
       await expect(db.query(`UPDATE task_instances SET state = 'na', is_na = true, master_na = true, master_na_at = now() WHERE id = $1`, [d8]))
-        .rejects.toThrow(/written only by GSDN Workspace/);
+        .rejects.toThrow(/written only by PMIS/);
     } finally {
       await db.query('ROLLBACK');
     }

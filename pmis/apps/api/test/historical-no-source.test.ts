@@ -332,7 +332,7 @@ describe('0126: N/A "historical load: no source" where the site moved past the t
     try {
       await db.query('SET LOCAL ROLE pmis_definer');
       await expect(db.query(`UPDATE task_instances SET state = 'na', is_na = true, historical_no_source = true, historical_no_source_at = now() WHERE id = $1`, [t]))
-        .rejects.toThrow(/written only by GSDN Workspace/);
+        .rejects.toThrow(/written only by PMIS/);
     } finally {
       await db.query('ROLLBACK');
     }
