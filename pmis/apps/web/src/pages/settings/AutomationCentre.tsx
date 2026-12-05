@@ -146,7 +146,7 @@ export function AutomationCentre() {
             {runs.data && runs.data.runs.length === 0 && <tr><td colSpan={4}><EmptyState testid="au-no-runs" title={t('automation.no_runs')} /></td></tr>}
           </tbody>
         </table>
-        <Link className="text-xs underline" to="/admin/logs/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
+        <Link className="text-xs underline" to="/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
 
       {pick && (

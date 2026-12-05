@@ -7,6 +7,8 @@ import { ApiError } from '@/api/client';
 import { GRID_STATUSES, useDocsGrid, useDocsGridView, useMarkNotRequired, useSaveDocsGridView, type GridColumn, type GridRow, type GridStatus } from '@/api/docsGrid';
 import { useToast } from './Toast';
 import { gxRow, pin, rowPad, totalWidth, tracks } from './TableKit';
+import { WideTotalCell, type WideTotals } from './WideTable';
+import { useExtra } from '@/lib/uiExtras';
 import { useTableDisplayDefaults } from '@/api/display';
 import { useVirtualRows } from './useVirtual';
 import { DateInput } from '@/components/DateInput';
@@ -47,6 +49,9 @@ export function DocumentsGrid() {
   const columns = pages[0]?.columns ?? [];
   const rows = pages.flatMap((p) => p.rows);
   const vr = useVirtualRows(rows.length);   // N-022: only the rows near the viewport render once the grid is long
+  // the totals row (display extra `totals_row`): per document column the count of approved cells (sum), over the rows loaded in the grid
+  const showTotals = useExtra('totals_row');
+  const totals: WideTotals<GridRow> = { storeKey: 'docs-grid', numeric: () => true, value: (code, r) => (r.cells[code]?.status === 'approved' ? 1 : 0) };
   const saved = view.data ?? [];
   const chosen = draft ?? saved;
   const visible = columns.filter((c) => chosen.length === 0 || chosen.includes(c.doc_code));
@@ -132,6 +137,18 @@ export function DocumentsGrid() {
               {vr.padBottom > 0 && <div aria-hidden="true" style={{ height: vr.padBottom }} />}
               {g.isSuccess && rows.length === 0 && <EmptyState testid="docs-grid-empty" title={t('docsGrid.empty')} />}
             </div>
+            {showTotals && visible.length > 0 && rows.length > 0 && (
+              <div role="rowgroup" className="sticky bottom-0 z-sticky-hi border-t-2 border-line bg-card" data-testid="docs-grid-totals">
+                <div role="row" className="grid items-center" style={{ gridTemplateColumns: tracks(cols, false) }}>
+                  <div role="rowheader" className={`bg-card px-2 ${pad} text-end text-xs font-semibold text-mute ${frozen.className}`} style={frozen.style} title={t('totals.of_rows', { count: rows.length })}>{t('totals.label')}</div>
+                  {visible.map((c) => (
+                    <div key={c.doc_code} role="cell" data-col={c.doc_code} className={`min-w-0 overflow-hidden px-1 ${pad}`}>
+                      <WideTotalCell col={c.doc_code} label={name(c)} rows={rows} totals={totals} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
