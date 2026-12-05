@@ -58,7 +58,7 @@ export function BiFeed() {
       <div className="space-y-2 border-t border-line pt-4">
         <h3 className="font-semibold">{t('bifeed.datasets')}</h3>
         {!cur.enabled && <p className="text-sm text-mute" data-testid="bi-datasets-off">{t('bifeed.datasets_off')}</p>}
-        {cur.enabled && ds.isError && <p className="text-sm text-mute" data-testid="bi-datasets-error">{t('bifeed.datasets_error')}</p>}
+        {cur.enabled && ds.isError && <p role="alert" className="text-sm text-mute" data-testid="bi-datasets-error">{t('bifeed.datasets_error')}</p>}
         {cur.enabled && ds.data && ds.data.datasets.length === 0 && <p className="text-sm text-mute" data-testid="bi-datasets-none">{t('bifeed.datasets_none')}</p>}
         {cur.enabled && ds.data && ds.data.datasets.length > 0 && (
           <table className="w-full text-sm" data-testid="bi-datasets-table">
