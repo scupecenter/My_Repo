@@ -25,7 +25,7 @@ export interface ContextInput {
   /** A delegation id the user works under; refused by the database unless it is an effective delegation to this user. */
   onBehalf?: string | null;
   sessionId?: string | null;
-  authMethod?: 'local' | 'oidc' | 'break_glass' | null;
+  authMethod?: 'local' | 'oidc' | 'saml' | 'break_glass' | null;
   mfa?: boolean | null;
   /** When the step-up of the session ends (the database says "step-up verified" only while this is in the future). */
   stepupUntil?: Date | null;
