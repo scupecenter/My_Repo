@@ -5,9 +5,10 @@ import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
-import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Printer, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePrintAction } from '@/components/PrintAction';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
@@ -296,6 +297,7 @@ function ShellFrame() {
           <button className="btn min-w-60 justify-start font-normal text-mute" data-testid="topbar-search" onClick={() => setPalette(true)}>
             <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono rounded border border-line px-1 text-xs">Ctrl K</kbd>
           </button>
+          <TopbarPrint />
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
@@ -398,4 +400,15 @@ function TrainingPill() {
   const q = useTrainingMode();
   if (!q.data?.on) return null;
   return <span className="inline-flex items-center gap-1 rounded border border-warnText bg-warnSoft px-2 py-0.5 text-xs font-bold uppercase text-warnText" data-testid="training-pill"><GraduationCap size={12} aria-hidden />{t('training.pill')}</span>;
+}
+
+/** Print or save as PDF of the screen being shown (E15, rollout to every screen of the shell). Prints the live page with the one print layout: title, who and when, the foot note. */
+function TopbarPrint() {
+  const { t } = useTranslation();
+  const p = usePrintAction();
+  const label = t('print.menu_view');
+  return (
+    <button type="button" className="btn" data-testid="topbar-print" aria-label={label} title={p.locked ? p.note : t('print.hint')} disabled={p.locked}
+      onClick={() => p.run(document.querySelector('main h1')?.textContent?.trim() || document.title || t('app.name'))}><Printer size={16} aria-hidden /></button>
+  );
 }

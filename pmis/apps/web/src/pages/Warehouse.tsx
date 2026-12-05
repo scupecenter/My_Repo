@@ -1,6 +1,11 @@
+import { useWarehouseBins } from '@/api/warehouseBins';
+import { ItemBinsButton } from '@/components/ItemBins';
+import { EntityQrButton, entityLink, SerialLabelsButton } from '@/components/EntityQr';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
+import { MoreMenu } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useEffect, useState } from 'react';
@@ -14,12 +19,14 @@ import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
-import { useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
+import {useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
+import { useWarehouseLots } from '@/api/settings';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { InlinePanel } from '@/components/InlinePanel';
+import { FieldNoteDialog } from './WarehouseFieldNote';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
@@ -69,6 +76,10 @@ function Items() {
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
+  // item 10 (migration 1491): the bin per store, only while the setting is on
+  const allBins = useWarehouseBins();
+  const binsOn = allBins.data?.enabled === true;
+  const binText = (id: string) => (allBins.data?.items ?? []).filter((b) => b.item_id === id).map((b) => `${b.site_code}: ${b.bin_location}`).join(', ');
   const colLabel = (c: ItemColumn) => (i18n.language === 'ar' && c.label_ar) || c.label_en;
   const showVal = (c: ItemColumn, v: unknown) => (v === null || v === undefined || v === '' ? '—' : c.data_type === 'bool' ? t(v ? 'wh.yes' : 'wh.no') : String(v));
   const set = (k: keyof Form) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -127,10 +138,12 @@ function Items() {
       cell: (x) => <>{name(x)}{(() => { const pend = (x.need_rules ?? []).filter((r) => r.status !== 'confirmed').length; return pend > 0 ? <span className="chip ms-2 bg-waitBg text-waitInk" data-testid={`wh-need-pending-${x.code}`}>{t('wh.need_pending_n', { count: pend })}</span> : null; })()}</> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (x) => x.uom ?? '', cell: (x) => x.uom },
     { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => x.category ?? '—' },
+    ...(binsOn ? [{ id: 'bin', label: t('wh.bins_column'), w: 180, multi: true, text: (x: WarehouseItem) => binText(x.id), cell: (x: WarehouseItem) => <span data-testid={`wh-bin-${x.code}`}>{binText(x.id) || '—'}</span> } as StdCol<WarehouseItem>] : []),
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')) },
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
+    { id: 'qr', label: t('entity_qr.column'), w: 150, multi: true, action: true, text: () => '', cell: (x) => <span className="flex flex-wrap gap-1"><EntityQrButton testid={`wh-qr-${x.code}`} labels={[{ url: entityLink('warehouse_item', { code: x.code }), code: x.code, name: x.name_en, name_ar: x.name_ar, lines: [x.category ?? '', x.uom ?? '', ...(binsOn && binText(x.id) ? [`${t('wh.bins_column')}: ${binText(x.id)}`] : [])].filter(Boolean) }]} />{binsOn && <ItemBinsButton item={{ id: x.id, code: x.code }} admin={admin} />}{x.serial_tracked && <SerialLabelsButton item={{ id: x.id, code: x.code, name_en: x.name_en, name_ar: x.name_ar }} />}</span> },
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
       <button className="btn" data-testid={`wh-sup-open-${x.code}`} title={t('wh.sup_open_hint')} onClick={() => setSup({ id: x.id, code: x.code })}>{t('wh.sup_open')}</button>
@@ -237,6 +250,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
+  const [note, setNote] = useState(false);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
   // A-08: a ?movement= link opens the movement: expand its edit form when it is editable, and bring its row into view.
@@ -268,11 +282,12 @@ function Movements({ movementId }: { movementId?: string | null }) {
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
         filter={<UnifiedFilter screen="warehouse-movements" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />}
-        extra={<select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        extra={<span className="flex items-center gap-2"><button className="btn" data-testid="wh-fn-open" onClick={() => setNote(true)}>{t('wh.fn_open')}</button><select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
-        </select>}
+        </select></span>}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
+      {note && <FieldNoteDialog onClose={() => setNote(false)} />}
     </div>
   );
 }
@@ -371,12 +386,75 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
   );
 }
 
+/** One receipt line (3822): item, quantity and, while the lots option is on, the lots of the line (lot number, optional expiry date, quantity). The lots add up to at most the line quantity; the rest stays unlotted. */
+type RLot = { lot_no: string; expiry_date: string; qty: string };
+type RLine = { item_id: string; qty: string; lots: RLot[] };
+const NEW_LINE: RLine = { item_id: '', qty: '', lots: [] };
+
+/** Receive stock (3822): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements; while the lots option is on, a line can name its lots with their expiry dates. */
+function ReceiveDialog({ items, lotsOn, onClose }: { items: StockLevel[]; lotsOn: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const save = useReceive();
+  const [type, setType] = useState<'pl' | 'open'>('pl');
+  const [docNo, setDocNo] = useState('');
+  const [lines, setLines] = useState<RLine[]>([{ ...NEW_LINE }]);
+  const [err, setErr] = useState<string | null>(null);
+  const setLine = (i: number, p: Partial<RLine>) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const setLot = (i: number, k: number, p: Partial<RLot>) => setLine(i, { lots: lines[i]!.lots.map((y, j) => (j === k ? { ...y, ...p } : y)) });
+  const ok = lines.every((l) => l.item_id && Number(l.qty) > 0 && l.lots.every((x) => x.lot_no.trim() !== '' && Number(x.qty) > 0) && l.lots.reduce((a2, x) => a2 + Number(x.qty || 0), 0) <= Number(l.qty));
+  const submit = () => save.mutate({
+    record_type: type, ...(docNo.trim() ? { doc_no: docNo.trim() } : {}),
+    lines: lines.map((l) => ({ item_id: l.item_id, qty: Number(l.qty), ...(lotsOn && l.lots.length ? { lots: l.lots.map((x) => ({ lot_no: x.lot_no.trim(), ...(x.expiry_date ? { expiry_date: x.expiry_date } : {}), qty: Number(x.qty) })) } : {}) })),
+  }, {
+    onSuccess: (mv) => { toast(t('wh.rc_done', { doc_no: mv.doc_no ?? '' }), 'ok'); onClose(); },
+    onError: (e) => setErr(errText(e, t)),
+  });
+  return (
+    <FormDialog open onClose={onClose} testid="wh-rc" wide withReason={false} busy={save.isPending} error={err} onSubmit={submit} title={t('wh.rc_title')} submitLabel={t('wh.rc_submit')} disabled={!ok}>
+      <p className="text-sm text-mute">{t('wh.rc_note')}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block text-sm font-semibold">{t('wh.type')}
+          <select className="input mt-1 font-normal" data-testid="wh-rc-type" value={type} onChange={(e) => setType(e.target.value as 'pl' | 'open')}><option value="pl">PL</option><option value="open">OPEN</option></select></label>
+        <label className="block text-sm font-semibold">{t('wh.doc_no')}
+          <input className="input mt-1 font-normal" data-testid="wh-rc-docno" value={docNo} onChange={(e) => setDocNo(e.target.value)} /></label>
+      </div>
+      {lines.map((l, i) => (
+        <div key={i} className="space-y-2 rounded border border-line p-2" data-testid={`wh-rc-line-${i}`}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <select className="input" aria-label={t('wh.code')} data-testid={`wh-rc-item-${i}`} value={l.item_id} onChange={(e) => setLine(i, { item_id: e.target.value })}>
+              <option value="">{t('wh.rc_pick_item')}</option>
+              {items.map((x) => <option key={x.item_id} value={x.item_id}>{x.item_code} {x.item_name}</option>)}
+            </select>
+            <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-rc-qty-${i}`} value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
+          </div>
+          {lotsOn && (
+            <div className="space-y-2">
+              {l.lots.map((x, k) => (
+                <div key={k} className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid={`wh-rc-lot-${i}-${k}`}>
+                  <input className="input" dir="ltr" aria-label={t('whlots.lot')} placeholder={t('whlots.lot')} data-testid={`wh-rc-lot-no-${i}-${k}`} value={x.lot_no} onChange={(e) => setLot(i, k, { lot_no: e.target.value })} />
+                  <DateInput className="input" aria-label={t('whlots.expiry')} data-testid={`wh-rc-lot-expiry-${i}-${k}`} value={x.expiry_date} onChange={(e) => setLot(i, k, { expiry_date: e.target.value })} />
+                  <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-rc-lot-qty-${i}-${k}`} value={x.qty} onChange={(e) => setLot(i, k, { qty: e.target.value })} />
+                </div>
+              ))}
+              <button type="button" className="btn" data-testid={`wh-rc-lot-add-${i}`} onClick={() => setLine(i, { lots: [...l.lots, { lot_no: '', expiry_date: '', qty: '' }] })}><Plus size={14} />{t('wh.rc_add_lot')}</button>
+            </div>
+          )}
+        </div>
+      ))}
+      <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE, lots: [] }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
+    </FormDialog>
+  );
+}
+
 function Stock() {
   const { t, i18n } = useTranslation();
   const me = useMe(true).data;
   const canExit = isAdmin(me) || hasGrant(me, 'create');
   const [q, setQ] = useState('');
   const [exit, setExit] = useState<StockLevel | null>(null);
+  const [receiving, setReceiving] = useState(false);
+  const lotsOn = !!useWarehouseLots().data?.enabled;
   const list = useStock(q);
   const items = list.data?.items ?? [];
   const cols = ['on_hand', 'reserved', 'pending_issue', 'pending_return', 'available', 'quarantine'] as const;
@@ -392,13 +470,45 @@ function Stock() {
   ];
   return (
     <div data-testid="wh-stock">
+      {canExit && <div className="mb-2"><button className="btn" data-testid="wh-rc-open" onClick={() => setReceiving(true)}><Plus size={14} />{t('wh.rc_open')}</button></div>}
       <StandardTable<StockLevel> screen="warehouse-stock" testid="wh-stock-table" cols={stdCols} rows={items} rowId={(s) => s.item_id} rowTestId={(s) => `wh-stock-${s.item_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-stock" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-stock-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-stock" value={{ q }} empty={{ q: '' }} onApply={(v) => setQ(String(v.q ?? ''))} />}
         extra={<ScanButton testId="wh-stock-scan" onScan={setQ} />} />
+      <StockLots />
       {exit && <ExitDialog row={exit} onClose={() => setExit(null)} />}
+      {receiving && <ReceiveDialog items={items} lotsOn={lotsOn} onClose={() => setReceiving(false)} />}
     </div>
+  );
+}
+
+/** 3822: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
+function StockLots() {
+  const [cutoffs] = useState(() => {
+    const now = Date.now();
+    return { today: new Date(now).toISOString().slice(0, 10), soon: new Date(now + 30 * 86400000).toISOString().slice(0, 10) };
+  });
+  const { t, i18n } = useTranslation();
+  const q = useStockLots();
+  const d = q.data;
+  if (!d || !d.enabled || d.items.length === 0) return null;
+  const soon = cutoffs.soon;
+  const today = cutoffs.today;
+  return (
+    <section className="card mt-3 p-3" data-testid="wh-lots">
+      <h2 className="mb-1 font-semibold" title={t('whlots.stock_hint')}>{t('whlots.stock_title')}</h2>
+      <p className="mb-2 text-xs text-mute">{t('whlots.stock_note')}</p>
+      <div className="overflow-x-auto"><table className="w-full text-sm">
+        <thead><tr className="text-start text-mute"><th className="text-start">{t('wh.code')}</th><th className="text-start">{t('whlots.lot')}</th><th className="text-start">{t('whlots.expiry')}</th><th className="text-end">{t('wh.on_hand')}</th><th className="text-end">{t('wh.reserved')}</th><th className="text-end">{t('wh.available')}</th></tr></thead>
+        <tbody>{d.items.map((l) => (
+          <tr key={`${l.item_id}|${l.lot_no}|${l.expiry_date ?? ''}`} data-testid={`wh-lot-${l.item_code}-${l.lot_no}`}>
+            <td><b className="mono">{l.item_code}</b> {l.item_name}</td><td className="mono">{l.lot_no}</td>
+            <td className="mono" data-testid={`wh-lot-${l.item_code}-${l.lot_no}-expiry`}>{l.expiry_date ?? t('whlots.no_expiry')}{l.expiry_date && l.expiry_date < today && <span className="chip ms-2 bg-lateBg text-lateInk">{t('whlots.expired')}</span>}{l.expiry_date && l.expiry_date >= today && l.expiry_date <= soon && <span className="chip ms-2 bg-waitBg text-waitInk">{t('whlots.soon')}</span>}</td>
+            <td className="text-end">{l.on_hand.toLocaleString(i18n.language)}</td><td className="text-end">{l.reserved.toLocaleString(i18n.language)}</td><td className="text-end">{l.available.toLocaleString(i18n.language)}</td>
+          </tr>))}</tbody>
+      </table></div>
+    </section>
   );
 }
 
@@ -593,11 +703,12 @@ export function Warehouse() {
   // A-08: a related-records link may name one movement (?movement=) without a tab; open the movements tab.
   const movementId = sp.get('movement');
   const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).find((x) => x === wanted) ?? (movementId ? 'movements' : 'items'));
+  const printer = usePrintAction();
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
         <h1 className="text-2xl font-bold">{t('wh.title')}</h1>
-        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
+        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><MoreMenu items={[printer.view(`${t('wh.title')} - ${t(`wh.tab_${tab}`)}`)]} /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (

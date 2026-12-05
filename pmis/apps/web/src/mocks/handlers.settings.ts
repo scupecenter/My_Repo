@@ -358,6 +358,10 @@ const opsView = () => ({
 const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
+/** 0.15.3822: the warehouse lots option, in memory, off by default. The warehouse mock reads it (`whLotsEnabled`). */
+const whLots: { enabled: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } = { enabled: false, version: 1, updated_at: null, updated_by: null };
+export const whLotsEnabled = () => whLots.enabled;
+const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -436,7 +440,7 @@ export function cleanNavLayout(raw: unknown): { layout: unknown; errors: { path:
     else if (ids.has(o.id)) errs.push({ path: `${p}/id`, code: 'duplicate_id' }); else ids.add(o.id);
     for (const f of ['name_en', 'name_ar']) {
       const v = typeof o[f] === 'string' ? (o[f] as string).trim() : '';
-      if (!v) errs.push({ path: `${p}/${f}`, code: 'required' }); else if (v.length > 60) errs.push({ path: `${p}/${f}`, code: 'too_long' });
+      if (!v) errs.push({ path: `${p}/${f}`, code: 'required' }); else if (v.length > 60) errs.push({ path: `${p}/${f}`, code: 'invalid' });
     }
     if (o.icon != null && (typeof o.icon !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]{0,39}$/.test(o.icon))) errs.push({ path: `${p}/icon`, code: 'invalid' });
     if (!Array.isArray(o.children)) { errs.push({ path: `${p}/children`, code: 'required' }); return null; }
@@ -1576,6 +1580,25 @@ export const settingsHandlers = [
     secPagesBy = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
     return HttpResponse.json(secPagesView(), tag(secPages.version));
   }),
+  // ------------------------------------------------------------------ 0.15.3822: the warehouse lots option, off by default
+  http.get(`${B}/settings/warehouse-lots`, () => { const g = guard(); if (g) return g; const j = whLotsView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/warehouse-lots`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whLots.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (whLots.enabled === b.enabled) return problem(409, 'invalid_transition', 'This is already the option in force.');
+    const v = viewer()!;
+    Object.assign(whLots, { enabled: b.enabled, version: whLots.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = whLotsView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+
   http.get(`${B}/settings/security-locks`, () => { const g = guard(); if (g) return g; const j = locksView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/security-locks`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1928,7 +1951,7 @@ export const settingsHandlers = [
     const b = await body<{ on?: unknown; text_en?: unknown; text_ar?: unknown; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['on', 'text_en', 'text_ar', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.on !== 'boolean') errs.push({ path: '/on', code: 'required' });
-    for (const k of ['text_en', 'text_ar'] as const) if (b[k] !== undefined && (typeof b[k] !== 'string' || (b[k] as string).length > 200)) errs.push({ path: `/${k}`, code: 'too_long' });
+    for (const k of ['text_en', 'text_ar'] as const) if (b[k] !== undefined && (typeof b[k] !== 'string' || (b[k] as string).length > 200)) errs.push({ path: `/${k}`, code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
@@ -2359,6 +2382,14 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) if (!['mode', 'width', 'show_tabs'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         oneOf(o, path, 'mode', ['popover', 'side_panel']); oneOf(o, path, 'width', ['narrow', 'medium', 'wide']);
         if (typeof o.show_tabs !== 'boolean') errs.push({ path: `${path}/show_tabs`, code: 'invalid' });
+      } else if (name === 'print') {
+        for (const k of Object.keys(o)) if (!['orientation_views', 'orientation_records', 'show_printed_by', 'footer_note_en', 'footer_note_ar'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        oneOf(o, path, 'orientation_views', ['landscape', 'portrait']); oneOf(o, path, 'orientation_records', ['landscape', 'portrait']);
+        if (typeof o.show_printed_by !== 'boolean') errs.push({ path: `${path}/show_printed_by`, code: 'invalid' });
+        for (const k of ['footer_note_en', 'footer_note_ar']) {
+          if (typeof o[k] !== 'string') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+          else if ((o[k] as string).length > 200) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'unsaved_guard') {
         const keys = ['enabled', 'settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'];
         for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

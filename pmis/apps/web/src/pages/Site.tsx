@@ -1,5 +1,6 @@
 import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
+import { EntityLockButton } from '@/components/EntityLocks';
 import { LabelPicker } from '@/components/LabelPicker';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
@@ -44,6 +45,7 @@ import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { TaskRow } from '@/components/TaskRow';
+import { usePrintAction } from '@/components/PrintAction';
 import { displayAttrs, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { useTablePrefs } from '@/components/TableKit';
 import { loadPref, savePref } from '@/lib/localPref';
@@ -61,6 +63,7 @@ const TIMELINE_VIEW_EMPTY = { tq: '' };
 const TASK_COLUMNS: TasksExportColumnCode[] = ['site_code', 'task_code', 'task_name', 'task_state', 'due_date', 'sla_status'];
 
 export function Site() {
+  const printer = usePrintAction();
   const { t, i18n } = useTranslation();
   const { siteId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
@@ -132,7 +135,7 @@ export function Site() {
         <>
           <div className="flex flex-wrap items-start gap-3">
             <div className="flex-1">
-              <div className="flex items-center gap-2"><h1 className="text-2xl font-bold" data-testid="site-title"><span className="mono">{s.site_code}</span> {s.name}</h1><ScreenSettingsLink screen="site" /><button type="button" className="btn print:hidden" data-testid="site-print-sheet" title={t('siteSheet.action')} onClick={() => window.print()}><Printer size={14} />{t('siteSheet.action')}</button></div>
+              <div className="flex items-center gap-2"><h1 className="text-2xl font-bold" data-testid="site-title"><span className="mono">{s.site_code}</span> {s.name}</h1><ScreenSettingsLink screen="site" /><EntityLockButton kind="site" id={s.id} testid="site-lock" /><button type="button" className="btn print:hidden" data-testid="site-print-sheet" disabled={printer.locked} title={printer.locked ? printer.note : t('siteSheet.action')} onClick={() => printer.run(`${s.site_code} ${s.name}`)}><Printer size={14} />{t('siteSheet.action')}</button></div>
               {s.name_ar && <p dir="rtl" lang="ar" className="text-lg text-mute" data-testid="site-name-ar">{s.name_ar}</p>}
               <div className="my-1"><LabelPicker kind="site" refId={s.id} /></div>
               <p className="text-mute" data-testid="site-meta">{(i18n.language === 'ar' && region?.name_ar) || region?.name_en} · {s.delivery_scenario ? t(`scenario.${s.delivery_scenario}`) : ''}{s.cluster_code ? ` · ${s.cluster_code}` : ''}</p>
