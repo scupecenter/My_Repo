@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Building2, Hourglass } from 'lucide-react';
-import { useState, type DragEvent } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useSitesBoard, type SiteBoardCard, type SitesBoard as Board } from '@/api/boards';
@@ -29,7 +29,7 @@ function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; reg
   const name = (i18n.language === 'ar' && c.name_ar) || c.name;
   const pad = size === 'sm' ? 'p-1 text-xs' : size === 'lg' ? 'p-3 text-base' : 'p-2 text-sm';
   return (
-    <div draggable data-ctx data-swipe data-ctx-link={`/sites/${c.id}`} onDragStart={(e) => { e.dataTransfer.setData('text/plain', JSON.stringify({ id: c.id, column })); e.dataTransfer.effectAllowed = 'move'; }}>
+    <div data-ctx data-swipe data-ctx-link={`/sites/${c.id}`}>
     <Link to={`/sites/${c.id}`} data-ctx-open data-testid={`board-site-${c.site_code}`} data-ageing={c.ageing_wd}
         className={`block rounded-md border border-line bg-card ${pad} hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
         aria-label={t('board.site_card', { code: c.site_code, name, days: c.ageing_wd })}>
@@ -87,12 +87,11 @@ export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<str
     } catch { toast(t('common.error'), 'err'); }
   };
   const nextOf = (from: string) => { const cols = b?.columns ?? []; return cols[cols.findIndex((x) => x.key === from) + 1]?.key ?? ''; };
-  const onDropTo = (col: string, _lane: string, e: DragEvent) => {
-    try {
-      const d = JSON.parse(e.dataTransfer.getData('text/plain')) as { id: string; column: string };
-      const card = b?.cells.flatMap((x) => x.cards).find((x) => x.id === d.id);
-      if (card && d.column !== col) void moveCard(card.id, card.site_code, d.column, col);
-    } catch { /* not a card */ }
+  // MO-4: the card id is what is dragged; the column it came from is read from the board (moveCard keeps every rights check as before)
+  const onDropTo = (col: string, _lane: string, id: string) => {
+    const from = b?.cells.find((y) => y.cards.some((z) => z.id === id))?.column;
+    const card = b?.cells.flatMap((x) => x.cards).find((x) => x.id === id);
+    if (card && from && from !== col) void moveCard(card.id, card.site_code, from, col);
   };
   const moreLink = (col: string) => (col === 'closed' ? '/sites?bucket=closed' : `/sites?stage_code=${encodeURIComponent(col)}`);
 
@@ -111,7 +110,7 @@ export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<str
         </div>
       )}
       {b && (
-        <BoardGrid onDropTo={onDropTo} size={size} testid="sites-board-scroll" emptyTestid="sites-board-empty" empty={t('board.empty')} total={b.total} showLanes={swimlane !== 'none'}
+        <BoardGrid onDropTo={onDropTo} dragId={(x) => x.id} size={size} testid="sites-board-scroll" emptyTestid="sites-board-empty" empty={t('board.empty')} total={b.total} showLanes={swimlane !== 'none'}
           columns={b.columns.map((c) => ({ key: c.key, name: colName(c), count: c.count, wip: c.wip_limit !== null ? { limit: c.wip_limit, over: !!c.over_wip, text: c.over_wip ? t('board.wip_over', { count: c.count, limit: c.wip_limit }) : t('board.wip_limit', { limit: c.wip_limit }) } : null }))}
           lanes={b.lanes.map((l) => ({ key: l.key, name: laneName(l), count: l.count }))}
           label={(c, l) => `${c.name} · ${l.name}`}
