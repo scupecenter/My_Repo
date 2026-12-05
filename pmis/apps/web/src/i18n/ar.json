@@ -10360,7 +10360,7 @@
     "edit_title": "التسلسل {{key}}",
     "pattern_help": "الرموز {REGION} و{YYYY} و{YY} و{SEQ:n} (مرة واحدة). الأحرف A-Z و0-9 و- و/ و_ و.",
     "next_help": "عدد صحيح من 1. ترفض قاعدة البيانات قيمة تكرّر رقماً صدر.",
-    "region_code": "رمز المنطقة"
+    "region_code": "رمز المنطقة", "for_register": "سجل: {{register}} · {{field}}", "new_open": "تسلسل جديد لسجل", "new_title": "تسلسل ترقيم جديد لسجل (CP-03)", "new_register": "السجل", "new_field": "حقل الرقم", "key_help": "أحرف لاتينية كبيرة وأرقام وشرطات، مثل PR-NO."
   },
   "noGrants": {
     "title_zero": "لا وحدات بلا صلاحيات",
