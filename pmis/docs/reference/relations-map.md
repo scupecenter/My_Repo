@@ -297,6 +297,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Users and Assignments on StandardTable (V-5).** No new table and no new link: the two lists read the same endpoints and keep their prefs per person in the same column-prefs store as the other standard tables.
 
+**Secondary Users tables on StandardTable (V-5 follow-up).** No new table and no new link: the five lists read the same endpoints and keep prefs per person in the column-prefs store.
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 
 **Phone layout (0946, UX-5).** No new table and no new link: the section `field_first` {tab_bar, pull_refresh, one_hand} of the setting `ui.features` switches the shell's phone layout; the tabs come from the menu the person already has and the refresh reuses the reads of the page.

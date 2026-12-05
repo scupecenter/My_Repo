@@ -53,6 +53,7 @@
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [people-tables.md](people-tables.md) | Columns, Display options and export on Users and Assignments |
+| [people-tables-2.md](people-tables-2.md) | Columns, Display options and export on invitations, departments, email/phone changes, deleted users |
 | [row-quick.md](row-quick.md) | Quick actions on a hovered row, key C for a new row |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |

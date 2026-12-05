@@ -5,6 +5,7 @@ import { useMe } from '@/api/hooks';
 import { useCreateDepartment, useDepartments, useUpdateDepartment } from '@/api/msg';
 import type { Department } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
 
@@ -52,36 +53,26 @@ export function Departments() {
   const [act, setAct] = useState<Act | null>(null);
   const canEdit = isAdmin(me.data) || !!me.data?.effective.grants.some((g) => (g.action as string) === 'edit' && ['users', 'admin.users'].includes(g.module_key as string));
   const items = q.data ?? [];
+  const dname = (d: Department) => (i18n.language === 'ar' && d.name_ar) || d.name_en;
+  const cols: StdCol<Department>[] = [
+    { id: 'code', label: t('dept.code'), w: 140, min: 80, cell: (d) => <span className="mono" dir="ltr">{d.code}</span>, text: (d) => d.code },
+    { id: 'name', label: t('dept.name'), w: 280, min: 120, multi: true, cell: (d) => <>{dname(d)}{i18n.language === 'ar' ? (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="ltr">{d.name_en}</span> : null) : (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="rtl">{d.name_ar}</span> : null)}</>, text: (d) => `${d.name_en} ${d.name_ar ?? ''}` },
+    { id: 'members', label: t('dept.members'), w: 110, min: 70, cell: (d) => <span data-testid={`dept-members-${d.code}`}>{d.member_count ?? 0}</span>, text: (d) => String(d.member_count ?? 0) },
+    { id: 'status', label: t('users.status'), w: 130, min: 80, cell: (d) => <span className={`chip ${d.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`} data-testid={`dept-status-${d.code}`}>{t(d.is_active ? 'dept.active' : 'dept.inactive')}</span>, text: (d) => t(d.is_active ? 'dept.active' : 'dept.inactive') },
+    { id: 'actions', label: '', w: 300, min: 140, multi: true, action: true, text: () => '', cell: (d) => canEdit ? (
+      <span className="inline-flex gap-1">
+        <button className="btn" data-testid={`dept-edit-${d.code}`} onClick={() => setAct({ kind: 'edit', dept: d })}><Pencil size={14} />{t('common.edit')}</button>
+        <button className="btn" data-testid={`dept-toggle-${d.code}`} onClick={() => setAct({ kind: 'toggle', dept: d })}><Power size={14} />{t(d.is_active ? 'dept.deactivate' : 'dept.activate')}</button>
+      </span>) : null },
+  ];
   return (
     <div data-testid="page-departments" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="me-auto text-mute">{t('dept.subtitle')}</p>
         {canEdit && <button className="btn btn-accent" data-testid="dept-new" onClick={() => setAct({ kind: 'create' })}><Building2 size={16} />{t('dept.new')}</button>}
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">{t('dept.code')}</th><th className="p-2 text-start">{t('dept.name')}</th><th className="p-2 text-end">{t('dept.members')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" />
-          </tr></thead>
-          <tbody data-testid="dept-list">
-            {items.map((d) => (
-              <tr key={d.id} className="border-b border-line hover:bg-hover" data-testid={`dept-row-${d.code}`}>
-                <td className="mono p-2" dir="ltr">{d.code}</td>
-                <td className="p-2">{(i18n.language === 'ar' && d.name_ar) || d.name_en}{i18n.language === 'ar' ? (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="ltr">{d.name_en}</span> : null) : (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="rtl">{d.name_ar}</span> : null)}</td>
-                <td className="p-2 text-end" data-testid={`dept-members-${d.code}`}>{d.member_count ?? 0}</td>
-                <td className="p-2"><span className={`chip ${d.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`} data-testid={`dept-status-${d.code}`}>{t(d.is_active ? 'dept.active' : 'dept.inactive')}</span></td>
-                <td className="p-2 text-end">{canEdit && (
-                  <span className="inline-flex gap-1">
-                    <button className="btn" data-testid={`dept-edit-${d.code}`} onClick={() => setAct({ kind: 'edit', dept: d })}><Pencil size={14} />{t('common.edit')}</button>
-                    <button className="btn" data-testid={`dept-toggle-${d.code}`} onClick={() => setAct({ kind: 'toggle', dept: d })}><Power size={14} />{t(d.is_active ? 'dept.deactivate' : 'dept.activate')}</button>
-                  </span>
-                )}</td>
-              </tr>
-            ))}
-            {q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="dept-empty">{t('dept.empty')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<Department> screen="users-departments" testid="dept" noun="items" cols={cols} rows={items} rowId={(d) => d.id} rowTestId={(d) => `dept-row-${d.code}`}
+        loading={q.isLoading} empty={t('dept.empty')} exportName="departments" />
       {act && <DeptDialog act={act} onClose={() => setAct(null)} />}
     </div>
   );
