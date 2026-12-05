@@ -15,3 +15,16 @@ BEGIN
     AND (p ->> 'q' IS NULL OR a.entity_id = p ->> 'q' OR a.request_id = p ->> 'q' OR a.module_key = p ->> 'q');
   RETURN n;
 END $$;
+
+-- The archive has a decision in the data reset plan: KEEP (action 'log'), like audit_log itself. The reset refuses a
+-- table without a decision ("tables without a decision"), and the archive is audit evidence: a reset leaves its rows
+-- untouched, so it needs no exemption in the rows check (0371 pattern, patched in place and idempotent).
+DO $$
+DECLARE def text; n text := '''data_reset_requests'', ''data_reset_request_files'', ''data_reset_archives''';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''audit_log_archive''' IN def) = 0 THEN
+    IF position(n IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log-list anchor was not found'; END IF;
+    EXECUTE replace(def, n, n || ', ''audit_log_archive''');
+  END IF;
+END $$;
