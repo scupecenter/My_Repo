@@ -36560,7 +36560,7 @@ components:
       properties:
         label: {type: string, minLength: 1, maxLength: 120}
         recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
-        link_path: {type: [string, 'null'], maxLength: 200, description: A path inside the app, starting with /.}
+        link_path: {type: [string, 'null'], maxLength: 200, description: 'A path inside the app, starting with /.'}
         active: {type: boolean, default: true}
         rotate_secret: {type: boolean, default: false}
         reason: {type: string}
@@ -36572,7 +36572,7 @@ components:
         properties:
           source_id: {type: string, format: uuid}
           url_path: {type: string}
-          secret: {type: string, description: Present once, when the secret was made or rotated. Never returned again.}
+          secret: {type: string, description: 'Present once, when the secret was made or rotated. Never returned again.'}
     InboundEvent:
       type: object
       required: [id, source, status, notified, created_at]

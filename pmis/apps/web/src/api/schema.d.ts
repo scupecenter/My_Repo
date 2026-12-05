@@ -27298,7 +27298,7 @@ export interface components {
         InboundSourceInput: {
             label: string;
             recipients: string[];
-            /** @description A path inside the app */
+            /** @description A path inside the app, starting with /. */
             link_path?: string | null;
             /** @default true */
             active: boolean;
@@ -27310,7 +27310,7 @@ export interface components {
             /** Format: uuid */
             source_id: string;
             url_path: string;
-            /** @description Present once */
+            /** @description Present once, when the secret was made or rotated. Never returned again. */
             secret?: string;
         };
         InboundEvent: {

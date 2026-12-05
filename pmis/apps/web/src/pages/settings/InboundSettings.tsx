@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useArchiveInboundSource, useInbound, useInboundEvents, useSaveInboundSource, useSetInboundEnabled, type InboundSource } from "@/api/inbound";
-import type { UserPickerItem } from "@/api/admin";
+import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from "@/components/FormDialog";
 import { PeoplePicker } from "@/components/PeoplePicker";
 import { QueryFallback } from "@/components/States";
