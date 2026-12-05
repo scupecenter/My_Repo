@@ -29861,6 +29861,8 @@ export interface components {
             source_field: string;
             target_field: string;
             enabled?: boolean;
+            /** @description 0.15.4119 (TRG-PROP-1): also watch the state of the linked records; a voided target proposes and notifies (kind target_state), off by default. */
+            watch_state?: boolean;
             reason: string;
         };
         LinkTriggerField: {
@@ -29884,6 +29886,7 @@ export interface components {
                 source_field: string;
                 target_field: string;
                 enabled: boolean;
+                watch_state?: boolean;
                 rev: number;
                 open_proposals: number;
             }[];
@@ -29905,6 +29908,11 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "open" | "applied" | "dismissed";
+            /**
+             * @description 0.15.4119: a value proposal, or a state notice (a voided target; dismiss-only).
+             * @enum {string}
+             */
+            kind?: "value" | "target_state";
             target_register: string;
             /** Format: uuid */
             target_record: string;
