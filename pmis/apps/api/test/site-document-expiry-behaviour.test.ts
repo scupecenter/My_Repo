@@ -4,7 +4,7 @@ import { makeUser, superDb } from "./helpers";
 import { addAssignment, makeSite, newRole, Site } from "./wf-helpers";
 
 /**
- * Migration 4133 (gap 18): site documents are a source of the expiry radar (`expiry.radar`, entry `site_documents`, disabled by default). Approved slots of types
+ * Migration 4247 (gap 18): site documents are a source of the expiry radar (`expiry.radar`, entry `site_documents`, disabled by default). Approved slots of types
  * that track expiry, on active sites, notice the uploader of the current file when active and in scope, once per slot, date and lead step. Notice only.
  */
 const REGION = 5;
@@ -47,7 +47,7 @@ afterAll(async () => {
   await db?.end();
 });
 
-describe("site document expiry in the radar (4133)", () => {
+describe("site document expiry in the radar (4247)", () => {
   it("ships as a disabled entry: nothing is noticed until it is switched on", async () => {
     expect(saved).toMatchObject({ field: "valid_to", enabled: false, lead_days: [30, 14, 7] });
     const site = await makeSite(db, REGION);
