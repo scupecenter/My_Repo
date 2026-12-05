@@ -487,7 +487,6 @@ info:
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.1470 (2026-12-01): ENG-10, locks for sites and documents (migration 1470). Additive, OFF by default. The `entity-locks` routes take the kinds `site` (a site, and a column of the site identity or custom fields for every site) and `document` (one document slot, record lock only). The right is the existing administer right: on sites in the site's region, or on the slot's task region or register region (a slot of no region needs administer in all regions); a reason, step-up and an audit entry as before. When on, a locked site or document refuses the site writers (custom fields, change proposals, identity proposals, admin edits) and the document writers (upload, withdraw, signed/stamped mark, move) with 403 `register_locked` for everyone except a System Admin. `GET /settings/entity-locks` and `PUT /settings/entity-locks/{kind}` (System Admin, a reason, If-Match) switch each kind on or off; while a kind is off nothing is enforced and no new lock is taken, and locks already recorded apply again when it is switched on. No new table, no grant or role change.
-    - 0.15.1471 (2026-12-01): ENG-14, OCR for scanned documents (migration 1471). Additive, OFF by default. A background job reads clean-scan PDFs and images that the text indexer found empty or unsupported, with tesseract and pdftoppm as child processes (timeout, page and size caps, no shell), and writes the text into the search index (`document_texts.status` `ocr`; a file that reads nothing is `ocr_none` and is not tried again). Global search matches `ocr` text like indexed text. `GET /admin/document-search-index` gains `ocr`, `ocr_none`, `ocr_pending` and `ocr_settings`; `PUT /admin/document-search-index/ocr` saves the setting `documents.ocr` (`enabled`, `langs`, `max_pages`, `max_mb`, `batch`; System Admin, a reason, If-Match, audited). The host needs the tesseract and poppler programs and the Arabic language data (`ara`) for Arabic scans. No new table, grant or role change.
 
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -1038,44 +1037,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   # ------------------------------------------------------------------ auth
-  /admin/document-search-index/ocr:
-    put:
-      tags: [documents]
-      operationId: putDocumentOcrSettings
-      summary: Save the OCR settings of scanned documents (System Admin)
-      description: '0.15.1471 (migration 1471, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.'
-      x-db-path: admin_save_document_ocr
-      parameters:
-        - { $ref: '#/components/parameters/IfMatch' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [reason]
-              properties:
-                reason: { type: string, minLength: 3, maxLength: 1000 }
-                enabled: { type: boolean }
-                langs: { type: string, maxLength: 80 }
-                max_pages: { type: integer, minimum: 1, maximum: 100 }
-                max_mb: { type: integer, minimum: 1, maximum: 100 }
-                batch: { type: integer, minimum: 1, maximum: 20 }
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/DocumentOcrSettings' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
   # ------------------------------------------------------------------ auth
   /auth/login:
     get:
@@ -27188,12 +27149,8 @@ components:
     DocumentSearchIndex:
       type: object
       additionalProperties: false
-      required: [indexed, empty, unsupported, too_large, failed, pending, last_extracted_at]
+      required: [indexed, empty, unsupported, too_large, failed, pending, last_extracted_at, ocr_enabled, ocr_version, ocr_done, ocr_pending]
       properties:
-        ocr: { type: integer, description: '0.15.1471: files whose text was read by OCR.' }
-        ocr_none: { type: integer, description: '0.15.1471: files OCR could not read anything from (not tried again).' }
-        ocr_pending: { type: integer, description: '0.15.1471: empty or unsupported PDFs and images within the size cap that wait for OCR.' }
-        ocr_settings: { $ref: '#/components/schemas/DocumentOcrSettings' }
         indexed: { type: integer }
         empty: { type: integer }
         unsupported: { type: integer }
@@ -27201,18 +27158,10 @@ components:
         failed: { type: integer }
         pending: { type: integer }
         last_extracted_at: { type: [string, 'null'], format: date-time }
-    DocumentOcrSettings:
-      type: object
-      required: [enabled, langs, max_pages, max_mb, batch, version]
-      properties:
-        enabled: { type: boolean, description: 'Off by default.' }
-        langs: { type: string, description: 'Tesseract language codes joined by +, for example ara+eng.' }
-        max_pages: { type: integer, minimum: 1, maximum: 100 }
-        max_mb: { type: integer, minimum: 1, maximum: 100 }
-        batch: { type: integer, minimum: 1, maximum: 20 }
-        version: { type: integer }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { type: [string, 'null'], format: uuid }
+        ocr_enabled: { type: boolean, description: '0.15.892: the OCR switch `documents.ocr_enabled` (default off).' }
+        ocr_version: { type: integer, description: '0.15.892: the version of the OCR switch, sent as If-Match to `PUT /admin/document-search-index/ocr-enabled`.' }
+        ocr_done: { type: integer, description: '0.15.892: files whose text came from OCR.' }
+        ocr_pending: { type: integer, description: '0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off).' }
     SearchGroup:
       type: object
       additionalProperties: false
