@@ -7,6 +7,16 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
   ('FiberStatus', 'Fiber status', 'حالة الألياف', false, 'pending', true, 'The optical fiber status (spec list:FiberStatus); open until the owner fixes the values in Settings (Q95).')
 ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
+  ('FiberMode', 'Fiber mode', 'نمط الألياف', false, 'confirmed', false, 'The fiber mode of a route (spec list: Single-mode, Multi-mode); editable in Settings.')
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order)
+SELECT v.cat, v.code, v.en, v.ar, v.ord * 10
+FROM (VALUES
+  ('FiberMode', 'Single-mode', 'Single-mode', 'أحادي النمط', 1),
+  ('FiberMode', 'Multi-mode', 'Multi-mode', 'متعدد الأنماط', 2)
+) v(cat, code, en, ar, ord)
+WHERE NOT EXISTS (SELECT 1 FROM list_values l WHERE l.catalogue_code = v.cat AND l.code = v.code);
 
 -- The FiberStatus values are the 056 seeds (the old Master list: Requested, Pending, Received, Received (TBN), Through MW Link, No Fiber,
 -- Cancelled) plus any wording already recorded (056 backfilled it). No new values here: the owner fixes the list in Settings (Q95).
@@ -16,7 +26,7 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
   ('hlc', 'route_length_km',     'Route Length (km)',    'طول المسار (كم)',      'number', false, false, false, NULL, false, 'Installation and test', 62, NULL),
   ('hlc', 'cable_type',          'Cable Type',           'نوع الكابل',           'text',   false, false, false, NULL, false, 'Installation and test', 63, NULL),
   ('hlc', 'fiber_count',         'Fiber Count',          'عدد الألياف',          'number', false, false, false, NULL, false, 'Installation and test', 64, NULL),
-  ('hlc', 'fiber_mode',          'Fiber Mode',           'نمط الألياف',          'list',   false, false, false, '["Single-mode", "Multi-mode"]'::jsonb, false, 'Installation and test', 65, NULL),
+  ('hlc', 'fiber_mode',          'Fiber Mode',           'نمط الألياف',          'list',   false, false, false, NULL, false, 'Installation and test', 65, 'FiberMode'),
   ('hlc', 'otdr_loss_db',        'OTDR Loss (dB)',       'فقد OTDR (ديسيبل)',    'number', false, false, false, NULL, false, 'Installation and test', 72, NULL),
   ('hlc', 'test_report_ref',     'Test Report Ref',      'مرجع تقرير الفحص',     'text',   false, false, false, NULL, false, 'Installation and test', 73, NULL),
   ('hlc', 'test_evidence_file',  'Test Evidence File',   'ملف نتائج الفحص',      'file',   false, false, false, NULL, false, 'Installation and test', 74, NULL),
