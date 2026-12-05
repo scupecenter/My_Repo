@@ -4,6 +4,50 @@
  */
 
 export interface paths {
+    "/site-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The enabled site templates for the New site form (8027)
+         * @description Migration 8027 (FT-20). The enabled templates (id, name, Arabic name, values). Any signed-in user; template values carry no identity or contact data.
+         */
+        get: operations["listSiteTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/site-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site templates library (8027)
+         * @description Migration 8027 (FT-20). Named sets of new-site fields. Empty and OFF by default. Read needs the Settings screen (`admin.settings` view).
+         */
+        get: operations["getSiteTemplates"];
+        /**
+         * Save the site templates library (reason, If-Match, audited)
+         * @description Migration 8027. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field`, `duplicate`, `invalid`, `too_many`, `required`.
+         */
+        put: operations["setSiteTemplates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notification-prefs": {
         parameters: {
             query?: never;
@@ -2099,7 +2143,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5420,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -14105,7 +14153,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -16950,6 +17001,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SiteTemplateOption: {
+            id: string;
+            name: string;
+            name_ar?: string | null;
+            values: {
+                [key: string]: string | number | boolean | null;
+            };
+        };
+        SiteTemplate: components["schemas"]["SiteTemplateOption"] & {
+            enabled: boolean;
+        };
+        SiteTemplatesInput: {
+            templates: components["schemas"]["SiteTemplate"][];
+        };
+        /** @description Migration 8027. Empty seed: the library is OFF until a template is added. */
+        SiteTemplates: components["schemas"]["SiteTemplatesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -31940,6 +32012,85 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listSiteTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enabled templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SiteTemplateOption"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSiteTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteTemplates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteTemplates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SiteTemplatesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteTemplates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getMyNotificationPrefs: {
         parameters: {
             query?: never;
@@ -35040,35 +35191,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35096,6 +35218,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -57025,6 +57176,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57050,6 +57202,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57063,6 +57216,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */

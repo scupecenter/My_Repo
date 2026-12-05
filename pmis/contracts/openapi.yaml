@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8027 (2026-12-05, FT-20): Site templates library (migration 8027, mirror `db/sql/8027_site_templates.sql`). Additive. New `GET/PUT /settings/site-templates` (the setting `site.templates`, empty and OFF by default: templates of id, name, Arabic name, enabled and values of the new-site fields; If-Match, reason, audited `site_templates_update`; the values are checked by the New site rules; no Site ID, names, owner site, coordinates, address or dates; field errors `unknown_key`, `unknown_field`, `duplicate`, `invalid`, `too_many`, `required`) and `GET /site-templates` (the enabled templates for the New site form). A template only pre-fills empty fields of the form; the draft is validated and approved as any new site. No grant, role or permission change.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -643,6 +644,71 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /site-templates:
+    get:
+      tags: [sites]
+      operationId: listSiteTemplates
+      summary: The enabled site templates for the New site form (8027)
+      description: |
+        Migration 8027 (FT-20). The enabled templates (id, name, Arabic name, values). Any signed-in user; template values carry no identity or contact data.
+      responses:
+        '200':
+          description: The enabled templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SiteTemplateOption' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/site-templates:
+    get:
+      tags: [settings]
+      operationId: getSiteTemplates
+      summary: The site templates library (8027)
+      description: |
+        Migration 8027 (FT-20). Named sets of new-site fields. Empty and OFF by default. Read needs the Settings screen (`admin.settings` view).
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteTemplates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSiteTemplates
+      summary: Save the site templates library (reason, If-Match, audited)
+      description: |
+        Migration 8027. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field`, `duplicate`, `invalid`, `too_many`, `required`.
+      x-db-path: admin_save_site_templates
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SiteTemplatesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteTemplates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /me/notification-prefs:
     get:
       tags: [notifications]
@@ -26117,6 +26183,36 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SiteTemplateOption:
+      type: object
+      required: [id, name, values]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        name_ar: { type: [string, 'null'] }
+        values: { type: object, additionalProperties: { type: [string, number, boolean, 'null'] } }
+    SiteTemplate:
+      allOf:
+      - {$ref: '#/components/schemas/SiteTemplateOption'}
+      - type: object
+        required: [enabled]
+        properties:
+          enabled: { type: boolean }
+    SiteTemplatesInput:
+      type: object
+      required: [templates]
+      properties:
+        templates: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/SiteTemplate' } }
+    SiteTemplates:
+      description: 'Migration 8027. Empty seed: the library is OFF until a template is added.'
+      allOf:
+      - {$ref: '#/components/schemas/SiteTemplatesInput'}
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'

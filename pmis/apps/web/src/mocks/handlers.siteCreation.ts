@@ -111,7 +111,45 @@ const touch = (d: Stored) => { d.version += 1; save(); };
 const user = () => { const v = viewer()!; return { id: uid(v.employee_id ?? '9999'), display_name: v.name }; };
 const mine = (d: Stored) => d.by === (viewer()?.employee_id ?? '');
 
+type TplRow = { id: string; name: string; name_ar?: string | null; enabled: boolean; values: Record<string, unknown> };
+const TPL_KEYS = ['region_id', 'cluster_code', 'delivery_scenario', 'site_scenario', 'site_type', 'project_phase', 'delivery_batch', 'cw_delivery_model', 'overall_status', 'sub_region', ...FLAGS];
+const tplCfg = () => ((db().cfg as { siteTemplates?: { version: number; templates: TplRow[] } }).siteTemplates ??= { version: 0, templates: [] });
+const tplJson = () => ({ templates: tplCfg().templates, version: tplCfg().version, updated_at: null, updated_by: null });
+
 export const siteCreationHandlers = [
+  http.get(`${B}/site-templates`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: tplCfg().templates.filter((x) => x.enabled).map(({ enabled: _e, ...x }) => x) }); }),
+  http.get(`${B}/settings/site-templates`, () => { const g = guard(); if (g) return g; const j = tplJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
+  http.put(`${B}/settings/site-templates`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (viewer()?.key !== 'pm') return problem(403, 'action_forbidden', 'Administrators only');
+    const h = request.headers.get('If-Match');
+    if (!h) return problem(428, 'precondition_required', 'If-Match is required');
+    if (Number(h.replace(/"/g, '')) !== tplCfg().version) return problem(412, 'precondition_failed', 'Changed by someone else; reload');
+    const b = (await request.json().catch(() => ({}))) as { reason?: string; templates?: TplRow[] };
+    const errs: { path: string; code: string; message: string }[] = [];
+    const bad = (path: string, code: string) => errs.push({ path, code, message: code });
+    if ((b.reason ?? '').trim().length < 3) bad('/reason', 'required');
+    if (!Array.isArray(b.templates) || b.templates.length > 50) bad('/templates', 'invalid');
+    else b.templates.forEach((t, i) => {
+      if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(t.id ?? '')) bad(`/templates/${i}/id`, 'invalid');
+      else if (b.templates!.findIndex((x) => x.id === t.id) !== i) bad(`/templates/${i}/id`, 'duplicate');
+      if (!(t.name ?? '').trim() || t.name.length > 60) bad(`/templates/${i}/name`, 'required');
+      else if (b.templates!.findIndex((x) => x.name.trim().toLowerCase() === t.name.trim().toLowerCase()) !== i) bad(`/templates/${i}/name`, 'duplicate');
+      const keys = Object.keys(t.values ?? {});
+      if (keys.length === 0) bad(`/templates/${i}/values`, 'required');
+      for (const k of keys) {
+        const v = (t.values as Record<string, unknown>)[k];
+        if (!TPL_KEYS.includes(k)) bad(`/templates/${i}/values/${k}`, 'unknown_field');
+        else if (FLAGS.includes(k) && !['yes', 'na'].includes(String(v))) bad(`/templates/${i}/values/${k}`, 'invalid');
+        else if (k === 'delivery_scenario' && !SCENARIOS.includes(String(v))) bad(`/templates/${i}/values/${k}`, 'invalid');
+      }
+    });
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    Object.assign(tplCfg(), { templates: b.templates, version: tplCfg().version + 1 });
+    save();
+    const j = tplJson();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
   http.post(`${B}/sites`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!L1(viewer()?.key)) return problem(403, 'action_forbidden', 'You need create on sites to propose a new site.');
