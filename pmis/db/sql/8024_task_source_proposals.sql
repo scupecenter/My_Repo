@@ -9,13 +9,15 @@
 --   D15 As-Built            <- as_built / as_built_date
 --   E1  Ready for dismantle <- dismantle / rfd_date
 --   E2  Dismantle           <- dismantle / work_end_date
+--   D17 Launch, material reconciliation, HOTO package, O&M acceptance <- readiness_handover / hoto_package_actual_date
 -- Registers with no date field that can close a task are not seeded; see docs/plans/specs/task-source-proposals.md for the decision list.
 INSERT INTO register_task_sources (register_key, task_code, date_field, data_eq, data_in, sort_order, is_active)
 SELECT v.register_key, v.task_code, v.date_field, '{}'::jsonb, '{}'::jsonb, v.sort_order, false
 FROM (VALUES
   ('as_built',  'D15', 'as_built_date', 10),
   ('dismantle', 'E1',  'rfd_date',       10),
-  ('dismantle', 'E2',  'work_end_date',  20)
+  ('dismantle', 'E2',  'work_end_date',  20),
+  ('readiness_handover', 'D17', 'hoto_package_actual_date', 10)
 ) AS v(register_key, task_code, date_field, sort_order)
 WHERE EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = v.register_key)
   AND EXISTS (SELECT 1 FROM public.register_fields f WHERE f.register_key = v.register_key AND f.code = v.date_field AND f.field_type = 'date')

@@ -7,20 +7,22 @@ Status: built, proposed rows seeded INACTIVE. Migration 8024.
 The rows are edited in Settings (0770): add a row, choose register, task, date field and conditions, switch it on or off, with a reason and an audit entry. Nothing is hard-coded.
 
 ## What this adds
-Three proposed rows, `is_active = false`, so no behaviour changes until the owner switches one on in Settings > Registers > Task source rules. Every reader filters on `is_active`.
+Four proposed rows (three registers), `is_active = false`, so no behaviour changes until the owner switches one on in Settings > Registers > Task source rules. Every reader filters on `is_active`.
 
 | Register | Task | Date field | Note |
 |---|---|---|---|
 | as_built | D15 As-Built | as_built_date | the As-Built record's date closes D15 |
 | dismantle | E1 Ready for dismantle (RFD) | rfd_date | RFD date |
 | dismantle | E2 Dismantle (CW and TE) | work_end_date | work end date |
+| readiness_handover | D17 Launch, material reconciliation, HOTO package, O&M acceptance | hoto_package_actual_date | the actual HOTO package date closes D17 (O&M acceptance date is a possible alternative) |
 
-Both registers are currently disabled (`enabled = false`). The rows only matter once the register is enabled.
+All three registers are currently disabled (`enabled = false`). The rows only matter once the register is enabled.
 
 ## Decisions for Ahmed
 1. Switch on D15 from as_built? (D15 is today closed by hand, TE vendor party.)
 2. Switch on E1 and E2 from dismantle? E1 and E2 are not counted tasks.
-3. Registers with no date field that could close a task, not seeded: contractors (safety_cert_expiry is an expiry), quality, issues (delay_date is not a completion), risks, change_control (suspension and resumption dates), readiness_handover, meetings, warehouse (not site scoped, the save door refuses it). Which of these should create tasks, and from which task code and field?
+   Switch on D17 from readiness_handover, and with which date: hoto_package_actual_date or om_acceptance_date?
+3. Registers with no date field that could close a task, not seeded: contractors (safety_cert_expiry is an expiry), quality, issues (delay_date is not a completion), risks, change_control (suspension and resumption dates), meetings, warehouse (not site scoped, the save door refuses it). Which of these should create tasks, and from which task code and field?
 4. For rows switched on, conditions (`data_eq`, `data_in`) can narrow them, for example by record type.
 
 ## Not changed
