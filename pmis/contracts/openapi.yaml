@@ -9,6 +9,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2210 (2026-12-02): M6, click-to-call and the call log (migration 2210, mirror `db/sql/2210_voip_call_logs.sql`). Additive. New tag `voip`: `GET`/`PUT /voip/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT /voip/cdr` and `POST /voip/cdr/token` (the PBX webhook; off by default; the token is regenerated and shown once, stored as a SHA-256 hex), `GET`/`POST /voip/calls` (the call log; own rows, a System Admin sees all; linked to sites and register records; no auto-delete) and the public `POST /integrations/cdr` (bearer token; inert and answering 409 `cdr_off` while the webhook is off; imported rows dedupe on `(source, external_id)`). New schemas VoipModule, VoipModuleInput, CdrSettings, CdrSettingsInput, CallLog, CallLogInput, CdrImportInput, CdrImportResult. The doors need the `voip.module` setting on and the `calls.log` key; a section that is off answers 409 `voip_off`. New `ErrorCode` values `voip_off` and `cdr_off`. No grant is seeded; the admin assigns `calls.log` per role in Settings.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -40,6 +41,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.2210 (2026-12-02): M6, click-to-call and the call log (migration 2210, mirror `db/sql/2210_voip_call_logs.sql`). Additive. New tag `voip`: `GET`/`PUT /voip/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT /voip/cdr` and `POST /voip/cdr/token` (the PBX webhook; off by default; the token is regenerated and shown once, stored as a SHA-256 hex), `GET`/`POST /voip/calls` (the call log; own rows, a System Admin sees all; linked to sites and register records; no auto-delete) and the public `POST /integrations/cdr` (bearer token; inert and answering 409 `cdr_off` while the webhook is off; imported rows dedupe on `(source, external_id)`). New schemas VoipModule, VoipModuleInput, CdrSettings, CdrSettingsInput, CallLog, CallLogInput, CdrImportInput, CdrImportResult. The doors need the `voip.module` setting on and the `calls.log` key; a section that is off answers 409 `voip_off`. New `ErrorCode` values `voip_off` and `cdr_off`. No grant is seeded; the admin assigns `calls.log` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -531,6 +533,8 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
+  - name: voip
+    description: "M6 (migration 2210): click-to-call, the call log and the PBX CDR import; the section sits behind the `voip.module` switch and the `calls.log` key."
   - name: time
     description: "Weekly timesheets (ENG-12, 0.15.1452). Off until Settings > Screens > Time tracking is switched on."
   - name: messages
@@ -25757,6 +25761,188 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /voip/module:
+    get:
+      tags: [voip]
+      operationId: getVoipModule
+      summary: The Calls section switch of the company
+      description: |
+        0.15.2210 (migration 2210). The `voip.module` setting: whether click-to-call and the call log are on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
+      x-db-path: voip_module_json
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoipModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [voip]
+      operationId: setVoipModule
+      summary: Switch the Calls section on or off (System Admin)
+      description: |
+        0.15.2210 (migration 2210). Flips the `voip.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+      x-db-path: admin_set_voip_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VoipModuleInput'}
+      responses:
+        '200':
+          description: The new switch state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoipModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /voip/cdr:
+    get:
+      tags: [voip]
+      operationId: getCdrSettings
+      summary: The CDR webhook state (never the token itself)
+      description: |
+        0.15.2210 (migration 2210). The `voip.cdr` setting: whether the PBX import is on and whether a token is set (`token_set`; the token itself is never returned), with `version` (the If-Match of changes). System Admin only.
+      x-db-path: voip_cdr_json
+      responses:
+        '200':
+          description: The webhook state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CdrSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [voip]
+      operationId: setCdrSettings
+      summary: Switch the CDR webhook on or off (System Admin)
+      description: |
+        0.15.2210 (migration 2210). Flips the `voip.cdr` setting; turning it on needs a token first (422 otherwise). A reason of at least 3 characters is required, the change is audited, and the call needs `If-Match` and a step-up. Off by default.
+      x-db-path: admin_set_cdr
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CdrSettingsInput'}
+      responses:
+        '200':
+          description: The new webhook state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CdrSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /voip/cdr/token:
+    post:
+      tags: [voip]
+      operationId: regenCdrToken
+      summary: Regenerate the CDR webhook token (shown once)
+      description: |
+        0.15.2210 (migration 2210). Generates a new bearer token for the PBX webhook. The answer carries the plaintext `token` once; the database keeps only its SHA-256 hex. A reason of at least 3 characters and a step-up are required; the change is audited.
+      x-db-path: admin_regen_cdr_token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: The webhook state plus the one-time plaintext token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/CdrSettings'}
+                - type: object
+                  required: [token]
+                  properties:
+                    token: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /voip/calls:
+    get:
+      tags: [voip]
+      operationId: getCallLogs
+      summary: The call log (own rows; a System Admin sees all)
+      description: |
+        0.15.2210 (migration 2210). The stored call rows, newest first; `site_id`, `register_key` and `record_id` narrow the list, `limit` caps it (1-500, default 100). Answers 409 `voip_off` while the section is off; the caller needs the `calls.log` key.
+      x-db-path: call_logs_json
+      parameters:
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: register_key, in: query, required: false, schema: {type: string}}
+      - {name: record_id, in: query, required: false, schema: {type: string}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/CallLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    post:
+      tags: [voip]
+      operationId: addCallLog
+      summary: Log a call by hand
+      description: |
+        0.15.2210 (migration 2210). Adds one manual row to the caller's call log (source `manual`), optionally linked to a site or a register record (both `register_key` and `record_id` together). Audited as `call_log_add`.
+      x-db-path: call_log_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CallLogInput'}
+      responses:
+        '201':
+          description: The new row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CallLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/cdr:
+    post:
+      tags: [voip]
+      operationId: importCdr
+      summary: PBX CDR import (public, bearer token)
+      description: |
+        0.15.2210 (migration 2210). The one public door: the PBX posts its bearer token and up to 1000 rows. Inert while the webhook is off (409 `cdr_off`, the default); a wrong token is 401. Each row is `direction` (in/out), `number`, `at`, `duration_sec`, `outcome` and an optional `external_id`, `user_id`, `site_id`, `register_key`/`record_id` and `note`; a row with an `(source, external_id)` pair already stored is counted as a duplicate, not written. Any invalid row refuses the whole post (422 with `errors[]` per row). Every import is audited as `cdr_import`.
+      x-db-path: cdr_import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CdrImportInput'}
+      responses:
+        '200':
+          description: The import outcome.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CdrImportResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -26117,6 +26303,94 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    VoipModule:
+      type: object
+      required: [enabled, version, updated_at, updated_by]
+      properties:
+        enabled: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    VoipModuleInput:
+      type: object
+      required: [enabled, reason]
+      properties:
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    CdrSettings:
+      type: object
+      required: [enabled, token_set, version, updated_at, updated_by]
+      properties:
+        enabled: {type: boolean}
+        token_set: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    CdrSettingsInput:
+      type: object
+      required: [enabled, reason]
+      properties:
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    CallLog:
+      type: object
+      required: [id, user_id, direction, number, at, duration_sec, outcome, site_id, register_key, record_id, note, source, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        user_id: {type: [string, 'null'], format: uuid}
+        direction: {type: string, enum: [in, out]}
+        number: {type: string}
+        at: {type: string, format: date-time}
+        duration_sec: {type: integer}
+        outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
+        site_id: {type: [string, 'null'], format: uuid}
+        register_key: {type: [string, 'null']}
+        record_id: {type: [string, 'null']}
+        note: {type: string}
+        source: {type: string, enum: [manual, pbx]}
+        created_at: {type: string, format: date-time}
+    CallLogInput:
+      type: object
+      required: [direction, number]
+      properties:
+        direction: {type: string, enum: [in, out]}
+        number: {type: string, minLength: 2, maxLength: 40}
+        at: {type: string, format: date-time}
+        duration_sec: {type: integer, minimum: 0, maximum: 864000}
+        outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
+        site_id: {type: string, format: uuid}
+        register_key: {type: string, maxLength: 100}
+        record_id: {type: string, maxLength: 100}
+        note: {type: string, maxLength: 2000}
+    CdrImportInput:
+      type: object
+      required: [token, rows]
+      properties:
+        token: {type: string, description: The bearer token of the webhook (stored as a SHA-256 hex).}
+        rows:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            required: [direction, number]
+            properties:
+              direction: {type: string, enum: [in, out]}
+              number: {type: string}
+              at: {type: string, format: date-time}
+              duration_sec: {type: integer}
+              outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
+              external_id: {type: string}
+              user_id: {type: string, format: uuid}
+              site_id: {type: string, format: uuid}
+              register_key: {type: string}
+              record_id: {type: string}
+              note: {type: string}
+    CdrImportResult:
+      type: object
+      required: [imported, duplicates]
+      properties:
+        imported: {type: integer}
+        duplicates: {type: integer}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -27567,6 +27841,8 @@ components:
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
+        - voip_off
+        - cdr_off
     PageEnvelope:
       type: object
       required: [items, page]
