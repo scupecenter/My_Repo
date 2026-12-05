@@ -352,3 +352,18 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('plan_markup_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('plan_sheets', 'plan_pins', 'plan_markups'), 'ui_features', 'section plan_markup added to ui.features'),
         'PM-1 (migration 2400, contract 0.15.2400): pins and simple drawing on site plans, default off.');
+
+-- Data reset coverage (0152): plan sheets, pins and markups are site documents that a reset keeps (KEEP, next to me_admin_requests; the files stay in the object store and
+-- the pins reference snags, which are kept). data_reset_plan() is patched in place (0361 pattern), never redefined, once, and raises when the anchor is gone.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''plan_sheets''' IN def) = 0 THEN
+    IF position('''me_admin_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: me_admin_requests was not found'; END IF;
+    def := replace(def, '''me_admin_requests''', '''me_admin_requests'', ''plan_sheets'', ''plan_pins'', ''plan_markups''');
+    EXECUTE def;
+  END IF;
+END $$;
+
+GRANT SELECT, UPDATE ON public.plan_sheets, public.plan_pins, public.plan_markups TO pmis_reset_owner;
