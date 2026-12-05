@@ -18,7 +18,7 @@ vi.mock('@/lib/echarts', () => ({
   }),
 }));
 
-import { EChart } from '@/components/EChart';
+import { EChart, skeletonKindOf } from '@/components/EChart';
 
 const bars = (vals: number[]) => (p: Palette) => ({
   xAxis: { type: 'category', data: vals.map((_, i) => `c${i}`) },
@@ -85,3 +85,43 @@ describe('EChart loading polish (UX-14)', () => {
     expect(calls[1]!.option.animation).toBe(false);
   });
 });
+
+describe('EChart skeleton kind by chart kind (UX-14 gap on #1905)', () => {
+  const line = (p: Palette) => ({ xAxis: { type: 'category', data: ['a', 'b'] }, yAxis: { type: 'value' }, series: [{ type: 'line', data: [1, 2], lineStyle: { color: p.accent } }] });
+
+  it('derives the kind from the first series of the built option', () => {
+    expect(skeletonKindOf({ series: [{ type: 'line' }] })).toBe('line');
+    expect(skeletonKindOf({ series: [{ type: 'pie' }] })).toBe('pie');
+    expect(skeletonKindOf({ series: { type: 'bar' } })).toBe('bar');
+    expect(skeletonKindOf({})).toBe('bar');
+    expect(skeletonKindOf(undefined)).toBe('bar');
+  });
+
+  it('a bar chart shows bars, a line chart a line with points, a ring chart a ring', () => {
+    const { unmount } = render(<EChart build={bars([1, 2])} label="x" testid="kb" />);
+    expect(screen.getByTestId('kb-loading')).toHaveAttribute('data-chart-kind', 'bar');
+    expect(screen.queryByTestId('kb-loading-line')).toBeNull();
+    unmount();
+    const l = render(<EChart build={line} label="x" testid="kl" />);
+    expect(screen.getByTestId('kl-loading')).toHaveAttribute('data-chart-kind', 'line');
+    expect(screen.getByTestId('kl-loading-line').querySelectorAll('circle')).toHaveLength(6);
+    l.unmount();
+    render(<EChart build={ring([1, 2])} label="x" testid="kp" />);
+    expect(screen.getByTestId('kp-loading')).toHaveAttribute('data-chart-kind', 'pie');
+    expect(screen.getByTestId('kp-loading-ring')).toBeInTheDocument();
+  });
+
+  it('an explicit kind wins over the built option', () => {
+    render(<EChart build={bars([1, 2])} kind="pie" label="x" testid="kx" />);
+    expect(screen.getByTestId('kx-loading')).toHaveAttribute('data-chart-kind', 'pie');
+  });
+
+  it('keeps aria-busy and is static (no shimmer class) when the loading polish is off', () => {
+    setLoadingPolish({ enabled: false, level: 'full' });
+    render(<EChart build={line} label="x" testid="ks" />);
+    const sk = screen.getByTestId('ks-loading');
+    expect(sk).toHaveAttribute('aria-busy', 'true');
+    expect(sk.innerHTML).not.toContain('motion-shimmer');
+  });
+});
+

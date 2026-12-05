@@ -2,7 +2,7 @@ import { motionReduced } from '@/lib/motion';
 import { useEffect, useRef, useState } from 'react';
 import type { ChartHandle } from '@/lib/echarts';
 import { useLoadingPolish } from '@/lib/loadingPolish';
-import { LoadingSkeleton } from './States';
+import { LoadingSkeleton, type ChartSkeletonKind } from './States';
 
 /** Colours of the active theme, read from the design tokens so a theme or brand change needs no chart code. */
 export interface Palette { ink: string; mute: string; line: string; card: string; done: string; open: string; wait: string; late: string; lock: string; accent: string; pipe: string }
@@ -45,6 +45,13 @@ function shapeOf(o: unknown): string {
   return JSON.stringify({ s: list.map((s) => s?.type ?? ''), x: !!r.xAxis, y: !!r.yAxis, g: !!r.geo, c: !!r.calendar, v: !!r.visualMap });
 }
 
+/** The skeleton kind of a built option: its first series decides (line, pie/ring, else bars). */
+export function skeletonKindOf(o: unknown): ChartSkeletonKind {
+  const r = (o ?? {}) as { series?: { type?: string } | { type?: string }[] };
+  const first = Array.isArray(r.series) ? r.series[0] : r.series;
+  return first?.type === 'line' ? 'line' : first?.type === 'pie' ? 'pie' : 'bar';
+}
+
 /**
  * An ECharts chart (loaded on demand). `build` makes the option from the palette; it should be memoised on the data. The chart is decorative for
  * assistive technology: `label` is its text alternative, and every number it shows is also on the page as text.
@@ -53,12 +60,14 @@ function shapeOf(o: unknown): string {
  * or a different chart shape (bars to ring, say), rebuilds. The motion follows the loading polish of Settings > Screens > Interface (off or the
  * reduced-motion choice: no animation; subtle: quick), like the count-up and the skeletons.
  */
-export function EChart({ build, height = 220, label, testid, renderer = 'svg', onClick }: {
+export function EChart({ build, height = 220, label, testid, renderer = 'svg', onClick, kind }: {
   build: (p: Palette, rtl: boolean) => unknown; height?: number | string; label: string; testid?: string;
   /** canvas for the site map (many animated marks); svg elsewhere */
   renderer?: 'svg' | 'canvas';
   /** a click on a mark: ECharts' event parameters (the site map opens the site card from `data`) */
   onClick?: (params: { data?: unknown; seriesId?: string }) => void;
+  /** the shape of the loading skeleton (bar, line, pie); left out, it follows the first series of the built option */
+  kind?: ChartSkeletonKind;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<ChartHandle | null>(null);
@@ -69,6 +78,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   useEffect(() => { latest.current = build; });
   const polish = useLoadingPolish();
   const [ready, setReady] = useState(false);
+  const [derivedKind] = useState<ChartSkeletonKind>(() => { try { return skeletonKindOf(build(readPalette(), document.documentElement.dir === 'rtl')); } catch { return 'bar'; } });
   const appliedEnv = useRef(env);
   const appliedShape = useRef('');
 
@@ -120,7 +130,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
     <div className="relative" style={{ height, width: '100%' }}>
       {!ready && (
         <div className="absolute inset-0">
-          <LoadingSkeleton variant="chart" testid={testid ? `${testid}-loading` : 'state-loading'} />
+          <LoadingSkeleton variant="chart" chartKind={kind ?? derivedKind} testid={testid ? `${testid}-loading` : 'state-loading'} />
         </div>
       )}
       <div ref={el} role="img" aria-label={label} data-testid={testid} style={{ height: '100%', width: '100%', direction: 'ltr' }} />
