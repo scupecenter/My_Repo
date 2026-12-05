@@ -6,6 +6,7 @@
 --   team_scope   (Procurement) team_scope_problem(scope, team): the team specialization is not allowed for the scope (Settings, team / scope match).
 --   no_contract  (Procurement) party_contract_for(party of the team, scope, order date) finds no active contract that covers the scope on that date.
 --   permit_expired (Procurement, Dismantle) the site has permits with an expiry and none of that permit type is valid today (permit_valid_on), the latest ended on `on`.
+-- (U-18: the permit warning reads the approved permits_hse register records; the validity test is inlined so the migration needs no permit helper.)
 -- The permit warning follows the permit register view (region filter of the caller). Each warning is {kind, message, ...}. SECURITY DEFINER because the rule helpers are definer only; the API checks the register view and that the caller can read the site.
 CREATE OR REPLACE FUNCTION register_save_warnings(p_register text, p_site uuid, p_data jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -35,10 +36,17 @@ BEGIN
   END IF;
   IF p_site IS NOT NULL AND p_register IN ('procurement', 'dismantle') THEN
     FOR pt IN SELECT r.permit_type, max(r.valid_to) AS last_to
-                FROM public.permit_records r
+                FROM (
+      SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.data ->> 'permit_type' AS permit_type, rgr.data ->> 'status' AS status,
+        CASE WHEN rgr.data ->> 'valid_from' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (rgr.data ->> 'valid_from')::date END AS valid_from, CASE WHEN rgr.data ->> 'valid_to' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (rgr.data ->> 'valid_to')::date END AS valid_to,
+        coalesce(CASE WHEN rgr.data ->> 'has_expiry' IN ('true', 'false') THEN (rgr.data ->> 'has_expiry')::boolean END,
+                 (SELECT t.has_expiry FROM public.permit_types t WHERE t.code = rgr.data ->> 'permit_type')) AS has_expiry
+      FROM public.register_records rgr
+      WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL AND rgr.site_id IS NOT NULL
+      ORDER BY rgr.entity_id, rgr.version_no DESC) r
                WHERE r.site_id = p_site AND (regs IS NULL OR r.region_id = ANY(regs)) AND lower(coalesce(r.status, '')) = 'approved' AND r.has_expiry IS TRUE AND r.valid_to IS NOT NULL
                GROUP BY r.permit_type
-              HAVING NOT bool_or(public.permit_valid_on(r, today)) AND max(r.valid_to) < today
+              HAVING NOT bool_or(r.valid_from IS NOT NULL AND r.valid_from <= today AND r.valid_to >= today) AND max(r.valid_to) < today
                ORDER BY r.permit_type LOOP
       out := out || jsonb_build_array(jsonb_build_object('kind', 'permit_expired', 'permit_type', pt.permit_type, 'on', pt.last_to,
         'message', 'The ' || pt.permit_type || ' permit of this site ended on ' || pt.last_to::text || ' and no other one is valid today.'));
