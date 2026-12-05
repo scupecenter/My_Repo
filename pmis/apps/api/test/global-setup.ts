@@ -79,7 +79,7 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
       }
     }
     await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-    // The 7 regions are seed data (CLAUDE.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
     await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
       (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
   } finally {
