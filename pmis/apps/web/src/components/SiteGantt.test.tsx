@@ -94,6 +94,40 @@ describe('SiteGantt', () => {
     // the proposal form offers the plain stages too
     expect([...(screen.getByTestId('gantt-move-stage') as HTMLSelectElement).options].map((o) => o.value)).toEqual(['', 'B', 'C']);
   });
+  it('N-057 (3rd part): link two stages through the change flow; an approved link is listed, and one set the wrong way round is flagged', async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    const orig = globalThis.fetch;
+    const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+    globalThis.fetch = (async (u: unknown, init?: RequestInit) => {
+      const url = String(u);
+      if (!init?.method || init.method === 'GET') return json({ items: [{ from_code: 'B', to_code: 'C' }, { from_code: 'C', to_code: 'D' }] });
+      calls.push({ url, body: JSON.parse(String(init.body)) });
+      return json({ record_id: 'r', change_id: 'GLC-1', from_code: 'A', to_code: 'B', action: 'add' }, 201);
+    }) as typeof fetch;
+    try {
+      const site = { id: 's1', pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-10'), node('D', '2026-03-05')] } as never;
+      render(<SiteGantt site={site} today="2026-02-25" />);
+      expect(await screen.findByTestId('gantt-link-B-C')).toBeTruthy();
+      expect(screen.getByTestId('gantt-link-B-C').getAttribute('data-conflict')).toBe('false');
+      expect(screen.getByTestId('gantt-link-C-D').getAttribute('data-conflict')).toBe('true');
+      expect(screen.queryByTestId('gantt-link-pick-A')).toBeNull();
+      await userEvent.click(screen.getByTestId('gantt-link-mode'));
+      await userEvent.click(screen.getByTestId('gantt-link-pick-A'));
+      await userEvent.click(screen.getByTestId('gantt-link-pick-B'));
+      expect(screen.getByTestId('gantt-link-pair').textContent).toContain('A → B');
+      expect((screen.getByTestId('gantt-link-send') as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(screen.getByTestId('gantt-link-reason'), { target: { value: 'B needs A cleared first' } });
+      fireEvent.click(screen.getByTestId('gantt-link-send'));
+      expect(await screen.findByTestId('gantt-link-sent')).toBeTruthy();
+      expect(calls).toEqual([{ url: expect.stringContaining('/sites/s1/stage-link-proposals'), body: { from_code: 'A', to_code: 'B', action: 'add', reason: 'B needs A cleared first' } }]);
+      // an existing link is proposed for removal; picking the later stage first swaps the pair
+      await userEvent.click(screen.getByTestId('gantt-link-pick-B'));
+      await userEvent.click(screen.getByTestId('gantt-link-pick-C'));
+      expect(screen.getByTestId('gantt-link-pair').textContent).toContain('remove');
+      await userEvent.click(screen.getByTestId('gantt-link-pick-A'));
+      expect(screen.queryByTestId('gantt-link-pair')).toBeNull();
+    } finally { globalThis.fetch = orig; }
+  });
   it('switches to the network layout: the same stages as boxes, a red arrow where the order is broken (C-092)', async () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-02-20')] } as never;
     render(<SiteGantt site={site} today="2026-02-25" />);

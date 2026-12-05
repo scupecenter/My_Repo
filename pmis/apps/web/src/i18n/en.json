@@ -9937,6 +9937,18 @@
     "docs": "{{n}} documents missing"
   },
   "gantt": {
+    "link": "Link stages",
+    "link_tip": "Draw a dependency from one stage to a later stage of this site. This opens a Change Control proposal; the link appears only when the proposal is approved.",
+    "link_start": "Link stages",
+    "link_done": "Done linking",
+    "link_pick_from": "Pick the earlier stage in the list below.",
+    "link_pick_to": "Now pick the later stage.",
+    "link_ready": "Give a reason and send the proposal.",
+    "link_pick_row": "Pick {{stage}}",
+    "link_add": "add link",
+    "link_remove": "remove link",
+    "link_send": "Send proposal",
+    "link_sent": "Proposal {{id}} sent to Change Control. The link appears when it is approved.",
     "title": "Timeline (read only)",
     "legend": "Hollow grey: baseline. Outlined: planned. Filled: actual. A thin line joins each stage to the one it waits for (red when it is dated earlier). The vertical line is today. Dates change only through the normal change flow.",
     "baseline": "Baseline",
