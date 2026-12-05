@@ -96,7 +96,7 @@ describe('alert rules (0342)', () => {
     // a later week fires again and the Arabic recipient gets the Arabic template
     const n2 = (await db.query(`SELECT alert_rules_run('2031-03-14'::date) AS n`)).rows[0].n as number;
     expect(n2).toBeGreaterThan(0);
-    // the seeded rules (8011) notify the same admins, so scope the read to this rule's own Arabic title, not the first notification
+    // other rules can notify the same admins, so scope the read to this rule's own Arabic title, not the first notification
     const arabNote = await db.query(`SELECT title FROM notifications WHERE kind = 'alert_rule' AND user_id = $1 AND title LIKE '%لا يوجد تحديث أسبوعي%'`, [arab.id]);
     expect(arabNote.rows.length).toBeGreaterThan(0);
     expect(arabNote.rows[0].title).toContain('لا يوجد تحديث أسبوعي');
