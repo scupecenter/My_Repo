@@ -46,7 +46,7 @@ function Body({ kind, id }: { kind: FileOwnerKind; id: string }) {
   const { t } = useTranslation();
   const q = useRecordFiles(kind, id);
   if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
-  if (q.isError) return <p className="text-mute" data-testid="record-files-error">{t('recordfiles.error')}</p>;
+  if (q.isError) return <p role="alert" className="text-mute" data-testid="record-files-error">{t('recordfiles.error')}</p>;
   if (!q.data?.items.length && !q.data?.hidden) return <p className="text-mute" data-testid="record-files-empty">{t('recordfiles.empty')}</p>;
   return <div className="text-sm"><Rows items={q.data.items} hidden={q.data.hidden} /></div>;
 }
