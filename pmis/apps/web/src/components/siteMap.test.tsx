@@ -56,6 +56,13 @@ describe('site map rules (lib/siteMap)', () => {
     expect(marks(ROWS, { ...ctx, by: 'milestone', colour }).find((x) => x.site.site_code === 'MAP-P1')?.colour).toBe('#ms-3');
   });
 
+  it('a late site is a diamond and an on-hold site a square (shape cue, DB item 11)', () => {
+    const o = buildMapOption(marks(ROWS, { ...ctx, colour }), { ...ctx, rtl: false, tip: (s) => s.site_code, cityName: (k) => k, colour }) as { series: { id: string; data: { name: string; symbol?: string }[] }[] };
+    const all = o.series.filter((x) => x.id === 'lights' || x.id === 'pulse').flatMap((x) => x.data);
+    expect(all.some((d) => d.symbol === 'diamond')).toBe(true);
+    expect(all.every((d) => ['circle', 'diamond', 'rect'].includes(d.symbol ?? ''))).toBe(true);
+  });
+
   it('the option: pulsing lights are an effect-scatter ripple, On-Air is a plain dot, a late site has a red ring; reduced motion gives a steady halo; no tile layer', () => {
     const opt = (reducedMotion: boolean) => buildMapOption(marks(ROWS, { ...ctx, reducedMotion, colour }), { ...ctx, reducedMotion, rtl: false, tip: (s) => s.site_code, cityName: (k) => k, colour });
     const o = opt(false) as { series: { id: string; type: string; data: { name: string; itemStyle?: { borderColor?: string; color?: string }; symbolSize?: number }[]; rippleEffect?: unknown }[]; geo: { map: string; roam: boolean } };

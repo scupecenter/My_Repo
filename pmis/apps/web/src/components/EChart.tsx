@@ -2,6 +2,20 @@ import { motionReduced } from '@/lib/motion';
 import { useEffect, useRef, useState } from 'react';
 import type { ChartHandle } from '@/lib/echarts';
 
+/**
+ * A label colour that reads on a filled mark: white on a dark fill, near black on a light one (WCAG relative luminance of the resolved colour).
+ * The fill may be any CSS colour the browser resolves (tokens are oklch); where it cannot be resolved (tests) the label stays white.
+ */
+export function labelOn(fill: string): string {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 1;
+    const x = c.getContext('2d'); if (!x) return '#fff';
+    x.fillStyle = '#000'; x.fillStyle = fill; x.fillRect(0, 0, 1, 1);
+    const [r, g, b] = Array.from(x.getImageData(0, 0, 1, 1).data).map((v) => { const n = v / 255; return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.4 ? '#111' : '#fff';
+  } catch { return '#fff'; }
+}
+
 /** Colours of the active theme, read from the design tokens so a theme or brand change needs no chart code. */
 export interface Palette { ink: string; mute: string; line: string; card: string; done: string; open: string; wait: string; late: string; lock: string; accent: string; pipe: string }
 
@@ -14,14 +28,14 @@ export function readPalette(): Palette {
   };
 }
 
-/** Changes when the theme, the direction or the language changes, so charts redraw with the right colours and side. */
+/** Changes when the theme, the direction, the language, the accent or the contrast changes, so charts redraw with the right colours and side. */
 function useEnvKey(): string {
-  const read = () => `${document.documentElement.getAttribute('data-theme') ?? 'light'}|${document.documentElement.dir}|${document.documentElement.lang}`;
+  const read = () => { const h = document.documentElement; return `${h.getAttribute('data-theme') ?? 'light'}|${h.dir}|${h.lang}|${h.getAttribute('data-ui-accent') ?? ''}|${h.getAttribute('data-ui-contrast') ?? ''}`; };
   const [k, setK] = useState(read);
   useEffect(() => {
     if (typeof MutationObserver === 'undefined') return;
     const mo = new MutationObserver(() => setK(read()));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'dir', 'lang'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'dir', 'lang', 'data-ui-accent', 'data-ui-contrast'] });
     return () => mo.disconnect();
   }, []);
   return k;
