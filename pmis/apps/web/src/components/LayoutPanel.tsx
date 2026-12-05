@@ -85,7 +85,7 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="dialog" aria-label={t('layout.title')} className="card z-50 w-72 space-y-3 p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
+        <Popover.Content align="end" sideOffset={6} role="dialog" aria-label={t('layout.title')} className="card z-50 max-h-[85vh] w-72 space-y-3 overflow-y-auto p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
           {views && current && (
             <div className="space-y-1" role="radiogroup" aria-label={t('view.title')} data-testid={`${testid}-views`}>
               <div className="text-xs font-semibold text-mute">{t('view.title')}</div>
@@ -121,7 +121,7 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
             <div className="space-y-3 border-t border-line pt-2" data-testid={`${testid}-display`}>
               <div className="text-xs font-semibold text-mute">{t('tstd.display')}</div>
               {radio('size', ['sm', 'md', 'lg'] as const, table.display.size, (v) => table.setDisplay({ size: v }), (v) => t(`tstd.size_${v}`))}
-              {radio('align', ['start', 'center'] as const, table.display.align, (v) => table.setDisplay({ align: v }), (v) => t(`tstd.align_${v}`))}
+              {radio('align', ['start', 'center', 'end'] as const, table.display.align, (v) => table.setDisplay({ align: v }), (v) => t(`tstd.align_${v}`))}
               {radio('density', DENSITIES, table.display.density, (v) => table.setDensity(v), (v) => t(`table.${v}`))}
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-wrap" checked={table.display.wrap} onChange={(e) => table.setDisplay({ wrap: e.target.checked })} />{t('tstd.display_wrap')}</label>
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-pin" checked={!table.prefs.unpinned} onChange={(e) => table.setPinned(e.target.checked)} />{t('tstd.display_pin')}</label>
