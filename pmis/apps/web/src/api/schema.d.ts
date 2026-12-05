@@ -2092,6 +2092,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assignments/unknown-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Module keys of current assignments that name no module (read only) */
+        get: operations["listUnknownAssignmentModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assignments/bulk-assign": {
         parameters: {
             query?: never;
@@ -3971,7 +3988,7 @@ export interface paths {
          * Publish a draft (structural change); new sites use it
          * @description Runs the ADR 0010 §2 validation. Returns 422 `workflow_invalid` with the list of problems.
          *     Answers 409 `freeze_active` during the structural freeze (`GET /settings/structural-freeze`, B9).
-         *     During the parallel run, a change that affects Master export columns needs `confirm_master_impact` equal to the
+         *     While the freeze window is active, a change that affects Master export columns needs `confirm_master_impact` equal to the
          *     phrase in `master_impact.confirmation_phrase` of the validation result.
          *     Required typed confirmation (0.2.5, per owner-answers-2026-11-04.md), `confirm_text` must equal `v<version>` (for example `v4`), else 422 `confirmation_mismatch`.
          */
@@ -4028,7 +4045,7 @@ export interface paths {
         /**
          * Add a task inside a milestone of a draft (or of a published version, decision B8)
          * @description Decision 4 of 2026-11-12 (migration 0090). Needs a System Admin or a delegate of `task_definitions.create` for all regions (403 otherwise), a reason and a step-up (401).
-         *     The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` during the parallel run
+         *     The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` while the freeze window is active
          *     (422 `master_impact_unconfirmed`) and answers the warning `counting_task_may_move_milestone`. Field errors (422 `validation_failed`, `errors[].path` `/code`, `/name_en`, `/stage_code`,
          *     `/predecessors`, `/after_task_code`). The new task also gets its SLA rule, documents and matrix cells like any other (configured in their own screens).
          */
@@ -5093,7 +5110,7 @@ export interface paths {
          * Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
          * @description All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
          *     Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
-         *     the parallel-run comparison. Starting the export is audited.
+         *     the comparison. Starting the export is audited.
          *
          *     **Full, partial or current view (0.2.3).** No `parts` (or an empty array) exports the whole project. `parts` picks parts
          *     from `GET /exports/parts`. `view` exports exactly what a list screen shows (its filters, columns and sort). `parts` and
@@ -7640,7 +7657,7 @@ export interface paths {
         /** Structural-change freeze (B9) */
         get: operations["getStructuralFreeze"];
         /**
-         * Set the freeze window (pilot start to end of the parallel-run month)
+         * Set the freeze window (start and end of the window)
          * @description While active, publishing, replacing the structure of a draft, removing a milestone or gate, moving a task to another milestone and choosing the closing task answer 409 `freeze_active`. Light changes and new tasks inside an existing milestone stay allowed. Setting a window after a lift locks again (0.15.16).
          */
         put: operations["setStructuralFreeze"];
@@ -10678,6 +10695,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/system-values/{group}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The system values of one group (0.15.2785)
+         * @description 0.15.2785. Every key of the group with its current value, default, limits and whether an admin set it. Needs `admin.settings` view (403 `action_forbidden`). 404 `not_found` for an unknown group. `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getSystemValues"];
+        /**
+         * Save system values (reason, If-Match, audited)
+         * @description 0.15.2785. System Admin, or a delegation of `admin.settings` edit for all regions. Only the keys sent change. Field errors (422 `validation_failed`): `/values/<key>` with `unknown_key` or `invalid` (outside the limits of the key). One audit row `system_values_update` with the changed keys before and after, and the reason.
+         */
+        put: operations["setSystemValues"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/weather": {
         parameters: {
             query?: never;
@@ -11032,6 +11075,146 @@ export interface paths {
          * @description 0.15.261. Field errors (422 `validation_failed`): `/enabled`, `/mode`, `/internal_domains[/i]`, `/kinds[/kind]` (`unknown_kind`, `invalid`), `unknown_key`. Audited as `mail_policy_update`.
          */
         put: operations["setMailPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My timesheet week (0.15.1452, ENG-12)
+         * @description 0.15.1452. The signed-in person's entries for the week that starts on `start` (YYYY-MM-DD), the tasks they can log on, and the week state (`open`, `submitted`, `approved`, `returned`). 404 while Settings > Screens > Time tracking is off.
+         */
+        get: operations["getTimeWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the minutes of one task and day (0.15.1452, ENG-12)
+         * @description 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
+         */
+        put: operations["putTimeEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/week/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit the week (0.15.1452, ENG-12)
+         * @description 0.15.1452. Locks the week for the person; 422 `empty_week` with no entries. Writes an audit row.
+         */
+        post: operations["submitTimeWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/week/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or return a submitted week (0.15.1452, ENG-12)
+         * @description 0.15.1452. Needs approvals.approve in every region the entries touch. A return needs a note. Not for your own week. Writes an audit row.
+         */
+        post: operations["decideTimeWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/timer/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the timer on a task (0.15.1452, ENG-12)
+         * @description 0.15.1452. Needs the setting `allow_timer`. One running timer per person; 409 `timer_running`. A manual row for the same task and day keeps its minutes; the elapsed time is added at stop. Writes an audit row.
+         */
+        post: operations["startTimeTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/timer/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop the running timer (0.15.1452, ENG-12)
+         * @description 0.15.1452. The elapsed whole minutes (at least 1, capped at what is left of the daily maximum) are added to the entry. 404 `timer_not_running` with no running timer.
+         */
+        post: operations["stopTimeTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Submitted weeks of other people you may see (0.15.1452, ENG-12)
+         * @description 0.15.1452. Rows follow row level security (the grant `time.view` in the region of the entries empty without it).
+         */
+        get: operations["getTimeTeam"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -13911,6 +14094,24 @@ export interface paths {
         head?: never;
         /** Edit or deactivate (never deleted) */
         patch: operations["updateWarehouseItem"];
+        trace?: never;
+    };
+    "/warehouse/pac-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
+        get: operations["getWarehousePacSettings"];
+        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        put: operations["putWarehousePacSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/warehouse/stock": {
@@ -17286,17 +17487,24 @@ export interface components {
             }[];
         };
         IssueStoppedRow: {
+            /** Format: uuid */
+            site_id?: string;
             site_code: string;
             /** Format: uuid */
-            task_id?: string;
-            task_code: string;
-            task_name_en?: string;
+            task_id?: string | null;
+            /** @description null on a row that is only an uplink row (0.15.4153). */
+            task_code: string | null;
+            task_name_en?: string | null;
             task_name_ar?: string | null;
-            stage_code: string;
-            stage_name?: string;
+            stage_code: string | null;
+            stage_name?: string | null;
             state: string;
             /** @enum {string} */
-            why: "late" | "rejected" | "suspended";
+            why: "late" | "rejected" | "suspended" | "uplink_not_ready";
+            /** @description 0.15.4153. True when the uplink site of this site is not On-Air. */
+            uplink_not_ready?: boolean;
+            uplink_site_code?: string | null;
+            uplink_site_name?: string | null;
             working_days_elapsed?: number | null;
             category: string;
             blocker_reason?: string | null;
@@ -17308,6 +17516,7 @@ export interface components {
             counts: {
                 total: number;
                 not_classified: number;
+                uplink_not_ready?: number;
             };
         };
         IssueTaskMapItem: {
@@ -18068,11 +18277,6 @@ export interface components {
             followed_changed: number;
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
-        };
-        /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
-        UiRowQuick: {
-            hover_actions?: boolean;
-            add_key?: boolean;
         };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
@@ -20478,7 +20682,7 @@ export interface components {
             pending_confirmation?: boolean;
         };
         /**
-         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events during the parallel run (Q54); `hlc.in_service_date` is the C-4 end after the parallel run (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
+         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events (Q54); `hlc.in_service_date` is the C-4 end after the switch (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
          * @enum {string}
          */
         SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
@@ -21509,7 +21713,7 @@ export interface components {
             template_id: string;
             template_version: number;
             /**
-             * @description `master_template`: a part of a TPL-MASTER file (the parallel-run import path).
+             * @description `master_template`: a part of a TPL-MASTER file (the Master import path).
              * @enum {string}
              */
             source?: "template" | "master_import" | "legacy_master" | "master_template";
@@ -21651,7 +21855,7 @@ export interface components {
              * @description The site the Site ID of the row resolved to (null for an error row whose site is unknown). With `task_id` it opens the task: /sites/{site_id}?task={task_id}.
              */
             site_id?: string | null;
-            /** @description Where the row came from in the file, `Sheet!row` (the comparison report of the parallel run). */
+            /** @description Where the row came from in the file, `Sheet!row` (the comparison report). */
             source_ref?: string | null;
             /** @description Never blocking: `sla_negative`, `sla_late`, `date_order`, `calculated_column`, `held_predecessor`, `held_open_submission`, `held_gate_locked` (0.12.8). */
             warnings?: {
@@ -22093,6 +22297,11 @@ export interface components {
             status: "mapped" | "ambiguous" | "unmapped";
             is_active: boolean;
             note?: string | null;
+            /**
+             * @description 0.15.1630. learned: made by accepting the name in the review queue (DI-4).
+             * @enum {string}
+             */
+            source?: "manual" | "learned";
             /** Format: date-time */
             updated_at?: string;
         };
@@ -22796,7 +23005,7 @@ export interface components {
             /** @enum {string} */
             size: "sm" | "md" | "lg";
             /** @enum {string} */
-            align: "start" | "center";
+            align: "start" | "center" | "end";
             /** @enum {string} */
             density: "compact" | "normal" | "comfortable";
             wrap: boolean;
@@ -23054,6 +23263,11 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
+        UiRowQuick: {
+            hover_actions?: boolean;
+            add_key?: boolean;
+        };
         /** @description 0.15.1071: DB-P12: one number format on the dashboard (Settings > Screens > Dashboard). */
         UiDashNumberFormat: {
             grouping?: boolean;
@@ -23139,6 +23353,7 @@ export interface components {
             inline: boolean;
             composers: boolean;
             navigation: boolean;
+            pages: boolean;
         };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
@@ -23944,12 +24159,12 @@ export interface components {
             active: boolean;
             /**
              * Format: date
-             * @description Pilot start.
+             * @description Start of the window.
              */
             starts_on?: string | null;
             /**
              * Format: date
-             * @description End of the parallel-run month.
+             * @description End of the window.
              */
             ends_on?: string | null;
             lifted?: boolean;
@@ -27163,6 +27378,32 @@ export interface components {
                 days: components["schemas"]["WeatherDay"][];
             }[];
         };
+        SystemValuesInput: {
+            values: {
+                [key: string]: number | boolean | (number | string)[];
+            };
+        };
+        SystemValueItem: {
+            key: string;
+            /** @enum {string} */
+            kind: "int" | "int_list" | "bool" | "text_list";
+            min?: number;
+            max?: number;
+            min_items?: number;
+            max_items?: number;
+            default: unknown;
+            value: unknown;
+            is_set: boolean;
+        };
+        /** @description 0.15.2785. The keys of one group of the System values screen. */
+        SystemValues: {
+            group: string;
+            version: number;
+            items: components["schemas"]["SystemValueItem"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         WarrantyDefaultMonthsInput: {
             rows: {
                 /** Format: uuid */
@@ -29444,7 +29685,7 @@ export interface components {
                 /** @enum {string} */
                 size?: "sm" | "md" | "lg";
                 /** @enum {string} */
-                align?: "start" | "center";
+                align?: "start" | "center" | "end";
                 wrap?: boolean;
                 zebra?: boolean;
                 groupbar?: boolean;
@@ -34792,6 +35033,35 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listAssignments: {
@@ -50335,6 +50605,68 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSystemValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setSystemValues: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SystemValuesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getWeatherConfig: {
         parameters: {
             query?: never;
@@ -50942,6 +51274,229 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTimeWeek: {
+        parameters: {
+            query: {
+                start: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    task_id: string;
+                    /** Format: date */
+                    day: string;
+                    minutes: number;
+                    note?: string;
+                    billable?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description The request is not valid (problem+json with `errors`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submitTimeWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    week_start: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            /** @description The request is not valid (problem+json with `errors`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideTimeWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    person_id: string;
+                    /** Format: date */
+                    week_start: string;
+                    approve: boolean;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startTimeTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    task_id: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The entry id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    stopTimeTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTimeTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weeks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getStartChecklist: {
@@ -56446,6 +57001,76 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    qty_source: "as_built" | "net";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listStockLevels: {
