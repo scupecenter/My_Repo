@@ -253,14 +253,14 @@ describe('hybrid mode list', () => {
       'GET /delegations', 'POST /delegations', 'POST /delegations/:id/revoke',
       // contract 0.4.1: Site Register, tasks, approvals
       'GET /sites', 'GET /sites/:id', 'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft',
-      'GET /tasks/:id', 'PATCH /tasks/:id', 'POST /tasks/:id/start', 'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject',
+      'GET /tasks/:id', 'PATCH /tasks/:id', 'GET /tasks/:id/field-changes', 'POST /tasks/:id/fields/:code/undo', 'POST /tasks/:id/start', 'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject',
       'POST /tasks/:id/claim', 'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments', 'POST /tasks/:id/comments',
       'GET /approvals', 'POST /approvals/bulk',
       // contract 0.4.6: the Responsibility Matrix
       'GET /matrix', 'PATCH /matrix', 'GET /matrix/coverage', 'GET /matrix/simulate', 'GET /matrix/levels',
       // contract 0.4.5: registers
       'GET /recycle-bin', 'PUT /recycle-bin/retention', 'POST /recycle-bin/:id/restore',
-      'GET /registers', 'GET /registers/:key/duplicate-check', 'GET /registers/:key/records', 'POST /registers/:key/records', 'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id',
+      'GET /registers', 'GET /registers/:key/duplicate-check', 'GET /registers/:key/records', 'POST /registers/:key/records', 'GET /registers/:key/field-changes', 'GET /registers/:key/records/:id/field-changes', 'POST /registers/:key/records/:id/fields/:code/undo', 'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id',
       'POST /registers/:key/records/:id/submit', 'POST /registers/:key/records/:id/review', 'POST /registers/:key/records/:id/approve', 'POST /registers/:key/records/:id/reject',
       'POST /registers/:key/records/:id/claim', 'POST /registers/:key/records/:id/release', 'POST /registers/:key/records/:id/void',
       'GET /registers/:key/records/:id/history', 'GET /registers/:key/records/:id/versions', 'POST /registers/:key/records/:id/versions',
@@ -307,7 +307,7 @@ describe('hybrid mode list', () => {
       'GET /audit-log', 'POST /audit-log/exports', 'GET /audit-log/exports/:id/download', 'GET /audit-log/field-changes', 'GET /audit-log/field-history', 'GET /audit-log/integrity', 'GET /security-log', 'POST /security-log/exports', 'GET /security-log/exports/:id/download', 'GET /security-log/integrity', 'GET /system-log', 'GET /sessions/active', 'POST /sessions/:id/revoke', 'POST /users/:id/sessions/revoke', 'GET /admin/sessions', 'POST /admin/sessions/:id/end', 'GET /admin/job-runs', 'GET /admin/deployments', 'GET /admin/security-alerts', 'POST /admin/security-alerts/:id/ack', 'GET /settings/log-retention', 'PUT /settings/log-retention', 'GET /settings/security-alerts', 'PUT /settings/security-alerts', 'GET /reports/activity',
       'GET /admin/mail/status', 'POST /admin/mail/test', 'GET /admin/mail/outbox', 'POST /admin/mail/outbox/:id/retry', 'GET /admin/log-integrity/runs', 'POST /admin/log-integrity/runs', 'GET /admin/log-integrity/runs/:id', 'GET /health', 'POST /csp-report',
       // contract 0.11.1: the documents follow-up (Q130 to Q132)
-      'PATCH /sites/:id', 'GET /registers/:key/records/:id/slots', 'POST /registers/:key/records/:id/slots', 'POST /registers/:key/records/:id/slots/:slotId/files',
+      'PATCH /sites/:id', 'GET /sites/:id/field-changes', 'POST /sites/:id/fields/:code/undo', 'GET /registers/:key/records/:id/slots', 'POST /registers/:key/records/:id/slots', 'POST /registers/:key/records/:id/slots/:slotId/files',
       'DELETE /registers/:key/records/:id/slots/:slotId/files/:fileId', 'GET /snag-types', 'POST /snag-types', 'PATCH /snag-types/:id', 'GET /sites/:id/snags', 'POST /sites/:id/snags',
       'GET /snags/:id', 'PATCH /snags/:id', 'POST /snags/:id/photos', 'DELETE /snags/:id/photos/:photoId', 'POST /snags/:id/submit', 'POST /snags/:id/review', 'POST /snags/:id/approve',
       'POST /snags/:id/reject',
@@ -383,7 +383,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
       'GET /dashboard/alerts-strip',
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
-      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
+      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/field-undo', 'PUT /settings/field-undo', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       // contract 0.15.1: the shared layout of the side menu
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       // contract 0.15.41: Settings, Identity & themes

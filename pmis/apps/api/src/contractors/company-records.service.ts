@@ -27,6 +27,9 @@ const docBody = z.object({
   type_code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).optional(), title: text(160).nullable().optional(), doc_number: text(80).nullable().optional(),
   issued_on: z.string().nullable().optional(), expires_on: z.string().nullable().optional(), notes: text(2000).nullable().optional(), is_active: flag.optional(),
 }).strict();
+/** R3-7 step 4: the entry fields of a company document that can be undone one by one (not type_code, is_active or the file). */
+const UNDO_DOC_FIELDS = ['title', 'doc_number', 'issued_on', 'expires_on', 'notes'] as const;
+
 const typesBody = z.object({
   reason: z.string().trim().min(3).max(1000),
   types: z.array(z.object({
@@ -126,6 +129,31 @@ export class CompanyRecordsService {
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       throw e;
     }
+  }
+
+  /** R3-7 step 4: the entry fields of a company document changed inside the undo window, with the value before. The file itself is never undone. */
+  async docFieldChanges(auth: AuthContext, party: string, docId: string) {
+    await this.canRead(auth);
+    const partyId = this.id(party), docUuid = this.id(docId);
+    const exists = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text FROM company_documents WHERE id = ${docUuid}::uuid AND party_id = ${partyId}::uuid`);
+    if (!exists[0]) throw problems.notFound('The document does not exist.');
+    const w = await this.db.tx.$queryRaw<{ m: number }[]>(Prisma.sql`SELECT (reg_field_undo_policy_json() ->> 'window_minutes')::int AS m`);
+    const r = await this.db.tx.$queryRaw<{ j: { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string }[] }[]>(
+      Prisma.sql`SELECT doc_field_last_changes(${docUuid}::uuid) AS j`);
+    return { window_minutes: w[0]?.m ?? 30, items: (r[0]?.j ?? []).filter((x) => (UNDO_DOC_FIELDS as readonly string[]).includes(x.field)) };
+  }
+
+  /** R3-7 step 4: the old value of one entry field goes back through the normal document save (write right, version check, audit). */
+  async undoDocField(auth: AuthContext, party: string, docId: string, code: string, ifMatch: string | undefined) {
+    const { items } = await this.docFieldChanges(auth, party, docId);
+    const last = items.find((x) => x.field === code);
+    if (!last) throw new ProblemException(409, 'invalid_transition', { detail: 'This field has no change inside the undo window to put back.' });
+    const cur = await this.db.tx.$queryRaw<Record<string, unknown>[]>(
+      Prisma.sql`SELECT title, doc_number, issued_on::text, expires_on::text, notes FROM company_documents WHERE id = ${this.id(docId)}::uuid`);
+    if (JSON.stringify(cur[0]?.[code] ?? null) !== JSON.stringify(last.new_value ?? null)) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'The field was changed again after that change, so nothing was put back.' });
+    }
+    return this.saveDocument(party, docId, ifMatch, { [code]: last.old_value ?? null }, undefined);
   }
 
   async download(auth: AuthContext, party: string, docId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
