@@ -1,9 +1,10 @@
 import { Plus, Undo2 } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue, useCreateDelegation, useDelegations, useGroups, useRevokeDelegation, useRoles } from '@/api/admin';
 import { useMe } from '@/api/hooks';
-import { useRegions } from '@/api/sites';
+import { regionChoice, useRegions } from '@/api/sites';
 import type { DelegableRight, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
@@ -56,7 +57,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
           <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">{rights_all.map((r) => (
             <label key={r} className="flex items-center gap-1"><input type="checkbox" data-testid={`deleg-right-${r}`} checked={rights.includes(r)} onChange={(e) => setRights(e.target.checked ? [...rights, r] : rights.filter((x) => x !== r))} />{t(`right.${r}`)}</label>))}</div></fieldset>
       )}
-      <ScopePicker id="deleg-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r): [number, string] => [r.id, (ar && r.name_ar) || r.name_en])} value={reg} onChange={setReg} />
+      <ScopePicker id="deleg-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <p className="text-xs text-mute" data-testid="deleg-modules-note">{t('deleg.modules_unsupported')}</p>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} />{t('deleg.allow_redelegate')}</label>
       <div className="grid grid-cols-2 gap-3">
@@ -74,7 +75,9 @@ export function Delegation() {
   const toast = useToast();
   const [state, setState] = useState('active');
   const list = useDelegations(state), revoke = useRevokeDelegation();
-  const [dlg, setDlg] = useState<null | 'grant' | string>(null);
+  const [params, setParams] = useSearchParams();
+  const [dlg, setDlgState] = useState<null | 'grant' | string>(params.get('grant') === '1' ? 'grant' : null);
+  const setDlg = (v: null | 'grant' | string) => { setDlgState(v); if (params.has('grant')) { params.delete('grant'); setParams(params, { replace: true }); } };
   return (
     <div data-testid="page-delegation">
       <div className="mb-4 flex items-center gap-3">

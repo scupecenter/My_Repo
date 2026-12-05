@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useState } from 'react';
@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { DraftBar, useDraft } from '@/components/DraftBar';
 import { legacyKey } from '@/components/SavedViews';
+import { setExtra } from '@/lib/uiExtras';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { AuditLog } from './logs/AuditLog';
@@ -54,6 +55,25 @@ describe('saved views on the list screens', () => {
     await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Tripoli lean' }));
     expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
+  });
+
+  it('shows the folder field when saving, and hides it when the switch filter_folders is off', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<AuditLog />);
+    await screen.findAllByTestId(/^audit-table-row-/);
+    await u.click(screen.getByTestId('views-save'));
+    expect(screen.getByTestId('views-folder-name')).toBeInTheDocument();
+    cleanup();
+    setExtra('filter_folders', false);
+    try {
+      renderApp(<AuditLog />);
+      await screen.findAllByTestId(/^audit-table-row-/);
+      await u.click(screen.getByTestId('views-save'));
+      expect(screen.getByTestId('views-name')).toBeInTheDocument();
+      expect(screen.queryByTestId('views-folder-name')).toBeNull();
+      expect(screen.queryByTestId('views-recent')).toBeNull();
+    } finally { setExtra('filter_folders', true); }
   });
 
   it('keeps a private view to its owner; a shared one reaches the others, read-only', async () => {

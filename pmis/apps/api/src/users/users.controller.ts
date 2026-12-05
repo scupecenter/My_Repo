@@ -55,6 +55,11 @@ export class UsersController {
     return this.users.create(body);
   }
 
+  @Get(':id/effective-access')
+  effectiveAccess(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.users.effectiveAccess(auth, id);
+  }
+
   @Get(':id')
   async get(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<UserDetailDto> {
     const d = await this.users.get(auth, id);

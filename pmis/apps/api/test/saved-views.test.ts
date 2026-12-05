@@ -242,10 +242,16 @@ describe('drafts (Q115)', () => {
     expect((await zawia.api.call('put', `/me/drafts/${key}`, { payload: { a: 1 } })).status).toBe(404); // cannot read the task
     expect((await ann.api.call('put', '/me/drafts/record.issues.new', { payload: { a: 1 } })).status).toBe(403); // no create on issues
     expect((await ann.api.call('put', '/me/drafts/form.profile', { payload: { a: 1 } })).status).toBe(200);
+    // R3-6: the keys the web form drafts use: a dialog's test id, a Settings section (settings.<tab>.<section>); a key with a space or a slash is refused
+    expect((await ann.api.call('put', '/me/drafts/form.mi-resolve-dialog', { payload: { f: 'x' } })).status).toBe(200);
+    expect((await ann.api.call('put', '/me/drafts/form.settings.alerts.policy', { payload: { f: 'x' } })).status).toBe(200);
+    expect((await ann.api.call('put', '/me/drafts/form.a%20b', { payload: { f: 'x' } })).status).toBe(422);
     expect((await ann.api.call('put', '/me/drafts/bad key', { payload: {} })).status).toBe(422);
 
     expect((await ann.api.call('delete', `/me/drafts/${key}`)).status).toBe(204);
     expect((await ann.api.call('get', `/me/drafts/${key}`)).status).toBe(404);
+    // N-031: optional=true answers 204 for a missing draft
+    expect((await ann.api.call('get', `/me/drafts/${key}?optional=true`)).status).toBe(204);
   });
 });
 

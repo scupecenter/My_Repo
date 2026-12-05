@@ -261,7 +261,7 @@ describe('SLA rule sets: versions, publishing and applying to open tasks', () =>
     closedBefore = await openD1(-1);
     region1 = { site: await newSite(db, 1), start: await wd(db, 0) };
     await db.query(`UPDATE task_instances SET state = 'approved', actual_date = cal_today(), approved_date = cal_today() WHERE site_id = $1 AND sla_rule_id IS NOT NULL AND state = 'open'`, [closedBefore.site.id]);
-    const res = await admin.api.call('post', '/settings/sla-rule-sets', { reason: 'review of D-1 after the pilot' });
+    const res = await admin.api.call('post', '/settings/sla-rule-sets', { reason: 'review of D-1' });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ version: 2, status: 'draft', base_version: 1, is_active: false, effective_from: null, apply_to_open_tasks: null, rule_count: 49 });
     expect(res.headers.etag).toBe('"1"');
@@ -354,7 +354,10 @@ describe('SLA rule sets: versions, publishing and applying to open tasks', () =>
     expect(hist.body.items).toHaveLength(2);                                   // the base rule and the Tripoli override
     expect(hist.body.items.find((r: { region_id: number | null }) => r.region_id === null)).toMatchObject({ min_working_days: 4, max_working_days: 6, effective_from: today, set_version: 2 });
     expect(hist.body.items.find((r: { region_id: number | null }) => r.region_id === 1)).toMatchObject({ min_working_days: 2, max_working_days: 3 });
-    const old = await q<{ effective_to: string }>(db, `SELECT r.effective_to::text FROM sla_rules r JOIN task_definitions td ON td.id = r.task_def_id WHERE td.code = 'D1' AND r.min_working_days = 3`);
+    // the seed carries two task_definitions with code D1 (two workflow versions); the publish closes the rules of the draft's
+    // items only, so pin the read to the covered task_def: an unpinned read can pick the other version's still-open rule
+    const old = await q<{ effective_to: string }>(db, `SELECT r.effective_to::text FROM sla_rules r JOIN task_definitions td ON td.id = r.task_def_id WHERE td.code = 'D1' AND r.min_working_days = 3 AND r.task_def_id IN (SELECT i.task_def_id FROM sla_rule_set_items i WHERE i.set_id = $1) ORDER BY r.id`, [draftId]);
+    expect(old).toHaveLength(1);
     expect(old[0]!.effective_to).toBe(today);
     // the task opened before keeps version 1
     const grid = async (site: Site) => (await admin.api.call('get', `/sites/${site.id}/tasks`)).body.stages.flatMap((s: { tasks: unknown[] }) => s.tasks).find((t: { task_code: string }) => t.task_code === 'D1');

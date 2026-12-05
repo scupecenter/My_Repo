@@ -119,6 +119,8 @@ export function useEndSession() {
 }
 
 // ---------------------------------------------------------------- alerts, job runs, deployments, report
+/** N-095 (config diff): the audit rows of the settings (entity type setting), newest first, optionally one setting key. */
+export const useSettingChanges = (key: string) => usePaged<AuditRow>('setting-changes', '/audit-log', { entity_type: 'setting', entity_id: key.trim() || undefined });
 export const useJobRuns = (enabled = true) => usePaged<JobRun>('job-runs', '/admin/job-runs', {}, { enabled });
 export const useDeployments = (enabled = true) => usePaged<Deployment>('deployments', '/admin/deployments', {}, { enabled });
 export const useAlerts = (status: string) => usePaged<SecurityAlert>('security-alerts', '/admin/security-alerts', { status }, { limit: 50 });

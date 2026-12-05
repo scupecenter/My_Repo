@@ -85,7 +85,7 @@ export const handlers = [
     if (!a) return problem(422, 'validation_failed', 'Unknown mock account');
     const matched = state ? pending.get(state) : null;
     if (matched && matched !== a.email) return problem(401, 'unauthenticated', 'Signed in account does not match the registry row');
-    db().session = { account, linked: a.employee_id !== null, stepupAt: null, method: 'm365' };
+    db().session = { account, linked: a.employee_id !== null || account === 'guest', stepupAt: null, method: 'm365' }; // a guest has no employee ID and never links one (0872)
     save();
     return HttpResponse.json(sessionBody());
   }),
@@ -125,6 +125,20 @@ export const handlers = [
       : bucket === 'do_now' ? approvalsFor().map(toSummary)
       : db().tasks.filter((t) => (t.state === 'in_review' || t.state === 'in_approval') && t.submitted_by === v.employee_id && !canAct(t.level_kind)).map(toSummary);
     return counted(all, all.filter(keep).filter((x) => s.keep(x)), s.search);
+  }),
+
+  http.get(`${B}/me/menu-counts`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ approvals: approvalsFor().length, my_work: approvalsFor().length });
+  }),
+
+  // 0.15.850 (N-076): the counts of the "My day" strip (ui.features section my_day drives enabled and the change window)
+  http.get(`${B}/me/day`, () => {
+    const g = guard(); if (g) return g;
+    const v = viewer()!;
+    const md = (db().cfg.uiFeatures?.sections as Record<string, { enabled?: boolean; change_days?: number }> | undefined)?.my_day ?? {};
+    const late = v.key === 'pm' ? db().extra.filter((t) => t.sla?.colour === 'red').length : 0;
+    return HttpResponse.json({ enabled: md.enabled !== false, late, due_today: 0, awaiting_my_approval: approvalsFor().length, followed_changed: 0, change_days: md.change_days ?? 3 });
   }),
 
   // ---- approvals

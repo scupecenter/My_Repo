@@ -31,4 +31,47 @@ describe('outbound notifications', () => {
     expect(await errCode(api.post('/settings/integrations/outbound/destinations', { body: { ...base, target: 'https://example.test/hook', events: [] } }))).toBe('422:validation_failed');
     expect(await errCode(api.put('/settings/integrations/outbound/enabled', { version: cur.version + 5, body: { enabled: true, reason: 'Stale test' } }))).toBe('412:precondition_failed');
   });
+
+  it('record kinds show a register filter that is saved with the destination', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('outbound-add'));
+    expect(screen.queryByTestId('outbound-register-issues')).toBeNull();
+    await u.click(await screen.findByTestId('outbound-event-record_approved'));
+    await u.click(await screen.findByTestId('outbound-register-issues'));
+    expect(screen.getByTestId('outbound-register-issues')).toBeChecked();
+    const ov = await api.get<{ event_kinds: string[]; register_keys: string[] }>('/settings/integrations/outbound');
+    expect(ov.event_kinds).toEqual(expect.arrayContaining(['record_created', 'record_status_changed', 'record_approved', 'record_deleted']));
+    expect(ov.register_keys.length).toBeGreaterThan(0);
+  }, 30_000);
+  it('N-063: lists WhatsApp, SMS and Telegram as webhook routes; no provider setup in the app', async () => {
+    await signIn('pm');
+    open();
+    expect(await screen.findByTestId('outbound-channel-whatsapp')).toHaveTextContent(/webhook/);
+    expect(screen.getByTestId('outbound-channel-sms')).toBeInTheDocument();
+    expect(screen.getByTestId('outbound-channel-telegram')).toBeInTheDocument();
+  });
+});
+
+describe('N-094: Slack or Teams destination', () => {
+  it('shows only the approval and SLA kinds, takes a Slack URL and lists the host only', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('outbound-add'));
+    await u.selectOptions(await screen.findByTestId('outbound-kind'), 'chat');
+    expect(screen.queryByTestId('outbound-event-task_assigned')).toBeNull();
+    expect(screen.getByTestId('outbound-event-approval_due')).toBeInTheDocument();
+    expect(screen.getByTestId('outbound-event-sla_escalation')).toBeInTheDocument();
+    expect(screen.queryByTestId('outbound-secret')).toBeNull();
+    const body = { kind: 'chat', label: 'Ops chat', events: ['approval_due'], active: true, reason: 'Owner released chat alerts' };
+    expect(await errCode(api.post('/settings/integrations/outbound/destinations', { body: { ...body, target: 'https://example.test/hook' } }))).toBe('422:validation_failed');
+    expect(await errCode(api.post('/settings/integrations/outbound/destinations', { body: { ...body, target: 'https://hooks.slack.com/services/T0/B0/SECRETPART', events: ['task_assigned'] } }))).toBe('422:validation_failed');
+    await api.post('/settings/integrations/outbound/destinations', { body: { ...body, target: 'https://hooks.slack.com/services/T0/B0/SECRETPART' } });
+    const ov = await api.get<{ destinations: { kind: string; target: string }[] }>('/settings/integrations/outbound');
+    const d = ov.destinations.find((x) => x.kind === 'chat');
+    expect(d?.target).toBe('https://hooks.slack.com/\u2026');
+    expect(JSON.stringify(ov)).not.toContain('SECRETPART');
+  }, 30_000);
 });

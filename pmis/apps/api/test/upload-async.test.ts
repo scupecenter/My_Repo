@@ -310,7 +310,7 @@ describe('a big one-template upload (a single batch) is staged in the background
   it('New sites with more rows than the threshold: 202 parsing, then the batch of every row (no "column reference kind is ambiguous")', async () => {
     await setAsyncRows(10);
     const n = 45;
-    const rows = Array.from({ length: n }, (_, i) => ({ 'Site ID': `NS${TAG}${String(i).padStart(3, '0')}`, Region: 'Sebha', 'Site Name (EN)': `Big ${i}`, 'Delivery Scenario': 'New Build' }));
+    const rows = Array.from({ length: n }, (_, i) => ({ 'Site ID': `NS${TAG}${String(i).padStart(3, '0')}`, Region: 'Sebha', 'Site Name (EN)': `Big ${i}`, 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 }));
     const file = await fillTemplate((await downloadTemplate(admin.api, 'TPL-NEW-SITES')).buffer, rows);
     const up = await uploadFile(admin.api, file);
     expect(up.status).toBe(202);
