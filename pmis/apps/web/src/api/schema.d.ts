@@ -8202,12 +8202,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The AI configuration (0.15.1661)
+         * The AI configuration (0.15.4996)
          * @description Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
          */
         get: operations["getAiConfig"];
         /**
-         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
+         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.4996)
          * @description A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
          */
         put: operations["setAiConfig"];
@@ -8227,7 +8227,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or replace one provider key (write-only, encrypted at rest) (0.15.1661)
+         * Set or replace one provider key (write-only, encrypted at rest) (0.15.4996)
          * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
          */
         put: operations["setAiKey"];
@@ -8246,12 +8246,63 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The per-use audit of AI calls of one day (admin) (0.15.1661)
+         * The per-use audit of AI calls of one day (admin) (0.15.4996)
          * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
          */
         get: operations["listAiCalls"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/draft-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft text for one site (0.15.4996+, citations spec)
+         * @description The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        site_id: string;
+                        instruction?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The draft and its sources. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -19038,7 +19089,20 @@ export interface components {
             /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
             retention_days: number;
         };
-        /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
+        /** @description One record an AI answer used (the citations spec); entity site links to /sites/:id. */
+        AiSource: {
+            entity: string;
+            id: string;
+            display: string;
+        };
+        /** @description A feature answer: the audit row id, the draft text and the records it read. */
+        AiAnswer: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            sources: components["schemas"]["AiSource"][];
+        };
+        /** @description 0.15.4996. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {
             /** @description access is not off. */
             enabled?: boolean;
