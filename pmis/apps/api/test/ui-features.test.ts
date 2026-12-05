@@ -188,6 +188,25 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(back.status).toBe(200);
   });
 
+  it('the acceptance section (1421): seeded off, checked, closed, saved on its own and put back', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    expect(cur.body.sections.acceptance).toEqual(ACCEPTANCE_SEED);
+    const bad = await putUiFeatures(admin, { sections: { acceptance: { fail_opens_snag: 'yes', snag_type_id: 'x', snag_severity: 'low', snag_scope: 'XX', gate_codes: ['G 1'], pass_rate_amber: 101, pass_rate_red: 'a', extra: 1 } }, reason: 'Bad values' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/acceptance/fail_opens_snag:invalid', '/sections/acceptance/snag_type_id:invalid', '/sections/acceptance/snag_severity:invalid', '/sections/acceptance/snag_scope:invalid',
+      '/sections/acceptance/gate_codes:invalid', '/sections/acceptance/pass_rate_amber:out_of_range', '/sections/acceptance/pass_rate_red:invalid', '/sections/acceptance/extra:unknown_key']));
+    const crossed = await putUiFeatures(admin, { sections: { acceptance: { ...ACCEPTANCE_SEED, pass_rate_amber: 70, pass_rate_red: 80 } }, reason: 'Red above amber' });
+    expect(crossed.status).toBe(422);
+    const ON = { ...ACCEPTANCE_SEED, gate_requires_pass: true, gate_codes: ['G3'], pass_rate_in_report: true, pass_rate_amber: 85, pass_rate_red: 60 };
+    const ok = await putUiFeatures(admin, { sections: { acceptance: ON }, reason: 'Turn on the gate and the rate' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.acceptance).toEqual(ON);
+    expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
+    const back = await putUiFeatures(admin, { sections: { acceptance: ACCEPTANCE_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
+    expect(back.body.sections.acceptance).toEqual(ACCEPTANCE_SEED);
+  });
+
   it('the fixed lists SiteStatus and AbsenceKind (0849): seeded, critical, and their codes cannot be added, removed or deactivated', async () => {
     for (const [code, n] of [['SiteStatus', 5], ['AbsenceKind', 4]] as const) {
       const r = await db.query('SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = $1 AND is_active', [code]);
