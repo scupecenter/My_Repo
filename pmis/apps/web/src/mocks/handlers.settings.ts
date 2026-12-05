@@ -25,6 +25,8 @@ const C = () => db().cfg;
 /** W8 (0.15.64): the defaults of the Display menu, the seed look until an admin saves them. */
 const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true }, version: 0 } as TableDisplaySetting);
 /** 0.15.102: the interface features, the seed until an admin saves them. */
+/** One saved ui.features section (for the handlers of other screens that read a setting). */
+export const getUiFeaturesSection = (name: string): unknown => (UF().sections as unknown as Record<string, unknown>)[name];
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
@@ -47,6 +49,7 @@ const ALERT_RULES: AlertRuleRow[] = [
   },
 ];
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
+let frate: { rates: { role: string; hourly: number; active: boolean }[]; version: number } = { rates: [], version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
 let scoreAdj: { points: number; reason: string } | null = null;
@@ -2321,6 +2324,12 @@ export const settingsHandlers = [
           if (!['card_keys', 'still'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'time_tracking') {
+        for (const k of Object.keys(o)) if (!['enabled', 'allow_timer', 'billable_flag', 'require_note', 'max_hours_per_day', 'week_start', 'lock_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of ['enabled', 'allow_timer', 'billable_flag', 'require_note'] as const) if (o[k] !== undefined && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        if (o.max_hours_per_day !== undefined && (!Number.isInteger(o.max_hours_per_day) || (o.max_hours_per_day as number) < 1 || (o.max_hours_per_day as number) > 24)) errs.push({ path: `${path}/max_hours_per_day`, code: 'out_of_range' });
+        if (o.lock_days !== undefined && (!Number.isInteger(o.lock_days) || (o.lock_days as number) < 0 || (o.lock_days as number) > 30)) errs.push({ path: `${path}/lock_days`, code: 'out_of_range' });
+        if (o.week_start !== undefined) oneOf(o, path, 'week_start', ['sat', 'sun', 'mon']);
       } else if (name === 'calendar_feed') {
         for (const k of Object.keys(o)) {
           if (!['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
@@ -2538,6 +2547,36 @@ export const settingsHandlers = [
     const r = reasonErr(b.reason); if (r) return r;
     perf = { thresholds: b.thresholds, version: perf.version + 1 };
     return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(perf.version));
+  }),
+  http.get(`${B}/settings/finance-budgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: null, updated_by: null }, tag(fbud.version)); }),
+  http.put(`${B}/settings/finance-budgets`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, fbud.version); if (p) return p;
+    const b = await body<{ reason?: string; budgets: typeof fbud.budgets }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const seen = new Set<string>();
+    for (const [i, l] of b.budgets.lines.entries()) {
+      if (seen.has(`${l.scope}:${l.ref}`)) return problem(422, 'validation_failed', 'One line per site or contractor.', { errors: [{ path: `/budgets/lines/${i + 1}/ref`, code: 'duplicate' }] });
+      seen.add(`${l.scope}:${l.ref}`);
+    }
+    fbud = { budgets: b.budgets, version: fbud.version + 1 };
+    return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(fbud.version));
+  }),
+  http.get(`${B}/settings/finance-rates`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ rates: frate.rates, currency: fbud.budgets.currency, version: frate.version, can_edit: true, updated_at: null, updated_by: null }, tag(frate.version)); }),
+  http.put(`${B}/settings/finance-rates`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, frate.version); if (p) return p;
+    const b = await body<{ reason?: string; rates: { rates: typeof frate.rates } }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const seen = new Set<string>();
+    for (const [i, x] of b.rates.rates.entries()) {
+      if (seen.has(x.role)) return problem(422, 'validation_failed', 'One row per role.', { errors: [{ path: `/rates/${i + 1}/role`, code: 'duplicate' }] });
+      seen.add(x.role);
+    }
+    frate = { rates: b.rates.rates, version: frate.version + 1 };
+    return HttpResponse.json({ rates: frate.rates, currency: fbud.budgets.currency, version: frate.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(frate.version));
   }),
   // ------------------------------------------------------------------ company score (K5, migration 0878)
   http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: scoreCfg.weights, adjust_bound: scoreCfg.adjust_bound, grace_days: scoreCfg.grace_days, items: [scoreOf()] }); }),
