@@ -54,16 +54,19 @@ type Plan = { id: string; item_code: string; version: number; points: ManualPlan
 type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
-type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
+type SubItemMock = { link_type: string; link_name_en: string; link_name_ar: string; kind: string; id: string; label: string; state: string | null; href: string | null };
+type State = { checklists: Record<string, CheckItem[]>; subs: Record<string, SubItemMock[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
+  if (!s) { s = { checklists: {}, subs: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
   return s;
 };
 
 /** Q349: the pipeline style in force (the site page follows the same setting as the dashboard). */
+/** Test seed (UX-6 step 2): the linked records of one record that may count as sub-items of its checklist. */
+export const seedChecklistSubs = (kind: string, id: string, rows: SubItemMock[]): void => { S().subs[`${kind}:${id}`] = rows; };
 export const pipelineVariant = (): PipelineVariant => S().variant;
 
 /** The value of an item in force on a date (latest effective date on or before it, then the highest version). */
@@ -215,6 +218,19 @@ export const dashboardHandlers = [
         available: true,
         items: top.slice(0, 4).map((r) => ({ tag: r.band === 'high' ? 'act_now' : 'watch', risk_code: r.risk_code, statement: r.statement, score: r.score, band: r.band, risk_owner: r.risk_owner, region_id: r.region_id })),
       },
+    });
+  }),
+  // 0.15.896: the On-Air board of the regions, a fixed demo board for the current month
+  http.get(`${B}/dashboard/on-air-board`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const today = tripoliToday();
+    const row = (rank: number, id: number, code: string, en: string, ar: string, sites: number, total: number, tm: number, lm: number, st: number, best: number) => ({
+      rank, region_id: id, code, name_en: en, name_ar: ar, sites, on_air_total: total, on_air_pct: Math.round((total / sites) * 1000) / 10, this_month: tm, last_month: lm, streak_months: st, best_streak_months: best,
+    });
+    return HttpResponse.json({
+      available: true, as_of: today, month: today.slice(0, 7),
+      items: [row(1, 1, 'Tripoli', 'Tripoli', 'طرابلس', 40, 18, 4, 3, 5, 5), row(2, 4, 'Benghazi', 'Benghazi', 'بنغازي', 30, 11, 2, 2, 3, 4), row(2, 2, 'Middle', 'Middle', 'الوسط', 25, 7, 2, 2, 3, 3), row(4, 7, 'Sebha', 'Sebha', 'سبها', 12, 1, 0, 1, 0, 1)],
     });
   }),
   // 0.15.869: weekly issues opened against closed, a fixed demo series ending in the current ISO week
@@ -595,6 +611,57 @@ export const dashboardHandlers = [
     const g = guard(); if (g) return g;
     if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this task');
     const list = S().checklists[params.id as string] ?? [];
+    const at = list.findIndex((x) => x.id === params.iid);
+    if (at < 0) return problem(404, 'not_found', 'Not found');
+    list.splice(at, 1);
+    list.forEach((x, n) => { x.position = n; });
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ---------------------------------------------------------------- UX-6 step 1: the checklist of a snag or a register record (the same edit right as the task above)
+  http.get(`${B}/checklists/:kind/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const k = `${params.kind}:${params.id}`;
+    const items = (S().checklists[k] ??= []) as (CheckItem & { weight?: number })[];
+    const wk = ((db().cfg.uiFeatures?.sections as Record<string, { weighted_kinds?: string[] }> | undefined)?.checklists?.weighted_kinds ?? []) as string[];
+    const weighted = wk.includes(params.kind as string);
+    const w = (i: { weight?: number }) => (weighted ? (i.weight ?? 1) : 1);
+    // UX-6 step 2: the linked records of the listed link types count as sub-items (weight 1); done = the state is in done_states.
+    const cl = (db().cfg.uiFeatures?.sections as Record<string, { sub_item_link_types?: string[]; done_states?: string[] }> | undefined)?.checklists;
+    const types = cl?.sub_item_link_types ?? [], doneSt = (cl?.done_states ?? ['approved', 'closed', 'completed', 'done']).map((x) => x.toLowerCase());
+    const sub = (S().subs[k] ?? []).filter((x) => types.includes(x.link_type)).map((x) => ({ ...x, done: x.state !== null && doneSt.includes(x.state.toLowerCase()) }));
+    const sd = sub.filter((x) => x.done).length;
+    const tot = items.reduce((a, i) => a + w(i), 0) + sub.length, dn = items.filter((i) => i.done).reduce((a, i) => a + w(i), 0) + sd;
+    return HttpResponse.json({ kind: params.kind, entity_id: params.id, can_edit: canPropose(), done: items.filter((i) => i.done).length + sd, total: items.length + sub.length,
+      pct: tot ? Math.round((dn * 1000) / tot) / 10 : null, weighted, items: items.map((i) => ({ ...i, weight: i.weight ?? 1 })), sub_items: sub });
+  }),
+  http.post(`${B}/checklists/:kind/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this record');
+    const b = (await request.json()) as { label?: string; weight?: number };
+    const label = (b.label ?? '').trim();
+    if (!label || label.length > 200) return fields('/label', 'invalid_length');
+    const list = (S().checklists[`${params.kind}:${params.id}`] ??= []) as (CheckItem & { weight?: number })[];
+    if (list.length >= 50) return fields('/label', 'too_many');
+    const it = { id: crypto.randomUUID(), position: list.length, label, weight: b.weight ?? 1, done: false, done_by: null, done_at: null };
+    list.push(it);
+    return HttpResponse.json(it, { status: 201 });
+  }),
+  http.patch(`${B}/checklists/:kind/:id/:iid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this record');
+    const it = (S().checklists[`${params.kind}:${params.id}`] ?? []).find((x) => x.id === params.iid);
+    if (!it) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { done?: boolean };
+    it.done = b.done === true;
+    it.done_by = it.done ? { id: me().id, display_name: me().display_name } : null;
+    it.done_at = it.done ? new Date().toISOString() : null;
+    return HttpResponse.json({ weight: 1, ...it });
+  }),
+  http.delete(`${B}/checklists/:kind/:id/:iid`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this record');
+    const list = S().checklists[`${params.kind}:${params.id}`] ?? [];
     const at = list.findIndex((x) => x.id === params.iid);
     if (at < 0) return problem(404, 'not_found', 'Not found');
     list.splice(at, 1);
