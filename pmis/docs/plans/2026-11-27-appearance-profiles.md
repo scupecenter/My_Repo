@@ -1,5 +1,7 @@
 # Appearance profiles (items 1-3 of the improvement proposal)
 
+Status (checked against main 2026-12-04): appears built, 14 of 14 identifiers and paths it names exist in the code.
+
 Owner approval 2026-11-27 (WhatsApp, "implement the whole proposal"). Migration 0241, contract 0.15.230.
 
 ## What a profile is

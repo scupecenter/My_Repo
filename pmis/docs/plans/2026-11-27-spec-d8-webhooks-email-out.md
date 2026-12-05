@@ -1,5 +1,7 @@
 # Spec: D8 webhooks and email-out
 Status: not built. Source: Main 8:27 (from the owner), quoted: "to be built with a settings switch to enable or disable it. Build with the safest defaults: off by default, admin-only config, audited, destinations set only by an admin, honours disable_export and sharing locks, no permission widening, secrets never logged or exposed, additive migrations, new tables classified in data_reset_plan via in-place patch."
+
+Carrier check (2026-12-04, against main and open PR heads): record-event webhooks merged in #662 (migration 860); outbound destinations exist on main (migration 612). Chat webhooks (Slack, Teams) are open in #1812. Not verified: every point of this spec.
 ## Requirements
 - Settings switch (off by default); admin-only configuration; every change audited.
 - Destinations set only by an admin; secrets stored through the existing secret mechanism, never logged or returned by the API.
