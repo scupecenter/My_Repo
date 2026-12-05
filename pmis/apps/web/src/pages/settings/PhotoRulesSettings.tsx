@@ -13,7 +13,7 @@ export function PhotoRulesSettingsCard() {
   const [radius, setRadius] = useState<string | null>(null);
   const [inApp, setInApp] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <QueryFallback queries={[q]} testid="pr-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="dpg-loading" />;
   const cur = q.data;
   const curRadius = cur.photo_geofence_m ?? 300, curInApp = cur.require_in_app_camera ?? false;
   const r = radius ?? String(curRadius), a = inApp ?? curInApp;
@@ -25,14 +25,14 @@ export function PhotoRulesSettingsCard() {
     <section className="card mt-4 space-y-4 p-4" data-testid="page-photo-rules">
       <div><h2 className="font-bold">{t('photoRules.title')}</h2><p className="text-sm text-mute">{t('photoRules.note')}</p></div>
       <label className="block text-xs font-semibold text-mute">{t('photoRules.radius')}
-        <input type="number" min={50} max={100000} step={1} className="input mt-1 w-full" data-testid="pr-radius" value={r} onChange={(e) => setRadius(e.target.value)} />
+        <input type="number" min={50} max={100000} step={1} className="input mt-1 w-full" data-testid="dpg-radius" value={r} onChange={(e) => setRadius(e.target.value)} />
         <span className="font-normal">{t('photoRules.radius_note')}</span></label>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="pr-in-app" checked={a} onChange={(e) => setInApp(e.target.checked)} />
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="dpg-in-app" checked={a} onChange={(e) => setInApp(e.target.checked)} />
         <span><span className="font-semibold">{t('photoRules.in_app')}</span><span className="block text-xs text-mute">{t('photoRules.in_app_note')}</span></span></label>
-      {!valid && <p role="alert" className="text-lateInk" data-testid="pr-invalid">{t('photoRules.invalid')}</p>}
-      <button className="btn btn-accent" data-testid="pr-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {!valid && <p role="alert" className="text-lateInk" data-testid="dpg-invalid">{t('photoRules.invalid')}</p>}
+      <button className="btn btn-accent" data-testid="dpg-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="pr-dialog" title={t('photoRules.title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+        <FormDialog open onClose={() => setOpen(false)} testid="dpg-dialog" title={t('photoRules.title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: cur.version, reason, ...(n !== curRadius ? { photo_geofence_m: n } : {}), ...(a !== curInApp ? { require_in_app_camera: a } : {}) }, { onSuccess: () => { toast(t('settings.audited')); done(); } })}>
           <p className="text-sm text-mute">{t('photoRules.confirm')}</p>
         </FormDialog>
