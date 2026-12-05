@@ -8,9 +8,9 @@
 
 **Input:** `GSDN_Site_Master_Template.xlsx`, uploaded by the product owner on 2026-11-04 with the request "study the file and determine how the data will be loaded into the system". The file was read read-only with openpyxl (`python3 -I`, scripts kept outside the upload folder); no macro or formula was run.
 
-**Compared with:** `GSDN_Site_Master.xlsx` (repository root, 23 sheets, 187 Master columns); `CLAUDE.md`; `docs/spec/registers-and-streams.md`, `stories-templates-and-import.md`, `task-catalogue.csv`, `technical-decisions-2026-11-04.md`; migrations 0019, 0025, 0027, 0037, 0049 to 0051, 0053, 0057, 0060; `apps/api/src/master-import/`, `apps/api/src/templates/`, `apps/api/src/registers/`; `tools/master-import/mapping.csv`.
+**Compared with:** `GSDN_Site_Master.xlsx` (repository root, 23 sheets, 187 Master columns); `owner-answers-2026-11-04.md`; `docs/spec/registers-and-streams.md`, `stories-templates-and-import.md`, `task-catalogue.csv`, `technical-decisions-2026-11-04.md`; migrations 0019, 0025, 0027, 0037, 0049 to 0051, 0053, 0057, 0060; `apps/api/src/master-import/`, `apps/api/src/templates/`, `apps/api/src/registers/`; `tools/master-import/mapping.csv`.
 
-**Rule kept throughout:** CLAUDE.md "Real data is uploaded through the system after it is complete". This plan describes the load for that moment and the work needed before it. Q351 also applies: historical dates go through the same checks as live data, and there is no "accept without workflow" for the one-time load.
+**Rule kept throughout:** the owner's data is uploaded through the system after it is complete. This plan describes the load for that moment and the work needed before it. Q351 also applies: historical dates go through the same checks as live data, and there is no "accept without workflow" for the one-time load.
 
 ---
 
@@ -23,7 +23,7 @@
    - B3. **Workspace has no way to create a site** (no `POST /sites`, no site template; Q350: P3 never creates a site). With no sites, every row is `site_not_in_pmis`.
    - B4. **Stage 1 has no dates** (TSSR Submitted / Approved, LLD Approved and SAR are empty or absent), so Site Release (MS1) cannot be derived. Gate W stays closed and every PRE-CW and CW row of the Master would be held `gate_locked` (Q208).
    - B5. Historical tasks carry **no documents**, and submit requires the mandatory slots (B6 layout, B7 approval email and CW DN, B8 / B9 MOS proof, B13 PAC certificate, and others).
-3. **Recommended path:** prepare the settings (section 3.1). Create the 469 sites through a new bulk "New site" template (gap G1). Load the register sheets through Workspace-issued register templates (TPL-RF, TPL-ACQ, TPL-PRM, TPL-PO, TPL-GECOL, TPL-HLC, TPL-ASB, TPL-RSK). Each upload is one batch that goes to L2. Then load the Master sheet through the P3 legacy import: preview, comparison report, apply in `submit` mode, one batch per stream, L2 decides. During the parallel run, P3 is used in preview mode only.
+3. **Recommended path:** prepare the settings (section 3.1). Create the 469 sites through a new bulk "New site" template (gap G1). Load the register sheets through Workspace-issued register templates (TPL-RF, TPL-ACQ, TPL-PRM, TPL-PO, TPL-GECOL, TPL-HLC, TPL-ASB, TPL-RSK). Each upload is one batch that goes to L2. Then load the Master sheet through the P3 legacy import: preview, comparison report, apply in `submit` mode, one batch per stream, L2 decides. P3 is used in preview mode only.
 4. **Owner questions:** Q460 to Q469 (section 6).
 
 ---
@@ -37,7 +37,7 @@
 | Size | 1.07 MB zipped, 100 package parts, 7.4 MB unzipped (inside the guard limits: 500 parts, 40 MB) |
 | Macros, ActiveX, embedded objects | None |
 | External links | **1** (`xl/externalLinks/externalLink1.xml`), pointing at an `.xlsb` copy of the Master on a user's PC. No formula and no defined name uses it (it is orphaned), but the guard refuses the whole file because the part exists. |
-| `_tpl` sheet | **Absent.** The file carries no `template_id` or `version`. It is not a Workspace-issued template, so the Templates upload rejects it (CLAUDE.md "Approved templates only"; R8). Only the admin legacy path (P3, Q1) can read it. |
+| `_tpl` sheet | **Absent.** The file carries no `template_id` or `version`. It is not a Workspace-issued template, so the Templates upload rejects it (owner-answers-2026-11-04.md "Approved templates only"; R8). Only the admin legacy path (P3, Q1) can read it. |
 | Hidden sheets | None. All 10 sheets are visible. |
 | Hidden columns | One filter-helper column each on RF & Design (BF), Acquisition (AE), Permission Log (Q), GECOL (W), HLC (O) and PR-PO (M). They hold `SUBTOTAL` formulas only. |
 | Sheet protection | None |
@@ -278,7 +278,7 @@ The template is matched by its own headers. The file's columns are one letter to
 | As-Built | none (AI maps to `cw_as_built_submitted`) |
 | Setting | `tblRegionVendor` (Warehouse D58 table `warehouse_region_vendors`; empty) |
 
-The fix needs no code. The System Admin adds custom fields to the register (CLAUDE.md "Custom fields") with "appears in templates" on; the templates are re-issued with a new version. Size S (configuration).
+The fix needs no code. The System Admin adds custom fields to the register (owner-answers-2026-11-04.md "Custom fields") with "appears in templates" on; the templates are re-issued with a new version. Size S (configuration).
 
 ---
 
@@ -298,7 +298,7 @@ The fix needs no code. The System Admin adds custom fields to the register (CLAU
 | P8 | Mapping of Master AR / AS | mapping screen (`tpl_mapping_save`) | Q467 | decision |
 | P9 | Contractors register: the companies named in PR-PO J (57 distinct names), with their company type and an active contract (Q324) | TPL-CTR | owner | owner data |
 | P10 | Warehouse items and need rules | seeded (0053); not in this file | owner (Q277 to Q279) | open, not needed for this file |
-| P11 | The structural freeze (B9) set for the pilot | Settings | admin | process |
+| P11 | The structural freeze (B9) window | Settings | admin | process |
 
 The importing user needs these rights:
 - **Registers:** the uploader of a register batch is its L1 (Data Entry) holder, with the import grant in the region.
@@ -320,7 +320,6 @@ The importing user needs these rights:
 | 8 | Risk Register (25) | TPL-RSK | one batch → L2 Risk |
 | 9 | **Master** (CW history, 380 sites) | P3: `POST /master-import/runs` (preview) → resolve the exceptions → `POST /master-import/runs/{id}/apply` with `mode = submit`, a reason and step-up | one group, one batch per stream (only CW has data). L1 is the caller; L2 of each stage decides row by row or all at once. Held rows (gate, predecessor) are sent again when unlocked. |
 | 10 | Documents of the historical tasks | the task slots (drag and drop), by the L1 holders | each submit includes its documents (the unit of approval is the whole task). See Q462. |
-| 11 | Parallel run (1 month) | P3 preview only (never apply), weekly, with the live Master | comparison report (`/runs/{id}/export`), each difference resolved: Workspace correct, Master correct, fixed, ignored |
 
 Why registers come before the Master:
 - TI-07 says so.
@@ -332,10 +331,10 @@ Why registers come before the Master:
 
 **Rehearsal.** Run steps 1 to 9 once on a non-production copy with the same controls (internal server, real accounts), then discard it. Read the rejected-rows reports and the comparison report before the real load. **ASSUMPTION:** whether a rehearsal on real data outside production is allowed is the owner's decision (Q463).
 
-### 3.3 Parallel-run comparison
+### 3.3 Master comparison
 
 - P3 compares only the Master sheet's typed task columns (`mi_columns` typed). Identity, scope, calc, Dismantle and Issue columns are reported as `owned_elsewhere`, `calculated` or `issue_projection`, or not compared.
-- The acceptance criterion "the real Master import matches 100% of milestone dates" (CLAUDE.md Rollout) **cannot be checked against this file**: its milestone columns (V, AW, BP, BZ and the others) are empty, because the formulas were removed. The parallel run needs the live formula Master, uploaded as it is, to P3 (Q463).
+- The acceptance criterion "the real Master import matches 100% of milestone dates" (docs/test-plans/p1-test-plan.md) **cannot be checked against this file**: its milestone columns (V, AW, BP, BZ and the others) are empty, because the formulas were removed. The comparison needs the live formula Master, uploaded as it is, to P3 (Q463).
 - A site created in Workspace but absent from the uploaded file is reported `site_not_in_master`. A Site ID in the file but not in Workspace is reported `site_not_in_pmis`.
 
 ### 3.4 Owner-data items of `technical-decisions-2026-11-04.md`
@@ -364,7 +363,7 @@ Why registers come before the Master:
 |---|---|---|---|
 | G1 | **No site creation.** There is no `POST /sites` and no site template. P3 never creates a site (Q350). The scope columns X:AG have no write path except Change Control on an existing site. | Build the Q46 default: a "New site" form in the Site Register, with an Identity section stored in the site's RF & Design record and a Scope section (X:AG). Add a bulk template `TPL-SITE-NEW` (Site ID, Region, Name, identity, scope) through batch → L2 of the stage-1 row. Contract first, then migration (`site_create` definer function, region check, duplicate refusal DQ01, workflow version), API, web and tests. | L |
 | G2 | **The upload guard refuses external links**, and **CL is renamed**. | (a) The owner breaks the link and saves the file again (no code). (b) Restore CL3, or add a header alias table for the Master (`master_column_aliases`, read by `mi_stage_run`, edited on the mapping screen, audited) so a known rename is accepted and reported. | S |
-| G3 | **The register sheets have no loader in P3** (Q352). The columns of this file differ from the issued templates (sections 1.3 and 2.2). | **Built 2026-11-05 (CHANGELOG 103):** the offline helper `tools/master-import/fill-templates.py` with one mapping file per register (now in `apps/api/src/master-import/register-maps/`, shared with the API since CHANGELOG 135; README in `tools/master-import/`; questions Q490 to Q494). It covers TPL-RF, ACQ, PRM, PO, GECOL, HLC, ASB and RSK. Later, if the owner wants register sheets compared in the parallel run: a per-register column mapping in P3 (structure, preview, comparison). | S–M (helper); L (P3 extension) |
+| G3 | **The register sheets have no loader in P3** (Q352). The columns of this file differ from the issued templates (sections 1.3 and 2.2). | **Built 2026-11-05 (CHANGELOG 103):** the offline helper `tools/master-import/fill-templates.py` with one mapping file per register (now in `apps/api/src/master-import/register-maps/`, shared with the API since CHANGELOG 135; README in `tools/master-import/`; questions Q490 to Q494). It covers TPL-RF, ACQ, PRM, PO, GECOL, HLC, ASB and RSK. Later, if the owner wants register sheets compared: a per-register column mapping in P3 (structure, preview, comparison). | S–M (helper); L (P3 extension) |
 | G4 | **Stage 1 has no data** (TSSR, LLD, SAR, selection date), so MS1 and gate W never open and the CW history is held (Q208). | Owner data: the dates per site (Q461). With them, no code is needed. Without them, any "historical Site Release" rule is a new owner decision and an ADR (it would bypass D32). Not proposed by default. | data / L |
 | G5 | **No documents for historical tasks**, while submit needs the mandatory slots. | Owner decision (Q462): (a) scan and upload; (b) an admin "accept without document" override per task (exists, reason and step-up, flagged in KPIs); (c) a one-time, owner-approved historical waiver, built as a Document Library rule "not required for tasks loaded from the Master before date X", audited and flagged. | none / none / M |
 | G6 | **Master AR / AS are unmapped.** | One row each on the mapping screen once Q467 is answered (B6 `actual_date` → AR, B7 `actual_date` → AS is the catalogue reading). | S |
@@ -524,7 +523,7 @@ No effect on the load: P3 composes the Master headers from rows 1 to 3, and the 
 | Q460 | **Site creation.** Workspace cannot create sites today. May we build the "New site" form and a bulk template (Q46 default: identity stored in RF & Design, one approval on the stage-1 row), and create the 469 sites from it? When the Master and RF & Design disagree on identity (section 5.5), is RF & Design the source (D46)? | Nothing is loaded. RF & Design is the identity source. |
 | Q461 | **Stage 1 dates.** TSSR Submitted / Approved, LLD Approved and the SAR date are empty, so Site Release cannot be derived and every CW date stays held. Can you provide them per site? If not, what is the Site Release date of a site already in CW? | CW history is held, never forced. No date is invented. |
 | Q462 | **Documents of historical tasks.** Upload the scans (layout, approval email and CW DN, MOS proof, PAC certificate) per task? Or one admin "accept without document" override per task (flagged in KPIs)? Or a one-time historical waiver for tasks before a cut-off date? | The normal rule: the mandatory slots must be filled before submit. |
-| Q463 | **Which file is the authority?** This file is a 10-sheet, values-only copy with no milestone formulas. For the import and the parallel run, will you give the live 23-sheet Master as it is (formulas kept, external link broken)? May we fill the issued register templates with a conversion tool? May we rehearse the load on a non-production copy with real data? | No rehearsal on real data, and no tool-filled templates, until you agree. The parallel run waits for the live Master. |
+| Q463 | **Which file is the authority?** This file is a 10-sheet, values-only copy with no milestone formulas. For the import and the comparison, will you give the live 23-sheet Master as it is (formulas kept, external link broken)? May we fill the issued register templates with a conversion tool? May we rehearse the load on a non-production copy first? | No rehearsal, and no tool-filled templates, until you agree. The comparison waits for the live Master. |
 | Q464 | **Values outside the lists.** For each, say "map to X", "add to the list" or "the data is wrong": Site Scenario Indoor / Outdoor (and should the RF & Design field use the Scenario list, not Delivery Scenario?); Tower Type values not in the list (7 cells); "Existing" and "No need" for adaption items (33 cells); PR-PO scopes "Busbar / Grounding" (54) and "Tower + Adaption" (3); TeamType "Vendor". | Cells and rows refused, and listed in the rejected-rows report |
 | Q465 | **Scope flags.** AG CW Delivery Model is blank for every site. AC / AD are blank for 440 sites, while 240 sites have GECOL records and 113 have HLC records. Y is blank for 86 and AB for 59. What is the scope of these sites? | Blank flags stay `na` (the site default). GECOL and HLC tasks stay N/A. |
 | Q466 | **Cancelled sites.** 34 sites show "Cancelled" in S or T (27 are also cancelled in Acquisition), and 6 of them have CW dates. Create them and cancel them through Change Control (Q382), or leave them out? | Created, then cancelled through Change Control |
@@ -539,4 +538,4 @@ No effect on the load: P3 composes the Master headers from rows 1 to 3, and the 
 1. Send section 6 to the owner. Answers come back as rows in `docs/spec/open-questions.md` (Q460 to Q469) and, where binding, in a new owner-answers file.
 2. The tech lead adds G1 (site creation, L) and G2 (header alias, S) to the contract and plans them as a package. G8 (Scenario catalogue) and G6 (AR / AS mapping) follow the answers.
 3. Once Q463 is answered, the domain analyst writes the per-register mapping files (header pairs only) for the conversion helper.
-4. The load runs only after the system is complete (CLAUDE.md Rollout), first as a rehearsal if Q463 allows it, then for real. Then the parallel run starts with the live Master in P3 preview mode.
+4. The load runs only after the system is complete, first as a rehearsal if Q463 allows it, then for real. The live Master is then loaded in P3 preview mode for the comparison.

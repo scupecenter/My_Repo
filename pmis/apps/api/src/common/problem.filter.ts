@@ -1,5 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger, Optional } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { Request, Response } from 'express';
 import { mapDbError } from './db-errors';
 import { ProblemException, problemTitle, ErrorCode } from './problem';
