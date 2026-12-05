@@ -1,0 +1,1 @@
+- Column/party links (migration 4204, G-B17): contract_boq.warehouse_item_id declared; the Related panel shows the named company with a link to its page.
