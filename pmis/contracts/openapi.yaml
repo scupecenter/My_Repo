@@ -20768,6 +20768,69 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/summary-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseSummarySettings
+      summary: The window of the Need and Shortfall columns of the stock summary (RG-WH, migration 2908)
+      responses:
+        '200':
+          description: The window in days (1 to 365, default 90) with its version (seconds of the last change, 0 when never changed).
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [need_days, version]
+                properties:
+                  need_days: {type: integer, minimum: 1, maximum: 365}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: putWarehouseSummarySettings
+      summary: Set the window of the Need and Shortfall columns (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: '`If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`wh_summary_need_days_update`) with before and after.'
+      x-db-path: admin_save_wh_summary_need_days
+      parameters:
+      - name: If-Match
+        in: header
+        required: false
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [need_days]
+                properties:
+                  need_days: {type: integer, minimum: 1, maximum: 365}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [need_days, version]
+                properties:
+                  need_days: {type: integer, minimum: 1, maximum: 365}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/reorder-limits:
     get:
       tags: [warehouse]
@@ -21875,6 +21938,10 @@ paths:
         in: query
         schema: {type: string, format: uuid}
         description: Net quantity on a site (DN minus RN).
+      - name: need_days
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 365}
+        description: 'RG-WH summary: the planning window, in days, of `StockLevel.need` and `shortfall` (central rows only). Default: the setting `warehouse.summary_need_days`, 90 when absent. 422 `invalid` on /need_days outside 1 to 365.'
       - name: q
         in: query
         schema: {type: string}
@@ -37456,6 +37523,8 @@ components:
         available: { type: number, description: 'on_hand minus reserved.' }
         quarantine: { type: number, description: 'Q105: returned Faulty or Damaged, held outside on_hand and available. 0.13.1 (Q270): what is still in quarantine, after the posted quarantine exits. Always 0 for a site.' }
         quarantine_pending: { type: number, description: '0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site.' }
+        need: { type: [number, 'null'], description: 'RG-WH summary: the confirmed material need of the sites with open planned tasks inside the window of the setting `warehouse.summary_need_days` (default 90 days), for this item. null for a site row.' }
+        shortfall: { type: [number, 'null'], description: 'RG-WH summary: what those sites still lack (their short quantity) beyond `available`, never below 0. null for a site row.' }
     DispatchNeedStatus:
       type: string
       enum: [complete, short, pending_configuration, not_applicable]
