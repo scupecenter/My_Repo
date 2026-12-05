@@ -106,6 +106,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:id/comments'],
   ['get', '/approvals'],
   ['post', '/approvals/bulk'],
+  // Contract 0.15.3000 (migration 3000; apps/api: approvals-engine): the approval engine switch, its named stages and the record of decisions.
+  ['get', '/approval-engine'],
+  ['put', '/approval-engine'],
+  ['get', '/approval-engine/decisions'],
   // Contract 0.4.6: the Responsibility Matrix, stage rows and the register and Dismantle rows (apps/api: matrix; migration 0020).
   ['get', '/matrix'],
   ['patch', '/matrix'],
