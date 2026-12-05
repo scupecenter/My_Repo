@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
 import { renderApp, signIn } from '@/test/utils';
@@ -77,8 +77,53 @@ describe('Link triggers (0.15.488)', () => {
     await waitFor(() => expect(screen.getByTestId('lp-empty')).toBeInTheDocument());
   }, 30_000);
 
+  it('edits a draft rule: copy pairs, required attachment, and the switch keeps the rule settings (0.15.4102)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/triggers' });
+    await screen.findByTestId('link-triggers');
+    await u.selectOptions(await screen.findByTestId('lr-link'), 'invoices.procurement_record_id');
+    await u.selectOptions(screen.getByTestId('lr-from'), 'delivery_date');
+    await u.selectOptions(screen.getByTestId('lr-to'), 'due_date');
+    await u.click(screen.getByTestId('lr-map-add'));
+    await u.selectOptions(screen.getByTestId('lr-from-1'), 'title');
+    await u.selectOptions(screen.getByTestId('lr-to-1'), 'title');
+    expect((screen.getByTestId('lr-notice') as HTMLInputElement).checked).toBe(false);
+    await u.type(screen.getByTestId('lr-upload'), 'delivery_note');
+    await u.type(screen.getByTestId('lr-reason'), 'copy the dates and titles');
+    await u.click(screen.getByTestId('lr-add'));
+    await waitFor(() => expect(screen.getAllByTestId(/^lt-draft-/).some((el) => el.textContent?.includes('delivery_note'))).toBe(true));
+    const span = screen.getAllByTestId(/^lt-draft-/).find((el) => el.textContent?.includes('delivery_note')) as HTMLElement;
+    const id = (span.getAttribute('data-testid') ?? '').replace('lt-draft-', '');
+    expect(span.textContent).toContain('delivery_date\u2192due_date');
+    expect(span.textContent).toContain('title\u2192title');
+
+    // Edit: the form fills from the rule, the link stays fixed, and saving keeps the settings.
+    await u.click(screen.getByTestId(`lt-edit-${id}`));
+    expect(screen.getByTestId('lr-link')).toBeDisabled();
+    expect((screen.getByTestId('lr-upload') as HTMLInputElement).value).toBe('delivery_note');
+    expect(screen.getByTestId('lr-from-1')).toBeInTheDocument();
+    await u.click(screen.getByTestId('lr-cancel'));
+    expect((screen.getByTestId('lr-upload') as HTMLInputElement).value).toBe('');
+    await u.click(screen.getByTestId(`lt-edit-${id}`));
+    const cap = screen.getByTestId('lr-cap');
+    await u.clear(cap);
+    await u.type(cap, '5');
+    await u.type(screen.getByTestId('lr-reason'), 'lower the daily cap');
+    await u.click(screen.getByTestId('lr-add'));
+    await waitFor(() => expect(screen.getByTestId(`lt-draft-${id}`).textContent).toContain('cap 5'));
+    expect(screen.getByTestId(`lt-draft-${id}`).textContent).toContain('delivery_note');
+
+    // The on/off switch keeps the rule's settings.
+    vi.spyOn(window, 'prompt').mockReturnValue('switch it on');
+    await u.click(screen.getByTestId(`lt-enabled-${id}`));
+    await waitFor(() => expect((screen.getByTestId(`lt-enabled-${id}`) as HTMLInputElement).checked).toBe(true));
+    expect(screen.getByTestId(`lt-draft-${id}`).textContent).toContain('delivery_note');
+    expect(screen.getByTestId(`lt-draft-${id}`).textContent).toContain('cap 5');
+  }, 30_000);
+
   it('has English and Arabic wording', () => {
-    for (const k of ['title', 'intro', 'empty', 'dry_run', 'add', 'rule_title', 'rule_help', 'draft_kind', 'dry_draft', 'draft_kind_state', 'state_voided']) {
+    for (const k of ['title', 'intro', 'empty', 'dry_run', 'add', 'rule_title', 'rule_help', 'draft_kind', 'dry_draft', 'draft_kind_state', 'state_voided', 'rule_edit', 'rule_save', 'rule_cancel', 'rule_notice', 'rule_notice_tag', 'rule_upload', 'rule_upload_tag', 'rule_pair_add', 'rule_pair_remove']) {
       expect((en.linkTriggers as Record<string, string>)[k]).toBeTruthy();
       expect((ar.linkTriggers as Record<string, string>)[k]).toBeTruthy();
     }
