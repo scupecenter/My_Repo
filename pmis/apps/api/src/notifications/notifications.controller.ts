@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { NotificationsService } from './notifications.service';
+import { NotificationGroupDto, NotificationsService } from './notifications.service';
 
 @Controller('notifications')
 export class NotificationsController {
@@ -10,6 +10,12 @@ export class NotificationsController {
   @Get()
   list(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.svc.list(auth, q);
+  }
+
+  /** FT-11 (0.15.4254): the inbox grouped by source record, newest group first. */
+  @Get('grouped')
+  grouped(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>): Promise<{ groups: NotificationGroupDto[]; unread_count: number }> {
+    return this.svc.grouped(auth, q);
   }
 
   @Post('read-all')
