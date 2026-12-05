@@ -1,60 +1,78 @@
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useSaveSnagSeverities, useSnagSeverities, type SnagSeverity } from '@/api/qc';
-import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
-import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
-import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useSaveSnagSeverities, useSnagSeverities } from "@/api/qc";
+import { errText, FormDialog } from "@/components/FormDialog";
+import { QueryFallback } from "@/components/States";
+import { useToast } from "@/components/Toast";
+import { fieldErrors } from "@/lib/fields";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
+
+interface Row { code: string; name_en: string; name_ar: string; blocks: boolean; is_active: boolean; in_use: boolean; fresh: boolean }
+const CODE = /^[A-Z][A-Z0-9_]{1,30}$/;
 
 /**
- * C3-06 (a): Settings > Registers > QC snag severities (contract 0.12.4, Q233). The severity catalogue of QC snags:
- * the names, whether an open snag of the severity blocks, and whether it is active. A code in the catalogue cannot be
- * left out (deactivate it instead); the server refuses a missing code. The Severity list in Settings > Lists mirrors
- * this catalogue and points here. Read: GET /snag-severities. Write: PUT with a reason and If-Match, audited.
+ * Settings, Documents, QC snag severities (C3-06, contract 0.12.4 Q233): the catalogue of severities of QC snags. A severity cannot be removed (deactivate it); an open snag of a
+ * blocking severity blocks when its type blocks by severity. Own save, reason, If-Match and audit row. The Severity list of Settings, Lists mirrors this catalogue.
  */
 export function SnagSeverities() {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = useSnagSeverities(), save = useSaveSnagSeverities();
-  const [rows, setRows] = useState<SnagSeverity[] | null>(null);
+  const q = useSnagSeverities();
+  const save = useSaveSnagSeverities();
+  const [draft, setDraft] = useState<Row[] | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <section className="card p-4" data-testid="page-snag-severities"><QueryFallback queries={[q]} testid="ss-loading" /></section>;
-  const list = rows ?? q.data.items;
+  const [code, setCode] = useState("");
   const errs = fieldErrors(save.error);
-  const set = (code: string, p: Partial<SnagSeverity>) => setRows(list.map((x) => (x.code === code ? { ...x, ...p } : x)));
-  const valid = list.length > 0 && list.every((x) => x.name_en.trim().length >= 2);
-  const body = (reason: string) => ({ version: q.data.version, reason, items: list.map(({ code, name_en, name_ar, blocks, is_active }) => ({ code, name_en: name_en.trim(), name_ar: name_ar?.trim() ? name_ar.trim() : null, blocks, is_active })) });
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="snag-sev-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="snag-sev-loading" />;
+  const s = q.data;
+  const rows: Row[] = draft ?? s.items.map((x) => ({ code: x.code, name_en: x.name_en, name_ar: x.name_ar ?? "", blocks: x.blocks, is_active: x.is_active, in_use: !!x.in_use, fresh: false }));
+  const set = (i: number, p: Partial<Row>) => setDraft(rows.map((r, k) => (k === i ? { ...r, ...p } : r)));
+  const move = (i: number, d: -1 | 1) => { const n = [...rows]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j]!, n[i]!]; setDraft(n); };
+  const dup = CODE.test(code) && rows.some((r) => r.code === code);
+  const bad = rows.some((r) => r.name_en.trim().length < 2) || !rows.some((r) => r.is_active);
+  const body = () => ({ items: rows.map((r) => ({ code: r.code, name_en: r.name_en.trim(), name_ar: r.name_ar.trim() || null, blocks: r.blocks, is_active: r.is_active })) });
   return (
-    <section className="card space-y-3 p-4" data-testid="page-snag-severities">
-      <h2 className="font-bold">{t('snagSeverities.title')}</h2>
-      <p className="text-sm text-mute">{t('snagSeverities.note')}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr><th className="text-start">{t('snagSeverities.code')}</th><th className="text-start">{t('snagSeverities.name_en')}</th><th className="text-start">{t('snagSeverities.name_ar')}</th><th className="text-start">{t('snagSeverities.blocks')}</th><th className="text-start">{t('snagSeverities.active')}</th></tr></thead>
+    <div className="space-y-4" data-testid="page-snag-severities">
+      <section className="card space-y-3 p-4">
+        <div><h2 className="font-bold">{t("snagSev.title")}</h2><p className="text-sm text-mute">{t("snagSev.note")}</p></div>
+        <table className="w-full text-sm" data-testid="snag-sev-table">
+          <thead><tr className="text-start text-mute"><th className="text-start">{t("snagSev.code")}</th><th className="text-start">{t("snagSev.name_en")}</th><th className="text-start">{t("snagSev.name_ar")}</th><th>{t("snagSev.blocks")}</th><th>{t("snagSev.active")}</th><th><span className="sr-only">{t("snagSev.order")}</span></th></tr></thead>
           <tbody>
-            {list.map((x) => (
-              <tr key={x.code} data-testid={`ss-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
-                <td className="mono font-semibold">{x.code}</td>
-                <td><input className="input" aria-label={t('snagSeverities.name_en')} data-testid={`ss-name-en-${x.code}`} value={x.name_en} onChange={(e) => set(x.code, { name_en: e.target.value })} /></td>
-                <td><input className="input" aria-label={t('snagSeverities.name_ar')} data-testid={`ss-name-ar-${x.code}`} value={x.name_ar ?? ''} onChange={(e) => set(x.code, { name_ar: e.target.value || null })} /></td>
-                <td><input type="checkbox" aria-label={t('snagSeverities.blocks')} data-testid={`ss-blocks-${x.code}`} checked={x.blocks} onChange={(e) => set(x.code, { blocks: e.target.checked })} /></td>
-                <td><input type="checkbox" aria-label={t('snagSeverities.active')} data-testid={`ss-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
+            {rows.map((r, i) => (
+              <tr key={r.code} className="border-t border-line" data-testid={`snag-sev-row-${r.code}`}>
+                <td className="py-1 font-mono" dir="ltr">{r.code}{r.in_use && <span className="ms-1 text-xs text-mute">{t("snagSev.in_use")}</span>}</td>
+                <td><input className="input w-40" aria-label={`${r.code} ${t("snagSev.name_en")}`} data-testid={`snag-sev-en-${r.code}`} value={r.name_en} onChange={(e) => set(i, { name_en: e.target.value })} /></td>
+                <td><input className="input w-40" dir="rtl" aria-label={`${r.code} ${t("snagSev.name_ar")}`} data-testid={`snag-sev-ar-${r.code}`} value={r.name_ar} onChange={(e) => set(i, { name_ar: e.target.value })} /></td>
+                <td className="text-center"><input type="checkbox" aria-label={`${r.code} ${t("snagSev.blocks")}`} data-testid={`snag-sev-blocks-${r.code}`} checked={r.blocks} onChange={(e) => set(i, { blocks: e.target.checked })} /></td>
+                <td className="text-center"><input type="checkbox" aria-label={`${r.code} ${t("snagSev.active")}`} data-testid={`snag-sev-active-${r.code}`} checked={r.is_active} onChange={(e) => set(i, { is_active: e.target.checked })} /></td>
+                <td className="whitespace-nowrap">
+                  <button type="button" className="btn" aria-label={t("snagSev.up")} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+                  <button type="button" className="btn" aria-label={t("snagSev.down")} disabled={i === rows.length - 1} onClick={() => move(i, 1)}>↓</button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {list.length === 0 && <p className="p-2 text-sm text-mute" data-testid="ss-empty">{t('snagSeverities.empty')}</p>}
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="block text-sm"><span className="font-semibold">{t("snagSev.new_code")}</span>
+            <input dir="ltr" className="input mt-1 w-40" data-testid="snag-sev-new-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>
+          <button type="button" className="btn" data-testid="snag-sev-add" disabled={!CODE.test(code) || dup || rows.length >= 30}
+            onClick={() => { setDraft([...rows, { code, name_en: "", name_ar: "", blocks: false, is_active: true, in_use: false, fresh: true }]); setCode(""); }}>{t("snagSev.add")}</button>
+        </div>
+        {code && !CODE.test(code) && <p className="text-xs text-lateInk">{t("snagSev.code_bad")}</p>}
+        {dup && <p className="text-xs text-lateInk">{t("snagSev.code_dup")}</p>}
+        {bad && <p role="alert" className="text-xs text-lateInk" data-testid="snag-sev-invalid">{t("snagSev.invalid")}</p>}
+      </section>
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-accent" data-testid="snag-sev-save" disabled={!draft || bad} onClick={() => setOpen(true)}>{t("common.save")}</button>
+        <button type="button" className="btn" data-testid="snag-sev-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
       </div>
-      <p className="text-xs text-mute">{t('snagSeverities.blocks_hint')}</p>
-      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
-      <p className="mono text-xs text-mute" data-testid="ss-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      <button className="btn btn-accent" data-testid="ss-save" disabled={!rows || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>
-      <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, reason, ...body() }, { onSuccess: () => { toast(t("settings.audited")); setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="ss-dialog" title={t('snagSeverities.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate(body(reason), { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setRows(null); } })} />
+        <FormDialog open onClose={() => setOpen(false)} testid="snag-sev-dialog" title={t("snagSev.title")} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ version: s.version, reason, ...body() }, { onSuccess: () => { toast(t("settings.audited")); setOpen(false); setDraft(null); } })} />
       )}
-    </section>
+    </div>
   );
 }
