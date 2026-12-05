@@ -1,23 +1,63 @@
-import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
+import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { problems } from '../common/problem';
 import { boolParam, oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
+import { mapDbError } from '../common/db-errors';
+import { parseIfMatch } from '../common/etag';
+import { ProblemException } from '../common/problem';
+import { attachmentHeader } from '../documents/naming';
 import { DbService } from '../db/db.service';
+import { sniff } from '../documents/sniff';
+import { StorageService, newObjectKey } from '../documents/storage.service';
 import type { UserRef } from '../users/users.repo';
 
+// M1 (2100): record chips of a message - a site, a register, or one record of a register.
+const linkSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('site'), site_id: z.guid() }).strict(),
+  z.object({ kind: z.literal('register'), register_key: z.string().trim().min(1).max(40) }).strict(),
+  z.object({ kind: z.literal('record'), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
+]);
+const extrasSchema = {
+  attachment_ids: z.array(z.guid()).max(10).optional(),
+  links: z.array(linkSchema).max(10).optional(),
+};
 const startSchema = z.object({
   to_user_id: z.guid(),
   subject: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(5000),
+  ...extrasSchema,
 }).strict();
-const replySchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
+const replySchema = z.object({ body: z.string().trim().min(1).max(5000), ...extrasSchema }).strict();
+const editSchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
+const forwardSchema = z.object({ to_user_id: z.guid() }).strict();
+// Settings > Messaging (2100): the whole closed shape, every key optional (the door merges with what is in force).
+const featuresBody = z.object({
+  reason: z.string().trim().min(3).max(500),
+  value: z.record(z.string(), z.unknown()),
+}).strict();
 
-export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean }
-export interface MessageItemDto { id: string; author: UserRef; body: string; created_at: Date }
+export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean; open: boolean }
+export interface MessageAttachmentDto { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number }
+export interface MessageLinkDto { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string }
+export interface MessageReadDto { user: UserRef; read_at: Date }
+export interface MessageItemDto {
+  id: string;
+  author: UserRef;
+  body: string;
+  created_at: Date;
+  edited_at: Date | null;
+  deleted: boolean;
+  forwarded_from: string | null;
+  attachments: MessageAttachmentDto[];
+  links: MessageLinkDto[];
+  read_by: MessageReadDto[];
+}
 export interface MessageThreadDto {
   id: string;
   subject: string;
@@ -26,6 +66,7 @@ export interface MessageThreadDto {
   replies: MessageItemDto[];
   last_read_at: Date | null;
 }
+export interface MessageSearchHitDto { message_id: string; thread_id: string; subject: string; snippet: string; created_at: Date; author: UserRef }
 export interface MessageThreadSummaryDto {
   id: string;
   subject: string;
@@ -36,6 +77,7 @@ export interface MessageThreadSummaryDto {
   last_author: UserRef;
   reply_count: number;
   unread: boolean;
+  last_deleted: boolean;
 }
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
@@ -52,6 +94,7 @@ interface SummaryRow {
   other_name: string;
   other_emp: string | null;
   last_body: string;
+  last_deleted: boolean;
   author_id: string;
   author_name: string;
   author_emp: string | null;
@@ -59,7 +102,11 @@ interface SummaryRow {
 
 @Injectable()
 export class MessagesService {
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly storage: StorageService,
+    private readonly stepUp: StepUpService,
+  ) {}
 
   async contacts(auth: AuthContext): Promise<MessageContactsDto> {
     const mgr = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
@@ -69,10 +116,12 @@ export class MessagesService {
       SELECT r.id::text AS id, r.display_name, trim(r.employee_id) AS emp FROM users r
       WHERE r.manager_id = ${auth.user.id}::uuid AND r.status = 'active' ORDER BY r.display_name, r.id::text`;
     const m = mgr[0];
+    const openRows = await this.db.tx.$queryRaw<{ open: boolean }[]>`SELECT messaging_open() AS open`;
     return {
       manager: m ? ref(m.id, m.display_name, m.emp) : null,
       reports: reports.map((r) => ref(r.id, r.display_name, r.emp)),
       can_message_anyone: auth.state.isAdmin,
+      open: openRows[0]?.open === true,
     };
   }
 
@@ -93,12 +142,12 @@ export class MessagesService {
              (SELECT count(*) FROM messages m WHERE m.thread_id = t.id AND NOT m.is_original) AS reply_count,
              ${unreadSql} AS unread,
              o.id::text AS other_id, o.display_name AS other_name, trim(o.employee_id) AS other_emp,
-             lm.body AS last_body, la.id::text AS author_id, la.display_name AS author_name, trim(la.employee_id) AS author_emp
+             lm.body AS last_body, (lm.deleted_at IS NOT NULL) AS last_deleted, la.id::text AS author_id, la.display_name AS author_name, trim(la.employee_id) AS author_emp
       FROM message_threads t
       JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid
       JOIN message_participants po ON po.thread_id = t.id AND po.user_id <> ${me}::uuid
       JOIN users o ON o.id = po.user_id
-      JOIN LATERAL (SELECT m.body, m.author_id FROM messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
+      JOIN LATERAL (SELECT m.body, m.author_id, m.deleted_at FROM messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
       JOIN users la ON la.id = lm.author_id
       WHERE ${unreadOnly ? unreadSql : Prisma.sql`true`} ${page}
       ORDER BY t.last_message_at DESC, t.id DESC LIMIT ${limit + 1}`);
@@ -111,10 +160,11 @@ export class MessagesService {
       other: ref(r.other_id, r.other_name, r.other_emp),
       started_by_me: r.started_by_me,
       last_message_at: r.last_message_at,
-      last_message_preview: r.last_body.length > 140 ? r.last_body.slice(0, 139) + '…' : r.last_body,
+      last_message_preview: r.last_deleted ? '' : r.last_body.length > 140 ? r.last_body.slice(0, 139) + '…' : r.last_body,
       last_author: ref(r.author_id, r.author_name, r.author_emp),
       reply_count: Number(r.reply_count),
       unread: r.unread,
+      last_deleted: r.last_deleted,
     }));
     const last = rows[limit - 1];
     return {
@@ -135,11 +185,38 @@ export class MessagesService {
     const people = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
       SELECT u.id::text AS id, u.display_name, trim(u.employee_id) AS emp FROM message_participants p JOIN users u ON u.id = p.user_id
       WHERE p.thread_id = ${id}::uuid ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
-    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; aid: string; aname: string; aemp: string | null }[]>`
-      SELECT m.id::text AS id, m.body, m.created_at, m.is_original, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
+    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null }[]>`
+      SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.edited_at, m.deleted_at, m.forwarded_from::text, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
       FROM messages m JOIN users u ON u.id = m.author_id WHERE m.thread_id = ${id}::uuid
       ORDER BY m.is_original DESC, m.created_at DESC, m.id DESC`;
-    const item = (m: (typeof msgs)[number]): MessageItemDto => ({ id: m.id, author: ref(m.aid, m.aname, m.aemp), body: m.body, created_at: m.created_at });
+    const atts = await this.db.tx.$queryRaw<{ message_id: string; id: string; original_name: string; ext: string; mime_type: string; size_bytes: bigint }[]>`
+      SELECT a.message_id::text, a.id::text, a.original_name, a.ext, a.mime_type, a.size_bytes FROM message_attachments a
+      JOIN messages m ON m.id = a.message_id WHERE m.thread_id = ${id}::uuid ORDER BY a.created_at, a.id::text`;
+    const lnks = await this.db.tx.$queryRaw<{ message_id: string; link_kind: 'site' | 'register' | 'record'; site_id: string | null; register_key: string | null; entity_id: string | null; label: string }[]>`
+      SELECT l.message_id::text, l.link_kind, l.site_id::text, l.register_key, l.entity_id, l.label FROM message_links l
+      JOIN messages m ON m.id = l.message_id WHERE m.thread_id = ${id}::uuid ORDER BY l.position`;
+    const showReads = await this.showReadState();
+    const reads = showReads
+      ? await this.db.tx.$queryRaw<{ message_id: string; uid: string; uname: string; uemp: string | null; read_at: Date }[]>`
+          SELECT r.message_id::text, u.id::text AS uid, u.display_name AS uname, trim(u.employee_id) AS uemp, r.read_at FROM message_reads r
+          JOIN messages m ON m.id = r.message_id JOIN users u ON u.id = r.user_id WHERE m.thread_id = ${id}::uuid`
+      : [];
+    const item = (m: (typeof msgs)[number]): MessageItemDto => ({
+      id: m.id,
+      author: ref(m.aid, m.aname, m.aemp),
+      body: m.deleted_at ? '' : m.body,
+      created_at: m.created_at,
+      edited_at: m.deleted_at ? null : m.edited_at,
+      deleted: m.deleted_at !== null,
+      forwarded_from: m.forwarded_from,
+      attachments: atts.filter((a) => a.message_id === m.id && m.deleted_at === null).map((a) => ({ id: a.id, original_name: a.original_name, ext: a.ext, mime_type: a.mime_type, size_bytes: Number(a.size_bytes) })),
+      links: lnks.filter((l) => l.message_id === m.id).map((l): MessageLinkDto => (l.link_kind === 'site'
+        ? { kind: 'site', label: l.label, site_id: l.site_id ?? undefined }
+        : l.link_kind === 'register'
+          ? { kind: 'register', label: l.label, register_key: l.register_key ?? undefined }
+          : { kind: 'record', label: l.label, register_key: l.register_key ?? undefined, entity_id: l.entity_id ?? undefined })),
+      read_by: reads.filter((r) => r.message_id === m.id).map((r) => ({ user: ref(r.uid, r.uname, r.uemp), read_at: r.read_at })),
+    });
     const original = msgs.find((m) => m.is_original);
     if (!original) return null;
     return {
@@ -161,15 +238,153 @@ export class MessagesService {
   async start(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(startSchema, raw);
     // msg_start refuses with insufficient_privilege (403 action_forbidden) when the person is not one of my contacts.
-    const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT msg_start(${b.to_user_id}::uuid, ${b.subject}::text, ${b.body}::text)::text AS id`;
-    return this.get(auth, rows[0]!.id);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT msg_start(${b.to_user_id}::uuid, ${b.subject}::text, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+      return this.get(auth, rows[0]!.id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
   }
 
   async reply(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(replySchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
-    await this.db.tx.$executeRaw`SELECT msg_reply(${id}::uuid, ${b.body}::text)`;
+    try {
+      await this.db.tx.$executeRaw(
+        Prisma.sql`SELECT msg_reply(${id}::uuid, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
     return this.get(auth, id);
+  }
+
+  // ---------------------------------------------------------------- M1 (2100): open messaging
+
+  private async showReadState(): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ f: { show_read_state?: boolean } }[]>`SELECT messaging_features() AS f`;
+    return rows[0]?.f.show_read_state !== false;
+  }
+
+  /** GET /messages/features: the switch and the windows, for every signed-in user (the web adapts the composer). */
+  async features(): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
+    return rows[0]!.r;
+  }
+
+  /** POST /messages/uploads: one file for a later message (scan pipeline of the encrypted store). */
+  async upload(auth: AuthContext, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
+    if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
+    const sn = sniff(file.buffer, file.originalname);
+    if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const key = newObjectKey('docs');
+    await this.storage.store.put(key, file.buffer);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT msg_attachment_register(${JSON.stringify({
+          original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length, sha256, storage_key: key,
+        })}::jsonb)::text AS id`);
+      return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
+    } catch (e) {
+      await this.storage.store.remove(key).catch(() => undefined);
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** GET /messages/attachments/:id/download: participant only, audited, quarantine enforced by the store. */
+  async attachmentDownload(auth: AuthContext, id: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    let meta: { storage_key: string; original_name: string; mime_type: string };
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: { storage_key: string; original_name: string; mime_type: string } }[]>(
+        Prisma.sql`SELECT msg_attachment_open(${id}::uuid) AS r`);
+      meta = rows[0]!.r;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+    const stream = await this.storage.store.get(meta.storage_key);
+    return {
+      file: new StreamableFile(stream, { type: meta.mime_type, disposition: attachmentHeader(meta.original_name) }),
+      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+    };
+  }
+
+  async edit(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    const b = parse(editSchema, raw);
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_edit(${id}::uuid, ${b.body}::text)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async remove(auth: AuthContext, id: string): Promise<void> {
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_delete(${id}::uuid)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async forward(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(forwardSchema, raw);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT msg_forward(${id}::uuid, ${b.to_user_id}::uuid)::text AS id`;
+      return this.get(auth, rows[0]!.id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async markMessageRead(auth: AuthContext, id: string): Promise<void> {
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_mark_message_read(${id}::uuid)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** GET /messages/search?q=: comms search over the messages of my threads (RLS keeps it to them). */
+  async search(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: MessageSearchHitDto[] }> {
+    const text = String(q.q ?? '').trim();
+    if (text.length < 2) return { items: [] };
+    const rows = await this.db.tx.$queryRaw<{ mid: string; tid: string; subject: string; snippet: string; created_at: Date; aid: string; aname: string; aemp: string | null }[]>(Prisma.sql`
+      SELECT m.id::text AS mid, t.id::text AS tid, t.subject,
+        ts_headline('simple', m.body, plainto_tsquery('simple', ${text}), 'MaxWords=24, MinWords=8') AS snippet,
+        m.created_at, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
+      FROM messages m JOIN message_threads t ON t.id = m.thread_id JOIN users u ON u.id = m.author_id
+      WHERE m.deleted_at IS NULL
+        AND (to_tsvector('simple', t.subject || ' ' || m.body) @@ plainto_tsquery('simple', ${text})
+             OR m.body ILIKE ${'%' + text.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_') + '%'} ESCAPE '!'
+             OR t.subject ILIKE ${'%' + text.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_') + '%'} ESCAPE '!')
+      ORDER BY m.created_at DESC LIMIT 50`);
+    return { items: rows.map((r) => ({ message_id: r.mid, thread_id: r.tid, subject: r.subject, snippet: r.snippet, created_at: r.created_at, author: ref(r.aid, r.aname, r.aemp) })) };
+  }
+
+  /** Settings > Messaging (2100). */
+  async settingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_messaging_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
   }
 
   async markRead(auth: AuthContext, id: string): Promise<void> {
