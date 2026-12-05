@@ -8,13 +8,14 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse } from '../common/zod';
+import { requireRegionId } from '../regions/region-id';
 import { DbService } from '../db/db.service';
 
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
 const putBody = z.object({
   skills: z.array(z.object({ code, name_en: z.string().trim().min(1).max(60), name_ar: z.string().trim().max(60) }).strict()).max(30),
   crews: z.array(z.object({
-    id: z.string().trim().min(1).max(40), region_id: z.number().int().min(1).max(7), name: z.string().trim().min(1).max(80),
+    id: z.string().trim().min(1).max(40), region_id: z.number().int().min(1).max(99), name: z.string().trim().min(1).max(80),
     size: z.number().int().min(1).max(200), skills: z.array(code).max(30),
   }).strict()).max(200),
   efforts: z.array(z.object({ task_code: z.string().trim().min(1).max(60), skill: code, person_days: z.number().gt(0).max(365) }).strict()).max(500),
@@ -101,7 +102,7 @@ export class CapacityService {
   async plan(q: Record<string, unknown>): Promise<CapacityPlanDto> {
     const allowed = await this.regions();
     const one = oneParam(q, 'region_id');
-    if (one && !/^[1-7]$/.test(one)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+    if (one) await requireRegionId(this.db, one);
     const scope = allowed === null ? null : one ? allowed.filter((r) => r === Number(one)) : allowed;
     const only = scope === null && one ? [Number(one)] : scope;
     const cfg = await this.one(Prisma.sql`SELECT capacity_plan_state() AS r`);
