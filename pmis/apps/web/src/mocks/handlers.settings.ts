@@ -603,6 +603,10 @@ const fcView = () => ({ ...fcState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
+/** The training check before a task is handed to a person (contract 0.15.2001): the setting training.assignment, warn on, block OFF, Induction, version 0 until the first save. */
+const TA_TYPES = [{ code: 'Induction', label_en: 'Site induction', label_ar: 'تعريف بالموقع' }, { code: 'Height', label_en: 'Work at height', label_ar: 'العمل على المرتفعات' }, { code: 'Electrical', label_en: 'Electrical safety', label_ar: 'السلامة الكهربائية' }];
+let taState = { version: 0, warn: true, block: false, required_types: ['Induction'] as string[], updated_at: null as string | null, updated_by: null as null };
+const taView = () => ({ ...taState, available_types: TA_TYPES });
 /** The weather overlay (contract 0.15.2770, N-136): the setting weather.config, OFF until an admin saves it. */
 type WxCfg = { enabled: boolean; provider: 'open_meteo' | 'met_no'; days: number; refresh_minutes: number; rain_mm: number; wind_kmh: number; heat_c: number };
 let wxState: WxCfg & { version: number; updated_at: string | null; updated_by: null } = { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, version: 0, updated_at: null, updated_by: null };
@@ -1080,6 +1084,22 @@ export const settingsHandlers = [
     const c = new URL(request.url).searchParams.get('contractor');
     const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
     return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
+  }),
+  // ------------------------------------------------------------------ training check on hand-over (contract 0.15.2001, G-8)
+  http.get(`${B}/settings/training-assignment`, () => { const g = guard(); if (g) return g; return HttpResponse.json(taView(), tag(taState.version)); }),
+  http.put(`${B}/settings/training-assignment`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, taState.version); if (p) return p;
+    const b = (await request.json()) as { warn?: boolean; block?: boolean; required_types?: string[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.warn !== 'boolean') errs.push({ path: '/warn', code: 'invalid' });
+    if (typeof b.block !== 'boolean') errs.push({ path: '/block', code: 'invalid' });
+    if (!Array.isArray(b.required_types) || b.required_types.length > 20 || b.required_types.some((c) => !TA_TYPES.some((x) => x.code === c))) errs.push({ path: '/required_types', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    taState = { ...taState, version: taState.version + 1, warn: b.warn!, block: b.block!, required_types: b.required_types!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(taView(), tag(taState.version));
   }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
