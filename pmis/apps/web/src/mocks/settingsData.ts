@@ -121,7 +121,7 @@ export function initCfg() {
     // Q97 seed of migration 0043 as converted by 0061 (P4b, Q143, Q144): the 8 catalogue codes, the old column CW as the group CW, HLC takes a Fiber team.
     scopeMatch: {
       specializations: SPEC_SEED.map((s) => s.code),
-      groups: ['CW', 'TE'],
+      groups: ['CW', 'TE', 'AN'],
       catalogue: SPEC_SEED.map((s) => ({ ...s, aliases: [], is_active: true })),
       scopes: [
         { scope: 'CW', exempt: false, allowed: [], allowed_groups: ['CW'] }, { scope: 'Tower Erection', exempt: false, allowed: [], allowed_groups: ['CW'] },
