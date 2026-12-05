@@ -2407,7 +2407,13 @@
     "rel_report": "reports to you",
     "subject": "Subject",
     "body": "Message",
-    "no_contacts": "You have no manager set and nobody reports to you yet, so there is nobody to write to. Ask an administrator to set your manager."
+    "no_contacts": "You have no manager set and nobody reports to you yet, so there is nobody to write to. Ask an administrator to set your manager.",
+    "mention_hint": "Type @ followed by the 4-digit employee number to mention the other person.",
+    "attach": "Attach a file",
+    "attach_hint": "Up to 10 files, 25 MB each.",
+    "attached": "{{count}} file(s) attached",
+    "remove_attachment": "Remove {{name}}",
+    "download": "Download {{name}}"
   },
   "annPopup": {
     "kind": "Announcement. Please answer to continue.",
