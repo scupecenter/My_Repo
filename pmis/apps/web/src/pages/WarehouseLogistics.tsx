@@ -6,6 +6,7 @@ import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRm
 import { errText, FormDialog } from '@/components/FormDialog';
 import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
+import { StandardTable } from '@/components/StandardTable';
 import { hasGrant, isAdmin } from '@/lib/perm';
 
 /** Warehouse > Reorder limits (contract 0.15.342): the level under which an item is flagged, and the quantity to reorder. Admins edit; everyone with the Warehouse view reads. */
