@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5184,6 +5188,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/imports/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may merge duplicate sites (imports.merge)
+         * @description 0.15.3994. Every signed-in user may read it. `templates_owner` (default true): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.
+         */
+        get: operations["getImportsMerge"];
+        /**
+         * Change who may merge duplicate sites (reason, If-Match, audited)
+         * @description 0.15.3994. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
+         */
+        put: operations["setImportsMerge"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rules of the file inbox (imports.inbox)
+         * @description 0.15.3996. Every signed-in user may read it.
+         */
+        get: operations["getImportsInbox"];
+        /**
+         * Change the rules of the file inbox (reason, If-Match, audited)
+         * @description 0.15.3996. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
+         */
+        put: operations["setImportsInbox"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractor-merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the merge of a duplicate contractor (read only)
+         * @description 0.15.3997. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. 403 `action_forbidden` unless the caller may merge (`merge_allowed`).
+         */
+        get: operations["getContractorMergePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractor-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate contractor into the one that stays (reason, audited)
+         * @description 0.15.3997. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for.
+         */
+        post: operations["mergeContractors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractor-merge/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of contractor merges
+         * @description 0.15.3997. For the people who may merge (403 otherwise).
+         */
+        get: operations["getContractorMergeLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/site-merge/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of site merges
+         * @description 0.15.3994. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).
+         */
+        get: operations["getSiteMergeLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/link-fills": {
         parameters: {
             query?: never;
@@ -5372,7 +5504,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -12920,6 +13052,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-intake/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pairs of records that look like one (DI-5, read only)
+         * @description 0.15.3993. `templates` edit for all regions (403 `action_forbidden` otherwise). Each pair is listed once with a score (same 100, same_code 95, similar up to 90) and the reason. Nothing is merged or changed.
+         */
+        get: operations["getImportDuplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-intake/stage": {
         parameters: {
             query?: never;
@@ -12934,6 +13086,26 @@ export interface paths {
          * @description 0.15.1629. Up to 500 names of one kind. A name that already means a record (its code or an active alias) is not staged; a name already waiting is not staged twice.
          */
         post: operations["stageImportIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a spreadsheet, classify its tables and put the names in the review queue
+         * @description 0.15.3996. One .xlsx as the form field `file`. Each table is classified by the rules of `imports.inbox`; a table that matches no rule, or only below the minimum score, is left out with the reason. `dry=1` returns the plan and stages nothing. Links nothing and accepts nothing: the names wait in the queue for a reviewer. Needs templates edit for all regions (the same as the queue).
+         */
+        post: operations["inboxImportIntake"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14105,7 +14277,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -25262,6 +25437,25 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        IntakeDuplicates: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            /** @description The lowest score of a similar pair. */
+            min_similarity: number;
+            pairs: {
+                /** Format: uuid */
+                a_id: string;
+                a_code: string;
+                a_label: string;
+                /** Format: uuid */
+                b_id: string;
+                b_code: string;
+                b_label: string;
+                /** @enum {string} */
+                why: "same" | "same_code" | "similar";
+                score: number;
+            }[];
+        };
         IntakeRow: {
             /** Format: uuid */
             id: string;
@@ -25339,6 +25533,132 @@ export interface components {
                 value: string;
                 /** @enum {string} */
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
+            }[];
+        };
+        /** @description 0.15.3996. The setting `imports.inbox`. */
+        ImportsInbox: {
+            enabled: boolean;
+            min_score: number;
+            rules: components["schemas"]["ImportsInboxRule"][];
+            defaults: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ImportsInboxRule: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            words: string[];
+        };
+        ImportsInboxInput: {
+            enabled: boolean;
+            min_score: number;
+            rules: components["schemas"]["ImportsInboxRule"][];
+            reason: string;
+        };
+        IntakeInboxResult: {
+            dry: boolean;
+            batch: string;
+            tables: {
+                sheet: string;
+                header_row: number;
+                /** @enum {string|null} */
+                kind: "site" | "contractor" | "user" | null;
+                column: string | null;
+                score: number;
+                names: number;
+                rows: number;
+                /** @enum {string|null} */
+                skipped_reason: "no_rule_matched" | "below_min_score" | "no_values" | null;
+            }[];
+            staged: components["schemas"]["IntakeStageResult"][];
+        };
+        ContractorRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: string;
+        };
+        ContractorMergePreview: {
+            ok: boolean;
+            keep?: components["schemas"]["ContractorRef"];
+            duplicate?: components["schemas"]["ContractorRef"];
+            moves?: {
+                table: string;
+                column: string;
+                rows: number;
+            }[];
+            aliases?: number;
+            conflicts: {
+                code: string;
+                table?: string;
+                column?: string;
+            }[];
+        };
+        ContractorMergeInput: {
+            /** @description An exact contractor name or id. */
+            keep: string;
+            duplicate: string;
+            reason: string;
+        };
+        ContractorMergeResult: {
+            ok: boolean;
+            keep: components["schemas"]["ContractorRef"];
+            duplicate: components["schemas"]["ContractorRef"];
+            moved: {
+                table: string;
+                column: string;
+                rows: number;
+            }[];
+            aliases: number;
+        };
+        ContractorMergeLog: {
+            items: {
+                /** Format: uuid */
+                duplicate_id: string;
+                duplicate_name: string;
+                /** Format: uuid */
+                keep_id: string;
+                keep_name: string;
+                /** Format: date-time */
+                merged_at?: string | null;
+                merged_by?: string | null;
+            }[];
+        };
+        /** @description 0.15.3994. The setting `imports.merge`. */
+        ImportsMerge: {
+            templates_owner: boolean;
+            default: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            can_merge: boolean;
+        };
+        ImportsMergeInput: {
+            templates_owner: boolean;
+            reason: string;
+        };
+        SiteMergeLog: {
+            items: {
+                /** Format: uuid */
+                duplicate_id: string;
+                duplicate_code: string;
+                duplicate_name: string;
+                /** Format: uuid */
+                keep_id: string;
+                keep_code: string;
+                keep_name: string;
+                /** Format: date-time */
+                merged_at?: string | null;
+                merged_by?: string | null;
             }[];
         };
         /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
@@ -25582,7 +25902,7 @@ export interface components {
         /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
         DataQualitySettings: {
             enabled: boolean;
-            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos")[];
+            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting")[];
             required_site_fields: ("name_ar" | "latitude" | "longitude" | "address" | "site_type" | "site_scenario" | "sub_region" | "cluster_id" | "rf_survey_date" | "acquisition_date" | "project_phase")[];
             max_rows: number;
             /** Format: date-time */
@@ -25604,7 +25924,7 @@ export interface components {
             max_rows: number;
             checks: {
                 /** @enum {string} */
-                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting";
                 count: number;
                 truncated: boolean;
                 rows: {
@@ -35040,35 +35360,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35096,6 +35387,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -40705,6 +41025,215 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getImportsMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getImportsInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsInbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsInbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsInboxInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsInbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getContractorMergePreview: {
+        parameters: {
+            query: {
+                keep: string;
+                duplicate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mergeContractors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractorMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Merged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getContractorMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSiteMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getLinkFills: {
@@ -46626,7 +47155,7 @@ export interface operations {
     getDataQualityReport: {
         parameters: {
             query?: {
-                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting";
                 region_id?: number;
             };
             header?: never;
@@ -54643,6 +55172,32 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getImportDuplicates: {
+        parameters: {
+            query?: {
+                kind?: "site" | "contractor" | "user";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pairs, best first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeDuplicates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     stageImportIntake: {
         parameters: {
             query?: never;
@@ -54663,6 +55218,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeStageResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    inboxImportIntake: {
+        parameters: {
+            query?: {
+                dry?: "0" | "1" | "true" | "false";
+                batch?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The plan of each table and, unless `dry`, the counts staged per kind. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeInboxResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -57025,6 +57612,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57050,6 +57638,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57063,6 +57652,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
