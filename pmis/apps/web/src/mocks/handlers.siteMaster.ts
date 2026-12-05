@@ -11,6 +11,7 @@ const COLS: Col[] = [
   { ord: 2, letter: 'B', group_top: 'RF & DESIGN', group_mid: 'Identification', header: 'Site ID', sections: ['design_acq'], source_kind: 'site' },
   { ord: 4, letter: 'D', group_top: 'RF & DESIGN', group_mid: 'Identification', header: 'Site Name', sections: ['design_acq'], source_kind: 'site' },
   { ord: 5, letter: 'E', group_top: 'RF & DESIGN', group_mid: 'Identification', header: 'Region', sections: ['design_acq'], source_kind: 'site' },
+  { ord: 6, letter: 'F', group_top: 'RF & DESIGN', group_mid: 'Identification', header: 'Coordinates', sections: ['design_acq'], source_kind: 'site' },
   { ord: 23, letter: 'W', group_top: 'Phase Gate', group_mid: 'Pre-CW Readiness', header: 'Pre-CW Readiness', sections: ['cw'], source_kind: 'milestone' },
   { ord: 24, letter: 'X', group_top: 'PRE-CW', group_mid: 'Project', header: 'Project Phase', sections: ['sow'], source_kind: 'site' },
   { ord: 33, letter: 'AG', group_top: 'PRE-CW', group_mid: 'CW Procurement', header: 'CW Delivery Model', sections: ['cw'], source_kind: 'site' },
@@ -95,6 +96,7 @@ function rowsFor(key: string, offset: number, limit: number, batches: string[] |
     for (const c of cols) v[String(c.ord)] = null;
     v['4'] = site.name || null;
     v['5'] = site.region;
+    v['6'] = site.code === 'S360-002' ? null : site.code === 'S360-003' ? '32.760000, 12.730000' : '32.890000, 13.190000';
     v['24'] = site.phase;
     v['33'] = wideState(33, SITES.indexOf(site) + 1, site.model).value;
     v['180'] = site.milestone;
