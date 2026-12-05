@@ -2979,6 +2979,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/task-edges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Dependency edges between the tasks of a site (task Gantt, read only)
+         * @description 0.15.1458 (ENG-11). The `task_predecessors` of the site's workflow version as task codes, between tasks that exist on the site and are not `na` or `skipped`. Same visibility as the task grid. Changes nothing.
+         */
+        get: operations["listSiteTaskEdges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -23307,6 +23329,11 @@ export interface components {
             filter_header?: boolean;
             card_csv?: boolean;
         };
+        /** @description 0.15.1458: ENG-11: the task Gantt of the site page (Settings > Screens). `tasks` is the Gantt chart of the site tasks with their dependencies (off by default); `critical_path` adds the critical-path highlight and the slack figures (off by default). */
+        UiSiteGantt: {
+            tasks?: boolean;
+            critical_path?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -23368,6 +23395,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            site_gantt?: components["schemas"]["UiSiteGantt"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
@@ -23393,6 +23421,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            site_gantt?: components["schemas"]["UiSiteGantt"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
@@ -36775,6 +36804,38 @@ export interface operations {
                             name_en: string;
                             name_ar?: string | null;
                             tasks: components["schemas"]["TaskSummary"][];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSiteTaskEdges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        edges: {
+                            /** @description Task code of the predecessor. */
+                            from: string;
+                            /** @description Task code of the task that waits for it. */
+                            to: string;
                         }[];
                     };
                 };

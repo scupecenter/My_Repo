@@ -856,6 +856,25 @@ export class SitesService {
     };
   }
   /**
+   * ENG-11: the dependency edges between the tasks of a site, for the task Gantt. Read only: `task_predecessors` of the site's workflow version, as task
+   * codes, between tasks that exist on this site and are not `na` or `skipped`. Same visibility as the task grid (the site must be in the caller's regions).
+   */
+  async taskEdges(id: string): Promise<{ edges: { from: string; to: string }[] }> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    const site = await this.siteRow(regions, id);
+    if (!site) throw problems.notFound('The site does not exist or is not visible to you.');
+    const rows = await this.db.tx.$queryRaw<{ from_code: string; to_code: string }[]>(Prisma.sql`
+      SELECT pd.code AS from_code, td.code AS to_code
+      FROM task_predecessors tp
+      JOIN task_definitions td ON td.id = tp.task_def_id
+      JOIN task_definitions pd ON pd.id = tp.predecessor_id
+      JOIN task_instances ti ON ti.site_id = ${site.id}::uuid AND ti.task_def_id = td.id AND ti.state NOT IN ('na', 'skipped')
+      JOIN task_instances pi ON pi.site_id = ${site.id}::uuid AND pi.task_def_id = pd.id AND pi.state NOT IN ('na', 'skipped')
+      ORDER BY td.code, pd.code`);
+    return { edges: rows.map((r) => ({ from: r.from_code, to: r.to_code })) };
+  }
+
+  /**
    * Write-through fields (spec 2.7, migration 0029): the register fields a task row shows. The value is read from the current record of the source
    * register (the view keeps no copy) and the descriptor says how to edit it: with the register's own endpoints, so permissions, the Entry / Review /
    * Approve path and the audit are the register's. A register the caller cannot view is left out.
