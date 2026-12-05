@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -19,6 +19,11 @@ const optionOf = (o: NonNullable<PublicFormField['options']>[number], ar: boolea
  * written to a register: the submission waits for review. One answer for every link that does not work (the page never says why). A hidden field catches bots.
  */
 export function PublicForm() {
+  useEffect(() => { // the address holds the token: no indexing, no Referer
+    const add = (name: string, content: string) => { const m = document.createElement('meta'); m.name = name; m.content = content; document.head.appendChild(m); return m; };
+    const els = [add('robots', 'noindex, nofollow'), add('referrer', 'no-referrer')];
+    return () => els.forEach((e) => e.remove());
+  }, []);
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
   const { token = '' } = useParams();

@@ -9,6 +9,9 @@ import { PublicFormsService } from './public-forms.service';
  * I-5 (4243, contract 0.15.4248): the public side is /public/forms/:token (read) and /public/forms/:token/submit (no session, limited per address, no-store).
  * The settings side is System Admin: the switch and limits, the forms. Review is for an admin or an entry holder of the form's register and site region.
  */
+/** The public answers are never cached, indexed or leaked through the Referer header (the token is in the address). */
+const noIndex = (res: Response) => { res.setHeader('Cache-Control', 'no-store'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Robots-Tag', 'noindex, nofollow'); };
+
 @Controller()
 export class PublicFormsController {
   constructor(private readonly svc: PublicFormsService) {}
@@ -16,7 +19,7 @@ export class PublicFormsController {
   @Public()
   @Get('public/forms/:token')
   async publicRead(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Param('token') token: string) {
-    res.setHeader('Cache-Control', 'no-store');
+    noIndex(res);
     return this.svc.publicRead(token, req.ip ?? null);
   }
 
@@ -24,7 +27,7 @@ export class PublicFormsController {
   @Post('public/forms/:token/submit')
   @HttpCode(201)
   async publicSubmit(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Param('token') token: string, @Body() body: unknown) {
-    res.setHeader('Cache-Control', 'no-store');
+    noIndex(res);
     return this.svc.publicSubmit(token, req.ip ?? null, body);
   }
 

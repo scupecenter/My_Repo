@@ -36,3 +36,5 @@ submission can never land as a record) or rejects it with a note.
 - Submit takes an advisory lock per form before counting, so concurrent calls cannot pass the hourly limit; the count includes every status.
 - A form needs a site on creation; accept is refused when the form has no site; accept runs `reg_clean_data` and is audited, as is reject.
 - New objects: 1 setting key, 3 triggers, 6 functions; no new tables, roles or permission keys.
+- Public answers carry `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`; the page adds meta robots and referrer tags.
+- Known limits: anyone holding a form's token can use up that form's hourly quota (the quota protects the register, not the form from its token holders; close or rotate the form to stop it). The per-address limit (default 10 per hour) is a Setting; people behind one shared address (NAT) share it, so raise it when a site does that.
