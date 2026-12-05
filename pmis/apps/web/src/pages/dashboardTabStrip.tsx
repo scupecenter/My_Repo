@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { DashTab } from "./dashboardTabs";
 
@@ -30,6 +31,18 @@ export function DashTabStrip({
   pcts?: Partial<Record<DashTab, number | null>>;
 }) {
   const { t } = useTranslation();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  /* DB-T: the tablist keyboard pattern (WAI tabs): the arrows move between the tabs (in RTL the other way), Home and End jump to the ends;
+     the focused tab is chosen with Enter or Space (the buttons keep their click), so an arrow pass does not refetch the dashboard. */
+  const onTabsKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const i = tabs.findIndex((_, n) => tabRefs.current[n] === e.target);
+    if (i < 0) return;
+    e.preventDefault();
+    const forward = document.dir === "rtl" ? e.key === "ArrowLeft" : e.key === "ArrowRight";
+    const j = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : forward ? (i + 1) % tabs.length : (i - 1 + tabs.length) % tabs.length;
+    tabRefs.current[j]?.focus();
+  };
   const hasPmo = tabs.includes("pmo");
   const parts = tabs.filter((k) => k !== "pmo");
   const btn = (k: DashTab, cls: string) => {
@@ -39,12 +52,14 @@ export function DashTabStrip({
         key={k}
         type="button"
         role="tab"
+        ref={(el) => { tabRefs.current[tabs.indexOf(k)] = el; }}
         aria-selected={tab === k}
-        disabled={!ok}
+        aria-disabled={!ok || undefined}
+        tabIndex={tab === k ? 0 : -1}
         title={ok ? undefined : t("dash.tabs.unavailable")}
-        className={`sc ${cls} ${tab === k ? "on" : ""}`}
+        className={`sc ${cls} ${tab === k ? "on" : ""} ${ok ? "" : "cursor-not-allowed opacity-50"}`}
         data-testid={`dash-tab-${k}`}
-        onClick={() => onSelect(k)}
+        onClick={() => { if (ok) onSelect(k); }}
       >
         <span className="scb">
           <svg viewBox="0 0 24 24" className="sci" aria-hidden="true">
@@ -72,7 +87,7 @@ export function DashTabStrip({
   };
   return (
     <div className="print:hidden" data-testid="dash-tab-strip">
-      <div role="tablist" aria-label={t("dash.tabs.label")} className="scope" data-testid="dash-tabs">
+      <div role="tablist" aria-label={t("dash.tabs.label")} className="scope" data-testid="dash-tabs" onKeyDown={onTabsKeyDown}>
         {hasPmo && btn("pmo", "sp")}
         {parts.length > 0 && (
           <span className={hasPmo ? "sck" : "flex"} data-testid="dash-tab-parts">
