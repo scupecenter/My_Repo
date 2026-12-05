@@ -86,6 +86,11 @@ export function Site() {
   const feats = useUiFeatures();
   const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', ...(dispatch.isSuccess ? ['warehouse'] : []), ...(feats.shift_handover?.enabled ? ['handover'] : [])];
   const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'warehouse' | 'handover') : '';
+  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', ...(dispatch.isSuccess ? ['warehouse'] : [])];
+  // A-07: a related-records / notification link may name one snag or document (?snag= / ?doc=) without a tab; open its section.
+  const snagId = sp.get('snag');
+  const docId = sp.get('doc');
+  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'warehouse') : snagId ? 'snags' : docId ? 'documents' : '';
   const docsTab = section !== ''; // a section other than the task grid
   const taskId = sp.get('task');
   const [ids, setIds] = useState<string[]>([]);
@@ -164,8 +169,8 @@ export function Site() {
           </div>
           {section === 'handover' && <div className="mt-3"><ShiftHandoverPanel siteId={siteId} /></div>}
           {section === 'master' && <div className="mt-3"><SiteMasterSources siteId={siteId} /></div>}
-          {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} /></div>}
-          {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} /></div>}
+          {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} highlightId={docId} /></div>}
+          {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} highlightId={snagId} /></div>}
           {section === 'compare' && <div className="mt-3"><SiteCompare siteId={siteId} /></div>}
           {section === 'stages' && <div className="mt-3"><SiteStageTimes siteId={siteId} /></div>}
           {section === 'activity' && <div className="mt-3"><SiteActivity siteId={siteId} siteCode={s.site_code} /></div>}
