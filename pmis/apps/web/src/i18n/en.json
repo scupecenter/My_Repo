@@ -5742,6 +5742,10 @@
     "shifted": "moved by a suspension",
     "no_events": "No gate change recorded yet."
   },
+  "lastChanged": {
+    "line": "Last changed by {{name}} on {{when}}",
+    "system": "the system"
+  },
   "sla_admin": {
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a number or choice to edit it. Each change saves to the draft; nothing is live until Publish.",

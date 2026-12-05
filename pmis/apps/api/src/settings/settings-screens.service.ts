@@ -134,4 +134,16 @@ export class SettingsScreensService {
     const { reason, rest } = split(raw);
     return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notification_policy(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
+
+  /** R12 (REN-1i): who last changed each alert setting and when, read from the audit log (entity_type `setting`, entity_id = the key). Read only; System Admin only like the other alert settings. A key never changed has no entry. */
+  async alertsLastChanged(): Promise<{ items: { key: string; at: string; by: { id: string; display_name: string } | null; reason: string | null }[] }> {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin sees who changed the alert settings.' });
+    const keys = ['notifications.policy', 'notifications.personal', 'tasks.idle_alert', 'expiry.radar', 'ui.features', 'mail.notification_kinds'];
+    const rows = await this.db.tx.$queryRaw<{ key: string; at: Date; id: string | null; display_name: string | null; reason: string | null }[]>(Prisma.sql`
+      SELECT DISTINCT ON (a.entity_id) a.entity_id AS key, a.at, u.id::text AS id, u.display_name, a.reason
+      FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
+      WHERE a.entity_type = 'setting' AND a.entity_id = ANY(${keys}::text[])
+      ORDER BY a.entity_id, a.at DESC, a.id DESC`);
+    return { items: rows.map((r) => ({ key: r.key, at: r.at.toISOString(), by: r.id ? { id: r.id, display_name: r.display_name ?? '' } : null, reason: r.reason })) };
+  }
 }
