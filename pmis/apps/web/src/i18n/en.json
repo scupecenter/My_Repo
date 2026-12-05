@@ -11241,6 +11241,8 @@
     "th_medium": "Medium (px)",
     "th_quality": "Quality",
     "th_max": "Largest source (MB)",
+    "th_rate": "Thumbnails per person per minute (0 = system limit)",
+    "th_rate_note": "Optional rate for this gallery. 0 uses the system limit (Settings > Security > Limits, media.thumbnails_per_minute); 1 to 2000 replaces it for the gallery. Only the making of a thumbnail counts; one already kept is shown free. Above the limit the card keeps its type icon until the next minute.",
     "th_format": "Thumbnail format",
     "readonly": "You can view these settings. A System Admin or a settings delegate changes them.",
     "confirm": "The change is audited with your reason."
