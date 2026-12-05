@@ -26,7 +26,7 @@ export function ContractorPerformance() {
   type Row = ContractorPerformanceRow;
   const sub = (txt: string) => <span className="block text-xs text-mute">{txt}</span>;
   const cols: StdCol<Row>[] = [
-    { id: 'contractor', label: t('contractorPerf.contractor'), w: 200, pinned: true, card: 'title', cell: (r) => <Link className="font-semibold underline" to="/companies">{r.name}</Link>, text: (r) => r.name },
+    { id: 'contractor', label: t('contractorPerf.contractor'), w: 200, pinned: true, card: 'title', cell: (r) => <Link className="font-semibold underline" to={`/companies/${r.party_id}`}>{r.name}</Link>, text: (r) => r.name },
     { id: 'overall', label: t('contractorPerf.overall'), w: 170, card: 'status', groupable: true, cell: (r) => <Chip level={r.level} label={t(`contractorPerf.level_${r.level}`)} testid={`perf-level-${r.name}`} />, text: (r) => t(`contractorPerf.level_${r.level}`) },
     { id: 'delay', label: t('contractorPerf.delay_days'), w: 150, multi: true, card: 'line', cell: (r) => <>{r.delay_days}{sub(t('contractorPerf.open_note', { open: r.issues_open, total: r.issues_total }))}</>, text: (r) => String(r.delay_days), num: (r) => r.delay_days },
     { id: 'overdue', label: t('contractorPerf.overdue'), w: 170, multi: true, cell: (r) => <><Chip level={r.snags.overdue_level} label={pctText(r.snags.overdue_pct)} />{sub(t('contractorPerf.open_note', { open: r.snags.open, total: r.snags.total }))}</>, text: (r) => pctText(r.snags.overdue_pct) },
