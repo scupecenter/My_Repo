@@ -33,6 +33,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.3580 (2026-12-02): warehouse landed cost (migration 3580, mirror `db/sql/3580_wh_landed_cost.sql`). Additive, off by default (setting `warehouse.landed_cost`). New `GET/PUT /warehouse/inbound/landed-cost-settings`, `GET /warehouse/inbound/shipments/{entity_id}/landed-cost`, `PUT /warehouse/inbound/shipments/{entity_id}/costs`, `POST .../costs/recompute`, `PUT /warehouse/inbound/lines/{line_id}/landed-override`, `PUT /warehouse/items/{id}/weight`, `GET /warehouse/inbound/stock-valuation` and `GET /warehouse/inbound/landed-finance` (derived readers). New table `wh_shipment_costs`; new columns `wh_movement_lines.landed_*` and `warehouse_items.unit_weight_kg`; no new permission key.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.3380 (2026-12-02): warehouse inbound chain P4 (no migration; the 3380 range is unused). Additive. New `POST /warehouse/inbound/import` (`importWhReceipts`): the bulk retro import of receipts. One row is one line of a receipt of a shipment from before the system; rows are grouped by Doc No. (or Shipment No. plus Invoice No.), each receipt is created through the same call as `POST /warehouse/movements` (all its rules and grants apply) and marked `is_retro`. An item is written as its primary code or a variant code. Missing shipment, pack, pallet or serial data never blocks; wrong data stops that receipt only. `dry_run` checks without creating. No table, permission key or grant change.
     - 0.15.3250 (2026-12-02): warehouse inbound chain P2 + P3 (migration 3250, mirror `db/sql/3250_wh_inbound_packing.sql`). Additive. A receipt line takes optional `variant_code`, `packs` (or flat `pack_no`, `pallet_no`, `pallet_type`) in `POST /warehouse/movements`; the serial box number is written from the pack; a retro receipt may carry fewer serials than units while the setting allows. New `GET/PUT /warehouse/inbound/packing-settings`, `GET /warehouse/inbound/shipments` and `/{entity_id}` (parent receipt plus parts, totals rolled up), `GET /warehouse/inbound/packing-problems`, `GET/PUT /warehouse/items/{id}/variants` (aliases of one primary item code), `GET /warehouse/item-lookup`. New tables `warehouse_item_variants` and `wh_line_packs`; no new permission key.
@@ -20531,6 +20532,190 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/landed-cost-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhLandedSettings
+      summary: The landed cost setting (0.15.3580)
+      x-db-path: wh_landed_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhLandedState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhLandedSettings
+      summary: Set the landed cost setting (reason, step-up, If-Match, audited) (0.15.3580)
+      x-step-up: true
+      x-db-path: admin_set_wh_landed
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhLandedInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhLandedState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/shipments/{entity_id}/landed-cost:
+    get:
+      tags: [warehouse]
+      operationId: getWhLandedCost
+      summary: Cost lines, receipt lines with allocation and landed unit cost, invoice candidates (0.15.3580)
+      x-db-path: wh_landed_view
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The landed cost of the shipment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhLandedView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/shipments/{entity_id}/costs:
+    put:
+      tags: [warehouse]
+      operationId: saveWhShipmentCosts
+      summary: Replace the cost lines of a shipment and recompute (0.15.3580)
+      x-step-up: true
+      x-db-path: admin_save_wh_shipment_costs
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhLandedView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/shipments/{entity_id}/costs/recompute:
+    post:
+      tags: [warehouse]
+      operationId: recomputeWhLanded
+      summary: Recompute the landed cost of a shipment (0.15.3580)
+      x-step-up: true
+      x-db-path: admin_recompute_wh_landed
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhLandedView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/lines/{line_id}/landed-override:
+    put:
+      tags: [warehouse]
+      operationId: setWhLandedOverride
+      summary: Set or clear the manual landed unit cost of a line (0.15.3580)
+      x-step-up: true
+      x-db-path: admin_set_wh_landed_override
+      parameters:
+      - {name: line_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhLandedOverrideResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/items/{id}/weight:
+    put:
+      tags: [warehouse]
+      operationId: setWhItemWeight
+      summary: Set the unit weight of an item (weight basis) (0.15.3580)
+      x-step-up: true
+      x-db-path: admin_set_wh_item_weight
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhItemWeightResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/stock-valuation:
+    get:
+      tags: [warehouse]
+      operationId: getWhStockValuation
+      summary: Stock value of the central store (landed cost when posting is on) (0.15.3580)
+      x-db-path: wh_stock_valuation
+      parameters:
+      - {name: item_id, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The figures.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/landed-finance:
+    get:
+      tags: [warehouse]
+      operationId: getWhLandedFinance
+      summary: BOQ and finance view of landed cost, one order or the orders with shipment costs (0.15.3580)
+      x-db-path: wh_landed_finance
+      parameters:
+      - {name: order_id, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The figures.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/items/{id}/variants:
     get:
       tags: [warehouse]
@@ -25623,6 +25808,58 @@ components:
         updated_by: { type: [object, 'null'] }
         version: { type: integer }
         can_edit: { type: boolean }
+    WhLandedInput:
+      type: object
+      required: [enabled, method, kinds, currency, post_valuation, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        post_valuation: { type: boolean }
+        method: { type: string, enum: [value, qty, weight] }
+        kinds: { type: array, minItems: 1, maxItems: 12, items: { type: string, minLength: 1, maxLength: 40 } }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhLandedState:
+      type: object
+      description: '0.15.3580. Setting `warehouse.landed_cost` (migration 3580). Off by default.'
+      required: [enabled, method, kinds, currency, post_valuation, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        post_valuation: { type: boolean }
+        method: { type: string, enum: [value, qty, weight] }
+        kinds: { type: array, items: { type: string } }
+        currency: { type: string }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    WhLandedView:
+      type: object
+      description: '0.15.3580. Cost lines, the receipt lines of the shipment and its parts, the invoices of the same order.'
+      required: [enabled, method, currency, kinds, shipment_id, total_costs, costs, lines, invoice_candidates]
+      properties:
+        enabled: { type: boolean }
+        method: { type: string }
+        currency: { type: string }
+        kinds: { type: array, items: { type: string } }
+        shipment_id: { type: string, format: uuid }
+        total_costs: { type: number }
+        costs: { type: array, items: { type: object, additionalProperties: true } }
+        lines: { type: array, items: { type: object, additionalProperties: true } }
+        invoice_candidates: { type: array, items: { type: object, additionalProperties: true } }
+    WhLandedOverrideResult:
+      type: object
+      required: [line_id, landed_override]
+      properties:
+        line_id: { type: string, format: uuid }
+        landed_override: { type: [number, 'null'] }
+        landed_unit_cost: { type: [number, 'null'] }
+    WhItemWeightResult:
+      type: object
+      required: [item_id]
+      properties:
+        item_id: { type: string, format: uuid }
+        unit_weight_kg: { type: [number, 'null'] }
     WhItemVariantInput:
       type: object
       required: [code, reason]
