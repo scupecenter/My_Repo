@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, adminApi, startApp, superDb } from './helpers';
 import { actor, makeSite } from './wf-helpers';
 
-/** Contract 0.15.4250 (migration 4250): email-in — a forwarded mail creates a register record. */
+/** Contract 0.15.4267 (migration 4267): email-in — a forwarded mail creates a register record. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {
