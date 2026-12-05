@@ -469,6 +469,7 @@
     "no_match": "No menu item matches",
     "inbox": "Inbox",
     "workload": "Workload",
+    "milestones": "Milestones",
     "capacity": "Capacity planning",
     "status_updates": "Status updates",
     "group_logs": "Logs & monitoring",
@@ -4010,6 +4011,19 @@
     "empty": "No open tasks in your scope.",
     "reassign_hint": "Reassign opens the lead decision for the person: the SLA and the stage progress do not change.",
     "no_reassign_hint": "Reassigning needs the reassign right for the region."
+  },
+  "milestones": {
+    "title": "Milestones",
+    "subtitle": "Key dates you marked on tasks and register records, soonest first, outside the site workflow.",
+    "item": "Milestone",
+    "site": "Site",
+    "date": "Date",
+    "task": "Task",
+    "record": "Record",
+    "mark": "Mark as milestone",
+    "marked": "Milestone",
+    "unmark": "Unmark",
+    "empty": "No milestones marked yet. Mark a key date from a task or a register record."
   },
   "photoField": {
     "title": "Photos",

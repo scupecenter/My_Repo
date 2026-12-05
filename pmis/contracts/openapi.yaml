@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4255 (2026-12-05): FT-12, generic project milestones (migration 4255, mirror `db/sql/4255_milestone_flag.sql`; plan `docs/plans/2026-12-05-ft12-generic-milestones.md`). Additive. A user-defined milestone flag on a task instance and on a register record, marking a key date, with a rollup outside the site workflow. `TaskSummary` gains `is_milestone`; `TaskDetail` gains `can_mark_milestone`; `RegisterRecord` gains `is_milestone` and `can_mark_milestone`. New `GET /milestones` (`listMilestones`): the flagged tasks (date = planned, else due) and flagged current records (no single key date, so `date` is null) of the caller's regions, soonest first, each with its site, state, link and `can_edit`. New `PATCH /tasks/{task_id}/milestone` (`setTaskMilestone`) and `PATCH /registers/{register_key}/records/{record_id}/milestone` (`setRecordMilestone`): body `{ is_milestone }`, needs the edit right in the row's region (403 `action_forbidden`, 404 outside the read scope); the flag is light display state — it does not bump the If-Match version and changes no progress, gate or approval rule — and setting it is audited (`task_milestone_set` / `record_milestone_set`). Not a computed site-workflow milestone (MS1–MS10), not the workflow milestone task (`is_milestone_task`), not the milestone weight of open PR #2100 (D53b). The menu entry `milestones` opens with Site Register + Reports view, like `workload`.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -18209,6 +18210,42 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/{register_key}/records/{record_id}/milestone:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    patch:
+      tags: [registers]
+      operationId: setRecordMilestone
+      summary: Mark or unmark a record as a milestone (FT-12, 0.15.4255)
+      description: 'Needs the edit right on the register''s module in the record''s region (403 `action_forbidden`, 404 outside the read scope). The flag is set on every version of the logical record, so it survives a new version. It does not bump the If-Match version and changes no approval rule. Setting it is audited (`record_milestone_set`).'
+      x-db-path: record_set_milestone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [is_milestone]
+              properties:
+                is_milestone: {type: boolean}
+      responses:
+        '200':
+          description: The flag now on the record.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [record_id, entity_id, is_milestone]
+                properties:
+                  record_id: { type: string, format: uuid }
+                  entity_id: { type: string, format: uuid }
+                  is_milestone: { type: boolean }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}/submit:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -24212,6 +24249,22 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /milestones:
+    get:
+      tags: [tasks]
+      operationId: listMilestones
+      summary: The milestone rollup (FT-12, 0.15.4255)
+      description: 'User-flagged tasks (date = planned, else due) and flagged current records (no single key date, so `date` is null) of the caller''s regions, soonest first, each with its site, state, link and `can_edit`. At most `limit` rows.'
+      parameters:
+      - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Milestones.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MilestoneList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /tasks/{task_id}/checklist:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -24252,6 +24305,40 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TaskChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /tasks/{task_id}/milestone:
+    parameters:
+    - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: setTaskMilestone
+      summary: Mark or unmark a task as a milestone (FT-12, 0.15.4255)
+      description: 'Needs `sites.edit` in the task''s region (403 `action_forbidden`, 404 outside the read scope). The flag is light display state: it does not bump the If-Match version and changes no progress, gate or approval rule. Setting it is audited (`task_milestone_set`).'
+      x-db-path: task_set_milestone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [is_milestone]
+              properties:
+                is_milestone: {type: boolean}
+      responses:
+        '200':
+          description: The flag now on the task.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [task_id, is_milestone]
+                properties:
+                  task_id: { type: string, format: uuid }
+                  is_milestone: { type: boolean }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -28918,6 +29005,7 @@ components:
         stream_code: { type: [string, 'null'] }
         workflow_version: { type: integer, description: '0.15.269: the workflow version the site runs on. The milestone/gate date rule (automatic milestone dates; gates take the milestone date only) applies from version 2.' }
         is_milestone_task: { type: boolean, description: '0.15.269: the task is the milestone task of its stage (its code is the stage code). On workflow version 2+ its actual date is the date of its last linked task, set automatically and never typed.' }
+        is_milestone: { type: boolean, description: 'FT-12 (0.15.4255): a user-defined milestone on this task instance — a key date the user marks. Not the workflow milestone task above and not one of the computed site-workflow milestones MS1–MS10.' }
         state: { $ref: '#/components/schemas/TaskState' }
         current_level: { type: integer }
         levels_required: { type: integer }
@@ -28944,6 +29032,31 @@ components:
         lock_reasons: { type: array, items: { $ref: '#/components/schemas/LockReason' }, description: 'Why the task is locked (empty when it is not), so "Why locked?" needs no extra call.' }
         register_fields: { type: array, items: { $ref: '#/components/schemas/TaskRegisterField' }, description: '0.4.9. Only in the Site Register task grid. Register-owned fields shown read-through; edit them in the source register (Q73, Q99).' }
         version: { type: integer }
+    MilestoneItem:
+      type: object
+      required: [kind, id, code, title, state, link, can_edit]
+      description: 'FT-12 (0.15.4255). One row of the milestone rollup: a user-flagged task or register record, outside the site workflow.'
+      properties:
+        kind: { type: string, enum: [task, record] }
+        id: { type: string, format: uuid }
+        entity_id: { type: [string, 'null'], format: uuid, description: 'The logical record (records only; null for a task).' }
+        code: { type: string, description: 'The task code, or the register key of a record.' }
+        title: { type: string }
+        site_id: { type: [string, 'null'], format: uuid }
+        site_code: { type: [string, 'null'] }
+        site_name: { type: [string, 'null'] }
+        region_id: { oneOf: [{ $ref: '#/components/schemas/RegionId' }, { type: 'null' }] }
+        state: { type: string }
+        date: { type: [string, 'null'], format: date, description: 'The task''s planned date, else its due date; null for a record, which has no single key date.' }
+        link: { type: string, description: 'App-relative path.' }
+        can_edit: { type: boolean, description: 'Whether the caller may (un)mark this row.' }
+    MilestoneList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/MilestoneItem'}
     TaskRegisterField:
       type: object
       required: [code, label_en, type, value, editable, edit_via, source]
@@ -29081,6 +29194,7 @@ components:
           properties:
             overrides: { type: array, items: { $ref: '#/components/schemas/Override' }, description: '0.15.7: the admin date overrides of the task, newest first.' }
             can_override: { type: boolean, description: '0.15.6: the caller is a System Admin and the task is not N/A or skipped.' }
+            can_mark_milestone: { type: boolean, description: 'FT-12 (0.15.4255): the caller may mark or unmark this task as a milestone (the sites edit right in the task''s region).' }
             baseline_date: { type: [string, 'null'], format: date }
             planned_start: { type: [string, 'null'], format: date }
             actual_start: { type: [string, 'null'], format: date }
@@ -33808,6 +33922,8 @@ components:
             at: { type: [string, 'null'], format: date-time }
             duplicate_of: { type: [string, 'null'], format: uuid, description: 'For a record merged as a duplicate: the surviving record.' }
         entity_id: { type: string, format: uuid, description: 'The logical record; every version of it shares this id. The approved values are projected into the register table with the same id.' }
+        is_milestone: { type: boolean, description: 'FT-12 (0.15.4255): a user-defined milestone on the logical record. Not one of the computed site-workflow milestones MS1–MS10.' }
+        can_mark_milestone: { type: boolean, description: 'FT-12 (0.15.4255): the caller may mark or unmark this record as a milestone (the edit right on the register''s module in the record''s region).' }
         version_no: { type: integer, minimum: 1, description: 'Business version of the logical record (1, 2, 3 ...). Not the ETag.' }
         supersedes_id: { type: [string, 'null'], format: uuid }
         is_current: { type: boolean, description: 'The approved version that is in force.' }

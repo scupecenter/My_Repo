@@ -11821,6 +11821,31 @@ export interface paths {
         patch: operations["updateRegisterRecord"];
         trace?: never;
     };
+    "/registers/{register_key}/records/{record_id}/milestone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark or unmark a record as a milestone (FT-12, 0.15.4255)
+         * @description Needs the edit right on the register's module in the record's region (403 `action_forbidden`, 404 outside the read scope). The flag is set on every version of the logical record, so it survives a new version. It does not bump the If-Match version and changes no approval rule. Setting it is audited (`record_milestone_set`).
+         */
+        patch: operations["setRecordMilestone"];
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}/submit": {
         parameters: {
             query?: never;
@@ -15834,6 +15859,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The milestone rollup (FT-12, 0.15.4255)
+         * @description User-flagged tasks (date = planned, else due) and flagged current records (no single key date, so `date` is null) of the caller's regions, soonest first, each with its site, state, link and `can_edit`. At most `limit` rows.
+         */
+        get: operations["listMilestones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/checklist": {
         parameters: {
             query?: never;
@@ -15858,6 +15903,28 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/milestone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark or unmark a task as a milestone (FT-12, 0.15.4255)
+         * @description Needs `sites.edit` in the task's region (403 `action_forbidden`, 404 outside the read scope). The flag is light display state: it does not bump the If-Match version and changes no progress, gate or approval rule. Setting it is audited (`task_milestone_set`).
+         */
+        patch: operations["setTaskMilestone"];
         trace?: never;
     };
     "/tasks/{task_id}/checklist/{item_id}": {
@@ -19639,6 +19706,8 @@ export interface components {
             workflow_version?: number;
             /** @description 0.15.269: the task is the milestone task of its stage (its code is the stage code). On workflow version 2+ its actual date is the date of its last linked task, set automatically and never typed. */
             is_milestone_task?: boolean;
+            /** @description FT-12 (0.15.4255): a user-defined milestone on this task instance — a key date the user marks. Not the workflow milestone task above and not one of the computed site-workflow milestones MS1–MS10. */
+            is_milestone?: boolean;
             state: components["schemas"]["TaskState"];
             current_level?: number;
             levels_required?: number;
@@ -19681,6 +19750,35 @@ export interface components {
             /** @description 0.4.9. Only in the Site Register task grid. Register-owned fields shown read-through; edit them in the source register (Q73, Q99). */
             register_fields?: components["schemas"]["TaskRegisterField"][];
             version: number;
+        };
+        /**
+         * @description FT-12 (0.15.4255). One row of the milestone rollup: a user-flagged task or register record, outside the site workflow.
+         */
+        MilestoneItem: {
+            /** @enum {string} */
+            kind: "task" | "record";
+            /** Format: uuid */
+            id: string;
+            /** @description The logical record (records only; null for a task). */
+            entity_id?: string | null;
+            /** @description The task code, or the register key of a record. */
+            code: string;
+            title: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            site_name?: string | null;
+            region_id?: components["schemas"]["RegionId"] | null;
+            state: string;
+            /** @description The task's planned date, else its due date; null for a record, which has no single key date. */
+            date?: string | null;
+            /** @description App-relative path. */
+            link: string;
+            /** @description Whether the caller may (un)mark this row. */
+            can_edit: boolean;
+        };
+        MilestoneList: {
+            items: components["schemas"]["MilestoneItem"][];
         };
         TaskRegisterField: {
             /** @description The register field code, or `external_party_id` (the contractor of the record). */
@@ -19849,6 +19947,8 @@ export interface components {
             overrides?: components["schemas"]["Override"][];
             /** @description 0.15.6: the caller is a System Admin and the task is not N/A or skipped. */
             can_override?: boolean;
+            /** @description FT-12 (0.15.4255): the caller may mark or unmark this task as a milestone (the sites edit right in the task's region). */
+            can_mark_milestone?: boolean;
             /** Format: date */
             baseline_date?: string | null;
             /** Format: date */
@@ -24729,6 +24829,10 @@ export interface components {
              * @description The logical record; every version of it shares this id. The approved values are projected into the register table with the same id.
              */
             entity_id?: string;
+            /** @description FT-12 (0.15.4255): a user-defined milestone on the logical record. Not one of the computed site-workflow milestones MS1–MS10. */
+            is_milestone?: boolean;
+            /** @description FT-12 (0.15.4255): the caller may mark or unmark this record as a milestone (the edit right on the register's module in the record's region). */
+            can_mark_milestone?: boolean;
             /** @description Business version of the logical record (1, 2, 3 ...). Not the ETag. */
             version_no?: number;
             /** Format: uuid */
@@ -52715,6 +52819,45 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    setRecordMilestone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    is_milestone: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The flag now on the record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        record_id: string;
+                        entity_id: string;
+                        is_milestone: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     submitRegisterRecord: {
         parameters: {
             query?: never;
@@ -59966,6 +60109,30 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listMilestones: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Milestones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listTaskChecklist: {
         parameters: {
             query?: never;
@@ -60016,6 +60183,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskChecklistItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setTaskMilestone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    is_milestone: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The flag now on the task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        task_id: string;
+                        is_milestone: boolean;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];

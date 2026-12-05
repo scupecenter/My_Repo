@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTask } from '@/api/hooks';
+import { useSetTaskMilestone } from '@/api/milestones';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { errText } from './FormDialog';
 import { useAddComment, useComments, useDatePatch, useHistory, useTaskOp, type TaskOp } from '@/api/sites';
@@ -29,6 +30,7 @@ import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { LabelPicker } from './LabelPicker';
+import MilestoneToggle from './MilestoneToggle';
 
 function Comments({ task }: { task: TaskDetail }) {
   const { t } = useTranslation();
@@ -65,6 +67,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const op = useTaskOp(task.site_id), date = useDatePatch(task.site_id);
+  const setMs = useSetTaskMilestone(task.id);
   const [tab, setTab] = useState('data');
   const act = (a: string) => task.allowed_actions.find((x) => x.action === a);
   // F5: a drop on Rejected opens the existing reject dialog (its note is mandatory); a drop on another column focuses its button
@@ -135,6 +138,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         {/* item 17 widened: the same soft "… is editing" notice as the register record editor, on the task record */}
         {edit && <EditingNotice kind="task" id={task.id} editing={edit} testid="task-editing-notice" />}
         <div data-testid="drawer-labels"><LabelPicker kind="task" refId={task.id} /></div>
+        <div><MilestoneToggle marked={task.is_milestone === true} canEdit={task.can_mark_milestone === true} pending={setMs.isPending} onToggle={(v) => setMs.mutate(v, { onError: fail })} /></div>
         <section aria-label={t('grid.ball')}>
           <div className="mb-1 text-sm text-mute">{t('grid.ball')}</div>
           <Holders holders={task.ball_in_court?.holders ?? []} />
