@@ -1,5 +1,7 @@
 # Resource capacity planning (migration 0666, contract 0.15.595)
 
+Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
+
 No spec text existed, so the choices below are open to change.
 
 ## What it does
