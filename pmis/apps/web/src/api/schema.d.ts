@@ -14071,6 +14071,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/store-bins/{item_id}/{store_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the bin of an item in one store (0.15.1602)
+         * @description Warehouse items admin right, a reason, audited; refused while the bins setting is off and for a locked item. An empty `bin_location` clears the row.
+         */
+        put: operations["saveWarehouseStoreBin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/bins/{item_id}/{site_id}": {
         parameters: {
             query?: never;
@@ -14220,27 +14240,6 @@ export interface paths {
         head?: never;
         /** Edit or deactivate (never deleted) */
         patch: operations["updateWarehouseItem"];
-        trace?: never;
-    };
-    "/warehouse/valuation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
-        get: operations["getWarehousePacSettings"];
-        /**
-         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
-         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
-         */
-        put: operations["putWarehousePacSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/warehouse/valuation": {
@@ -57353,6 +57352,47 @@ export interface operations {
             };
         };
     };
+    saveWarehouseStoreBin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    bin_location: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved bin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        item_id?: string;
+                        /** Format: uuid */
+                        store_id?: string;
+                        bin_location?: string | null;
+                        version?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     saveWarehouseBin: {
         parameters: {
             query?: never;
@@ -57828,6 +57868,62 @@ export interface operations {
                         /** Format: uuid */
                         updated_by?: string | null;
                     };
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWarehouseValuation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWarehouseValuation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseValuationInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["WarehouseValuation"];
                 };
             };

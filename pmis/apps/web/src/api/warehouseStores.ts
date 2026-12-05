@@ -22,3 +22,12 @@ export type PickList = { movement_id: string; doc_no: string | null; record_type
   lines: { item_id: string; item_code: string; description: string; uom: string | null; qty: number; bins: { site_code: string; bin_location: string }[] }[] };
 /** Contract 0.15.1595: read-only pick list of a movement (lines in walking order by bin). */
 export const usePickList = (movementId: string | null) => useQuery({ queryKey: ['wh-pick-list', movementId], enabled: !!movementId, queryFn: () => api.get<PickList>(`/warehouse/movements/${movementId}/pick-list`) });
+
+/** Migration 1602: set or clear the bin of an item in one store (needs the owner-approved grant; the server refuses until then). */
+export function useSaveStoreBin() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { item_id: string; store_id: string; bin_location: string; reason: string }>({
+    mutationFn: ({ item_id, store_id, bin_location, reason }) => api.put(`/warehouse/store-bins/${item_id}/${store_id}`, { body: { bin_location, reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wh-pick-list'] }); },
+  });
+}
