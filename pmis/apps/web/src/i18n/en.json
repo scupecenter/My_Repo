@@ -9783,6 +9783,9 @@
     "title": "Templates & export"
   },
   "layout": {
+    "more": "More views",
+    "style_icons": "Icon buttons",
+    "style_menu": "List in the Layout panel",
     "title": "Layout",
     "options": "Options of this view"
   },
@@ -10578,6 +10581,10 @@
     "ff_pull_refresh": "Pull down to refresh the page",
     "ff_one_hand": "Put the + shortcuts in the middle of the bar (needs the tab bar)",
     "my_day_change_days": "Followed sites changed within (days)",
+    "layout_switch_title": "Layout switcher",
+    "layout_switch_note": "How the view modes of a screen (List, Board, Calendar, Map) are chosen.",
+    "layout_switch_style": "Style",
+    "layout_switch_max": "Most icon buttons before More",
     "cf_title": "Calendar feed: more kinds of lines",
     "cf_note": "What else the personal calendar feed (ICS) carries besides planned work and permit expiry. Every kind is off by default and shows only your own rows. Saved with a reason and recorded in the settings history.",
     "cf_dlp_end": "End of the defect liability period",
