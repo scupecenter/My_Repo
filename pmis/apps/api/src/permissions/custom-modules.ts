@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { DbService } from '../db/db.service';
-import type { ModuleDef } from './catalogue';
+import { TOP_LEVEL_KEYS, type ModuleDef } from './catalogue';
 
 /** The rights a custom register's module offers (the same list as every register: the grid editor shows it like any other module). */
 const OPERATIONAL = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit'];
@@ -17,4 +17,10 @@ export async function customModuleDefs(db: DbService, activeOnly: boolean): Prom
 
 export async function customModuleKeys(db: DbService): Promise<Set<string>> {
   return new Set((await customModuleDefs(db, false)).map((m) => m.key));
+}
+
+/** The keys that name no module: neither a built-in module nor a custom register. Matches like the database, on the part before the first dot, so a screen key of a known module passes. */
+export async function unknownModuleKeys(db: DbService, keys: readonly string[]): Promise<string[]> {
+  const custom = await customModuleKeys(db);
+  return [...new Set(keys)].filter((k) => { const top = k.split('.')[0] ?? k; return !TOP_LEVEL_KEYS.has(top) && !custom.has(top); });
 }

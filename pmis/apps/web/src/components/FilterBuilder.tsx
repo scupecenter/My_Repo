@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ChoiceList } from './ChoiceList';
@@ -170,11 +171,9 @@ function ConditionRow({ c, fields, onChange, onRemove, id, screen }: { c: Filter
   const f = fields.find((x) => x.key === c.field);
   return (
     <li className="flex flex-wrap items-center gap-2" data-testid={id}>
-      <Select className="input w-48" aria-label={t('filterBuilder.field')} data-testid={`${id}-field`} value={c.field}
-        onChange={(e) => { const nf = fields.find((x) => x.key === e.target.value); if (nf) onChange(newCondition(nf)); }}>
-        {!f && <option value={c.field}>{c.field}</option>}
-        {fields.map((x) => <option key={x.key} value={x.key}>{label(x, i18n.language, x.key)}</option>)}
-      </Select>
+      <ChooserSelect testid={`${id}-field`} label={t('filterBuilder.field')} placeholder={t('filterBuilder.field')} width="w-48" value={c.field}
+        onChange={(k) => { const nf = fields.find((x) => x.key === k); if (nf) onChange(newCondition(nf)); }}
+        options={[...(!f ? [{ id: c.field, label: c.field }] : []), ...fields.map((x) => ({ id: x.key, label: label(x, i18n.language, x.key) }))]} />
       {f && (
         <Select className="input w-40" aria-label={t('filterBuilder.operator')} data-testid={`${id}-operator`} value={c.operator}
           onChange={(e) => { const op = e.target.value as FilterOperator; onChange({ field: c.field, operator: op, value: defaultValue(f, op) }); }}>
