@@ -1,0 +1,20 @@
+# The Material Reconciliation sheet of a historical load (B2, 4533): pre-system figures, the retro path. The owner's Master
+# workbook has no such sheet today; a file without it is skipped like any missing sheet, nothing stops the apply.
+template_header,master_header,master_column,transform,personal,notes
+Site ID,Site ID,B,site_id,,key
+Kind,Kind,D,,,key; a blank Kind stays blank on a retro row (4533: a retro row is never blocked by missing fields)
+Item,Item,E,,,key
+Unit,Unit,F,,,
+Retro entry,Retro,G,,,yes marks a pre-system row
+Issued,Issued,H,,,
+Installed,Installed,I,,,
+Returned,Returned,J,,,
+Variance,Variance,K,,,typed variance of a retro row
+Variance Reason,Variance Reason,L,,,needed only when the variance is not zero
+Received On,Received On,M,,,
+Received,Received,N,,,
+Shortage,Shortage,O,,,
+Damaged,Damaged,P,,,
+Carrier,Carrier,Q,,,
+Proof Reference,Proof Reference,R,,,
+Remark,Remark,S,,,
