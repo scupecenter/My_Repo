@@ -15142,6 +15142,175 @@ paths:
                         orphan_rows: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/site-graph/{site_id}:
+    get:
+      tags: [registers]
+      operationId: getSiteGraph
+      summary: The other sites that share a contractor company or a PO/WO number with this site (L-A6)
+      description: |
+        L-A6, read only, additive. The sites that share a contractor company (a task of the same company) or a purchase or work order number (a Procurement record with the same PO/WO number) with this site. Other sites only within the caller's Site Register reach; company names only with the Contractors view (else `name` is null); Procurement records only within the Procurement reach. Up to 300 rows per list.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The shared companies and orders, each with the other sites.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [site_id, companies, orders]
+                properties:
+                  site_id: {type: string, format: uuid}
+                  companies:
+                    type: array
+                    items:
+                      type: object
+                      required: [company_id, name, sites]
+                      properties:
+                        company_id: {type: string}
+                        name: {type: [string, 'null']}
+                        sites:
+                          type: array
+                          items:
+                            type: object
+                            required: [site_id, site_code, count]
+                            properties:
+                              site_id: {type: string}
+                              site_code: {type: string}
+                              count: {type: integer}
+                  orders:
+                    type: array
+                    items:
+                      type: object
+                      required: [order_no, sites]
+                      properties:
+                        order_no: {type: string}
+                        sites:
+                          type: array
+                          items:
+                            type: object
+                            required: [site_id, site_code, count]
+                            properties:
+                              site_id: {type: string}
+                              site_code: {type: string}
+                              count: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/task-delay/{task_id}:
+    get:
+      tags: [registers]
+      operationId: getTaskDelayImpact
+      summary: What is affected if this task is late (L-A6)
+      description: |
+        L-A6, read only, additive. The later tasks of the same site (task predecessors, transitively, with their depth), and the register records and snags named on the task (the same groups as the related panel, filtered the same way). The site's Site Register region applies.
+      parameters:
+      - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The later tasks and the related records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [task_id, site_id, state, later_tasks, related]
+                properties:
+                  task_id: {type: string, format: uuid}
+                  site_id: {type: string, format: uuid}
+                  state: {type: string}
+                  later_tasks:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, code, name, state, depth, href]
+                      properties:
+                        id: {type: string}
+                        code: {type: string}
+                        name: {type: string}
+                        state: {type: string}
+                        depth: {type: integer}
+                        href: {type: string}
+                  related:
+                    type: array
+                    items:
+                      type: object
+                      required: [group, register_key, count, truncated, items]
+                      properties:
+                        group: {type: string}
+                        register_key: {type: [string, 'null']}
+                        count: {type: integer}
+                        truncated: {type: boolean}
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, title]
+                            properties:
+                              id: {type: string}
+                              title: {type: string}
+                              state: {type: [string, 'null']}
+                              href: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/{entity_id}/impact:
+    get:
+      tags: [registers]
+      operationId: getRegisterRecordImpact
+      summary: The records a change to this one can reach through the register links (L-A6)
+      description: |
+        L-A6, read only, additive. Walks the register links of the record up to `depth` steps (1 to 3, default 2) in one direction, with the sites the reached records sit on. It uses the related-records reader, so rights and region rules are the same; a record the caller may not read is not in the result. `crosses_site` is true when a reached record sits on another site. `truncated` is true when the walk stopped at its row cap.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: direction, in: query, required: false, schema: {type: string, enum: [from, to], default: from}}
+      - {name: depth, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3, default: 2}}
+      responses:
+        '200':
+          description: The reached records and sites.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register_key, entity_id, direction, depth, truncated, site_id, crosses_site, sites, nodes]
+                properties:
+                  register_key: {type: string}
+                  entity_id: {type: string}
+                  direction: {type: string, enum: [from, to]}
+                  depth: {type: integer}
+                  truncated: {type: boolean}
+                  site_id: {type: [string, 'null']}
+                  crosses_site: {type: boolean}
+                  sites:
+                    type: array
+                    items:
+                      type: object
+                      required: [site_id, site_code, count]
+                      properties:
+                        site_id: {type: [string, 'null']}
+                        site_code: {type: [string, 'null']}
+                        count: {type: integer}
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, entity_id, record_id, title, state, site_id, depth, via_field]
+                      properties:
+                        register_key: {type: string}
+                        entity_id: {type: string}
+                        record_id: {type: string}
+                        title: {type: string}
+                        state: {type: string}
+                        site_id: {type: [string, 'null']}
+                        depth: {type: integer}
+                        via_field: {type: string}
+                        parent_entity_id: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{key}/links:
     get:
       tags: [registers]

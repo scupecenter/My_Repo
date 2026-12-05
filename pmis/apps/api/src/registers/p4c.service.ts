@@ -9,6 +9,8 @@ import { problems, type FieldError } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { IMPACT_MAX_DEPTH, siteSpread, successorsOf, walkImpact, type RelatedGroupRow } from './link-impact';
+import { EntityRelatedService } from '../relations/entity-related.service';
 import { RegistersService } from './registers.service';
 
 const linksSchema = z.object({ procurement_entity_ids: z.array(z.guid()).max(20) }).strict();
@@ -25,6 +27,7 @@ export class P4cService {
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly registers: RegistersService,
+    private readonly entityRelated: EntityRelatedService,
   ) {}
 
   /** PUT /registers/hlc/records/{id}/purchase-requests (If-Match): replaces the list; an empty list = every submitted request of the site. */
@@ -217,6 +220,106 @@ export class P4cService {
         return { ...g, items: g.items.slice(start, start + limit), total: g.items.length, offset: start, capped: g.items.length >= 200 };
       });
     return { groups };
+  }
+
+  /**
+   * GET /registers/{register_key}/{entity_id}/impact?direction=from|to&depth=1..3 (L-A6): the records a change here can reach through the register links, up to three
+   * steps, with the sites they sit on (so the impact across sites is visible). It walks the existing related-records reader, so rights and region rules are the same.
+   */
+  async linkImpact(auth: AuthContext, key: string, entityId: string, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(key)) throw problems.validation([{ path: '/register_key', code: 'invalid', message: 'Not a register key.' }]);
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const dir = oneParam(q, 'direction') ?? 'from';
+    if (dir !== 'from' && dir !== 'to') throw problems.validation([{ path: '/direction', code: 'invalid', message: 'direction is from or to.' }]);
+    const depth = Number(oneParam(q, 'depth') ?? '2');
+    if (!Number.isInteger(depth) || depth < 1 || depth > IMPACT_MAX_DEPTH) throw problems.validation([{ path: '/depth', code: 'invalid', message: `depth is 1 to ${IMPACT_MAX_DEPTH}.` }]);
+    await this.access.requireRegions(key, 'view');
+    const rec = await this.db.tx.$queryRaw<{ site_id: string | null }[]>(Prisma.sql`SELECT site_id::text AS site_id FROM register_records WHERE register_key = ${key} AND entity_id = ${entityId}::uuid AND is_current LIMIT 1`);
+    if (!rec[0]) throw problems.notFound();
+    const rootSite = rec[0].site_id;
+    const related = (k: string, e: string) => this.registers.call<RelatedGroupRow[]>(auth, Prisma.sql`SELECT record_related(${k}::text, ${e}::uuid) AS r`);
+    const { nodes, truncated } = await walkImpact({ register_key: key, entity_id: entityId }, dir, depth, related);
+    const spread = siteSpread(rootSite, nodes);
+    const ids = spread.map((x) => x.site_id).filter((x): x is string => !!x);
+    const regions = await this.access.regions('sites', 'view');
+    const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
+    const codes = ids.length === 0 || (regions !== null && regions.length === 0) ? [] : await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(
+      Prisma.sql`SELECT s.id::text AS id, s.site_code FROM sites s WHERE s.id = ANY(${ids}::uuid[]) ${reach}`);
+    const codeOf = new Map(codes.map((c) => [c.id, c.site_code]));
+    return {
+      register_key: key, entity_id: entityId, direction: dir, depth, truncated, site_id: rootSite, crosses_site: spread.crosses_site === true,
+      sites: spread.map((x) => ({ site_id: x.site_id, site_code: x.site_id ? (codeOf.get(x.site_id) ?? null) : null, count: x.count })),
+      nodes,
+    };
+  }
+
+  /**
+   * GET /registers/site-graph/{site_id} (L-A6): the sites that share a contractor company (a task of the same company) or a purchase / work order number (a Procurement record
+   * with the same PO/WO number) with this site. Other sites only within the caller's Site Register reach; company names only with the Contractors view; Procurement records
+   * only within the Procurement reach (row-level security applies inside the queries). Read only.
+   */
+  async siteGraph(auth: AuthContext, siteId: string): Promise<Record<string, unknown>> {
+    if (!uuidSchema.safeParse(siteId).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+    const regions = await this.access.requireRegions('sites', 'view');
+    const reach = regions === null ? Prisma.empty : Prisma.sql`AND o.region_id = ANY(${regions}::int[])`;
+    const home = await this.db.tx.$queryRaw<{ region_id: number }[]>(Prisma.sql`SELECT region_id FROM sites o WHERE o.id = ${siteId}::uuid ${reach}`);
+    if (!home[0]) throw problems.notFound();
+    const names = await this.access.hasGrant(auth, 'contractors', 'view');
+    const companies = await this.db.tx.$queryRaw<{ party_id: string; name: string; site_id: string; site_code: string; tasks: number }[]>(Prisma.sql`
+      SELECT p.id::text AS party_id, p.name, o.id::text AS site_id, o.site_code, count(*)::int AS tasks
+      FROM task_instances mine JOIN task_instances t ON t.external_party_id = mine.external_party_id AND t.site_id <> mine.site_id
+      JOIN sites o ON o.id = t.site_id AND o.is_active ${reach} JOIN external_parties p ON p.id = mine.external_party_id
+      WHERE mine.site_id = ${siteId}::uuid AND mine.external_party_id IS NOT NULL GROUP BY p.id, p.name, o.id, o.site_code ORDER BY p.name, o.site_code LIMIT 300`);
+    const orders: { order_no: string; site_id: string; site_code: string; records: number }[] = [];
+    const procR = await this.access.regions('procurement', 'view');
+    if (procR === null || procR.length > 0) {
+      const procReach = procR === null ? Prisma.empty : Prisma.sql`AND (y.is_global OR y.region_id = ANY(${procR}::int[]))`;
+      orders.push(...await this.db.tx.$queryRaw<{ order_no: string; site_id: string; site_code: string; records: number }[]>(Prisma.sql`
+        SELECT x.data ->> 'po_wo_no' AS order_no, o.id::text AS site_id, o.site_code, count(DISTINCT y.entity_id)::int AS records
+        FROM register_records x JOIN register_records y ON y.register_key = 'procurement' AND y.is_current AND y.voided_at IS NULL AND y.data ->> 'po_wo_no' = x.data ->> 'po_wo_no' AND y.site_id <> x.site_id ${procReach}
+        JOIN sites o ON o.id = y.site_id AND o.is_active ${reach}
+        WHERE x.register_key = 'procurement' AND x.is_current AND x.voided_at IS NULL AND x.site_id = ${siteId}::uuid AND coalesce(x.data ->> 'po_wo_no', '') <> ''
+        GROUP BY x.data ->> 'po_wo_no', o.id, o.site_code ORDER BY 1, o.site_code LIMIT 300`));
+    }
+    const by = <T extends { site_id: string; site_code: string }>(rows: T[], key: (r: T) => string, label: (r: T) => string | null, count: (r: T) => number) => {
+      const m = new Map<string, { key: string; label: string | null; sites: { site_id: string; site_code: string; count: number }[] }>();
+      for (const r of rows) {
+        const g = m.get(key(r)) ?? { key: key(r), label: label(r), sites: [] };
+        g.sites.push({ site_id: r.site_id, site_code: r.site_code, count: count(r) });
+        m.set(key(r), g);
+      }
+      return [...m.values()];
+    };
+    return {
+      site_id: siteId,
+      companies: by(companies, (r) => r.party_id, (r) => (names ? r.name : null), (r) => r.tasks).map((g) => ({ company_id: g.key, name: g.label, sites: g.sites })),
+      orders: by(orders, (r) => r.order_no, () => null, (r) => r.records).map((g) => ({ order_no: g.key, sites: g.sites })),
+    };
+  }
+
+  /**
+   * GET /registers/task-delay/{task_id} (L-A6): what is affected if this task is late: the later tasks of the same site (task predecessors, transitively), and the register
+   * records and snags named on the task. Read only; the site's Site Register region applies, the records and snags are filtered as the related panel does.
+   */
+  async taskDelay(auth: AuthContext, taskId: string): Promise<Record<string, unknown>> {
+    if (!uuidSchema.safeParse(taskId).success) throw problems.validation([{ path: '/task_id', code: 'invalid', message: 'task_id is a uuid.' }]);
+    const regions = await this.access.requireRegions('sites', 'view');
+    const reach = regions === null ? Prisma.empty : Prisma.sql`AND t.region_id = ANY(${regions}::int[])`;
+    const me = await this.db.tx.$queryRaw<{ site_id: string; task_def_id: string; state: string }[]>(Prisma.sql`SELECT t.site_id::text AS site_id, t.task_def_id::text AS task_def_id, t.state::text AS state FROM task_instances t WHERE t.id = ${taskId}::uuid ${reach}`);
+    if (!me[0]) throw problems.notFound();
+    const edges = (await this.db.tx.$queryRaw<{ d: string; p: string }[]>`SELECT task_def_id::text AS d, predecessor_id::text AS p FROM task_predecessors`).map((e): [string, string] => [e.d, e.p]);
+    const later = successorsOf(edges, me[0].task_def_id);
+    const depthOf = new Map(later.map((x) => [x.def, x.depth]));
+    const defIds = later.map((x) => x.def);
+    const tasks = defIds.length === 0 ? [] : await this.db.tx.$queryRaw<{ id: string; code: string; name: string; state: string; def: string }[]>(Prisma.sql`
+      SELECT t.id::text AS id, d.code, d.name_en AS name, t.state::text AS state, d.id::text AS def FROM task_instances t JOIN task_definitions d ON d.id = t.task_def_id
+      WHERE t.site_id = ${me[0].site_id}::uuid AND t.task_def_id = ANY(${defIds}::uuid[]) ${reach} ORDER BY d.sort_order`);
+    const related = await this.entityRelated.related(auth, 'task', taskId);
+    return {
+      task_id: taskId, site_id: me[0].site_id, state: me[0].state,
+      later_tasks: tasks.map((x) => ({ id: x.id, code: x.code, name: x.name, state: x.state, depth: depthOf.get(x.def) ?? 1, href: `/sites/${me[0]!.site_id}?task=${x.id}` })),
+      related: related.groups,
+    };
   }
 
   /** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason and step-up). */

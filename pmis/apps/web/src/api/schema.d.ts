@@ -9723,6 +9723,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/site-graph/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The other sites that share a contractor company or a PO/WO number with this site (L-A6)
+         * @description L-A6, read only, additive. The sites that share a contractor company (a task of the same company) or a purchase or work order number (a Procurement record with the same PO/WO number) with this site. Other sites only within the caller's Site Register reach; company names only with the Contractors view (else `name` is null); Procurement records only within the Procurement reach. Up to 300 rows per list.
+         */
+        get: operations["getSiteGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/task-delay/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is affected if this task is late (L-A6)
+         * @description L-A6, read only, additive. The later tasks of the same site (task predecessors, transitively, with their depth), and the register records and snags named on the task (the same groups as the related panel, filtered the same way). The site's Site Register region applies.
+         */
+        get: operations["getTaskDelayImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{key}/{entity_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The records a change to this one can reach through the register links (L-A6)
+         * @description L-A6, read only, additive. Walks the register links of the record up to `depth` steps (1 to 3, default 2) in one direction, with the sites the reached records sit on. It uses the related-records reader, so rights and region rules are the same; a record the caller may not read is not in the result. `crosses_site` is true when a reached record sits on another site. `truncated` is true when the walk stopped at its row cap.
+         */
+        get: operations["getRegisterRecordImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{key}/links": {
         parameters: {
             query?: never;
@@ -48987,6 +49047,159 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getSiteGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shared companies and orders, each with the other sites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        site_id: string;
+                        companies: {
+                            company_id: string;
+                            name: string | null;
+                            sites: {
+                                site_id: string;
+                                site_code: string;
+                                count: number;
+                            }[];
+                        }[];
+                        orders: {
+                            order_no: string;
+                            sites: {
+                                site_id: string;
+                                site_code: string;
+                                count: number;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getTaskDelayImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The later tasks and the related records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        task_id: string;
+                        /** Format: uuid */
+                        site_id: string;
+                        state: string;
+                        later_tasks: {
+                            id: string;
+                            code: string;
+                            name: string;
+                            state: string;
+                            depth: number;
+                            href: string;
+                        }[];
+                        related: {
+                            group: string;
+                            register_key: string | null;
+                            count: number;
+                            truncated: boolean;
+                            items: {
+                                id: string;
+                                title: string;
+                                state?: string | null;
+                                href?: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterRecordImpact: {
+        parameters: {
+            query?: {
+                direction?: "from" | "to";
+                depth?: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reached records and sites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        register_key: string;
+                        entity_id: string;
+                        /** @enum {string} */
+                        direction: "from" | "to";
+                        depth: number;
+                        truncated: boolean;
+                        site_id: string | null;
+                        crosses_site: boolean;
+                        sites: {
+                            site_id: string | null;
+                            site_code: string | null;
+                            count: number;
+                        }[];
+                        nodes: {
+                            register_key: string;
+                            entity_id: string;
+                            record_id: string;
+                            title: string;
+                            state: string;
+                            site_id: string | null;
+                            depth: number;
+                            via_field: string;
+                            parent_entity_id?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterLinks: {

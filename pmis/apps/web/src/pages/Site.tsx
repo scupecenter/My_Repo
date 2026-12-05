@@ -2,6 +2,7 @@ import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
 import { LabelPicker } from '@/components/LabelPicker';
 import { EntityRelated } from '@/components/EntityRelated';
+import { SiteGraph } from '@/components/SiteGraph';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';
 import { SiteCompare } from '@/components/SiteCompare';
@@ -154,6 +155,7 @@ export function Site() {
           <SiteAdminEdit site={s} />
           <SiteFields site={s} />
           <EntityRelated kind="site" id={s.id} />
+          <SiteGraph siteId={s.id} />
           <SiteWeeklyDraft siteId={s.id} />
           {cp && <div className="my-3 flex items-center gap-2 rounded-lg bg-openBg p-3 text-openInk" data-testid="cluster-progress"><Layers size={16} />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</div>}
           <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="site-section-tabs">
