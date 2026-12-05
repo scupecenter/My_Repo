@@ -1,6 +1,6 @@
--- 5121_register_pick_fills (C3-03): fill on pick. When a person picks a linked record in a register form, the configured fields of this record that are still empty
+-- 8013_register_pick_fills (C3-03): fill on pick. When a person picks a linked record in a register form, the configured fields of this record that are still empty
 -- are filled from the linked record (shown as "filled from the linked record", saved only with the form). OFF by default: the rows are empty until a System Admin adds them.
--- Mirror: apps/api/prisma/migrations/5121_register_pick_fills/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/8013_register_pick_fills/migration.sql (byte-identical).
 --
 -- Storage: the setting `pick.fills` {version, rows:[{register_key, link_field, field, source_field, enabled}]}, no table (as `derive.rules`).
 -- Reader: pick_fill_values(register, link_field, linked record) is a narrow SECURITY DEFINER function. It returns ONLY the configured source fields of the linked record, only when
@@ -10,7 +10,7 @@
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pick.fills', '{"version": 0, "rows": []}'::jsonb,
-        'Fill on pick: fields of a register record that are filled from the linked record when it is picked in the form (see migration 5121). Off until rows are added.', now())
+        'Fill on pick: fields of a register record that are filled from the linked record when it is picked in the form (see migration 8013). Off until rows are added.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION pick_fills_json() RETURNS jsonb
@@ -135,7 +135,7 @@ BEGIN
   before := public.pick_fills_json() - 'registers' - 'updated_at' - 'updated_by';
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('pick.fills', jsonb_build_object('rows', p_config -> 'rows', 'version', v + 1),
-          'Fill on pick: fields of a register record that are filled from the linked record when it is picked in the form (see migration 5121). Off until rows are added.', public.app_actor(), now())
+          'Fill on pick: fields of a register record that are filled from the linked record when it is picked in the form (see migration 8013). Off until rows are added.', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   after := public.pick_fills_json();
   PERFORM public.log_audit_write('pick_fills_update', 'setting', 'pick.fills', before, after - 'registers' - 'updated_at' - 'updated_by', btrim(p_reason));

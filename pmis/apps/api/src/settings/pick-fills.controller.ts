@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { PickFillsService } from './pick-fills.service';
 
-/** Fill on pick (contract tag `settings`, migration 5121). */
+/** Fill on pick (contract tag `settings`, migration 8013). */
 @Controller()
 export class PickFillsController {
   constructor(private readonly svc: PickFillsService) {}

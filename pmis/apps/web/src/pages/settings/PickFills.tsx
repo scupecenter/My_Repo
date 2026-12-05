@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 
 /**
- * Settings, Registers, Fill on pick (migration 5121, C3-03). When a person picks a linked record in a form, the empty fields listed here are filled from the chosen
+ * Settings, Registers, Fill on pick (migration 8013, C3-03). When a person picks a linked record in a form, the empty fields listed here are filled from the chosen
  * field of the linked record. Off by default (no rows). Filled values stay editable and are saved only with the form.
  */
 export function PickFillsScreen() {

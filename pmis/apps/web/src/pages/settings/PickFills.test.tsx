@@ -9,7 +9,7 @@ import { db } from '@/mocks/db';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Fill on pick (migration 5121, C3-03): empty and OFF by default, saved with a reason and If-Match, validated, read through the narrow reader. */
+/** Fill on pick (migration 8013, C3-03): empty and OFF by default, saved with a reason and If-Match, validated, read through the narrow reader. */
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 const ownField = () => REGISTER_DEFS.find((d) => d.register_key === 'warehouse')!.fields.find((f) => f.code !== 'procurement_order_id')!.code;
 
