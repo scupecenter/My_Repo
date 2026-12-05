@@ -133,7 +133,7 @@ export class NewDeviceService {
     try {
       const id = await this.mail.sendToUser(userId, {
         kind: 'identity.new_device_code',
-        subject: 'GSDN Workspace: your sign-in code',
+        subject: 'Telecom Site Delivery Workspace: your sign-in code',
         text: mailText(code, minutes),
         sensitive: true,
       });
@@ -181,5 +181,5 @@ export class NewDeviceService {
 }
 
 export const newDeviceMailText = (code: string, minutes: number): string =>
-  `Someone signed in to your GSDN Workspace account from a browser it has not seen before.\n\nYour sign-in code is: ${code}\n\nIt works once and expires in ${minutes} minutes. `
+  `Someone signed in to your Telecom Site Delivery Workspace account from a browser it has not seen before.\n\nYour sign-in code is: ${code}\n\nIt works once and expires in ${minutes} minutes. `
   + 'If this was not you, do not share the code and tell a System Admin: your password may be known to someone else.';
