@@ -260,9 +260,10 @@ END $$;
 CREATE OR REPLACE FUNCTION automation_rules_run(p_day date DEFAULT NULL) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  r public.automation_rules; t record; n integer := 0; w integer; ra record; mod text; ti jsonb; bo jsonb;
+  r public.automation_rules; t record; n integer := 0; w integer; ra record; mod text; ti jsonb; bo jsonb; rf integer; rn integer;
 BEGIN
   FOR r IN SELECT * FROM public.automation_rules x WHERE x.enabled AND x.action_kind = 'notify' ORDER BY x.code LOOP
+    rf := 0; rn := 0;
     FOR t IN SELECT * FROM public.automation_targets(r.id, p_day, 500) LOOP
       INSERT INTO public.automation_fires (rule_id, period_key, target) VALUES (r.id, t.period_key, t.target) ON CONFLICT DO NOTHING;
       IF NOT FOUND THEN CONTINUE; END IF;
@@ -299,8 +300,13 @@ BEGIN
       ) u;
       GET DIAGNOSTICS w = ROW_COUNT;
       UPDATE public.automation_fires f SET notified = w WHERE f.rule_id = r.id AND f.period_key = t.period_key AND f.target = t.target;
-      n := n + w;
+      n := n + w; rf := rf + 1; rn := rn + w;
     END LOOP;
+    IF rf > 0 THEN
+      INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, via, job_name)
+      VALUES ('automation_rule_run', 'automation_rule', r.id::text, jsonb_build_object('code', r.code, 'trigger_kind', r.trigger_kind, 'fires', rf, 'notifications', rn),
+              'Automatic run of an automation rule: in-app notifications only, no record changed', 'job', 'automation_rules');
+    END IF;
   END LOOP;
   RETURN n;
 END $$;
@@ -320,8 +326,8 @@ $$;
 
 -- The Automations tab of a record: the rules that fired for it (the log) and the enabled rules that match its register now. Runs as the caller, so a record
 -- the caller cannot read answers nothing (row security of register_records).
-CREATE OR REPLACE FUNCTION record_automations_json(p_record uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
+CREATE OR REPLACE FUNCTION automation_record_view(p_record uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE rec public.register_records;
 BEGIN
   SELECT * INTO rec FROM public.register_records x WHERE x.id = p_record;
@@ -336,22 +342,30 @@ BEGIN
         AND (nullif(r.conditions ->> 'region_id', '') IS NULL OR (r.conditions ->> 'region_id')::int = rec.region_id)), '[]'::jsonb));
 END $$;
 
+-- The tab itself runs as the caller: a record the caller cannot read (RLS on register_records) answers NULL (404) before the definer view is asked.
+CREATE OR REPLACE FUNCTION record_automations_json(p_record uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.register_records x WHERE x.id = p_record) THEN RETURN NULL; END IF;
+  RETURN public.automation_record_view(p_record);
+END $$;
+
 ALTER TABLE public.automation_rules OWNER TO pmis_definer;
 ALTER TABLE public.automation_fires OWNER TO pmis_definer;
 REVOKE ALL ON public.automation_rules FROM PUBLIC;
 REVOKE ALL ON public.automation_fires FROM PUBLIC;
 ALTER TABLE public.automation_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_rules FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.automation_rules FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.automation_rules FOR SELECT USING (current_user IN ('pmis_definer', 'pmis_reset_owner') OR app_is_seeding());
 CREATE POLICY rls_seed_write ON public.automation_rules FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 ALTER TABLE public.automation_fires ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_fires FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.automation_fires FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.automation_fires FOR SELECT USING (current_user IN ('pmis_definer', 'pmis_reset_owner') OR app_is_seeding());
 CREATE POLICY rls_seed_write ON public.automation_fires FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 GRANT SELECT ON public.users, public.group_members, public.groups, public.user_role_assignments, public.user_role_assignment_regions,
   public.user_role_assignment_modules, public.register_definitions, public.regions, public.status_updates, public.register_records TO pmis_definer;
-GRANT INSERT ON public.notifications TO pmis_definer;
+GRANT INSERT ON public.notifications, public.audit_log TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.automation_rules TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.automation_fires TO pmis_definer;
 
@@ -376,6 +390,8 @@ BEGIN
   ALTER FUNCTION automation_rule_preview(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION automation_rule_log(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION automation_rules_run(date) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_record_view(uuid) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_render(text, public.automation_rules, record, text) OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION automation_rule_errs(jsonb) FROM PUBLIC;
   REVOKE ALL ON FUNCTION automation_rules_json() FROM PUBLIC;
   REVOKE ALL ON FUNCTION admin_automation_rule_save(jsonb, text, uuid, integer) FROM PUBLIC;
@@ -385,13 +401,13 @@ BEGIN
   REVOKE ALL ON FUNCTION automation_rules_run(date) FROM PUBLIC;
   REVOKE ALL ON FUNCTION automation_render(text, public.automation_rules, record, text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION record_automations_json(uuid) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION automation_record_view(uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION automation_rule_errs(jsonb), automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_targets(uuid, date, integer),
-    automation_rule_preview(uuid), automation_rule_log(uuid), automation_rules_run(date), automation_render(text, public.automation_rules, record, text) TO pmis_definer;
+    automation_rule_preview(uuid), automation_rule_log(uuid), automation_rules_run(date), automation_render(text, public.automation_rules, record, text), automation_record_view(uuid) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_rule_preview(uuid), automation_rule_log(uuid),
-      automation_rules_run(date), record_automations_json(uuid) TO pmis_app;
-    GRANT SELECT ON public.automation_rules, public.automation_fires TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.automation_rules, public.automation_fires FROM pmis_app;
+      automation_rules_run(date), record_automations_json(uuid), automation_record_view(uuid) TO pmis_app;
+    REVOKE ALL ON public.automation_rules, public.automation_fires FROM pmis_app;  -- the app reads only through the definer functions
   END IF;
 END $$;
 

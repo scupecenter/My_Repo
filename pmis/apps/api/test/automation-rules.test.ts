@@ -83,6 +83,16 @@ describe('automation rules (8024)', () => {
     expect(await fires(id)).toBe(first);
     const log = (await db.query('SELECT automation_rule_log($1::uuid) AS j', [id])).rows[0].j as { fires: unknown[] };
     expect(log.fires.length).toBe(Math.min(first, 50));
+    // one audit row per rule batch, written by the job (no actor), with the counts; a second run with nothing new adds none
+    const runs = async (): Promise<number> => Number((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'automation_rule_run' AND entity_id = $1`, [id])).rows[0].n);
+    const audit = await db.query(`SELECT via, job_name, actor_id, after FROM audit_log WHERE action = 'automation_rule_run' AND entity_id = $1`, [id]);
+    expect(await runs()).toBe(first > 0 ? 1 : 0);
+    if (first > 0) {
+      expect(audit.rows[0]).toMatchObject({ via: 'job', job_name: 'automation_rules', actor_id: null });
+      expect(audit.rows[0].after.fires).toBe(first);
+    }
+    await db.query(`SELECT automation_rules_run('2031-03-07'::date)`);
+    expect(await runs()).toBe(first > 0 ? 1 : 0);
     await db.query('ROLLBACK');
   });
 
@@ -91,6 +101,31 @@ describe('automation rules (8024)', () => {
     await db.query('BEGIN');
     await beginAs(db, plain.id);
     await expect(save(rule(`${PREFIX}-nope`), 'not an admin')).rejects.toThrow(/insufficient_privilege|admin path/);
+    await db.query('ROLLBACK');
+  });
+
+  it('the app role has no table access to the rules or the fire log, and only the API functions are executable by it', async () => {
+    const role = (await db.query(`SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'`)).rowCount;
+    if (!role) return;
+    for (const t of ['automation_rules', 'automation_fires']) {
+      for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+        expect((await db.query(`SELECT has_table_privilege('pmis_app', $1, $2) AS ok`, [t, priv])).rows[0].ok).toBe(false);
+      }
+    }
+    const fn = async (sig: string): Promise<boolean> => (await db.query(`SELECT has_function_privilege('pmis_app', $1, 'EXECUTE') AS ok`, [sig])).rows[0].ok as boolean;
+    expect(await fn('automation_rules_json()')).toBe(true);
+    expect(await fn('record_automations_json(uuid)')).toBe(true);
+    expect(await fn('automation_render(text, automation_rules, record, text)')).toBe(false);
+    expect(await fn('automation_targets(uuid, date, integer)')).toBe(false);
+    expect(await fn('automation_rule_errs(jsonb)')).toBe(false);
+  });
+
+  it('the record tab answers NULL for a missing record and the rules list stays admin-only', async () => {
+    const plain = await makeUser(db, { status: 'active' });
+    await db.query('BEGIN');
+    await beginAs(db, plain.id);
+    expect((await db.query(`SELECT record_automations_json('00000000-0000-4000-8000-00000000beef'::uuid) AS j`)).rows[0].j).toBeNull();
+    await expect(db.query('SELECT automation_rules_json()')).rejects.toThrow(/insufficient_privilege|admin path/);
     await db.query('ROLLBACK');
   });
 });
