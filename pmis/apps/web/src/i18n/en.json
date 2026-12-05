@@ -6912,6 +6912,7 @@
     "chat_keep": "The saved URL is kept. Paste a new URL only to replace it.",
     "event_approval_due": "Approval due",
     "event_sla_escalation": "SLA escalation",
+    "event_message_sent": "Message sent (ids only, off unless listed)",
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
