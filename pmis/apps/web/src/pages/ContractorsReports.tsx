@@ -6,7 +6,9 @@ import { ContractorPerformance } from './ContractorPerformance';
 import { CompanyScoreRanking } from './CompanyScoreRanking';
 import { TeamScopeMatch } from './settings/TeamScopeMatch';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
+type Mm = NonNullable<ReturnType<typeof useTeamScopeMismatch>['data']>['items'][number];
 const forbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
 
 /**
@@ -17,6 +19,22 @@ export type CompanySection = 'ranking' | 'mismatch' | 'complete' | 'match';
 export function ContractorsReports({ section }: { section?: CompanySection } = {}) {
   const { t } = useTranslation();
   const mm = useTeamScopeMismatch(), cc = useContractorsCompleteness();
+  const probs = (r: Mm) => r.problems.map((p) => t(`contractorReports.code.${p.code}`)).join(', ');
+  const fixes = (r: Mm) => r.problems.filter((p) => p.severity !== 'info').map((p) => t(`contractorReports.fix.${p.code}`)).join(' ');
+  const mmCols: StdCol<Mm>[] = [
+    { id: 'site', label: t('contractorReports.site'), w: 130, pinned: true, cell: (r) => <Link className="mono underline" to={`/registers/procurement?record=${r.record_id}`}>{r.site_code}</Link>, text: (r) => r.site_code },
+    { id: 'scope', label: t('scopeMatch.scope'), w: 140, cell: (r) => r.scope ?? '—', text: (r) => r.scope ?? '' },
+    { id: 'team', label: t('contractorReports.team'), w: 150, cell: (r) => r.team?.name ?? '—', text: (r) => r.team?.name ?? '' },
+    { id: 'party', label: t('contractorReports.party'), w: 150, cell: (r) => r.party?.name ?? '—', text: (r) => r.party?.name ?? '' },
+    { id: 'problems', label: t('contractorReports.problems'), w: 260, multi: true, cell: (r) => (
+      <ul className="space-y-1">{r.problems.map((p) => (
+        <li key={p.code} data-testid={`cr-problem-${r.site_code}-${p.code}`}>
+          <span className={`chip ${p.severity === 'info' ? 'bg-card2' : 'bg-lateBg text-lateInk'}`}>{t(`contractorReports.code.${p.code}`)}</span>
+          {p.severity === 'info' && <span className="ms-1 text-xs text-mute">{t('contractorReports.info_only')}</span>}
+        </li>))}
+      </ul>), text: probs },
+    { id: 'action', label: t('contractorReports.action'), w: 260, multi: true, cell: (r) => <span className="text-xs">{r.problems.filter((p) => p.severity !== 'info').map((p) => <p key={p.code}>{t(`contractorReports.fix.${p.code}`)}</p>)}</span>, text: fixes },
+  ];
   const show = (k: CompanySection) => !section || section === k;
   return (
     <div className="space-y-4" data-testid="page-contractors-reports">
@@ -32,34 +50,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
           <p className="text-sm text-mute">{t('contractorReports.mismatch_note')}</p>
           {mm.data && !mm.data.items.length && <p className="text-sm" data-testid="cr-mismatch-empty">{t('contractorReports.none')}</p>}
           {!!mm.data?.items.length && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-mute"><tr>
-                  <th className="p-2 text-start">{t('contractorReports.site')}</th><th className="p-2 text-start">{t('scopeMatch.scope')}</th>
-                  <th className="p-2 text-start">{t('contractorReports.team')}</th><th className="p-2 text-start">{t('contractorReports.party')}</th>
-                  <th className="p-2 text-start">{t('contractorReports.problems')}</th><th className="p-2 text-start">{t('contractorReports.action')}</th>
-                </tr></thead>
-                <tbody>
-                  {mm.data.items.map((r) => (
-                    <tr key={r.record_id} className="border-t border-line align-top" data-testid={`cr-mismatch-${r.site_code}`}>
-                      <td className="p-2"><Link className="mono underline" to={`/registers/procurement?record=${r.record_id}`}>{r.site_code}</Link></td>
-                      <td className="p-2">{r.scope ?? '—'}</td>
-                      <td className="p-2">{r.team?.name ?? '—'}</td>
-                      <td className="p-2">{r.party?.name ?? '—'}</td>
-                      <td className="p-2">
-                        <ul className="space-y-1">{r.problems.map((p) => (
-                          <li key={p.code} data-testid={`cr-problem-${r.site_code}-${p.code}`}>
-                            <span className={`chip ${p.severity === 'info' ? 'bg-card2' : 'bg-lateBg text-lateInk'}`}>{t(`contractorReports.code.${p.code}`)}</span>
-                            {p.severity === 'info' && <span className="ms-1 text-xs text-mute">{t('contractorReports.info_only')}</span>}
-                          </li>))}
-                        </ul>
-                      </td>
-                      <td className="p-2 text-xs">{r.problems.filter((p) => p.severity !== 'info').map((p) => <p key={p.code}>{t(`contractorReports.fix.${p.code}`)}</p>)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <StandardTable<Mm> screen="contractor-mismatch" testid="cr-mismatch-table" cols={mmCols} rows={mm.data.items} rowId={(r) => r.record_id} rowTestId={(r) => `cr-mismatch-${r.site_code}`} exportName="team-scope-mismatch" noun="records" />
           )}
         </section>
       )}
