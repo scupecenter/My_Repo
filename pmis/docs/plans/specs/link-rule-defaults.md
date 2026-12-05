@@ -1,8 +1,8 @@
-# Link rule engines ship a proposed set, switched off (gap 10 of the links review)
+# Link rule engines ship a proposed set, switched on (gap 10 of the links review)
 
 Scope: complete, safest, nothing lost, full Settings.
 
-Both engines were seeded empty: `register_link_fills` (0772) and `link_triggers` (0629). Migration 4380 adds a proposed set to each, all OFF (`is_active = false`, `enabled = false`):
+Both engines were seeded empty: `register_link_fills` (0772) and `link_triggers` (0629). Migration 4380 adds a proposed set to each, all ON (`is_active = true`, `enabled = false`):
 - hlc.procurement_record_id: hlc_approval_date to procurement.hlc_approval_date.
 - gecol.procurement_record_id: installation_finish to procurement.actual_end.
 
