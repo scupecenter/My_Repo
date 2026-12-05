@@ -83,6 +83,7 @@ info:
     - 0.15.848 (2026-11-29): no endpoint or field shape change (N-029; migration 0848, mirror `db/sql/848_permit_type_label.sql`). The permit type field of the Permits & HSE register is titled "Permit type" (Arabic: نوع التصريح) instead of "Type", so it no longer repeats the title of the record type column. A title an admin already changed is kept.
     - 0.15.946 (2026-11-29): phone layout (UX-5; migration 0946, mirror `db/sql/946_field_first_options.sql`). Additive. `ui.features` gains the section `field_first` {tab_bar, pull_refresh, one_hand} (all default false): a bottom tab bar on phones, pull to refresh, and the + shortcuts in the bar. No endpoint change.
     - 0.15.712 (2026-11-28): the CW warehouse forms (DN, RN, PAC, FAC and the snag list) are served through the Library (spec `docs/plans/spec-cw-warehouse-forms.md`; migration 0712, mirror `db/sql/711_cw_warehouse_forms.sql`). Additive. (1) `lib_form_context` gains the CW sections of `design/forms/bindings.md` when the template's document type is a generated form: contractor, warehouse, movement lines (DN/RN), return fields (RN), snags and the net BoQ (PAC), the PAC reference and the acceptance fields (FAC), the signatories of the trigger task's matrix and the blank rows. (2) Guards in `lib_check_generate` (the preview and the generation alike): DN/RN need a delivery/return movement of the site with at least one printable line, PAC is refused 422 `open_snags` while a CW snag of the site is open, FAC needs an issued PAC of the site and is refused before its DLP expiry (a System Admin may override; the override is in the audit row of the generation). (3) `{REGION}` in a form's numbering pattern is the code of the document's site region (`doc_next_number_region`); a DN/RN copy is linked to its warehouse movement (`wh_movements.form_id`). (4) Seeds: the document type E3_CWRN_GEN (the generated RN of task E3, a draft for the product owner), the settings `forms.blank_rows.DN/RN/PAC` and `warehouse.central_name`, and the five DRAFT form templates of `design/forms/templates` (an admin reviews and approves each in Settings > Documents > Form templates; a fresh installation seeds no templates and the layouts are uploaded there). The `/generated-forms` paths are superseded by the Library forms and are not served. No permission, role or grant change.
+    - 0.15.5157 (2026-12-05): AUD-WF-03 and AUD-WF-07, task options (migration 5157, mirror `db/sql/5157_task_options.sql`). Additive, both off by default. `GET`/`PUT /settings/task-options` (`getTaskOptions`, `setTaskOptions`; every signed-in user reads, a System Admin changes with a reason, a step-up and If-Match, audited `task_options_update`) hold `d6_start_from_te_mos` and `comment_edit_minutes` (0 to 1440). With the first on, `POST /tasks/{task_id}/start` without `actual_start` defaults the start of D6 to the actual date of D5 (TE MOS) of the site when it is set and not in the future, else today. With the second above 0, `PATCH /comments/{comment_id}` (`editComment`) lets the author change the text of a task or register-record comment for that many minutes (403 `action_forbidden` for another person, 422 `validation_failed` when off, after the window, for a rejection note or an empty text); `Comment` gains `edited_at`. Audit `comment_edit` with the old and the new text. A comment is still never deleted. No permission, role or grant change.
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
     - 0.15.594 (2026-11-28): custom metric widgets of the dashboard (migration 0886, mirror `db/sql/886_dash_custom_widgets.sql`). Additive. `GET`/`PUT /settings/dashboard/custom-widgets` (`getCustomWidgets`, `setCustomWidgets`; `admin.settings` edit, reason, If-Match, audited `custom_widgets_update`) keep up to 30 widgets in the new setting `dashboard.custom_widgets`; each is a register, a saved-views filter, a measure (count, share, average days between two date fields) and an optional chart (bar or donut by state). `GET /dashboard/custom-widgets/{code}` (`getCustomWidget`, `dashboard.view`) returns its value read with the register list engine and the caller's regions. Each widget is a card of the dashboard catalogue (code `custom_<n>`), so it is placed, hidden and ordered per tab in Settings > Dashboard. No new table.
@@ -5171,6 +5172,49 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CommentThreadSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/task-options:
+    get:
+      tags: [tasks]
+      operationId: getTaskOptions
+      summary: The task options (5157)
+      description: Every signed-in user reads them. `can_edit` is true for a System Admin only. Both options are off by default.
+      x-db-path: task_options_state
+      responses:
+        '200':
+          description: The options.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskOptions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [tasks]
+      operationId: setTaskOptions
+      summary: Change the task options (System Admin, reason, step-up, If-Match, audited) (5157)
+      description: System Admin only (403 `action_forbidden` otherwise). Saving what is already in force is 409 `invalid_transition`. Audit action `task_options_update` with the before and after.
+      x-step-up: true
+      x-db-path: admin_set_task_options
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskOptionsInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskOptions' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -24846,6 +24890,30 @@ paths:
         '200': {description: Removed (also when there was none).}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /comments/{comment_id}:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    patch:
+      tags: [tasks]
+      operationId: editComment
+      summary: Edit the text of an own comment inside the edit window (5157, AUD-WF-07)
+      description: Only the author (403 `action_forbidden`), only while Settings > Workflow > Task options allows editing (`comment_edit_minutes` above 0) and the comment is younger than that many minutes; otherwise 422 `validation_failed`. A rejection note and an empty text are refused. The comment keeps its time and gets `edited_at`; nobody is notified again and mentions are unchanged. Audit action `comment_edit` with the old and the new text. 404 `not_found` for a comment the caller cannot read.
+      x-db-path: comment_edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentEditInput' }
+      responses:
+        '200':
+          description: The comment after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /comments/{comment_id}/reactions:
     parameters:
       - $ref: '#/components/parameters/CommentId'
@@ -29171,6 +29239,7 @@ components:
         parent_id: { type: [string, 'null'], format: uuid, description: '0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.' }
         cell_key: { type: [string, 'null'], maxLength: 80, description: '0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread.' }
         created_at: { type: string, format: date-time }
+        edited_at: { type: [string, 'null'], format: date-time, description: '5157. When the author last changed the text inside the edit window of Settings > Workflow > Task options; null when never edited.' }
     TaskChecklistItem:
       type: object
       required: [id, position, label, done, done_by, done_at]
@@ -29310,6 +29379,31 @@ components:
           properties:
             enabled: { type: boolean }
             notify_parent_author: { type: boolean }
+    TaskOptions:
+      type: object
+      description: '5157. The setting `workflow.task_options`.'
+      required: [d6_start_from_te_mos, comment_edit_minutes, version, can_edit]
+      properties:
+        d6_start_from_te_mos: { type: boolean, description: 'The default start date of task D6 is the actual date of D5 (TE MOS) of the site. Off: today.' }
+        comment_edit_minutes: { type: integer, minimum: 0, maximum: 1440, description: 'Minutes an author can edit a comment after writing it. 0: never.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    TaskOptionsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [d6_start_from_te_mos, comment_edit_minutes]
+          properties:
+            d6_start_from_te_mos: { type: boolean }
+            comment_edit_minutes: { type: integer, minimum: 0, maximum: 1440 }
+    CommentEditInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 4000 }
     CommentReactionInput:
       type: object
       required: [emoji]
