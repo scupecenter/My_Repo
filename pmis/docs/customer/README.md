@@ -52,6 +52,7 @@
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
+| [entry-in-steps.md](entry-in-steps.md) | Record an absence one step at a time and resume a draft |
 | [row-quick.md](row-quick.md) | Quick actions on a hovered row, key C for a new row |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |

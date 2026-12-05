@@ -18278,6 +18278,13 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
+        /** @description 0.15.947 (UX-5): the stepper entry (Settings > Screens > Interface). */
+        UiStepper: {
+            /** @description The Absence request form in steps. */
+            enabled?: boolean;
+            /** @description Keep a draft on the device. */
+            save_draft?: boolean;
+        };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
             warranty_end?: boolean;
@@ -23379,6 +23386,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            stepper: components["schemas"]["UiStepper"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23404,6 +23412,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            stepper?: components["schemas"]["UiStepper"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {

@@ -136,6 +136,15 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-stepper">
+        <div>
+          <h2 className="font-bold">{t('ui.stepper_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.stepper_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-stepper-enabled" checked={v.stepper?.enabled === true} onChange={(e) => set('stepper', { ...v.stepper, enabled: e.target.checked })} />{t('ui.stepper_enabled')}</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-stepper-draft" checked={v.stepper?.save_draft !== false} onChange={(e) => set('stepper', { ...v.stepper, save_draft: e.target.checked })} />{t('ui.stepper_draft')}</label>
+        <FieldErr errs={errs} path="/sections/stepper" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
         <div>
           <h2 className="font-bold">{t('ui.dd_title')}</h2>
