@@ -51,6 +51,17 @@ export function useHideColumn(key: string) {
     mutationFn: ({ code, version, hide, reason }) => api.post(`/registers/${key}/fields/${code}/${hide ? 'hide' : 'unhide'}`, { version, body: { reason } }), onSettled: settle,
   });
 }
+/** 8072 (DAY1-50 phase 3): staged removal of a deactivated column: schedule (with a grace period), cancel, finish. Finishing retires the column and keeps every value. */
+export function useColumnRemoval(key: string) {
+  const settle = useSettle(key);
+  type R = { code: string; version: number; state: 'none' | 'pending' | 'retired'; removal_due_at?: string | null; removed_at?: string | null };
+  return useMutation<R, ApiError, { code: string; version?: number; step: 'schedule' | 'cancel' | 'finish'; reason: string; grace_days?: number }>({
+    mutationFn: ({ code, version, step, reason, grace_days }) => step === 'cancel'
+      ? api.del(`/registers/${key}/fields/${code}/removal`, { version, body: { reason } })
+      : api.post(`/registers/${key}/fields/${code}/removal${step === 'finish' ? '/finish' : ''}`, { version, body: step === 'schedule' ? { reason, grace_days } : { reason } }),
+    onSettled: settle,
+  });
+}
 export function useReorderColumns(key: string) {
   const settle = useSettle(key);
   return useMutation<{ ordered: number }, ApiError, { codes: string[]; reason: string }>({ mutationFn: (body) => api.put(`/registers/${key}/fields-order`, { body }), onSettled: settle });

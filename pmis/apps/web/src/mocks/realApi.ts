@@ -729,6 +729,9 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/fields/:code/hide'], // 8071 (DAY1-50 phase 2)
   ['post', '/registers/:key/fields/:code/unhide'],
+  ['post', '/registers/:key/fields/:code/removal'], // 8072 (DAY1-50 phase 3)
+  ['delete', '/registers/:key/fields/:code/removal'],
+  ['post', '/registers/:key/fields/:code/removal/finish'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
   ['delete', '/registers/:key/sections/:id'],

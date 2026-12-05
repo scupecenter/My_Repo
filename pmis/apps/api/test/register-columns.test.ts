@@ -679,3 +679,36 @@ describe('hide a column with a recorded reason (DAY1-50 phase 2, migration 8071)
     expect(await field(code)).toMatchObject({ in_list: true, hidden_reason: null, hidden_at: null });
   });
 });
+
+describe('staged removal of a column (DAY1-50 phase 3, migration 8072)', () => {
+  it('schedules from a deactivated column, waits out the grace period, retires and keeps every value', async () => {
+    const code = `r_${Date.now().toString(36).slice(-6)}`;
+    expect((await add({ code, label_en: 'Remove me', type: 'text' })).status).toBe(201);
+    const R = `${F}/${code}/removal`;
+    expect((await admin.api.call('post', R, { reason: REASON })).status).toBe(422);                      // still active
+    expect((await admin.api.call('post', `${F}/pr_no/removal`, { reason: REASON })).status).toBe(409);   // protected
+    expect((await plain.api.call('post', R, { reason: REASON })).status).toBe(403);
+    const f0 = await field(code);
+    expect((await admin.api.call('patch', `${F}/${code}`, { reason: REASON, is_active: false }, { 'If-Match': `"${f0!.version}"` })).status).toBe(200);
+    expect((await admin.api.call('post', R, { reason: 'x' })).status).toBe(422);
+    expect((await admin.api.call('post', R, { reason: REASON, grace_days: 0 })).status).toBe(422);
+    const sch = await admin.api.call('post', R, { reason: 'Not used on site any more', grace_days: 7 });
+    expect(sch.status, JSON.stringify(sch.body)).toBe(200);
+    expect(await field(code)).toMatchObject({ removal_state: 'pending', removal_reason: 'Not used on site any more' });
+    expect((await admin.api.call('post', R, { reason: REASON })).status).toBe(422);                      // already pending
+    expect((await admin.api.call('post', `${R}/finish`, { reason: REASON })).status).toBe(422);          // grace period running
+    expect((await admin.api.call('delete', R, { reason: 'Keep it for now' })).status).toBe(200);
+    expect(await field(code)).toMatchObject({ removal_state: 'none', removal_due_at: null });
+    expect((await admin.api.call('post', R, { reason: REASON, grace_days: 1 })).status).toBe(200);
+    await db.query(`UPDATE register_fields SET removal_due_at = now() - interval '1 minute' WHERE register_key = 'gecol' AND code = $1`, [code]);
+    const fin = await admin.api.call('post', `${R}/finish`, { reason: 'The grace period is over' });
+    expect(fin.status, JSON.stringify(fin.body)).toBe(200);
+    expect(fin.body).toMatchObject({ state: 'retired' });
+    expect(await field(code)).toMatchObject({ removal_state: 'retired', in_list: false, in_template: false, is_active: false });
+    expect((await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE entity_id = $1 AND action LIKE 'register_field_removal_%'`, [`gecol:${code}`]))[0]!.n).toBe(3);
+    expect((await admin.api.call('post', R, { reason: REASON })).status).toBe(422);                      // already removed
+    const back = await field(code);
+    expect((await admin.api.call('patch', `${F}/${code}`, { reason: REASON, is_active: true }, { 'If-Match': `"${back!.version}"` })).status).toBe(200);
+    expect(await field(code)).toMatchObject({ removal_state: 'none', is_active: true });
+  });
+});
