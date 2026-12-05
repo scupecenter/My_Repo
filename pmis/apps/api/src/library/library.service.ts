@@ -46,7 +46,7 @@ const SLOT_ROWS = Prisma.sql`
     s.candidate_label, gd.number AS doc_number, gd.id AS generated_id, gd.generated_at, cf.version, s.task_id, td.code AS task_code, td.name_en AS task_name_en, td.name_ar AS task_name_ar,
     ti.state::text AS task_state, cf.id AS file_id, cf.file_group_id, cf.original_name AS file_name, cf.mime_type,
     (SELECT count(*) FROM document_files x WHERE x.slot_id = s.id AND x.is_current)::int AS file_count,
-    cf.uploaded_by, cf.uploaded_at, ap.acted_by AS approved_by, coalesce(cf.approved_date, (ap.created_at AT TIME ZONE 'Africa/Tripoli')::date) AS approved_at,
+    cf.uploaded_by, cf.uploaded_at, ap.acted_by AS approved_by, coalesce(cf.approved_date, cal_local_date(ap.created_at)) AS approved_at,
     doc_file_marked(cf.id, 'signed') AS signed, doc_file_marked(cf.id, 'stamped') AS stamped
   FROM document_slots s
   JOIN document_types dt ON dt.id = s.doc_type_id

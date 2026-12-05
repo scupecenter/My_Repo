@@ -5,6 +5,7 @@ import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSa
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { fmtDate } from '@/lib/time';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
 
@@ -64,8 +65,8 @@ export function ExportSchedulesScreen() {
                 <td>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}</td>
                 <td>{when(s)}</td>
                 <td>{s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</td>
-                <td>{s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : new Date(s.next_due_at).toLocaleDateString()}</td>
-                <td>{s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-'}</td>
+                <td>{s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : fmtDate(s.next_due_at, i18n.language)}</td>
+                <td>{s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : s.last_started_at ? fmtDate(s.last_started_at, i18n.language) : '-'}</td>
                 <td className="text-end">
                   <button type="button" className="btn" onClick={() => setF({ ...EMPTY, ...s, spec: s.spec ?? {} })} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
                   <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>

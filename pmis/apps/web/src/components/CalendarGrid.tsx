@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
+import { numLocale, weekStartDay } from '@/lib/format';
 
 const TONES = ['bg-openBg text-openInk', 'bg-waitBg text-waitInk', 'bg-doneBg text-doneInk', 'bg-lockBg text-lockInk'];
 export type CalView = 'month' | 'week' | 'day' | 'agenda';
@@ -29,15 +30,15 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
   const [view, setView] = useState<CalView>('month');
   const [anchor, setAnchor] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); });
   const ym = { y: anchor.getFullYear(), m: anchor.getMonth() + 1 };
-  const g = monthGrid(ym.y, ym.m, items, 6);
+  const g = monthGrid(ym.y, ym.m, items, weekStartDay(6));
   const step = (d: number) => setAnchor((p) => view === 'week' ? new Date(p.getFullYear(), p.getMonth(), p.getDate() + 7 * d) : view === 'day' ? new Date(p.getFullYear(), p.getMonth(), p.getDate() + d) : new Date(p.getFullYear(), p.getMonth() + d, 1));
   const monthTitle = anchor.toLocaleDateString(lang, { month: 'long', year: 'numeric' });
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 10, 7 + i)).toLocaleDateString(lang, { weekday: 'short', timeZone: 'UTC' }));
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 10, 1 + weekStartDay(6) + i)).toLocaleDateString(numLocale(lang), { weekday: 'short', timeZone: 'UTC' }));
   const dated = items.filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.date));
   const undated = items.length - dated.length;
   const byDay = (d: string) => dated.filter((i) => i.date === d);
-  // the week of the anchor, starting on Saturday like the month grid
-  const lead = (anchor.getDay() - 6 + 7) % 7;
+  // the week of the anchor, starting on the same day as the month grid (Saturday unless the person chose another day)
+  const lead = (anchor.getDay() - weekStartDay(6) + 7) % 7;
   const weekDays = Array.from({ length: 7 }, (_, i) => iso(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - lead + i)));
   const title = view === 'week' ? `${weekDays[0]} – ${weekDays[6]}` : view === 'day' ? anchor.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : monthTitle;
   const drag = (date: string) => onMove ? {

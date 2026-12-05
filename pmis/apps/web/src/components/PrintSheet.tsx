@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useDownloadGate } from '@/lib/downloadGate';
+import { fmtDateTime } from '@/lib/time';
 
 /**
  * The one A4 print layout for every report (Report Center, item 1). On screen it shows the content as is. On paper it shows the product name, the report title, the
@@ -13,7 +14,7 @@ import { useDownloadGate } from '@/lib/downloadGate';
 export function PrintSheet({ title, filters, orientation = 'portrait', children, testId = 'print-sheet' }: { title: string; filters?: string[]; orientation?: 'portrait' | 'landscape'; children: ReactNode; testId?: string }) {
   const { t, i18n } = useTranslation();
   const me = useMe(true).data?.user;
-  const when = new Date().toLocaleString(i18n.language === 'ar' ? 'ar' : 'en-GB');
+  const when = fmtDateTime(new Date().toISOString(), i18n.language);
   return (
     <section className="print-sheet" data-orientation={orientation} data-testid={testId}>
       <header className="print-only print-head" data-testid={`${testId}-head`}>
