@@ -28568,6 +28568,8 @@ export interface components {
             geofence_ok?: boolean | null;
             /** @description The radius in force when the photo was uploaded. */
             geofence_radius_m?: number;
+            /** @description MB-03: true when the device point of the photo is farther from the site than the radius in force (geofence_ok false). The photo is accepted; the flag is for the reviewer. */
+            outside_geofence?: boolean;
             uploaded_by?: components["schemas"]["UserRef"];
             /** Format: date-time */
             uploaded_at?: string;
