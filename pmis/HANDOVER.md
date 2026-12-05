@@ -14,6 +14,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **N-136 (2026-12-02):** the weather overlay is built behind an off switch (Settings > Screens > Weather, migration 2770, contract 0.15.2770, spec `docs/specs/n136-weather-overlay.md`). It adds one cache table, `site_weather`, and a job that calls a free weather source (Open-Meteo for non-commercial use, or MET Norway). The owner decides which source fits the organisation's licence before turning it on.
 
+> **Goals + record pages (2026-12-05, migration 4245; I-7):** company OKR layer (`goals`, `goal_key_results` recomputed from a source register, `goal_links`, `goal_health()` on_track/at_risk/off_track, `goal_tree()`) above the settings-based dashboard targets, and a free-form rich page per record (`record_pages`, 200 blocks, versioned). Not the FT-08 wiki, not FT-09 rich docs. Goals web UI is a follow-up slice. Plan: `docs/plans/2026-12-05-goals-record-pages.md`.
+
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
@@ -389,3 +391,5 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 | Table text alignment: End (migration 4990, contract 0.15.4990) | `db/sql/4990_table_align_end.sql`, `apps/web/src/styles/index.css`, `lib/tablePrefs.ts`, `LayoutPanel.tsx`, `pages/settings/DisplaySettings.tsx`, `docs/spec/table-align-end.md` | The Display option `align` takes `end` as well as `start` and `center`, for data rows and column headers together; organization default in Settings > Screens > Tables, personal choice in the Layout panel. No table, route or permission change. |
 | Decisions kept from the removed CLAUDE.md | `docs/spec/claude-md-decisions-preserved.md`, `docs/spec/claude-md-line-map.csv` | Verbatim text of the CLAUDE.md lines with no 60% match on main plus a line-to-file-and-line map. Markdown and CSV only. |
 - 2026-12-04 (MB-03 geofence flag, migration 7220): a snag fix photo upload now writes the distance to the site, the geofence result (inside, outside, no_gps) and the radius in force; the radius is the new setting qc.geofence_radius_m (default 300 m, Settings > Documents > Media > Photo proof, in GET and PUT /settings/documents-qc). The photo is accepted either way and an outside one shows a chip for the reviewer. No role, grant or permission key change.
+
+> **I-7 slice, goals API and screens (2026-12-05, migration 4228, contract 0.15.5004):** routes under `/okr/goals`, the record page routes, `/settings/goals-visibility` (If-Match, reason); Goals screen, record page panel in the register drawer, Settings > Registers > who reads goals. Stacked on #3139 (tables 4245); CI is red until it lands.

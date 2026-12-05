@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -10455,6 +10459,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/okr/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The goals with progress and health (0.15.5004, I-7)
+         * @description 0.15.5004 (migrations 4245, 4228). Every goal with its owner, period, parent, status, progress (the mean of its key results, 0 to 100) and health (`on_track` at 70 or more, `at_risk` at 40 or more, else `off_track`, `no_results` without key results). Any signed-in user reads.
+         */
+        get: operations["listOkrGoals"];
+        put?: never;
+        /**
+         * Create a goal (reason, audited)
+         * @description 0.15.5004. A System Admin or a delegate of `settings` edit, or any user for a goal they own. 422 on a bad period (`YYYY` or `YYYY-Qn`), status or parent.
+         */
+        post: operations["createOkrGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/okr/goals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One goal with its key results and links
+         * @description 0.15.5004. `can_edit` tells whether the caller may change it.
+         */
+        get: operations["getOkrGoal"];
+        /**
+         * Change a goal (reason, audited)
+         * @description 0.15.5004. Same rights and errors as the create.
+         */
+        put: operations["updateOkrGoal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/okr/goals/{id}/key-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a key result to a goal
+         * @description 0.15.5004. `current` is recomputed from the source register (count, pct, sum, avg), never typed. `sum` and `avg` need a number field.
+         */
+        post: operations["createOkrKeyResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/okr/goals/{id}/key-results/{kid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a key result
+         * @description 0.15.5004. The value is recomputed after the change.
+         */
+        put: operations["updateOkrKeyResult"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/okr/goals/{id}/key-results/{kid}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recompute a key result from its source register
+         * @description 0.15.5004. Counts only current, non-voided records in the regions the caller may read.
+         */
+        post: operations["refreshOkrKeyResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/okr/goals/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a goal to a project, a task or a record
+         * @description 0.15.5004. Linking twice is a no-op.
+         */
+        post: operations["linkOkrGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{key}/records/{entity}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                entity: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The record's own page (blocks)
+         * @description 0.15.5004 (migration 4245). `entity` is the record's `entity_id`. Anyone who may read the record reads its page. `version` 0 means no page yet.
+         */
+        get: operations["getRecordPage"];
+        /**
+         * Save the record's own page (whole page, reason, audited)
+         * @description 0.15.5004. At most 200 blocks of the types heading, paragraph, checklist, image, embed, divider (422 otherwise). An entry holder of the record or an admin writes. Not the wiki and not rich documents.
+         */
+        put: operations["saveRecordPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/goals-visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who reads goals (0.15.5004, I-7)
+         * @description 0.15.5004 (migration 4245). `org_wide` false (default): a goal is read by an admin, its owner, the owners of the goals above it and the owners of the goals below it. True: every signed-in user reads every goal. `can_edit` is true for a System Admin.
+         */
+        get: operations["getGoalsVisibility"];
+        /**
+         * Change who reads goals (System Admin, reason, If-Match, audited)
+         * @description 0.15.5004. 403 for anyone but a System Admin, 412 on a stale version, 409 `invalid_transition` when the value does not change.
+         */
+        put: operations["setGoalsVisibility"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/derive-rules": {
         parameters: {
             query?: never;
@@ -14105,7 +14301,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -21301,6 +21500,140 @@ export interface components {
             } | null;
             claimed_at?: string | null;
             can_triage: boolean;
+        };
+        OkrGoal: {
+            /** Format: uuid */
+            id: string;
+            title_en: string;
+            title_ar?: string | null;
+            /** Format: uuid */
+            owner_user_id?: string | null;
+            owner_name?: string | null;
+            /** @description YYYY or YYYY-Qn. */
+            period: string;
+            /** Format: uuid */
+            parent_goal_id?: string | null;
+            /** @enum {string} */
+            status: "draft" | "active" | "closed";
+            progress_pct: number;
+            /** @enum {string} */
+            health: "on_track" | "at_risk" | "off_track" | "no_results";
+            key_results: number;
+            links: number;
+        };
+        OkrKeyResult: {
+            /** Format: uuid */
+            id: string;
+            title_en: string;
+            title_ar?: string | null;
+            /** @enum {string} */
+            metric: "count" | "sum" | "avg" | "pct";
+            target: number;
+            current: number;
+            source_register?: string | null;
+            source_field?: string | null;
+            source_filter?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updated_at?: string;
+            progress_pct: number;
+        };
+        OkrGoalDetail: {
+            /** Format: uuid */
+            id: string;
+            title_en: string;
+            title_ar?: string | null;
+            /** Format: uuid */
+            owner_user_id?: string | null;
+            owner_name?: string | null;
+            period: string;
+            /** Format: uuid */
+            parent_goal_id?: string | null;
+            /** @enum {string} */
+            status: "draft" | "active" | "closed";
+            can_edit: boolean;
+            health: {
+                /** Format: uuid */
+                id: string;
+                progress_pct: number;
+                /** @enum {string} */
+                status: "on_track" | "at_risk" | "off_track";
+                key_results?: {
+                    [key: string]: unknown;
+                }[];
+            };
+            key_results: components["schemas"]["OkrKeyResult"][];
+            links: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "project" | "task" | "record";
+                /** Format: uuid */
+                ref_id: string;
+            }[];
+        };
+        OkrGoalInput: {
+            title_en: string;
+            title_ar?: string | null;
+            /** Format: uuid */
+            owner_user_id?: string | null;
+            period: string;
+            /** Format: uuid */
+            parent_goal_id?: string | null;
+            /** @enum {string} */
+            status: "draft" | "active" | "closed";
+            reason: components["schemas"]["Reason"];
+        };
+        OkrKeyResultInput: {
+            title_en: string;
+            title_ar?: string | null;
+            /** @enum {string} */
+            metric: "count" | "sum" | "avg" | "pct";
+            target: number;
+            source_register?: string | null;
+            source_field?: string | null;
+            /** @description Equality pairs on the record data. */
+            source_filter?: {
+                [key: string]: unknown;
+            } | null;
+            reason: components["schemas"]["Reason"];
+        };
+        OkrGoalLinkInput: {
+            /** @enum {string} */
+            kind: "project" | "task" | "record";
+            /** Format: uuid */
+            ref_id: string;
+            reason: components["schemas"]["Reason"];
+        };
+        RecordPage: {
+            /** Format: uuid */
+            entity_id: string;
+            blocks: {
+                [key: string]: unknown;
+            }[];
+            version: number;
+        };
+        RecordPageInput: {
+            blocks: {
+                [key: string]: unknown;
+            }[];
+            reason: components["schemas"]["Reason"];
+        };
+        GoalsVisibility: {
+            org_wide: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description ETag (If-Match). */
+            version: number;
+            can_edit: boolean;
+        };
+        GoalsVisibilityInput: {
+            org_wide: boolean;
+            reason: components["schemas"]["Reason"];
         };
         WithReason: {
             reason: components["schemas"]["Reason"];
@@ -35040,35 +35373,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35096,6 +35400,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -50106,6 +50439,342 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    listOkrGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The goals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OkrGoal"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createOkrGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkrGoalInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkrGoalDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOkrGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkrGoalDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateOkrGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkrGoalInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkrGoalDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createOkrKeyResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkrKeyResultInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkrGoalDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateOkrKeyResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkrKeyResultInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkrGoalDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    refreshOkrKeyResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkrGoalDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkOkrGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkrGoalLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkrGoalDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                entity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveRecordPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                entity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPageInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getGoalsVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalsVisibility"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setGoalsVisibility: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalsVisibilityInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalsVisibility"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getDeriveRules: {
         parameters: {
             query?: never;
@@ -57025,6 +57694,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57050,6 +57720,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57063,6 +57734,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
