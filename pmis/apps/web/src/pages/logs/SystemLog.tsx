@@ -17,6 +17,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
 import { csvCell } from './ActivityReport';
 import { DateInput } from '@/components/DateInput';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 /**
  * System Log (owner request 2026-11-09, contract 0.15.2): errors and warnings of the server, the importer, template checks and mail, for a System Admin or
@@ -27,7 +28,7 @@ const DEFS: ColDef[] = [
   { id: 'at', w: 170, min: 120, pinned: true }, { id: 'level', w: 100, min: 70 }, { id: 'source', w: 140, min: 80 }, { id: 'message', w: 380, min: 160 },
   { id: 'user', w: 200, min: 110 }, { id: 'request', w: 150, min: 80 }, { id: 'route', w: 200, min: 90, off: true }, { id: 'id', w: 80, min: 50, off: true },
 ];
-const TONE: Record<string, string> = { error: 'bg-lateBg text-lateInk', warn: 'bg-waitBg text-waitInk', info: 'bg-openBg text-openInk' };
+const LOG_LEVEL_KIND: Record<string, StateKind> = { error: 'rejected', warn: 'waiting', info: 'open' };
 
 const TRIPOLI = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 /** `YYYY-MM-DD HH:mm:ss` on the Tripoli clock (digits always Latin, so the column lines up in both languages). */
@@ -44,7 +45,7 @@ export const ctxText = (v: unknown): string => (typeof v === 'string' ? v : v ==
 
 export function LevelChip({ level, testid }: { level: string; testid?: string }) {
   const { t } = useTranslation();
-  return <span className={`chip ${TONE[level] ?? 'bg-card2'}`} data-level={level} data-testid={testid}>{t(`syslog.level_${level}`, { defaultValue: level })}</span>;
+  return <span className={`chip ${toneFor(LOG_LEVEL_KIND, level) ?? 'bg-card2'}`} data-level={level} data-testid={testid}>{t(`syslog.level_${level}`, { defaultValue: level })}</span>;
 }
 
 /** The context as a key/value list; nested objects and lists as pretty JSON in a preformatted block. Text only (React escapes it). */

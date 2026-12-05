@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SiteTasks } from '@/api/types';
-import { STATE_TONE } from './TaskGrid';
+import { TASK_STATE_KIND } from './TaskGrid';
+import { toneFor } from '@/lib/stateKinds';
 
 /** Owner request 2026-11-08: the site's stages and tasks side by side, like one Master row in Excel. Clicking a task opens its drawer. */
 export function TaskRow({ stages, onOpen, selected, onVisible }: { stages: SiteTasks['stages']; onOpen: (id: string) => void; selected?: string | null; onVisible?: (ids: string[]) => void }) {
@@ -42,7 +43,7 @@ export function TaskRow({ stages, onOpen, selected, onVisible }: { stages: SiteT
           </tr>
         </thead>
         <tbody>
-          <tr className="gx-row border-t border-line" data-zebra="0"><th className={head}>{t('grid.status')}</th>{tasks.map((x) => cell(x, <span className={`chip ${STATE_TONE[x.state] ?? ''}`}>{t(`taskState.${x.state}`)}</span>))}</tr>
+          <tr className="gx-row border-t border-line" data-zebra="0"><th className={head}>{t('grid.status')}</th>{tasks.map((x) => cell(x, <span className={`chip ${toneFor(TASK_STATE_KIND, x.state) ?? ''}`}>{t(`taskState.${x.state}`)}</span>))}</tr>
           <tr className="gx-row border-t border-line" data-zebra="1"><th className={head}>{t('grid.plan')}</th>{tasks.map((x) => cell(x, date(x.planned_date)))}</tr>
           <tr className="gx-row border-t border-line" data-zebra="0"><th className={head}>{t('grid.actual')}</th>{tasks.map((x) => cell(x, date(x.actual_date)))}</tr>
         </tbody>

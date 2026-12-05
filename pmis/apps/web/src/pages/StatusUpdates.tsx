@@ -13,9 +13,10 @@ import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
+import { KIND_TONE, type StateKind } from '@/lib/stateKinds';
 
 const HEALTH = ['on_track', 'at_risk', 'off_track'] as const;
-const TONE: Record<StatusHealth, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
+const HEALTH_KIND: Record<StatusHealth, StateKind> = { on_track: 'open', at_risk: 'waiting', off_track: 'late' };
 
 /** Item 12 (0.15.241): the region health board — the current-week health of every visible region, with the "missing update" flag. */
 export function RegionHealthBoard() {
@@ -34,7 +35,7 @@ export function RegionHealthBoard() {
             <div className="flex items-center gap-2">
               <b>{name(r.region_id)}</b>
               {r.health
-                ? <span className={`chip ${TONE[r.health as StatusHealth]}`} data-testid={`region-health-chip-${r.region_id}`}>{t(`weekly.health_${r.health}`)}</span>
+                ? <span className={`chip ${KIND_TONE[HEALTH_KIND[r.health as StatusHealth]]}`} data-testid={`region-health-chip-${r.region_id}`}>{t(`weekly.health_${r.health}`)}</span>
                 : <span className="chip bg-waitBg text-waitInk" data-testid={`region-health-chip-${r.region_id}`}>{t('weekly.missing_update')}</span>}
             </div>
             <p className="mt-1 line-clamp-2 text-sm text-mute" data-testid={`region-health-summary-${r.region_id}`}>{r.summary ?? t('weekly.missing_hint')}</p>
@@ -100,7 +101,7 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
       )}
       <fieldset><legend className="text-sm font-semibold">{t('weekly.health')}</legend>
         <div className="mt-1 flex flex-wrap gap-3 text-sm">{HEALTH.map((h) => (
-          <label key={h} className="flex items-center gap-2"><input type="radio" name="status-health" data-testid={`status-health-${h}`} checked={health === h} onChange={() => setHealth(h)} /><span className={`chip ${TONE[h]}`}>{t(`weekly.health_${h}`)}</span></label>))}</div>
+          <label key={h} className="flex items-center gap-2"><input type="radio" name="status-health" data-testid={`status-health-${h}`} checked={health === h} onChange={() => setHealth(h)} /><span className={`chip ${KIND_TONE[HEALTH_KIND[h]]}`}>{t(`weekly.health_${h}`)}</span></label>))}</div>
       </fieldset>
       <label className="block text-sm font-semibold">{t('weekly.summary')}
         <textarea className="input mt-1 min-h-28 font-normal" data-testid="status-summary" maxLength={4000} value={summary} onChange={(e) => setSummary(e.target.value)} />
@@ -149,8 +150,8 @@ export function StatusUpdates() {
               {items.filter((i) => i.week_start === w).map((u) => (
                 <li key={u.id} className="card p-3" data-testid={`status-update-${u.id}`} data-health={u.health}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <b>{u.scope === 'region' ? rname(u.region_id) : `${teamLabel(u.team ?? 'cw')} · ${u.region_id ? rname(u.region_id) : t('sites.all_regions')}`}</b>
-                    <span className={`chip ${TONE[u.health]}`} data-testid={`status-health-chip-${u.id}`}>{t(`weekly.health_${u.health}`)}</span>
+
+'region', 'cw', 'sites.all_regions',
                     <span className="ms-auto text-sm text-mute">{t('weekly.by')} <PersonTag name={u.author.display_name} employeeId={u.author.employee_id} /></span>
                     {u.editable && <button className="btn px-2 py-1 text-xs" data-testid={`status-edit-${u.id}`} onClick={() => setDialog({ edit: u })}><Pencil size={14} aria-hidden />{t('common.edit')}</button>}
                   </div>

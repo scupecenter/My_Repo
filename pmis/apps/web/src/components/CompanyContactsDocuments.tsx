@@ -9,8 +9,9 @@ import { QueryFallback } from './States';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
 import { fieldErrors } from '@/lib/fields';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const chip: Record<string, string> = { expired: 'bg-lateBg text-lateInk', expiring: 'bg-waitBg text-waitInk', missing: 'bg-lateBg text-lateInk', valid: 'bg-doneBg text-doneInk', ok: 'bg-doneBg text-doneInk', no_expiry: 'bg-doneBg text-doneInk' };
+const DOC_CHIP_KIND: Record<string, StateKind> = { expired: 'late', expiring: 'waiting', missing: 'late', valid: 'done', ok: 'done', no_expiry: 'done' };
 
 /** The red chip of a company: expired or missing required documents (amber when expiring). Nothing shows when all is in order. */
 export function CompanyComplianceChip({ party }: { party: string }) {
@@ -19,7 +20,7 @@ export function CompanyComplianceChip({ party }: { party: string }) {
   const c = q.data;
   if (!c || c.status === 'ok') return null;
   const n = c.status === 'expired' ? c.expired : c.status === 'missing' ? c.missing : c.expiring;
-  return <span data-testid="company-compliance-chip" className={`rounded-full px-2 py-0.5 text-xs font-semibold ${chip[c.status]}`}>{t(`companyDocs.chip_${c.status}`, { count: n })}</span>;
+  return <span data-testid="company-compliance-chip" className={`rounded-full px-2 py-0.5 text-xs font-semibold ${toneFor(DOC_CHIP_KIND, c.status)}`}>{t(`companyDocs.chip_${c.status}`, { count: n })}</span>;
 }
 
 function Contacts({ party, canEdit }: { party: string; canEdit: boolean }) {
@@ -97,7 +98,7 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
             <span className="font-semibold">{label(d)}</span>
             <span className="mono text-sm text-mute">{d.doc_number}</span>
             <span className="text-sm text-mute">{d.expires_on ? t('companyDocs.expires', { date: d.expires_on }) : t('companyDocs.no_expiry')}</span>
-            {d.is_active && <span data-testid={`company-doc-status-${d.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${chip[d.status]}`}>{t(`companyDocs.status_${d.status}`)}</span>}
+            {d.is_active && <span data-testid={`company-doc-status-${d.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${toneFor(DOC_CHIP_KIND, d.status)}`}>{t(`companyDocs.status_${d.status}`)}</span>}
             {d.has_file && <button type="button" className="text-link hover:underline" data-testid={`company-doc-dl-${d.id}`} onClick={() => void downloadCompanyDocument(party, d.id)}><Download size={12} className="me-1 inline" />{d.original_name}</button>}
             {!d.is_active && <span className="text-xs text-mute">{t('companyDocs.hidden')}</span>}
             {canEdit && <button type="button" className="ms-auto text-sm text-link hover:underline" data-testid={`company-doc-toggle-${d.id}`} onClick={() => save.mutate({ id: d.id, version: d.version, fields: { is_active: !d.is_active } })}><EyeOff size={12} className="me-1 inline" />{d.is_active ? t('companyDocs.hide') : t('companyDocs.show')}</button>}

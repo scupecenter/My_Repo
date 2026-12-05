@@ -19,10 +19,11 @@ import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 
-const ACTION_TONE: Record<string, string> = { create: 'bg-doneBg text-doneInk', update: 'bg-openBg text-openInk', unchanged: 'bg-lockBg text-lockInk', error: 'bg-lateBg text-lateInk' };
-const DECISION_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk', pending_previous_approval: 'bg-lockBg text-lockInk', saved: 'bg-openBg text-openInk' };
+const BATCH_ACTION_KIND: Record<string, StateKind> = { create: 'done', update: 'open', unchanged: 'neutral', error: 'rejected' };
+const BATCH_DECISION_KIND: Record<string, StateKind> = { approved: 'done', rejected: 'rejected', pending: 'waiting', pending_previous_approval: 'neutral', saved: 'open' };
 const SENT = ['in_approval', 'partially_approved', 'approved', 'rejected', 'in_review'];
 /** One file row of a stream batch gives one batch row per touched task, so a row is identified by its number and its task. */
 export const rowId = (r: Pick<ImportRow, 'row_no' | 'task_code'>): string => (r.task_code ? `${r.row_no}-${r.task_code}` : String(r.row_no));
@@ -277,14 +278,14 @@ export function RegisterBatch() {
                       {decidingOpen && <td className="p-2">{selectable(r) ? <input type="checkbox" data-testid={`batch-select-${rowId(r)}`} aria-label={t('batchReview.select_row', { n: r.row_no })} checked={picked.has(r.id)} onChange={() => toggle(r.id)} /> : null}</td>}
                       <td className="mono p-2">{r.source_ref && b.group_id ? r.source_ref : r.row_no}</td>
                       <td className="mono p-2 font-semibold">{r.key ?? '—'}</td>
-                      <td className="p-2"><span className={`chip ${ACTION_TONE[r.action]}`}>{t(`batch.action_${r.action}`)}</span></td>
+                      <td className="p-2"><span className={`chip ${toneFor(BATCH_ACTION_KIND, r.action)}`}>{t(`batch.action_${r.action}`)}</span></td>
                       <td className="p-2">{r.action === 'error' ? <span className="text-mute">—</span> : <RowDiff row={r} def={def} site={siteBatch} fmt={fmt} />}</td>
                       <td className="p-2 text-lateInk">
                         {r.action === 'error' ? <RowErrors row={r} site={siteBatch} /> : r.note ? <span className="text-mute" data-testid={`batch-note-${rowId(r)}`}>{r.note}</span> : !r.warnings?.length ? '—' : null}
                         <RowWarnings row={r} />
                       </td>
                       <td className="p-2">{r.action === 'error' ? '—' : r.action === 'unchanged' ? <span className="text-mute">{t('batch.skipped')}</span>
-                        : <span className={`chip ${DECISION_TONE[r.decision]}`} data-testid={`batch-decision-${rowId(r)}`}>{r.decision === 'pending_previous_approval' && r.hold_reason && r.hold_reason !== 'open_version' ? t(`batch.hold_${r.hold_reason}`) : t(`batch.decision_${r.decision}`)}</span>}</td>
+                        : <span className={`chip ${toneFor(BATCH_DECISION_KIND, r.decision)}`} data-testid={`batch-decision-${rowId(r)}`}>{r.decision === 'pending_previous_approval' && r.hold_reason && r.hold_reason !== 'open_version' ? t(`batch.hold_${r.hold_reason}`) : t(`batch.decision_${r.decision}`)}</span>}</td>
                       <td className="p-2">
                         <span className="flex flex-wrap gap-1">
                           {r.record_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-record-${rowId(r)}`} to={`/registers/${key}?record=${r.record_id}`}>{t('batch.open_record')}</Link>}
