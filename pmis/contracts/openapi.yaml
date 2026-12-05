@@ -4,6 +4,8 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
+    - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -17,6 +19,8 @@ info:
     - 0.15.2777 (2026-12-03): settings review item 6, `import_max_chunk_failures` joins `files.limits` (migration 2777, mirror `db/sql/2777_import_chunk_failures.sql`). Additive: 1 to 10, default 3 (IMPORT_MAX_CHUNK_FAILURES). `FileLimits` and its input gain the field. No table, key, permission or role.
     - 0.15.2776 (2026-12-03): settings review item 6, the download lifetime of a finished export is the Ops limit `export.download_days` (migration 5090, mirror `db/sql/5090_export_days_from_ops_limit.sql`), 1 to 30, default 7 (the number that sat in doc_job_update). `files.limits` gets no export number. No contract field, table, key, permission or role.
     - 0.15.4913 (2026-12-02): settings review item 2, date style, digits and first day of the week (migration 4913, mirror `db/sql/4913_format_prefs.sql`). Additive. `UiPrefs` gains three dimensions: `date_style` (`medium` default), `digits` (`auto` default) and `week_start` (`default` default). Each default keeps the screen as it was. The organization default (Settings > Identity) and the personal choice (My profile > Appearance) use the existing doors. No table, endpoint, permission key or role.
+    - 0.15.4636 (2026-12-03): DAY1-1 step 2, documentation only: the description of `POST /exports/master` names the system (`master_columns`) as the reference of the Master layout, not a workbook file. No path, schema or behaviour change.
+    - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -46,6 +50,7 @@ info:
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
+    - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
@@ -133,6 +138,7 @@ info:
     - 0.15.156 (2026-11-27): Web Push for field engineers (migration 0256; CHANGELOG WebPush). Additive. (1) `GET /me/push` (`getMyPush`): whether push is on for the server (`enabled`, `public_key`) and how many of the caller's browsers are subscribed. (2) `POST /me/push/subscribe` and `POST /me/push/unsubscribe`: own browsers only; subscribe answers 409 while the server has no VAPID keys. (3) `GET /admin/web-push` (`getAdminWebPush`, System Admin): on or off and the counts. The keys come only from the environment (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT); with any missing push is off. The push carries no title or body, only a fixed notice that opens the inbox. The bell and the e-mail are unchanged.
     - 0.15.861 (2026-11-28): executive weekly pack (migration 0861, mirror `db/sql/861_weekly_pack.sql`; dashboard item 7). Additive. `POST /exports/master` takes `pack: weekly` and `format: xlsx|pdf`; a schedule of `/exports/schedules` takes the same two keys in its `spec`, so the pack runs through the existing scheduled export (owner opens Exports, or unattended while the system switch is ON; mail notice as for any schedule). One file: the dashboard workbook plus S-curve (weekly snapshots, last 26), open risks and the warehouse stock summary (received, issued, remaining); the PDF form carries the same figures. Read with the caller's own rights. No new endpoint.
     - 0.15.863 (2026-11-29): the route planner of the site map (N-081; migration 0863, mirror `db/sql/863_map_route_link.sql`). Additive. `UiMap` gains the optional `route_link_url` (empty or an https address with `{points}`; 422 `invalid` at `/sections/map/route_link_url` otherwise). The route itself is browser only: nothing is stored, no new endpoint.
+    - 0.15.4987 (2026-12-03): R3-6 rollout completion (decRC-1) - the guard area `pages` (migration 1630, mirror `db/sql/1244_unsaved_guard_pages.sql`). Additive. `UiUnsavedGuard` gains `pages` (default true): the standalone data-entry pages outside dialogs, drawers, inline edits and Settings (a new site, an employee id, an intake review, a template mapping). The sign-in and security pages never carry a draft and are not part of the area. No new path.
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
     - 0.15.892 (2026-11-29): OCR of scanned documents (review backlog N-090, second half; migration 0892, mirror `db/sql/892_ocr_scanned_documents.sql`). Additive. When the System Admin switch `documents.ocr_enabled` is on (default off), the background indexing pass also reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer, with OCR (English and Arabic) and the found text joins the document contents search of 0.15.155; a file is OCRed once (`ocr_at` on the text row). New path `PUT /admin/document-search-index/ocr-enabled` (`setDocumentSearchOcrEnabled`; System Admin, a reason and If-Match, audited `document_ocr_update`); `DocumentSearchIndex` gains `ocr_enabled`, `ocr_version`, `ocr_done` and `ocr_pending`. Scanned PDF files without a text layer (`empty`) are read through their rendered pages, the first 20 pages of each file. No permission or visibility change: the search rules of 0.15.155 apply to the OCR text unchanged.
@@ -948,7 +954,7 @@ paths:
       tags: [notifications]
       operationId: readMyCalendarFeed
       summary: Read a personal calendar feed (secret link, no session)
-      description: 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
+      description: '0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. AI-3: an address that asks for more than 20 wrong links in a minute waits 2, 4, 8 ... up to 60 seconds and gets 429 `rate_limited` with `Retry-After` meanwhile; only wrong links count. The body is an iCalendar file of the owner''s own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.'
       security: []
       parameters:
         - { name: file, in: path, required: true, schema: { type: string, maxLength: 80 } }
@@ -959,6 +965,7 @@ paths:
             text/calendar:
               schema: { type: string }
         '404': {$ref: '#/components/responses/NotFound'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /me/push/subscribe:
     post:
       tags: [notifications]
@@ -8058,7 +8065,7 @@ paths:
       operationId: startMasterExport
       summary: Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
       description: |
-        All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
+        All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
         Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
         the comparison. Starting the export is audited.
 
@@ -32129,7 +32136,7 @@ components:
       description: '0.15.68 (W8 item 4). The Display options of a site-data table: text size, alignment of the text cells, row density, wrap long text, zebra rows.'
       properties:
         size: { type: string, enum: [sm, md, lg] }
-        align: { type: string, enum: [start, center] }
+        align: { type: string, enum: [start, center, end] }
         density: { type: string, enum: [compact, normal, comfortable] }
         wrap: { type: boolean }
         zebra: { type: boolean }
@@ -32537,7 +32544,7 @@ components:
       type: object
       description: '0.15.262. The unsaved-changes guard: the master switch and one switch per area.'
       additionalProperties: false
-      required: [enabled, settings, dialogs, drawers, inline, composers, navigation]
+      required: [enabled, settings, dialogs, drawers, inline, composers, navigation, pages]
       properties:
         enabled: { type: boolean }
         settings: { type: boolean }
@@ -32546,6 +32553,7 @@ components:
         inline: { type: boolean }
         composers: { type: boolean }
         navigation: { type: boolean }
+        pages: { type: boolean }
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
@@ -37772,6 +37780,7 @@ components:
       properties:
         new_version_inherit: { type: boolean, description: 'Q229: a new version of an approved register record keeps the approval of its unchanged document slots (default false: every approved slot goes back to L2).' }
         exif_tolerance_hours: { type: integer, minimum: 0, maximum: 168, description: 'Q232: tolerance of the EXIF date of a fix photo (default 24).' }
+        geofence_radius_m: { type: integer, minimum: 50, maximum: 5000, description: 'MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way.' }
         exif_time_zone: { type: string, readOnly: true, description: 'The time zone the EXIF wall clock is read in.' }
         scan:
           type: object
@@ -37807,7 +37816,8 @@ components:
         unknown_capture_date: { type: boolean, description: 'No EXIF date: accepted with a flag for the reviewer.' }
         in_app_camera: { type: boolean }
         distance_m: { type: [number, 'null'] }
-        geofence_ok: { type: [boolean, 'null'] }
+        geofence_ok: { type: [boolean, 'null'], description: 'MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point.' }
+        geofence_radius_m: { type: integer, description: 'The radius in force when the photo was uploaded.' }
         uploaded_by: { $ref: '#/components/schemas/UserRef' }
         uploaded_at: { type: string, format: date-time }
     Snag:
@@ -38786,7 +38796,7 @@ components:
           description: '0.15.68 (W8 item 4): the Display options of the view (any subset; the missing ones follow the user and the defaults).'
           properties:
             size: { type: string, enum: [sm, md, lg] }
-            align: { type: string, enum: [start, center] }
+            align: { type: string, enum: [start, center, end] }
             wrap: { type: boolean }
             zebra: { type: boolean }
             groupbar: { type: boolean }

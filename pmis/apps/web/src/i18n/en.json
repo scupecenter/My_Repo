@@ -1648,7 +1648,7 @@
     "tab_screens": "Screens",
     "section_sla_calendar": "Calendar",
     "section_sla_weights": "Weights",
-      "section_sla_scope-flags": "Scope flags",
+    "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",
     "section_alerts_overview": "Overview",
     "section_alerts_policy": "Notification policy",
@@ -3936,7 +3936,6 @@
     "t_your_assignment_letter_is_issued_open_it_and_see_the_copy": "Your assignment letter is issued: open it and see the copy",
     "t_the_assignment_letter_of_the_field_trip_is_issued": "The assignment letter of the field trip is issued",
     "p_field_trip_needs_attention": "A field trip request needs attention: {{x}}",
-
     "p_site_moved_region": "A site moved to your region: {{x}}",
     "p_absence_recorded": "Absence recorded: {{x}}",
     "p_module_no_grants": "Module without permissions: {{x}}",
@@ -5529,6 +5528,8 @@
     "self_blocked": "You raised, found or fixed this snag: another approver must close it.",
     "votes": "Approvals {{done}} of {{needed}} (all members)",
     "pending_evidence": "Pending evidence (future date)",
+    "outside_geofence": "Outside geofence ({{m}} m)",
+    "outside_geofence_hint": "Taken more than {{radius}} m from the registered site point. Accepted; check it on review.",
     "evidence_accept": "Accept as proof",
     "evidence_reject": "Reject",
     "evidence_accept_prompt": "Why is this photo accepted as proof of the fix? (3 characters or more)",
@@ -6552,7 +6553,6 @@
     "review_decision_match": "Match",
     "review_decision_review": "Needs review",
     "review_decision_none": "No match",
-
     "source_learned": "Learned",
     "status_mapped": "Mapped",
     "status_ambiguous": "Ambiguous",
@@ -8544,7 +8544,19 @@
     "partial": "Saving stopped after {{done}} writes. The rest is still waiting here.",
     "bad_row": "Check {{code}}: the English name is empty or the SLA minimum is above the maximum.",
     "save_first": "Save or discard the changes waiting in the lists first.",
-    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents."
+    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents.",
+    "bulk_title": "Change {{count}} selected tasks",
+    "bulk_hint": "The same change is applied to every selected task, one after the other, with one reason. It stops at the first refusal.",
+    "bulk_selected": "{{count}} selected",
+    "bulk_counts": "Counts toward the milestone",
+    "bulk_active": "Active",
+    "bulk_stage": "Move to milestone",
+    "bulk_keep": "No change",
+    "bulk_pending": "Save or discard the edits waiting in the table first.",
+    "bulk_clear": "Clear selection",
+    "bulk_apply": "Apply to selected",
+    "bulk_all": "Select all tasks in the list",
+    "bulk_row": "Select task {{code}}"
   },
   "handoverWarn": {
     "title": "Open items on this site",
@@ -9075,6 +9087,7 @@
     "size_lg": "Large",
     "align_start": "Start",
     "align_center": "Center",
+    "align_end": "End",
     "settings_title": "Display of the site tables",
     "settings_note": "The defaults of the Display menu on every screen that shows site data (Site Master and its menus, the site task list, registers, My Work, Approvals). A user's own choice and a saved view keep their values.",
     "settings_updated": "Last changed by {{name}} at {{at}}",
@@ -9966,7 +9979,6 @@
     "critical_late": "{{days}} day(s) after the baseline finish.",
     "critical_ontime": "{{days}} day(s) ahead of or on the baseline finish.",
     "critical_driver": "Most delay added by {{name}} ({{days}} day(s)).",
-
     "whatif": "What if",
     "whatif_tip": "Move a stage by some days to see the effect on the finish date. A picture only: nothing is saved and no date changes.",
     "whatif_stage": "Stage",
@@ -9976,7 +9988,6 @@
     "whatif_conflicts": "{{count}} stage(s) would be dated before the one they wait for.",
     "whatif_note": "Not saved.",
     "whatif_ghost": "Where this stage would be",
-
     "view": "Layout",
     "view_timeline": "Timeline",
     "view_network": "Network",
@@ -10543,6 +10554,9 @@
   },
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
+    "draft_found": "A draft of what you typed here was kept.",
+    "draft_restore": "Restore",
+    "draft_discard": "Discard",
     "gadgets_title": "Navigation gadgets",
     "gadgets_note": "Small helpers on every page. These switches are for this browser only and change nothing for other people.",
     "gadgets_bar": "Quick toggles",
@@ -10621,6 +10635,8 @@
     "guard_enabled": "Ask before leaving unsaved changes",
     "guard_comment": "A comment you typed",
     "guard_message": "A message reply you typed",
+    "guard_pages": "Full pages",
+    "guard_pages_hint": "Standalone data-entry pages with typed input (never the sign-in or security pages)",
     "guard_settings": "Settings pages",
     "guard_settings_hint": "Settings pages with edited, unsaved values",
     "guard_dialogs": "Form dialogs",
@@ -11000,7 +11016,15 @@
     "min_rej": "Minimum returns",
     "min_rej_hint": "Least number of task returns in the window before a company is reported.",
     "factor": "Factor",
-    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise)."
+    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise).",
+    "col_last_fired": "Last fired",
+    "last_run": "Last run {{at}}: {{count}} target(s)",
+    "never_run": "Has not run yet",
+    "log": "Log",
+    "log_hide": "Hide log",
+    "log_loading": "Loading…",
+    "log_empty": "This rule has not fired yet.",
+    "log_failed": "Could not load. Try again."
   },
   "rel": {
     "today": "today",
@@ -11111,6 +11135,14 @@
     "zoom_in": "Zoom in",
     "zoom_out": "Zoom out",
     "reset": "Reset the view"
+  },
+  "photoProof": {
+      "title": "Photo proof",
+      "note": "Rules for the photos that prove a QC fix.",
+      "radius": "Geofence radius (m)",
+      "radius_note": "A snag photo taken farther than this from the registered site point is accepted and flagged outside the geofence for the reviewer. 50 to 5000, default 300.",
+      "radius_invalid": "Enter a whole number from 50 to 5000.",
+      "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
   },
   "mediaGeo": {
     "title": "Photo location and panoramas",
