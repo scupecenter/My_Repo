@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -101,8 +101,8 @@ export class SiteMasterService {
     if (byText) filters.push(byText);
     const codes = csvParam(q, 'site_code', 200);
     if (codes.length) filters.push(Prisma.sql`s.site_code = ANY(${codes}::text[])`);
-    const regionIds = csvParam(q, 'region_id', 7).map((x) => {
-      if (!/^[1-7]$/.test(x)) throw new ProblemException(422, 'validation_failed', { detail: 'region_id is 1 to 7.', errors: [{ path: '/region_id', code: 'invalid' }] });
+    const regionIds = csvParam(q, 'region_id', 99).map((x) => {
+      if (!/^([1-9]|[1-9][0-9])$/.test(x)) throw new ProblemException(422, 'validation_failed', { detail: 'region_id is 1 to 99.', errors: [{ path: '/region_id', code: 'invalid' }] });
       return Number(x);
     });
     if (regionIds.length) filters.push(Prisma.sql`s.region_id = ANY(${regionIds}::int[])`);
