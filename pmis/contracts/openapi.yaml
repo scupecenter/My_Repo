@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4065 (2026-12-05): db-security RLS and write grants (migration 4065, mirror `db/sql/4065_db_security_rls_grants.sql`). No endpoint or schema change. pmis_app loses direct INSERT, UPDATE, DELETE on 44 tables that are written only through SECURITY DEFINER doors (and SELECT on 8 nobody reads directly), and 8 user-data tables get deny-by-default RLS. Behaviour is unchanged for every API call.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
