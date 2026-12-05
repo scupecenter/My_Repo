@@ -22,7 +22,7 @@ Decision 4, item 4. Two parts. Part 1 is built here. Part 2 is a spec of options
 - `expiry_radar_notify` (0360) gets one branch for that entry: active items whose date is within the largest lead time. One in-app notice per item, date and lead step, same title form as the register notices, to the holders of the Matrix row of the `warehouse` register in each region. A changed date is a new notice. Past dates give nothing. Notices only: no stock, item or date changes.
 - Web: the item form and the item list show the date (EN and AR labels, a hint line with the lead days). The column is part of the column locks and of the history restore.
 - No new table, endpoint, grant or permission. The definer already reads `warehouse_items`, `regions` and the Matrix tables. No data-reset change (a column of an existing table). E-mail of the notices follows the existing rule: only if an admin adds the kind `expiry_radar` to `mail.notification_kinds`.
-- Follow-up (not in this change): the dashboard alerts strip reads `expiry.radar` for register records only, so it does not count warehouse items yet.
+- The dashboard alerts strip counts warehouse items too (migration 1375): the `warehouse` entry of `expiry.radar` reads `warehouse_items` through `dash_strip_warehouse_expiry(lead)` (active items, expired or within the largest lead).
 
 Tests: `apps/api/test/warehouse-item-expiry.test.ts` (writer round trip with audit and a bad date; radar once per step, active items only, past and empty dates quiet, a non-holder gets nothing, a changed date is a new notice, nothing is changed). Web: no new test file; the form field uses the same `DateInput` as the item custom date columns.
 
