@@ -647,3 +647,35 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     expect(bad.body.code).toBe('template_rejected');
   });
 });
+
+describe('hide a column with a recorded reason (DAY1-50 phase 2, migration 8071)', () => {
+  it('stores why, when and who, keeps the values, restores the switches and refuses the wrong states', async () => {
+    const code = `h_${Date.now().toString(36).slice(-6)}`;
+    expect((await add({ code, label_en: 'Hide me', type: 'text' })).status).toBe(201);
+    const before = await field(code);
+    const bad = await admin.api.call('post', `${F}/${code}/hide`, { reason: 'x' });
+    expect(bad.status).toBe(422);
+    expect((await plain.api.call('post', `${F}/${code}/hide`, { reason: REASON })).status).toBe(403);
+    const hid = await admin.api.call('post', `${F}/${code}/hide`, { reason: 'Not used on site any more' }, { 'If-Match': `"${before!.version}"` });
+    expect(hid.status, JSON.stringify(hid.body)).toBe(200);
+    expect(hid.body).toMatchObject({ code, hidden: true });
+    expect(await field(code)).toMatchObject({ is_active: true, in_list: false, in_filter: false, in_export: false, hidden_reason: 'Not used on site any more' });
+    expect((await field(code))!.hidden_at).toBeTruthy();
+    expect((await admin.api.call('post', `${F}/${code}/hide`, { reason: REASON })).status).toBe(422);
+    expect((await admin.api.call('post', `${F}/${code}/hide`, { reason: REASON }, { 'If-Match': '"1"' })).status).toBe(412);
+    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_hide' AND entity_id = $1`, [`gecol:${code}`]);
+    expect(audit[0]!.n).toBe(1);
+    const show = await admin.api.call('post', `${F}/${code}/unhide`, { reason: 'Needed again for the audit' });
+    expect(show.status, JSON.stringify(show.body)).toBe(200);
+    expect(await field(code)).toMatchObject({ in_list: before!.in_list, in_filter: before!.in_filter, in_export: before!.in_export, hidden_reason: null, hidden_at: null });
+    expect((await admin.api.call('post', `${F}/${code}/unhide`, { reason: REASON })).status).toBe(422);
+  });
+  it('clears the hide record when a visibility switch is turned back on through the ordinary edit', async () => {
+    const code = `h2_${Date.now().toString(36).slice(-5)}`;
+    expect((await add({ code, label_en: 'Hide me too', type: 'text' })).status).toBe(201);
+    expect((await admin.api.call('post', `${F}/${code}/hide`, { reason: REASON })).status).toBe(200);
+    const f = await field(code);
+    expect((await admin.api.call('patch', `${F}/${code}`, { reason: REASON, in_list: true }, { 'If-Match': `"${f!.version}"` })).status).toBe(200);
+    expect(await field(code)).toMatchObject({ in_list: true, hidden_reason: null, hidden_at: null });
+  });
+});

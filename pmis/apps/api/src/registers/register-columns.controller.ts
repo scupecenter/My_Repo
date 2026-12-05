@@ -66,6 +66,18 @@ export class RegisterColumnsController {
     return this.cols.remove(auth, key, code, ifMatch, body);
   }
 
+  @Post(':key/fields/:code/hide')
+  @HttpCode(200)
+  async hide(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.hide(key, code, ifMatch, body));
+  }
+
+  @Post(':key/fields/:code/unhide')
+  @HttpCode(200)
+  async unhide(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.unhide(key, code, ifMatch, body));
+  }
+
   @Post(':key/sections')
   @HttpCode(201)
   async createSection(@Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {

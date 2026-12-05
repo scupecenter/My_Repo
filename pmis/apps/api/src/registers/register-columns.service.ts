@@ -88,7 +88,11 @@ export class RegisterColumnsService {
 
   async screen(key: string): Promise<Json> {
     await this.access.requireAdmin('fields', 'edit');
-    return this.door(Prisma.sql`SELECT reg_fields_admin_json(${key}::text) AS r`);
+    const r = await this.door(Prisma.sql`SELECT reg_fields_admin_json(${key}::text) AS r`);
+    // 8071 (DAY1-50): the hide record of each column (why, when, by whom) joins the column; a read of its own, so the screen function stays as it was.
+    const life = await this.door(Prisma.sql`SELECT admin_reg_field_lifecycle(${key}::text) AS r`);
+    const fields = Array.isArray(r.fields) ? (r.fields as Json[]) : [];
+    return { ...r, fields: fields.map((f) => ({ ...f, ...(life[String(f.code)] as Json | undefined) })) };
   }
 
   /** The list of the new column: an existing catalogue, or a new one with its values (created in the same transaction). */
@@ -163,6 +167,20 @@ export class RegisterColumnsService {
     const version = this.optionalVersion(ifMatch);
     await this.stepUp.require(auth);
     return this.door(Prisma.sql`SELECT admin_reg_field_delete(${key}::text, ${field}::text, ${b.reason}::text, ${version}::int) AS r`);
+  }
+
+  /** 8071 (DAY1-50 phase 2): hide a column from lists, filters, templates and exports with a recorded reason; every value is kept. No step-up: nothing is deleted and it is undone with one call. */
+  async hide(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(deleteBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_hide(${key}::text, ${field}::text, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** 8071: show a hidden column again; the switches it had before the hide are put back. */
+  async unhide(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(deleteBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_unhide(${key}::text, ${field}::text, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
   async order(key: string, raw: unknown): Promise<Json> {
