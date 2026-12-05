@@ -262,7 +262,7 @@ FROM (
       rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date,
       rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status,
       NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr
+    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr
   WHERE pr.scope IN ('CW', 'Tower Erection', 'Site Adaption')
     AND NOT coalesce(proc_order_cancelled(pr.order_status), false)
     AND coalesce(pr.order_status, '') !~* '^\s*reject'
@@ -286,7 +286,7 @@ LEFT JOIN (
     SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
       rgr.data ->> 'pr_no' AS pr_no, NULLIF(rgr.data ->> 'request_date', '')::date AS request_date,
       NULLIF(rgr.data ->> 'power_on_date', '')::date AS power_on_date
-    FROM register_records rgr WHERE rgr.register_key = 'gecol' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) g ON g.site_id = s.id
+    FROM register_records rgr WHERE rgr.register_key = 'gecol' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) g ON g.site_id = s.id
 WHERE s.is_active
   AND (s.scope_gecol_power::text IN ('na', 'yes') OR g.site_id IS NOT NULL)
 UNION ALL
@@ -297,7 +297,7 @@ FROM (
     SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
       rgr.data ->> 'permit_type' AS permit_type, rgr.data ->> 'status' AS status,
       NULLIF(rgr.data ->> 'valid_from', '')::date AS valid_from, NULLIF(rgr.data ->> 'valid_to', '')::date AS valid_to
-    FROM register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) p
+    FROM register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) p
 JOIN sites s ON s.id = p.site_id AND s.is_active
 WHERE p.permit_type = 'Access - CW' AND p.status = 'Approved' AND p.valid_from IS NOT NULL
 GROUP BY p.site_id
@@ -318,7 +318,7 @@ LEFT JOIN (
       rgr.data ->> 'request_no' AS request_no, NULLIF(rgr.data ->> 'request_date', '')::date AS request_date,
       NULLIF(rgr.data ->> 'installation_date', '')::date AS installation_date,
       NULLIF(rgr.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id
-    FROM register_records rgr WHERE rgr.register_key = 'hlc' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) h ON h.site_id = s.id
+    FROM register_records rgr WHERE rgr.register_key = 'hlc' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) h ON h.site_id = s.id
 WHERE s.is_active
   AND (s.scope_hlc_fiber::text IN ('na', 'yes') OR h.site_id IS NOT NULL)
 
@@ -336,7 +336,7 @@ FROM (
       rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date,
       rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status,
       NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr WHERE pr.site_id = s.id AND pr.scope IN ('Tower Erection', 'CW')
+    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr WHERE pr.site_id = s.id AND pr.scope IN ('Tower Erection', 'CW')
        AND NOT coalesce(proc_order_cancelled(pr.order_status), false) AND coalesce(pr.order_status, '') <> 'Rejected'
        AND pr.pr_date >= DATE '2020-01-01') AS te_pr,
     (SELECT count(*) FROM (
@@ -345,7 +345,7 @@ FROM (
       rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date,
       rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status,
       NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr WHERE pr.site_id = s.id AND pr.scope IN ('Site Adaption', 'CW')
+    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr WHERE pr.site_id = s.id AND pr.scope IN ('Site Adaption', 'CW')
        AND NOT coalesce(proc_order_cancelled(pr.order_status), false) AND coalesce(pr.order_status, '') <> 'Rejected'
        AND pr.pr_date >= DATE '2020-01-01') AS sa_pr,
     (SELECT count(*) FROM (
@@ -354,7 +354,7 @@ FROM (
       rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date,
       rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status,
       NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr WHERE pr.site_id = s.id AND pr.scope IN ('Tower Erection', 'CW')
+    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr WHERE pr.site_id = s.id AND pr.scope IN ('Tower Erection', 'CW')
        AND NOT coalesce(proc_order_cancelled(pr.order_status), false) AND coalesce(pr.order_status, '') <> 'Rejected'
        AND pr.po_wo_date >= DATE '2020-01-01') AS te_po,
     (SELECT count(*) FROM (
@@ -363,7 +363,7 @@ FROM (
       rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date,
       rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status,
       NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr WHERE pr.site_id = s.id AND pr.scope IN ('Site Adaption', 'CW')
+    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr WHERE pr.site_id = s.id AND pr.scope IN ('Site Adaption', 'CW')
        AND NOT coalesce(proc_order_cancelled(pr.order_status), false) AND coalesce(pr.order_status, '') <> 'Rejected'
        AND pr.po_wo_date >= DATE '2020-01-01') AS sa_po
   FROM sites s
@@ -441,7 +441,7 @@ FROM (
     SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
       rgr.data ->> 'permit_type' AS permit_type, rgr.data ->> 'status' AS status,
       NULLIF(rgr.data ->> 'valid_from', '')::date AS valid_from, NULLIF(rgr.data ->> 'valid_to', '')::date AS valid_to
-    FROM register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) p
+    FROM register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) p
 JOIN sites s ON s.id = p.site_id AND s.is_active
 WHERE p.permit_type = 'Access - TE' AND p.status = 'Approved' AND p.valid_from IS NOT NULL
 GROUP BY p.site_id
@@ -457,7 +457,7 @@ FROM (
       rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date,
       rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status,
       NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr
+    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr
   WHERE pr.scope = 'TE Installation'
     AND NOT coalesce(proc_order_cancelled(pr.order_status), false)
     AND coalesce(pr.order_status, '') !~* '^\s*reject'
@@ -551,7 +551,7 @@ UNION ALL
 -- valid) and FK Contractual Obligations Closure Date, from the approved Readiness & Handover record of the site (Master!EW5, FK5)
 SELECT rr.site_id, v.ord, v.value, 'register'::text, 'readiness_handover'::text,
   'register'::text, 'register'::text, rr.id, v.field
-FROM (SELECT DISTINCT ON (entity_id) * FROM public.register_records WHERE register_key = 'readiness_handover' AND state = 'approved' ORDER BY entity_id, version DESC) rr
+FROM (SELECT DISTINCT ON (entity_id) * FROM public.register_records WHERE register_key = 'readiness_handover' AND state = 'approved' AND is_current AND voided_at IS NULL ORDER BY entity_id, version_no DESC) rr
 JOIN sites s ON s.id = rr.site_id AND s.is_active
 CROSS JOIN LATERAL (SELECT site_master_date(rr.data ->> 'hoto_package_actual_date') AS h, site_master_date(rr.data ->> 'access_keys_handover_date') AS k) d
 CROSS JOIN LATERAL (VALUES
@@ -631,7 +631,7 @@ CREATE OR REPLACE VIEW v_purchase_requests WITH (security_invoker = true) AS
       rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date,
       rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status,
       NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) p
+    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) p
   WHERE p.pr_no IS NOT NULL OR p.pr_date IS NOT NULL
   UNION ALL
   SELECT 'gecol'::text, g.id, g.site_id, g.region_id, 'GECOL'::text, g.pr_no, g.request_date
@@ -639,7 +639,7 @@ CREATE OR REPLACE VIEW v_purchase_requests WITH (security_invoker = true) AS
     SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
       rgr.data ->> 'pr_no' AS pr_no, NULLIF(rgr.data ->> 'request_date', '')::date AS request_date,
       NULLIF(rgr.data ->> 'power_on_date', '')::date AS power_on_date
-    FROM register_records rgr WHERE rgr.register_key = 'gecol' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) g
+    FROM register_records rgr WHERE rgr.register_key = 'gecol' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) g
   WHERE g.pr_no IS NOT NULL OR g.request_date IS NOT NULL
   UNION ALL
   SELECT 'hlc'::text, h.id, h.site_id, h.region_id, 'HLC'::text, h.request_no, h.request_date
@@ -648,7 +648,7 @@ CREATE OR REPLACE VIEW v_purchase_requests WITH (security_invoker = true) AS
       rgr.data ->> 'request_no' AS request_no, NULLIF(rgr.data ->> 'request_date', '')::date AS request_date,
       NULLIF(rgr.data ->> 'installation_date', '')::date AS installation_date,
       NULLIF(rgr.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id
-    FROM register_records rgr WHERE rgr.register_key = 'hlc' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) h
+    FROM register_records rgr WHERE rgr.register_key = 'hlc' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) h
   WHERE (h.request_no IS NOT NULL OR h.request_date IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM (
     SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
@@ -656,7 +656,7 @@ CREATE OR REPLACE VIEW v_purchase_requests WITH (security_invoker = true) AS
       rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date,
       rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status,
       NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) p WHERE p.site_id = h.site_id AND p.scope = 'HLC');
+    FROM register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) p WHERE p.site_id = h.site_id AND p.scope = 'HLC');
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -740,7 +740,7 @@ BEGIN
         rgr.data ->> 'na_reason' AS na_reason, rgr.data ->> 'na_approved_by' AS na_approved_by,
         coalesce(NULLIF(rgr.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(rgr.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date,
         rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr WHERE pr.site_id = p_site AND pr.permit_type = ptype AND public.permit_na_ok(pr.status, pr.na_reason, pr.na_approved_by)) THEN
+      FROM public.register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr WHERE pr.site_id = p_site AND pr.permit_type = ptype AND public.permit_na_ok(pr.status, pr.na_reason, pr.na_approved_by)) THEN
           CONTINUE;
         END IF;
         SELECT min(public.permit_start(pr.status, pr.valid_from, pr.permit_type, pr.stop_work, pr.stop_lifted_date)) INTO best FROM (
@@ -751,7 +751,7 @@ BEGIN
         rgr.data ->> 'na_reason' AS na_reason, rgr.data ->> 'na_approved_by' AS na_approved_by,
         coalesce(NULLIF(rgr.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(rgr.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date,
         rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr
+      FROM public.register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr
         WHERE pr.site_id = p_site AND pr.permit_type = ptype
           AND public.permit_start(pr.status, pr.valid_from, pr.permit_type, pr.stop_work, pr.stop_lifted_date) IS NOT NULL
           AND public.permit_valid_on(pr.status, pr.valid_from, pr.valid_to, pr.has_expiry,
@@ -772,7 +772,7 @@ BEGIN
         rgr.data ->> 'na_reason' AS na_reason, rgr.data ->> 'na_approved_by' AS na_approved_by,
         coalesce(NULLIF(rgr.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(rgr.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date,
         rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr WHERE pr.site_id = p_site AND pr.permit_type = ptype AND pr.stop_work AND pr.stop_lifted_date IS NULL) THEN
+      FROM public.register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr WHERE pr.site_id = p_site AND pr.permit_type = ptype AND pr.stop_work AND pr.stop_lifted_date IS NULL) THEN
           blocked := true;
           rs := rs || jsonb_build_array(jsonb_build_object('kind', 'stop_work', 'ref_code', ptype, 'message', 'Stop work is active on ' || ptype || '.', 'count', NULL));
         END IF;
@@ -863,17 +863,16 @@ BEGIN
   IF p_site IS NOT NULL AND p_register IN ('procurement', 'dismantle') THEN
     FOR pt IN SELECT r.permit_type, max(r.valid_to) AS last_to
                 FROM (
-      SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
-        rgr.data ->> 'permit_type' AS permit_type, NULLIF(rgr.data ->> 'applied_date', '')::date AS applied_date, rgr.data ->> 'status' AS status,
-        NULLIF(rgr.data ->> 'valid_from', '')::date AS valid_from, NULLIF(rgr.data ->> 'valid_to', '')::date AS valid_to,
-        coalesce(NULLIF(rgr.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM public.permit_types t WHERE t.code = rgr.data ->> 'permit_type')) AS has_expiry,
-        rgr.data ->> 'na_reason' AS na_reason, rgr.data ->> 'na_approved_by' AS na_approved_by,
-        coalesce(NULLIF(rgr.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(rgr.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date,
-        rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) r
+      SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.data ->> 'permit_type' AS permit_type, rgr.data ->> 'status' AS status,
+        CASE WHEN rgr.data ->> 'valid_from' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (rgr.data ->> 'valid_from')::date END AS valid_from, CASE WHEN rgr.data ->> 'valid_to' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (rgr.data ->> 'valid_to')::date END AS valid_to,
+        coalesce(CASE WHEN rgr.data ->> 'has_expiry' IN ('true', 'false') THEN (rgr.data ->> 'has_expiry')::boolean END,
+                 (SELECT t.has_expiry FROM public.permit_types t WHERE t.code = rgr.data ->> 'permit_type')) AS has_expiry
+      FROM public.register_records rgr
+      WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL AND rgr.site_id IS NOT NULL
+      ORDER BY rgr.entity_id, rgr.version_no DESC) r
                WHERE r.site_id = p_site AND (regs IS NULL OR r.region_id = ANY(regs)) AND lower(coalesce(r.status, '')) = 'approved' AND r.has_expiry IS TRUE AND r.valid_to IS NOT NULL
                GROUP BY r.permit_type
-              HAVING NOT bool_or(public.permit_valid_on(r.status, r.valid_from, r.valid_to, r.has_expiry, today)) AND max(r.valid_to) < today
+              HAVING NOT bool_or(r.valid_from IS NOT NULL AND r.valid_from <= today AND r.valid_to >= today) AND max(r.valid_to) < today
                ORDER BY r.permit_type LOOP
       out := out || jsonb_build_array(jsonb_build_object('kind', 'permit_expired', 'permit_type', pt.permit_type, 'on', pt.last_to,
         'message', 'The ' || pt.permit_type || ' permit of this site ended on ' || pt.last_to::text || ' and no other one is valid today.'));
@@ -901,7 +900,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT p.register_record_id, p.pr_no, p.pr_date, p.hlc_approval_date FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'scope' AS scope, rgr.data ->> 'delivery' AS delivery, rgr.data ->> 'pr_no' AS pr_no, NULLIF(rgr.data ->> 'pr_date', '')::date AS pr_date, rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date, rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status, NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) p
+      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) p
   WHERE p.site_id = p_site AND p.scope = 'HLC'
   ORDER BY (p.hlc_approval_date IS NULL), p.hlc_approval_date DESC, p.pr_date DESC NULLS LAST, p.id
   LIMIT 1
@@ -925,15 +924,15 @@ BEGIN
          WHEN 'gecol.installation_finish' THEN coalesce((SELECT g.installation_finish FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'pr_no' AS pr_no, rgr.data ->> 'contractor' AS contractor, NULLIF(rgr.data ->> 'request_date', '')::date AS request_date, NULLIF(rgr.data ->> 'survey_date', '')::date AS survey_date, NULLIF(rgr.data ->> 'layout_received', '')::date AS layout_received, NULLIF(rgr.data ->> 'layout_approved', '')::date AS layout_approved, NULLIF(rgr.data ->> 'notice_date', '')::date AS notice_date, NULLIF(rgr.data ->> 'mos_date', '')::date AS mos_date, NULLIF(rgr.data ->> 'installation_finish', '')::date AS installation_finish, NULLIF(rgr.data ->> 'aat_acceptance_date', '')::date AS aat_acceptance_date, NULLIF(rgr.data ->> 'docs_approval_date', '')::date AS docs_approval_date, rgr.data ->> 'meter_no' AS meter_no, NULLIF(rgr.data ->> 'power_on_date', '')::date AS power_on_date, NULLIF(rgr.data ->> 'billing_conversion_date', '')::date AS billing_conversion_date, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'gecol' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) g WHERE g.site_id = t.site_id), t.actual_date, t.approved_date)
+      FROM public.register_records rgr WHERE rgr.register_key = 'gecol' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) g WHERE g.site_id = t.site_id), t.actual_date, t.approved_date)
          WHEN 'hlc.installation_date' THEN coalesce((SELECT h.installation_date FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'request_no' AS request_no, NULLIF(rgr.data ->> 'request_date', '')::date AS request_date, rgr.data ->> 'fiber_uplink' AS fiber_uplink, rgr.data ->> 'fiber_status' AS fiber_status, rgr.data ->> 'internal_fiber_team' AS internal_fiber_team, NULLIF(rgr.data ->> 'installation_date', '')::date AS installation_date, NULLIF(rgr.data ->> 'tx_link_tested_date', '')::date AS tx_link_tested_date, NULLIF(rgr.data ->> 'link_received_date', '')::date AS link_received_date, NULLIF(rgr.data ->> 'in_service_date', '')::date AS in_service_date, NULLIF(rgr.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'hlc' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) h WHERE h.site_id = t.site_id), t.actual_date, t.approved_date)
+      FROM public.register_records rgr WHERE rgr.register_key = 'hlc' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) h WHERE h.site_id = t.site_id), t.actual_date, t.approved_date)
          WHEN 'hlc.in_service_date' THEN coalesce((SELECT h.in_service_date FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'request_no' AS request_no, NULLIF(rgr.data ->> 'request_date', '')::date AS request_date, rgr.data ->> 'fiber_uplink' AS fiber_uplink, rgr.data ->> 'fiber_status' AS fiber_status, rgr.data ->> 'internal_fiber_team' AS internal_fiber_team, NULLIF(rgr.data ->> 'installation_date', '')::date AS installation_date, NULLIF(rgr.data ->> 'tx_link_tested_date', '')::date AS tx_link_tested_date, NULLIF(rgr.data ->> 'link_received_date', '')::date AS link_received_date, NULLIF(rgr.data ->> 'in_service_date', '')::date AS in_service_date, NULLIF(rgr.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'hlc' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) h WHERE h.site_id = t.site_id), t.actual_date, t.approved_date)
+      FROM public.register_records rgr WHERE rgr.register_key = 'hlc' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) h WHERE h.site_id = t.site_id), t.actual_date, t.approved_date)
          WHEN 'task.layout_submitted_date' THEN public.task_value_date(t.values, 'layout_submitted_date')
          ELSE coalesce(t.actual_date, t.approved_date) END;
   el := public.cal_workdays_between(t.sla_start_date, e, r.calendar_id);
@@ -960,7 +959,7 @@ BEGIN
     FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'scope' AS scope, rgr.data ->> 'delivery' AS delivery, rgr.data ->> 'pr_no' AS pr_no, NULLIF(rgr.data ->> 'pr_date', '')::date AS pr_date, rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date, rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status, NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr
+      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr
     WHERE NOT EXISTS (SELECT 1 FROM unnest(cfg.closed_order_statuses) x WHERE public.p4b_norm(x) = public.p4b_norm(pr.order_status))
     ORDER BY pr.site_id, pr.id
   LOOP
@@ -987,7 +986,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM (
         SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id,
           coalesce(NULLIF(rgr.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(rgr.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date
-        FROM public.register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pm WHERE pm.site_id = o.sid AND pm.stop_work AND (pm.stop_lifted_date IS NULL OR pm.stop_lifted_date > p_on)) THEN
+        FROM public.register_records rgr WHERE rgr.register_key = 'permits_hse' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pm WHERE pm.site_id = o.sid AND pm.stop_work AND (pm.stop_lifted_date IS NULL OR pm.stop_lifted_date > p_on)) THEN
       probs := probs || jsonb_build_object('code', 'stop_work', 'severity', 'eligibility', 'message', 'A Stop Work is active on the site (Permits & HSE).');
     END IF;
     IF jsonb_array_length(probs) > 0 THEN
@@ -1027,7 +1026,7 @@ BEGIN
   SELECT pr.party_id INTO party FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'scope' AS scope, rgr.data ->> 'delivery' AS delivery, rgr.data ->> 'pr_no' AS pr_no, NULLIF(rgr.data ->> 'pr_date', '')::date AS pr_date, rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date, rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status, NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr
+      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr
    WHERE pr.site_id = p_site AND pr.scope = 'CW' AND pr.party_id IS NOT NULL
    ORDER BY pr.po_wo_date DESC NULLS LAST, pr.id DESC LIMIT 1;
   IF party IS NULL AND p_task IS NOT NULL THEN
@@ -1040,7 +1039,7 @@ BEGIN
     'po_wo', coalesce((SELECT pr.po_wo_no FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'scope' AS scope, rgr.data ->> 'delivery' AS delivery, rgr.data ->> 'pr_no' AS pr_no, NULLIF(rgr.data ->> 'pr_date', '')::date AS pr_date, rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date, rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status, NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr
+      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr
                        WHERE pr.site_id = p_site AND pr.scope = 'CW' AND pr.po_wo_no IS NOT NULL AND btrim(pr.po_wo_no) <> ''
                        ORDER BY pr.po_wo_date DESC NULLS LAST, pr.id DESC LIMIT 1), ''),
     'region_is', jsonb_build_object(CASE rg.code WHEN 'TRIPOLI' THEN 'Tripoli' WHEN 'MIDDLE' THEN 'Middle' WHEN 'ZAWIA' THEN 'Zawia'
@@ -1078,7 +1077,7 @@ BEGIN
           'po_wo', coalesce((SELECT pr.po_wo_no FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'scope' AS scope, rgr.data ->> 'delivery' AS delivery, rgr.data ->> 'pr_no' AS pr_no, NULLIF(rgr.data ->> 'pr_date', '')::date AS pr_date, rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date, rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status, NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr
+      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr
                              WHERE pr.site_id = p_site AND pr.scope = 'CW' AND pr.po_wo_no IS NOT NULL AND btrim(pr.po_wo_no) <> ''
                                AND (pr.remark ILIKE '%dismantl%' OR pr.delivery ILIKE '%dismantl%' OR pr.order_status ILIKE '%dismantl%')
                              ORDER BY pr.po_wo_date DESC NULLS LAST, pr.id DESC LIMIT 1), '')));
@@ -1092,7 +1091,7 @@ BEGIN
       FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'scope' AS scope, rgr.data ->> 'delivery' AS delivery, rgr.data ->> 'pr_no' AS pr_no, NULLIF(rgr.data ->> 'pr_date', '')::date AS pr_date, rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date, rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status, NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr JOIN public.external_teams et ON et.id = pr.team_id
+      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr JOIN public.external_teams et ON et.id = pr.team_id
       WHERE pr.site_id = p_site AND pr.scope = 'CW'
       ORDER BY pr.po_wo_date DESC NULLS LAST, pr.id DESC LIMIT 1;
     SELECT to_char(min(ti.actual_start), 'YYYY-MM-DD') INTO cw_start
@@ -1113,7 +1112,7 @@ BEGIN
         SELECT qi.result FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'record_code' AS record_code, rgr.data ->> 'stage' AS stage, rgr.data ->> 'activity' AS activity, rgr.data ->> 'point_type' AS point_type, rgr.data ->> 'description' AS description, rgr.data ->> 'severity' AS severity, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, NULLIF(rgr.data ->> 'raised_date', '')::date AS raised_date, NULLIF(rgr.data ->> 'target_date', '')::date AS target_date, rgr.data ->> 'result' AS result, NULLIF(rgr.data ->> 'closed_date', '')::date AS closed_date, rgr.data ->> 'approved_by' AS approved_by, rgr.data ->> 'root_cause' AS root_cause, rgr.data ->> 'linked_record' AS linked_record, rgr.data ->> 'na_reason' AS na_reason, rgr.data ->> 'na_approved_by' AS na_approved_by, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'quality' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) qi
+      FROM public.register_records rgr WHERE rgr.register_key = 'quality' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) qi
         WHERE qi.site_id = p_site AND qi.result IS NOT NULL AND btrim(qi.result) <> ''
           AND (qi.point_type ILIKE '%ground%' OR qi.activity ILIKE '%ground%' OR qi.description ILIKE '%ground%')
         ORDER BY qi.raised_date DESC NULLS LAST, qi.id DESC LIMIT 1), '')),
@@ -1180,7 +1179,7 @@ BEGIN
           FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.entity_id AS id, rgr.site_id, rgr.region_id, rgr.id AS register_record_id, rgr.version_no AS record_version,
         rgr.data ->> 'scope' AS scope, rgr.data ->> 'delivery' AS delivery, rgr.data ->> 'pr_no' AS pr_no, NULLIF(rgr.data ->> 'pr_date', '')::date AS pr_date, rgr.data ->> 'po_wo_no' AS po_wo_no, NULLIF(rgr.data ->> 'po_wo_date', '')::date AS po_wo_date, rgr.external_party_id AS party_id, NULLIF(rgr.data ->> 'team_id', '')::uuid AS team_id, rgr.data ->> 'order_status' AS order_status, NULLIF(rgr.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, rgr.data ->> 'remark' AS remark, rgr.custom
-      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr
+      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr
           JOIN public.external_parties ep ON ep.id = pr.party_id
          WHERE pr.site_id = r.site_id
            AND pr.scope IN ('CW', 'Tower Erection', 'Site Adaption')
@@ -1368,7 +1367,7 @@ BEGIN
   ELSIF p_ref LIKE 'PR:%' THEN
     RETURN (SELECT min(NULLIF(pr.data ->> 'pr_date', '')::date) FROM (
       SELECT DISTINCT ON (rgr.entity_id) rgr.site_id, rgr.data
-      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' ORDER BY rgr.entity_id, rgr.version DESC) pr
+      FROM public.register_records rgr WHERE rgr.register_key = 'procurement' AND rgr.state = 'approved' AND rgr.is_current AND rgr.voided_at IS NULL ORDER BY rgr.entity_id, rgr.version_no DESC) pr
       WHERE pr.site_id = t.site_id AND pr.data ->> 'scope' = substr(p_ref, 4));
   ELSIF p_ref LIKE 'DLPD:%:%' THEN
     key := split_part(p_ref, ':', 3);
