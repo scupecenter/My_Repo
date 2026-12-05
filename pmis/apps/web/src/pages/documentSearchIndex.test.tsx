@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -57,7 +57,7 @@ describe('Settings > Documents > Search index', () => {
     await u.click(screen.getByTestId('ocr-toggle'));
     await u.type(await screen.findByTestId('ocr-toggle-dialog-reason'), 'read the scanned delivery notes');
     await u.click(screen.getByTestId('ocr-toggle-dialog-submit'));
-    expect(await screen.findByTestId('ocr-state')).toHaveTextContent('OCR is on.');
+    await waitFor(() => expect(screen.getByTestId('ocr-state')).toHaveTextContent('OCR is on.'));
     expect(seen).toEqual({ body: { enabled: true, reason: 'read the scanned delivery notes' }, ifMatch: '"0"' });
   });
 
