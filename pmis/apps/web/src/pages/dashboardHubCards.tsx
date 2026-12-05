@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
+import { usePortfolioSettings } from "@/api/dashboardSettings";
+import { usePortfolioRollup } from "@/api/portfolio";
 import { Card } from "./dashboardBits";
 
 type Ops = DashboardOps | undefined;
@@ -13,6 +15,9 @@ type Tile = { key: string; label: string; value: string; sub?: string; to: strin
  */
 export function HubCardsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
+  // N-133 (0.15.2003): the portfolio tile shows only while an admin turned the setting on; it opens the portfolio screen.
+  const portfolioOn = usePortfolioSettings().data?.enabled === true;
+  const portfolio = usePortfolioRollup(portfolioOn && !!ops);
   if (!ops) return null;
   const tiles: Tile[] = [];
   const n = (v: number | null | undefined) => (v == null ? "–" : String(v));
@@ -32,6 +37,8 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
   }
   if (ops.finance.available && ops.finance.advances)
     tiles.push({ key: "finance", label: t("dash.hub.finance"), value: String(ops.finance.advances.open), sub: t("dash.hub.finance_sub", { n: ops.finance.advances.total }), to: "/finance-hub", hint: t("dash.hub.finance_hint") });
+  if (portfolioOn && portfolio.data)
+    tiles.push({ key: "portfolio", label: t("dash.hub.portfolio"), value: String(portfolio.data.projects.length), sub: t("dash.hub.portfolio_sub"), to: "/portfolio", hint: t("dash.hub.portfolio_hint") });
   return (
     <Card title={t("dash.hub.title")} testid="dash-hub-cards" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute" title={t("dash.hub.hint")}>{t("dash.hub.hint")}</p>
