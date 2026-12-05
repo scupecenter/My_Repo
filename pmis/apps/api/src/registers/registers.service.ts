@@ -503,17 +503,28 @@ export class RegistersService {
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
-    if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    // D41 (rules.md section 10): the Issue Log lists open issues by Site Type (Core, MFN, FN, HUB, Terminal), then oldest first (oldest raised date = most working days); closed ones follow.
+    // Display order only. Every other register keeps newest first.
+    const d41 = key === 'issues';
+    const D41_KEY = Prisma.sql`(CASE WHEN lower(coalesce(r.data ->> 'issue_status', '')) = 'closed' THEN '1' ELSE '0' END
+      || CASE s.site_type WHEN 'Core' THEN '0' WHEN 'MFN' THEN '1' WHEN 'FN' THEN '2' WHEN 'HUB' THEN '3' WHEN 'Terminal' THEN '4' ELSE '5' END
+      || coalesce(nullif(r.data ->> 'raised_date', ''), '9999-99-99'))`;
+    if (cursor) conds.push(d41
+      ? Prisma.sql`(${D41_KEY}, r.id::text) > (${cursor[0] as string}::text, ${cursor[1] as string}::text)`
+      : Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
-    const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+    const ids = await this.db.tx.$queryRaw<{ id: string; sk: string | null }[]>(d41
+      ? Prisma.sql`SELECT r.id::text AS id, ${D41_KEY} AS sk ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY ${D41_KEY}, r.id::text LIMIT ${limit + 1}`
+      : Prisma.sql`SELECT r.id::text AS id, NULL::text AS sk ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+    const idList = ids.map((x) => x.id);
     const rows = ids.length
       ? await this.db.tx.$queryRaw<RecordRow[]>(
-        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
+        this.baseSelect(auth, Prisma.sql`r.id = ANY(${idList}::uuid[])`, d41 ? Prisma.sql`ORDER BY array_position(${idList}::text[], r.id::text)` : Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
       : [];
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+    const lastKey = d41 && last ? ids.find((x) => x.id === last.id)?.sk : undefined;
+    return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor(d41 ? [lastKey ?? '', last.id] : [last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {
