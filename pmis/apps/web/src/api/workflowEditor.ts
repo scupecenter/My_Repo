@@ -28,7 +28,7 @@ function useWrite<I, O>(version: number, etag: number, run: (input: I, etag: num
 const base = (v: number) => `/workflow/versions/${v}`;
 
 export type TaskCreateInput = { stage_code: string; code: string; name_en: string; name_ar?: string | null; counts_toward_milestone?: boolean; after_task_code?: string | null; predecessors?: string[]; reason: string; confirm_master_impact?: string };
-export type TaskPatchInput = { name_en?: string; name_ar?: string | null; counts_toward_milestone?: boolean; is_active?: boolean; stage_code?: string; reason: string; confirm_master_impact?: string };
+export type TaskPatchInput = { name_en?: string; name_ar?: string | null; counts_toward_milestone?: boolean; is_active?: boolean; claim_pool?: boolean; stage_code?: string; reason: string; confirm_master_impact?: string };
 export type GateCondition = { type: string; ref?: string; accept_na?: boolean; offset_wd?: number };
 export type LightInput = { name_en?: string; name_ar?: string; reason: string; counts_in_project_status?: boolean; sla_min_wd?: number; sla_max_wd?: number; conditions?: GateCondition[]; confirm_master_impact?: string };
 

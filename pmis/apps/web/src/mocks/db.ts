@@ -56,11 +56,11 @@ export const attempts: number[] = [];
 type MockTask = TaskSummary & {
   submitted_by: string; waiting_since: string; level_kind: 'review' | 'approve'; docs: string[]; external: string; entered_by: string;
   /** Generated site-grid tasks (mocks/sites.ts) carry their own slots, steps and comments once touched. */
-  claimed_by?: UserRef; actual_start?: string | null;
+  claimed_by?: UserRef; actual_start?: string | null; claim_pool?: boolean;
   gen?: boolean; slots?: DocumentSlot[]; steps?: WorkflowStep[]; comments?: Comment[]; locks?: { kind: 'predecessor_not_approved' | 'gate_closed'; message: string; ref_code?: string }[];
 };
 
-const mk = (n: number, site: string, region: number, code: string, name: string, kind: 'review' | 'approve', by: string, extra: Partial<TaskSummary> = {}, state?: TaskSummary['state']): MockTask => ({
+const mk = (n: number, site: string, region: number, code: string, name: string, kind: 'review' | 'approve', by: string, extra: Partial<TaskSummary> & { claim_pool?: boolean } = {}, state?: TaskSummary['state']): MockTask => ({
   id: `10000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`,
   site_id: `20000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`,
   site_code: site, region_id: region, task_code: code, name_en: name, name_ar: null, stage_code: code.startsWith('D') ? 'te_pac' : 'site_release',
@@ -78,7 +78,7 @@ const fresh = () => ({
     mk(3, 'MI129', 2, 'A3', 'Site acquisition · contract signed', 'approve', '1102'),
     mk(4, 'SB121', 7, 'D16', 'TE PAC', 'approve', '1205'),
     mk(5, 'GM131', 6, 'D16', 'TE PAC', 'approve', '1205'),
-    mk(6, 'TR204', 1, 'B3', 'CW access permission', 'review', '1204'),
+    mk(6, 'TR204', 1, 'B3', 'CW access permission', 'review', '1204', { claim_pool: true }),
     mk(7, 'ZW310', 4, 'B6', 'Layout drawing', 'review', '1205', { last_return_note: 'Date before access permit' }),
   ] as MockTask[],
   /** Tasks the viewer submitted and is waiting on, and one overdue. */
