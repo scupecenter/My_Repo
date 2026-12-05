@@ -10,8 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
- * Settings > Alerts > Comment threads, second card (N-062, migration 1049): whether a resolved thread is shown collapsed and whether a comment list opens on the
- * open threads only. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_compare_all). Display only.
+ * Settings > Screens > Dashboard, card (DB-P10, migration 1074): one Compare with period for all dashboard cards. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_compare_all). Display only.
  */
 export function DashCompareAllSettings() {
   const { t } = useTranslation();
