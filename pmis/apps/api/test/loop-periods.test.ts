@@ -21,18 +21,22 @@ describe('startLoop (SET-DEEP-4)', () => {
       let ticks = 0;
       const h = startLoop(() => ms, () => { ticks += 1; });
       vi.advanceTimersByTime(5_000);
-      expect(ticks).toBe(1);
-      ms = 10_000;
+      expect(ticks).toBe(1); // armed with 5s at start
+      ms = 10_000; // read at the next arm, which happens when the next tick fires
       vi.advanceTimersByTime(5_000);
-      expect(ticks).toBe(1);
-      vi.advanceTimersByTime(5_000);
+      expect(ticks).toBe(2); // this tick was already armed with 5s; it re-arms with 10s
+      vi.advanceTimersByTime(9_999);
       expect(ticks).toBe(2);
-      ms = 1_000;
+      vi.advanceTimersByTime(1);
+      expect(ticks).toBe(3);
+      ms = 1_000; // applies from the arm made by the next tick
+      vi.advanceTimersByTime(10_000);
+      expect(ticks).toBe(4);
       vi.advanceTimersByTime(3_000);
-      expect(ticks).toBe(5);
+      expect(ticks).toBe(7);
       h.stop();
       vi.advanceTimersByTime(10_000);
-      expect(ticks).toBe(5);
+      expect(ticks).toBe(7);
     } finally {
       vi.useRealTimers();
     }
@@ -45,9 +49,9 @@ describe('startLoop (SET-DEEP-4)', () => {
       const h = startLoop(() => 5, () => { ticks += 1; throw new Error('boom'); });
       vi.advanceTimersByTime(999);
       expect(ticks).toBe(0);
-      vi.advanceTimersByTime(1);
+      expect(() => vi.advanceTimersByTime(1)).toThrow('boom'); // the throw reaches the timer, the finally still re-arms
       expect(ticks).toBe(1);
-      vi.advanceTimersByTime(1_000);
+      expect(() => vi.advanceTimersByTime(1_000)).toThrow('boom');
       expect(ticks).toBe(2);
       h.stop();
     } finally {
