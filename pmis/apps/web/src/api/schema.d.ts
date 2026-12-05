@@ -16879,6 +16879,7 @@ export interface paths {
         trace?: never;
     };
     "/settings/api-tokens": {
+    "/reports/library": {
         parameters: {
             query?: never;
             header?: never;
@@ -16895,6 +16896,11 @@ export interface paths {
          * @description Reason (3+ characters), a step-up and `If-Match` are required. `max_days` is 1 to 365, `max_per_user` 1 to 50. Saving the values already in force is 409 `invalid_transition`. Audited `api_tokens_update`. Turning it off stops every token at once.
          */
         put: operations["setApiTokenSetting"];
+         * The ready reports the caller may run (0.15.598)
+         * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
+         */
+        get: operations["getReportLibrary"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -16927,6 +16933,7 @@ export interface paths {
         trace?: never;
     };
     "/me/api-tokens/{token_id}/revoke": {
+    "/reports/{key}/run": {
         parameters: {
             query?: never;
             header?: never;
@@ -16940,6 +16947,10 @@ export interface paths {
          * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
          */
         post: operations["revokeApiToken"];
+         * Run a ready report (0.15.598)
+         * @description 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+         */
+        post: operations["runReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17134,6 +17145,81 @@ export interface components {
             record_type?: string | null;
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
+        ReportRunInput: {
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportLibrary: {
+            groups: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            items: {
+                key: string;
+                group: string;
+                title_en: string;
+                title_ar: string;
+                /** @enum {string} */
+                group_by: "state" | "region" | "record_type" | "site_code";
+                /** @enum {string} */
+                default_view: "table" | "grouped" | "chart" | "cards";
+            }[];
+        };
+        ReportRun: {
+            key: string;
+            title_en: string;
+            title_ar: string;
+            /** Format: date-time */
+            as_of: string;
+            /** @enum {string} */
+            freshness: "live";
+            params: {
+                region_id: number | null;
+                from: string | null;
+                to: string | null;
+                company_id: string | null;
+                group_by: string;
+            };
+            columns: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                /** @enum {string} */
+                kind: "text" | "number" | "date";
+            }[];
+            rows: {
+                [key: string]: unknown;
+            }[];
+            truncated: boolean;
+            groups: {
+                key: string;
+                label: string;
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            }[];
+            totals: {
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            };
+            chart: {
+                /** @enum {string} */
+                type: "bar";
+                series: {
+                    label: string;
+                    value: number;
+                }[];
             };
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
@@ -61839,6 +61925,7 @@ export interface operations {
         };
     };
     getApiTokenSetting: {
+    getReportLibrary: {
         parameters: {
             query?: never;
             header?: never;
@@ -61911,6 +61998,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Tokens. */
+            /** @description The library. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -61966,6 +62054,13 @@ export interface operations {
         };
     };
     revokeApiToken: {
+                    "application/json": components["schemas"]["ReportLibrary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    runReport: {
         parameters: {
             query?: never;
             header?: never;
@@ -61981,12 +62076,24 @@ export interface operations {
         };
         responses: {
             /** @description Revoked. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ApiToken"];
+                    "application/json": components["schemas"]["ReportRun"];
                 };
             };
             401: components["responses"]["Unauthorized"];
