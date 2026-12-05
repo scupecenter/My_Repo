@@ -297,7 +297,7 @@ describe('X1 inbox: changes and their audit', () => {
   });
 });
 
-describe('X1 inbox: grouped by source record (FT-11, 0.15.4254)', () => {
+describe('X1 inbox: grouped by source record (FT-11, 0.15.4257)', () => {
   /** Noon in Tripoli (UTC+2, no daylight saving) N days ago: safely inside that Tripoli day whatever the hour. */
   const tripoliNoon = (daysAgo: number): string => {
     const t = new Date(Date.now() + 2 * 3_600_000);

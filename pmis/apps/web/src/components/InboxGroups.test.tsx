@@ -21,7 +21,7 @@ const show = (g = groups) => renderApp(
   <InboxGroups groups={g} priorityKinds={[]} markPending={false} onOpen={vi.fn()} onMark={vi.fn()} onSnooze={vi.fn()} />,
 );
 
-describe('InboxGroups (FT-11, 0.15.4254)', () => {
+describe('InboxGroups (FT-11, 0.15.4257)', () => {
   it('shows one row per group with its count, under the bucket heading of its latest item', () => {
     show();
     expect(screen.getByTestId('inbox-bucket-today')).toBeTruthy();

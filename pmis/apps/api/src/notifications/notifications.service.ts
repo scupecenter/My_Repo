@@ -32,7 +32,7 @@ interface Row {
   read_at: Date | null;
   snoozed_until: Date | null;
   ts?: string;
-  /** FT-11 (0.15.4254): the date bucket of the row, Tripoli days — today, yesterday, last_week or older. */
+  /** FT-11 (0.15.4257): the date bucket of the row, Tripoli days — today, yesterday, last_week or older. */
   bucket?: string;
 }
 
@@ -50,11 +50,11 @@ export interface NotificationDto {
   snoozed_until: Date | null;
 }
 
-/** FT-11 (0.15.4254): the date bucket of a group's latest item, in Tripoli days. */
+/** FT-11 (0.15.4257): the date bucket of a group's latest item, in Tripoli days. */
 export type NotificationDateBucket = 'today' | 'yesterday' | 'last_week' | 'older';
 
 /**
- * FT-11 (0.15.4254): one inbox row per source record. Notifications from the same task (task_id), else the same link,
+ * FT-11 (0.15.4257): one inbox row per source record. Notifications from the same task (task_id), else the same link,
  * else with no source at all (personal) sit in one group, newest first, with an expandable count. The bucket is the
  * bucket of the group's latest item.
  */
@@ -139,7 +139,7 @@ export class NotificationsService {
     };
   }
 
-  /** FT-11 (0.15.4254): the filters `list` and `grouped` share, validated the same way (422 on a bad kind or snoozed value). */
+  /** FT-11 (0.15.4257): the filters `list` and `grouped` share, validated the same way (422 on a bad kind or snoozed value). */
   private listFilters(q: Record<string, unknown>): { unreadOnly: boolean; snoozed: string; kind: string | undefined } {
     const unreadOnly = boolParam(q, 'unread_only') === true;
     const snoozed = oneParam(q, 'snoozed') ?? 'hide';
@@ -150,7 +150,7 @@ export class NotificationsService {
   }
 
   /**
-   * FT-11 (0.15.4254): the caller's visible notifications grouped by source record. Same visibility and filters as `list`
+   * FT-11 (0.15.4257): the caller's visible notifications grouped by source record. Same visibility and filters as `list`
    * (a notification the caller can no longer read is left out of its group, its count and its title); the groups keep
    * newest-first order and the answer covers the 200 most recent visible notifications, at most `limit` groups.
    * Read, unread and snooze stay per notification; grouping changes no rule and writes nothing.

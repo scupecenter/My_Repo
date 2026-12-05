@@ -15,7 +15,7 @@ export const useInbox = (f: InboxFilter, enabled = true) =>
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 
-/** FT-11 (0.15.4254): the inbox grouped by source record — one row per task/link, newest group first, with its items inside. */
+/** FT-11 (0.15.4257): the inbox grouped by source record — one row per task/link, newest group first, with its items inside. */
 export type GroupedInboxPage = { groups: NotificationGroup[]; unread_count: number };
 export const useGroupedInbox = (f: InboxFilter, enabled = true) =>
   useQuery({

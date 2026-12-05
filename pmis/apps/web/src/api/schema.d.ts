@@ -14696,7 +14696,7 @@ export interface paths {
         };
         /**
          * My in-app notifications, grouped by source record
-         * @description FT-11 (0.15.4254). The caller's visible notifications in one group per source record — a task (task_id), else a link, else one personal group — newest group first, each with its count, unread count, latest title and date, the date bucket of its latest item (today, yesterday, last_week, older; Tripoli days) and its items, newest first. Same visibility and filters as `GET /notifications`; the answer covers the 200 most recent visible notifications and returns at most `limit` groups.
+         * @description FT-11 (0.15.4257). The caller's visible notifications in one group per source record — a task (task_id), else a link, else one personal group — newest group first, each with its count, unread count, latest title and date, the date bucket of its latest item (today, yesterday, last_week, older; Tripoli days) and its items, newest first. Same visibility and filters as `GET /notifications`; the answer covers the 200 most recent visible notifications and returns at most `limit` groups.
          */
         get: operations["listNotificationGroups"];
         put?: never;
@@ -29639,7 +29639,7 @@ export interface components {
             snoozed_until?: string | null;
         };
         /**
-         * @description FT-11 (0.15.4254). One inbox row per source record: a task (key is the task id), else a link, else `personal`.
+         * @description FT-11 (0.15.4257). One inbox row per source record: a task (key is the task id), else a link, else `personal`.
          */
         NotificationGroup: {
             key: string;

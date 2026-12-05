@@ -35,7 +35,7 @@ export function Inbox() {
   const [sp, setSp] = useSearchParams();
   const filter: InboxFilter = { unread: sp.get('unread') === '1', snoozed: (['only', 'include'] as const).find((x) => x === sp.get('snoozed')) ?? 'hide', kind: sp.get('kind') ?? '' };
   const setF = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
-  /** FT-11 (0.15.4254): grouped is the default view — one row per source record; flat is the old list. Only the shown view fetches. */
+  /** FT-11 (0.15.4257): grouped is the default view — one row per source record; flat is the old list. Only the shown view fetches. */
   const view = sp.get('view') === 'flat' ? 'flat' : 'grouped';
   const q = useInbox(filter, view === 'flat');
   const qg = useGroupedInbox(filter, view === 'grouped');

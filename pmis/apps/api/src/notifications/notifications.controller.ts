@@ -12,7 +12,7 @@ export class NotificationsController {
     return this.svc.list(auth, q);
   }
 
-  /** FT-11 (0.15.4254): the inbox grouped by source record, newest group first. */
+  /** FT-11 (0.15.4257): the inbox grouped by source record, newest group first. */
   @Get('grouped')
   grouped(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>): Promise<{ groups: NotificationGroupDto[]; unread_count: number }> {
     return this.svc.grouped(auth, q);

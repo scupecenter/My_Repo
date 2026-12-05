@@ -6,7 +6,7 @@ import type { Notification, NotificationGroup } from '@/api/types';
 import { fmtDateTime } from '@/lib/time';
 import { InboxRow } from '@/components/InboxRow';
 
-/** FT-11 (0.15.4254): the grouped inbox. One row per source record, grouped by date bucket of the latest item; a row expands to its notifications. */
+/** FT-11 (0.15.4257): the grouped inbox. One row per source record, grouped by date bucket of the latest item; a row expands to its notifications. */
 const BUCKETS = ['today', 'yesterday', 'last_week', 'older'] as const;
 
 const groupTestId = (key: string) => `inbox-group-${key.replace(/[^A-Za-z0-9-]/g, '-')}`;

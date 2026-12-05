@@ -1,4 +1,4 @@
-# FT-11 — Notification grouping by source record (0.15.4254)
+# FT-11 — Notification grouping by source record (0.15.4257)
 
 - Date: 2026-12-05. Base: main `2e65a94696`.
 - Review: features best-practice review (`features-best-practice-review-2026-12-05.md`, FT-11, P1).
@@ -28,7 +28,7 @@
 
 - API: `apps/api/src/notifications/notifications.service.ts` (`grouped`, shared `listFilters`),
   `apps/api/src/notifications/notifications.controller.ts` (`GET /notifications/grouped`).
-- Contract: `contracts/openapi.yaml` (changelog 0.15.4254, path, `NotificationGroup` schema);
+- Contract: `contracts/openapi.yaml` (changelog 0.15.4257, path, `NotificationGroup` schema);
   `apps/web/src/api/schema.d.ts` (regenerated shape, edited by hand — no `npm run gen:api` on this VM);
   `apps/web/src/api/types.ts` (`NotificationGroup`).
 - Web: `apps/web/src/api/x.ts` (`useGroupedInbox`, `enabled` on `useInbox`),
