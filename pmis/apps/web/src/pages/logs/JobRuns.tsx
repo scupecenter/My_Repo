@@ -1,12 +1,35 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useJobRegistry, useSaveJobRegistry } from '@/api/jobRegistry';
-import { useDeployments, useJobRuns } from '@/api/logs';
+import { useDeployments, useJobRuns, type JobRun } from '@/api/logs';
 import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 
 const TONE = { ok: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', running: 'bg-openBg text-openInk' } as const;
+/** ML-07: where the thing a job worked on can be seen (read only; the target page keeps its own access rules). */
+const JOB_LINK: Record<string, string> = {
+  alert_rules: '/settings/alerts/rules', security_alerts: '/admin/logs/alerts', daily_plan: '/my-work/daily-plan', daily_digest: '/inbox', weekly_digest: '/inbox',
+  link_triggers: '/settings/alerts/rules', backup_check: '/admin/logs/alerts', log_purge: '/admin/logs/system',
+};
+function JobDetail({ j }: { j: JobRun }) {
+  const { t } = useTranslation();
+  const entries = Object.entries(j.detail ?? {});
+  if (!entries.length && !j.host) return <span className="text-mute">—</span>;
+  const to = JOB_LINK[j.name];
+  return (
+    <details data-testid={`job-detail-${j.id}`}>
+      <summary className="cursor-pointer text-xs underline decoration-dotted">{t('logs.j_detail')}</summary>
+      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+        {entries.map(([k, v]) => (<div key={k} className="contents"><dt className="mono text-mute" dir="ltr">{k}</dt><dd className="mono" dir="ltr">{typeof v === 'object' ? JSON.stringify(v) : String(v)}</dd></div>))}
+        {j.host && <div className="contents"><dt className="mono text-mute">host</dt><dd className="mono" dir="ltr">{j.host}</dd></div>}
+      </dl>
+      {to && <Link className="mt-1 inline-block text-xs underline" to={to} data-testid={`job-detail-link-${j.id}`}>{t('logs.j_open')}</Link>}
+    </details>
+  );
+}
+
 const secs = (a: string, b: string | null) => (b ? `${Math.round((Date.parse(b) - Date.parse(a)) / 1000)} s` : '—');
 
 
@@ -64,13 +87,13 @@ export function JobRuns() {
       <JobRegistryPanel />
       {q.isLoading ? <LoadingSkeleton /> : (
         <div className="card overflow-x-auto"><table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>{['name', 'started', 'duration', 'outcome', 'rows', 'error'].map((k) => <th key={k} className="p-2 text-start">{t(`logs.j_${k}`)}</th>)}</tr></thead>
+          <thead className="border-b border-line bg-card2 text-mute"><tr>{['name', 'started', 'duration', 'outcome', 'rows', 'detail', 'error'].map((k) => <th key={k} className="p-2 text-start">{t(`logs.j_${k}`)}</th>)}</tr></thead>
           <tbody data-testid="jobs-list">
             {q.items.map((j) => (
               <tr key={j.id} className="border-b border-line" data-testid={`job-${j.id}`}>
                 <td className="mono p-2 text-xs" dir="ltr">{j.name}</td><td className="mono p-2 text-xs" dir="ltr">{stamp(j.started_at)}</td><td className="mono p-2 text-xs">{secs(j.started_at, j.finished_at)}</td>
                 <td className="p-2"><span className={`chip ${TONE[j.outcome]}`} data-testid={`job-outcome-${j.id}`}>{t(`logs.j_${j.outcome}`)}</span></td>
-                <td className="mono p-2 text-xs">{j.rows ?? '—'}</td><td className="p-2 text-lateInk" dir="auto">{j.error ?? ''}</td>
+                <td className="mono p-2 text-xs">{j.rows ?? '—'}</td><td className="p-2"><JobDetail j={j} /></td><td className="p-2 text-lateInk" dir="auto">{j.error ?? ''}</td>
               </tr>))}
           </tbody>
         </table>{!q.items.length && <EmptyState title={t('logs.empty')} testid="jobs-empty" />}</div>

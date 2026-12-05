@@ -71,15 +71,20 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     await applyContext(tx, jobContext(name));
   }
 
-  /** Runs `fn` as one recorded job in its own transaction. Returns its count, or null when it failed. */
-  async run(name: string, fn: (tx: Tx) => Promise<number>): Promise<number | null> {
+  /**
+   * Runs `fn` as one recorded job in its own transaction. Returns its count, or null when it failed. ML-07: `fn` may return `{ n, detail }`
+   * instead of a bare count; the detail (what was evaluated, what fired, how many records were touched) is stored on the run row (job_run_finish,
+   * at most 4000 characters, counts and codes only, never record content).
+   */
+  async run(name: string, fn: (tx: Tx) => Promise<number | { n: number; detail: Record<string, unknown> }>): Promise<number | null> {
     const id = await this.start(name);
     try {
-      const n = await this.db.client.$transaction(async (tx) => {
+      const out = await this.db.client.$transaction(async (tx) => {
         await this.context(tx, name);
         return fn(tx);
       }, { maxWait: 10_000, timeout: 300_000 });
-      await this.finish(id, 'ok', n, null);
+      const n = typeof out === 'number' ? out : out.n;
+      await this.finish(id, 'ok', n, null, typeof out === 'number' ? null : out.detail);
       return n;
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
@@ -100,7 +105,10 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   evaluateAlerts(): Promise<number | null> {
-    return this.run('security_alerts', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT sec_alerts_evaluate() AS n`)[0]?.n ?? 0));
+    return this.run('security_alerts', async (tx) => {
+      const n = Number((await tx.$queryRaw<{ n: number }[]>`SELECT sec_alerts_evaluate() AS n`)[0]?.n ?? 0);
+      return { n, detail: { alerts_raised: n } };
+    });
   }
 
   /** Q462 (migration 0073): the historical-load waiver closes itself 30 days after it was opened (audited). The effective state never waits for this job. */
@@ -110,7 +118,10 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0149 (W7): dp_tick locks today's Daily Plans after the set time and reminds the L1 holders of an empty next working day (once per region and day). */
   dailyPlanTick(): Promise<number | null> {
-    return this.run('daily_plan', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT dp_tick() AS n`)[0]?.n ?? 0));
+    return this.run('daily_plan', async (tx) => {
+      const n = Number((await tx.$queryRaw<{ n: number }[]>`SELECT dp_tick() AS n`)[0]?.n ?? 0);
+      return { n, detail: { plans_locked_or_reminded: n } };
+    });
   }
 
   /** 0240: raises the security alert `backup_missing` when no backup succeeded in the last 24 hours (once a calendar day). */

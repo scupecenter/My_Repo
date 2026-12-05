@@ -5380,6 +5380,8 @@
     "j_outcome": "Outcome",
     "j_rows": "Rows",
     "j_error": "Error",
+    "j_detail": "Detail",
+    "j_open": "Open",
     "j_ok": "OK",
     "j_failed": "Failed",
     "j_running": "Running",

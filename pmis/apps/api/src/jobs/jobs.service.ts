@@ -238,7 +238,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
     if (!(await this.jobEnabled('daily_digest'))) return 0;
-    const n = await this.runs.run('daily_digest', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT daily_digest_notify() AS n`)[0]?.n ?? 0));
+    const n = await this.runs.run('daily_digest', async (tx) => {
+      const c = Number((await tx.$queryRaw<{ n: number }[]>`SELECT daily_digest_notify() AS n`)[0]?.n ?? 0);
+      return { n: c, detail: { people_notified: c } };
+    });
     if (n === null) {
       this.log.warn('daily digest failed');
       await this.syslog.write('error', 'daily digest failed', {});
@@ -323,7 +326,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 0166: the weekly digest, in-app only; the database function does nothing except on a Sunday and writes one notification per person per week. A failure is logged and leaves the other steps alone. */
   private async weeklyDigest(): Promise<number> {
     if (!(await this.jobEnabled('weekly_digest'))) return 0;
-    const n = await this.runs.run('weekly_digest', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT weekly_digest_notify() AS n`)[0]?.n ?? 0));
+    const n = await this.runs.run('weekly_digest', async (tx) => {
+      const c = Number((await tx.$queryRaw<{ n: number }[]>`SELECT weekly_digest_notify() AS n`)[0]?.n ?? 0);
+      return { n: c, detail: { people_notified: c } };
+    });
     if (n === null) {
       this.log.warn('weekly digest failed');
       await this.syslog.write('error', 'weekly digest failed', {});
@@ -341,8 +347,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const values = await this.dash.kpiValuesForJob();
       const kpi = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_kpi_run(${JSON.stringify(values)}::jsonb) AS n`)[0]?.n ?? 0);
       // 0614: the run history and one audit row per rule that fired, written by the system (no actor), in the same transaction
-      await tx.$queryRaw`SELECT alert_rules_runs_record() AS n`;
-      return base + kpi;
+      const fired = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_runs_record() AS n`)[0]?.n ?? 0);
+      // ML-07: what the run did, for the Job Runs screen (counts only)
+      return { n: base + kpi, detail: { rules_fired: fired, notifications_written: base, kpi_notifications: kpi } };
     });
     if (n === null) {
       this.log.warn('alert rules failed');
@@ -354,7 +361,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0629 (L5): the link triggers propose, never write: one proposal per trigger and source version, a notice to the entry holders of the target row. */
   private async linkTriggers(): Promise<number> {
-    const n = await this.runs.run('link_triggers', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT link_triggers_run() AS n`)[0]?.n ?? 0));
+    const n = await this.runs.run('link_triggers', async (tx) => {
+      const c = Number((await tx.$queryRaw<{ n: number }[]>`SELECT link_triggers_run() AS n`)[0]?.n ?? 0);
+      return { n: c, detail: { proposals: c } };
+    });
     if (n === null) {
       this.log.warn('link triggers failed');
       await this.syslog.write('error', 'link triggers failed', {});
