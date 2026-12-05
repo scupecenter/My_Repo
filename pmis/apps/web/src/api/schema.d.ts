@@ -28489,6 +28489,8 @@ export interface components {
             exif_tolerance_hours: number;
             /** @description MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way. */
             geofence_radius_m?: number;
+            /** @description MB-04: when true a snag photo not marked as taken with the in-app camera is refused (default false). */
+            require_in_app_camera?: boolean;
             /** @description The time zone the EXIF wall clock is read in. */
             readonly exif_time_zone?: string;
             /** @description Q195: what the virus scan covers (set on the server: MALWARE_SCAN, SCAN_FAILURE). */
@@ -28508,6 +28510,8 @@ export interface components {
         DocumentsQcSettingsPut: components["schemas"]["WithReason"] & {
             new_version_inherit?: boolean;
             exif_tolerance_hours?: number;
+            photo_geofence_m?: number;
+            require_in_app_camera?: boolean;
         };
         SnagPhoto: {
             /** Format: uuid */

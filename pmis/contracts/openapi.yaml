@@ -37708,6 +37708,7 @@ components:
         new_version_inherit: { type: boolean, description: 'Q229: a new version of an approved register record keeps the approval of its unchanged document slots (default false: every approved slot goes back to L2).' }
         exif_tolerance_hours: { type: integer, minimum: 0, maximum: 168, description: 'Q232: tolerance of the EXIF date of a fix photo (default 24).' }
         geofence_radius_m: { type: integer, minimum: 50, maximum: 5000, description: 'MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way.' }
+        require_in_app_camera: { type: boolean, description: 'MB-04: when true a snag photo not marked as taken with the in-app camera is refused (default false).' }
         exif_time_zone: { type: string, readOnly: true, description: 'The time zone the EXIF wall clock is read in.' }
         scan:
           type: object
@@ -37729,6 +37730,8 @@ components:
           properties:
             new_version_inherit: { type: boolean }
             exif_tolerance_hours: { type: integer, minimum: 0, maximum: 168 }
+            photo_geofence_m: { type: integer, minimum: 50, maximum: 100000 }
+            require_in_app_camera: { type: boolean }
     SnagPhoto:
       type: object
       required: [id, file_id, status]
