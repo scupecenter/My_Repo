@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
           fetch-depth: 0   # the whole history, for the history scan below
       - name: Install gitleaks
@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 15
     container: semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549 # digest-pinned (S-5)
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
       - name: Scan (fails on ERROR severity)
         run: |
           semgrep scan --config p/default --disable-version-check --metrics off \
@@ -55,14 +55,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
-      - uses: anchore/scan-action@1638637db639e0ade3258b51db49a9a137574c3e # v6, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v6, pinned by commit (S-5)
         with:
           path: pmis
           fail-build: true
           severity-cutoff: high
           output-format: table
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
         with:
           node-version: '24'
       # S-5: audit the production dependency trees (high and above fails, same bar as grype).
@@ -95,7 +95,7 @@ jobs:
           test "$hits" -eq 0
       - name: Upload the SBOM
         if: github.event_name == 'push'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
         with:
           name: sbom
           path: pmis/sbom/
@@ -113,8 +113,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7, pinned by commit (S-5)
         with:
           python-version: '3.12'
       - name: Install checkov
