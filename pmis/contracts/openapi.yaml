@@ -78,6 +78,7 @@ info:
     - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
+    - 0.15.4261 (2026-12-05, FT-21): reusable task templates (migration 4261, mirror `db/sql/4261_task_templates.sql`). Additive. New `GET`/`POST /task-templates`, `POST /task-templates/{id}/apply` and `POST /task-templates/{id}/archive`. A template is the caller's own snapshot of one workflow task — its entry values, its checklist labels and its planned date — and applying it writes only through the existing task write paths (PATCH /tasks/:id, POST /tasks/:id/checklist), so the normal edit rights, state and validation still decide. At most 30 active templates per person and task code; names unique per person and task code. No new permission. Subtasks, assignees, attachments and recurring settings are not carried: no subtask entity, no per-task assignee write path, no recurring-task mechanism exists.
     - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (migration 0824, mirror `db/sql/824_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots: `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate`: the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
     - 0.15.805 (2026-11-28): the Site Requests register and the Create-plan door (migrations 0825-0826, mirrors `db/sql/825_site_requests_register.sql` and `db/sql/826_create_plan.sql`; spec `docs/specs/site-requests-register.md`). Additive. (1) Permits & HSE is relabelled Site Requests (طلبات الموقع; the register_key `permits_hse` stays): every record carries `request_kind` (new catalogue `SiteRequestKind`: access_permit, assignment_letter, exploratory_visit; existing permits backfilled), the approval path is per kind (`rules.levels_by_kind`, read by `fa_new_draft`), and the assignment letter of 0824 moves to a Site Requests draft (one level by the rule, its `assignment_letter` slot opened by the register slot sync; the door's response gains `site_requests`; a letter alone no longer opens a booking). The expiry radar and the field-trip access gate count access permits only. (2) `GET /daily-plans/needs-action` (`dailyPlanNeedsAction`): the Create-plan candidates of a region - every site that needs action, where closed = `overall_status` `completed` (the workflow's final milestone, derived by the system) AND no open problem (a snag in open / fix_uploaded / in_review), computed live so a completed site with a new problem is listed again; each candidate carries WHY (open_work, open_problem), its scope views and the count of open problems, and the answer carries the caller's discipline default view (CW/TE by the Matrix roles SITE_ENG_CW/SITE_ENG_TE - a view default, never a permission - from the new `daily_plan.settings` `discipline_view` toggle of Settings > My Work > Daily Plan). (3) The plan type (catalogue `PlanItemType` with `allow_other`): `DailyPlanRowInput` gains `plan_type`, `plan_type_other`, `assignee_user_id` and `company_party_id`; the row and its audit carry them. (4) The known plan columns gain `plan_type`, `assignee`, `company`, `overall_status` and `delivery_scenario` (the existing ColumnMenu and the Settings columns editor pick them up).
     - 0.15.848 (2026-11-29): no endpoint or field shape change (N-029; migration 0848, mirror `db/sql/848_permit_type_label.sql`). The permit type field of the Permits & HSE register is titled "Permit type" (Arabic: نوع التصريح) instead of "Type", so it no longer repeats the title of the record type column. A title an admin already changed is kept.
@@ -24297,6 +24298,93 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /task-templates:
+    get:
+      tags: [tasks]
+      operationId: listTaskTemplates
+      summary: The caller's task templates for a task code (FT-21, 0.15.4261)
+      description: 'Only the caller''s own, active first by name. The task code is the workflow task the template was saved from (for example CW-PAC).'
+      x-db-path: task_tpl_list
+      parameters:
+      - {name: task_code, in: query, required: true, schema: {type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,40}$'}}
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/TaskTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [tasks]
+      operationId: saveTaskTemplate
+      summary: Save a task as a template (FT-21, 0.15.4261)
+      description: 'Snapshots the source task — its entry values, its checklist labels (the tick state is not carried) and its planned date — under a name. The caller must see the source task. At most 30 active templates per person and task code; a name is unique per person and task code among the active ones.'
+      x-db-path: task_tpl_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskTemplateSaveInput'}
+      responses:
+        '201':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /task-templates/{id}/apply:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [tasks]
+      operationId: applyTaskTemplate
+      summary: Apply a template to a task (FT-21, 0.15.4261)
+      description: 'Writes only through the existing task write paths (PATCH /tasks/:id for the values and the planned date, POST /tasks/:id/checklist for the items), so the normal edit rights, state and validation still decide. `include` picks which properties carry over (description, checklist, dates; all on when omitted). Only a task of the same task code as the template (422 otherwise). Checklist labels already on the target are skipped, so a replayed apply adds nothing twice.'
+      x-db-path: task_tpl_get
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskTemplateApplyInput'}
+      responses:
+        '200':
+          description: The task after the apply, and what was written.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskTemplateApplyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /task-templates/{id}/archive:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [tasks]
+      operationId: archiveTaskTemplate
+      summary: Hide a task template (FT-21, 0.15.4261)
+      description: 'Hidden, never deleted. Only the caller''s own.'
+      x-db-path: task_tpl_archive
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /tasks/{task_id}/delay-periods:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -29199,6 +29287,53 @@ components:
         items:
           type: array
           items: {$ref: '#/components/schemas/TaskChecklistItem'}
+    TaskTemplate:
+      type: object
+      required: [id, task_code, name, description, checklist, planned_date, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        task_code: {type: string, description: 'FT-21 (0.15.4261): the workflow task the template was saved from.'}
+        name: {type: string}
+        description: {type: object, additionalProperties: true, description: 'FT-21 (0.15.4261): the entry values of the source task.'}
+        checklist:
+          type: array
+          items: {type: string}
+          description: 'FT-21 (0.15.4261): the labels of the source task''s checklist items, in order. The tick state is not carried.'
+        planned_date: {type: [string, 'null'], format: date}
+        created_at: {type: string, format: date-time}
+    TaskTemplateSaveInput:
+      type: object
+      additionalProperties: false
+      required: [task_id, name]
+      properties:
+        task_id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 60}
+    TaskTemplateApplyInput:
+      type: object
+      additionalProperties: false
+      required: [task_id]
+      properties:
+        task_id: {type: string, format: uuid}
+        include:
+          type: object
+          additionalProperties: false
+          properties:
+            description: {type: boolean, description: 'FT-21 (0.15.4261): carry the entry values over. On when omitted.'}
+            checklist: {type: boolean, description: 'FT-21 (0.15.4261): carry the checklist labels over. On when omitted.'}
+            dates: {type: boolean, description: 'FT-21 (0.15.4261): carry the planned date over. On when omitted.'}
+    TaskTemplateApplyResult:
+      type: object
+      required: [task, applied]
+      properties:
+        task: {$ref: '#/components/schemas/TaskDetail'}
+        applied:
+          type: object
+          additionalProperties: false
+          required: [description, checklist, dates]
+          properties:
+            description: {type: boolean}
+            checklist: {type: integer, minimum: 0, description: 'FT-21 (0.15.4261): how many labels were added (labels already on the target are skipped).'}
+            dates: {type: boolean}
     PlanFreeze:
       type: object
       required: [id, label, site_count, row_count, frozen_at]
