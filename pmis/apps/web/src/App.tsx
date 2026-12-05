@@ -68,6 +68,7 @@ import { Pending } from '@/pages/Pending';
 import { Profile } from '@/pages/Profile';
 import { WhatsNew } from '@/pages/WhatsNew';
 import { Guide } from '@/pages/Guide';
+import { Wiki } from '@/pages/Wiki';
 import { SecurityLog } from '@/pages/SecurityLog';
 import { ActivityReport } from '@/pages/logs/ActivityReport';
 import { AuditLog } from '@/pages/logs/AuditLog';
@@ -148,6 +149,8 @@ function staffRoutes() {
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
         <Route path="guide" element={<Guide />} />
+        <Route path="wiki" element={<Wiki />} />
+        <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />

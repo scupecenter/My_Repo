@@ -269,6 +269,7 @@ info:
     - 0.15.803 (2026-11-28): dashboard item 9, the activity heat calendar. Additive. `GET /dashboard/activity-calendar` (`getDashboardActivityCalendar`, schema `ActivityCalendar`): deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months, region and permission scoped, every count from a real record. No migration of tables (migration 0803 adds the card `activity_calendar` to the card catalogue, mirror `db/sql/802_dash_activity_calendar.sql`).
     - 0.15.436 (2026-11-28): an old published workflow version can be deleted after a full snapshot is archived (migration 0575, mirror `db/sql/574_workflow_version_delete.sql`). Additive. `POST /workflow/versions/{version}/delete` (`deleteWorkflowVersion`): `workflow_versions` administer for all regions (the publish right), a reason, `If-Match`, a password step-up and the typed confirmation `v<version>`; audited as `workflow_version_delete`. Allowed only for a published version that is not the one in force, has started, has no site, no site task and no site migration (409 `invalid_transition` with `reasons`: `current`, `not_started`, `sites`, `site_tasks`, `migrations`). The version and all its milestones, gates, tasks, links, matrix cells, SLA rules, placements, scenario rules, streams and views are written first as one snapshot (`workflow_version_archive`, kept on a data reset); the delete runs in the same transaction. `GET /workflow/version-archive` (`listWorkflowVersionArchive`, `administer`) lists the archived versions (no snapshot body); `POST /workflow/version-archive/{id}/restore` (`restoreWorkflowVersion`, `administer`, reason, step-up) puts one back as it was (published, same version number, same ids) in one transaction and answers 409 `invalid_transition` without changing anything when the version number or an id exists again, it was already restored, or a row it points to is gone. Drafts are still discarded with `/discard`; a published version stays immutable and tasks are still deactivated, not deleted.
     - 0.15.621 (2026-11-28): personal record templates (migration 0741, mirror `db/sql/740_personal_record_templates.sql`). Additive, personal. `GET /record-templates?register_key=` (the caller's own), `POST /record-templates` (save plain field values under a name for one register: text, number, list, yes/no, at most 200 values and 20 KB; 409 `duplicate` for a name in use, 422 `validation_failed`, at most 30 per register), `POST /record-templates/{id}/archive` (hidden, never deleted; another person's id answers 404). A template only fills the form; the normal create still checks every right and value. No grant, role or permission change.
+    - 0.15.4250 (2026-12-05): wiki / knowledge base (FT-08, migration 4250). Additive. `GET /wiki` (tree, Library view), `GET /wiki/stale` (re-verification due within 14 days), `GET /wiki/{id}`, `POST /wiki`, `PUT /wiki/{id}` (If-Match; owner or System Admin, 412 on a stale version), `POST /wiki/{id}/verify` (stamp verified, 30-365 day period). New alert-rules kind `wiki_verification_due` (params days_before 0-365; {{page}} {{due}} {{days}}). No grant change: the Library view gates the API, the menu entries library.wiki/library.docs open on it.
     - 0.15.474 (2026-11-28): the method of the dashboard forecast is editable (phase 5, program progress curve and forecast; migration 0612, mirror `db/sql/611_forecast_method.sql`). Additive. `GET /settings/dashboard/forecast-method` (`getForecastMethod`, needs `dashboard.view`) and `PUT /settings/dashboard/forecast-method` (`setForecastMethod`, `admin.settings` edit for all regions, reason, If-Match, audited as `forecast_method_update` with before and after): the new setting `dashboard.forecast_method` (`mean`, the default and the former fixed behaviour, or `linear`, a straight line fitted through the actual points). The progress curve card reads it when it is drawn and now also draws the forecast as a dashed line to the forecast date. No forecast and no snapshot is stored, so nothing already stored is recomputed or rewritten. No new table.
     - 0.15.80 (2026-11-26): what a role sees of the Dashboard (migration 0163). `Role.dashboard_tabs` (any non-empty combination of `pmo`, `cw`, `te`; default all three) and `Role.hide_messages_inbox` (default false); `RolePatch` sets them (System Admin only, 403 `delegate_forbidden` for a delegate; reason, step-up; audited as `role_dashboard_access_set`). `EffectivePermissions.dashboard_tabs` is the union over the roles held now (a System Admin or a user with no active role: all three). `GET /dashboard`, `/dashboard/extras`, `/dashboard/export` and `/project-status*` answer 403 `action_forbidden` outside the caller's tabs (`pmo` includes the others; view CW needs `cw`, view TE needs `te`, any other view or none needs `pmo`). A role that hides Messages and Inbox removes only the two menu entries of its holders (`effective.nav`); the pages and the API are unchanged. No grant, role or default changes.
     - 0.15.500 (2026-11-27): the role code is editable (owner decision D51; migration 0500; no new route). `RolePatch.code` (`^[A-Z][A-Z0-9_]{1,40}$`; reason and step-up as for any role edit; audited as `role_code_changed` with the old and the new code). 422 `validation_failed` for a bad format or for a built-in role whose code the platform uses by name (PM, CW_TL, TE_TL and the other seeded roles, plus QC_GENERAL, FLEET_DISPATCHER, FIN_OFFICER), 409 `duplicate` when the code exists. History, saved filters and exports that quote the old code are not rewritten. `Role.description_ar` and `RoleInput.description_ar` were already in the contract; the Roles dialog now edits them.
@@ -25038,6 +25039,124 @@ paths:
               schema: {$ref: '#/components/schemas/RecordTemplate'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /wiki:
+    get:
+      tags: [wiki]
+      operationId: listWikiPages
+      summary: The wiki pages, by team (0.15.4250)
+      responses:
+        '200':
+          description: All pages with their computed verification state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [wiki]
+      operationId: createWikiPage
+      summary: Create a wiki page (0.15.4250)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageInput'}
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki/stale:
+    get:
+      tags: [wiki]
+      operationId: listStaleWikiPages
+      summary: Wiki pages whose re-verification falls due within 14 days (0.15.4250)
+      responses:
+        '200':
+          description: Due and overdue pages, soonest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /wiki/{id}:
+    get:
+      tags: [wiki]
+      operationId: getWikiPage
+      summary: One wiki page (0.15.4250)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [wiki]
+      operationId: saveWikiPage
+      summary: Save a wiki page (0.15.4250)
+      description: If-Match carries the version read; a stale version is 412.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageInput'}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /wiki/{id}/verify:
+    post:
+      tags: [wiki]
+      operationId: verifyWikiPage
+      summary: Stamp a wiki page verified (0.15.4250)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reverify_days: {type: integer, minimum: 30, maximum: 365}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /labels:
     get:
       tags: [labels]
@@ -26344,6 +26463,48 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    WikiBlock:
+      type: object
+      description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
+      required: [type]
+      properties:
+        type: {type: string, enum: [h1, h2, p, quote, ul, ol, check]}
+        text: {type: string, maxLength: 5000}
+        items: {type: array, maxItems: 100, items: {type: string, maxLength: 5000}}
+        done: {type: array, maxItems: 100, items: {type: boolean}}
+    WikiPage:
+      type: object
+      required: [id, parent_id, team, title, slug, body, body_text, owner, last_verified_at, verified_by, reverify_days, verification_state, due_at, version, created_by, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        parent_id: {type: [string, 'null'], format: uuid}
+        team: {type: string, minLength: 1, maxLength: 60}
+        title: {type: string, minLength: 1, maxLength: 120}
+        slug: {type: string}
+        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+        body_text: {type: string}
+        owner: {type: ['null', object], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+        last_verified_at: {type: [string, 'null'], format: date-time}
+        verified_by: {type: [string, 'null'], format: uuid}
+        reverify_days: {type: integer, minimum: 30, maximum: 365}
+        verification_state: {type: string, enum: [verified, due_soon, overdue, unverified]}
+        due_at: {type: string, format: date-time}
+        version: {type: integer, description: The ETag value.}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    WikiPageInput:
+      type: object
+      required: [team, title, body]
+      additionalProperties: false
+      properties:
+        parent_id: {type: [string, 'null'], format: uuid}
+        team: {type: string, minLength: 1, maxLength: 60}
+        title: {type: string, minLength: 1, maxLength: 120}
+        slug: {type: [string, 'null'], pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'}
+        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+        owner_id: {type: [string, 'null'], format: uuid}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
