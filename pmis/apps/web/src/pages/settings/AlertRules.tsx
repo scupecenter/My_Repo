@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAlertRules, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import { getAlertRuleLog, useAlertRules, useAlertRuleRuns, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import type { AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
+import { fmtDateTime } from '@/lib/time';
 import { QueryFallback } from '@/components/States';
 import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
@@ -94,10 +98,44 @@ const toBody = (f: Form): AlertRuleInput => ({
   locked: f.locked,
 });
 
+/**
+ * AT-02 (deep review 2026-12-05): the firing journal of one rule, read from the existing log endpoint (GET
+ * /settings/alert-rules/{id}/log, migration 1478 — the runs and firings of one rule, newest first). Each firing's target
+ * links to the record or page it names (alertRuleTargetHref); a target that names nothing linkable stays plain text.
+ * Read only: nothing is sent and no journal row is written.
+ */
+function RuleLog({ rule }: { rule: AlertRule }) {
+  const { t, i18n } = useTranslation();
+  const [log, setLog] = useState<AlertRuleLog | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getAlertRuleLog(rule.id).then((l) => { if (live) setLog(l); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [rule.id]);
+  if (failed) return <p role="alert" className="text-xs text-danger" data-testid={`ar-log-failed-${rule.code}`}>{t('alertRules.log_failed')}</p>;
+  if (!log) return <p className="text-xs text-mute" data-testid={`ar-log-loading-${rule.code}`}>{t('alertRules.log_loading')}</p>;
+  if (log.fires.length === 0) return <p className="text-xs text-mute" data-testid={`ar-log-empty-${rule.code}`}>{t('alertRules.log_empty')}</p>;
+  return (
+    <ul className="list-disc ps-4 text-xs" data-testid={`ar-log-out-${rule.code}`}>
+      {log.fires.slice(0, 8).map((f) => {
+        const href = alertRuleTargetHref(rule, f.target);
+        return (
+          <li key={`${f.period_key}-${f.target}`}>
+            {fmtDateTime(f.fired_at, i18n.language)} · {f.period_key} · {href ? <Link className="underline" to={href}>{f.target}</Link> : f.target}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function AlertRules() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAlertRules();
+  const runs = useAlertRuleRuns();
+  const [openLog, setOpenLog] = useState<string | null>(null);
   const create = useCreateAlertRule();
   const update = useUpdateAlertRule();
   const [f, setF] = useState<Form | null>(null);
@@ -105,6 +143,8 @@ export function AlertRules() {
   if (!q.data) return <section className="card p-4" data-testid="page-alert-rules"><QueryFallback queries={[q]} testid="ar-loading" /></section>;
 
   const { rules, catalogue } = q.data;
+  // the runs endpoint returns the last 50 runs across all rules, newest first: the first row of a rule is its last run
+  const lastRun = (id: string) => runs.data?.runs.find((x) => x.rule_id === id);
   const errs = fieldErrors(create.error ?? update.error);
   const busy = create.isPending || update.isPending;
   const v = f;
@@ -141,20 +181,38 @@ export function AlertRules() {
           <th className="p-1 text-start">{t('alertRules.col_title')}</th>
           <th className="p-1 text-start">{t('alertRules.col_enabled')}</th>
           <th className="p-1 text-start">{t('alertRules.col_locked')}</th>
+          <th className="p-1 text-start">{t('alertRules.col_last_fired')}</th>
           <th className="p-1" />
         </tr></thead>
         <tbody>
-          {rules.map((r) => (
-            <tr key={r.id} className="border-t border-line" data-testid={`ar-row-${r.code}`}>
-              <td className="p-1 font-mono text-xs">{r.code}</td>
-              <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
-              <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
-              <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
-            </tr>
-          ))}
-          {rules.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
+          {rules.map((r) => {
+            const run = lastRun(r.id);
+            return (
+              <Fragment key={r.id}>
+                <tr className="border-t border-line" data-testid={`ar-row-${r.code}`}>
+                  <td className="p-1 font-mono text-xs">{r.code}</td>
+                  <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
+                  <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
+                  <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
+                  <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
+                  <td className="p-1" data-testid={`ar-last-${r.code}`}>
+                    {runs.isPending ? '…' : run ? t('alertRules.last_run', { at: fmtDateTime(run.run_at, i18n.language), count: run.fired }) : t('alertRules.never_run')}
+                    {' '}
+                    <button className="btn px-2 py-0.5 text-xs" data-testid={`ar-log-${r.code}`} onClick={() => setOpenLog(openLog === r.code ? null : r.code)}>
+                      {openLog === r.code ? t('alertRules.log_hide') : t('alertRules.log')}
+                    </button>
+                  </td>
+                  <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
+                </tr>
+                {openLog === r.code && (
+                  <tr className="border-t border-line">
+                    <td colSpan={7} className="p-2"><RuleLog rule={r} /></td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+          {rules.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
         </tbody>
       </table>
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}

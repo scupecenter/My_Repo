@@ -6,6 +6,9 @@ import { errText } from '@/components/FormDialog';
 import { EmptyState, NoResults } from '@/components/States';
 import { displayAttrs } from '@/components/TableStandard';
 import { pin, rowPad, totalWidth, tracks } from '@/components/TableKit';
+import { computeTotal, fmtTotal, TOTAL_FNS, type TotalFn } from '@/lib/columnTotals';
+import { loadPref, savePref } from '@/lib/localPref';
+import { useExtra } from '@/lib/uiExtras';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
 import { Select } from '@/components/Select';
@@ -21,6 +24,27 @@ export interface WideColumn { key: string; header: string; top?: string | null; 
  * not unique (several records of one site), the key that names the row in the selection and the test ids (default: the code).
  */
 export interface WideTableRow { id: string; code: string; rowNo?: number | null; key?: string }
+
+/** Totals row (the display extra `totals_row`): which columns are numeric, and the number a row has in one. `storeKey` keeps each person's choice of
+ * sum, average, count, min or max per column on the device. The row totals only the rows loaded in the table. */
+export interface WideTotals<R> { numeric: (key: string) => boolean; value: (key: string, row: R) => number | null | undefined; storeKey: string }
+
+/** One numeric column's figure at the foot of the table, with its function picker (remembered per table and column on the device). */
+export function WideTotalCell<R>({ col, label, rows, totals }: { col: string; label: string; rows: readonly R[]; totals: WideTotals<R> }) {
+  const { t, i18n } = useTranslation();
+  const k = `pmis.totals.${totals.storeKey}.${col}`;
+  const [fn, setFn] = useState<TotalFn>(() => { const v = loadPref<string>(k, 'sum'); return (TOTAL_FNS as readonly string[]).includes(v) ? (v as TotalFn) : 'sum'; });
+  const n = computeTotal(rows.map((r) => totals.value(col, r)), fn);
+  return (
+    <span className="flex items-center gap-1 whitespace-nowrap" data-testid={`wide-totals-cell-${col}`}>
+      <select className="input w-auto px-1 py-0 text-xs" aria-label={t('totals.fn_for', { col: label })} data-testid={`wide-totals-fn-${col}`} value={fn}
+        onChange={(e) => { const v = e.target.value as TotalFn; setFn(v); savePref(k, v); }}>
+        {TOTAL_FNS.map((f) => <option key={f} value={f}>{t(`totals.${f}`)}</option>)}
+      </select>
+      <span className="font-semibold tabular-nums" data-testid={`wide-totals-value-${col}`} data-fn={fn}>{fmtTotal(n, i18n.language)}</span>
+    </span>
+  );
+}
 
 /**
  * What a cell shows and whether it can be edited inline. `edit` is set only when the screen's own rules allow editing that field of that row (the
@@ -53,7 +77,7 @@ const FROZEN = [{ id: 'num', px: NUM_W, pinned: true }, { id: 'site', px: ID_W, 
  */
 export function WideTable<R extends WideTableRow>({
   testid, tableTestid, scrollTestid, label, dataMenu, idHeader, idCell, columns, rows, cell, onSave, errorText, depth, display, busy, height, sel,
-  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle,
+  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle, totals,
 }: {
   testid: string; tableTestid: string; scrollTestid: string; label: string; dataMenu?: string;
   /** the header of the frozen second column (Site ID) */
@@ -71,6 +95,8 @@ export function WideTable<R extends WideTableRow>({
   picked: Set<string>; onPick: (code: string) => void; onPickAll: () => void;
   hasMore: boolean; loadingMore: boolean; onMore: () => void; moreTestid: string;
   loaded: boolean; filtered: boolean; onClear: () => void; emptyTestid: string; emptyTitle: string;
+  /** totals row at the foot (display extra `totals_row`); appears only when at least one column is numeric */
+  totals?: WideTotals<R>;
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<{ row: string; col: string; draft: string; error: string | null; pending: boolean } | null>(null);
@@ -116,6 +142,9 @@ export function WideTable<R extends WideTableRow>({
   const template = tracks(trackCols, false);
   const width = totalWidth(trackCols, false);
   const at = new Map(cols.map((c, i) => [c.key, i + 3]));
+  // the totals row is the person's own device switch (Settings > Screens > Interface), like every display extra
+  const showTotals = useExtra('totals_row');
+  const numericCols = showTotals && totals ? cols.filter((c) => totals.numeric(c.key)) : [];
   const place = (col: number, span: number, row: number, rows = 1) => ({ gridColumn: `${col} / span ${span}`, gridRow: `${row} / span ${rows}` });
   const name = (c: WideColumn, row: number, extra = '', rows = 1) => (
     <div key={c.key} role="columnheader" title={c.title} className={`${th} flex items-center text-start ${extra}`} style={{ ...place(at.get(c.key)!, 1, row, rows), minWidth: 0 }} data-testid={`wide-col-${c.key}`} {...(rows > 1 ? { 'aria-rowspan': rows, 'data-span-rows': rows } : {})}>{c.header}</div>
@@ -213,6 +242,18 @@ export function WideTable<R extends WideTableRow>({
               );
             })}
           </div>
+          {numericCols.length > 0 && totals && (
+            <div role="rowgroup" className="sticky bottom-0 z-sticky-hi border-t-2 border-line bg-card" data-testid={`${tableTestid}-totals`}>
+              <div role="row" className="grid" style={{ gridTemplateColumns: template }}>
+                <div role="rowheader" className="bg-card px-2 py-1 text-end text-xs font-semibold text-mute" style={{ gridColumn: '1 / span 2', position: 'sticky', insetInlineStart: 0, zIndex: 30 }} title={t('totals.of_rows', { count: rows.length })}>{t('totals.label')}</div>
+                {cols.map((c) => (
+                  <div role="cell" key={c.key} data-col={c.key} className="min-w-0 overflow-hidden border-e border-line px-2 py-1" style={{ gridColumn: `${at.get(c.key)!} / span 1` }}>
+                    {totals.numeric(c.key) ? <WideTotalCell col={c.key} label={c.header} rows={rows} totals={totals} /> : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         {loaded && !rows.length && (filtered ? <NoResults testid={emptyTestid} onClear={onClear} /> : <EmptyState testid={emptyTestid} title={emptyTitle} />)}
       </div>
