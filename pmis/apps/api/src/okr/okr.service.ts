@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
+import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { RegistersService } from '../registers/registers.service';
 
@@ -78,18 +79,25 @@ export class OkrService {
     return this.detail(auth, goal);
   }
 
-  /** GET /registers/{key}/records/{entity}/page */
-  async pageGet(auth: AuthContext, entity: string): Promise<unknown> {
+  /** The record must exist, be visible to the caller, and belong to the register named in the path: 404 otherwise (never the page of another register). */
+  private async requireRecordIn(auth: AuthContext, key: string, entity: string): Promise<void> {
     parse(uuidSchema, entity);
+    const k = await this.call<string | null>(auth, Prisma.sql`SELECT (SELECT register_key FROM register_records WHERE entity_id = ${entity}::uuid ORDER BY version_no DESC LIMIT 1) AS r`);
+    if (!k || k !== key) throw problems.notFound();
+  }
+
+  /** GET /registers/{key}/records/{entity}/page */
+  async pageGet(auth: AuthContext, key: string, entity: string): Promise<unknown> {
+    await this.requireRecordIn(auth, key, entity);
     return this.call(auth, Prisma.sql`SELECT record_page_get(${entity}::uuid) AS r`);
   }
 
   /** PUT /registers/{key}/records/{entity}/page */
-  async pageSave(auth: AuthContext, entity: string, raw: unknown): Promise<unknown> {
-    parse(uuidSchema, entity);
+  async pageSave(auth: AuthContext, key: string, entity: string, raw: unknown): Promise<unknown> {
+    await this.requireRecordIn(auth, key, entity);
     const b = parse(blocksBody, raw);
     await this.call(auth, Prisma.sql`SELECT record_page_save(${entity}::uuid, ${JSON.stringify(b.blocks)}::jsonb, ${b.reason}::text) AS r`);
-    return this.pageGet(auth, entity);
+    return this.pageGet(auth, key, entity);
   }
 
   /** GET /settings/goals-visibility: who reads goals (restricted by default). */

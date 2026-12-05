@@ -19,8 +19,8 @@ export class OkrController {
   @Post('okr/goals/:id/key-results/:kid/refresh') @HttpCode(200) refresh(@Auth() auth: AuthContext, @Param('id') id: string, @Param('kid') kid: string) { return this.svc.refresh(auth, id, kid); }
   @Post('okr/goals/:id/links') @HttpCode(200) link(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.link(auth, id, body); }
 
-  @Get('registers/:key/records/:entity/page') pageGet(@Auth() auth: AuthContext, @Param('entity') entity: string) { return this.svc.pageGet(auth, entity); }
-  @Put('registers/:key/records/:entity/page') pageSave(@Auth() auth: AuthContext, @Param('entity') entity: string, @Body() body: unknown) { return this.svc.pageSave(auth, entity, body); }
+  @Get('registers/:key/records/:entity/page') pageGet(@Auth() auth: AuthContext, @Param('key') key: string, @Param('entity') entity: string) { return this.svc.pageGet(auth, key, entity); }
+  @Put('registers/:key/records/:entity/page') pageSave(@Auth() auth: AuthContext, @Param('key') key: string, @Param('entity') entity: string, @Body() body: unknown) { return this.svc.pageSave(auth, key, entity, body); }
 
   @Get('settings/goals-visibility')
   async visibility(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
