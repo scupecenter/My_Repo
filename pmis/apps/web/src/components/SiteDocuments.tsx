@@ -1,5 +1,6 @@
 import { Archive, Download } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
+import { RecordLockButton } from './RecordLockButton';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -59,6 +60,7 @@ export function SiteDocuments({ siteId, stages, highlightId }: { siteId: string;
     { id: 'status', label: t('docs.c_status'), w: 140, text: (r) => t(`slotStatus.${r.slot_status}`), cell: (r) => <span className={`chip ${TONE[r.slot_status]}`}>{t(`slotStatus.${r.slot_status}`)}</span> },
     { id: 'uploaded', label: t('docs.c_uploaded'), w: 230, text: (r) => `${r.file.uploaded_by?.display_name ?? ''} ${r.file.uploaded_at.slice(0, 10)}`, cell: (r) => <>{r.file.uploaded_by?.display_name} · {r.file.uploaded_at.slice(0, 10)}</> },
     { id: 'related', label: t('related.title'), w: 110, action: true, text: () => '', cell: (r) => <EntityRelatedButton kind="document" id={r.slot_id} testid={`doc-related-${r.slot_id}`} /> },
+    { id: 'related', label: t('related.title'), w: 110, action: true, text: () => '', cell: (r) => <><EntityRelatedButton kind="document" id={r.slot_id} testid={`doc-related-${r.slot_id}`} /><RecordLockButton kind="document" id={r.slot_id} testid={`doc-record-lock-${r.slot_id}`} /></> },
     { id: 'approved', label: t('docs.c_approved'), w: 130, text: (r) => r.file.approved_date ?? '', cell: (r) => <span className="mono">{r.file.approved_date ?? ''}</span> },
   ];
   const viewToggle = (
