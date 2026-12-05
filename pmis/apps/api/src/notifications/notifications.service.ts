@@ -144,7 +144,7 @@ export class NotificationsService {
   async snooze(auth: AuthContext, id: string, raw: unknown): Promise<NotificationDto> {
     const b = parse(snoozeSchema, raw);
     if (b.until === null) return this.change(auth, id, 'notification_snooze', Prisma.sql`snoozed_until = NULL`);
-    // A plain date means the start of that day in Tripoli time; it must be in the future and within a year.
+    // A plain date means the start of that day in project time; it must be in the future and within a year.
     const at = /^\d{4}-\d{2}-\d{2}$/.test(b.until) ? Prisma.sql`(${b.until}::date)::timestamp AT TIME ZONE 'Africa/Tripoli'` : Prisma.sql`${b.until}::timestamptz`;
     const ok = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT (${at} > now() AND ${at} <= now() + interval '1 year') AS ok`);
     if (!ok[0]?.ok) throw new ProblemException(422, 'validation_failed', { detail: 'The snooze date must be in the future and within one year.', errors: [{ path: '/until', code: 'invalid', message: 'Choose a later date, within one year.' }] });
