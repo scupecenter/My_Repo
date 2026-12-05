@@ -110,6 +110,7 @@ info:
     - 0.15.1181 (2026-11-28): monthly frozen company score history and trend (K7, migration 1181, mirror `db/sql/1181_company_score_history.sql`). Additive, on top of K5. `POST /reports/company-score/freeze` (`freezeCompanyScore`, reason, audited), `GET /reports/company-score/history?period=YYYY-MM`, `GET /companies/{id}/score/history` (change and direction against the month before). Append only table; a month frozen for a company is never changed. No permission change.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.838 (2026-11-29): personal alert rules (the most rules per person is a setting of the personal notification policy, `max_alert_rules`, default 25), a rule builder per person (N-091; migration 0838, mirror `db/sql/838_my_alert_rules.sql`). Additive, notifications only. New `GET` and `POST /me/alert-rules` and `PUT /me/alert-rules/{rule_id}` (If-Match is the rule version). A rule names an optional register, one to three states (entry, in_review, in_approval) and an idle time of 1 to 365 days; the daily job writes one in-app notification (kind `alert_rule`) per record per day for the records the person created or that are pinned to the person, so a rule never names a record the person has no part in. A rule is switched off, never deleted; by default at most 25 per person (422 `too_many`). It follows the personal notification switch of Settings > Alerts > Policy (403 when off). No permission change.
     - 0.15.783 (2026-11-28): the duplicate PR / PO number warning (B2; no migration): a record of Procurement (PR No., PO / WO No.) or GECOL (PR No.) whose number is also held by another current record of the same register that the caller may see carries a warning `duplicate_number` (with `count`) in its `warnings`; `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` while the number is typed. Warn only: nothing is refused.
     - 0.15.1098 (2026-11-30): the import pipeline closes its loop (FR-9, migration 1098, mirror `db/sql/1098_import_batch_undo.sql`). Additive. The declared door `POST /import-batches/{batch_id}/undo` is built: an applied register batch is undone by its uploader or a System Admin, with a reason, a step-up and If-Match, audited `import_batch_undo`. A created record still in the open flow is voided (hide, never delete); an updated record gets a new version with the row's old cell values, reviewed like any other; rows that cannot be undone are listed in `outcome.held`. The one evaluator over the existing filter JSON (`filter-compiler` / `filter-catalog`, 0117) and the one import/export pipeline (the import batches and the Master export spec `master-layout`) already exist and are reused as they are. No grant, role or permission change.
     - 0.15.895 (2026-11-29): the template upload dialog shows the file size and row limits before a file is chosen (N-038, part 2). Additive and read only. `GET /import-batches/limits` answers `max_bytes` and `max_rows`, the same values the upload is checked against (the row limit is the setting `import.max_rows`). No migration.
@@ -775,6 +776,68 @@ paths:
                         link: { type: [string, 'null'] }
                         created_at: { type: string, format: date-time }
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/alert-rules:
+    get:
+      tags: [notifications]
+      operationId: listMyAlertRules
+      summary: The caller's own personal alert rules
+      description: 0.15.838. Only the caller's own rules (no one else's). `allowed` is false when the administrator switched the personal notification layer off (Settings > Alerts > Policy); `max_rules` is 25.
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAlertRuleList' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [notifications]
+      operationId: createMyAlertRule
+      summary: Create a personal alert rule
+      description: 0.15.838. A rule watches the records the caller created or that are pinned to the caller, in the chosen states and idle for at least `days`; the daily job writes one in-app notification per record per day. Rules are switched off, never deleted. 403 when the personal layer is off; 422 `too_many` at 25 rules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyAlertRuleInput' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAlertRuleSaved' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/alert-rules/{rule_id}:
+    put:
+      tags: [notifications]
+      operationId: saveMyAlertRule
+      summary: Change or switch off one of the caller's own alert rules
+      description: 0.15.838. If-Match is the rule version. Only the caller's own rule (404 otherwise).
+      parameters:
+        - { name: rule_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyAlertRuleInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAlertRuleSaved' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /admin/notification-personal:
     get:
       tags: [notifications]
@@ -811,6 +874,7 @@ paths:
                 allow_dnd: { type: boolean }
                 dedupe_minutes: { type: integer, minimum: 0, maximum: 1440 }
                 decision_retention_days: { type: integer, minimum: 1, maximum: 365 }
+                max_alert_rules: { type: integer, minimum: 1, maximum: 100, description: 'Most personal alert rules per person (0.15.838, default 25).' }
                 reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
         '200':
@@ -26117,6 +26181,42 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    MyAlertRuleInput:
+      type: object
+      additionalProperties: false
+      required: [states, days]
+      properties:
+        label: { type: [string, 'null'], maxLength: 80 }
+        register_key: { type: [string, 'null'], description: Null watches every register. }
+        states: { type: array, minItems: 1, maxItems: 3, items: { type: string, enum: [entry, in_review, in_approval] } }
+        days: { type: integer, minimum: 1, maximum: 365 }
+        enabled: { type: boolean }
+    MyAlertRuleSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    MyAlertRuleList:
+      type: object
+      required: [allowed, max_rules, items]
+      properties:
+        allowed: { type: boolean }
+        max_rules: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, label, register_key, states, days, enabled, version, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: [string, 'null'] }
+              register_key: { type: [string, 'null'] }
+              states: { type: array, items: { type: string } }
+              days: { type: integer }
+              enabled: { type: boolean }
+              version: { type: integer }
+              created_at: { type: string, format: date-time }
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -26465,6 +26565,7 @@ components:
         allow_dnd: { type: boolean }
         dedupe_minutes: { type: integer }
         decision_retention_days: { type: integer }
+        max_alert_rules: { type: integer, description: 'Most personal alert rules per person (0.15.838, default 25).' }
         version: { type: integer }
     MyPush:
       type: object

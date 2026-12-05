@@ -88,6 +88,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own personal alert rules
+         * @description 0.15.838. Only the caller's own rules (no one else's). `allowed` is false when the administrator switched the personal notification layer off (Settings > Alerts > Policy); `max_rules` is 25.
+         */
+        get: operations["listMyAlertRules"];
+        put?: never;
+        /**
+         * Create a personal alert rule
+         * @description 0.15.838. A rule watches the records the caller created or that are pinned to the caller, in the chosen states and idle for at least `days`; the daily job writes one in-app notification per record per day. Rules are switched off, never deleted. 403 when the personal layer is off; 422 `too_many` at 25 rules.
+         */
+        post: operations["createMyAlertRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/alert-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or switch off one of the caller's own alert rules
+         * @description 0.15.838. If-Match is the rule version. Only the caller's own rule (404 otherwise).
+         */
+        put: operations["saveMyAlertRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/notification-personal": {
         parameters: {
             query?: never;
@@ -16950,6 +16994,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MyAlertRuleInput: {
+            label?: string | null;
+            /** @description Null watches every register. */
+            register_key?: string | null;
+            states: ("entry" | "in_review" | "in_approval")[];
+            days: number;
+            enabled?: boolean;
+        };
+        MyAlertRuleSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        MyAlertRuleList: {
+            allowed: boolean;
+            max_rules: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                label: string | null;
+                register_key: string | null;
+                states: string[];
+                days: number;
+                enabled: boolean;
+                version: number;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -17265,6 +17338,8 @@ export interface components {
             allow_dnd: boolean;
             dedupe_minutes: number;
             decision_retention_days: number;
+            /** @description Most personal alert rules per person (0.15.838, default 25). */
+            max_alert_rules?: number;
             version: number;
         };
         MyPush: {
@@ -32093,6 +32168,91 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    listMyAlertRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlertRuleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createMyAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyAlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlertRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveMyAlertRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyAlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlertRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getNotificationPersonalSettings: {
         parameters: {
             query?: never;
@@ -32132,6 +32292,8 @@ export interface operations {
                     allow_dnd?: boolean;
                     dedupe_minutes?: number;
                     decision_retention_days?: number;
+                    /** @description Most personal alert rules per person (0.15.838, default 25). */
+                    max_alert_rules?: number;
                     reason: string;
                 };
             };
