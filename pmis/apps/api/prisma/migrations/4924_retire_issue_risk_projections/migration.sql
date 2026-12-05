@@ -512,14 +512,14 @@ BEGIN
   old := $a$OR NOT EXISTS (SELECT 1 FROM public.issues i WHERE i.id = t::uuid AND public.app_region_check(i.region_id)) THEN$a$;
   new := $b$OR NOT EXISTS (SELECT 1 FROM public.register_records i WHERE i.register_key = 'issues' AND i.entity_id = t::uuid AND i.state <> 'voided' AND public.app_region_check(i.region_id)) THEN$b$;
   IF (length(def) - length(replace(def, old, ''))) / length(old) <> 1 THEN
-    RAISE EXCEPTION 'reg_clean_cell: the issue arm anchor was not found exactly once (3992)';
+    RAISE EXCEPTION 'reg_clean_cell: the issue arm anchor was not found exactly once (4924)';
   END IF;
   patched := replace(def, old, new);
   def := patched;
   old := $a$OR NOT EXISTS (SELECT 1 FROM public.risks r WHERE r.id = t::uuid AND (r.is_global OR public.app_region_check(r.region_id))) THEN$a$;
   new := $b$OR NOT EXISTS (SELECT 1 FROM public.register_records r WHERE r.register_key = 'risks' AND r.entity_id = t::uuid AND r.state <> 'voided' AND (r.is_global OR public.app_region_check(r.region_id))) THEN$b$;
   IF (length(def) - length(replace(def, old, ''))) / length(old) <> 1 THEN
-    RAISE EXCEPTION 'reg_clean_cell: the risk arm anchor was not found exactly once (3992)';
+    RAISE EXCEPTION 'reg_clean_cell: the risk arm anchor was not found exactly once (4924)';
   END IF;
   patched := replace(def, old, new);
   EXECUTE patched;
@@ -589,7 +589,7 @@ BEGIN
   new_def := regexp_replace(def, E'    \\(''issues'', ''delete'', ''issues'', [^\\n]*\\(''risks'', ''delete'', ''risks'', [^\\n]*\\),\\n', '');
   IF new_def = def OR new_def LIKE '%(''issues'', ''delete''%' OR new_def LIKE '%(''risks'', ''delete''%'
      OR (length(def) - length(new_def)) < 100 THEN
-    RAISE EXCEPTION 'data_reset_plan: the issues/risks names were not found exactly once (3992)';
+    RAISE EXCEPTION 'data_reset_plan: the issues/risks names were not found exactly once (4924)';
   END IF;
   EXECUTE new_def;
 
@@ -598,7 +598,7 @@ BEGIN
     'risks', 'site_scope_exceptions', 'change_requests', 'site_gate_state',$a$;
   new := $a$    'site_scope_exceptions', 'change_requests', 'site_gate_state',$a$;
   IF (length(def) - length(replace(def, old, ''))) / length(old) <> 1 THEN
-    RAISE EXCEPTION 'data_reset_core: the issues/risks names were not found exactly once (3992)';
+    RAISE EXCEPTION 'data_reset_core: the issues/risks names were not found exactly once (4924)';
   END IF;
   new_def := replace(def, old, new);
   EXECUTE new_def;
