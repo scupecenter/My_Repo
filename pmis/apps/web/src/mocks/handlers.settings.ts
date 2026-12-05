@@ -142,6 +142,10 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'misc', key: 'warehouse.central_name', kind: 'text', min_len: 1, max_len: 80, default: 'Central Warehouse' },
   { group: 'dash', key: 'dashboard.ops_stale_days', kind: 'int', min: 1, max: 365, default: 30 },
   { group: 'dash', key: 'dashboard.ops_due_soon_days', kind: 'int', min: 1, max: 90, default: 7 },
+  { group: 'dash', key: 'dashboard.curve_default_weeks', kind: 'int', min: 2, max: 52, default: 12 },
+  { group: 'dash', key: 'dashboard.curve_max_weeks', kind: 'int', min: 2, max: 52, default: 26 },
+  { group: 'dash', key: 'exports.weekly_pack_scurve_weeks', kind: 'int', min: 4, max: 104, default: 26 },
+  { group: 'dash', key: 'exports.weekly_pack_top_risks', kind: 'int', min: 1, max: 50, default: 10 },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
