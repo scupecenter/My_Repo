@@ -83,8 +83,9 @@ GRANT SELECT, INSERT ON public.library_generated_signatures TO pmis_definer;
 GRANT SELECT ON public.library_generated_docs, public.users TO pmis_definer;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    -- least privilege (owner decision 2026-12-05: owner and admin only, signatures are sensitive): the app role holds no right on this table at all; every read and
+    -- write goes through lib_signatures_list / lib_sign_generated, which are owned by pmis_definer and check the document's region, the signer and the generator.
     REVOKE ALL ON library_generated_signatures FROM pmis_app;
-    GRANT SELECT ON library_generated_signatures TO pmis_app;
   END IF;
 END $$;
 
