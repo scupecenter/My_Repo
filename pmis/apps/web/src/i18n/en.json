@@ -520,7 +520,37 @@
     "qc_absence": "Absence or cover",
     "appearance": "Appearance"
   },
+  "graph": {
+    "title": "Sites sharing a company or order",
+    "error": "The graph could not be loaded.",
+    "empty": "No other site shares a company or an order number with this site.",
+    "companies": "Shared contractor companies (tasks on each site)",
+    "orders": "Shared PO/WO numbers (records on each site)",
+    "company": "Company"
+  },
+  "delay": {
+    "title": "What is affected if late",
+    "error": "Could not be loaded.",
+    "empty": "Nothing else depends on this task.",
+    "later": "{{count}} later tasks of this site",
+    "step": "Step {{n}}",
+    "related": "{{count}} linked records"
+  },
+  "impact": {
+    "title": "Impact",
+    "from": "What this affects",
+    "to": "What this depends on",
+    "empty": "No linked records.",
+    "error": "The impact could not be loaded.",
+    "summary": "{{count}} linked records on {{sites}} sites.",
+    "truncated": "Shortened at 100 records.",
+    "cross_site": "Reaches other sites",
+    "step": "Step {{n}}",
+    "other_site": "Another site"
+  },
   "palette": {
+    "direct": "Open directly",
+    "scope": "Searching only in: {{scope}}",
     "fuzzy": "similar",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
@@ -529,6 +559,7 @@
     "error": "Search failed. Try again.",
     "nav": "Pages",
     "group": {
+      "comments": "Comments",
       "sites": "Sites",
       "registers": "Register records",
       "documents": "Documents",
@@ -2702,6 +2733,13 @@
     "bulk_set_title": "Set a field on {{count}} records",
     "bulk_set_hint": "The same rules as editing one record: locked records and fields you cannot edit are skipped and listed.",
     "bulk_set_field": "Field",
+    "link_counts_col": "Links (out / in)",
+    "link_counts_hint": "Links this record fills / records that name it",
+    "bulk_link": "Link to a record",
+    "bulk_link_title": "Link {{count}} records",
+    "bulk_link_hint": "Sets one link field to the same record on every selected record. A record that cannot take it is refused and listed.",
+    "bulk_link_field": "Link field",
+    "bulk_link_sites": "The selected records are on different sites. This link is limited to one site, so records of other sites than the chosen record will be refused.",
     "bulk_set_pick": "Choose a field",
     "bulk_set_apply": "Apply to {{count}}",
     "bulk_exported": "Exported {{count}} rows",
@@ -10686,11 +10724,14 @@
     "open": "Related",
     "empty": "Nothing is linked to this record.",
     "error": "Related records could not be loaded.",
+    "show_all": "Show all",
     "group": {
       "task": "Tasks",
       "snag": "Snags",
       "document": "Documents",
-      "warehouse_movement": "Warehouse movements"
+      "warehouse_movement": "Warehouse movements",
+      "meeting": "Meetings",
+      "site": "Sites"
     },
     "change_pending": "Change pending",
     "title": "Related records",
