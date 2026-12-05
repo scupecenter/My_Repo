@@ -288,6 +288,8 @@ export const batchPath = (b: Pick<ImportBatch, 'id' | 'register_key' | 'stream'>
 export type WarehouseItem = S['WarehouseItem'];
 export type StockLevel = S['StockLevel'];
 export type StockMovement = S['StockMovement'];
+export type WarehouseValuation = S['WarehouseValuation'];
+export type SerialLookup = S['SerialLookup'];
 export type SiteDispatch = S['SiteDispatch'];
 export type SiteDispatchLine = S['SiteDispatchLine'];
 export type DispatchNeedStatus = S['DispatchNeedStatus'];
@@ -308,4 +310,7 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type WarehouseLots = S['WarehouseLots'];
+export type LotLevel = S['LotLevel'];
+export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
