@@ -204,6 +204,17 @@ BEGIN
   ALTER FUNCTION link_trigger_proposal_close(uuid, text, uuid) OWNER TO pmis_definer;
 END $$;
 
+-- The 8-parameter link_trigger_save is a new function (the 7-parameter one was dropped), so it carries the grants of the old one again: no PUBLIC,
+-- the definer role and the API role. link_trigger_state_pending is internal: no PUBLIC, the definer role only (as link_trigger_pending of 0629).
+DO $$
+BEGIN
+  REVOKE ALL ON FUNCTION link_trigger_save(uuid, text, text, text, text, boolean, text, boolean), link_trigger_state_pending(uuid) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION link_trigger_save(uuid, text, text, text, text, boolean, text, boolean), link_trigger_state_pending(uuid) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION link_trigger_save(uuid, text, text, text, text, boolean, text, boolean) TO pmis_app;
+  END IF;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('link_trigger_state_watch_applied', 'setting', 'link_triggers',
         jsonb_build_object('watch_state', 'link_triggers gains the per-trigger state watch (off)', 'kind', 'proposals gain kind value or target_state'),
