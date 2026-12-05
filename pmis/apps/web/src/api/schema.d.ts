@@ -11414,7 +11414,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The preview of a change or a delete (nothing is written) */
+        /** The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876) */
         get: operations["getRegisterColumnImpact"];
         put?: never;
         post?: never;
@@ -24376,6 +24376,13 @@ export interface components {
             delete_mode: "hard" | "deactivate" | "blocked";
             conversion?: components["schemas"]["RegisterColumnConversion"] | null;
             required_missing?: number | null;
+            /** @description 0.15.1876. What uses the column: computed columns of the register whose formula names it, derive rules that read it, link triggers that watch it, and whether the current register template carries it. */
+            dependencies?: {
+                computed_columns?: string[];
+                derive_rules?: string[];
+                link_triggers?: string[];
+                in_template?: boolean;
+            };
         };
         /** @enum {string} */
         RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp";

@@ -119,6 +119,7 @@ const impactOf = (c: RegisterColumn, to?: string): RegisterColumnImpact => ({
       ? "deactivate"
       : "hard",
   conversion: to ? conversion(c, to) : null,
+  dependencies: { computed_columns: [], derive_rules: [], link_triggers: [], in_template: c.in_template ?? false },
 });
 
 export const registerColumnHandlers = [
