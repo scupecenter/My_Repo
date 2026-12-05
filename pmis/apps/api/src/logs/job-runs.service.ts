@@ -72,14 +72,15 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** Runs `fn` as one recorded job in its own transaction. Returns its count, or null when it failed. */
-  async run(name: string, fn: (tx: Tx) => Promise<number>): Promise<number | null> {
+  async run(name: string, fn: (tx: Tx) => Promise<number | { n: number; detail?: Record<string, unknown> }>): Promise<number | null> {
     const id = await this.start(name);
     try {
-      const n = await this.db.client.$transaction(async (tx) => {
+      const r = await this.db.client.$transaction(async (tx) => {
         await this.context(tx, name);
         return fn(tx);
       }, { maxWait: 10_000, timeout: 300_000 });
-      await this.finish(id, 'ok', n, null);
+      const n = typeof r === 'number' ? r : r.n;
+      await this.finish(id, 'ok', n, null, typeof r === 'number' ? null : (r.detail ?? null));
       return n;
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
