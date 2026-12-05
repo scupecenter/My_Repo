@@ -5,6 +5,14 @@ import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
 export interface ExpiryPackResult { buffer: Buffer; rows: number; sheets: string[] }
+/**
+ * The hook for further one-file lists on the scheduled export (REN-1c: overdue approvals, SLA breaches). A new list adds its kind to EXTRA_PACKS, a service
+ * that implements ExtraPack (reads with the caller's own rights, as the Expiry list does) and one line in MasterExportService.extra(). The schedule spec, the
+ * request body, the file name and the job part follow from those three; nothing else changes.
+ */
+export const EXTRA_PACKS = ['expiry'] as const;
+export type ExtraPackKind = (typeof EXTRA_PACKS)[number];
+export interface ExtraPack { readonly file: string; readonly part: string; build(): Promise<ExpiryPackResult> }
 interface Entry { register_key: string; field: string; lead: number }
 
 /**
@@ -14,7 +22,9 @@ interface Entry { register_key: string; field: string; lead: number }
  * dashboard alerts strip. A register the caller may not view is left out and the file says so. No new right, table or setting.
  */
 @Injectable()
-export class ExpiryPackService {
+export class ExpiryPackService implements ExtraPack {
+  readonly file = 'GSDN_Expiry_List';
+  readonly part = 'expiry_list';
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
   private async entries(): Promise<Entry[]> {
