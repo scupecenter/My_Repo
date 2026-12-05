@@ -15,6 +15,7 @@ export type ImportAlias = S['ImportAlias'];
 export type ImportAliasInput = S['ImportAliasInput'];
 export type IntakeRow = S['IntakeRow'];
 export type IntakeQueue = S['IntakeQueue'];
+export type IntakeDuplicates = S['IntakeDuplicates'];
 export type IntakeStageInput = S['IntakeStageInput'];
 export type IntakeStageResult = S['IntakeStageResult'];
 export type IntakeDecideInput = S['IntakeDecideInput'];
@@ -124,6 +125,15 @@ export function useSaveAlias() {
 /** DI-3: the review queue of the data intake. Staging and deciding both refresh the queue and the alias lists (an accepted row is an alias). */
 export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict') =>
   useQuery({ queryKey: ['import-intake', status], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status } }) });
+export type IntakeInboxResult = import('./schema').components['schemas']['IntakeInboxResult'];
+/** DI-7: a spreadsheet is read, its tables are classified by the rules of Settings and the names go to the queue (dry: the plan only). */
+export function useIntakeInbox() {
+  const qc = useQueryClient();
+  return useMutation<IntakeInboxResult, ApiError, { file: File; dry: boolean }>({
+    mutationFn: ({ file, dry }) => { const fd = new FormData(); fd.append('file', file); return api.post(`/import-intake/inbox${dry ? '?dry=1' : ''}`, { body: fd }); },
+    onSuccess: (r) => { if (!r.dry) void qc.invalidateQueries({ queryKey: ['import-intake'] }); },
+  });
+}
 export function useStageIntake() {
   const qc = useQueryClient();
   return useMutation<IntakeStageResult, ApiError, IntakeStageInput>({
@@ -138,3 +148,7 @@ export function useDecideIntake() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-intake'] }); void qc.invalidateQueries({ queryKey: ['import-aliases'] }); },
   });
 }
+
+/** DI-5: pairs of records that look like one. Read only. */
+export const useIntakeDuplicates = (kind: 'site' | 'contractor' | 'user', enabled: boolean) =>
+  useQuery({ queryKey: ['import-duplicates', kind], retry: false, enabled, queryFn: () => api.get<IntakeDuplicates>('/import-intake/duplicates', { query: { kind } }) });
