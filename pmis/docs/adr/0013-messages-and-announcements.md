@@ -1,7 +1,7 @@
 # ADR 0013: Messages between employees and their managers, and announcements with an answer
 
 - Status: Accepted, 2026-10-28 (owner request and answers of 2026-10-28).
-- Related: CLAUDE.md "Messages and announcements", migration `0011_messages_announcements` (`db/sql/010_messages_announcements.sql`), contract 0.4.0, ADR 0003 (authorization), ADR 0012 (local sign-in).
+- Related: owner-answers-2026-11-04.md "Messages and announcements", migration `0011_messages_announcements` (`db/sql/010_messages_announcements.sql`), contract 0.4.0, ADR 0003 (authorization), ADR 0012 (local sign-in).
 
 ## Context
 The owner wants a screen for messages between employees and their managers, and announcements to everyone or to chosen

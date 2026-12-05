@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
@@ -34,7 +34,7 @@ interface DueRow { id: string; owner_id: string; name: string; report_key: strin
 const EVERY_MS = 60 * 60 * 1000;
 
 /**
- * Report schedules (Report Center step 4b, migration 1632). The hourly job runs each due schedule as its owner (via = job, no session), through the same send path as a
+ * Report schedules (Report Center step 4b, migration 1847). The hourly job runs each due schedule as its owner (via = job, no session), through the same send path as a
  * click on "Send by email": the owner's grants and region rules are derived live, the lock `disable_export` stops it, and the run lands in the delivery log with a
  * snapshot. Runs only while the system switch export.unattended (0659) is ON. A failure is recorded on the schedule, which moves to its next due day.
  */
