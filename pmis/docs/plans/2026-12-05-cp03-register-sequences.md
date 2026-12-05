@@ -11,7 +11,7 @@ stop being typed, so they stop colliding.
 
 ## What
 
-- New migration `4130_register_sequences` (byte-identical mirror `db/sql/4130_register_sequences.sql`):
+- New migration `8006_register_sequences` (byte-identical mirror `db/sql/8006_register_sequences.sql`):
   - `doc_sequences` gains `register_key` (FK to `register_definitions`) and `number_field`; the target CHECK is
     widened (0151 pattern) and `doc_sequences_register_only` keeps a register sequence free of form kinds, warehouse
     types and form codes. One active sequence per register, field and region (partial unique index).

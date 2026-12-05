@@ -1,7 +1,7 @@
 # Spec: Register record number sequences (CP-03)
 
-Migration 4130 (`db/sql/4130_register_sequences.sql`, mirror
-`apps/api/prisma/migrations/4130_register_sequences/migration.sql`). Row CP-03 of the joint review (2026-12-05):
+Migration 8006 (`db/sql/8006_register_sequences.sql`, mirror
+`apps/api/prisma/migrations/8006_register_sequences/migration.sql`). Row CP-03 of the joint review (2026-12-05):
 the numbering service (Q106, `doc_sequences` / `doc_next_number`) numbered warehouse documents and forms only; register
 record numbers were typed by hand and collided (the warn-only duplicate check of B2 / E-09 stays as is).
 

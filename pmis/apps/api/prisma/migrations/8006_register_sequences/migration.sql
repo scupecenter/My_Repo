@@ -1,8 +1,8 @@
--- 4130_register_sequences: CP-03 (joint review 2026-12-05). The numbering service (doc_sequences, doc_next_number, Q106) numbered
+-- 8006_register_sequences: CP-03 (joint review 2026-12-05). The numbering service (doc_sequences, doc_next_number, Q106) numbered
 -- warehouse documents and forms only; register record numbers were typed by hand and collided (the warn-only duplicate check, E-09).
 -- A sequence may now belong to one register and one of its text fields: on record creation the field is filled with the next number
 -- when it is empty. A typed number always wins (a register opts out by having no active sequence; a single record opts out by typing).
--- Mirror: db/sql/4130_register_sequences.sql (kept byte-identical).
+-- Mirror: db/sql/8006_register_sequences.sql (kept byte-identical).
 --
 -- Additive: two nullable columns on doc_sequences, one widened target CHECK (0151 did the same for form_code), one partial unique
 -- index, one row trigger on register_records, and the admin door + its JSON read redefined with the two new create fields.
