@@ -175,6 +175,8 @@ import { TemplateNoticeSettingsController } from './settings/template-notice-set
 import { TemplateNoticeSettingsService } from './settings/template-notice-settings.service';
 import { KanbanController } from './kanban/kanban.controller';
 import { KanbanService } from './kanban/kanban.service';
+import { SettingImpactController } from './settings/setting-impact.controller';
+import { SettingImpactService } from './settings/setting-impact.service';
 import { ImportsSettingsService } from './settings/imports-settings.service';
 import { NavLayoutController } from './settings/nav-layout.controller';
 import { NavLayoutService } from './settings/nav-layout.service';
@@ -387,6 +389,7 @@ GuestAccessController,
       DashboardFlowController, DashboardFlowSettingsController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
+      SettingImpactController, // 0.15.941 (affected-preview of a setting)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       SystemValuesController, // 0.15.2785 (own line)
       WeatherController, // 0.15.2770 (own line)
@@ -455,6 +458,7 @@ GuestAccessService,
       DashboardFlowService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
+      SettingImpactService, // 0.15.941
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       SystemValuesService, // 0.15.2785 (own line)
       WeatherService, // 0.15.2770 (own line)
