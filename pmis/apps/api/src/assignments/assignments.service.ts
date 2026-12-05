@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -14,23 +14,26 @@ import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TOP_LEVEL_KEYS } from '../permissions/catalogue';
+import { unknownModuleKeys } from '../permissions/custom-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../users/users.repo';
 import { limit } from '../ops/ops-limits';
 
+/** N-023: upper bound for one person's live assignments read in a copy (a bound against a runaway read, far above real use). */
+const MAX_COPY_ROWS = 1000;
 const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
 const TEAMS = ['cw', 'te', 'both', 'none'] as const;
 /** Rows (users x roles) one request may create. The whole request is one transaction with a savepoint per row. */
 
 const reason = z.string().trim().min(3).max(1000);
-const regionId = z.number().int().min(1).max(7);
+const regionId = z.number().int().min(1).max(99);
 const instant = z.string().datetime({ offset: true });
 
 const patchShape = {
   permission_level: z.enum(LEVELS).optional(),
   team: z.enum(TEAMS).optional(),
-  region_ids: z.union([z.literal('all'), z.array(regionId).min(1).max(7)]).optional(),
+  region_ids: z.union([z.literal('all'), z.array(regionId).min(1).max(99)]).optional(),
   module_keys: z.union([z.literal('all'), z.array(z.string().min(1).max(60)).min(1).max(100)]).optional(),
   profile_ids: z.array(z.guid()).min(1).max(50).optional(),
   valid_from: instant.optional(),
@@ -128,6 +131,19 @@ export class AssignmentsService {
     if (userId !== auth.user.id) await this.access.requireModuleView(auth, 'admin.users');
     if (!uuidSchema.safeParse(userId).success || !(await this.users.find(userId))) throw problems.notFound();
     return { items: await this.users.assignmentsOf(userId, boolParam(q, 'include_ended') ?? false) };
+  }
+
+  /** GET /assignments/unknown-modules (gap 33): the module keys of current assignments that name no module, with how many assignments and people hold each. Read only; nothing is changed. */
+  async unknownModules(auth: AuthContext): Promise<{ items: { module_key: string; assignments: number; users: number }[]; total: number }> {
+    await this.access.requireModuleView(auth, 'admin.users');
+    const rows = await this.db.tx.$queryRaw<{ module_key: string; assignments: bigint; users: bigint }[]>(Prisma.sql`
+      SELECT m.module_key, count(DISTINCT a.id) AS assignments, count(DISTINCT a.user_id) AS users
+        FROM user_role_assignment_modules m JOIN user_role_assignments a ON a.id = m.assignment_id JOIN users u ON u.id = a.user_id
+       WHERE u.deleted_at IS NULL AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+       GROUP BY m.module_key ORDER BY m.module_key`);
+    const bad = new Set(await unknownModuleKeys(this.db, rows.map((r) => r.module_key)));
+    const items = rows.filter((r) => bad.has(r.module_key)).map((r) => ({ module_key: r.module_key, assignments: Number(r.assignments), users: Number(r.users) }));
+    return { items, total: items.length };
   }
 
   /** GET /assignments: the by-role view, newest rows of each person first by name. */
@@ -287,6 +303,9 @@ export class AssignmentsService {
 
   /** One idm_assign in a savepoint; returns the new id, or the problem that refused the row. */
   private async tryAssign(r: NewRow, why: string): Promise<{ id: string } | Omit<Issue, 'ref'>> {
+    // Gap 33: one place for every way a row is made (defaults, role defaults, copy): a key that names no module grants nothing, so it is refused, not saved.
+    const unknown = r.allModules ? [] : await unknownModuleKeys(this.db, r.modules);
+    if (unknown.length > 0) return { code: 'unknown_module', message: `Unknown module ${unknown.join(', ')}.` };
     await this.db.tx.$executeRaw`SAVEPOINT bulk_item`;
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT idm_assign(${r.userId}::uuid, ${r.roleId}::uuid, ${r.level}::"PermissionLevel",
@@ -344,6 +363,8 @@ export class AssignmentsService {
   }
 
   private async tryUpdate(a: AssignmentRow, p: Patch, validTo: Date | null, why: string): Promise<Omit<Issue, 'ref'> | null> {
+    const unknown = Array.isArray(p.module_keys) ? await unknownModuleKeys(this.db, p.module_keys) : [];
+    if (unknown.length > 0) return { code: 'unknown_module', message: `Unknown module ${unknown.join(', ')}.` };
     await this.db.tx.$executeRaw`SAVEPOINT bulk_item`;
     try {
       const allRegions = p.region_ids === undefined ? null : p.region_ids === 'all';
@@ -416,6 +437,7 @@ export class AssignmentsService {
       where: { user_id: b.from_user_id, valid_from: { lte: new Date() }, OR: [{ valid_to: null }, { valid_to: { gt: new Date() } }] },
       include: ASSIGNMENT_INCLUDE,
       orderBy: [{ is_primary: 'desc' }, { assigned_at: 'asc' }, { id: 'asc' }],
+      take: MAX_COPY_ROWS, // N-023: a person never has this many live assignments; the bound only stops a runaway read
     });
     const targets = [...new Set(b.to_user_ids)];
     const found = await this.db.tx.user.findMany({ where: { id: { in: targets } }, select: { id: true, deleted_at: true } });
@@ -430,7 +452,7 @@ export class AssignmentsService {
       if (target === b.from_user_id) { result.skipped.push({ ref: target, code: 'already_assigned', message: 'That is the person being copied.' }); continue; }
       if (b.mode === 'replace') {
         const current = await this.db.tx.userRoleAssignment.findMany({
-          where: { user_id: target, OR: [{ valid_to: null }, { valid_to: { gt: new Date() } }] }, select: { id: true },
+          where: { user_id: target, OR: [{ valid_to: null }, { valid_to: { gt: new Date() } }] }, select: { id: true }, take: MAX_COPY_ROWS,
         });
         for (const c of current) {
           await this.db.tx.$executeRaw`SAVEPOINT bulk_item`;
