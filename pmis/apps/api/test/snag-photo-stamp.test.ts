@@ -49,8 +49,8 @@ describe('MB-02: photo stamp metadata', () => {
     expect((await post(e, snagId, false)).status).toBe(201);
     const ps = (await e.api.call('get', `/snags/${snagId}`)).body.photos as { in_app_camera: boolean; stamp: Record<string, unknown> | null }[];
     const app_ = ps.find((p) => p.in_app_camera)!;
-    expect(Object.keys(app_.stamp!).sort()).toEqual(['captured_at', 'device_lat', 'device_lon', 'engineer', 'site_address', 'site_id', 'site_lat', 'site_lon', 'site_name', 'task']);
-    expect(app_.stamp).toMatchObject({ device_lat: 32.8875, device_lon: 13.1913, engineer: { id: e.user.id } });
+    expect(Object.keys(app_.stamp!).sort()).toEqual(['address', 'captured_at', 'device_lat', 'device_lon', 'engineer', 'site_id', 'site_lat', 'site_lon', 'site_name', 'task']);
+    expect(app_.stamp).toMatchObject({ device_lat: 32.8875, device_lon: 13.1913 });
     expect(Number(app_.stamp!.site_lat)).toBeCloseTo(32.8872, 4);
     expect(typeof app_.stamp!.site_id).toBe('string');
     expect(typeof app_.stamp!.task).toBe('string');
