@@ -1,15 +1,17 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
+import { resetLinkTriggers } from '@/mocks/handlers.settings';
 import { renderApp, signIn } from '@/test/utils';
 import { LinkProposals } from '../LinkProposals';
 import { SettingsRoutes } from './Settings';
 
 /** 0.15.488 (migration 0629): link triggers propose, never write. */
 describe('Link triggers (0.15.488)', () => {
+  afterEach(() => resetLinkTriggers());
   it('adds a trigger that starts switched off, then shows the dry run without writing', async () => {
     const u = userEvent.setup();
     await signIn('pm');
