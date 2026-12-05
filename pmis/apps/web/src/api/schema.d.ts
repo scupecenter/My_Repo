@@ -10006,6 +10006,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/procurement/{entity_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The lines of a Procurement order (0.15.1630)
+         * @description 0.15.1630. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
+         *     cannot see answers 422 `order_not_active`.
+         */
+        get: operations["listProcurementOrderLines"];
+        /**
+         * Replace the lines of a Procurement order (0.15.1630)
+         * @description 0.15.1630. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
+         *     their `version`. Needs the Procurement module (edit); a `reason` is required and the change is audited.
+         */
+        put: operations["saveProcurementOrderLines"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/{entity_id}/related": {
         parameters: {
             query?: never;
@@ -25316,6 +25342,27 @@ export interface components {
             movement_status?: "pending" | "posted" | "cancelled";
             lines: number;
             qty: number;
+        };
+        /** @description 0.15.1630. One line of a Procurement order: the item, the quantity and the price of one unit. */
+        OrderLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            item_id: string;
+            qty: number;
+            unit_cost: number | null;
+            version: number;
+        };
+        OrderLinesInput: {
+            lines: {
+                /** Format: uuid */
+                item_id: string;
+                qty: number;
+                unit_cost?: number | null;
+            }[];
+            reason: string;
         };
         /** @description 0.15.224. The records linked to a register record through one link field. */
         RelatedRecordGroup: {
@@ -49812,6 +49859,64 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["ProcurementOrderReceipt"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listProcurementOrderLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OrderLine"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveProcurementOrderLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderLinesInput"];
+            };
+        };
+        responses: {
+            /** @description The new line set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OrderLine"][];
                     };
                 };
             };

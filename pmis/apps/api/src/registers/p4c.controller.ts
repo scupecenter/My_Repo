@@ -137,6 +137,17 @@ export class P4cController {
     return this.p4c.orderReceipts(auth, entityId);
   }
 
+  /** 1630: the lines of an approved, active Procurement order (item, quantity, unit cost), and their replacement with a reason. */
+  @Get('procurement/:entity_id/lines')
+  orderLines(@Auth() auth: AuthContext, @Param('entity_id') entityId: string) {
+    return this.p4c.orderLines(auth, entityId);
+  }
+
+  @Put('procurement/:entity_id/lines')
+  saveOrderLines(@Auth() auth: AuthContext, @Param('entity_id') entityId: string, @Body() body: unknown) {
+    return this.p4c.saveOrderLines(auth, entityId, body);
+  }
+
   /** 0324: the records linked to this record, in both directions. */
   @Get(':register_key/:entity_id/related')
   related(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Query() q: Record<string, unknown>) {

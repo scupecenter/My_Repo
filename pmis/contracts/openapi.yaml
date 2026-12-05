@@ -5,6 +5,9 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.1471 (2026-12-01): ENG-14 on top of N-090, the OCR options of scanned documents (migration 1471, mirror `db/sql/1471_document_ocr_options.sql`). Additive, no change to 0.15.892. New `PUT /admin/document-search-index/ocr-options` (System Admin, a reason, If-Match = `ocr_options_version`, audited) saves the languages (ara, eng, ara+eng), pages read per PDF (1 to 100), largest file in MB (1 to 100) and files per run (1 to 20) of the pass that `documents.ocr_enabled` switches on; the defaults are the values used before (ara+eng, 20 pages, 15 MB, 20 files). `GET /admin/document-search-index` gains `ocr_options` and `ocr_options_version`. The pass also finds image and PDF files by name, and every file is still read once (`ocr_at`).
+    - 0.15.4985 (2026-12-03): Procurement order lines (migration 1630, mirror `db/sql/1630_order_lines.sql`). Additive. New table `order_lines` (one row per item: quantity and unit cost). New `GET /registers/procurement/{entity_id}/lines` (Procurement view) and `PUT /registers/procurement/{entity_id}/lines` (Procurement edit, reason, audited; replaces the set, kept rows bump their version). The Receive dialog pre-fills a receipt line's unit cost from these rows (editable). New 422 codes on the lines path: `order_not_active`, `unknown_item`, `duplicate`, `not_positive`, `invalid`.
+    - 0.15.1497 (2026-12-01): warehouse valuation and serial lookup (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
+    - 0.15.1471 (2026-12-01): ENG-14 on top of N-090, the OCR options of scanned documents (migration 1471, mirror `db/sql/1471_document_ocr_options.sql`). Additive, no change to 0.15.892. New `PUT /admin/document-search-index/ocr-options` (System Admin, a reason, If-Match = `ocr_options_version`, audited) saves the languages (ara, eng, ara+eng), pages read per PDF (1 to 100), largest file in MB (1 to 100) and files per run (1 to 20) of the pass that `documents.ocr_enabled` switches on; the defaults are the values used before (ara+eng, 20 pages, 15 MB, 20 files). `GET /admin/document-search-index` gains `ocr_options` and `ocr_options_version`. The pass also finds image and PDF files by name, and every file is still read once (`ocr_at`).
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -50,6 +53,9 @@ info:
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
     - 0.15.1602 (2026-12-01): bin per store (WH-10; migration 1602, mirror `db/sql/1602_wh_item_store_bins.sql`). Additive. New `PUT /warehouse/store-bins/{item_id}/{store_id}` (`saveWarehouseStoreBin`); the pick list reads the bin of the document's store first. New writer `warehouse_item_store_bin_save` (EXECUTE for the app role).
+    - 0.15.1595 (2026-12-01): pick list (WH-10). New read-only `GET /warehouse/movements/{id}/pick-list` (`getPickList`): the lines of an issue (or an adjustment that takes stock out) in walking order, by the bin text of the item (bins setting on; items without a bin last), with the store of the document. No migration, no grant, writes nothing.
+    - 0.15.1594 (2026-12-01): per-store stock (WH-10, step 2; migration 1594, mirror `db/sql/1594_wh_store_stock.sql`). Additive. `POST /warehouse/movements` takes an optional `store_id` (the store the document moves stock in or out of; the database refuses an unknown, switched-off or not visible store); `StockMovement` gains `store_id` and `store_code` (null = no store named). A line that takes stock out (issue, or a negative adjustment) of a document with a store cannot exceed the available stock of that store (422 `insufficient_stock`). New `GET /warehouse/stock/stores` (`listStoreStock`): on hand, reserved and available per item and store; a row with `store_id` null is the movements that name no store. Stock without a store is unchanged. New read function `wh_store_stock_levels` (EXECUTE for the app role).
+    - 0.15.1540 (2026-12-01): warehouse stores, part 1 (WH-10; migration 1540, mirror `db/sql/1540_wh_stores.sql`). Additive. `GET /warehouse/stores` (optional `include_inactive=true`), `POST /warehouse/stores` and `PUT /warehouse/stores/{store_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, If-Match optional on PUT, audited). New schema `WarehouseStore`. Configuration only: no stock moves through a store yet. New admin function `admin_save_store` (same door and role as the reorder limit).
     - 0.15.1595 (2026-12-01): pick list (WH-10). New read-only `GET /warehouse/movements/{id}/pick-list` (`getPickList`): the lines of an issue (or an adjustment that takes stock out) in walking order, by the bin text of the item (bins setting on; items without a bin last), with the store of the document. No migration, no grant, writes nothing.
     - 0.15.1594 (2026-12-01): per-store stock (WH-10, step 2; migration 1594, mirror `db/sql/1594_wh_store_stock.sql`). Additive. `POST /warehouse/movements` takes an optional `store_id` (the store the document moves stock in or out of; the database refuses an unknown, switched-off or not visible store); `StockMovement` gains `store_id` and `store_code` (null = no store named). A line that takes stock out (issue, or a negative adjustment) of a document with a store cannot exceed the available stock of that store (422 `insufficient_stock`). New `GET /warehouse/stock/stores` (`listStoreStock`): on hand, reserved and available per item and store; a row with `store_id` null is the movements that name no store. Stock without a store is unchanged. New read function `wh_store_stock_levels` (EXECUTE for the app role).
     - 0.15.1540 (2026-12-01): warehouse stores, part 1 (WH-10; migration 1540, mirror `db/sql/1540_wh_stores.sql`). Additive. `GET /warehouse/stores` (optional `include_inactive=true`), `POST /warehouse/stores` and `PUT /warehouse/stores/{store_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, If-Match optional on PUT, audited). New schema `WarehouseStore`. Configuration only: no stock moves through a store yet. New admin function `admin_save_store` (same door and role as the reorder limit).
@@ -1087,6 +1093,42 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentSearchOcrSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /admin/document-search-index/ocr-options:
+    put:
+      tags: [documents]
+      operationId: setDocumentSearchOcrOptions
+      summary: Save the OCR options of scanned documents (System Admin)
+      description: '0.15.1471 (migration 1471, `admin_save_document_ocr_options`): languages, pages per PDF, largest file and files per run of the OCR pass. System Admin only, a reason and If-Match (`ocr_options_version` of the status answer), audited. The switch stays with `ocr-enabled`.'
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                langs: { type: string, enum: [ara, eng, ara+eng, eng+ara] }
+                max_pages: { type: integer, minimum: 1, maximum: 100 }
+                max_mb: { type: integer, minimum: 1, maximum: 100 }
+                batch: { type: integer, minimum: 1, maximum: 20 }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSearchOcrOptions'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -9727,6 +9769,57 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/entity-locks:
+    get:
+      tags: [settings]
+      operationId: getEntityLockSettings
+      summary: Whether sites and documents can be locked (0.15.1470)
+      description: '0.15.1470 (migration 1470): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.'
+      x-db-path: ent_lock_settings_json
+      responses:
+        '200':
+          description: The two settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityLockSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/entity-locks/{kind}:
+    parameters:
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [site, document] } }
+    put:
+      tags: [settings]
+      operationId: putEntityLockSetting
+      summary: Switch locks of sites or documents on or off (0.15.1470)
+      description: '0.15.1470 (migration 1470, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.'
+      x-db-path: admin_save_entity_lock_setting
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartialCreditSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/alert-rules/{id}/dry-run:
     get:
       tags: [settings]
@@ -15508,6 +15601,56 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/ProcurementOrderReceipt' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/procurement/{entity_id}/lines:
+    get:
+      tags: [registers]
+      operationId: listProcurementOrderLines
+      summary: The lines of a Procurement order (0.15.4985)
+      description: |
+        0.15.4985. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
+        cannot see answers 422 `order_not_active`.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The lines.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [registers]
+      operationId: saveProcurementOrderLines
+      summary: Replace the lines of a Procurement order (0.15.4985)
+      description: |
+        0.15.4985. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
+        their `version`. Needs the Procurement module (edit); a `reason` is required and the change is audited.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderLinesInput' }
+      responses:
+        '200':
+          description: The new line set.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -21672,6 +21815,209 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/bins/{item_id}/{site_id}:
+    put:
+      tags: [warehouse]
+      operationId: saveWarehouseBin
+      summary: Set or clear the bin of an item in one store (0.15.1491)
+      description: 'Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.'
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bin_location, reason]
+              properties:
+                bin_location: {type: string, maxLength: 60}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved bin.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id: {type: string, format: uuid}
+                  site_id: {type: string, format: uuid}
+                  bin_location: {type: [string, 'null']}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/reorder-max/{item_id}:
+    put:
+      tags: [warehouse]
+      operationId: saveWarehouseReorderMax
+      summary: Optional top stock level of an item (0.15.1491)
+      description: 'Needs a reorder limit first. The suggested order quantity is the top level minus the available stock. Admin right in all regions, a reason, If-Match (the limit version), audited.'
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [max_level, reason]
+              properties:
+                max_level: {type: [number, 'null'], minimum: 0}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved top level.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id: {type: string, format: uuid}
+                  max_level: {type: [number, 'null']}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/warehouse-bins:
+    get:
+      tags: [settings]
+      operationId: getWarehouseBinsSetting
+      summary: Whether bins per store are on (0.15.1491, System Admin)
+      responses:
+        '200':
+          description: The setting (off by default).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveWarehouseBinsSetting
+      summary: Switch bins per store on or off (0.15.1491, System Admin)
+      description: 'A reason and If-Match (the version) are required. Audited.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /entity-locks/overview:
+    get:
+      tags: [warehouse]
+      operationId: getLocksOverview
+      summary: Every open lock in one list (0.15.1490)
+      description: 'System Admin only. Register locks (0103), entity locks (0565, 1470) and the sites whose workflow locks are switched off (0085). List only; enforcement is unchanged.'
+      responses:
+        '200':
+          description: The open locks, newest first (at most 1500).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, scope, kind, reason, at]
+                      properties:
+                        source: {type: string, enum: [register, entity, workflow]}
+                        scope: {type: string, enum: [record, column, site_open]}
+                        kind: {type: string}
+                        target_id: {type: [string, 'null']}
+                        field: {type: [string, 'null']}
+                        label: {type: [string, 'null']}
+                        reason: {type: string}
+                        at: {type: string}
+                        by: {type: [string, 'null']}
+        '403': {description: Not a System Admin.}
+  /warehouse/items/{item_id}/serials:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseItemSerials
+      summary: Serial numbers of one item (0.15.1492)
+      description: 'For per-serial QR labels. Needs the Warehouse view right; rows follow the region rules of the serials. At most 2000, ordered by serial; `truncated` says more exist.'
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The serials.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, truncated]
+                properties:
+                  truncated: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, serial_no]
+                      properties:
+                        id: {type: string, format: uuid}
+                        serial_no: {type: string}
+                        status: {type: [string, 'null']}
+                        site_code: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/bins:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseBins
+      summary: Bin or shelf per item per store (0.15.1491)
+      description: 'Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.'
+      parameters:
+      - {name: item_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The bins.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, items]
+                properties:
+                  enabled: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [item_id, site_id, site_code, bin_location, version]
+                      properties:
+                        item_id: {type: string, format: uuid}
+                        site_id: {type: string, format: uuid}
+                        site_code: {type: string}
+                        bin_location: {type: string}
+                        version: {type: integer}
+                        updated_at: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/bins/{item_id}/{site_id}:
     put:
       tags: [warehouse]
@@ -34679,6 +35025,32 @@ components:
         movement_status: { type: string, enum: [pending, posted, cancelled] }
         lines: { type: integer }
         qty: { type: number }
+    OrderLine:
+      type: object
+      description: '0.15.4985. One line of a Procurement order: the item, the quantity and the price of one unit.'
+      required: [id, order_id, item_id, qty, unit_cost, version]
+      properties:
+        id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        qty: { type: number }
+        unit_cost: { type: [number, 'null'] }
+        version: { type: integer }
+    OrderLinesInput:
+      type: object
+      required: [lines, reason]
+      properties:
+        lines:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [item_id, qty]
+            properties:
+              item_id: { type: string, format: uuid }
+              qty: { type: number }
+              unit_cost: { type: [number, 'null'] }
+        reason: { type: string, minLength: 3, maxLength: 2000 }
     RelatedRecordGroup:
       type: object
       description: '0.15.224. The records linked to a register record through one link field.'

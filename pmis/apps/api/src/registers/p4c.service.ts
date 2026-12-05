@@ -13,6 +13,7 @@ import { RegistersService } from './registers.service';
 
 const linksSchema = z.object({ procurement_entity_ids: z.array(z.guid()).max(20) }).strict();
 const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().min(3).max(2000).optional() }).strict();
+const orderLinesSchema = z.object({ lines: z.array(z.object({ item_id: z.guid(), qty: z.number().positive(), unit_cost: z.number().nonnegative().nullish() }).strict()).max(500), reason: z.string().trim().min(3).max(2000) }).strict();
 
 /**
  * Work package P4c (migration 0063, contract 0.12.11): the HLC record names its purchase requests (Q150), the Dismantle order picker (Q114) and the one-time
@@ -176,6 +177,23 @@ export class P4cService {
     await this.access.requireRegions('issues', 'view');
     if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT risk_realised_issues(${entityId}::uuid) AS r`);
+    return { items };
+  }
+
+  /** GET /registers/procurement/{entity_id}/lines (1630): the lines of an approved, active order (item, quantity, unit cost). */
+  async orderLines(auth: AuthContext, entityId: string): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions('procurement', 'view');
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT order_lines_list(${entityId}::uuid) AS r`);
+    return { items };
+  }
+
+  /** PUT /registers/procurement/{entity_id}/lines (1630): replace the line set of an approved, active order (the Procurement edit right); a reason is required. */
+  async saveOrderLines(auth: AuthContext, entityId: string, raw: unknown): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions('procurement', 'edit');
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const b = parse(orderLinesSchema, raw);
+    const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT order_lines_save(${entityId}::uuid, ${JSON.stringify(b.lines)}::jsonb, ${b.reason}::text) AS r`);
     return { items };
   }
 
