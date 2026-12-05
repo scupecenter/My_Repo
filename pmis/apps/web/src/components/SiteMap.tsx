@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { ChevronDown, ExternalLink, List, Map as MapIcon, Maximize2, Minimize2, Plus, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, CloudSun, ExternalLink, List, Map as MapIcon, Maximize2, Minimize2, Plus, RotateCcw, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { currentMotion } from '@/lib/motion';
@@ -14,6 +14,8 @@ import { TileMap } from './TileMap';
 import { tilesOn, useMapSettings } from '@/api/mapSettings';
 import { Holders } from './HolderChip';
 import { RoutePlanner } from './RoutePlanner';
+import { WeatherBadge, WeatherPanel, WeatherStrip } from './WeatherBadge';
+import { useWeatherForecast } from '@/api/weather';
 import type { Stop } from '@/lib/routePlan';
 import { EmptyState } from './States';
 import { QuickFilter } from './TableKit';
@@ -99,6 +101,8 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const [layout, setLayout] = useState<'map' | 'list'>('map');
   // the tile layer (Settings > Screens > Map): on when the switch is on and a same-origin tile address is set; a person can switch back to the outline
   const mapCfg = useMapSettings();
+  const wx = useWeatherForecast();
+  const [wxOn, setWxOn] = useState(false);
   const tiles = tilesOn(mapCfg);
   const [outline, setOutline] = useState(false);
   const onTiles = tiles && !outline;
@@ -191,6 +195,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
                 className={`btn px-2 py-0.5 text-xs ${f.by === b ? 'border-accent bg-accentSoft text-accentText' : ''}`}>{t(`siteMap.by_${b}`)}</button>
             ))}
           </span>
+          {wx.data?.enabled && <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-weather" aria-pressed={wxOn} onClick={() => setWxOn(!wxOn)}><CloudSun size={14} />{t('weather.title')}</button>}
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-layout" aria-pressed={layout === 'list'} onClick={() => setLayout(layout === 'map' ? 'list' : 'map')}>
             {layout === 'map' ? <><List size={14} />{t('siteMap.as_list')}</> : <><MapIcon size={14} />{t('siteMap.as_map')}</>}
           </button>
@@ -218,6 +223,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
       </div>
       {(outer.region_id || outer.cluster_code || outer.scenario || outer.stream) && <p className="mb-2 text-xs text-mute" data-testid="map-outer">{t('siteMap.outer_note')}</p>}
 
+      {wxOn && wx.data?.enabled && <WeatherPanel sites={visible} onOpen={setOpen} />}
       {/* legend: counts per colour, a click hides or shows the colour */}
       <div className="mb-2 flex flex-wrap gap-1" data-testid="map-legend" aria-label={t('siteMap.legend')}>
         {cats.map((c) => {
@@ -260,7 +266,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
                 const l = lightOf(s);
                 return (
                   <tr key={s.id} className="border-t border-line" data-testid={`map-row-${s.site_code}`} data-light={l} data-pulse={l === 'progress' && !reduced} data-late={s.late}>
-                    <td className="px-2 py-1"><button type="button" className="mono font-semibold text-link hover:underline" data-testid={`map-open-${s.site_code}`} onClick={() => setOpen(s.id)}>{s.site_code}</button></td>
+                    <td className="px-2 py-1"><button type="button" className="mono font-semibold text-link hover:underline" data-testid={`map-open-${s.site_code}`} onClick={() => setOpen(s.id)}>{s.site_code}</button>{wxOn && <WeatherBadge siteId={s.id} testid={`map-weather-${s.site_code}`} />}</td>
                     <td className="px-2">{(ar && s.name_ar) || s.name}</td>
                     <td className="px-2">{regionName(s.region_id)}</td>
                     <td className="px-2"><span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: token(categoryToken(categoryOf(s, f.by), d?.streams ?? [], d?.milestones ?? [])), outline: s.late ? '2px solid var(--late)' : undefined }} aria-hidden />{t(`siteMap.light.${l}`)}</span></td>
@@ -332,6 +338,7 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
         {row('late_n', t('siteMap.late_tasks'), item.late_task_count)}
         {row('progress', t('siteMap.task_progress'), item.task_progress_pct === null ? '—' : `${item.task_progress_pct}%`)}
       </dl>
+      <WeatherStrip siteId={id} />
       <h3 className="mb-1 mt-3 font-semibold">{t('siteMap.reached')}</h3>
       {site.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : reached.length ? (
         <ul className="text-sm" data-testid="card-reached">
