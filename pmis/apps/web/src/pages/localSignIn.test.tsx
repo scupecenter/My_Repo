@@ -288,7 +288,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/alert-rules/:id', 'GET /settings/link-triggers', 'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/:id/preview',
       'GET /me/link-proposals', 'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss', 'GET /me/profile', 'GET /me/sessions',
       'POST /me/sessions/revoke-others', 'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /entity-locks/overview', 'GET /admin/document-search-index',
-      'PUT /admin/document-search-index/ocr', 'GET /me/push', 'GET /me/calendar-feed', 'POST /me/calendar-feed', 'DELETE /me/calendar-feed',
+      'GET /me/push', 'GET /me/calendar-feed', 'POST /me/calendar-feed', 'DELETE /me/calendar-feed',
       'GET /me/calendar-feed/:file', 'POST /me/push/subscribe', 'POST /me/push/unsubscribe', 'GET /me/notification-prefs', 'PUT /me/notification-prefs',
       'POST /me/notification-prefs/snooze', 'POST /me/notification-prefs/test', 'GET /me/notification-prefs/decisions', 'GET /admin/notification-personal', 'PUT /admin/notification-personal',
       'GET /admin/notification-escalation', 'PUT /admin/notification-escalation', 'GET /admin/web-push', 'PATCH /me/preferences', 'POST /me/password',
