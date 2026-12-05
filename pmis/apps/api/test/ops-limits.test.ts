@@ -120,6 +120,19 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('Report windows (migration 4011)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['curve.default_weeks', 'weekly_pack.scurve_weeks', 'weekly_pack.top_risks'].map((k) => byKey[k]?.value)).toEqual([12, 26, 10]);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'curve.default_weeks': 1 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'curve.default_weeks': 16, 'weekly_pack.top_risks': 20 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();

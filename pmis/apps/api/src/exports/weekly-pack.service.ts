@@ -9,6 +9,7 @@ import { DashboardService, exportRows, exportWorkbook } from '../dashboard/dashb
 import { ProjectStatusService } from '../dashboard/project-status.service';
 import { DbService } from '../db/db.service';
 import { PdfService, escapeHtml } from '../pdf/pdf.service';
+import { limit as opsLimit } from '../ops/ops-limits';
 
 type Json = Record<string, unknown>;
 type Cell = string | number | null;
@@ -16,8 +17,9 @@ export type PackFormat = 'xlsx' | 'pdf';
 export interface PackResult { buffer: Buffer; rows: number; sheets: string[]; contentType: string }
 
 export const PACK_XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const SCURVE_WEEKS = 26;
-const TOP_RISKS = 10;
+/** The weekly pack reads the limits weekly_pack.scurve_weeks (default 26) and weekly_pack.top_risks (default 10), migration 4011. */
+const scurveWeeks = (): number => opsLimit('weekly_pack.scurve_weeks');
+const topRisks = (): number => opsLimit('weekly_pack.top_risks');
 
 interface StockGroup { group: string; items: number; mixed_units: boolean; received: number; issued: number; returned: number; on_hand: number; reserved: number; available: number }
 interface StockSummary { from: string; to: string; totals: Record<string, number>; groups: StockGroup[] }
@@ -62,9 +64,9 @@ export class WeeklyPackService {
       .filter((s) => s.scope === 'project' && s.kind !== 'manual')
       .map((s) => ({ taken_on: String(s.taken_on), progress_pct: Number(s.progress_pct), planned_pct: s.planned_pct === null ? null : Number(s.planned_pct), spi: s.spi === null ? null : Number(s.spi) }))
       .sort((a, b) => a.taken_on.localeCompare(b.taken_on))
-      .slice(-SCURVE_WEEKS);
+      .slice(-scurveWeeks());
     const ex = (await this.extras.get(auth, {})) as { risk_matrix: { available: boolean; open_total: number | null; top_open_risks: Json[] | null } };
-    const risks = { available: ex.risk_matrix.available === true, open_total: ex.risk_matrix.open_total, top: (ex.risk_matrix.top_open_risks ?? []).slice(0, TOP_RISKS) };
+    const risks = { available: ex.risk_matrix.available === true, open_total: ex.risk_matrix.open_total, top: (ex.risk_matrix.top_open_risks ?? []).slice(0, topRisks()) };
     let stock: StockSummary | null = null;
     const wh = await this.access.regions('warehouse', 'view');
     if (wh === null || wh.length > 0) {
@@ -82,7 +84,7 @@ export class WeeklyPackService {
       note: p.curve.length ? undefined : 'No weekly snapshot exists yet.' });
     t.push({ name: 'Risks', head: ['code', 'statement', 'probability', 'impact', 'band', 'owner'],
       rows: p.risks.top.map((r) => [r.risk_code, r.statement, r.probability, r.impact, r.band, r.risk_owner ?? null].map((v) => (v === undefined ? null : v)) as Cell[]),
-      note: p.risks.available ? `${p.risks.open_total ?? 0} open risks; the ${TOP_RISKS} highest are listed.` : 'Not shown: you have no view right on the risks register.' });
+      note: p.risks.available ? `${p.risks.open_total ?? 0} open risks; the ${topRisks()} highest are listed.` : 'Not shown: you have no view right on the risks register.' });
     t.push({ name: 'Stock summary', head: ['item group', 'items', 'received', 'issued', 'returned', 'on hand', 'reserved', 'remaining (available)', 'mixed units'],
       rows: (p.stock?.groups ?? []).map((g) => [g.group, g.items, g.received, g.issued, g.returned, g.on_hand, g.reserved, g.available, g.mixed_units ? 'yes' : 'no']),
       note: p.stock ? `Period ${p.stock.from} to ${p.stock.to}. Received, issued and returned are posted movements in the period; on hand, reserved and remaining are today's stock.` : 'Not shown: you have no view right on the warehouse.' });
