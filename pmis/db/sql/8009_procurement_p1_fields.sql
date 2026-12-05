@@ -4,12 +4,22 @@
 -- order_status is already the Settings list ProcStatus (056; pending and open: recorded wording keeps saving until the owner fixes the values).
 SELECT set_config('app.region_ids', '*', true);
 
+-- Closed lists as Settings catalogues (every list field reads a catalogue: field-types.test.ts).
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
+  ('Currency', 'Currency', 'العملة', false, 'confirmed', false, 'ISO currency of an amount (LYD, USD, EUR); editable in Settings.')
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
+  ('Currency', 'LYD', 'LYD', 'دينار ليبي', 10),
+  ('Currency', 'USD', 'USD', 'دولار أمريكي', 20),
+  ('Currency', 'EUR', 'EUR', 'يورو', 30)
+ON CONFLICT (catalogue_code, code) DO NOTHING;
+
 -- order_status is already catalogue-backed: 056 linked it to ProcStatus (pending, open, the old Master values). Nothing to seed or convert here.
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
   ('procurement', 'supplier_party',         'Supplier / Vendor',      'المورد',                'text',   false, false, false, NULL, false, 'Request',  25, NULL),
   ('procurement', 'pr_value',               'PR Value',               'قيمة طلب الشراء',       'number', false, false, false, NULL, false, 'Order', 52, NULL),
-  ('procurement', 'currency',               'Currency',               'العملة',                'list',   false, false, false, '["LYD", "USD", "EUR"]'::jsonb, false, 'Order', 53, NULL),
+  ('procurement', 'currency',               'Currency',               'العملة',                'list',   false, false, false, NULL, false, 'Order', 53, 'Currency'),
   ('procurement', 'vat_amount',             'VAT / Tax Amount',       'قيمة الضريبة',          'number', false, false, false, NULL, false, 'Order', 54, NULL),
   ('procurement', 'payment_terms',          'Payment Terms',          'شروط الدفع',            'text',   false, false, false, NULL, false, 'Order', 55, NULL),
   ('procurement', 'expected_delivery_date', 'Expected Delivery Date', 'تاريخ التسليم المتوقع', 'date',   false, false, false, NULL, true,  'Order', 56, NULL),
