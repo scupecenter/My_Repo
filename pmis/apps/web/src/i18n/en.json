@@ -10602,6 +10602,8 @@
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
+    "extra_dash_grid": "Dashboard card grid",
+    "extra_dash_grid_hint": "Shows the dashboard cards in a two column grid with equal row heights; hidden cards leave no gap. Turn off for one card per row.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
     "extra_totals_row": "Totals row in grids",

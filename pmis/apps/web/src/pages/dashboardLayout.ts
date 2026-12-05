@@ -124,3 +124,46 @@ export function templateLayouts(
   }
   return out;
 }
+
+/**
+ * DB-1..DB-4: the cards of a tab flow in a two column grid. The follow-up cards (procurement, permits, GECOL, contractors, quality, approvals,
+ * finance, changes) are half width; every other card is full width. A half width card without a partner (an odd run) takes the full width, and a
+ * hidden card leaves no gap because the plan is made from the cards that are shown. Pure, unit tested.
+ */
+export const HALF_CARDS: readonly string[] = [
+  "ops_procurement",
+  "ops_permits_hse",
+  "ops_gecol_hlc",
+  "ops_contractors",
+  "ops_quality",
+  "ops_approvals",
+  "ops_finance",
+  "ops_changes",
+  "ops_invoices",
+  "ops_warehouse",
+  "ops_stale",
+];
+
+export function spanPlan(codes: string[], extraHalf?: ReadonlySet<string>, defaults = true): Record<string, "half" | "full"> {
+  // Two sources of halves: the follow-up cards above (HALF_CARDS, while `defaults` is on) pair into two-by-two rows and a lone
+  // one is full instead of leaving a gap; a card the person set half (extraHalf) is half always and breaks a pairing run (DB-R).
+  const out: Record<string, "half" | "full"> = {};
+  let run: string[] = [];
+  const flush = () => {
+    // pairs sit two by two; the odd card out takes the full width instead of leaving a gap
+    run.forEach((c, i) => (out[c] = i === run.length - 1 && run.length % 2 === 1 ? "full" : "half"));
+    run = [];
+  };
+  for (const c of codes) {
+    if (extraHalf?.has(c)) {
+      flush();
+      out[c] = "half";
+    } else if (defaults && HALF_CARDS.includes(c)) run.push(c);
+    else {
+      flush();
+      out[c] = "full";
+    }
+  }
+  flush();
+  return out;
+}
