@@ -18307,6 +18307,24 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.1940 (LP): count-up numbers and skeleton loading (Settings > Screens > Interface). The reduced-motion choice always wins. */
+        UiLoading: {
+            /** @description Count-up and skeleton loading on (default) or off. */
+            enabled?: boolean;
+            /**
+             * @description full (default): shimmer sweep and a 600 ms count-up; subtle: static blocks and a 300 ms count-up.
+             * @enum {string}
+             */
+            level?: "full" | "subtle";
+            /** @description 0.15.2040: the count-up of totals on the first load (default true). */
+            count_up?: boolean;
+            /** @description 0.15.2040: skeleton blocks while data arrives (default true; off: the plain loading line). */
+            skeleton?: boolean;
+            /** @description 0.15.2040: the chart entrance and slide animation (default true). */
+            charts?: boolean;
+            /** @description 0.15.2040: the length of the count-up in ms at level full (default 600; level subtle uses half). */
+            count_up_ms?: number;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
@@ -18502,7 +18520,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -22848,6 +22866,13 @@ export interface components {
                 total: number;
                 open: number;
             };
+            /** @description 0.15.1421: first-time pass rate of the acceptance tests of the contractor (tests that are not a retest, approved, result Pass or Fail). Present only when Settings > Registers > Acceptance tests turns it on. */
+            acceptance?: {
+                total: number;
+                passed: number;
+                first_pass_pct: number | null;
+                first_pass_level: components["schemas"]["PerfLevel"];
+            };
             contract: {
                 active: number;
                 end_date: string | null;
@@ -23300,6 +23325,19 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
+        UiAcceptance: {
+            fail_opens_snag?: boolean;
+            snag_type_id?: string;
+            snag_severity?: string;
+            /** @enum {string} */
+            snag_scope?: "CW" | "TE";
+            gate_requires_pass?: boolean;
+            gate_codes?: string[];
+            pass_rate_in_report?: boolean;
+            pass_rate_amber?: number;
+            pass_rate_red?: number;
+        };
         /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
         UiCalendarFeed: {
             dlp_end?: boolean;
@@ -23377,6 +23415,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -23386,6 +23425,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            loading: components["schemas"]["UiLoading"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23402,6 +23442,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -23411,6 +23452,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            loading?: components["schemas"]["UiLoading"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
@@ -24386,7 +24428,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp";
         RegisterField: {
             code: string;
             label_en: string;
