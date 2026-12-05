@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBulkAssign, useProfiles, useRoles } from '@/api/admin';
-import { regionChoice, useRegions } from '@/api/sites';
+import { useListCatalogue } from '@/api/lists';
+import { useRegions } from '@/api/sites';
+import { regionChoice } from '@/api/sites';
 import type { BulkAssignRequest, BulkResult, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
@@ -12,6 +14,15 @@ import { AssignTemplates, dateAfter, daysFromToday } from './AssignTemplates';
 
 export const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
 export const TEAMS = ['cw', 'te', 'both', 'none'] as const;
+
+/** Item 30.2: the team choices are still the TeamKind values the server validates, but cw/te read their labels from the
+ * StatusUpdateTeam catalogue (Settings > Registers > Lists, B7), so a renamed team shows its new name here too. */
+export function useAssignTeams(): { code: (typeof TEAMS)[number]; label: string }[] {
+  const { t, i18n } = useTranslation();
+  const q = useListCatalogue('StatusUpdateTeam');
+  const labels = new Map((q.data?.values ?? []).filter((v) => v.is_active).map((v) => [v.code, (i18n.language === 'ar' && v.label_ar) || v.label_en || v.code]));
+  return TEAMS.map((code) => ({ code, label: labels.get(code) ?? t(`team.${code}`) }));
+}
 
 /** Assign by role (one role, many people) or by person (one person, many roles). Each created row carries its own level, regions, modules, validity and profile. */
 export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 'role', initialRoleIds = [] }: { open: boolean; onClose: () => void; initialPeople?: UserPickerItem[]; initialMode?: 'role' | 'person'; initialRoleIds?: string[] }) {
@@ -31,6 +42,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
   const [preview, setPreview] = useState<{ result: BulkResult; key: string } | null>(null);
   const [outcome, setOutcome] = useState<BulkResult | null>(null);
   const modules = useModuleOptions();
+  const teamOpts = useAssignTeams();
   const ar = i18n.language === 'ar';
   const activeRoles = (roles.data ?? []).filter((r) => r.is_active);
   const body = (reason: string, dry_run: boolean): BulkAssignRequest => ({
@@ -106,7 +118,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
         <label className="text-sm font-semibold">{t('assign.level')}
           <select className="input mt-1 font-normal" data-testid="assign-level" value={level} onChange={(e) => setLevel(e.target.value as typeof level)}>{LEVELS.map((l) => <option key={l} value={l}>{t(`level_name.${l}`)}</option>)}</select></label>
         <label className="text-sm font-semibold">{t('assign.team')}
-          <select className="input mt-1 font-normal" data-testid="assign-team" value={team} onChange={(e) => setTeam(e.target.value as typeof team)}>{TEAMS.map((l) => <option key={l} value={l}>{t(`team.${l}`)}</option>)}</select></label>
+          <select className="input mt-1 font-normal" data-testid="assign-team" value={team} onChange={(e) => setTeam(e.target.value as typeof team)}>{teamOpts.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select></label>
         <label className="text-sm font-semibold">{t('assign.profile')}
           <select className="input mt-1 font-normal" data-testid="assign-profile" value={profile} onChange={(e) => setProfile(e.target.value)}><option value="">{t('assign.role_default')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{(ar && p.name_ar) || p.name_en}</option>)}</select></label>
         <label className="text-sm font-semibold">{t('assign.valid_to')}
