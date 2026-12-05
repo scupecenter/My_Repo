@@ -120,6 +120,20 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('public cap, PDF and outbound limits (migration 4008)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['public.per_ip_per_minute', 'pdf.timeout_seconds', 'pdf.max_parallel', 'outbound.timeout_seconds'].map((k) => byKey[k]?.value)).toEqual([120, 30, 2, 10]);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'pdf.max_parallel': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'outbound.timeout_seconds': 1 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'pdf.max_parallel': 3, 'pdf.timeout_seconds': 60 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
