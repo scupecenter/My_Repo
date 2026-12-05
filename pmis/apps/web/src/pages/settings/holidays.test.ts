@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthRows } from './Holidays';
+import { monthRows } from './Calendar';
 
 describe('SET-PROP-10 working calendar summary', () => {
   it('counts working days per month from weekend days and holidays', () => {

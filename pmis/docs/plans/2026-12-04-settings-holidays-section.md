@@ -1,14 +1,14 @@
-# SET-PROP-10: Holidays section in Settings (working calendar)
+# SET-PROP-10: working-calendar table on the Calendar page
 
 Additive, web only. No migration, no contract change, no new table, role, permission key or grant.
 
 ## What
-- New section `holidays` in the SLA tab, route `/admin/settings/sla/holidays`, after Calendar (`pages/settings/Holidays.tsx`).
-- Read only working-calendar summary for a chosen year: days, weekend days, holidays on working days and working days per month, with totals; the year's holiday list (tentative marked); the empty-next-year banner of the calendar page; a button to Calendar for edits.
-- Reads only the existing `useHolidays(year)` and `useCalendar()` (GET `/settings/holidays`, `/settings/calendars`), open to every signed-in user like the calendar page itself.
+- The existing Settings > SLA > Calendar page (`pages/settings/Calendar.tsx`) gains a read-only working-calendar table for the year the page already shows: days, weekend days, holidays on working days and net working days per month, with a totals row.
+- Computed in the browser (`monthRows`, exported from `Calendar.tsx`) from the same data the page already reads: the saved weekend days of `useCalendar()` and the holiday dates of `useHolidays(year)`; the page's year select drives the table. A holiday that falls on a weekend day counts once, as a weekend day.
+- No new route, section, endpoint or state: the summary lives on the existing carrier and edits stay exactly where they are.
 
 ## Not changed
-`Calendar.tsx` and every holiday, weekend, import, confirm and reminder behaviour stay exactly as they are, no logic is duplicated: all edits stay on the Calendar page. ENG-28 (#2537, `calendar.engine` switch) is independent; this page counts working days in the browser from the same weekend days and holiday dates the `cal_*` engine reads, and a holiday on a weekend day counts once.
+Every holiday, weekend, import, confirm and reminder behaviour of the Calendar page stays exactly as it is. ENG-28 (#2537, `calendar.engine` switch) is independent; the table counts working days in the browser from the same weekend days and holiday dates the `cal_*` engine reads.
 
 ## Tests
-`pages/settings/holidays.test.ts` (month counts, weekend holiday counted once, leap year). Existing settingsMode, settingsRedirects, settingsSearch and i18n tests stay green.
+`pages/settings/holidays.test.ts` (month counts, weekend holiday counted once, leap year) imports `monthRows` from `Calendar.tsx`. Existing settingsMode, settingsRedirects, settingsSearch and i18n tests stay green.
