@@ -92,6 +92,7 @@ import { LoginPageSettings } from './LoginPage';
 import { CapacitySettings } from './CapacitySettings';
 import { MediaSettingsScreen } from './MediaSettings';
 import { MediaGeoSettingsCard } from './MediaGeoSettings';
+import { PhotoStampSettingsCard } from './PhotoStampSettings';
 import { PhotoProofSettingsCard } from './PhotoProofSettings';
 import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
@@ -384,7 +385,7 @@ export function SettingsRoutes() {
           <Route path="library" element={<LegacyRedirect to="documents/types" />} />
           <Route path="forms" element={<FormTemplates />} />
           <Route path="archive" element={<ArchiveSettings />} />
-          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /></>} />
+          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoStampSettingsCard /><PhotoProofSettingsCard /></>} />
           <Route path="numbering" element={<NumberSequences />} />
           <Route path="search" element={<DocumentSearchIndex />} />
         </Route>

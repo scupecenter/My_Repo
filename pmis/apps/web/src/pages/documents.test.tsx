@@ -80,9 +80,8 @@ describe('Task drawer: named slots', () => {
     // A1 is a scanned document: its formats include png/jpg, so the phone camera is offered too
     const cam = await screen.findAllByTestId(/^slot-camera-btn-/);
     expect(cam.length).toBeGreaterThan(0);
-    const camInput = document.querySelector('input[capture="environment"]') as HTMLInputElement;
-    expect(camInput).not.toBeNull();
-    expect(camInput.accept).toBe('image/*');
+    // N-132: the camera button opens the in-app viewfinder, not the phone's own camera input
+    expect(document.querySelector('input[capture="environment"]')).toBeNull();
   });
 });
 

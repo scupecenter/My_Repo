@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { appendDevice } from '@/lib/deviceFix';
 import { api, ApiError, downloadFile, viewFile } from './client';
 import type { Job, Page, TaskDetail } from './types';
 import type { components } from './schema';
@@ -49,6 +50,7 @@ export function useSlotUpload(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTa
       const f = new FormData();
       f.append('file', file);
       if (fromCamera) f.append('capture_source', 'camera');
+      appendDevice(f, file);
       if (marks) { f.append('signed', String(marks.signed)); f.append('stamped', String(marks.stamped)); }
       const cur = slot.files.filter((x) => x.is_current);
       if (replaceGroup) f.append('replaces_file_group_id', replaceGroup);
@@ -86,6 +88,8 @@ export const suggestSlots = (taskId: string, file_names: string[]) =>
 
 /** Download one file; the server audits it and names it SITE_TASK_DOC_APPROVEDDATE.ext. */
 export const downloadDocument = (fileId: string) => downloadFile(`/files/${fileId}/download`);
+/** N-132: the stamped copy of a photo (the original download is unchanged). */
+export const downloadStamped = (fileId: string) => downloadFile(`/files/${fileId}/download?variant=stamped`);
 /** Open (view) a stored file in a new tab when it is a PDF or an image; any other type is downloaded. */
 export const openDocument = (fileId: string, mime?: string | null) => viewFile(`/files/${fileId}/download`, mime);
 

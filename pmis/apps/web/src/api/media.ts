@@ -38,6 +38,17 @@ export const useSetMediaGeoSettings = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['media-geo-settings'] }); void qc.invalidateQueries({ queryKey: ['media-items'] }); void qc.invalidateQueries({ queryKey: ['media-geo-status'] }); },
   });
 };
+export type MediaStampSettings = S['MediaStampSettings'];
+export type MediaStampSettingsInput = S['MediaStampSettingsInput'];
+/** N-132: the photo stamp setting (Settings > Documents > Media). */
+export const useMediaStampSettings = () => useQuery({ queryKey: ['media-stamp-settings'], queryFn: () => api.get<MediaStampSettings>('/media/stamp/settings') });
+export const useSetMediaStampSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<MediaStampSettings, ApiError, { version: number } & MediaStampSettingsInput>({
+    mutationFn: ({ version, ...body }) => api.put('/media/stamp/settings', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['media-stamp-settings'] }); },
+  });
+};
 export const useMediaGeoStatus = (enabled: boolean) => useQuery({ queryKey: ['media-geo-status'], enabled, queryFn: () => api.get<MediaGeoStatus>('/media/geo/status') });
 /** Reads the location of older images, a batch at a time; the screen calls it again while `pending` is above 0. */
 export const useScanMediaGeo = () => {
