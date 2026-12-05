@@ -1685,6 +1685,7 @@
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
     "section_registers_gecol": "GECOL order warnings",
+    "section_registers_gecol-parity": "Grid power requests",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
     "section_documents_library": "Document Library",
@@ -11857,5 +11858,13 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "gecolParity": {
+    "title": "Grid power purchase requests",
+    "note": "Lets grid power (GECOL) records work with Procurement requests the way optical fiber does. Both switches are off until you turn them on.",
+    "enabled": "Procurement takes grid power requests and the record follows them",
+    "enabled_hint": "Procurement accepts the scope GECOL when entered by hand (the master import keeps routing GECOL rows to the GECOL register). A GECOL record in entry takes its PR number and link from the requests of its site.",
+    "guard": "Hold approval until every required request is approved",
+    "guard_hint": "A GECOL record cannot be approved while one of its required requests is not approved. No request required means no block."
   }
 }

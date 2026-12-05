@@ -10,6 +10,7 @@ import type { RegisterRecord } from './types';
 type S = components['schemas'];
 export type HlcPurchaseRequests = S['HlcPurchaseRequests'];
 export type GecolPurchaseRequests = S['GecolPurchaseRequests'];
+export type GecolParity = S['GecolParity'];
 export type HlcLegacyMigration = S['HlcLegacyMigration'];
 export type DismantleOrderOption = S['DismantleOrderOption'];
 export type GecolOrderWarnings = S['GecolOrderWarnings'];
@@ -34,6 +35,16 @@ export function useSetGecolPurchaseRequests() {
     mutationFn: ({ record, ids }) => api.put(`/registers/gecol/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
     onSuccess: (r) => qc.setQueryData(['register-record', 'gecol', r.id], r),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'gecol'] }),
+  });
+}
+
+/** GET / PUT /settings/gecol-parity (If-Match = version). */
+export const useGecolParity = () => useQuery({ queryKey: ['gecolParity'], queryFn: () => api.get<GecolParity>('/settings/gecol-parity') });
+export function useSetGecolParity() {
+  const qc = useQueryClient();
+  return useMutation<GecolParity, ApiError, { version: number; body: { enabled?: boolean; guard_approval?: boolean; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/gecol-parity', { version, body }),
+    onSuccess: (r) => qc.setQueryData(['gecolParity'], r),
   });
 }
 

@@ -16171,6 +16171,59 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/gecol-parity:
+    get:
+      tags: [settings]
+      operationId: getGecolParity
+      summary: The grid power purchase request switches (0.15.5002)
+      description: |
+        0.15.5002. The setting `registers.gecol_parity`: `enabled` lets Procurement accept scope GECOL in manual entry and derives the PR number and link of a GECOL record from the site requests;
+        `guard_approval` holds the approval of a GECOL record until every required request is approved. Both are off by default. Reading needs the Settings screen.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GecolParity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setGecolParity
+      summary: Save the grid power switches (reason, If-Match, audited)
+      description: |
+        0.15.5002. System Admin, or a delegation of `admin.settings` edit for all regions. A key left out keeps its value. Field errors: `unknown_key`, `invalid`, `required`.
+      x-db-path: admin_save_gecol_parity
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                additionalProperties: false
+                properties:
+                  reason: {}
+                  enabled: { type: boolean }
+                  guard_approval: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GecolParity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/derive-rules:
     get:
       tags: [settings]
@@ -33931,6 +33984,14 @@ components:
               state: { $ref: '#/components/schemas/RegisterRecordState' }
               cancelled: { type: boolean }
               linked: { type: boolean }
+    GecolParity:
+      type: object
+      description: '0.15.5002 (G-B11/12/13). The setting registers.gecol_parity.'
+      required: [enabled, guard_approval, version]
+      properties:
+        enabled: { type: boolean }
+        guard_approval: { type: boolean }
+        version: { type: integer, description: 'ETag (If-Match).' }
     GecolPurchaseRequests:
       type: object
       description: '0.15.5002 (G-B13), GECOL records only. `items` = the required requests (the named ones, or every submitted one while none is named); `candidates` = every GECOL request of the site the record may name.'

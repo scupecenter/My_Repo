@@ -10483,6 +10483,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/gecol-parity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The grid power purchase request switches (0.15.5002)
+         * @description 0.15.5002. The setting `registers.gecol_parity`: `enabled` lets Procurement accept scope GECOL in manual entry and derives the PR number and link of a GECOL record from the site requests;
+         *     `guard_approval` holds the approval of a GECOL record until every required request is approved. Both are off by default. Reading needs the Settings screen.
+         */
+        get: operations["getGecolParity"];
+        /**
+         * Save the grid power switches (reason, If-Match, audited)
+         * @description 0.15.5002. System Admin, or a delegation of `admin.settings` edit for all regions. A key left out keeps its value. Field errors: `unknown_key`, `invalid`, `required`.
+         */
+        put: operations["setGecolParity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/derive-rules": {
         parameters: {
             query?: never;
@@ -24855,6 +24880,13 @@ export interface components {
                 cancelled: boolean;
                 linked: boolean;
             }[];
+        };
+        /** @description 0.15.5002 (G-B11/12/13). The setting registers.gecol_parity. */
+        GecolParity: {
+            enabled: boolean;
+            guard_approval: boolean;
+            /** @description ETag (If-Match). */
+            version: number;
         };
         /** @description 0.15.5002 (G-B13), GECOL records only. `items` = the required requests (the named ones, or every submitted one while none is named); `candidates` = every GECOL request of the site the record may name. */
         GecolPurchaseRequests: {
@@ -50210,6 +50242,66 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getGecolParity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GecolParity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setGecolParity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    reason?: unknown;
+                    enabled?: boolean;
+                    guard_approval?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GecolParity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDeriveRules: {

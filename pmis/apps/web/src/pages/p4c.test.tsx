@@ -193,3 +193,20 @@ describe('Derived values between registers (Settings, 0.15.260)', () => {
     expect(await errCode(api.put('/settings/derive-rules', { version: 2, body: { reason: 'bad', rules: [{ key: 'x', enabled: true, target_register: 'gecol', output: 'o', source_register: 'gecol', source: 'external_party', link_field: null }] } }))).toBe('422:validation_failed');
   });
 });
+
+describe('Grid power purchase request switches (Settings, 0.15.5002)', () => {
+  it('is off by default, saves with a reason and refuses a stale version or an unknown key', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/gecol-parity' });
+    const u = userEvent.setup();
+    const on = (await screen.findByTestId('gecol-parity-enabled')) as HTMLInputElement;
+    expect(on.checked).toBe(false);
+    await u.click(on);
+    await u.click(screen.getByTestId('gecol-parity-save'));
+    await u.type(await screen.findByTestId('gecol-parity-dialog-reason'), 'GECOL requests on');
+    await u.click(screen.getByTestId('gecol-parity-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ enabled: boolean }>('/settings/gecol-parity')).enabled).toBe(true));
+    expect(await errCode(api.put('/settings/gecol-parity', { version: 0, body: { reason: 'stale', enabled: false } }))).toBe('412:precondition_failed');
+    expect(await errCode(api.put('/settings/gecol-parity', { version: 1, body: { reason: 'bad', nope: true } }))).toBe('422:validation_failed');
+  });
+});
