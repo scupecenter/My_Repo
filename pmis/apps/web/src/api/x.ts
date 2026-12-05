@@ -128,6 +128,30 @@ export function useHidePlanFreeze() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['plan-freezes'] }),
   });
 }
+// ---------------------------------------------------------------------------------------------------------------- what-if schedule simulation (N-134, 0.15.2680)
+export type WhatIfAdjustment = import('./schema').components['schemas']['WhatIfAdjustment'];
+export type WhatIfResult = import('./schema').components['schemas']['WhatIfResult'];
+export type WhatIfScenarioList = import('./schema').components['schemas']['WhatIfScenarioList'];
+export type WhatIfScenario = import('./schema').components['schemas']['WhatIfScenario'];
+export type WhatIfRunBody = import('./schema').components['schemas']['WhatIfRunRequest'];
+export type WhatIfScenarioWrite = import('./schema').components['schemas']['WhatIfScenarioWrite'];
+export const useWhatIfScenarios = (enabled: boolean) => useQuery({ queryKey: ['what-if-scenarios'], enabled, retry: false, queryFn: () => api.get<WhatIfScenarioList>('/what-if/scenarios') });
+export const useWhatIfRun = () => useMutation<WhatIfResult, ApiError, WhatIfRunBody>({ mutationFn: (body) => api.post<WhatIfResult>('/what-if/run', { body }) });
+export function useSaveWhatIfScenario() {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; version: number }, ApiError, { id?: string; body: WhatIfScenarioWrite }>({
+    mutationFn: ({ id, body }) => (id ? api.put<{ id: string; version: number }>(`/what-if/scenarios/${id}`, { body }) : api.post<{ id: string; version: number }>('/what-if/scenarios', { body })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['what-if-scenarios'] }),
+  });
+}
+export function useHideWhatIfScenario() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/what-if/scenarios/${id}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['what-if-scenarios'] }),
+  });
+}
+export const fetchWhatIfScenario = (id: string) => api.get<WhatIfScenario>(`/what-if/scenarios/${id}`);
 // ---------------------------------------------------------------------------------------------------------------- time in stage (0.15.482)
 export const useSiteStageTimes = (siteId: string) => useQuery({ queryKey: ['stage-times', 'site', siteId], queryFn: () => api.get<import('./types').SiteStageTimes>(`/sites/${siteId}/stage-times`) });
 export const useStageTimesReport = (region: string) => useQuery({ queryKey: ['stage-times', 'report', region], queryFn: () => api.get<import('./types').StageTimesReport>('/reports/stage-times', { query: { region_id: region || undefined } }) });

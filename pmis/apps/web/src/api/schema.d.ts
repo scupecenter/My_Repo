@@ -16387,6 +16387,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/what-if/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a what-if simulation (0.15.2680)
+         * @description N-134. Read only, nothing is stored. Starts from the frozen plan `freeze_id` (0621) or, when null, the approved baseline in force. The expected date of a milestone is its actual date when approved, else the later of its baseline date and today. The adjustments (at most 20, applied in order) move OPEN milestones only. `supply_delay` days 1..365 with optional region_id, site_id and from_milestone (from that stage onward, per site). `shift` site_id, milestone_code and days -365..365 (not 0) moves that milestone and the later open ones of the site, never earlier than today. `extra_crew` crews_pct 1..100 shrinks the time left from today by 1/(1+pct/100), rounded up to a day. Needs `view` on the dashboard module, sites limited to the caller's regions; `region_id` narrows further. 404 while the switch is off.
+         */
+        post: operations["runWhatIf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/what-if/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Saved what-if scenarios (0.15.2680)
+         * @description The scenarios that are not hidden, newest change first, limited to the caller's regions (a scenario without a region is visible to all readers), and whether the caller may save (`can_write`, the overrides.reassign grant). Needs `view` on the dashboard module. 404 while the switch is off.
+         */
+        get: operations["listWhatIfScenarios"];
+        put?: never;
+        /**
+         * Save a what-if scenario (0.15.2680)
+         * @description Needs the overrides.reassign grant; when that grant is limited to regions the scenario must be scoped to one of them (`region_id`). At least one adjustment. The headline of the run at save time is kept. Audit `what_if_scenario_create`.
+         */
+        post: operations["createWhatIfScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/what-if/scenarios/{scenario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One what-if scenario (0.15.2680)
+         * @description The scenario and its adjustments in order. Needs `view` on the dashboard module. 404 while the switch is off, when the scenario is hidden or outside the caller's regions.
+         */
+        get: operations["getWhatIfScenario"];
+        /**
+         * Change a what-if scenario (0.15.2680)
+         * @description Replaces name, note, plan, region and the adjustment list. `version` is the version the caller read; a mismatch is 412. Same rights as saving. Audit `what_if_scenario_update`.
+         */
+        put: operations["updateWhatIfScenario"];
+        post?: never;
+        /**
+         * Hide a what-if scenario (0.15.2680)
+         * @description Same rights as saving. Hidden from the list; the rows are kept. Audit `what_if_scenario_hide`.
+         */
+        delete: operations["hideWhatIfScenario"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/record-templates": {
         parameters: {
             query?: never;
@@ -18292,6 +18366,10 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
+        /** @description 0.15.2680 (N-134): the What-if schedule simulation (Settings > Screens > Interface). Off by default; while off the screen is hidden and /what-if/* answers 404. */
+        UiWhatIf: {
+            enabled?: boolean;
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -20000,6 +20078,149 @@ export interface components {
             /** Format: date-time */
             frozen_at: string;
             frozen_by_name?: string | null;
+        };
+        /** @description One adjustment. kind supply_delay: days 1..365, optional region_id, site_id, from_milestone. kind shift: site_id, milestone_code, days -365..365 (not 0). kind extra_crew: crews_pct 1..100, optional region_id, site_id. Optional note up to 200 characters. */
+        WhatIfAdjustment: {
+            /** @enum {string} */
+            kind: "supply_delay" | "shift" | "extra_crew";
+            days?: number;
+            crews_pct?: number;
+            region_id?: number;
+            /** Format: uuid */
+            site_id?: string;
+            milestone_code?: string;
+            from_milestone?: string;
+            note?: string;
+        };
+        WhatIfRunRequest: {
+            /** Format: uuid */
+            freeze_id?: string | null;
+            region_id?: number | null;
+            adjustments: components["schemas"]["WhatIfAdjustment"][];
+        };
+        WhatIfResult: {
+            /** Format: date */
+            as_of: string;
+            source: {
+                /** @enum {string} */
+                kind: "freeze" | "baseline";
+                /** Format: uuid */
+                freeze_id?: string | null;
+                label?: string | null;
+                /** Format: date-time */
+                frozen_at?: string | null;
+            };
+            adjustments: number;
+            /** @description Days are calendar days, simulated end minus the current expectation (delta) or minus the baseline end (vs_base). Dates are null when no site is in scope. */
+            totals: {
+                sites?: number;
+                affected?: number;
+                later?: number;
+                earlier?: number;
+                unchanged?: number;
+                /** Format: date */
+                base_end?: string | null;
+                /** Format: date */
+                cur_end?: string | null;
+                /** Format: date */
+                sim_end?: string | null;
+                delta_days?: number | null;
+                vs_base_days?: number | null;
+                avg_delta?: number | null;
+                max_delta?: number | null;
+                min_delta?: number | null;
+            };
+            regions: {
+                region_id?: number;
+                sites?: number;
+                affected?: number;
+                /** Format: date */
+                cur_end?: string;
+                /** Format: date */
+                sim_end?: string;
+                delta_days?: number;
+                avg_delta?: number;
+            }[];
+            /** @description The 50 sites whose end date moves most (either way). */
+            sites: {
+                /** Format: uuid */
+                site_id?: string;
+                site_code?: string;
+                region_id?: number;
+                /** Format: date */
+                base_end?: string;
+                /** Format: date */
+                cur_end?: string;
+                /** Format: date */
+                sim_end?: string;
+                delta?: number;
+                vs_base?: number;
+            }[];
+        };
+        /** @description The headline of the run at the last save. */
+        WhatIfSummary: {
+            /** Format: date */
+            as_of?: string;
+            sites?: number;
+            affected?: number;
+            /** Format: date */
+            cur_end?: string | null;
+            /** Format: date */
+            sim_end?: string | null;
+            delta_days?: number | null;
+        };
+        WhatIfScenarioList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                note?: string | null;
+                /** Format: uuid */
+                freeze_id?: string | null;
+                freeze_label?: string | null;
+                region_id?: number | null;
+                version: number;
+                adjustments: number;
+                summary?: components["schemas"]["WhatIfSummary"] | null;
+                created_by_name?: string | null;
+                /** Format: date-time */
+                created_at?: string;
+                /** Format: date-time */
+                updated_at?: string;
+            }[];
+            can_write: boolean;
+        };
+        WhatIfScenario: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            note?: string | null;
+            /** Format: uuid */
+            freeze_id?: string | null;
+            region_id?: number | null;
+            version: number;
+            summary?: components["schemas"]["WhatIfSummary"] | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            adjustment_list: components["schemas"]["WhatIfAdjustment"][];
+        };
+        WhatIfScenarioWrite: {
+            name: string;
+            note?: string | null;
+            /** Format: uuid */
+            freeze_id?: string | null;
+            region_id?: number | null;
+            adjustments: components["schemas"]["WhatIfAdjustment"][];
+            /** @description Required on change: the version that was read. */
+            version?: number;
+        };
+        WhatIfScenarioSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            summary?: components["schemas"]["WhatIfSummary"];
         };
         PlanFreezeList: {
             items: components["schemas"]["PlanFreeze"][];
@@ -23377,6 +23598,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            what_if?: components["schemas"]["UiWhatIf"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -23402,6 +23624,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            what_if?: components["schemas"]["UiWhatIf"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -60999,6 +61222,164 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    runWhatIf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatIfRunRequest"];
+            };
+        };
+        responses: {
+            /** @description The simulated end dates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWhatIfScenarios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scenarios. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfScenarioList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWhatIfScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatIfScenarioWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfScenarioSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhatIfScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scenario. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfScenario"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWhatIfScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatIfScenarioWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfScenarioSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    hideWhatIfScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listRecordTemplates: {

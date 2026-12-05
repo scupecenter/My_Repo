@@ -18,6 +18,7 @@ info:
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
+    - 0.15.2680 (2026-12-02): N-134, What-if schedule simulation (migrations 2680 and 2681, mirrors `db/sql/2680_what_if_switch.sql` and `db/sql/2681_what_if_scenarios.sql`). Additive. The interface features setting gains the section `what_if` (`enabled`, default false); while it is off every `/what-if/*` route answers 404. `POST /what-if/run` computes, without storing anything, the end date of each site and of the portfolio when the given adjustments (`supply_delay`, `shift`, `extra_crew`) are applied to the open milestones of a frozen plan (or the approved baseline in force); `GET`/`POST /what-if/scenarios`, `GET`/`PUT`/`DELETE /what-if/scenarios/{scenario_id}` keep named scenarios (two new tables, written only by database functions). The plan itself is never written. Reads need `view` on the dashboard module (caller's regions); saving and hiding need the existing `overrides.reassign` grant. Audit `what_if_scenario_create`, `what_if_scenario_update`, `what_if_scenario_hide`.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
     - **Auth**: session cookie `pmis_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
@@ -24987,6 +24988,116 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /what-if/run:
+    post:
+      tags: [reports]
+      operationId: runWhatIf
+      summary: Run a what-if simulation (0.15.2680)
+      description: N-134. Read only, nothing is stored. Starts from the frozen plan `freeze_id` (0621) or, when null, the approved baseline in force. The expected date of a milestone is its actual date when approved, else the later of its baseline date and today. The adjustments (at most 20, applied in order) move OPEN milestones only. `supply_delay` days 1..365 with optional region_id, site_id and from_milestone (from that stage onward, per site). `shift` site_id, milestone_code and days -365..365 (not 0) moves that milestone and the later open ones of the site, never earlier than today. `extra_crew` crews_pct 1..100 shrinks the time left from today by 1/(1+pct/100), rounded up to a day. Needs `view` on the dashboard module, sites limited to the caller's regions; `region_id` narrows further. 404 while the switch is off.
+      x-db-path: what_if_run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhatIfRunRequest'}
+      responses:
+        '200':
+          description: The simulated end dates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /what-if/scenarios:
+    get:
+      tags: [reports]
+      operationId: listWhatIfScenarios
+      summary: Saved what-if scenarios (0.15.2680)
+      description: The scenarios that are not hidden, newest change first, limited to the caller's regions (a scenario without a region is visible to all readers), and whether the caller may save (`can_write`, the overrides.reassign grant). Needs `view` on the dashboard module. 404 while the switch is off.
+      x-db-path: what_if_scenarios_json
+      responses:
+        '200':
+          description: The scenarios.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfScenarioList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [reports]
+      operationId: createWhatIfScenario
+      summary: Save a what-if scenario (0.15.2680)
+      description: Needs the overrides.reassign grant; when that grant is limited to regions the scenario must be scoped to one of them (`region_id`). At least one adjustment. The headline of the run at save time is kept. Audit `what_if_scenario_create`.
+      x-db-path: what_if_scenario_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhatIfScenarioWrite'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfScenarioSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /what-if/scenarios/{scenario_id}:
+    parameters:
+      - {name: scenario_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [reports]
+      operationId: getWhatIfScenario
+      summary: One what-if scenario (0.15.2680)
+      description: The scenario and its adjustments in order. Needs `view` on the dashboard module. 404 while the switch is off, when the scenario is hidden or outside the caller's regions.
+      x-db-path: what_if_scenario_get
+      responses:
+        '200':
+          description: The scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [reports]
+      operationId: updateWhatIfScenario
+      summary: Change a what-if scenario (0.15.2680)
+      description: Replaces name, note, plan, region and the adjustment list. `version` is the version the caller read; a mismatch is 412. Same rights as saving. Audit `what_if_scenario_update`.
+      x-db-path: what_if_scenario_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhatIfScenarioWrite'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfScenarioSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [reports]
+      operationId: hideWhatIfScenario
+      summary: Hide a what-if scenario (0.15.2680)
+      description: Same rights as saving. Hidden from the list; the rows are kept. Audit `what_if_scenario_hide`.
+      x-db-path: what_if_scenario_hide
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /record-templates:
     get:
       tags: [record-templates]
@@ -27595,6 +27706,12 @@ components:
         equipment_next_due: { type: boolean }
         equipment_interval_months: { type: integer, minimum: 1, maximum: 120 }
         template_tokens: { type: boolean }
+    UiWhatIf:
+      type: object
+      description: '0.15.2680 (N-134): the What-if schedule simulation (Settings > Screens > Interface). Off by default; while off the screen is hidden and /what-if/* answers 404.'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
     UiFieldFirst:
       type: object
       description: '0.15.946 (UX-5): the phone layout (Settings > Screens > Interface).'
@@ -29212,6 +29329,159 @@ components:
         row_count: { type: integer }
         frozen_at: { type: string, format: date-time }
         frozen_by_name: { type: [string, 'null'] }
+    WhatIfAdjustment:
+      type: object
+      description: 'One adjustment. kind supply_delay: days 1..365, optional region_id, site_id, from_milestone. kind shift: site_id, milestone_code, days -365..365 (not 0). kind extra_crew: crews_pct 1..100, optional region_id, site_id. Optional note up to 200 characters.'
+      required: [kind]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [supply_delay, shift, extra_crew] }
+        days: { type: integer, minimum: -365, maximum: 365 }
+        crews_pct: { type: integer, minimum: 1, maximum: 100 }
+        region_id: { type: integer }
+        site_id: { type: string, format: uuid }
+        milestone_code: { type: string, maxLength: 60 }
+        from_milestone: { type: string, maxLength: 60 }
+        note: { type: string, maxLength: 200 }
+    WhatIfRunRequest:
+      type: object
+      required: [adjustments]
+      additionalProperties: false
+      properties:
+        freeze_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'] }
+        adjustments:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/WhatIfAdjustment'}
+    WhatIfResult:
+      type: object
+      required: [as_of, source, adjustments, totals, regions, sites]
+      properties:
+        as_of: { type: string, format: date }
+        source:
+          type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [freeze, baseline] }
+            freeze_id: { type: [string, 'null'], format: uuid }
+            label: { type: [string, 'null'] }
+            frozen_at: { type: [string, 'null'], format: date-time }
+        adjustments: { type: integer }
+        totals:
+          type: object
+          description: 'Days are calendar days, simulated end minus the current expectation (delta) or minus the baseline end (vs_base). Dates are null when no site is in scope.'
+          properties:
+            sites: { type: integer }
+            affected: { type: integer }
+            later: { type: integer }
+            earlier: { type: integer }
+            unchanged: { type: integer }
+            base_end: { type: [string, 'null'], format: date }
+            cur_end: { type: [string, 'null'], format: date }
+            sim_end: { type: [string, 'null'], format: date }
+            delta_days: { type: [integer, 'null'] }
+            vs_base_days: { type: [integer, 'null'] }
+            avg_delta: { type: [number, 'null'] }
+            max_delta: { type: [integer, 'null'] }
+            min_delta: { type: [integer, 'null'] }
+        regions:
+          type: array
+          items:
+            type: object
+            properties:
+              region_id: { type: integer }
+              sites: { type: integer }
+              affected: { type: integer }
+              cur_end: { type: string, format: date }
+              sim_end: { type: string, format: date }
+              delta_days: { type: integer }
+              avg_delta: { type: number }
+        sites:
+          type: array
+          description: The 50 sites whose end date moves most (either way).
+          items:
+            type: object
+            properties:
+              site_id: { type: string, format: uuid }
+              site_code: { type: string }
+              region_id: { type: integer }
+              base_end: { type: string, format: date }
+              cur_end: { type: string, format: date }
+              sim_end: { type: string, format: date }
+              delta: { type: integer }
+              vs_base: { type: integer }
+    WhatIfSummary:
+      type: object
+      description: The headline of the run at the last save.
+      properties:
+        as_of: { type: string, format: date }
+        sites: { type: integer }
+        affected: { type: integer }
+        cur_end: { type: [string, 'null'], format: date }
+        sim_end: { type: [string, 'null'], format: date }
+        delta_days: { type: [integer, 'null'] }
+    WhatIfScenarioList:
+      type: object
+      required: [items, can_write]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, name, version, adjustments]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              note: { type: [string, 'null'] }
+              freeze_id: { type: [string, 'null'], format: uuid }
+              freeze_label: { type: [string, 'null'] }
+              region_id: { type: [integer, 'null'] }
+              version: { type: integer }
+              adjustments: { type: integer }
+              summary: { oneOf: [{$ref: '#/components/schemas/WhatIfSummary'}, {type: 'null'}] }
+              created_by_name: { type: [string, 'null'] }
+              created_at: { type: string, format: date-time }
+              updated_at: { type: string, format: date-time }
+        can_write: { type: boolean }
+    WhatIfScenario:
+      type: object
+      required: [id, name, version, adjustment_list]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        note: { type: [string, 'null'] }
+        freeze_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'] }
+        version: { type: integer }
+        summary: { oneOf: [{$ref: '#/components/schemas/WhatIfSummary'}, {type: 'null'}] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        adjustment_list:
+          type: array
+          items: {$ref: '#/components/schemas/WhatIfAdjustment'}
+    WhatIfScenarioWrite:
+      type: object
+      required: [name, adjustments]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        note: { type: [string, 'null'], maxLength: 1000 }
+        freeze_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'] }
+        adjustments:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: {$ref: '#/components/schemas/WhatIfAdjustment'}
+        version: { type: integer, minimum: 1, description: 'Required on change: the version that was read.' }
+    WhatIfScenarioSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        summary: {$ref: '#/components/schemas/WhatIfSummary'}
     PlanFreezeList:
       type: object
       required: [items, can_freeze]
@@ -32514,6 +32784,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
+        what_if: { $ref: '#/components/schemas/UiWhatIf' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -32541,6 +32812,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
+        what_if: { $ref: '#/components/schemas/UiWhatIf' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
