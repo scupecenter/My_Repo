@@ -619,8 +619,6 @@ export function Warehouse() {
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {tabs.map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
-        {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>

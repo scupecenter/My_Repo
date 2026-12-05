@@ -13,7 +13,6 @@ const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; max?: number | null; n: number }>();
 const ITEM_SUP = new Map<string, Map<string, boolean>>();
-const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
