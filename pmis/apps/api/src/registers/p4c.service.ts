@@ -163,6 +163,13 @@ export class P4cService {
     return { items };
   }
 
+  /** GET /registers/procurement/supplier-options : the active companies of the Contractors list an order may name as its supplier. */
+  async procurementSupplierOptions(auth: AuthContext): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions('procurement', 'view');
+    const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT invoice_supplier_options() AS r`);
+    return { items };
+  }
+
   /** GET /registers/issues/risk-options : the risks an Issue may name as realised (Issues view plus Risks view; the matrix decides the regions). */
   async issueRiskOptions(auth: AuthContext): Promise<{ items: unknown[] }> {
     await this.access.requireRegions('issues', 'view');

@@ -73,6 +73,11 @@ export const registerRulesHandlers = [
     if (g) return g;
     return HttpResponse.json({ items: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Aljeel Contracting', type: 'cw_contractor' }] });
   }),
+  http.get(`${B}/registers/procurement/supplier-options`, () => {
+    const g = guard();
+    if (g) return g;
+    return HttpResponse.json({ items: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Aljeel Contracting', type: 'cw_contractor' }] });
+  }),
   http.get(`${B}/settings/register-rules`, () => {
     const g = guard();
     if (g) return g;
