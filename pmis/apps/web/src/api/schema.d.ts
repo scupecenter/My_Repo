@@ -5112,7 +5112,7 @@ export interface paths {
         put?: never;
         /**
          * Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
-         * @description All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
+         * @description All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
          *     Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
          *     the comparison. Starting the export is audited.
          *
