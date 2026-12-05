@@ -160,7 +160,6 @@ INSERT INTO register_records (entity_id, version_no, is_current, register_key, r
   (gen_random_uuid(), 1, true, 'rf_design', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
   (gen_random_uuid(), 1, true, 'acquisition', NULL, pg_temp.i('site1'), 1, 'entry', '{"candidate":"C1"}'),
   (gen_random_uuid(), 1, true, 'gecol', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
-  (gen_random_uuid(), 1, true, 'hlc', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
   (gen_random_uuid(), 1, true, 'permits_hse', NULL, pg_temp.i('site1'), 1, 'entry', '{"permit_type":"STA"}'),
   (gen_random_uuid(), 1, true, 'quality', 'qc', pg_temp.i('site1'), 1, 'entry', '{"record_code":"QC-RST-1"}'),
   (gen_random_uuid(), 1, true, 'readiness_handover', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
