@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { startApp, superDb, type Api } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 import { dbDate } from './calc-helpers';
 
@@ -25,7 +25,7 @@ afterAll(async () => {
 const REASON = 'new rule set in force for the pilot sites';
 
 /** A second version of one rule: draft of the active set, one rule changed, published without touching open tasks. */
-async function secondVersion(api: { call: (m: string, p: string, b?: unknown, h?: Record<string, string>) => Promise<{ status: number; body: never; headers: Record<string, string> }> }, task: string) {
+async function secondVersion(api: Api, task: string) {
   const sets = await api.call('get', '/settings/sla-rule-sets');
   const active = (sets.body.items as { id: string; is_active: boolean }[]).find((s) => s.is_active)!;
   const draft = await api.call('post', '/settings/sla-rule-sets', { reason: REASON });
