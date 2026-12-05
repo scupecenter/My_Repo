@@ -6,6 +6,7 @@ import { useCreateDepartment, useDepartments, useUpdateDepartment } from '@/api/
 import type { Department } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { InlineAddRow } from '@/components/InlineAddRow';
 import { isAdmin } from '@/lib/perm';
 
 type Act = { kind: 'create' } | { kind: 'edit'; dept: Department } | { kind: 'toggle'; dept: Department };
@@ -48,8 +49,11 @@ function DeptDialog({ act, onClose }: { act: Act; onClose: () => void }) {
 export function Departments() {
   const { t, i18n } = useTranslation();
   const me = useMe(true);
+  const toast = useToast();
   const q = useDepartments(true);
   const [act, setAct] = useState<Act | null>(null);
+  const create = useCreateDepartment();
+  const [nc, setNc] = useState(''), [ne, setNe] = useState(''), [na, setNa] = useState('');
   const canEdit = isAdmin(me.data) || !!me.data?.effective.grants.some((g) => (g.action as string) === 'edit' && ['users', 'admin.users'].includes(g.module_key as string));
   const items = q.data ?? [];
   return (
@@ -79,6 +83,14 @@ export function Departments() {
               </tr>
             ))}
             {q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="dept-empty">{t('dept.empty')}</td></tr>}
+            {canEdit && (
+              <InlineAddRow testid="dept-add-row" colSpan={5} valid={CODE.test(nc) && !!ne.trim()} busy={create.isPending} error={create.isError ? errText(create.error, t) : null}
+                onAdd={(reason, reset) => create.mutate({ code: nc.trim(), name_en: ne.trim(), name_ar: na.trim() || null, reason }, { onSuccess: () => { toast(t('dept.done_create')); setNc(''); setNe(''); setNa(''); reset(); } })}
+                cells={[
+                  <input key="c" className="input mono w-full font-normal" dir="ltr" maxLength={20} data-row-add-first="" data-testid="dept-add-code" aria-label={t('dept.code')} placeholder={t('dept.code')} value={nc} onChange={(e) => setNc(e.target.value)} />,
+                  <span key="n" className="flex gap-1"><input className="input w-full font-normal" dir="ltr" maxLength={120} data-testid="dept-add-name-en" aria-label={t('dept.name_en')} placeholder={t('dept.name_en')} value={ne} onChange={(e) => setNe(e.target.value)} /><input className="input w-full font-normal" dir="rtl" maxLength={120} data-testid="dept-add-name-ar" aria-label={t('dept.name_ar')} placeholder={t('dept.name_ar')} value={na} onChange={(e) => setNa(e.target.value)} /></span>,
+                ]} />
+            )}
           </tbody>
         </table>
       </div>
