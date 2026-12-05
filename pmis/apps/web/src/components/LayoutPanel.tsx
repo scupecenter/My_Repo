@@ -35,7 +35,7 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
   table?: TableApi;
   /** the table has group header rows: the Display section then offers the group summary (count and status bar) */
   grouped?: boolean;
-  /** the screen shows the Site Master grid: the Display section then offers range copy, paste and fill-down */
+  /** the table supports range copy, paste and fill-down (N-054): the Display section then offers the option */
   ranged?: boolean;
   /** Decision V6 (0.15.574): the card size of the board view, in the options section while the board is on */
   cards?: { value: CardSize; onChange: (v: CardSize) => void };
