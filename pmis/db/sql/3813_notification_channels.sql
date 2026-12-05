@@ -39,7 +39,7 @@ BEGIN
     EXECUTE format('ALTER TABLE outbound_destinations DROP CONSTRAINT %I', c.conname);
   END LOOP;
   ALTER TABLE outbound_destinations DROP CONSTRAINT IF EXISTS outbound_destinations_kind_ck;
-  ALTER TABLE outbound_destinations ADD CONSTRAINT outbound_destinations_kind_ck CHECK (kind IN ('webhook', 'email', 'whatsapp', 'sms', 'telegram', 'mock'));
+  ALTER TABLE outbound_destinations ADD CONSTRAINT outbound_destinations_kind_ck CHECK (kind IN ('webhook', 'email', 'chat', 'whatsapp', 'sms', 'telegram', 'mock'));
 END $$;
 
 -- The one gate of the new kinds: a delivery to a destination of a channel kind is not written while the channel is off (nothing is queued while off). It also stamps the channel
@@ -230,10 +230,10 @@ DECLARE def text; n text; cnt int;
 BEGIN
   def := pg_get_functiondef('public.admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text[])'::regprocedure);
   IF position('telegram' IN def) = 0 THEN
-    n := E'p_kind NOT IN (\'webhook\', \'email\') THEN errs := errs || public.reg_err_item(\'/kind\', \'invalid\', \'webhook or email.\');';
+    n := E'p_kind NOT IN (\'webhook\', \'email\', \'chat\') THEN errs := errs || public.reg_err_item(\'/kind\', \'invalid\', \'webhook, email or chat.\');';
     cnt := (length(def) - length(replace(def, n, ''))) / length(n);
     IF cnt <> 1 THEN RAISE EXCEPTION 'admin_save_outbound_destination: the kind line is there % times, expected 1', cnt; END IF;
-    def := replace(def, n, E'p_kind NOT IN (\'webhook\', \'email\', \'whatsapp\', \'sms\', \'telegram\', \'mock\') THEN errs := errs || public.reg_err_item(\'/kind\', \'invalid\', \'webhook, email, whatsapp, sms, telegram or mock.\');');
+    def := replace(def, n, E'p_kind NOT IN (\'webhook\', \'email\', \'chat\', \'whatsapp\', \'sms\', \'telegram\', \'mock\') THEN errs := errs || public.reg_err_item(\'/kind\', \'invalid\', \'webhook, email, chat, whatsapp, sms, telegram or mock.\');');
     n := E'A valid email address.\'); END IF;';
     cnt := (length(def) - length(replace(def, n, ''))) / length(n);
     IF cnt <> 1 THEN RAISE EXCEPTION 'admin_save_outbound_destination: the email line is there % times, expected 1', cnt; END IF;
