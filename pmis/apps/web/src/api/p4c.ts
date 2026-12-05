@@ -15,6 +15,8 @@ export type GecolOrderWarnings = S['GecolOrderWarnings'];
 export type GecolOrderWarningsInput = S['GecolOrderWarningsInput'];
 export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
+export type PickFills = S['PickFills'];
+export type PickFill = S['PickFill'];
 
 /** PUT /registers/hlc/records/{id}/purchase-requests (If-Match = record version). */
 export function useSetHlcPurchaseRequests() {
@@ -164,3 +166,16 @@ export const useRegisterSaveWarnings = (key: string, siteId: string | null | und
     queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
   });
 };
+
+/** 5121 (C3-03): Fill on pick (Settings, Registers); empty and OFF by default. */
+export const usePickFills = () => useQuery({ queryKey: ['pickFills'], queryFn: () => api.get<PickFills>('/settings/pick-fills') });
+export function useSetPickFills() {
+  const qc = useQueryClient();
+  return useMutation<PickFills, ApiError, { version: number; body: { rows: PickFill[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/pick-fills', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['pickFills'] }); },
+  });
+}
+/** 5121: the configured values of the record picked in a link field, to fill the empty fields of the form. */
+export const fetchPickFill = (key: string, field: string, entityId: string) =>
+  api.get<{ values: Record<string, unknown> }>(`/registers/${key}/pick-fill/${field}`, { query: { entity_id: entityId } }).then((r) => r.values);

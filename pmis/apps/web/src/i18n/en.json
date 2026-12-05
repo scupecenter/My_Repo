@@ -1684,6 +1684,7 @@
     "section_registers_columns": "Register columns",
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
+    "section_registers_pick-fills": "Fill on pick",
     "section_registers_gecol": "GECOL order warnings",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
@@ -2804,6 +2805,8 @@
     "contractor_company": "Contractor company",
     "contractor_hint": "Pick from the companies with an active contract. The contract is checked against the scope at submit.",
     "prefilled": "Prefilled",
+    "pick_filled": "Filled from the linked record",
+    "pick_filled_hint": "Taken from the record you picked. You can change it. It is saved with the form.",
     "prefilled_hint": "Filled from the default set in Settings; change it if it does not apply."
   },
   "regErrors": {
@@ -7063,6 +7066,19 @@
     "partial_credit_off": "Partial credit is OFF (default).",
     "partial_credit_turn_on": "Turn on",
     "partial_credit_turn_off": "Turn off"
+  },
+  "pickFills": {
+    "title": "Fill on pick",
+    "note": "When a person picks a linked record in a register form, the empty fields listed here are filled from the chosen field of that record. Only empty fields are filled, the values stay editable and nothing is saved until the form is saved. Only the configured fields of the linked record are read, and only if the person may read it. Each fill is audited. Off by default: with no rows nothing is filled.",
+    "off": "Off. No field is filled when a link is picked.",
+    "enabled": "On",
+    "register": "In register",
+    "link": "When this link is picked",
+    "source_field": "Take this field of the linked record",
+    "field": "Fill this empty field",
+    "add": "Add a row",
+    "remove": "Remove",
+    "duplicate": "One row per link and field."
   },
   "deriveRules": {
     "title": "Derived values between registers",
