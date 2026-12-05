@@ -1,3 +1,5 @@
+import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { decodeFilter, encodeFilter } from '@/api/views';
 import { FormDialog } from '@/components/FormDialog';
 import { FileDown, FileSpreadsheet, FileUp, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
@@ -200,7 +202,9 @@ function RunDetail({ id }: { id: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const run = useMasterRun(id);
-  const [f, setF] = useState<DiffFilters>({ kind: '', reason: '', resolution: '', site_code: '' });
+  const [f0, setF] = useState<DiffFilters>({ kind: '', reason: '', resolution: '', site_code: '' });
+  const [adv, setAdv] = useState('');
+  const f: DiffFilters = { ...f0, filter: adv || undefined };
   const diffs = useMasterDiffs(id, f);
   const [applying, setApplying] = useState<false | 'apply' | 'reapply'>(false);
   // 0.15.36 (owner decision 2026-11-17): a file another run already applied may be re-applied with direct approval, by a System Admin while the waiver is open
@@ -248,15 +252,16 @@ function RunDetail({ id }: { id: string }) {
       {r.outcome && <RunOutcome o={r.outcome} />}
 
       <div role="toolbar" className="flex flex-wrap items-center gap-2">
-        <select className="input w-auto" aria-label={t('mi.col_kind')} data-testid="mi-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+        <select className="input w-auto" aria-label={t('mi.col_kind')} data-testid="mi-filter-kind" value={f0.kind} onChange={(e) => setF({ ...f0, kind: e.target.value })}>
           <option value="">{t('mi.all_kinds')}</option>
           {KINDS.map((k) => <option key={k} value={k}>{t(`mi.kind_${k}`)}</option>)}
         </select>
-        <select className="input w-auto" aria-label={t('mi.col_resolution')} data-testid="mi-filter-resolution" value={f.resolution} onChange={(e) => setF({ ...f, resolution: e.target.value })}>
+        <select className="input w-auto" aria-label={t('mi.col_resolution')} data-testid="mi-filter-resolution" value={f0.resolution} onChange={(e) => setF({ ...f0, resolution: e.target.value })}>
           <option value="">{t('mi.all_resolutions')}</option>
           {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
         </select>
-        <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f.site_code} onChange={(e) => setF({ ...f, site_code: e.target.value })} />
+        <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f0.site_code} onChange={(e) => setF({ ...f0, site_code: e.target.value })} />
+        <UnifiedFilter screen="master-diffs" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
