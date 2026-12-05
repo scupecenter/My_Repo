@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { ChevronDown, ChevronRight, Download, FileText, Lock, Upload, UserX } from 'lucide-react';
+import { Download, FileText, Lock, Upload, UserX } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -24,6 +24,7 @@ import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
+import { TreeChevron } from './Tree';
 
 const ROWS = { comfortable: 56, normal: 48, compact: 40 } as const;
 const DATE_FIELD = { plan: 'planned_date', actual: 'actual_date' } as const;
@@ -296,7 +297,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
                 return (
                   <div key={r.code} role="row" aria-rowindex={ix + 1} data-testid={`grid-stage-${r.code}`} className={`absolute inset-x-0 flex items-center gap-2 border-b border-line bg-card2 px-3 font-semibold ${active.row === ix ? 'outline outline-2 -outline-offset-2 outline-accent' : ''}`} style={pos}>
                     <div role="gridcell" className="flex min-w-0 items-center gap-2">
-                      <button type="button" tabIndex={-1} aria-expanded={open} aria-label={r.name} onClick={() => setCollapsed((c) => { const n = new Set(c); if (open) n.add(r.code); else n.delete(r.code); return n; })}>{open ? <ChevronDown size={16} className="rtl:rotate-90" /> : <ChevronRight size={16} className="rtl:rotate-180" />}</button>
+                      <button type="button" tabIndex={-1} aria-expanded={open} aria-label={r.name} onClick={() => setCollapsed((c) => { const n = new Set(c); if (open) n.add(r.code); else n.delete(r.code); return n; })}><TreeChevron open={open} size={16} /></button>
                       {r.name} <span className="mono text-mute">{r.done}/{r.total}</span>
                     </div>
                   </div>

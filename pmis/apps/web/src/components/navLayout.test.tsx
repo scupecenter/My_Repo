@@ -177,7 +177,7 @@ describe('the side menu with a shared layout', () => {
     await signIn('engineer');
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-group-toggle-mix')).toHaveTextContent('Mixed');
+    expect(screen.getByTestId('nav-group-toggle-mix')).toHaveAttribute('aria-label', expect.stringContaining('Mixed'));
     expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
     expect(screen.queryByTestId('nav-group-regs')).not.toBeInTheDocument();
     expect(screen.queryByTestId('nav-group-deep')).not.toBeInTheDocument();
@@ -193,8 +193,8 @@ describe('the side menu with a shared layout', () => {
     app('ar');
     await screen.findByTestId('nav-group-day');
     expect(document.documentElement.dir).toBe('rtl');
-    expect(screen.getByTestId('nav-group-toggle-day')).toHaveTextContent('يومي');
-    expect(screen.getByTestId('nav-group-toggle-talk')).toHaveTextContent('تواصل');
+    expect(screen.getByTestId('nav-group-toggle-day')).toHaveAttribute('aria-label', expect.stringContaining('يومي'));
+    expect(screen.getByTestId('nav-group-toggle-talk')).toHaveAttribute('aria-label', expect.stringContaining('تواصل'));
     const day = screen.getByTestId('nav-group-day');
     expect(within(day).getByTestId('nav-group-talk')).toContainElement(screen.getByTestId('nav-inbox'));
     // Dashboard is the fixed first row above the groups (nav-first), not a child of any heading
