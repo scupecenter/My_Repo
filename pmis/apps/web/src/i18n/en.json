@@ -8091,7 +8091,8 @@
       "generatable": "Can be generated",
       "blocked": "Blocked",
       "not_applicable": "Not applicable"
-    }
+    },
+    "toggle_detail": "List and detail"
   },
   "siteMasterCols": {
     "title": "Site Master columns",
@@ -11816,6 +11817,7 @@
     "followed": "Followed sites changed ({{count}}d)"
 },
   "listDetailTasks": {"list": "Tasks", "pane": "Task detail", "open_task": "Open the task", "view_hint": "Your tasks in a list with the chosen task open beside it"},
+  "listDetailDocs": {"list": "Documents", "pane": "Document"},
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",
