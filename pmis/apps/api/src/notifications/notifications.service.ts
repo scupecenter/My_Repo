@@ -15,6 +15,7 @@ const KINDS = new Set([
   'delegation', 'mfa_exemption', 'template_updated', 'import_batch', 'system', 'mention', 'task_rejected', 'no_eligible_holder', 'register_assigned',
   'register_rejected', 'gate_closed_again', 'sla_negative_duration', 'followed_change', 'email_change_requested', 'email_change_decided', 'security_alert',
   'levels_converted', 'permit_transferred', 'site_region_moved', 'assignment_request', 'data_reset_request', 'triage_decision', 'alert_rule',
+  'register_link_fill', // GAP-6 (4204): the approval-fill notifies the owner of the filled record
 ]);
 
 const snoozeSchema = z
