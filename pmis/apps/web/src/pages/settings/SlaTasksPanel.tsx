@@ -63,7 +63,7 @@ export function SlaTasksPanel() {
                 <td className="flex flex-wrap gap-2 p-2">
                   {r.mode !== 'none' && r.mode !== 'set' && <button className="btn" data-testid={`sla-task-none-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: true }); }}>{t('slaTasks.mark_none')}</button>}
                   {r.mode === 'none' && <button className="btn" data-testid={`sla-task-clear-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: false }); }}>{t('slaTasks.clear_none')}</button>}
-                  {r.in_draft ? <Link className="btn" to="/admin/workflow" data-testid={`sla-task-edit-${r.task_code}`}>{t('slaTasks.edit_draft')}</Link> : r.mode === 'undecided' && <span className="text-xs text-mute">{t('slaTasks.set_below')}</span>}
+                  {r.in_draft ? <Link className="btn" to="/admin/settings/workflow" data-testid={`sla-task-edit-${r.task_code}`}>{t('slaTasks.edit_draft')}</Link> : r.mode === 'undecided' && <span className="text-xs text-mute">{t('slaTasks.set_below')}</span>}
                 </td>
               </tr>
             ))}
@@ -71,8 +71,8 @@ export function SlaTasksPanel() {
         </table>
       </div>
       {dlg && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="sla-tasks-dialog">
-          <div className="card w-full max-w-md space-y-3 p-4">
+        <div role="dialog" aria-modal="true" className="mo-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-state="open" data-testid="sla-tasks-dialog">
+          <div className="mo-dialog card w-full max-w-md space-y-3 p-4" data-state="open">
             <h3 className="font-bold">{dlg.no_sla ? t('slaTasks.dialog_none') : t('slaTasks.dialog_clear')}: {dlg.task.task_code}</h3>
             <label className="block text-sm">{t('slaTasks.reason')}<input className="input mt-1 w-full" data-testid="sla-tasks-reason" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
             <div className="flex justify-end gap-2">

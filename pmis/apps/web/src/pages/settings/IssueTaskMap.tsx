@@ -64,8 +64,8 @@ export function IssueTaskMap() {
         </table>
       </div>
       {dlg && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="issue-map-dialog">
-          <div className="card w-full max-w-md space-y-3 p-4">
+        <div role="dialog" aria-modal="true" className="mo-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-state="open" data-testid="issue-map-dialog">
+          <div className="mo-dialog card w-full max-w-md space-y-3 p-4" data-state="open">
             <h3 className="font-bold">{t('issueMap.edit')}: {dlg.task_code}</h3>
             <label className="block text-sm">{t('issueMap.col_category')}
               <select className="input mt-1 w-full" data-testid="issue-map-cat" value={cat} onChange={(e) => setCat(e.target.value)}>
