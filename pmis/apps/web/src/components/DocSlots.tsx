@@ -275,7 +275,7 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
   );
 }
 
-/** The Documents tab of a task: one named slot per required document (CLAUDE.md "Upload UI"). */
+/** The Documents tab of a task: one named slot per required document (owner-answers-2026-11-04.md "Upload UI"). */
 export function DocSlots({ task, edit }: { task: TaskDetail; edit: boolean }) {
   return <SlotList slots={task.slots as DocumentSlot[]} target={taskTarget(task)} edit={edit} suggestFor={task.id} review={{ taskId: task.id, siteId: task.site_id, canDecide: (task.allowed_actions ?? []).some((a) => a.action === 'review' || a.action === 'approve') }} generate={{ siteId: task.site_id, siteCode: task.site_code, taskCode: task.task_code }} />;
 }
