@@ -276,7 +276,7 @@ describe('delegated rights in use, and the last System Admin', () => {
   });
 
   it('maps the database refusal to remove the last active System Admin to 409 last_admin', async () => {
-    const { Prisma } = await import('@prisma/client');
+    const { Prisma } = await import('../src/generated/prisma/client');
     const err = new Prisma.PrismaClientKnownRequestError('Raw query failed', { code: 'P2010', clientVersion: 'test', meta: { code: '23514', message: 'at least one active System Admin must remain' } });
     const p = mapDbError(err);
     expect(p?.getStatus()).toBe(409);
