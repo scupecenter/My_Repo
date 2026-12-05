@@ -30417,6 +30417,11 @@ export interface components {
         SiteWeeklyDraftIssue: {
             /** Format: uuid */
             id: string;
+            /**
+             * Format: uuid
+             * @description 0.15.6204 (AT-01): the logical id of the Issue Log record this issue came from, for the link `/registers/issues?record=`. Null when the issue has no register record or the caller may not read it.
+             */
+            register_entity_id: string | null;
             title: string;
             /** @enum {string} */
             status: "open" | "in_progress";
@@ -30428,6 +30433,11 @@ export interface components {
             owner: string | null;
         };
         SiteWeeklyDraftStopped: {
+            /**
+             * Format: uuid
+             * @description 0.15.6204 (AT-01): the stopped-at task, for the link `/sites/<site_id>?task=`.
+             */
+            task_id: string;
             task_code: string;
             task_name_en: string;
             task_name_ar: string | null;
