@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.2780 (2026-12-02): settings review item 1, the dashboard thresholds (migration 2780, mirror `db/sql/2780_dashboard_thresholds.sql`). Additive. The setting `dashboard.thresholds` (days before an open risk or issue counts as stale, days ahead an invoice counts as due soon; defaults 30 and 7, the former code values) with `GET`/`PUT /settings/dashboard-thresholds` (`admin.settings`, reason, If-Match, audit `dashboard_thresholds_update`). No table.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -14537,6 +14538,56 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard-thresholds:
+    get:
+      tags: [settings]
+      operationId: getDashboardThresholds
+      summary: The dashboard thresholds (0.15.2780)
+      description: |
+        0.15.2780. The setting `dashboard.thresholds`: `stale_days` (1 to 365, default 30; an open risk or issue unchanged for this many days counts as stale on the dashboard) and `due_soon_days`
+        (1 to 90, default 7; an open invoice due within this many days counts as due soon). `ranges` repeats the default and range of each key. `version` is 0 until the first save and moves on
+        every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardThresholds'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setDashboardThresholds
+      summary: Save the dashboard thresholds (reason, If-Match, audited)
+      description: |
+        0.15.2780. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422 `validation_failed`,
+        code `invalid` or `unknown_key`) name the path. One audit row `dashboard_thresholds_update` with before and after values and the reason. A saved value applies within 30 seconds.
+      x-db-path: admin_save_dashboard_thresholds
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DashboardThresholdsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardThresholds'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -35436,6 +35487,35 @@ components:
           properties:
             user_id: { type: string, format: uuid }
             minutes: { type: integer, minimum: 1, maximum: 60 }
+    DashboardThresholdsInput:
+      type: object
+      required: [stale_days, due_soon_days]
+      additionalProperties: false
+      properties:
+        stale_days: {type: integer, minimum: 1, maximum: 365}
+        due_soon_days: {type: integer, minimum: 1, maximum: 90}
+    DashboardThresholdRange:
+      type: object
+      required: [default, min, max]
+      properties:
+        default: {type: integer}
+        min: {type: integer}
+        max: {type: integer}
+    DashboardThresholds:
+      allOf:
+      - {$ref: '#/components/schemas/DashboardThresholdsInput'}
+      - type: object
+        required: [version, updated_at, updated_by, ranges]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: string, format: date-time, nullable: true}
+          updated_by: {allOf: [{$ref: '#/components/schemas/UserRef'}], nullable: true}
+          ranges:
+            type: object
+            required: [stale_days, due_soon_days]
+            properties:
+              stale_days: {$ref: '#/components/schemas/DashboardThresholdRange'}
+              due_soon_days: {$ref: '#/components/schemas/DashboardThresholdRange'}
     SchedulesInput:
       type: object
       required: [daily, storage_purge, malware_rescan, integrity]
