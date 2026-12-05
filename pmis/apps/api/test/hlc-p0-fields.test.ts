@@ -49,14 +49,17 @@ describe('optical fiber P0 fields (4133)', () => {
     const c = await db.query(`SELECT status, allow_other FROM list_catalogues WHERE code = 'FiberStatus'`);
     expect(c.rows).toEqual([{ status: 'pending', allow_other: true }]);
     const v = await db.query(`SELECT code FROM list_values WHERE catalogue_code = 'FiberStatus' ORDER BY sort_order`);
-    expect(v.rows.map((r) => r.code)).toEqual(['Planned', 'NoFiber', 'ThroughMwLink', 'LinkReceived', 'Installed', 'Tested', 'InService', 'Fault']);
+    const codes = v.rows.map((r) => r.code);
+    // the 056 seeds (the old Master list) include the two values the spec's scope-conflict rule names (DQ07)
+    expect(codes).toContain('No Fiber');
+    expect(codes).toContain('Through MW Link');
   });
 
   it('keeps the wording already recorded (open list) while known labels resolve to their code', async () => {
     const known = await db.query(`SELECT reg_list_value('FiberStatus', 'No Fiber') AS v`);
-    expect(known.rows[0].v).toBe('NoFiber');
+    expect(known.rows[0].v).toBe('No Fiber');
     const known2 = await db.query(`SELECT reg_list_value('FiberStatus', 'Through MW Link') AS v`);
-    expect(known2.rows[0].v).toBe('ThroughMwLink');
+    expect(known2.rows[0].v).toBe('Through MW Link');
     const free = await db.query(`SELECT reg_list_value('FiberStatus', 'Damaged by third party') AS v`);
     expect(free.rows[0].v).toBe('Damaged by third party');
   });

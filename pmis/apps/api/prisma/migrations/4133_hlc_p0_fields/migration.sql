@@ -1,23 +1,15 @@
 -- Optical fiber (hlc) P0 fields (records review 2026-12-05, docs/plans/2026-12-05-hlc-p0-fields.md). Additive data seeds; no table, no contract path.
 -- Mirror: apps/api/prisma/migrations/4133_hlc_p0_fields/migration.sql (byte-identical).
 -- Route/cable detail, OTDR/test evidence, splitter/port identity, commercials, and fiber_status becomes the Settings list FiberStatus
--- (spec list:FiberStatus; pending and open so the wording already recorded keeps saving until the owner fixes the values in Settings).
+-- (spec list:FiberStatus; the 056 catalogue is pending and open, so the wording already recorded keeps saving until the owner fixes the values in Settings).
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
   ('FiberStatus', 'Fiber status', 'حالة الألياف', false, 'pending', true, 'The optical fiber status (spec list:FiberStatus); open until the owner fixes the values in Settings (Q95).')
 ON CONFLICT (code) DO NOTHING;
 
-INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
-  ('FiberStatus', 'Planned', 'Planned', 'مخطط', 10),
-  ('FiberStatus', 'NoFiber', 'No Fiber', 'لا توجد ألياف', 20),
-  ('FiberStatus', 'ThroughMwLink', 'Through MW Link', 'عبر وصلة مايكروويف', 30),
-  ('FiberStatus', 'LinkReceived', 'Link Received', 'استُلمت الوصلة', 40),
-  ('FiberStatus', 'Installed', 'Installed', 'مُركّبة', 50),
-  ('FiberStatus', 'Tested', 'Tested', 'مفحوصة', 60),
-  ('FiberStatus', 'InService', 'In Service', 'في الخدمة', 70),
-  ('FiberStatus', 'Fault', 'Fault', 'عطل', 80)
-ON CONFLICT (catalogue_code, code) DO NOTHING;
+-- The FiberStatus values are the 056 seeds (the old Master list: Requested, Pending, Received, Received (TBN), Through MW Link, No Fiber,
+-- Cancelled) plus any wording already recorded (056 backfilled it). No new values here: the owner fixes the list in Settings (Q95).
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
   ('hlc', 'service_order_ref',   'Service Order Ref',    'مرجع أمر الخدمة',      'text',   false, false, false, NULL, false, 'Request',               35, NULL),

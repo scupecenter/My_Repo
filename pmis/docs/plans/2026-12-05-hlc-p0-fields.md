@@ -8,7 +8,7 @@ Source: the registers best-practice review of 2026-12-05 (`registers-best-practi
 - **Test evidence** — `otdr_loss_db`, `test_report_ref`, `test_evidence_file` (file).
 - **Network identity** — `olt_port`, `splitter_ref`.
 - **Commercials** — `service_cost`, `service_order_ref` (section Request).
-- **`fiber_status` becomes `list:FiberStatus`** — it was a `list` with NULL options (free text) although the spec calls it `list:FiberStatus`. It is now `list_code` on the catalogue `FiberStatus`, seeded **pending** and **open** (`allow_other`): the values are not owner-fixed (Q95; the owner fixes them in Settings), so the wording already recorded keeps saving. Seeds include the two values the spec's scope-conflict rule names (DQ07): No Fiber and Through MW Link, plus Planned, Link Received, Installed, Tested, In Service, Fault.
+- **`fiber_status` becomes `list:FiberStatus`** — it was a `list` with NULL options (free text) although the spec calls it `list:FiberStatus`. It is now `list_code` on the existing catalogue `FiberStatus` (056: pending and open, `allow_other`), whose seeds are the old Master list — including the two values the spec's scope-conflict rule names (DQ07): No Fiber and Through MW Link — plus the wording already recorded (056 backfilled it). The values are not owner-fixed (Q95; the owner fixes them in Settings), so recorded wording keeps saving.
 
 ## Out of scope
 
