@@ -607,7 +607,7 @@ type WxCfg = { enabled: boolean; provider: 'open_meteo' | 'met_no'; days: number
 let wxState: WxCfg & { version: number; updated_at: string | null; updated_by: null } = { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, version: 0, updated_at: null, updated_by: null };
 /** A forecast for the mock sites: every seventh site has a rainy and windy second day, every eleventh a hot first day, the rest is fair. */
 const wxDays = (i: number) => Array.from({ length: wxState.days }, (_, k) => {
-  const d = new Date(`${tripoliToday()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + k);
+  const d = new Date(`${region1Today()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + k);
   const rainy = i % 7 === 0 && k === 1, hot = i % 11 === 0 && k === 0;
   return { date: d.toISOString().slice(0, 10), cond: rainy ? 'rain' : hot ? 'clear' : k % 2 ? 'partly' : 'clear', tmax: hot ? 44 : 24 + (i % 5), tmin: 14 + (i % 4), rain_mm: rainy ? 18.5 : 0, rain_prob: wxState.provider === 'met_no' ? null : rainy ? 85 : 5, wind_kmh: rainy ? 52 : 14 + (i % 9), gust_kmh: rainy ? 70 : 22 };
 });
