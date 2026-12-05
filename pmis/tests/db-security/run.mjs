@@ -56,7 +56,7 @@ const onlyCategory = onlyIdx >= 0 ? args[onlyIdx + 1] : null;
 function psql({ role, password, database, input, file, tuples = false }) {
   const a = ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-h', cfg.host, '-p', cfg.port, '-U', role, '-d', database];
   if (tuples) a.push('-A', '-t');
-  if (file) a.push('-f', file);
+  if (file) { if (file.includes('/migrations/')) a.push('-1'); a.push('-f', file); }
   const r = spawnSync(cfg.psql, a, {
     input: file ? undefined : input ?? '',
     encoding: 'utf8',
@@ -290,12 +290,17 @@ function buildDatabase() {
   let r = q(`DROP DATABASE IF EXISTS ${cfg.db} WITH (FORCE); CREATE DATABASE ${cfg.db};`);
   if (r.status !== 0) setupFail('create database', r);
 
+  // On a fresh server the role does not exist yet (migration 0003 creates pmis_migrator);
+  // create it first so the grant below can proceed (ports the run-local.mjs pre-creation).
+  r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_migrator') THEN CREATE ROLE pmis_migrator NOLOGIN; END IF; END $$;`);
+  if (r.status !== 0) setupFail('create pmis_migrator', r);
+
   // The migrations run as a member of pmis_migrator, the documented deployment role (0003). The superuser gets the
   // membership here, as a deployment would with GRANT pmis_migrator TO <deploy_login>.
   r = q(`GRANT pmis_migrator TO ${cfg.superUser};`);
   if (r.status !== 0) setupFail('grant pmis_migrator', r);
 
-  const dirs = readdirSync(migrationsDir).filter((d) => /^0\d+_/.test(d)).sort();
+  const dirs = readdirSync(migrationsDir).filter((d) => /^\d+_/.test(d)).sort();
   if (!dirs.length) setupFail('migrations', { stderr: `no migrations in ${migrationsDir}`, status: 1 });
   for (const d of dirs) {
     const file = join(migrationsDir, d, 'migration.sql');
