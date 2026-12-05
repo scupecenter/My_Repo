@@ -336,3 +336,59 @@ may have leaked. **Never print the key, paste it into a ticket or put it in a lo
 
 A restore of the database from a backup made before the key existed has an empty `pmis_context_keys`: run `install-ubuntu.sh` again (it loads the key from
 `pmis.env`), or `app_ctx_key_install` by hand as in step 1 with the key from `pmis.env`.
+
+## 10. Environment variables of the API
+
+One row per variable the API reads. The file is `/etc/gsdn-pmis/pmis.env` (mode 640, root and the service user); after a change run `sudo systemctl restart gsdn-pmis-api`.
+`apps/api/.env.example` has the same list with comments. A test (`apps/api/test/env-example.test.ts`) fails when a variable is read in the code, or declared in `config.ts`, and is missing from either place.
+
+| Variable | Default | What | Who sets it |
+|---|---|---|---|
+| `NODE_ENV` | production | `production`, `development` or `test`. The service always runs `production`. | pmis.env |
+| `DATABASE_URL` | (required) | PostgreSQL URL; the API connects as the role `pmis_app`, never as a superuser. | pmis.env (installer) |
+| `DB_POOL_SIZE` | 10 | Database connections of the API pool when the URL has no `connection_limit`. Keep under PostgreSQL `max_connections`. | optional |
+| `PORT` | 3000 | API port on `HOST`. nginx forwards `/api/` to it. | pmis.env (installer) |
+| `HOST` | 127.0.0.1 | API listen address. Keep it on the loopback address. | pmis.env (installer) |
+| `COOKIE_SECURE` | true | `false` only for local development over plain http. | pmis.env |
+| `LOG_HMAC_KEY` | (required) | At least 16 characters (the installer makes 64 hex). Masks identifiers in logs. | pmis.env (installer generates, keeps) |
+| `TOTP_ENC_KEY` | (required) | 32 bytes (64 hex or base64). Encrypts two-factor secrets. If lost, every enrolled user enrols again. | pmis.env (installer generates, keeps) |
+| `PMIS_CONTEXT_KEY` | (required) | 32 bytes as 64 hex. Signs the session context of every transaction; the database holds the same key. See section 9. | pmis.env (installer generates, keeps) |
+| `JOBS_ENABLED` | true (false in tests) | `false` switches the scheduled jobs off in this process. | optional |
+| `DASHBOARD_CACHE_TTL_MS` | 30000 | Cache of the dashboard figures in milliseconds; `0` is off. | optional |
+| `STORAGE_DIR` | ./storage | Directory of the local document store. Writable by the API user, never served directly. | pmis.env (installer) |
+| `S3_ENDPOINT` | (none) | S3-compatible store (MinIO). All four `S3_*` values together, or none for local disk. | pmis.env (installer, MinIO option) |
+| `S3_BUCKET` | (none) | Bucket name (private). | pmis.env (installer, MinIO option) |
+| `S3_ACCESS_KEY` | (none) | Bucket user access key. | pmis.env (installer, MinIO option) |
+| `S3_SECRET_KEY` | (none) | Bucket user secret key. | pmis.env (installer, MinIO option) |
+| `S3_REGION` | us-east-1 | Region name sent to the S3 API. | optional |
+| `FILE_ENC_KEY` | (required) | Master key of file encryption, 32 bytes. Keep a copy offline: without it stored files cannot be read. | pmis.env (installer generates, keeps) |
+| `FILE_ENC_KEY_ID` | k1 | Id of the active file key. Rotation: section 5. | optional |
+| `FILE_ENC_OLD_KEYS` | (none) | Earlier keys kept while data keys are rewrapped (`id:key,id:key`). | rotation only |
+| `MALWARE_SCAN` | clamd on a production install | `clamd` scans every upload; `off` stores uploads unscanned (warning at start-up). | pmis.env (installer) |
+| `CLAMD_SOCKET` | /run/clamav/clamd.ctl | clamd unix socket. Wins over host and port. | pmis.env (installer) |
+| `CLAMD_HOST` | 127.0.0.1 | clamd TCP host (when no socket). | optional |
+| `CLAMD_PORT` | 3310 | clamd TCP port. | optional |
+| `CLAMD_TIMEOUT_MS` | 120000 | Time allowed to scan one file. | optional |
+| `SCAN_FAILURE` | fail_closed | When clamd is down: `fail_closed` refuses the upload (503); `fail_open` stores it and rescans at 04:00. | pmis.env (installer) |
+| `VAPID_PUBLIC_KEY` | (none) | Web Push public key. Push is on only when all three `VAPID_*` are set. | pmis.env (installer generates, keeps) |
+| `VAPID_PRIVATE_KEY` | (none) | Web Push private key. A new pair breaks every saved browser subscription: keep it. | pmis.env (installer generates, keeps) |
+| `VAPID_SUBJECT` | (none) | Contact for the push service: `mailto:<address>` or an `https://` address. | pmis.env |
+| `SMTP_HOST` | (none) | Mail relay. Empty: mails are recorded as logged and never sent. | pmis.env |
+| `SMTP_PORT` | 587 (465 with `tls`) | Relay port. | pmis.env |
+| `SMTP_TLS` | starttls | `starttls`, `tls` or `none`. | pmis.env |
+| `SMTP_USER` | (none) | Relay user. `SMTP_USER` and `SMTP_PASS` go together. | pmis.env |
+| `SMTP_PASS` | (none) | Relay password. | pmis.env |
+| `SMTP_FROM` | (required with SMTP_HOST) | Sender: an address or `Name <address>`. | pmis.env |
+| `SMTP_TLS_REJECT_UNAUTHORIZED` | true | `false` accepts an invalid relay certificate. Not for production. | optional |
+| `SMTP_CA_FILE` | (none) | PEM file of your own CA for the relay certificate. | optional |
+| `SMTP_ALLOW_PLAIN_AUTH` | false | `true` allows a password over `SMTP_TLS=none`, only for a relay on the same host. | optional |
+| `SMTP_TIMEOUT_MS` | 15000 | Relay timeout, 1000 to 120000. | optional |
+| `SMTP_HELO_NAME` | pmis.localdomain | Name sent in EHLO. | optional |
+| `APP_BASE_URL` | (none) | Public address for the links in mails, no trailing slash. Wins over `APP_URL`. | optional |
+| `APP_URL` | (installer) | Public address, written by the installer; used when `APP_BASE_URL` is empty. | pmis.env (installer) |
+| `LOG_ANCHOR_DIR` | (none) | Where the integrity check appends chain heads. Outside the database; copy it off the server. | pmis.env (installer) |
+| `PMIS_IMPORT_MAX_BYTES` | 5242880 | Largest accepted template file. | optional |
+| `PMIS_IMPORT_MAX_ROWS` | (built-in) | Default of the setting `import.max_rows` until an admin saves one. | optional |
+| `PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES` | 41943040 | Budget of the unzipped workbook. | optional |
+| `PDF_CHROMIUM_PATH` | (auto) | Chromium binary for the PDF engine when it is not at a usual path. | optional |
+| `PDF_CHROMIUM_NO_SANDBOX` | (unset) | `1` only if the API runs as root. | optional |
