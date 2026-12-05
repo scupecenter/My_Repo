@@ -12,7 +12,7 @@
 --   * Snag: blocks while its severity is MAJOR or CRITICAL and the linked QC snag is open, fix uploaded or in review. A snag record without a linked QC snag falls back to
 --     its own result and closing date.
 --   * ITP Ready (site): no current, non-voided Quality record of the site is an unreleased Hold point. A site with no Hold point is ready (the rule reads "all Hold points released").
--- Additive: two read-only functions. No table, grant, permission, trigger or data change; nothing is stored, so a value never goes stale. Re-runnable.
+-- Additive: three read-only functions with the standard door block (owner pmis_definer, no PUBLIC execute, execute for pmis_definer and pmis_app). No table, permission, trigger or data change; nothing is stored, so a value never goes stale. Re-runnable.
 CREATE OR REPLACE FUNCTION quality_is_released(p_data jsonb) RETURNS boolean
 LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, public AS $$
   SELECT lower(btrim(coalesce(p_data ->> 'result', ''))) IN ('approved', 'cleared', 'pass', 'n/a')
@@ -39,3 +39,16 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
       AND public.quality_is_blocking(q.record_type, q.data)
   )
 $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['quality_is_released(jsonb)', 'quality_is_blocking(text,jsonb,text)', 'quality_site_itp_ready(uuid)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;

@@ -667,7 +667,7 @@ export class RegistersService {
     if (qiRows.length) {
       const ids = qiRows.map((r) => r.id);
       const bl = await this.db.tx.$queryRaw<{ id: string; blocking: boolean }[]>(Prisma.sql`
-        SELECT r.id::text AS id, public.quality_is_blocking(r.record_type, r.data, (SELECT sn.status::text FROM snags sn WHERE sn.register_entity_id = r.entity_id LIMIT 1)) AS blocking
+        SELECT r.id::text AS id, public.quality_is_blocking(r.record_type, r.data, (SELECT CASE WHEN count(*) = 0 THEN NULL WHEN bool_or(sn.status::text IN ('open', 'fix_uploaded', 'in_review')) THEN 'open' ELSE 'closed' END FROM snags sn WHERE sn.register_entity_id = r.entity_id)) AS blocking
         FROM register_records r WHERE r.id = ANY(${ids}::uuid[])`);
       for (const b of bl) qiBlocking.set(b.id, b.blocking === true);
     }

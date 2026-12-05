@@ -59,6 +59,26 @@ describe('quality blocking (8055)', () => {
   });
 });
 
+describe('door block (8055)', () => {
+  it('the three functions belong to pmis_definer, are closed to PUBLIC and open to pmis_app', async () => {
+    for (const f of ['quality_is_released(jsonb)', 'quality_is_blocking(text,jsonb,text)', 'quality_site_itp_ready(uuid)']) {
+      const r = (await db.query(
+        `SELECT pg_get_userbyid(p.proowner) AS owner, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app, has_function_privilege('pmis_definer', p.oid, 'EXECUTE') AS definer,
+                coalesce((SELECT bool_or(a.grantee = 0) FROM aclexplode(p.proacl) a), false) AS public_exec
+         FROM pg_proc p WHERE p.oid = $1::regprocedure`, [`public.${f}`])).rows[0];
+      expect(r).toMatchObject({ owner: 'pmis_definer', app: true, definer: true, public_exec: false });
+    }
+  });
+  it('a pmis_app session can call them', async () => {
+    await db.query('BEGIN');
+    try {
+      await db.query('SET LOCAL ROLE pmis_app');
+      expect((await db.query(`SELECT quality_is_blocking('ncr', '{}'::jsonb) AS b`)).rows[0].b).toBe(true);
+      expect((await db.query(`SELECT quality_is_released('{"result":"Pass"}'::jsonb) AS b`)).rows[0].b).toBe(true);
+    } finally { await db.query('ROLLBACK'); }
+  });
+});
+
 describe('site ITP Ready (8055, D33)', () => {
   it('is ready with no Hold point, not ready with an unreleased one, ready again once the current version is released', async () => {
     expect(await itpReady()).toBe(true);
