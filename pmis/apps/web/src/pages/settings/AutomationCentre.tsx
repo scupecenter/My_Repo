@@ -9,10 +9,12 @@ import type { AlertRule, AlertRuleTemplate, AssignmentRule, UserPickerItem } fro
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
 import { fmtDateTime } from '@/lib/time';
 
 /** Preview (dry run) and log of one rule: read only, nothing is sent. */
-function RuleProbe({ id, code }: { id: string; code: string }) {
+function RuleProbe({ rule }: { rule: AlertRule }) {
+  const { id, code } = rule;
   const { t, i18n } = useTranslation();
   const [dry, setDry] = useState<AlertRuleDryRun | null>(null);
   const [log, setLog] = useState<AlertRuleLog | null>(null);
@@ -33,7 +35,10 @@ function RuleProbe({ id, code }: { id: string; code: string }) {
       {log && (
         <div className="text-xs" data-testid={`au-log-out-${code}`}>
           {log.fires.length === 0 ? <p className="text-mute">{t('automation.log_empty')}</p> : (
-            <ul className="list-disc ps-4">{log.fires.slice(0, 8).map((f) => <li key={`${f.period_key}-${f.target}`}>{fmtDateTime(f.fired_at, i18n.language)} · {f.target}</li>)}</ul>
+            <ul className="list-disc ps-4">{log.fires.slice(0, 8).map((f) => {
+              const href = alertRuleTargetHref(rule, f.target);
+              return <li key={`${f.period_key}-${f.target}`}>{fmtDateTime(f.fired_at, i18n.language)} · {href ? <Link className="underline" to={href}>{f.target}</Link> : f.target}</li>;
+            })}</ul>
           )}
         </div>
       )}
@@ -104,7 +109,7 @@ export function AutomationCentre() {
                 <p className="mt-2 text-xs text-mute" data-testid={`au-last-${r.code}`}>
                   {run ? t('automation.last_run', { at: fmtDateTime(run.run_at, i18n.language), count: run.fired }) : t('automation.never_run')}
                 </p>
-                <RuleProbe id={r.id} code={r.code} />
+                <RuleProbe rule={r} />
               </li>
             );
           })}
@@ -148,7 +153,7 @@ export function AutomationCentre() {
             {runs.data && runs.data.runs.length === 0 && <tr><td colSpan={4} className="p-2 text-center text-mute" data-testid="au-no-runs">{t('automation.no_runs')}</td></tr>}
           </tbody>
         </table>
-        <Link className="text-xs underline" to="/admin/logs/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
+        <Link className="text-xs underline" to="/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
 
       <AssignmentRules />
@@ -301,13 +306,13 @@ function DispatchSkillsCard() {
             {ids.map((id) => (
               <li key={id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2" data-testid={`skills-row-${id}`}>
                 <span className="w-40 truncate text-sm" data-testid={`skills-name-${id}`}>{name(id)}</span>
-                <input className="input flex-1" data-testid={`skills-codes-${id}`} placeholder={t('automation.skills_codes_ph')} value={rows[id] ?? ''} onChange={(e) => setCodes(id, e.target.value)} />
+                <input className="input flex-1" data-testid={`skills-codes-${id}`} aria-label={`${t('automation.skills_codes_ph')} - ${name(id)}`} placeholder={t('automation.skills_codes_ph')} value={rows[id] ?? ''} onChange={(e) => setCodes(id, e.target.value)} />
                 <button type="button" className="btn" data-testid={`skills-drop-${id}`} onClick={() => drop(id)}>{t('automation.assign_remove')}</button>
               </li>
             ))}
           </ul>
           <div className="text-sm">
-            <input className="input mt-1" data-testid="skills-search" placeholder={t('automation.assign_person_ph')} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input className="input mt-1" data-testid="skills-search" aria-label={t('automation.assign_person_ph')} placeholder={t('automation.assign_person_ph')} value={search} onChange={(e) => setSearch(e.target.value)} />
             <ul className="mt-1 max-h-40 overflow-y-auto">
               {(picker.data ?? []).filter((u) => !(u.id in rows)).map((u) => <li key={u.id}><button type="button" className="w-full px-2 py-1 text-start hover:bg-card2" data-testid={`skills-pick-${u.id}`} onClick={() => pick(u)}>{u.display_name}</button></li>)}
             </ul>
