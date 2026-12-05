@@ -1,23 +1,39 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, StreamableFile } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { problems } from '../common/problem';
+import { resolveMentions } from '../common/mentions';
+import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { attachmentHeader, cleanOriginalName } from '../documents/naming';
+import { sniff } from '../documents/sniff';
+import { newObjectKey, StorageService } from '../documents/storage.service';
 import type { UserRef } from '../users/users.repo';
+
+/** FT-10 (0.15.4256): one file may be 25 MB at most, ten files on one message. */
+export const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_ATTACHMENTS = 10;
 
 const startSchema = z.object({
   to_user_id: z.guid(),
   subject: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(5000),
+  mention_user_ids: z.array(z.guid()).max(20).optional(),
+  attachment_ids: z.array(z.guid()).max(MAX_ATTACHMENTS).optional(),
 }).strict();
-const replySchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
+const replySchema = z.object({
+  body: z.string().trim().min(1).max(5000),
+  mention_user_ids: z.array(z.guid()).max(20).optional(),
+  attachment_ids: z.array(z.guid()).max(MAX_ATTACHMENTS).optional(),
+}).strict();
 
 export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean }
-export interface MessageItemDto { id: string; author: UserRef; body: string; created_at: Date }
+export interface MessageAttachmentDto { id: string; original_name: string; mime_type: string; size_bytes: number }
+export interface MessageItemDto { id: string; author: UserRef; body: string; created_at: Date; mentions: UserRef[]; attachments: MessageAttachmentDto[] }
 export interface MessageThreadDto {
   id: string;
   subject: string;
@@ -59,7 +75,7 @@ interface SummaryRow {
 
 @Injectable()
 export class MessagesService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, private readonly storage: StorageService) {}
 
   async contacts(auth: AuthContext): Promise<MessageContactsDto> {
     const mgr = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
@@ -139,7 +155,18 @@ export class MessagesService {
       SELECT m.id::text AS id, m.body, m.created_at, m.is_original, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
       FROM messages m JOIN users u ON u.id = m.author_id WHERE m.thread_id = ${id}::uuid
       ORDER BY m.is_original DESC, m.created_at DESC, m.id DESC`;
-    const item = (m: (typeof msgs)[number]): MessageItemDto => ({ id: m.id, author: ref(m.aid, m.aname, m.aemp), body: m.body, created_at: m.created_at });
+    const mids = msgs.map((m) => m.id);
+    const mentioned = mids.length ? await this.db.tx.$queryRaw<{ mid: string; uid: string; name: string; emp: string | null }[]>(Prisma.sql`
+      SELECT m.id::text AS mid, u.id::text AS uid, u.display_name AS name, trim(u.employee_id) AS emp
+      FROM messages m JOIN users u ON u.id = ANY (m.mention_user_ids) WHERE m.id = ANY (${mids}::uuid[])`) : [];
+    const attached = mids.length ? await this.db.tx.$queryRaw<{ mid: string; aid: string; name: string; mime: string; size: bigint }[]>(Prisma.sql`
+      SELECT message_id::text AS mid, id::text AS aid, original_name AS name, mime_type AS mime, size_bytes AS size
+      FROM message_attachments WHERE message_id = ANY (${mids}::uuid[]) ORDER BY created_at, id::text`) : [];
+    const item = (m: (typeof msgs)[number]): MessageItemDto => ({
+      id: m.id, author: ref(m.aid, m.aname, m.aemp), body: m.body, created_at: m.created_at,
+      mentions: mentioned.filter((x) => x.mid === m.id).map((x) => ref(x.uid, x.name, x.emp)),
+      attachments: attached.filter((x) => x.mid === m.id).map((x) => ({ id: x.aid, original_name: x.name, mime_type: x.mime, size_bytes: Number(x.size) })),
+    });
     const original = msgs.find((m) => m.is_original);
     if (!original) return null;
     return {
@@ -160,21 +187,65 @@ export class MessagesService {
 
   async start(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(startSchema, raw);
+    const mentions = await resolveMentions(this.db.tx, b.body, b.mention_user_ids);
     // msg_start refuses with insufficient_privilege (403 action_forbidden) when the person is not one of my contacts.
-    const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT msg_start(${b.to_user_id}::uuid, ${b.subject}::text, ${b.body}::text)::text AS id`;
+    const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT msg_start(${b.to_user_id}::uuid, ${b.subject}::text, ${b.body}::text, ${mentions}::uuid[], ${b.attachment_ids ?? []}::uuid[])::text AS id`;
     return this.get(auth, rows[0]!.id);
   }
 
   async reply(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(replySchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
-    await this.db.tx.$executeRaw`SELECT msg_reply(${id}::uuid, ${b.body}::text)`;
+    const mentions = await resolveMentions(this.db.tx, b.body, b.mention_user_ids);
+    await this.db.tx.$executeRaw`SELECT msg_reply(${id}::uuid, ${b.body}::text, ${mentions}::uuid[], ${b.attachment_ids ?? []}::uuid[])`;
     return this.get(auth, id);
   }
 
   async markRead(auth: AuthContext, id: string): Promise<void> {
     if (!(await this.thread(auth, id))) throw problems.notFound();
     await this.db.tx.$executeRaw`SELECT msg_mark_read(${id}::uuid)`;
+  }
+
+  /**
+   * FT-10: upload one file for a thread (or staged, with a null thread, for the first message of a thread not yet started).
+   * The bytes go through the object store, which scans with clamd before storing; the magic-bytes sniff refuses executables, scripts,
+   * archives, macros and unknown types — and it knows no audio format, so a voice file cannot arrive as a generic attachment (voice
+   * notes are open PR #2003). The database row is recorded only after the bytes are stored; a failed record removes the stored object.
+   */
+  async uploadAttachment(auth: AuthContext, threadId: string | null, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
+    if (threadId !== null && !(await this.thread(auth, threadId))) throw problems.notFound();
+    if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
+    if (file.buffer.length > CHAT_MAX_FILE_BYTES) {
+      throw new ProblemException(413, 'file_too_large', { detail: 'A chat file may be 25 MB at most.', extra: { max_size_mb: 25 } });
+    }
+    const sn = sniff(file.buffer, file.originalname);
+    if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const key = newObjectKey('chat');
+    await this.storage.store.put(key, file.buffer);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+        SELECT msg_attach_upload(${threadId}::uuid, ${key}::text, ${cleanOriginalName(file.originalname)}::text, ${sn.mime}::text, ${sn.ext}::text, ${file.buffer.length}::int, ${sha256}::text)::text AS id`);
+      return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', mime_type: sn.mime, size_bytes: file.buffer.length };
+    } catch (e) {
+      await this.storage.store.remove(key).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  /** FT-10: download a linked attachment of a thread the caller takes part in. A staged (unlinked) file is not downloadable. */
+  async downloadAttachment(auth: AuthContext, threadId: string, attachmentId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
+    if (!uuidSchema.safeParse(attachmentId).success) throw problems.notFound();
+    if (!(await this.thread(auth, threadId))) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ key: string; name: string; mime: string; size: bigint }[]>(Prisma.sql`
+      SELECT storage_key AS key, original_name AS name, mime_type AS mime, size_bytes AS size FROM message_attachments
+      WHERE id = ${attachmentId}::uuid AND thread_id = ${threadId}::uuid AND message_id IS NOT NULL`);
+    const a = rows[0];
+    if (!a) throw problems.notFound('The file does not exist or is not visible to you.');
+    return {
+      file: new StreamableFile(await this.storage.store.get(a.key), { type: a.mime, disposition: attachmentHeader(a.name), length: Number(a.size) }),
+      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+    };
   }
 }
 
