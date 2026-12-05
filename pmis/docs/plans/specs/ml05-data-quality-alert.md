@@ -17,3 +17,6 @@ The checks of Settings > Data > Quality (0476) were pull-only. A new orphan, an 
 
 ## Admin toggle (restored from PR 3000)
 The scheduler registry row `data_quality_alert` (Settings > Schedules, `job_enabled`, a missing row means on) switches the daily alert off; `data_quality_job_run()` returns 0 while it is off. The report settings (`data_quality.report`) still choose the checks.
+
+## Schedule
+The job runs as a step of the 02:00 (Africa/Tripoli) daily job (`JobsService`), not on its own timer or at start-up. Its count is `dataQualityAlerts` in the daily job result and `data_quality_alerts` in the `job_runs` summary.
