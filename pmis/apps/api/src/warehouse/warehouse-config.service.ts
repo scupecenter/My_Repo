@@ -303,17 +303,18 @@ export class WarehouseConfigService {
       ORDER BY m.created_at DESC LIMIT 1`);
     const sup = await this.db.tx.$queryRaw<{ supplier: string; supplier_party_id: string | null }[]>(Prisma.sql`
       SELECT r.supplier, r.supplier_party_id::text AS supplier_party_id FROM wh_rma r WHERE r.item_id = ${item}::uuid ORDER BY r.created_at DESC LIMIT 1`);
-    // WH-10: the supplier party of the order named on the item's latest document that has one (the party directory itself is the 1517 picker of every warehouse viewer).
-    const ord = await this.db.tx.$queryRaw<{ party_id: string | null; name: string | null }[]>(Prisma.sql`
-      SELECT ep.id::text AS party_id, ep.name
+    // WH-10: the order named on the item's latest warehouse document that has one (read with the caller's own warehouse view); its supplier name comes through the narrow door wh_order_supplier (1593), since a warehouse viewer cannot read the Procurement register itself.
+    const ordRef = await this.db.tx.$queryRaw<{ order_id: string }[]>(Prisma.sql`
+      SELECT (r.data ->> 'procurement_order_id') AS order_id
       FROM wh_movement_lines l
       JOIN wh_movements m ON m.id = l.movement_id
       JOIN register_records r ON r.entity_id = m.entity_id AND r.is_current AND r.state <> 'voided'
-      JOIN register_records o ON o.register_key = 'procurement' AND o.entity_id = (r.data ->> 'procurement_order_id')::uuid AND o.is_current AND o.state <> 'voided'
-      LEFT JOIN external_parties ep ON ep.id = o.external_party_id
       WHERE l.item_id = ${item}::uuid AND m.status <> 'cancelled'
         AND (r.data ->> 'procurement_order_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       ORDER BY m.created_at DESC LIMIT 1`);
+    const ord = ordRef[0]
+      ? await this.db.tx.$queryRaw<{ party_id: string | null; name: string | null }[]>(Prisma.sql`SELECT party_id, name FROM public.wh_order_supplier(${ordRef[0].order_id}::uuid)`)
+      : [];
     // WH-10: the WL vendor of the region of the item's latest site movement (D58), the text fill of last resort.
     const reg = await this.db.tx.$queryRaw<{ wl_vendor: string }[]>(Prisma.sql`
       SELECT v.wl_vendor FROM warehouse_region_vendors v
