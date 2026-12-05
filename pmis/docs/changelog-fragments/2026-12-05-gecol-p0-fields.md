@@ -1,1 +1,1 @@
-- Grid power (`gecol`) P0 fields (migration 4132): capacity, utility references, meter details, costs, an evidence file, the contractor as a link to the contractors register, and the register own status list `GecolStatus` (pending, open).
+- Grid power (`gecol`) P0 fields (migration 8008): capacity, utility references, meter details, costs, an evidence file, the contractor as a link to the contractors register, and the register own status list `GecolStatus` (pending, open).

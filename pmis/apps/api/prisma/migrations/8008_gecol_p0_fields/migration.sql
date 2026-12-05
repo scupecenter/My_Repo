@@ -1,5 +1,5 @@
 -- Grid power (gecol) P0 fields (records review 2026-12-05, docs/plans/2026-12-05-gecol-p0-fields.md). Additive data seeds; no table, no contract path.
--- Mirror: apps/api/prisma/migrations/4132_gecol_p0_fields/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/8008_gecol_p0_fields/migration.sql (byte-identical).
 -- Capacity (kW/kVA/voltage/phase), utility references, meter details, costs, an evidence file, the contractor as a register link,
 -- and the register's own status as a Settings list (pending, open: values the owner fixes in Settings).
 SELECT set_config('app.region_ids', '*', true);

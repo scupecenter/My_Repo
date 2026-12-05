@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 4132 (records review P0): grid power (gecol) capacity, utility references, meter details, costs, evidence file,
+/** Migration 8008 (records review P0): grid power (gecol) capacity, utility references, meter details, costs, evidence file,
  * contractor link and its own status list. The status catalogue is pending and open until the owner fixes the values in Settings. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -22,7 +22,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('grid power P0 fields (4132)', () => {
+describe('grid power P0 fields (8008)', () => {
   it('seeds the new gecol fields with their types, sections and catalogues', async () => {
     const f = await db.query(
       `SELECT code, field_type, section, list_catalogue FROM register_fields WHERE register_key = 'gecol' AND code IN

@@ -1,6 +1,6 @@
 # Grid power (gecol) P0 fields — records review 2026-12-05
 
-Source: the registers best-practice review of 2026-12-05 (`registers-best-practice-review-2026-12-05.md`, section 1.1). The grid power register matches spec §3.5 but cannot record the real-world facts of a utility power connection. This adds the missing fields as data seeds (migration 4132, mirror `db/sql/4132_gecol_p0_fields.sql`). Additive: no table, no contract path, no permission, role or grant change; nothing already recorded changes.
+Source: the registers best-practice review of 2026-12-05 (`registers-best-practice-review-2026-12-05.md`, section 1.1). The grid power register matches spec §3.5 but cannot record the real-world facts of a utility power connection. This adds the missing fields as data seeds (migration 8008, mirror `db/sql/8008_gecol_p0_fields.sql`). Additive: no table, no contract path, no permission, role or grant change; nothing already recorded changes.
 
 ## Fields (register `gecol`)
 
