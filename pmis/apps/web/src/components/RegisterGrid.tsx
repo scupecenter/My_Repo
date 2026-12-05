@@ -1,3 +1,4 @@
+import { FlipList } from './ListMotion';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterRecord } from '@/api/types';
@@ -37,10 +38,10 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
             ))}
           </tr>
         </thead>
-        <tbody>
+        <FlipList as="tbody">
           {vr.padTop > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-top`} style={{ height: vr.padTop }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
           {rows.slice(vr.start, vr.end).map((r, i) => { const idx = vr.start + i; return (
-            <tr key={r.id} style={vr.on ? { height: vr.rowH } : undefined} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
+            <tr key={r.id} data-flip-key={r.id} style={vr.on ? { height: vr.rowH } : undefined} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
               onClick={() => onOpen(r.id)}
               onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(r.id); } }}>
               <td data-testid="reg-grid-no" className="px-2 py-2 text-end tabular-nums text-mute">{idx + 1}<EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></td>
@@ -58,7 +59,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
             </tr>
           ); })}
           {vr.padBottom > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-bottom`} style={{ height: vr.padBottom }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
-        </tbody>
+        </FlipList>
       </table>
     </div>
   );

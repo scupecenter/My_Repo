@@ -1,3 +1,4 @@
+import { FlipList } from "@/components/ListMotion";
 import {
   ArrowRightLeft,
   BarChart3,
@@ -1354,7 +1355,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   testid: "register-select-all",
                 }}
               />
-              <div
+              <FlipList as="div"
                 data-testid="register-list"
                 role="list"
                 style={{ minWidth: W }}
@@ -1367,6 +1368,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   return (
                     <div
                       key={r.id}
+                      data-flip-key={r.id}
                       role="listitem"
                       tabIndex={0}
                       aria-current={on || cur ? 'true' : undefined}
@@ -1440,7 +1442,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 {list.isError && (
                   <ErrorState onRetry={() => void list.refetch()} />
                 )}
-              </div>
+              </FlipList>
             </div>
           </div>
           )}

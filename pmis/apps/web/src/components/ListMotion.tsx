@@ -21,7 +21,7 @@ export function FlipList(p: FlipProps) {
   // outside the app providers (an isolated component) the list is plain
   return useContext(QueryClientContext) ? <FlipInner {...p} /> : createElement(p.as ?? 'ul', { ...omitAs(p) }, p.children);
 }
-type FlipProps = { as?: 'ul' | 'ol' | 'div'; children: ReactNode } & Omit<HTMLAttributes<HTMLElement>, 'children'>;
+type FlipProps = { as?: 'ul' | 'ol' | 'div' | 'tbody'; children: ReactNode } & Omit<HTMLAttributes<HTMLElement>, 'children'>;
 function omitAs({ as: _a, children: _c, ...rest }: FlipProps) { return rest; }
 
 function FlipInner({ as = 'ul', children, ...rest }: FlipProps) {

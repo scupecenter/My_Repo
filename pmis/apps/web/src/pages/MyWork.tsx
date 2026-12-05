@@ -1,4 +1,4 @@
-import { FlipList } from '@/components/ListMotion';
+import { AnimatedValue, FlipList } from '@/components/ListMotion';
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { AlertTriangle, CalendarDays, Check, Clock, Columns3, Inbox, List, Pencil } from 'lucide-react';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
@@ -163,7 +163,7 @@ export function MyWork() {
               <Fragment key={id}>
                 <section data-testid={`my-work-bucket-${id}`} aria-label={t(`myWork.${id}`)}>
                   <h2 className="flex items-center gap-2 border-b border-line bg-card2 px-3 py-2 text-sm font-bold"><Icon size={16} />{t(`myWork.${id}`)}
-                    <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)}</span>
+                    <span className="chip border border-line" data-testid={`my-work-count-${id}`}><AnimatedValue value={slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)} /></span>
                     <GroupSummary testid={`my-work-summary-${id}`} group={t(`myWork.${id}`)} segments={segments} active={slaPick} onPick={(k) => setParams({ sla: k ?? '' })} show={tbl.display.groupbar} /></h2>
                   {items.length ? <FlipList as="div" role="list">{items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} />)}</FlipList> : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
                 </section>

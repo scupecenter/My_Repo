@@ -1,3 +1,4 @@
+import { FlipList } from './ListMotion';
 import { Pencil } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -180,14 +181,14 @@ export function WideTable<R extends WideTableRow>({
               </>
             )}
           </div>
-          <div role="rowgroup">
+          <FlipList as="div" role="rowgroup">
             {rows.map((r, i) => {
               const k = r.key ?? r.code;
               const cur = !!sel && sel === k;
               const bg = cur ? 'bg-accentSoft' : i % 2 && display?.zebra !== false ? 'bg-card2' : 'bg-card';
               const n = r.rowNo ?? i + 1;
               return (
-                <div role="row" key={r.id} style={{ gridTemplateColumns: template }} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`grid hover:bg-hover ${bg}`}>
+                <div role="row" key={r.id} data-flip-key={r.id} style={{ gridTemplateColumns: template }} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`grid hover:bg-hover ${bg}`}>
                   <div role="cell" className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></div>
                   <div role="cell" className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></div>
                   {cols.map((c) => {
@@ -240,7 +241,7 @@ export function WideTable<R extends WideTableRow>({
                 </div>
               );
             })}
-          </div>
+          </FlipList>
           {numericCols.length > 0 && totals && (
             <div role="rowgroup" className="sticky bottom-0 z-sticky-hi border-t-2 border-line bg-card" data-testid={`${tableTestid}-totals`}>
               <div role="row" className="grid" style={{ gridTemplateColumns: template }}>
