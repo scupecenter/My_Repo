@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
+import { Actor, actor, etag, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * FR-6 step 3 (migration 1116), db-security: the guard trigger and the lock functions. This must pass before the switch `locks.records` is ever turned on.
@@ -29,7 +29,7 @@ afterAll(async () => {
 
 async function setSwitch(enabled: boolean, excluded: string[]): Promise<void> {
   const cur = await admin.api.call('get', '/settings/record-locks');
-  const r = await admin.api.call('put', '/settings/record-locks', { reason: 'guard test', enabled, excluded_kinds: excluded }, { 'If-Match': cur.headers.etag });
+  const r = await admin.api.call('put', '/settings/record-locks', { reason: 'guard test', enabled, excluded_kinds: excluded }, { 'If-Match': etag(cur) });
   expect(r.status).toBe(200);
 }
 const patch = async (who: Actor, siteId: string, value: boolean) => {
