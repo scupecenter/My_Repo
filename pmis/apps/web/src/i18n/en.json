@@ -792,6 +792,13 @@
     "tab_unread": "Unread",
     "tab_priority": "Priority"
   },
+  "notFound": {
+    "back": "Go back",
+    "title": "Page not found",
+    "note": "This page was not found, or you may not have access to it. Go back, go to the home screen, or search for the page or record.",
+    "home": "Go to Home",
+    "search": "Search (Ctrl+K)"
+  },
   "common": {
     "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
     "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",
