@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
+import { QueryFallback } from '@/components/States';
 
 export const RIGHTS: DelegableRight[] = ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'];
 const TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', scheduled: 'bg-openBg text-openInk', expired: 'bg-lockBg text-lockInk', revoked: 'bg-lateBg text-lateInk' };
@@ -101,6 +102,7 @@ export function Delegation() {
               <td className="p-2 text-end">{(d.state === 'active' || d.state === 'scheduled') && <button className="btn" data-testid={`deleg-revoke-${key(d)}`} onClick={() => setDlg(d.id)}><Undo2 size={14} />{t('deleg.revoke')}</button>}</td>
             </tr>
           ))}
+          {!list.data && <tr><td colSpan={6} className="p-2"><QueryFallback queries={[list]} testid="deleg-loading" /></td></tr>}
           {list.isSuccess && !(list.data ?? []).length && <tr><td colSpan={6} className="p-6 text-center text-mute" data-testid="deleg-empty">{t('deleg.empty')}</td></tr>}
         </tbody>
       </table></div>

@@ -5,6 +5,7 @@ import { useContractorCompanies } from '@/api/registers';
 import { useContractorPerformance } from '@/api/settings';
 import { Chip, pctText } from './ContractorPerformance';
 import { CompanyRecordsBody } from './CompanyRecords';
+import { QueryFallback } from '@/components/States';
 
 const TABS = ['overview', 'performance', 'record', 'records'] as const;
 type Tab = (typeof TABS)[number];
@@ -26,6 +27,7 @@ export function CompanyPage() {
   const row = perf.data?.items.find((r) => r.party_id === id);
   const days = row?.contract.days_left;
   const contractText = !row ? '—' : days === null || days === undefined ? t('contractorPerf.no_contract') : days < 0 ? t('contractorPerf.expired', { n: -days }) : t('contractorPerf.days_left', { n: days });
+  if (!companies.data) return <div data-testid="page-company"><QueryFallback queries={[companies]} testid="company-loading" /></div>;
   if (companies.data && !company) {
     return <div className="space-y-3" data-testid="page-company-missing"><p>{t('company.not_found')}</p><Link className="underline" to="/companies">{t('company.back')}</Link></div>;
   }
