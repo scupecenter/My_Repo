@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { actor, makeSite, makeTask, setCell, type Actor } from './wf-helpers';
 
 /**
- * Migration 4131 (CP-05): a task started WITHOUT an explicit date takes the latest actual date of its approved (or na /
+ * Migration 8007 (CP-05): a task started WITHOUT an explicit date takes the latest actual date of its approved (or na /
  * skipped) predecessors on the same site; today when no predecessor has an actual date yet. An explicit date is unchanged.
  * The predecessor resolution is the one the lock reasons already use (task_predecessors, same site).
  */
@@ -28,7 +28,7 @@ async function setup(): Promise<{ e: Actor; site: { id: string; code: string; re
   return { e, site };
 }
 
-describe('predecessor start default (4131)', () => {
+describe('predecessor start default (8007)', () => {
   it('start without a date takes the actual date of the approved predecessor', async () => {
     const { e, site } = await setup();
     await makeTask(db, site, 'A1', 'approved', { actualDate: '2026-01-20' });

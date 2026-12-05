@@ -61,7 +61,7 @@ export interface TaskSummaryDto {
   ball_in_court?: BallInCourtDto;
   planned_date: string | null;
   actual_date: string | null;
-  /** CP-05 (4131): the start date the engine defaults to on start when none is typed: the latest actual date of the approved predecessors, else null (today). */
+  /** CP-05 (8007): the start date the engine defaults to on start when none is typed: the latest actual date of the approved predecessors, else null (today). */
   suggested_start: string | null;
   sla: {
     code: string | null;
@@ -142,7 +142,7 @@ export interface TaskRow {
   planned_start: string | null;
   actual_start: string | null;
   submitted_date: string | null;
-  /** CP-05 (4131): the start date wf_start uses when none is given: the latest actual date of the approved predecessors, else null (= today). */
+  /** CP-05 (8007): the start date wf_start uses when none is given: the latest actual date of the approved predecessors, else null (= today). */
   suggested_start: string | null;
   approved_date: string | null;
   baseline_date: string | null;

@@ -1,7 +1,7 @@
 # Spec: predecessor start-date default (CP-05)
 
-Migration 4131 (`db/sql/4131_predecessor_start_default.sql`, mirror
-`apps/api/prisma/migrations/4131_predecessor_start_default/migration.sql`). Row CP-05 of the joint review
+Migration 8007 (`db/sql/8007_predecessor_start_default.sql`, mirror
+`apps/api/prisma/migrations/8007_predecessor_start_default/migration.sql`). Row CP-05 of the joint review
 (2026-12-05), generalizing the D6 <- D5 pair of E-21 to every predecessor-linked task.
 
 ## Rule

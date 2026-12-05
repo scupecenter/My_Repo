@@ -1,11 +1,11 @@
--- 4131_predecessor_start_default: CP-05 (joint review 2026-12-05). E-21 verdicts the D6 <- D5 start-date default for one task
+-- 8007_predecessor_start_default: CP-05 (joint review 2026-12-05). E-21 verdicts the D6 <- D5 start-date default for one task
 -- pair; the mechanism is general. task_predecessors already links every task to its predecessors and the lock code resolves
 -- them for all tasks (task-view.service.ts lockReasons), but wf_start defaulted every start to today: no task inherited its
 -- predecessor's actual date, so the date was typed by hand on every start.
 -- Now: when a task starts WITHOUT an explicit date, the start defaults to the latest actual date of its approved (or na /
 -- skipped) predecessors on the same site, and falls back to today when no predecessor has an actual date yet. An explicit date
 -- is unchanged (p_start always wins; the same future/2020 validation applies).
--- Mirror: db/sql/4131_predecessor_start_default.sql (kept byte-identical).
+-- Mirror: db/sql/8007_predecessor_start_default.sql (kept byte-identical).
 -- Additive: one new read function and wf_start redefined with the new default. No table, grant or permission change; the web
 -- prefills the same value from the new suggested_start of the task view.
 

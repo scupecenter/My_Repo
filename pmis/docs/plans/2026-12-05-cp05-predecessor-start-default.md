@@ -11,7 +11,7 @@ typed by hand on every predecessor-linked task.
 
 ## What
 
-- New migration `4131_predecessor_start_default` (byte-identical mirror in prisma migrations):
+- New migration `8007_predecessor_start_default` (byte-identical mirror in prisma migrations):
   - `wf_predecessor_start(uuid)`: the latest actual date of the approved (or na / skipped) predecessors of the task
     on its site, else NULL. Same joins as the lock-reason code. Definer-owned (0155 convention).
   - `wf_start` redefined (0085 body kept; the ONLY change is marked 4131): the default is now
