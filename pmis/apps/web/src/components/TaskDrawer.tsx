@@ -17,6 +17,7 @@ import { useCommentReaction, useCommentResolved } from '@/api/x';
 import { CommentsPanel } from './Comments';
 import { DelayPeriodsPanel } from './DelayPeriods';
 import { TaskChecklistPanel } from './TaskChecklist';
+import { VoiceNotes } from './VoiceNotes';
 import { Holders } from './HolderChip';
 import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
@@ -185,7 +186,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <DocSlots task={task} edit={edit} />
         </section>
         <EntityRelated kind="task" id={task.id} />
-        <div {...panelProps('comments', tab)}><Comments task={task} /></div>
+        <div {...panelProps('comments', tab)}><Comments task={task} />{tab === 'comments' && <VoiceNotes targetType="task" targetId={task.id} />}</div>
         <div {...panelProps('history', tab)}><History task={task} /></div>
         <div {...panelProps('time', tab)}>{tab === 'time' && <TimeInStatePanel taskId={task.id} />}</div>
         <div {...panelProps('delay', tab)}>{tab === 'delay' && <DelayPeriodsPanel taskId={task.id} />}</div>
