@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { G, PROC, Team, approveAll, createRec, patch, post, recPath, regCell, team } from './reg-helpers';
+import { G, PROC, Team, approveAll, createRec, otherSite, patch, post, recPath, regCell, team } from './reg-helpers';
 import { partyWithContract } from './p4b-helpers';
 import { actor } from './wf-helpers';
 
@@ -94,6 +94,26 @@ describe('meetings, contract_boq and change_control read PR / PO from the order'
     expect(res.body.data.order_po_wo_no).toBe('PO-F7');
     const bad = await cc.entry.api.call('post', recPath('change_control'), { site_id: cc.site.id, data: { ...OK_CC, change_id: 'CH-F7B', procurement_order_id: '00000000-0000-4000-8000-000000000000' } });
     expect(bad.status).toBe(422);
+  });
+});
+
+describe('an order on another site still fills (the order links are same_site=false)', () => {
+  it('meetings: fills the numbers from an order on another site', async () => {
+    const mtg = await entryWithProcView('meetings');
+    const other = await otherSite(db, mtg);
+    const res = await other.entry.api.call('post', recPath('meetings'), { site_id: other.site.id, data: { ...OK_MTG, title: 'M-F7X', procurement_record_id: order } });
+    expect(res.status).toBe(201);
+    expect(res.body.data.order_pr_no).toBe('PR-F7');
+    expect(res.body.data.order_po_wo_no).toBe('PO-F7');
+  });
+
+  it('contract_boq: fills the numbers from an order on another site', async () => {
+    const boq = await entryWithProcView('contract_boq');
+    const other = await otherSite(db, boq);
+    const res = await other.entry.api.call('post', recPath('contract_boq'), { site_id: other.site.id, data: { ...OK_BOQ, boq_no: 'BOQ-F7X', procurement_record_id: order } });
+    expect(res.status).toBe(201);
+    expect(res.body.data.order_pr_no).toBe('PR-F7');
+    expect(res.body.data.order_po_wo_no).toBe('PO-F7');
   });
 });
 
