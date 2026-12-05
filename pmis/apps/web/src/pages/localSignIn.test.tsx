@@ -313,7 +313,7 @@ describe('hybrid mode list', () => {
       'POST /snags/:id/reject',
       // contract 0.12.0 (P1): scenario applicability, scope exceptions, gate history, scenario rules, SLA sheet columns
       'GET /sites/:id/applicability', 'POST /sites/:id/applicability/apply', 'POST /sites/:id/scope-exceptions', 'POST /sites/:id/scope-exceptions/:exceptionId/revoke',
-      'GET /sites/:id/gate-events', 'GET /settings/scope-flags', 'PUT /settings/scope-flags', 'GET /settings/scenario-rules', 'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns',
+      'GET /sites/:id/gate-events', 'GET /collaboration/settings', 'PUT /collaboration/settings/:key', 'GET /collaboration/agents', 'POST /collaboration/agents', 'PUT /collaboration/agents/:id', 'POST /collaboration/agents/:id/proposals', 'POST /collaboration/proposals/:id/decide', 'GET /collaboration/channels', 'POST /collaboration/channels', 'POST /collaboration/channels/:id/join', 'GET /collaboration/channels/:id/messages', 'POST /collaboration/channels/:id/messages', 'POST /collaboration/channels/:id/calls', 'POST /collaboration/calls/:id/end', 'GET /settings/scope-flags', 'PUT /settings/scope-flags', 'GET /settings/scenario-rules', 'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns',
       // contract 0.12.1: P7 warehouse (TE dispatch, region WL vendors, missing configuration, numbering)
       'GET /warehouse/dispatch-status',
       'GET /warehouse/materials-flow',
