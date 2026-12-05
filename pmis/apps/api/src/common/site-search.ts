@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { likePattern } from './cursor';
 import { limit } from '../ops/ops-limits';
 import { problems } from './problem';
