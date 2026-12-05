@@ -60,13 +60,27 @@ CREATE TABLE plan_markups (
 CREATE INDEX plan_markups_sheet_idx ON plan_markups (sheet_id) WHERE archived_at IS NULL;
 COMMENT ON TABLE plan_markups IS 'PM-1: a simple drawing on a plan sheet (no record link). Written only by pm_markup_add and pm_markup_remove.';
 
-SELECT _rls_apply('plan_sheets', 'app_region_check(region_id)', 'app_region_check(region_id)');
-SELECT _rls_apply('plan_pins',
-  'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id)',
-  'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id AND app_region_check(p.region_id))');
-SELECT _rls_apply('plan_markups',
-  'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id)',
-  'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id AND app_region_check(p.region_id))');
+-- Region rules per table: RLS enabled and forced, one policy per command (the 0003 pattern; its helper _rls_apply is dropped at the end of 0003, so the policies are written out here).
+DO $$
+DECLARE
+  t text; rd text; wr text;
+  child_read CONSTANT text := 'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id)';
+  child_write CONSTANT text := 'EXISTS (SELECT 1 FROM plan_sheets p WHERE p.id = sheet_id AND app_region_check(p.region_id))';
+BEGIN
+  FOREACH t IN ARRAY ARRAY['plan_sheets', 'plan_pins', 'plan_markups'] LOOP
+    IF t = 'plan_sheets' THEN rd := 'app_region_check(region_id)'; wr := rd; ELSE rd := child_read; wr := child_write; END IF;
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_select ON %I', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_insert ON %I', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_update ON %I', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_delete ON %I', t);
+    EXECUTE format('CREATE POLICY rls_select ON %I FOR SELECT USING (%s)', t, rd);
+    EXECUTE format('CREATE POLICY rls_insert ON %I FOR INSERT WITH CHECK (%s)', t, wr);
+    EXECUTE format('CREATE POLICY rls_update ON %I FOR UPDATE USING (%s) WITH CHECK (%s)', t, wr, wr);
+    EXECUTE format('CREATE POLICY rls_delete ON %I FOR DELETE USING (%s)', t, wr);
+  END LOOP;
+END $$;
 
 -- The switch: reads and writes refuse while the plan_markup section of ui.features is disabled (seeded off).
 CREATE OR REPLACE FUNCTION pm_enabled() RETURNS boolean
@@ -338,3 +352,18 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('plan_markup_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('plan_sheets', 'plan_pins', 'plan_markups'), 'ui_features', 'section plan_markup added to ui.features'),
         'PM-1 (migration 2400, contract 0.15.2400): pins and simple drawing on site plans, default off.');
+
+-- Data reset coverage (0152): plan sheets, pins and markups are site documents that a reset keeps (KEEP, next to me_admin_requests; the files stay in the object store and
+-- the pins reference snags, which are kept). data_reset_plan() is patched in place (0361 pattern), never redefined, once, and raises when the anchor is gone.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''plan_sheets''' IN def) = 0 THEN
+    IF position('''me_admin_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: me_admin_requests was not found'; END IF;
+    def := replace(def, '''me_admin_requests''', '''me_admin_requests'', ''plan_sheets'', ''plan_pins'', ''plan_markups''');
+    EXECUTE def;
+  END IF;
+END $$;
+
+GRANT SELECT, UPDATE ON public.plan_sheets, public.plan_pins, public.plan_markups TO pmis_reset_owner;
