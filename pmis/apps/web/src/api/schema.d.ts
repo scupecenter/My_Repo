@@ -22466,7 +22466,7 @@ export interface components {
             allowed_groups?: components["schemas"]["SpecializationGroup"][];
         };
         /** @enum {string} */
-        SpecializationGroup: "CW" | "TE";
+        SpecializationGroup: "CW" | "TE" | "AN";
         TeamSpecialization: {
             code: string;
             label_en: string;
