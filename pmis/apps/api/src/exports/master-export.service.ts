@@ -113,7 +113,7 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, '');
 const letterCode = (letter: string) => `m_${letter.toLowerCase()}`;
 
 /**
- * Master-format export (contract 0.2.2, 0.2.3, 0.2.5, 0.15.34; CLAUDE.md "Full project export to a Master file, on demand"). The request checks the `export`
+ * Master-format export (contract 0.2.2, 0.2.3, 0.2.5, 0.15.34; owner-answers-2026-11-04.md "Full project export to a Master file, on demand"). The request checks the `export`
  * grant per part (B3) and records a job; the workbook is written after the response, outside the request transaction, by a worker that runs with the
  * requester's own verified context (so row-level security and the read paths limit the content exactly as they limit the screens), streams the file to a
  * temporary file with the exceljs streaming writer and stores it in object storage, encrypted. The caller downloads it for 7 days. Start, completion and

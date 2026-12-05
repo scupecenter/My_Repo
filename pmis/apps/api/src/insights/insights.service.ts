@@ -456,6 +456,49 @@ export class InsightsService {
     return { items, no_holder: none };
   }
 
+  // ------------------------------------------------------------------ N-087
+  /**
+   * N-087 team overlay: the open tasks that have a planned date, with the person each one is pinned to (the claimant), for the Sites calendar.
+   * Same region rule as the workload report (Sites and Reports view). A task nobody claimed has `holder` null: it is not spread over everyone who could take it.
+   * Read only; at most 1000 rows, oldest date first.
+   */
+  async teamCalendar(_auth: AuthContext, q: Record<string, unknown>) {
+    const regions = await this.reportRegions();
+    const conds: Prisma.Sql[] = [Prisma.sql`t.planned_date IS NOT NULL`, this.scope(regions, q)];
+    for (const [key, op] of [["from", ">="], ["to", "<="]] as const) {
+      const d = oneParam(q, key);
+      if (d === undefined) continue;
+      if (!isCalendarDate(d)) throw problems.validation([{ path: `/${key}`, code: "invalid", message: `${key} is a date.` }]);
+      conds.push(Prisma.sql`t.planned_date ${Prisma.raw(op)} ${d}::date`);
+    }
+    const rows = await this.db.tx.$queryRaw<
+      { task_id: string; site_id: string; site_code: string; name_en: string; date: string; holder: string | null; late: boolean }[]
+    >(Prisma.sql`
+      SELECT t.id::text AS task_id, t.site_id::text AS site_id, s.site_code, td.name_en, to_char(t.planned_date, 'YYYY-MM-DD') AS date,
+             t.ball_in_court_user_id::text AS holder,
+             coalesce(sla_colour(CASE WHEN t.sla_start_date IS NULL OR r.id IS NULL THEN NULL ELSE cal_workdays_between(t.sla_start_date, cal_today(), r.calendar_id) END,
+                                 r.min_working_days, r.max_working_days) = 'red', false) AS late
+      FROM task_instances t
+      JOIN sites s ON s.id = t.site_id
+      JOIN task_definitions td ON td.id = t.task_def_id
+      LEFT JOIN sla_rules r ON r.id = t.sla_rule_id
+      WHERE t.state IN ('open', 'entry', 'in_review', 'in_approval') AND ${Prisma.join(conds, " AND ")}
+      ORDER BY t.planned_date, s.site_code COLLATE "C", td.name_en
+      LIMIT 1000`);
+    const refs = await this.view.userRefs([...new Set(rows.map((r) => r.holder).filter((x): x is string => !!x))]);
+    return {
+      items: rows.map((r) => ({
+        task_id: r.task_id,
+        site_id: r.site_id,
+        site_code: r.site_code,
+        name_en: r.name_en,
+        date: r.date,
+        late: r.late,
+        holder: r.holder ? (refs.get(r.holder) ?? { id: r.holder, display_name: "Unknown", employee_id: null }) : null,
+      })),
+    };
+  }
+
   // ------------------------------------------------------------------ X6
   /** What a task waits for: the predecessors not yet approved, the closed gate with its conditions (permits, suspensions) and open snags. */
   async blockedBy(auth: AuthContext, taskId: string) {
