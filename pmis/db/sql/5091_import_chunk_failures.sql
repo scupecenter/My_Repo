@@ -1,14 +1,13 @@
--- 2776_export_link_days (contract 0.15.2776, settings review item 6): the files and exports limits (files.limits, migration 2771) gain `export_link_days`, how many days a finished zip export stays available.
--- Mirror: db/sql/2776_export_link_days.sql (kept identical).
+-- 5091_import_chunk_failures (contract 0.15.2777, settings review item 6): the files and exports limits (files.limits, migration 2771) gain `import_max_chunk_failures`, how many times in a row a chunk of a template import run may fail before the run is abandoned.
+-- Mirror: db/sql/5091_import_chunk_failures.sql (kept identical).
 --
--- Why: the 7 days sat in doc_job_update (migration 037). The default stays 7, so nothing changes until an admin saves another number (1 to 90). The register import row cap and the media export size already have
--- their own settings (Security > Limits `register_import.max_rows`, and `media_export_max_items` in this card), so they are not repeated.
--- No table, no new setting key (the existing files.limits), no permission key, no role. Three functions are replaced whole (CREATE OR REPLACE keeps owner and grants of doc_job_update):
---   file_limits_json() and admin_save_file_limits() with the fifth number; doc_job_update() reads it instead of the literal 7 (all else unchanged).
+-- Why: IMPORT_MAX_CHUNK_FAILURES = 3 sat in the import job runner (the last of the five numbers of item 6 without a setting; the others are files.limits company_file_max_mb and media_export_max_items, Security > Limits register_import.max_rows, and the 200 MB hard ceiling, which stays in code).
+-- The default stays 3, so nothing changes until an admin saves another number (1 to 10).
+-- No table, no new setting key (the existing files.limits), no permission key, no role. Two functions are replaced whole (CREATE OR REPLACE keeps owner and grants): file_limits_json() and admin_save_file_limits() with the sixth number.
 
 CREATE OR REPLACE FUNCTION file_limits_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE s record; d jsonb := '{"company_file_max_mb": 25, "media_export_max_items": 1000, "presence_minutes": 5, "finance_scan_max_rows": 200, "export_link_days": 7}'::jsonb;
+DECLARE s record; d jsonb := '{"company_file_max_mb": 25, "media_export_max_items": 1000, "presence_minutes": 5, "finance_scan_max_rows": 200, "export_link_days": 7, "import_max_chunk_failures": 3}'::jsonb;
 BEGIN
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'files.limits';
   RETURN d || coalesce(s.value, '{}'::jsonb) || jsonb_build_object(
@@ -35,13 +34,13 @@ BEGIN
     errs := errs || public.reg_err_item('/', 'invalid', 'An object.');
   ELSE
     FOR k IN SELECT jsonb_object_keys(p_limits) LOOP
-      IF k NOT IN ('company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows', 'export_link_days') THEN
+      IF k NOT IN ('company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows', 'export_link_days', 'import_max_chunk_failures') THEN
         errs := errs || public.reg_err_item('/' || k, 'unknown_key', 'Unknown key.');
       END IF;
     END LOOP;
-    FOREACH k IN ARRAY ARRAY['company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows', 'export_link_days'] LOOP
-      lo := CASE k WHEN 'company_file_max_mb' THEN 1 WHEN 'media_export_max_items' THEN 10 WHEN 'presence_minutes' THEN 1 WHEN 'export_link_days' THEN 1 ELSE 50 END;
-      hi := CASE k WHEN 'company_file_max_mb' THEN 200 WHEN 'media_export_max_items' THEN 5000 WHEN 'presence_minutes' THEN 60 WHEN 'export_link_days' THEN 90 ELSE 5000 END;
+    FOREACH k IN ARRAY ARRAY['company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows', 'export_link_days', 'import_max_chunk_failures'] LOOP
+      lo := CASE k WHEN 'company_file_max_mb' THEN 1 WHEN 'media_export_max_items' THEN 10 WHEN 'presence_minutes' THEN 1 WHEN 'export_link_days' THEN 1 WHEN 'import_max_chunk_failures' THEN 1 ELSE 50 END;
+      hi := CASE k WHEN 'company_file_max_mb' THEN 200 WHEN 'media_export_max_items' THEN 5000 WHEN 'presence_minutes' THEN 60 WHEN 'export_link_days' THEN 90 WHEN 'import_max_chunk_failures' THEN 10 ELSE 5000 END;
       IF jsonb_typeof(p_limits -> k) IS DISTINCT FROM 'number' OR (p_limits ->> k) !~ '^[0-9]+$' THEN
         errs := errs || public.reg_err_item('/' || k, 'invalid', 'A whole number.');
       ELSIF (p_limits ->> k)::int NOT BETWEEN lo AND hi THEN
@@ -59,19 +58,6 @@ BEGIN
   RETURN after;
 END
 $$;
-
-CREATE OR REPLACE FUNCTION doc_job_update(p_job uuid, p_status text, p_progress numeric, p_files integer, p_size bigint, p_key text, p_error text) RETURNS void
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_status NOT IN ('queued', 'running', 'done', 'failed') THEN RAISE EXCEPTION 'unknown job status' USING ERRCODE = 'check_violation'; END IF;
-  UPDATE public.document_export_jobs SET status = p_status, progress = coalesce(p_progress, progress), file_count = coalesce(p_files, file_count),
-    size_bytes = coalesce(p_size, size_bytes), storage_key = coalesce(p_key, storage_key), error = p_error,
-    finished_at = CASE WHEN p_status IN ('done', 'failed') THEN now() ELSE finished_at END,
-    expires_at = CASE WHEN p_status = 'done' THEN now() + make_interval(days => coalesce((public.file_limits_json() ->> 'export_link_days')::int, 7)) ELSE expires_at END
-  WHERE id = p_job AND requested_by = public.app_actor();
-  IF NOT FOUND THEN RAISE EXCEPTION 'job not found' USING ERRCODE = 'insufficient_privilege'; END IF;
-END $$;
 
 DO $$
 DECLARE f text;
