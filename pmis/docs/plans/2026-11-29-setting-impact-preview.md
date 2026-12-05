@@ -9,3 +9,8 @@ Migration 0941 (db/sql/941_setting_impact_preview.sql), contract 0.15.941. Addit
 - **Tests**: API `test/setting-impact.test.ts`, web `settingImpact.test.tsx`, Playwright `e2e/setting-impact.spec.ts` (EN/AR).
 - **Third key, `contractors.performance`** (no migration, no new table, right or key): `ContractorPerformanceService.previewThresholds` runs the contractor report twice (saved and proposed thresholds) and returns counts per level, the number whose level changes and up to 10 samples. Needs the same `can_edit` as the save.
 - **Not built**: previews for other settings (add a key to the request when a setting needs one).
+
+## Follow-up (4101): health bands and expiry radar
+- `dashboard.health_bands` `{green, amber}`: the latest weekly snapshot of the health index (global and per region) coloured by the saved and by the proposed bands; the live score is not recomputed, the preview names the snapshot date.
+- `expiry.radar` `{enabled, registers}`: per register and date field, the approved current records (or active warehouse items) inside the notice window today (overdue days before to the longest lead after), saved against proposed, with those that enter and leave.
+- Read-only, needs the right of the save; nothing stored. Migration 4101 (`preview_health_bands`, `preview_expiry_radar`), contract 0.15.4101.

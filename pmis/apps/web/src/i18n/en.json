@@ -6791,7 +6791,18 @@
     "wip_under": "(within the limit)",
     "note": "Counts only. Nothing is saved or changed until you confirm.",
     "cperf_summary": "{{total}} contractors. With these values: red {{red}}, amber {{amber}}, good {{ok}}, not enough data {{none}}.",
-    "cperf_change": "Contractors whose level changes: {{changed}}. Now: red {{red}}, amber {{amber}}."
+    "cperf_change": "Contractors whose level changes: {{changed}}. Now: red {{red}}, amber {{amber}}.",
+    "band_green": "green",
+    "band_amber": "amber",
+    "band_red": "red",
+    "bands_none": "No weekly health snapshot exists yet, so there is nothing to compare.",
+    "bands_summary": "Latest weekly snapshot ({{date}}), {{regions}} regions. With these bands: green {{green}}, amber {{amber}}, red {{red}}.",
+    "bands_change": "Regions whose colour changes: {{changed}}. Now: green {{green}}, amber {{amber}}, red {{red}}.",
+    "bands_global": "Whole project score {{score}}: {{from}} → {{to}}.",
+    "bands_note": "Uses the latest saved weekly snapshot; the live score is not recalculated. Old snapshots are not rewritten.",
+    "radar_summary": "Records inside a notice window today: {{now}} now, {{after}} with this setting.",
+    "radar_item": "{{now}} → {{after}} (new {{newly}}, leaving {{left}})",
+    "radar_note": "Counts approved records (and active warehouse items) by their date. Notices already sent are not sent again."
   },
   "changeLog": {
     "title": "Change log",

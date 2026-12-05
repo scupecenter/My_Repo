@@ -10999,7 +10999,7 @@ export interface paths {
         put?: never;
         /**
          * What a proposed value of a setting would change, before it is saved (0.15.941)
-         * @description A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`) or `kanban.wip_limits` (body `{limits}`). 422 for a value out of range or an unknown key.
+         * @description A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`), `kanban.wip_limits` (body `{limits}`) or `contractors.performance` (body `{thresholds}`, the same object the save takes). 422 for a value out of range or an unknown key.
          */
         post: operations["previewSettingImpact"];
         delete?: never;
@@ -31696,7 +31696,7 @@ export interface components {
         };
         SettingImpactRequest: {
             /** @enum {string} */
-            key: "tasks.idle_alert" | "kanban.wip_limits" | "contractors.performance";
+            key: "tasks.idle_alert" | "kanban.wip_limits" | "contractors.performance" | "dashboard.health_bands" | "expiry.radar";
             body: {
                 [key: string]: unknown;
             };
@@ -31737,6 +31737,52 @@ export interface components {
                 limit_after: number | null;
                 over_now: boolean;
                 over_after: boolean;
+            }[];
+        };
+        /** @description 0.15.4101. The latest weekly snapshot of the health index coloured by the saved and the proposed bands (the live score is not recomputed). */
+        HealthBandsImpactPreview: {
+            /** @enum {string} */
+            key: "dashboard.health_bands";
+            current: {
+                [key: string]: unknown;
+            };
+            proposed: {
+                [key: string]: unknown;
+            };
+            /** Format: date */
+            snapshot_date?: string | null;
+            global?: {
+                [key: string]: unknown;
+            } | null;
+            regions: number;
+            now: {
+                [key: string]: number;
+            };
+            after: {
+                [key: string]: number;
+            };
+            changed: number;
+            samples: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** @description 0.15.4101. Per register and date field, the records inside the notice window today with the saved and the proposed entry. */
+        ExpiryRadarImpactPreview: {
+            /** @enum {string} */
+            key: "expiry.radar";
+            enabled_now: boolean;
+            enabled_after: boolean;
+            now: number;
+            after: number;
+            items: {
+                register_key: string;
+                field: string;
+                saved: boolean;
+                proposed: boolean;
+                now: number;
+                after: number;
+                newly: number;
+                left: number;
             }[];
         };
         ContractorImpactPreview: {
@@ -51225,7 +51271,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"];
+                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"] | components["schemas"]["HealthBandsImpactPreview"] | components["schemas"]["ExpiryRadarImpactPreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];

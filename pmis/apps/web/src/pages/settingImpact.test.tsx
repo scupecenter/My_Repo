@@ -49,4 +49,29 @@ describe('Affected-preview before saving a setting', () => {
     expect(await screen.findByTestId('impact-contractors-summary')).toBeInTheDocument();
     expect(await screen.findByTestId('impact-contractors-samples')).toBeInTheDocument();
   });
+
+  it('the health bands dialog shows the regions whose colour changes', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderSettings('/admin/settings/dashboard');
+    const green = await screen.findByTestId('health-bands-green');
+    await u.clear(green);
+    await u.type(green, '90');
+    await u.click(screen.getByTestId('health-bands-save'));
+    expect(await screen.findByTestId('impact-bands-summary')).toHaveTextContent(/2026-11-29/);
+    expect(screen.getByTestId('impact-bands-change')).toHaveTextContent(/2/);
+    expect(await screen.findByTestId('impact-bands-samples')).toBeInTheDocument();
+  });
+
+  it('the expiry radar dialog shows the records that enter the notice window', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderSettings('/admin/settings/alerts/expiry');
+    await screen.findByTestId('radar-row-permits_hse');
+    await u.type(screen.getByTestId('radar-lead-input-permits_hse'), '60');
+    await u.click(screen.getByTestId('radar-lead-add-permits_hse'));
+    await u.click(screen.getByTestId('radar-save'));
+    expect(await screen.findByTestId('impact-radar-summary')).toBeInTheDocument();
+    expect(await screen.findByTestId('impact-radar-items')).toBeInTheDocument();
+  });
 });
