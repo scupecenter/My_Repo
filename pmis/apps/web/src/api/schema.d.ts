@@ -29890,6 +29890,10 @@ export interface components {
             sections?: {
                 [key: string]: string;
             };
+            /** @description 0.15.3901: columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry follows half, then full. */
+            widths: {
+                [key: string]: 2 | 3 | 4 | 6;
+            };
             version: number;
         };
         /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
@@ -29938,6 +29942,10 @@ export interface components {
             sections?: {
                 [key: string]: string;
             };
+            /** @description 0.15.3901: optional, absent keeps the stored widths. Columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry follows half, then full. */
+            widths?: {
+                [key: string]: 2 | 3 | 4 | 6;
+            };
             /** @description The version read with the layout; 0 for a tab not customised yet. */
             version: number;
         };
@@ -29950,11 +29958,19 @@ export interface components {
             sections?: {
                 [key: string]: string;
             };
+            /** @description 0.15.3901: columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry follows half, then full. */
+            widths: {
+                [key: string]: 2 | 3 | 4 | 6;
+            };
             version: number;
         };
         UserDashboardTemplateTab: {
             order: string[];
             hidden: string[];
+            /** @description 0.15.3901: optional card widths (columns of the 6 column grid). */
+            widths?: {
+                [key: string]: 2 | 3 | 4 | 6;
+            };
         };
         /** @description 0.15.585: the tab layouts of a template; a tab it omits keeps the global layout when applied. */
         UserDashboardTemplateLayouts: {

@@ -10,6 +10,49 @@ export interface TabLayout {
   half?: string[];
   /** DB-R: a heading shown above a card, by card code. */
   sections?: Record<string, string>;
+  /** Columns a card spans on the 6 column grid (personal layouts only; a card without an entry is full width). */
+  widths?: Record<string, number>;
+}
+
+/** Per-user card widths (contract 0.15.862): a third, half, two thirds or the full row of a 6 column grid. */
+export const CARD_SPANS = [2, 3, 4, 6] as const;
+export const FULL_SPAN = 6;
+/** The span of the half-width preset. */
+export const HALF_SPAN = 3;
+
+/** The columns a card spans (full when it has no valid entry). */
+export function spanOf(widths: Record<string, number> | undefined, code: string): number {
+  const w = widths?.[code];
+  return (CARD_SPANS as readonly number[]).includes(w ?? 0) ? (w as number) : FULL_SPAN;
+}
+
+/** The span nearest to a dragged width: `px` of a row that is `rowPx` wide. */
+export function snapSpan(px: number, rowPx: number): number {
+  if (!(rowPx > 0)) return FULL_SPAN;
+  const cols = (Math.max(0, px) / rowPx) * FULL_SPAN;
+  return CARD_SPANS.reduce((best, c) => (Math.abs(c - cols) < Math.abs(best - cols) ? c : best), FULL_SPAN as number);
+}
+
+/** The next span a keyboard step gives: -1 narrower, +1 wider, kept inside the allowed spans. */
+export function stepSpan(current: number, dir: -1 | 1): number {
+  const i = (CARD_SPANS as readonly number[]).indexOf(current);
+  const at = i < 0 ? CARD_SPANS.length - 1 : i;
+  return CARD_SPANS[Math.min(CARD_SPANS.length - 1, Math.max(0, at + dir))]!;
+}
+
+/** Widths to store: only the cards narrower than full, so the stored object stays small. */
+export function compactWidths(widths: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(Object.entries(widths).filter(([, v]) => (CARD_SPANS as readonly number[]).includes(v) && v !== FULL_SPAN));
+}
+
+/**
+ * One width model for both ways of setting a card's width. The span of a card is its own entry in `widths` when it has a valid one; otherwise a card in
+ * `half` takes half a row (the half-width preset of DB-R is a span of 3); otherwise the full row. Layouts saved with only `half` render as they always did.
+ */
+export function effectiveSpan(widths: Record<string, number> | undefined, half: readonly string[] | undefined, code: string): number {
+  const w = widths?.[code];
+  if ((CARD_SPANS as readonly number[]).includes(w ?? 0)) return w as number;
+  return half?.includes(code) ? HALF_SPAN : FULL_SPAN;
 }
 
 export interface CardRow {
@@ -69,6 +112,11 @@ export function cellClass(half: boolean): string {
   return half ? "min-w-0" : "min-w-0 md:col-span-2";
 }
 
+/** The width presets on the unified span model: the half flag of a row is a span of 3, and a card set to a preset drops its own span so the preset applies. */
+export function presetWidths(widths: Record<string, number>, code: string): Record<string, number> {
+  return Object.fromEntries(Object.entries(widths).filter(([k]) => k !== code));
+}
+
 /** Moves the row at `index` one place up (`-1`) or down (`+1`); a move past either end changes nothing. */
 export function moveRow(
   rows: CardRow[],
@@ -114,13 +162,14 @@ export function templateLayouts(
   tabs: readonly string[],
   personal: Record<string, TabLayout> | undefined,
   global: Record<string, TabLayout> | undefined,
-  edited: { tab: string; rows: CardRow[] },
+  edited: { tab: string; rows: CardRow[]; widths?: Record<string, number> },
 ): Record<string, TabLayout> {
   const out: Record<string, TabLayout> = {};
   for (const t of tabs) {
     const l =
       t === edited.tab ? toLayout(edited.rows) : effectiveLayout(t, personal, global);
-    out[t] = { order: [...(l?.order ?? [])], hidden: [...(l?.hidden ?? [])] };
+    const w = t === edited.tab && edited.widths ? edited.widths : l?.widths;
+    out[t] = { order: [...(l?.order ?? [])], hidden: [...(l?.hidden ?? [])], ...(w && Object.keys(compactWidths(w)).length ? { widths: compactWidths(w) } : {}) };
   }
   return out;
 }

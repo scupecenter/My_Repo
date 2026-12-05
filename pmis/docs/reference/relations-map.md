@@ -343,6 +343,8 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 
+**Dashboard card widths (3901).** `dash_user_layouts.widths` jsonb (card code to 2, 3, 4 or 6 columns of the 6 column grid) beside `half` (1290), same row level security, version check and Reset; `dash_my_layout_save` gains a 7 argument form and `dash_my_layouts()` returns `widths`. A card without an entry follows `half`, then full. Templates carry widths (an old template applies full width); the Settings default (1365) may carry `widths` per tab, validated in `admin_save_dashboard_settings`. Personal display preference: the caller's own rows, no grant, permission or audit change.
+
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
 

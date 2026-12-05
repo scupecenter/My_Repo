@@ -9,6 +9,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3901 (2026-12-02): dashboard card widths (migration 3901, mirror `db/sql/3901_dash_card_spans.sql`). Additive on 1290. The tab of `GET /me/dashboard-layout` and the saved tab carry `widths` (card code to 2, 3, 4 or 6 columns of a 6 column grid; a card without an entry follows `half`, then full width). `PUT /me/dashboard-layout/{tab}` takes an optional `widths` (absent keeps the stored widths; unknown card or a width outside 2, 3, 4, 6 answers 422 `validation_failed`). A template tab may carry `widths`; an older template applies with full width cards. The default layout in Settings > Dashboard may carry `widths` per tab with the same rules. Personal display preference like 0.15.585: the caller's own rows only, no grant or audit change.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -38906,13 +38907,14 @@ components:
     UserDashboardTab:
       type: object
       description: '0.15.585: the caller''s own card order and hidden cards of one dashboard tab, with the version to send back on save.'
-      required: [order, hidden, version]
+      required: [order, hidden, widths, version]
       additionalProperties: false
       properties:
         order: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: "The shown cards, in display order."}
         hidden: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: The hidden cards.}
         half: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
         sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
+        widths: {type: object, additionalProperties: {type: integer, enum: [2, 3, 4, 6]}, description: "0.15.3901: columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry follows half, then full."}
         version: {type: integer, minimum: 1}
     UserDashboardLayouts:
       type: object
@@ -38976,10 +38978,11 @@ components:
         hidden: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
         half: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
         sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
+        widths: {type: object, additionalProperties: {type: integer, enum: [2, 3, 4, 6]}, description: "0.15.3901: optional, absent keeps the stored widths. Columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry follows half, then full."}
         version: {type: integer, minimum: 0, description: The version read with the layout; 0 for a tab not customised yet.}
     UserDashboardLayoutSaved:
       type: object
-      required: [tab, order, hidden, version]
+      required: [tab, order, hidden, widths, version]
       additionalProperties: false
       properties:
         tab: {type: string, enum: [pmo, cw, te]}
@@ -38987,6 +38990,7 @@ components:
         hidden: {type: array, items: {type: string}}
         half: {type: array, items: {type: string}}
         sections: {type: object, additionalProperties: {type: string}}
+        widths: {type: object, additionalProperties: {type: integer, enum: [2, 3, 4, 6]}, description: "0.15.3901: columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry follows half, then full."}
         version: {type: integer, minimum: 1}
     UserDashboardTemplateTab:
       type: object
@@ -38995,6 +38999,8 @@ components:
       properties:
         order: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
         hidden: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
+        widths: {type: object, additionalProperties: {type: integer, enum: [2, 3, 4, 6]}, description: '0.15.3901: optional card widths (columns of the 6 column grid).'}
+
     UserDashboardTemplateLayouts:
       type: object
       description: '0.15.585: the tab layouts of a template; a tab it omits keeps the global layout when applied.'
