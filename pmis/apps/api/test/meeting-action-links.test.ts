@@ -19,7 +19,7 @@ beforeAll(async () => {
   issueId = randomUUID();
   await db.query(`INSERT INTO register_records (entity_id, version_no, is_current, register_key, site_id, region_id, state, data) VALUES ($1, 1, true, 'issues', $2, 5, 'approved', '{"pending_issue":"F3 issue","raised_date":"2026-12-03"}')`, [issueId, site.id]);
   riskId = randomUUID();
-  await db.query(`INSERT INTO register_records (entity_id, version_no, is_current, register_key, region_id, state, data) VALUES ($1, 1, true, 'risks', 5, 'approved', $2)`, [riskId, JSON.stringify({ risk_id: `F3-${randomUUID().slice(0, 6)}`, risk_statement: 'F3 risk', probability: '2', impact: '2' })]);
+  await db.query(`INSERT INTO register_records (entity_id, version_no, is_current, register_key, is_global, state, data) VALUES ($1, 1, true, 'risks', true, 'approved', $2)`, [riskId, JSON.stringify({ risk_id: `F3-${randomUUID().slice(0, 6)}`, risk_statement: 'F3 risk', probability: '2', impact: '2' })]);
 });
 afterAll(async () => { await db.end(); });
 

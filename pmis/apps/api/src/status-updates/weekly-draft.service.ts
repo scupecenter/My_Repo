@@ -63,10 +63,10 @@ export class WeeklyDraftService {
              coalesce(u.display_name, i.data ->> 'owner_text') AS owner
       FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.data,
               coalesce(r.data ->> 'pending_issue', '?') AS title,
-              public.p4a_status(r.data ->> 'issue_status')::text AS status,
-              public.p4a_date(r.data ->> 'raised_date') AS raised_date,
+              (CASE WHEN lower(coalesce(r.data ->> 'issue_status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(r.data ->> 'issue_status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(r.data ->> 'issue_status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text AS status,
+              (CASE WHEN r.data ->> 'raised_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (r.data ->> 'raised_date')::date END) AS raised_date,
               CASE WHEN r.data ->> 'owner_user' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (r.data ->> 'owner_user')::uuid END AS owner_id
-            FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND r.site_id IS NOT NULL ORDER BY r.entity_id, r.version DESC) i
+            FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND r.site_id IS NOT NULL ORDER BY r.entity_id, r.version_no DESC) i
       LEFT JOIN users u ON u.id = i.owner_id
       WHERE i.site_id = ${siteId}::uuid AND i.raised_date IS NOT NULL AND i.status IN ('open', 'in_progress')
       ORDER BY i.raised_date, i.id`);

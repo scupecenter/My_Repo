@@ -561,7 +561,7 @@ export class SitesService {
     const counts = await this.db.tx.$queryRaw<{ open_snags: bigint; open_issues: bigint; documents_missing: bigint }[]>(Prisma.sql`
       SELECT (SELECT count(*) FROM snags WHERE site_id = ${site.id}::uuid AND status IN ('open', 'fix_uploaded', 'in_review')) AS open_snags,
         (SELECT count(*) FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id, r.site_id, r.data FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) i
-          WHERE i.site_id = ${site.id}::uuid AND public.p4a_date(i.data ->> 'raised_date') IS NOT NULL AND public.p4a_status(i.data ->> 'issue_status')::text IN ('open', 'in_progress')) AS open_issues,
+          WHERE i.site_id = ${site.id}::uuid AND (CASE WHEN i.data ->> 'raised_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (i.data ->> 'raised_date')::date END) IS NOT NULL AND (CASE WHEN lower(coalesce(i.data ->> 'issue_status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(i.data ->> 'issue_status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(i.data ->> 'issue_status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text IN ('open', 'in_progress')) AS open_issues,
         (SELECT count(*) FROM document_slots ds JOIN document_types dt ON dt.id = ds.doc_type_id
            WHERE ds.site_id = ${site.id}::uuid AND ds.status = 'missing' AND dt.is_mandatory) AS documents_missing`);
     const cluster = site.cluster_id ? await this.clusterProgress(String(site.cluster_id), String(site.cluster_code)) : null;
