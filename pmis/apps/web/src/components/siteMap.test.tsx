@@ -93,6 +93,15 @@ describe('site map rules (lib/siteMap)', () => {
 });
 
 describe('SiteMap', () => {
+  it('an empty map says why instead of showing a blank panel (SUP-15)', async () => {
+    await signIn('pm');
+    const noXY = ROWS.filter((r) => !r.has_coordinates);
+    server.use(http.get(`${API_BASE}/dashboard/site-map`, () => HttpResponse.json({
+      as_of: new Date().toISOString(), scope_regions: null, counts: { total: 1, cancelled: 0, with_coordinates: 0, without_coordinates: 1 }, streams: STREAMS, milestones: MAP_MILESTONES, items: noXY,
+    })));
+    page();
+    expect(await screen.findByTestId('map-empty', {}, { timeout: T })).toBeInTheDocument();
+  }, T);
   it('shows the legend with counts per colour, the drawn count and the link to the sites without coordinates', async () => {
     await signIn('pm');
     useRows();
@@ -237,4 +246,14 @@ describe('SiteMap', () => {
     expect(await screen.findByTestId('sites-map')).toBeInTheDocument();
     expect(await screen.findByTestId('map-legend-on_air')).toBeInTheDocument();
   }, T);
+});
+
+describe('navigateHref (N-094)', () => {
+  it('is a geo link for valid coordinates and null otherwise', async () => {
+    const { navigateHref } = await import('@/lib/siteMap');
+    expect(navigateHref(32.8872, 13.1913)).toBe('geo:32.887200,13.191300');
+    expect(navigateHref(null, 13)).toBeNull();
+    expect(navigateHref(91, 13)).toBeNull();
+    expect(navigateHref(10, 181)).toBeNull();
+  });
 });
