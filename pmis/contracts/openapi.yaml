@@ -499,6 +499,7 @@ info:
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
+    - 0.15.5080 (2026-12-05): the end-to-end CW bounds E2E-B1 / B2 / B3 as data (decision D40; migration 5080, mirror `db/sql/5080_sla_e2e_bounds.sql`). Additive. `GET /settings/sla-e2e-bounds` (`SlaE2eBounds`, ETag) lists the three bounds, fixed for every site, seeded 11-23 (adaption only), 22-38 (tower, rooftop), 38-62 (tower, greenfield) in working days; `PUT /settings/sla-e2e-bounds` (step-up, reason, If-Match; System Admin or a delegate of `task_definitions` edit for all regions, the gate of `PUT /settings/scenario-rules`; audited `sla_e2e_bounds_update`) saves the three together (422 `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`). `GET /sites/{site_id}/sla-e2e` (`SlaE2eSite`) evaluates one site: the variant by scope (adaption only, or a tower by the Master O value RT / GF), the start (the PR date when the CW is outsourced, else the PO / WO date), the end (the CW PAC), the elapsed working days (to today until the PAC), the bound and the colour. No B-5 bound is added when the site has an analysis: the E2E bound is the same with or without one (`b5_bound_added` is always false).
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -4819,6 +4820,23 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /sites/{site_id}/sla-e2e:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSiteSlaE2e
+      summary: The end-to-end CW evaluation of the site (D40)
+      description: '0.15.5080. Needs `sites` view in the site''s region. `code` is null (and `applies` false) for a site with no CW or a tower with no RT / GF value. `elapsed_wd` is null while the start date is missing; it runs to today until the CW PAC is approved (`complete` false).'
+      responses:
+        '200':
+          description: The evaluation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlaE2eSite' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /sites/{site_id}/change-proposals:
     parameters:
       - $ref: '#/components/parameters/SiteId'
@@ -10441,6 +10459,49 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ScenarioRuleList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/sla-e2e-bounds:
+    get:
+      tags: [settings]
+      operationId: getSlaE2eBounds
+      summary: The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40)
+      description: '0.15.5080. Needs `admin.settings` view. Working days, the same for every site. The bound never includes a B-5 (STA / ST) share, with or without an analysis.'
+      responses:
+        '200':
+          description: The bounds.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlaE2eBounds' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setSlaE2eBounds
+      summary: Save the three end-to-end CW bounds (step-up, reason, If-Match, audited)
+      description: '0.15.5080. System Admin, or a delegation of `task_definitions` edit for all regions. The three codes are sent together; the new bounds apply to every site at once.'
+      x-step-up: true
+      x-db-path: admin_save_sla_e2e_bounds
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlaE2eBoundsInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlaE2eBounds' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
@@ -29917,6 +29978,60 @@ components:
         flag_condition: { type: [string, 'null'], description: 'An extra site condition, for example `rt_or_gf=RT` (B-10a and B-10b split B10 by the Master O value).' }
         inherited: { type: boolean, description: 'The Master value is kept for compatibility only and does not measure a real cycle (B-6, Q13).' }
         note: { type: [string, 'null'] }
+    SlaE2eBound:
+      type: object
+      required: [sla_code, name_en, from_to, applies_when, min_working_days, max_working_days]
+      properties:
+        sla_code: { type: string, enum: [E2E-B1, E2E-B2, E2E-B3] }
+        name_en: { type: string }
+        from_to: { type: string }
+        applies_when: { type: string }
+        min_working_days: { type: integer, minimum: 0, maximum: 365 }
+        max_working_days: { type: integer, minimum: 0, maximum: 365 }
+        updated_at: { type: string, format: date-time }
+    SlaE2eBounds:
+      type: object
+      required: [version, items]
+      description: '0.15.5080 (D40). The three fixed end-to-end CW bounds, in working days.'
+      properties:
+        version: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/SlaE2eBound' } }
+    SlaE2eBoundsInput:
+      type: object
+      additionalProperties: false
+      required: [reason, items]
+      properties:
+        reason: { $ref: '#/components/schemas/Reason' }
+        items:
+          type: array
+          minItems: 3
+          maxItems: 3
+          description: 'All three codes exactly once. Errors: `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`.'
+          items:
+            type: object
+            additionalProperties: false
+            required: [sla_code, min_working_days, max_working_days]
+            properties:
+              sla_code: { type: string, enum: [E2E-B1, E2E-B2, E2E-B3] }
+              min_working_days: { type: integer, minimum: 0, maximum: 365 }
+              max_working_days: { type: integer, minimum: 0, maximum: 365 }
+    SlaE2eSite:
+      type: object
+      required: [site_id, code, applies, start_date, start_source, end_date, complete, elapsed_wd, min_working_days, max_working_days, colour, b5_bound_added]
+      description: '0.15.5080 (D40). The end-to-end CW evaluation of one site.'
+      properties:
+        site_id: { type: string, format: uuid }
+        code: { type: [string, 'null'], enum: [E2E-B1, E2E-B2, E2E-B3, null], description: 'E2E-B1 for adaption only; E2E-B2 / E2E-B3 for a tower by the Master O value RT / GF; null when none applies.' }
+        applies: { type: boolean }
+        start_date: { type: [string, 'null'], format: date, description: 'The PR date (task B1) when the CW is outsourced, else the PO / WO date (task B2).' }
+        start_source: { type: [string, 'null'], enum: [pr_date, po_wo_date, null] }
+        end_date: { type: [string, 'null'], format: date, description: 'The CW PAC (task B13), once approved.' }
+        complete: { type: boolean }
+        elapsed_wd: { type: [integer, 'null'], description: 'Working days from the start (start day not counted) to the PAC, or to today while it is open. Null while the start date is missing.' }
+        min_working_days: { type: [integer, 'null'] }
+        max_working_days: { type: [integer, 'null'] }
+        colour: { type: string, enum: [none, green, amber, red] }
+        b5_bound_added: { type: boolean, description: 'Always false: no B-5 bound is added for a site with an analysis (D40).' }
     ScenarioRule:
       type: object
       required: [task_code, scenario, rule, flag_expr, reason]

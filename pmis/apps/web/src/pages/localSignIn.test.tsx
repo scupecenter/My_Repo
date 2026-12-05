@@ -314,6 +314,8 @@ describe('hybrid mode list', () => {
       // contract 0.12.0 (P1): scenario applicability, scope exceptions, gate history, scenario rules, SLA sheet columns
       'GET /sites/:id/applicability', 'POST /sites/:id/applicability/apply', 'POST /sites/:id/scope-exceptions', 'POST /sites/:id/scope-exceptions/:exceptionId/revoke',
       'GET /sites/:id/gate-events', 'GET /settings/scope-flags', 'PUT /settings/scope-flags', 'GET /settings/scenario-rules', 'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns',
+      // D40 (0.15.5080): end-to-end CW bounds
+      'GET /settings/sla-e2e-bounds', 'PUT /settings/sla-e2e-bounds', 'GET /sites/:id/sla-e2e',
       // contract 0.12.1: P7 warehouse (TE dispatch, region WL vendors, missing configuration, numbering)
       'GET /warehouse/dispatch-status',
       'GET /warehouse/materials-flow',

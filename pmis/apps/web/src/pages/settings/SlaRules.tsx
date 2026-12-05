@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import { SlaE2eBounds } from "./SlaE2eBounds";
 import { SlaTasksPanel } from "./SlaTasksPanel";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -690,6 +691,7 @@ export function SlaRules() {
   return (
     <div className="space-y-4" data-testid="page-sla">
       <SlaTasksPanel />
+      <SlaE2eBounds />
       <SlaBulkAdmin />
       <section className="card space-y-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
