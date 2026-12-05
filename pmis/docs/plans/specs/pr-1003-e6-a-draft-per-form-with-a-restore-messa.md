@@ -49,3 +49,5 @@ Tests:
 - `apps/web/src/lib/formDraft.test.tsx`
 Docs:
 - `docs/changelog-fragments/2026-11-29-e6-form-drafts.md`
+
+> Update: reworked onto main's server-side `useFormDraft`. The runtime, test and string changes listed below were dropped as already on main; this PR now holds notes only.
