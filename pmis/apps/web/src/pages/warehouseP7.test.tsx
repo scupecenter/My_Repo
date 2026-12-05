@@ -134,7 +134,7 @@ describe('P7 in the Warehouse screen', () => {
     const l = { item_id: '11111111-1111-4111-8111-111111111111', item_code: 'ANT-900', qty: 4 };
     const dn = { id: 'c1', doc_no: 'DN-2026-0500', record_type: 'te_dn', kind: 'issue', status: 'posted', site_id: '22222222-2222-4222-8222-222222222222', site_code: 'TRP-001', register_record_id: 'e1', lines: [l], version: 1, doc_no_locked: true, reserved: false, created_at: '2026-10-20T08:00:00Z' };
     server.use(
-      http.get(`${API_BASE}/warehouse/movements`, () => HttpResponse.json({ items: [dn], next_cursor: null })),
+      http.get(`${API_BASE}/warehouse/movements`, () => HttpResponse.json({ items: [dn], page: { limit: 200, next_cursor: null, total: 1 } })),
       http.post(`${API_BASE}/warehouse/movements`, async ({ request }) => { posted = { body: (await request.json()) as never }; return HttpResponse.json({ ...dn, id: 'c2', doc_no: 'RN-2026-0501', record_type: 'te_rn', status: 'pending' }); }),
     );
     show('/warehouse');
