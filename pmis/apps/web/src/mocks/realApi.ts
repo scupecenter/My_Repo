@@ -676,6 +676,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
   ['get', '/tasks/:task_id/checklist'],
+  // Contract 0.15.1452: time tracking (ENG-12)
+  ['get', '/time/week'], ['put', '/time/entries'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'], ['post', '/time/timer/start'], ['post', '/time/timer/stop'],
   ['post', '/tasks/:task_id/checklist'],
   ['patch', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/tasks/:task_id/checklist/:item_id'],
@@ -692,8 +694,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/financial_advances/advance-options'],
   ['get', '/registers/site-relations/:site_id'],
   ['get', '/registers/links/health'],
-  ['get', '/registers/:key/link-suggest/:field'],
-  ['get', '/registers/:key/save-warnings'],
   ['get', '/registers/:key/link-derive/:field'],
   ['get', '/settings/register-link-derive'],
   ['put', '/settings/register-link-derive'],
