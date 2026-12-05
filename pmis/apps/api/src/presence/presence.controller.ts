@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
