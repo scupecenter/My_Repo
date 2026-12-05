@@ -1,7 +1,7 @@
 import { Archive, Download } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
 import { RecordLockButton } from './RecordLockButton';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadDocument, useDocuments, zipDownload, type DocFilters, type DocumentListItem } from '@/api/documents';
@@ -16,10 +16,10 @@ const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template',
 const STATUSES = ['uploaded', 'in_review', 'approved', 'rejected'] as const;
 
 /**
- * The Documents tab of a site (CLAUDE.md "Documents and QC"): every file of the site's slots with filters and version history, single downloads,
+ * The Documents tab of a site (owner-answers-2026-11-04.md "Documents and QC"): every file of the site's slots with filters and version history, single downloads,
  * and the bulk zip (the files you ticked, or everything the filters show). "All sites" lifts the site filter, for a document type or a stage across sites.
  */
-export function SiteDocuments({ siteId, stages }: { siteId: string; stages: PipelineNode[] }) {
+export function SiteDocuments({ siteId, stages, highlightId }: { siteId: string; stages: PipelineNode[]; highlightId?: string | null }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const [f, setF] = useState({ stage_code: '', doc_code: '', kind: '', slot_status: '', q: '', history: false, all: false });
@@ -32,6 +32,12 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
   };
   const q = useDocuments(filters);
   const rows = q.data ?? [];
+  // A-07: ?doc= names a document slot, not a file; the row is keyed by its file. Bring the linked row into view once the list loads.
+  const linked = highlightId ? rows.find((r) => r.slot_id === highlightId) ?? null : null;
+  useEffect(() => {
+    if (!linked) return;
+    document.querySelector(`[data-testid="doc-row-${linked.file.id}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [linked]);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF({ ...f, [k]: v }); setPicked(new Set()); };
   const fail = (e: unknown) => toast(e instanceof ApiError && e.status === 403 ? t('errors.forbidden') : e instanceof ApiError && e.code === 'validation_failed' ? t('docs.zip_empty') : t('docs.zip_failed'), 'err');
   const zip = (scope: Parameters<typeof zipDownload>[0]) => { setBusy(true); void zipDownload(scope).then((n) => toast(t('docs.zip_done', { name: n })), fail).finally(() => setBusy(false)); };
@@ -94,7 +100,7 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
       </div>
       {busy && <p role="status" className="mb-2 text-sm text-mute" data-testid="docs-zip-busy">{t('docs.zip_running')}</p>}
       {q.isError && <p role="alert" className="text-lateInk" data-testid="docs-error">{q.error instanceof ApiError && q.error.status === 403 ? t('errors.forbidden') : t('errors.generic')}</p>}
-      <StandardTable screen={f.all ? 'site-documents-all' : 'site-documents'} testid="docs-table" cols={cols} rows={rows} rowId={(r) => r.file.id} rowTestId={(r) => `doc-row-${r.file.id}`}
+      <StandardTable screen={f.all ? 'site-documents-all' : 'site-documents'} testid="docs-table" cols={cols} rows={rows} rowId={(r) => r.file.id} rowTestId={(r) => `doc-row-${r.file.id}`} activeId={linked?.file.id ?? null}
         rowAttrs={(r) => ({ 'data-current': String(r.file.is_current) })} loading={q.isLoading} query={f.q} onQuery={(v) => set('q', v)} searchTestId="docs-filter-q"
         empty={t('docs.empty')} exportName="site-documents" noun="documents" />
     </section>
