@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useAckAlert, useAlerts, type SecurityAlert } from '@/api/logs';
@@ -16,9 +17,16 @@ export function SecurityAlerts() {
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true);
-  const [status, setStatus] = useState('open');
+  const [sp] = useSearchParams();
+  // A-05: a notification or mail link names one alert (?id=). Show every status so an acknowledged alert is found too, then bring its row into view.
+  const wantId = sp.get('id');
+  const [status, setStatus] = useState(wantId ? '' : 'open');
   const q = useAlerts(status), ack = useAckAlert();
   const [target, setTarget] = useState<SecurityAlert | null>(null);
+  useEffect(() => {
+    if (!wantId || !q.isSuccess) return;
+    document.querySelector(`[data-testid="alert-${wantId}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [wantId, q.isSuccess, q.data]);
   if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
   return (
     <div data-testid="page-security-alerts" className="space-y-3">
@@ -29,7 +37,7 @@ export function SecurityAlerts() {
       {q.isLoading ? <LoadingSkeleton /> : (
         <ul className="space-y-2" data-testid="alerts-list">
           {q.items.map((a) => (
-            <li key={a.id} data-testid={`alert-${a.id}`} data-status={a.status} className="card space-y-1 p-3 text-sm">
+            <li key={a.id} data-testid={`alert-${a.id}`} data-status={a.status} className={`card space-y-1 p-3 text-sm ${a.id === wantId ? 'bg-accentSoft ring-2 ring-accent' : ''}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`chip ${SEV[a.severity]}`}>{t(`logs.sev_${a.severity}`)}</span>
                 <span className="mono text-xs" dir="ltr">{a.rule}</span>
