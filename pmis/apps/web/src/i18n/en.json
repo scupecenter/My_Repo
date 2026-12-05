@@ -1084,7 +1084,11 @@
     "react_ack": "Acknowledged",
     "resolve": "Mark resolved",
     "resolved": "Resolved",
-    "reopen": "Reopen"
+    "reopen": "Reopen",
+    "assigned_to": "Assigned to {{name}}",
+    "assignment_due": "due {{date}}",
+    "assignment_done": "Action done",
+    "assignment_open": "Action open"
   },
   "drawer": {
     "actual_default": "Default: today. Change it if the work was finished on another day. It is saved when you submit.",
