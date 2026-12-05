@@ -59,6 +59,7 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
+import { useWidgetRegistry } from "@/api/widgetRegistry";
 import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
@@ -630,6 +631,7 @@ export function Dashboard() {
     tabRefs.current[j]?.focus();
   };
   const dashSettings = useDashboardSettings();
+  const widgetRegistry = useWidgetRegistry(); // ENG-26: the shared registry; switched off it changes nothing
   const myLayouts = useMyDashboardLayouts();
   // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
   const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
@@ -1713,6 +1715,7 @@ export function Dashboard() {
                     ops={ops.data}
                     siteLink={(stream) => sites({ stream })}
                     basisNote={basisNote("headline")}
+                    registry={widgetRegistry.data}
                   />
                 </>
               ),
