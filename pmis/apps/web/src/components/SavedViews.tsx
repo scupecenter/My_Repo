@@ -1,4 +1,5 @@
 import { Bookmark, ChevronLeft, ChevronRight, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
+import { Bookmark, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { UNDO_MS } from '@/lib/optimistic';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -165,6 +166,10 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
         return <button type="button" className="btn px-2" data-testid="views-default" aria-pressed={isDef} aria-label={label} title={label} disabled={defOps.set.isPending || defOps.clear.isPending}
           onClick={() => (isDef ? defOps.clear : defOps.set).mutate(view.id, { onSuccess: () => toast(t(isDef ? 'savedViews.default_cleared' : 'savedViews.default_set')), onError: fail })}>
           <Star size={14} aria-hidden fill={isDef ? 'currentColor' : 'none'} /></button>; })()}
+      {/* LNK-4: a view is shareable through its link (?view_id=, applied on open since 0.15.245); copy the address of this view. `view=` is not used: Site pages already use it for phases. */}
+      {view && <button type="button" className="btn px-2" data-testid="views-copy-link" aria-label={t('savedViews.copy_link')} title={t('savedViews.copy_link_hint')}
+        onClick={() => { const u = new URL(window.location.href); u.searchParams.set('view_id', view.id); void navigator.clipboard?.writeText(u.toString()).then(() => toast(t('savedViews.link_copied')), fail); }}>
+        <Link2 size={14} aria-hidden /></button>}
       {view?.can_share && <button type="button" className="btn px-2" data-testid="views-share" aria-label={t('savedViews.share')} title={t('savedViews.share')} onClick={() => setSharing(view)}><Share2 size={14} aria-hidden /></button>}
       {view?.can_edit && view.shared && <button type="button" className="btn px-2" data-testid="views-transfer" aria-label={t('savedViews.transfer')} title={t('savedViews.transfer')} onClick={() => setHanding(view)}><UserCheck size={14} aria-hidden /></button>}
       {view?.can_edit && <button type="button" className="btn px-2" data-testid="views-delete" aria-label={t('savedViews.deactivate')} title={t('savedViews.deactivate')}
