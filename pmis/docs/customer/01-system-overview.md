@@ -346,11 +346,8 @@ Every create, rename, edit, deactivate or delete of configuration is a System Ad
 ## 14. Rollout
 
 (owner-answers-2026-11-04.md)
-1. **Pilot on one region for 2 weeks.**
-2. **Parallel run for 1 month:** Workspace exports a Master-format file and compares it automatically with the live Master. **The Master is retired after one month without material differences.**
-3. **Training per role:** short Arabic videos, an in-app guide on first use, one live session per role group, and a Project Support champion.
-4. **Acceptance criteria:** critical-path E2E tests pass, the real Master import matches 100% of milestone dates, no open critical bugs, and the performance targets are met.
-5. Real data is uploaded through the system once complete; until then, synthetic data only.
+1. **Acceptance criteria:** critical-path E2E tests pass, the real Master import matches 100% of milestone dates, no open critical bugs, and the performance targets are met.
+2. Real data is uploaded through the system once complete; until then, synthetic data only.
 
 **Delivery phases** (`docs/reference/delivery-phases.md`): **P1** sign-in, users, visibility, sites, approval engine, Matrix and Audit Log; **P2** templates and import, registers, System Log and notifications; **P3** dashboards, performance, security review, backup and restore, runbook, and acceptance testing with real data.
 
