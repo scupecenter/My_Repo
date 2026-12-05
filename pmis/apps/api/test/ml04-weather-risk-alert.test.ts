@@ -100,4 +100,16 @@ describe('weather risk alert job functions (6207)', () => {
       await db.query('ROLLBACK');
     }
   });
+
+  it('the scheduler registry holds the toggle: switched off, the job writes nothing', async () => {
+    expect((await db.query(`SELECT cadence, is_active FROM job_registry WHERE code = 'weather_poor_access'`)).rows[0]).toMatchObject({ cadence: 'daily', is_active: true });
+    await asJob();
+    await cfg(ON);
+    await db.query('SET LOCAL session_replication_role = replica');
+    await db.query(`UPDATE job_registry SET is_active = false WHERE code = 'weather_poor_access'`);
+    await db.query('SET LOCAL session_replication_role = origin');
+    expect((await db.query(`SELECT job_enabled('weather_poor_access') AS on`)).rows[0].on).toBe(false);
+    expect((await db.query('SELECT weather_risk_job_run() AS n')).rows[0].n).toBe(0);
+    await db.query('ROLLBACK');
+  });
 });

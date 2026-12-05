@@ -15,3 +15,7 @@ The forecast cache (`site_weather`, 2770) and the thresholds (`weather.config`) 
 
 ## Tests
 `ml04-weather-risk-alert.test.ts`: refusals, off switch, and the risk rule per threshold (rain, storm, gust, heat, no risk).
+
+## Admin toggle and poor-access notice (restored from PR 3000)
+- The scheduler registry row `weather_poor_access` (Settings > Schedules, `job_enabled`, a missing row means on) switches the whole weather alert off; `weather_risk_job_run()` returns 0 while it is off.
+- Besides the plan notice per region and plan date, the job keeps the old poor-access notice of PR 3000: one in-app notice (kind `weather_poor_access`, link to the site page) per entry holder, live site and day for rain or wind today or tomorrow. A site already named in the plan notice of that day is skipped, so nobody gets both.

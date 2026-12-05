@@ -52,6 +52,7 @@ DECLARE
 BEGIN
   PERFORM public.weather_risk_job_gate();
   IF NOT coalesce((public.weather_config_json() ->> 'enabled')::boolean, false) THEN RETURN 0; END IF;
+  IF NOT public.job_enabled('weather_poor_access') THEN RETURN 0; END IF;  -- the admin toggle of the scheduler registry (Settings > Schedules)
   nxt := public.cal_add_workdays(today, 1);
   dts := ARRAY[today, nxt];
   FOREACH d IN ARRAY dts LOOP
@@ -76,6 +77,23 @@ BEGIN
       n := n + w;
       IF w > 0 THEN total := total + jsonb_array_length(sites); regions := regions + 1; END IF;
     END LOOP;
+  END LOOP;
+  -- Poor-access leg (kept from the sibling work of PR 3000): every live site (not only the Daily Plan) whose forecast of today or the next day blocks access (rain or wind)
+  -- gets one in-app notice per entry holder, site and day (kind weather_poor_access, link to the site page). A site already named in the plan notice of that day is skipped.
+  FOR g IN SELECT * FROM public.weather_poor_access_days(NULL) LOOP
+    CONTINUE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(public.dp_rows(g.region_id, g.day)) e WHERE e ->> 'site_code' = g.site_code);
+    ten := 'Poor site access: ' || g.site_code || ' - ' || to_char(g.day, 'YYYY-MM-DD');
+    tar := 'صعوبة الوصول إلى الموقع: ' || g.site_code || ' - ' || to_char(g.day, 'YYYY-MM-DD');
+    ben := 'The forecast for ' || g.site_code || ' on ' || to_char(g.day, 'YYYY-MM-DD') || ' blocks access: ' || array_to_string(g.risks, ', ') || '. Check the forecast on the site page before sending a team.';
+    bar := 'توقعات ' || g.site_code || ' بتاريخ ' || to_char(g.day, 'YYYY-MM-DD') || ' تعيق الوصول: ' || array_to_string(g.risks, ', ') || '. راجع التوقعات في صفحة الموقع قبل إرسال فريق.';
+    INSERT INTO public.notifications (user_id, channel, kind, title, body, link, region_id, module_key)
+    SELECT h.user_id, 'in_app', 'weather_poor_access', CASE WHEN ux.locale = 'ar' THEN tar ELSE ten END, CASE WHEN ux.locale = 'ar' THEN bar ELSE ben END, '/sites/' || g.site_id::text, g.region_id, 'weather'
+      FROM public.dp_holders(g.region_id, 'entry') h
+      JOIN public.users ux ON ux.id = h.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
+     WHERE NOT EXISTS (SELECT 1 FROM public.notifications x WHERE x.user_id = h.user_id AND x.kind = 'weather_poor_access' AND x.link = '/sites/' || g.site_id::text
+                         AND x.title IN (ten, tar) AND x.created_at >= date_trunc('day', clock_timestamp() - interval '2 days'));
+    GET DIAGNOSTICS w = ROW_COUNT;
+    n := n + w;
   END LOOP;
   IF n > 0 THEN
     INSERT INTO public.audit_log (action, entity_type, after, reason) VALUES ('weather_risk_alert_job', 'weather', jsonb_build_object('plans', regions, 'sites', total, 'notifications', n), 'Automatic weather risk alert');
@@ -136,3 +154,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION weather_risk_job_run() TO pmis_app;
   END IF;
 END $$;
+
+-- The toggle: one row of the scheduler registry (1097), so a System Admin switches the weather alerts (plan notice and poor-access notice) on or off in Settings > Schedules. A missing row means ON.
+INSERT INTO job_registry (code, label_en, label_ar, cadence)
+VALUES ('weather_poor_access', 'Weather alerts (poor access)', 'تنبيهات الطقس (تعذّر الوصول)', 'daily')
+ON CONFLICT (code) DO NOTHING;
