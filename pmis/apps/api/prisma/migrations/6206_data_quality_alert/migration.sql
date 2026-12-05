@@ -95,7 +95,7 @@ BEGIN
     raised := raised || jsonb_build_object(k, v);
   END LOOP;
   IF n > 0 THEN
-    PERFORM public.log_audit_write('data_quality_alert_job', 'data_quality', NULL, NULL, jsonb_build_object('counts', raised, 'notifications', n), 'Automatic data quality alert');
+    INSERT INTO public.audit_log (action, entity_type, after, reason) VALUES ('data_quality_alert_job', 'data_quality', jsonb_build_object('counts', raised, 'notifications', n), 'Automatic data quality alert');
   END IF;
   RETURN n;
 END $$;
