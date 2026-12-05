@@ -11,6 +11,7 @@ import { BurnupCard } from "./dashboardBurnup";
 import { ThroughputCard } from "./dashboardThroughput";
 import { WhUnitsCard } from "./dashboardWhUnits";
 import { ExceptionsCard } from "./dashboardExceptions";
+import { SlaCard } from "./dashboardSla";
 import { PartnersCard, PartnerBarsCard } from "./dashboardPartners";
 import { WaitingCard } from "./dashboardWaiting";
 import { card_checkpoints } from "./dashboardCheckpoints";
@@ -56,6 +57,7 @@ export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
     partnerbars: <PartnerBarsCard q={c.q} />,
     whunits: <WhUnitsCard />,
     exceptions: <ExceptionsCard />,
+    slastats: <SlaCard />,
     checkpoints: card_checkpoints(c),
     health_ps: card_health_ps(c),
     ps_detail: card_ps_detail(c),
