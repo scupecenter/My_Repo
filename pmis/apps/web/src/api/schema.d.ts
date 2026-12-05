@@ -29171,8 +29171,13 @@ export interface components {
             job_run_id?: string | null;
         };
         MailStatus: {
-            /** @description SMTP_HOST is set. */
+            /** @description Mail is configured (SMTP_HOST is set, or MAIL_PROVIDER=outlook with its OUTLOOK_* settings). */
             enabled: boolean;
+            /**
+             * @description MAIL_PROVIDER: smtp (the internal relay) or outlook (Microsoft 365 through Microsoft Graph sendMail).
+             * @enum {string}
+             */
+            provider: "smtp" | "outlook";
             /**
              * @description `verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.
              * @enum {string}
@@ -29223,7 +29228,7 @@ export interface components {
             subject: string;
             sensitive?: boolean;
             /**
-             * @description `logged`: no SMTP configured, recorded only; `suppressed`: above the hourly cap of the address.
+             * @description `logged`: no mail provider configured, recorded only; `suppressed`: above the hourly cap of the address.
              * @enum {string}
              */
             status: "queued" | "retrying" | "sending" | "sent" | "dead" | "logged" | "suppressed";
