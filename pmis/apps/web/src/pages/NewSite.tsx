@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { DraftRegion } from '@/components/DraftRegion';
 import { useWorkflowVersions } from '@/api/workflowEditor';
+import { useSiteTemplates } from '@/api/siteTemplates';
 import { useCreateSiteDraft, useDecideSiteDraft, useDiscardSiteDraft, useRegions, useSiteDrafts, useSubmitSiteDraft, useUpdateSiteDraft } from '@/api/sites';
 import type { SiteDraft, SiteDraftInput } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
@@ -58,6 +59,22 @@ export function NewSite() {
     seeded.current = true;
     if (modeDefault) setF((p) => (p.workflow_locks === '' && !p.site_code ? { ...p, workflow_locks: modeDefault } : p));
   }, [versions.data, modeDefault]);
+  // FT-20 (8027): a site template fills the EMPTY fields only; the draft is validated and approved as any new site
+  const templates = useSiteTemplates();
+  const [tplApplied, setTplApplied] = useState<string | null>(null);
+  const applyTemplate = (id: string) => {
+    const tpl = (templates.data ?? []).find((x) => x.id === id);
+    if (!tpl) { setTplApplied(null); return; }
+    setF((p) => {
+      const next = { ...p };
+      for (const [k, v] of Object.entries(tpl.values)) {
+        if (v === null || v === undefined || String(v) === '' || !(k in EMPTY) || ((p[k] ?? '').trim() !== '' && p[k] !== EMPTY[k])) continue;
+        next[k] = (FLAGS as readonly string[]).includes(k) ? (v === 'yes' ? 'Yes' : 'No') : String(v);
+      }
+      return next;
+    });
+    setTplApplied((i18n.language === 'ar' && tpl.name_ar) || tpl.name);
+  };
   const [editing, setEditing] = useState<SiteDraft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -82,7 +99,7 @@ export function NewSite() {
     setFormError(text);
     toast(text, 'err');
   };
-  const reset = () => { setF({ ...EMPTY, workflow_locks: modeDefault }); setEditing(null); setErrors({}); setFormError(null); };
+  const reset = () => { setTplApplied(null); setF({ ...EMPTY, workflow_locks: modeDefault }); setEditing(null); setErrors({}); setFormError(null); };
   const save = () => {
     setErrors({}); setFormError(null);
     if (editing) update.mutate({ draft: editing, body: toInput(f) }, { onSuccess: (d) => { toast(t('newSite.saved')); setSaved(d.warnings?.length ? { code: d.site_code, warnings: d.warnings } : null); reset(); }, onError: fail });
@@ -122,6 +139,16 @@ export function NewSite() {
       <DraftRegion id="new-site" scope="pages" className="mb-6">
       <form className="card space-y-4 p-4" data-testid="new-site-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <h2 className="text-lg font-bold">{editing ? t('newSite.edit_title', { code: editing.site_code }) : t('newSite.form_title')}</h2>
+        {!editing && (templates.data ?? []).length > 0 && (
+          <div data-testid="ns-template">
+            <label htmlFor="ns-template-select" className="text-sm font-semibold">{t('siteTemplates.pick')}</label>
+            <select id="ns-template-select" data-testid="ns-template-select" className="input mt-1" defaultValue="" onChange={(e) => applyTemplate(e.target.value)}>
+              <option value="">{t('siteTemplates.pick_none')}</option>
+              {(templates.data ?? []).map((x) => <option key={x.id} value={x.id}>{(i18n.language === 'ar' && x.name_ar) || x.name}</option>)}
+            </select>
+            {tplApplied && <p className="mt-1 text-xs text-mute" data-testid="ns-template-applied">{t('siteTemplates.applied', { name: tplApplied })} {t('siteTemplates.applied_hint')}</p>}
+          </div>
+        )}
         {saved && <div role="status" className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ns-saved-warnings"><p className="font-semibold">{t('newSite.warn.saved_title', { code: saved.code })}</p>{warnList(saved.warnings, 'ns-saved-warning-list')}</div>}
         {formError && <p role="alert" className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="ns-form-error">{formError}</p>}
         <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
