@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, Check, ClipboardList, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -8,10 +8,11 @@ import { useMe } from '@/api/hooks';
 import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
-import type { TaskSummary } from '@/api/types';
+import type { RegisterDefinition, RegisterRecord, RegisterRecordInput, TaskSummary } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { registerFieldOfflineSenders } from '@/lib/fieldOffline';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
@@ -22,9 +23,14 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
  * takes a photo of the fix and submits the fix; each action is queued on the device and sent when there is a connection (see lib/fieldSync.ts for the rules).
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
- * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
+ * FT-01: the same queue also takes register records (create / edit) and task completion (see lib/fieldOffline.ts). A record edit is sent only when the
+ * record on the server is still the version read on the device; a task already submitted is done with a note. Lists are read online and kept on the device
+ * (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'records' | 'queue';
+
+/** FT-01: the register field types the offline form can type (the same set TaskRegisterFields.tsx edits inline). Anything else is left out of the form. */
+const EDITABLE_FIELD_TYPES = ['text', 'number', 'date', 'list', 'yes_no'];
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -71,6 +77,8 @@ export function Field() {
   const siteId = siteChoice === undefined ? stored : siteChoice;
   const setSiteId = (v: string | null) => { setSiteChoice(v); try { if (v) localStorage.setItem(siteKey, v); else localStorage.removeItem(siteKey); } catch { /* storage may be blocked */ } };
   const syncing = useRef(false);
+  // FT-01: the senders of the offline record / task-completion kinds (lib/fieldOffline.ts).
+  useEffect(() => { registerFieldOfflineSenders(); }, []);
 
   const reload = useCallback(async () => { if (store) setQueue(await store.list()); }, [store]);
   const sync = useCallback(async () => {
@@ -132,6 +140,19 @@ export function Field() {
     if (first && first.km !== null) setSiteId(first.id);
   };
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
+  // FT-01: the register catalogue and the records of the chosen register, kept on the device like the tasks and snags above.
+  const defs = useKept<RegisterDefinition[]>(store, 'register-defs', cfg.cache_hours, cfg.enabled, async () => (await api.get<{ items: RegisterDefinition[] }>('/registers')).items);
+  const [regKey, setRegKey] = useState('');
+  const def = (defs.data?.data ?? []).find((d) => d.register_key === regKey);
+  const records = useKept<RegisterRecord[]>(store, `records:${regKey}:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!regKey, async () =>
+    (await api.get<Page<RegisterRecord>>(`/registers/${regKey}/records`, { query: { limit: 100, ...(siteId ? { site_id: siteId } : {}) } })).items);
+  const [formData, setFormData] = useState<Record<string, unknown>>({});
+  const [editing, setEditing] = useState<RegisterRecord | null>(null);
+  const [formType, setFormType] = useState('');
+  const editableFields = (def?.fields ?? []).filter((f) => EDITABLE_FIELD_TYPES.includes(f.type) && !f.read_only && !f.locked);
+  const skippedFields = (def?.fields ?? []).filter((f) => !EDITABLE_FIELD_TYPES.includes(f.type)).length;
+  const regName = (d: RegisterDefinition) => (i18n.language.startsWith('ar') ? d.name_ar || d.name_en : d.name_en);
+  const fieldLabel = (f: RegisterDefinition['fields'][number]) => (i18n.language.startsWith('ar') ? f.label_ar || f.label_en : f.label_en);
   // N-078: the weather and access note of the chosen site (Settings > Screens > Map). The forecast is the server cache of the weather overlay
   // (setting weather.config); the browser never calls a weather host. Nothing shows while that overlay is off.
   const fc = useWeatherForecast(cfg.enabled && mapCfg.weather_mode === 'forecast');
@@ -150,6 +171,38 @@ export function Field() {
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
+  /** FT-01: complete a task offline — queued and submitted on sync (lib/fieldOffline.ts reads the task first; an already submitted one is a skip). */
+  async function completeTask(x: TaskSummary) {
+    if (!store) return;
+    const r = await enqueue(store, { kind: 'task_complete', groupId: `task:${x.id}`, label: `${x.site_code} ${x.name_en}`, payload: { taskId: x.id, version: x.version } }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  const pendingTaskOf = (id: string) => queue.filter((a) => a.groupId === `task:${id}` && a.state !== 'done');
+  /** FT-01: save the offline record form — a new record, or the edit of the record opened below (the version read on the device goes with it). */
+  async function saveRecord() {
+    if (!store || !def) return;
+    const data: Record<string, unknown> = {};
+    for (const f of editableFields) {
+      const v = formData[f.code];
+      if (v === undefined || v === null || v === '') continue;
+      data[f.code] = f.type === 'number' ? Number(v) : v;
+    }
+    const r = editing
+      ? await enqueue(store, { kind: 'record_edit', groupId: `record:${def.register_key}:${editing.id}`, label: `${regName(def)}`, payload: { registerKey: def.register_key, recordId: editing.id, version: editing.version, patch: { data } } }, cfg)
+      : await enqueue(store, {
+        kind: 'record_create', label: `${regName(def)}`,
+        payload: { registerKey: def.register_key, input: { ...(def.site_scoped && siteId ? { site_id: siteId } : {}), ...(formType ? { record_type: formType } : {}), data } as RegisterRecordInput },
+      }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    setFormData({}); setEditing(null); setFormType('');
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  const startEdit = (rec: RegisterRecord) => { setEditing(rec); setFormData({ ...rec.data }); setFormType(rec.record_type ?? ''); };
 
   if (!cfg.enabled) {
     return (
@@ -164,6 +217,7 @@ export function Field() {
   const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
+    { key: 'records', label: t('field.tab_records'), icon: ClipboardList, badge: records.data?.data.length ?? 0 },
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -201,6 +255,10 @@ export function Field() {
                 <Link to={`/sites/${x.site_id}`} className="font-mono text-link">{x.site_code}</Link>
                 <span>{x.name_en}</span><span className="chip bg-card text-ink">{x.state}</span>
                 {x.planned_date && <span className="text-mute">{x.planned_date}</span>}
+                {pendingTaskOf(x.id).length > 0 && <span className="chip bg-waitBg text-waitInk">{t('field.pending', { count: pendingTaskOf(x.id).length })}</span>}
+                {(x.state === 'open' || x.state === 'entry') && pendingTaskOf(x.id).length === 0 && (
+                  <button type="button" className="btn btn-accent" data-testid="field-complete-task" onClick={() => void completeTask(x)}><Check size={14} aria-hidden />{t('field.complete_task')}</button>
+                )}
               </li>
             ))}
           </ul>
@@ -264,6 +322,69 @@ export function Field() {
           );
         })}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length === 0 && <p className="text-sm text-mute">{t('field.snags_none')}</p>}
+      </section>}
+
+      {tab === 'records' && <section className="card space-y-3 p-4" data-testid="field-records">
+        <h2 className="font-bold">{t('field.records_title')}</h2>
+        <select className="input" aria-label={t('field.pick_register')} data-testid="field-register" value={regKey}
+          onChange={(e) => { setRegKey(e.target.value); setEditing(null); setFormData({}); setFormType(''); }}>
+          <option value="">{t('field.pick_register')}</option>
+          {(defs.data?.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{regName(d)}</option>)}
+        </select>
+        {defs.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
+        {def && def.site_scoped && !siteId && <p className="text-sm text-mute">{t('field.records_pick_site')}</p>}
+        {def && records.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
+        {def && records.data && (
+          <ul className="space-y-1">
+            {records.data.data.slice(0, 20).map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="field-record">
+                <span className="font-mono">{r.id.slice(0, 8)}</span>
+                {r.record_type && <span>{r.record_type}</span>}
+                <span className="chip bg-card text-ink">{r.state}</span>
+                {r.state === 'entry' && (!r.allowed_actions || r.allowed_actions.includes('edit')) && (
+                  <button type="button" className="btn" data-testid="field-edit-record" onClick={() => startEdit(r)}>{t('field.edit_record')}</button>
+                )}
+              </li>
+            ))}
+            {records.data.data.length === 0 && <p className="text-sm text-mute">{t('field.records_none')}</p>}
+          </ul>
+        )}
+        {def && (
+          <div className="space-y-2 border-t border-line pt-2" data-testid="field-record-form">
+            <h3 className="text-sm font-semibold">{editing ? t('field.edit_record_title') : t('field.new_record_title', { register: regName(def) })}</h3>
+            {skippedFields > 0 && <p className="text-xs text-mute">{t('field.form_partial', { count: skippedFields })}</p>}
+            {(def.record_types?.length ?? 0) > 0 && !editing && (
+              <label className="block text-sm"><span>{t('field.record_type')}</span>
+                <select className="input mt-1 w-full" data-testid="field-record-type" value={formType} onChange={(e) => setFormType(e.target.value)}>
+                  <option value="">{t('field.record_type_none')}</option>
+                  {def.record_types!.map((rt) => <option key={rt} value={rt}>{rt}</option>)}
+                </select>
+              </label>
+            )}
+            {editableFields.map((f) => (
+              <label key={f.code} className="block text-sm"><span>{fieldLabel(f)}{f.required ? ' *' : ''}</span>
+                {f.type === 'list' ? (
+                  <select className="input mt-1 w-full" data-testid={`field-input-${f.code}`} value={String(formData[f.code] ?? '')}
+                    onChange={(e) => setFormData((d) => ({ ...d, [f.code]: e.target.value }))}>
+                    <option value="" />
+                    {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{i18n.language.startsWith('ar') ? o.label_ar || o.label_en : o.label_en}</option>)}
+                  </select>
+                ) : f.type === 'yes_no' ? (
+                  <input type="checkbox" className="ms-2" data-testid={`field-input-${f.code}`} checked={formData[f.code] === true}
+                    onChange={(e) => setFormData((d) => ({ ...d, [f.code]: e.target.checked }))} />
+                ) : (
+                  <input type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'} className="input mt-1 w-full"
+                    data-testid={`field-input-${f.code}`} value={String(formData[f.code] ?? '')}
+                    onChange={(e) => setFormData((d) => ({ ...d, [f.code]: e.target.value }))} />
+                )}
+              </label>
+            ))}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-accent" data-testid="field-save-record" onClick={() => void saveRecord()}><Send size={14} aria-hidden />{t('field.save_record')}</button>
+              {editing && <button type="button" className="btn" data-testid="field-cancel-edit" onClick={() => { setEditing(null); setFormData({}); setFormType(''); }}>{t('field.cancel_edit')}</button>}
+            </div>
+          </div>
+        )}
       </section>}
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">

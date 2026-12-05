@@ -17,6 +17,8 @@ self.addEventListener('notificationclick', (event) => {
 /* Field mode service worker (contract 0.15.340). It caches ONLY the app shell: the page and its built files, which are the same for every user.
  * It never touches /api/: no answer of the server is stored here, so nothing of one person can reach another on a shared device. The lists a person sees
  * offline are kept by the app itself in a database of that person (see src/lib/fieldOutbox.ts) and wiped on sign-out.
+ * FT-01: that rule is unchanged for the offline records and tasks — the register catalogue, the records and the task lists are per-user IndexedDB
+ * snapshots (Field.tsx useKept, cache hours of the setting), never service-worker cache entries. Only the shell is cached here.
  * It is registered by the app only while the setting ui.features > field_pwa.enabled is on, and removed when it is turned off. */
 const SHELL = 'gsdn-field-shell-v1';
 const SHELL_FILES = ['/index.html', '/manifest.webmanifest', '/icons/icon-192.png'];
