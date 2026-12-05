@@ -375,7 +375,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['wh_lots_enabled()', 'wh_lots_state()', 'admin_set_wh_lots(boolean,text,integer)', 'wh_create_movement(text,uuid,jsonb,jsonb)', 'expiry_radar_notify(date)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
   END LOOP;
-  FOREACH f IN ARRAY ARRAY['wh_lots_enabled()', 'wh_lots_state()', 'admin_set_wh_lots(boolean,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['wh_lots_enabled()', 'wh_lots_state()', 'admin_set_wh_lots(boolean,text,integer)', 'expiry_radar_notify(date)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
@@ -383,6 +383,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     -- the settings door only (read and write of the option); wh_lots_enabled stays internal. wh_create_movement keeps the grant it has.
     GRANT EXECUTE ON FUNCTION wh_lots_state(), admin_set_wh_lots(boolean, text, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION expiry_radar_notify(date) TO pmis_app;
     GRANT SELECT ON wh_movement_lots TO pmis_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movement_lots FROM pmis_app;
   END IF;

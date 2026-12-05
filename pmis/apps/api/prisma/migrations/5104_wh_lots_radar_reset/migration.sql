@@ -136,3 +136,14 @@ BEGIN
 END $$;
 
 GRANT SELECT, UPDATE ON public.wh_movement_lots TO pmis_reset_owner;
+
+-- The door of the radar (SECURITY DEFINER): owner, no PUBLIC, definer and app as in 0360.
+DO $$
+BEGIN
+  ALTER FUNCTION expiry_radar_notify(date) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION expiry_radar_notify(date) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION expiry_radar_notify(date) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION expiry_radar_notify(date) TO pmis_app;
+  END IF;
+END $$;
