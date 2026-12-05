@@ -8,7 +8,7 @@ import { resetSiteColumnsMock } from './handlers.siteColumns';
  * Decision 4 of 2026-11-12 (migration 0090): the workflow editor. A small in-memory definition (two milestones, one gate, five tasks): version 1 published,
  * at most one draft. Only the System Admin (account `pm`) edits, with a reason and a step-up; every write checks If-Match like the server.
  */
-interface Task { task_code: string; stage_code: string; sort_order: number; name_en: string; name_ar: string | null; is_active: boolean; counts_toward_milestone: boolean; is_milestone_task: boolean; has_documents: boolean; task_version: number; predecessors: string[] }
+interface Task { task_code: string; stage_code: string; sort_order: number; name_en: string; name_ar: string | null; is_active: boolean; counts_toward_milestone: boolean; is_milestone_task: boolean; repeatable?: boolean; has_documents: boolean; task_version: number; predecessors: string[] }
 interface Ver { lock_mode?: 'strict' | 'open'; version: number; status: 'draft' | 'published'; etag: number; reason: string | null; parent: number | null; milestones: { code: string; seq: number; name_en: string; name_ar: string | null; is_active: boolean; formula_kind: 'master'; counts_in_project_status: boolean }[]; gates: { code: string; from_milestone: string; to_milestone: string; name_en: string; name_ar: string | null; conditions: unknown[]; sla_min_wd: number | null; sla_max_wd: number | null }[]; tasks: Task[] }
 
 const t = (code: string, stage: string, n: number, en: string, ar: string, preds: string[] = []): Task => ({ task_code: code, stage_code: stage, sort_order: n * 10, name_en: en, name_ar: ar, is_active: true, counts_toward_milestone: true, is_milestone_task: false, has_documents: true, task_version: 1, predecessors: preds });
@@ -252,6 +252,16 @@ export const workflowEditorHandlers = [
     if (!x) return problem(404, 'not_found', 'The task does not exist in this version.');
     for (const k of w.v.tasks) if (k.stage_code === x.stage_code) k.is_milestone_task = b.closing === true && k.task_code === x.task_code;
     w.v.etag += 1;
+    return reply(w.v);
+  }),
+  http.put(`${B}/workflow/versions/:version/tasks/:task/repeatable`, async ({ params, request }) => {
+    const b = (await request.json()) as { repeatable?: boolean; reason?: string };
+    const w = write(params, request, b); if ('r' in w) return w.r;
+    if (w.v.status !== 'draft') return fieldErr('/repeatable', 'draft_only');
+    const x = w.v.tasks.find((k) => k.task_code === params.task);
+    if (!x) return problem(404, 'not_found', 'The task does not exist in this version.');
+    if ((x.repeatable === true) === (b.repeatable === true)) return problem(409, 'invalid_transition', 'Nothing changes.');
+    x.repeatable = b.repeatable === true; w.v.etag += 1;
     return reply(w.v);
   }),
   http.put(`${B}/workflow/versions/:version/tasks/:task/successors`, async ({ params, request }) => {

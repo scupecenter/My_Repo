@@ -1086,6 +1086,33 @@
     "resolved": "Resolved",
     "reopen": "Reopen"
   },
+  "taskCopy": {
+    "action": "Copy to another site",
+    "title": "Copy {{code}} from {{site}} to other sites",
+    "hint": "Writes the chosen entries into the same task on each site you pick. The status of the target task is not changed.",
+    "fields": "Which fields to copy",
+    "f_values": "Entry values",
+    "n_values_one": "{{count}} value",
+    "n_values_other": "{{count}} values",
+    "nothing": "nothing to copy",
+    "sites": "Target sites",
+    "search": "Search sites by code or name",
+    "pick": "Add a site",
+    "no_sites": "No sites found",
+    "dry_run": "What will be written",
+    "line_writes": "Will write: {{fields}}",
+    "line_overwrites": "replaces existing: {{fields}}",
+    "s_loading": "Checking the target task…",
+    "s_missing": "This site has no task with this code. Nothing will be written.",
+    "s_locked": "You cannot edit this task on that site (locked or no right). Nothing will be written.",
+    "s_same": "Already the same. Nothing to write.",
+    "s_needs_overwrite": "Already has different entries. Not written unless you allow replacing.",
+    "overwrite": "Replace the existing entries on {{count}} site(s) that already have them",
+    "go": "Copy to {{n}} site(s)",
+    "done": "Copied",
+    "remove": "Remove {{site}}",
+    "note": "Same rights, locks and audit as editing the task by hand."
+  },
   "drawer": {
     "actual_default": "Default: today. Change it if the work was finished on another day. It is saved when you submit.",
     "mandatory": "Mandatory",
@@ -7744,6 +7771,9 @@
     "closing_hint": "The task that closes a milestone decides when the milestone counts as done. The change is recorded with your reason.",
     "closing_on": "Make {{code}} close its milestone",
     "closing_off": "Stop {{code}} from closing its milestone",
+    "repeatable_hint": "A repeatable task type lets one site hold several tasks of this type (an extra task is added on the site). Off by default; sites keep one task until you turn it on. The change is recorded with your reason.",
+    "repeatable_on": "Make {{code}} repeatable inside a site",
+    "repeatable_off": "Stop {{code}} from being repeatable",
     "col": {
       "milestones": "Milestones",
       "tasks": "Tasks of",
@@ -7819,7 +7849,8 @@
       "t_moved": "Tasks moved",
       "t_renamed": "Tasks renamed",
       "t_relinked": "Tasks with new links",
-      "t_closing": "Closing task changed"
+      "t_closing": "Closing task changed",
+      "t_repeatable": "Repeatable setting changed"
     },
     "show_columns": "Show columns",
     "show_table": "Show all tasks as a table",
@@ -8027,6 +8058,14 @@
       "master_impact_unconfirmed": "The freeze window is active: confirm the Master impact.",
       "workflow_invalid": "The version cannot be published:"
     }
+  },
+  "repeatTask": {
+    "title": "Repeat this task",
+    "add": "Add another task of this type",
+    "hint": "This task type is repeatable: the site can hold several tasks of it. The new task starts locked and opens when its predecessors are done.",
+    "reason": "Reason",
+    "cancel": "Cancel",
+    "added": "Task added"
   },
   "adminOverride": {
     "title": "Admin date override",
@@ -8489,7 +8528,9 @@
     "impact_forbidden": "You do not have the right to preview site migrations, so the counts are not shown.",
     "impact_retry": "Try again",
     "closing": "This task closes the milestone",
-    "closing_chip": "Closing task"
+    "closing_chip": "Closing task",
+    "repeatable": "Repeatable inside one site",
+    "repeatable_chip": "Repeatable"
   },
   "acqLocation": {
     "title": "Site location from the selected candidate",
@@ -8665,6 +8706,7 @@
     "change_t_renamed": "Task renamed",
     "change_t_relinked": "Order changed",
     "change_t_closing": "Closing task changed",
+    "change_t_repeatable": "Repeatable setting changed",
     "change_sla_changed": "SLA changed",
     "change_weight_changed": "Weight changed",
     "new_column": "New Site Master column",
