@@ -28,4 +28,23 @@ describe('parseFormula', () => {
   it('limits size', () => {
     expect(parseFormula(Array(30).fill('price').join('+'), codes)).toMatchObject({ ok: false, error: 'too_big' });
   });
+  it('parses dates, text, tests and if with types from the columns', () => {
+    const types = { due: 'date', done: 'date', title: 'text', qty: 'number' } as const;
+    const cs = Object.keys(types);
+    const r = parseFormula('if(done > due, days_between(due, done), 0)', cs, types);
+    expect(r).toEqual({ ok: true, expr: { op: 'if', args: [{ op: 'gt', as: 'date', args: [{ field: 'done' }, { field: 'due' }] }, { op: 'days_between', args: [{ field: 'due' }, { field: 'done' }] }, { const: 0 }] } });
+    expect(parseFormula('len(lower(title)) + dow(add_days(due, 10)) * qty', cs, types).ok).toBe(true);
+    expect(parseFormula('if(title = "a", 1, 2)', cs, types).ok).toBe(true);
+    expect(parseFormula('days_between(date("2026-01-01"), due)', cs, types).ok).toBe(true);
+    const text = parseFormula('abs(qty - 3)', cs, types);
+    expect(formulaText(text.ok ? text.expr : { const: 0 })).toBe('abs((qty-3))');
+  });
+  it('refuses a mix of types and a result that is not a number', () => {
+    const types = { due: 'date', title: 'text', qty: 'number' } as const;
+    const cs = Object.keys(types);
+    expect(parseFormula('due + qty', cs, types)).toMatchObject({ ok: false, error: 'type' });
+    expect(parseFormula('title = qty', cs, types)).toMatchObject({ ok: false, error: 'type' });
+    expect(parseFormula('lower(title)', cs, types)).toMatchObject({ ok: false, error: 'type' });
+    expect(parseFormula('date("2026-13-xx")', cs, types)).toMatchObject({ ok: false });
+  });
 });
