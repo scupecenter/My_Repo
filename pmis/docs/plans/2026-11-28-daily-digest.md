@@ -1,5 +1,7 @@
 # Daily digest of what changed for me (data-entry item 12)
 
+Status (checked against main 2026-12-04): appears built, 8 of 8 identifiers and paths it names exist in the code.
+
 Label: 0.15.732. Migration 0714 (mirror `db/sql/713_daily_digest_notify.sql`). Additive.
 
 ## What
