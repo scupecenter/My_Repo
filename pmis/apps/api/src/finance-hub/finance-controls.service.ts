@@ -134,7 +134,7 @@ export class FinanceControlsService {
     if (f === null) return null;
     const rows = f.rows.filter((r) => r.flags.length > 0);
     rows.sort((a, b) => b.flags.length - a.flags.length || a.order_id.localeCompare(b.order_id));
-    return { orders_checked: f.rows.length, flagged: rows.length, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
+    return { orders_checked: f.rows.length, flagged: rows.length, rows: rows.slice(0, fileLimit('finance_scan_max_rows')), truncated: rows.length > fileLimit('finance_scan_max_rows') };
   }
 
   /**
@@ -180,7 +180,6 @@ export class FinanceControlsService {
     if (total > received * k && total > 0) return { ...out, state: 'over_billed', over_billed_by: round(total - received) };
     if (received > total * k) return { ...out, state: 'under_billed' };
     return { ...out, state: 'matched' };
-    return { orders_checked: orders.size, flagged: rows.length, rows: rows.slice(0, fileLimit('finance_scan_max_rows')), truncated: rows.length > fileLimit('finance_scan_max_rows') };
   }
 
   private async duplicates(): Promise<FinanceControls['duplicates']> {
