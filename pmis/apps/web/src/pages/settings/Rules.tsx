@@ -47,6 +47,7 @@ export function Dlp() {
       </section>
       <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t('rules.versions')}>
         <h2 className="mb-2 font-bold">{t('rules.versions')}</h2>
+        <StandardTable<NonNullable<typeof q.data>['history'][number]> screen="dlp-versions" testid="dlp-table" cols={vcols} rows={q.data?.history ?? []} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`} noun="items" exportName="dlp-versions" />
         <StandardTable<NonNullable<typeof q.data>['history'][number]> screen="dlp-versions" testid="dlp-table" cols={vcols} rows={q.data?.history ?? []} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`} noun="items" exportName="dlp-versions" emptyState={q.data ? <EmptyState testid="dlp-empty" title={t('rules.versions_empty')} hint={t('rules.versions_empty_hint')} action={<button type="button" className="btn" data-testid="dlp-empty-publish" onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>} /> : undefined} />
         {!q.data && <QueryFallback queries={[q]} testid="dlp-loading" />}
       </section>

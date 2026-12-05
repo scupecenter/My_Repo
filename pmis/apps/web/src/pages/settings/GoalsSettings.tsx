@@ -41,7 +41,7 @@ export function GoalsSettings() {
   if (!q.data)
     return (
       <section className="card p-4" data-testid="page-goals-settings">
-        <QueryFallback queries={[q]} testid="goals-settings-loading" />
+        <QueryFallback queries={[q]} testid="goals-settings-loading" variant="table" />
       </section>
     );
   const s = q.data;
