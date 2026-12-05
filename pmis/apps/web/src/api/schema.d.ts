@@ -28634,6 +28634,15 @@ export interface components {
                 record_id?: string | null;
                 record_code?: string | null;
             } | null;
+            /** @description 0.15.6201 (ML-02): the register record whose alert rule raised this snag automatically. Read-only; null when the snag was not raised from a record. */
+            source_record?: {
+                register_key?: string;
+                /** Format: uuid */
+                entity_id?: string;
+                /** Format: uuid */
+                record_id?: string | null;
+                record_code?: string | null;
+            } | null;
             allowed_actions?: ("upload" | "edit" | "submit" | "approve" | "reject" | "decide_evidence")[];
             return_count?: number;
             last_return_note?: string | null;
