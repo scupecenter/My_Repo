@@ -17,8 +17,10 @@ import {
   actionsSummary,
   ApprovalWaitRow,
   OpenInvoiceRow,
+  DUE_SOON_DAYS,
   invoicesSummary,
   StaleRow,
+  STALE_DAYS,
   staleSummary,
   WarehousePendingRow,
   warehousePending,
@@ -643,7 +645,7 @@ export class DashboardOpsService {
       WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved' AND coalesce(r.data ->> 'invoice_state', '') NOT IN ('Paid', 'Cancelled')
       ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
       ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
-    return invoicesSummary(rows);
+    return invoicesSummary(rows, await this.windowDays('dashboard.ops_due_soon_days', DUE_SOON_DAYS, 1, 90));
   }
 
   /** L4: the warehouse movements still in entry, review or approval, aged from the level opening (the last update when it has none). */
@@ -668,7 +670,14 @@ export class DashboardOpsService {
         OR (${issuesOk} AND r.register_key = 'issues' AND coalesce(r.data ->> 'issue_status', '') IN ('Open', 'In Progress')
           ${issueScope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${issueScope}::int[])`}))
       ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
-    return staleSummary(rows);
+    return staleSummary(rows, await this.windowDays('dashboard.ops_stale_days', STALE_DAYS, 1, 365));
+  }
+
+  /** A whole number of days from the settings table (System values, 2792); the old constant when the setting is missing, not a number or out of range. */
+  private async windowDays(key: string, def: number, lo: number, hi: number): Promise<number> {
+    const r = await this.db.tx.$queryRaw<{ v: string | null }[]>(Prisma.sql`SELECT calc_setting(${key}::text, to_jsonb(${def}::int)) #>> '{}' AS v`);
+    const n = Number(r[0]?.v);
+    return Number.isInteger(n) && n >= lo && n <= hi ? n : def;
   }
 
   /** Does the caller see the restricted financial summary (the setting dashboard.finance_readers, role based). */

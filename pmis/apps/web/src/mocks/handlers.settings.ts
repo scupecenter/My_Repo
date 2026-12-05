@@ -140,6 +140,8 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'logs', key: 'logs.field_changes.ignore_keys', kind: 'text_list', pattern: '^[*]?[a-z0-9_.]{2,58}[*]?$', min_items: 0, max_items: 100, default: ['version', 'version_no', 'updated_at', 'created_at', 'changed_at', 'etag', 'hash', 'prev_hash', '*_hash', 'via', 'batch_id', 'batch_row_id', 'level_round', 'path_frozen'] },
   { group: 'misc', key: 'dashboard.health_approved_factors', kind: 'text_list', pattern: '^[DIPBSF]$', min_items: 0, max_items: 6, default: ['D', 'I'] },
   { group: 'misc', key: 'warehouse.central_name', kind: 'text', min_len: 1, max_len: 80, default: 'Central Warehouse' },
+  { group: 'dash', key: 'dashboard.ops_stale_days', kind: 'int', min: 1, max: 365, default: 30 },
+  { group: 'dash', key: 'dashboard.ops_due_soon_days', kind: 'int', min: 1, max: 90, default: 7 },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
