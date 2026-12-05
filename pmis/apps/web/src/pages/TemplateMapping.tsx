@@ -162,6 +162,8 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
             {list.data.items.map((a) => (
               <tr key={a.alias} className={`border-t border-line ${a.is_active ? '' : 'text-mute line-through'}`} data-testid={`tmap-alias-${a.alias}`} data-status={a.status}>
                 <td className="p-2 font-semibold">{a.label}</td>
+              <tr key={a.alias} className="border-t border-line" data-testid={`tmap-alias-${a.alias}`} data-status={a.status}>
+                <td className="p-2 font-semibold">{a.label}{a.source === 'learned' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tmap-alias-learned-${a.alias}`}>{t('tmap.source_learned')}</span>}</td>
                 <td className="p-2">{a.target_name ?? '—'}</td>
                 <td className="p-2"><span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span></td>
                 <td className="p-2 text-mute">{a.note ?? ''}</td>
