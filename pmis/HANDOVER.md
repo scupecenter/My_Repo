@@ -16,6 +16,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **Related panel: full link surface (2026-12-05, migration 4147, G-B16):** `record_related()` also lists the table links (cluster, company contact, document slot; through the door `record_related_table_links()`) and the optical-fiber PR set both directions; items can carry `href` (nullable) which the web uses instead of the register route. Plan: `docs/plans/2026-12-05-record-related-full.md`.
 
+> **Column and party links (2026-12-05, migration 4150, G-B17):** `contract_boq.warehouse_item_id` is a declared link, and the Related panel shows the company a record names (party column or `supplier_party_id`) with a link to the company page. Stacked on 4147. Plan: `docs/plans/2026-12-05-column-links-surface.md`.
+
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
