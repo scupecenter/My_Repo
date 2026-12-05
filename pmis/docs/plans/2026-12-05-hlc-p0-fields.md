@@ -1,6 +1,6 @@
 # Optical fiber (hlc) P0 fields — records review 2026-12-05
 
-Source: the registers best-practice review of 2026-12-05 (`registers-best-practice-review-2026-12-05.md`, section 1.2). The optical fiber register cannot record the route, the test evidence, the network identity or the commercials of a fiber link. This adds the missing fields as data seeds (migration 4133, mirror `db/sql/4133_hlc_p0_fields.sql`). Additive: no table, no contract path, no permission, role or grant change; nothing already recorded changes.
+Source: the registers best-practice review of 2026-12-05 (`registers-best-practice-review-2026-12-05.md`, section 1.2). The optical fiber register cannot record the route, the test evidence, the network identity or the commercials of a fiber link. This adds the missing fields as data seeds (migration 8037, mirror `db/sql/8037_hlc_p0_fields.sql`). Additive: no table, no contract path, no permission, role or grant change; nothing already recorded changes.
 
 ## Fields (register `hlc`)
 

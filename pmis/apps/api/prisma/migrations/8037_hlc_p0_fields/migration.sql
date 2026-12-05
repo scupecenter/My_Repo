@@ -1,5 +1,5 @@
 -- Optical fiber (hlc) P0 fields (records review 2026-12-05, docs/plans/2026-12-05-hlc-p0-fields.md). Additive data seeds; no table, no contract path.
--- Mirror: apps/api/prisma/migrations/4133_hlc_p0_fields/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/8037_hlc_p0_fields/migration.sql (byte-identical).
 -- Route/cable detail, OTDR/test evidence, splitter/port identity, commercials, and fiber_status becomes the Settings list FiberStatus
 -- (spec list:FiberStatus; the 056 catalogue is pending and open, so the wording already recorded keeps saving until the owner fixes the values in Settings).
 SELECT set_config('app.region_ids', '*', true);

@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 4133 (records review P0): optical fiber (hlc) route/cable detail, OTDR/test evidence, splitter/port identity,
+/** Migration 8037 (records review P0): optical fiber (hlc) route/cable detail, OTDR/test evidence, splitter/port identity,
  * commercials, and fiber_status becomes the Settings list FiberStatus (spec list:FiberStatus; pending and open). */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -22,7 +22,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('optical fiber P0 fields (4133)', () => {
+describe('optical fiber P0 fields (8037)', () => {
   it('seeds the new hlc fields with their types and section', async () => {
     const f = await db.query(
       `SELECT code, field_type, section FROM register_fields WHERE register_key = 'hlc' AND code IN
