@@ -12,6 +12,11 @@ export function notificationTarget(n: { link?: string | null; entity_type?: stri
   const task = /^\/tasks\/([0-9a-f-]{36})$/i.exec(link);
   if (task) return `/inbox?task=${task[1]}`;
   if (n.entity_type === 'task' && n.entity_id && !link) return `/inbox?task=${n.entity_id}`;
+  // Links the server wrote before these pages had their final path (migrations 0045, 0055, 0070, 0714): each goes to the closest existing screen.
+  if (/^\/admin\/security-alerts(\?|$)/.test(link)) return '/admin/logs/alerts';
+  if (link === '/admin/mail') return '/admin/logs/mail';
+  if (/^\/sites\/new\/[0-9a-f-]{36}$/i.test(link)) return '/sites/new'; // the drafts list sits on the New site page
+  if (link === '/notifications') return '/inbox';
   const rec = /^\/registers\/([A-Za-z0-9_-]+)\/records\/([0-9a-f-]{36})$/i.exec(link);
   if (rec) return `/registers/${rec[1]}?record=${rec[2]}`;
   if (/^\/(?!\/)[A-Za-z0-9/_?=&.-]*$/.test(link)) return link;
