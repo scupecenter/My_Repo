@@ -4,7 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.1471 (2026-12-01): ENG-14 on top of N-090, the OCR options of scanned documents (migration 1471, mirror `db/sql/1471_document_ocr_options.sql`). Additive, no change to 0.15.892. New `PUT /admin/document-search-index/ocr-options` (System Admin, a reason, If-Match = `ocr_options_version`, audited) saves the languages (ara, eng, ara+eng), pages read per PDF (1 to 100), largest file in MB (1 to 100) and files per run (1 to 20) of the pass that `documents.ocr_enabled` switches on; the defaults are the values used before (ara+eng, 20 pages, 15 MB, 20 files). `GET /admin/document-search-index` gains `ocr_options` and `ocr_options_version`. The pass also finds image and PDF files by name, and every file is still read once (`ocr_at`).
+    - 0.15.1471 (2026-12-01): ENG-14, OCR for scanned documents (migration 1471). Additive, OFF by default. A background job reads clean-scan PDFs and images that the text indexer found empty or unsupported, with tesseract and pdftoppm as child processes (timeout, page and size caps, no shell), and writes the text into the search index (`document_texts.status` `ocr`; a file that reads nothing is `ocr_none` and is not tried again). Global search matches `ocr` text like indexed text. `GET /admin/document-search-index` gains `ocr`, `ocr_none`, `ocr_pending` and `ocr_settings`; `PUT /admin/document-search-index/ocr` saves the setting `documents.ocr` (`enabled`, `langs`, `max_pages`, `max_mb`, `batch`; System Admin, a reason, If-Match, audited). The host needs the tesseract and poppler programs and the Arabic language data (`ara`) for Arabic scans. No new table, grant or role change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -44,6 +44,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.5068 (2026-12-05): the OCR settings union (ENG-14's configurability on N-090's engine; migration 5068, mirror `db/sql/5068_ocr_settings.sql`). Additive. The switch `documents.ocr_enabled` becomes the setting `documents.ocr` {`enabled`, `langs` (default `eng+ara`), `max_pages` (20), `max_mb` (25), `batch` (20), `dpi` (100-300, default 200), `version`}; an existing switch is carried over, then retired with the boolean-only door. `PUT /admin/document-search-index/ocr` (`putDocumentOcrSettings`) saves a patch of the settings (System Admin, a reason, If-Match, audited `document_ocr_update`) and replaces `PUT /admin/document-search-index/ocr-enabled`, which is gone. `document_texts.status` gains `ocr` (searchable like `done`; the trigram index covers both) and `ocr_none` (OCR read nothing or could not run; not retried, `ocr_at` still stamps the attempt); global search matches `ocr` text like indexed text. `DocumentSearchIndex` gains `ocr`, `ocr_none` and `ocr_settings` and loses `ocr_enabled`, `ocr_version` and `ocr_done`. `document_ocr_pending` also knows the filename extensions .pdf/.png/.jpg/.jpeg/.tif/.tiff/.bmp (a wrong mime type no longer hides a scan). The engine is unchanged: tesseract.js with the vendored language data (`PMIS_OCR_LANG_PATH` overrides), PDF pages rendered with pdf-parse, one worker per batch, a System Log error when the language data cannot be loaded. No new table, grant, role or permission change.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -1064,46 +1065,14 @@ paths:
               schema: {$ref: '#/components/schemas/DocumentSearchIndex'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /admin/document-search-index/ocr-enabled:
-    put:
-      tags: [documents]
-      operationId: setDocumentSearchOcrEnabled
-      summary: Switch OCR of scanned documents on or off (System Admin)
-      description: '0.15.892 (migration 0892, `admin_save_document_ocr`): when on, the background indexing pass reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer (their pages rendered, the first 20), with OCR (English and Arabic). Off by default. A reason and If-Match (the `ocr_version` of `GET /admin/document-search-index`); audited `document_ocr_update`.'
-      parameters:
-        - { $ref: '#/components/parameters/IfMatch' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [enabled, reason]
-              properties:
-                enabled: { type: boolean }
-                reason: { type: string, minLength: 3, maxLength: 1000 }
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/DocumentSearchOcrSettings'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
   # ------------------------------------------------------------------ auth
-  /admin/document-search-index/ocr-options:
+  /admin/document-search-index/ocr:
     put:
       tags: [documents]
-      operationId: setDocumentSearchOcrOptions
-      summary: Save the OCR options of scanned documents (System Admin)
-      description: '0.15.1471 (migration 1471, `admin_save_document_ocr_options`): languages, pages per PDF, largest file and files per run of the OCR pass. System Admin only, a reason and If-Match (`ocr_options_version` of the status answer), audited. The switch stays with `ocr-enabled`.'
+      operationId: putDocumentOcrSettings
+      summary: Save the OCR settings of scanned documents (System Admin)
+      description: '0.15.5068 (migration 5068, `admin_save_document_ocr`): a patch of the OCR settings (`enabled`, `langs`, `max_pages`, `max_mb`, `batch`, `dpi`). System Admin only, a reason and If-Match (the settings version). Audited `document_ocr_update`. OCR is off by default.'
+      x-db-path: admin_save_document_ocr
       parameters:
         - { $ref: '#/components/parameters/IfMatch' }
       requestBody:
@@ -1115,11 +1084,13 @@ paths:
               additionalProperties: false
               required: [reason]
               properties:
-                langs: { type: string, enum: [ara, eng, ara+eng, eng+ara] }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                enabled: { type: boolean }
+                langs: { type: string, maxLength: 80 }
                 max_pages: { type: integer, minimum: 1, maximum: 100 }
                 max_mb: { type: integer, minimum: 1, maximum: 100 }
                 batch: { type: integer, minimum: 1, maximum: 20 }
-                reason: { type: string, minLength: 3, maxLength: 1000 }
+                dpi: { type: integer, minimum: 100, maximum: 300 }
       responses:
         '200':
           description: Saved.
@@ -1127,13 +1098,14 @@ paths:
             ETag: { schema: { type: string } }
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/DocumentSearchOcrOptions'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
+              schema: { $ref: '#/components/schemas/DocumentOcrSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  # ------------------------------------------------------------------ auth
   /auth/login:
     get:
       tags: [auth]
@@ -21621,6 +21593,8 @@ paths:
                         serial_no: {type: string}
                         status: {type: [string, 'null']}
                         site_code: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/bins:
     get:
       tags: [warehouse]
@@ -21652,6 +21626,8 @@ paths:
                         bin_location: {type: string}
                         version: {type: integer}
                         updated_at: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/bins/{item_id}/{site_id}:
     put:
       tags: [warehouse]
@@ -21683,6 +21659,10 @@ paths:
                   site_id: {type: string, format: uuid}
                   bin_location: {type: [string, 'null']}
                   version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/reorder-max/{item_id}:
     put:
       tags: [warehouse]
@@ -21712,6 +21692,12 @@ paths:
                   item_id: {type: string, format: uuid}
                   max_level: {type: [number, 'null']}
                   version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/warehouse-bins:
     get:
       tags: [settings]
@@ -21723,6 +21709,8 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [settings]
       operationId: saveWarehouseBinsSetting
@@ -21744,6 +21732,11 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /entity-locks/overview:
     get:
       tags: [warehouse]
@@ -27648,8 +27641,12 @@ components:
     DocumentSearchIndex:
       type: object
       additionalProperties: false
-      required: [indexed, empty, unsupported, too_large, failed, pending, last_extracted_at, ocr_enabled, ocr_version, ocr_done, ocr_pending]
+      required: [indexed, empty, unsupported, too_large, failed, pending, last_extracted_at, ocr, ocr_none, ocr_pending, ocr_settings]
       properties:
+        ocr: { type: integer, description: '0.15.5068: files whose text was read by OCR.' }
+        ocr_none: { type: integer, description: '0.15.5068: files OCR could not read anything from (marked ocr_none, not tried again).' }
+        ocr_pending: { type: integer, description: '0.15.5068: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off).' }
+        ocr_settings: { $ref: '#/components/schemas/DocumentOcrSettings' }
         indexed: { type: integer }
         empty: { type: integer }
         unsupported: { type: integer }
@@ -27657,39 +27654,16 @@ components:
         failed: { type: integer }
         pending: { type: integer }
         last_extracted_at: { type: [string, 'null'], format: date-time }
-        ocr_enabled: { type: boolean, description: '0.15.892: the OCR switch `documents.ocr_enabled` (default off).' }
-        ocr_version: { type: integer, description: '0.15.892: the version of the OCR switch, sent as If-Match to `PUT /admin/document-search-index/ocr-enabled`.' }
-        ocr_done: { type: integer, description: '0.15.892: files whose text came from OCR.' }
-        ocr_pending: { type: integer, description: '0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). 0.15.1471: within the largest-file option.' }
-        ocr_options: { $ref: '#/components/schemas/DocumentSearchOcrOptionValues' }
-        ocr_options_version: { type: integer, description: '0.15.1471: the version of the OCR options, sent as If-Match to `PUT /admin/document-search-index/ocr-options`.' }
-    DocumentSearchOcrOptionValues:
+    DocumentOcrSettings:
       type: object
-      additionalProperties: false
-      required: [langs, max_pages, max_mb, batch]
+      required: [enabled, langs, max_pages, max_mb, batch, dpi, version]
       properties:
-        langs: { type: string, enum: [ara, eng, ara+eng, eng+ara], description: '0.15.1471: the OCR languages (default ara+eng).' }
-        max_pages: { type: integer, minimum: 1, maximum: 100, description: 'Pages read per scanned PDF (default 20).' }
-        max_mb: { type: integer, minimum: 1, maximum: 100, description: 'Largest file read, in MB (default 15).' }
-        batch: { type: integer, minimum: 1, maximum: 20, description: 'Files read per run (default 20).' }
-    DocumentSearchOcrOptions:
-      type: object
-      additionalProperties: false
-      required: [langs, max_pages, max_mb, batch, version, updated_at, updated_by]
-      properties:
-        langs: { type: string, enum: [ara, eng, ara+eng, eng+ara] }
-        max_pages: { type: integer }
-        max_mb: { type: integer }
-        batch: { type: integer }
-        version: { type: integer }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { type: [string, 'null'], format: uuid }
-    DocumentSearchOcrSettings:
-      type: object
-      additionalProperties: false
-      required: [enabled, version, updated_at, updated_by]
-      properties:
-        enabled: { type: boolean }
+        enabled: { type: boolean, description: 'Off by default.' }
+        langs: { type: string, description: 'Tesseract language codes joined by +, for example eng+ara.' }
+        max_pages: { type: integer, minimum: 1, maximum: 100 }
+        max_mb: { type: integer, minimum: 1, maximum: 100 }
+        batch: { type: integer, minimum: 1, maximum: 20 }
+        dpi: { type: integer, minimum: 100, maximum: 300, description: 'The resolution a PDF page is drawn at before reading.' }
         version: { type: integer }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { type: [string, 'null'], format: uuid }

@@ -3,35 +3,20 @@ import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
 
 /**
- * OCR of a scanned image for the document search index (the second half of N-090, migration 0892). It runs only off the
- * request path, inside the background indexing pass, and only when the System Admin switch documents.ocr_enabled is on.
- * The found text goes through document_ocr_put into document_texts, so global search finds scanned documents.
- * Product documents are English and Arabic, so both languages are loaded; a worker is heavy, so one is created per batch
- * and shared by the batch's files.
+ * OCR of a scanned image for the document search index (migration 5068, the union of N-090's engine and ENG-14's settings).
+ * It runs only off the request path, inside the background indexing pass, and only when the System Admin switch documents.ocr
+ * is on. The found text goes through document_ocr_put into document_texts, so global search finds scanned documents.
+ * Product documents are English and Arabic, so both languages are the default; the documents.ocr setting can change the
+ * language list. A worker is heavy, so one is created per batch and shared by the batch's files.
  */
-export const OCR_MAX_BYTES = 15 * 1024 * 1024;
-/** The longest wait for one recognize() call; a call that takes longer is given up (the file is marked empty and the worker is replaced). */
-export const OCR_TIMEOUT_MS = 60_000;
+export const OCR_MAX_BYTES = 25 * 1024 * 1024;
+export const OCR_TIMEOUT_MS = 90_000;
 /** A scanned PDF is read for its first pages only, so one huge scan cannot hold the batch. */
 export const OCR_PDF_MAX_PAGES = 20;
 
 export const OCR_LANGS = ['eng', 'ara'];
-
-/** The language list of the OCR options (migration 1471), for example "ara+eng", as the list the worker takes. Only the languages whose data ships with the package. */
-export function ocrLangsFrom(setting: string | null | undefined): string[] {
-  const wanted = (setting ?? '').split('+').filter((l) => OCR_LANGS.includes(l));
-  return wanted.length > 0 ? [...new Set(wanted)] : OCR_LANGS;
-}
-
-/** What the pass reads: a PDF, or a raster image (not svg, gif or webp), by content type or by file name. */
-export type OcrKind = 'pdf' | 'image';
-export function ocrKindOf(name: string, mime: string): OcrKind | null {
-  const n = name.toLowerCase();
-  if (mime === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
-  if (mime.startsWith('image/') && mime !== 'image/svg+xml' && mime !== 'image/gif' && mime !== 'image/webp') return 'image';
-  if (['.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp'].some((e) => n.endsWith(e))) return 'image';
-  return null;
-}
+/** The resolution a PDF page is drawn at before reading (dots per inch; pdfjs scale is dpi / 100). */
+export const OCR_DPI = 200;
 
 /**
  * Where the worker finds its language data. The eng and ara traineddata (tessdata_best_int, Apache-2.0) are vendored in
@@ -52,18 +37,11 @@ export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzi
 
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };
 
-/** Gives up on a promise after ms: the caller gets a rejection named OcrTimeout (the worker is then replaced, because it may still be busy). */
-export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  let t: NodeJS.Timeout | undefined;
-  const limit = new Promise<never>((_, reject) => { t = setTimeout(() => reject(Object.assign(new Error('OCR timeout'), { name: 'OcrTimeout' })), ms); });
-  return Promise.race([p, limit]).finally(() => { if (t) clearTimeout(t); });
-}
-
 export async function ocrWorkerCreate(langs: string[] = OCR_LANGS): Promise<OcrWorker> {
-  const worker = await createWorker(langs, undefined, ocrWorkerOptions());
+  const worker = await createWorker(langs.length ? langs : OCR_LANGS, undefined, ocrWorkerOptions());
   return {
     recognize: async (bytes: Buffer): Promise<string> => {
-      const { data } = await withTimeout(worker.recognize(bytes), OCR_TIMEOUT_MS);
+      const { data } = await worker.recognize(bytes);
       return (data.text ?? '').replace(/\s+/g, ' ').trim();
     },
     terminate: async (): Promise<void> => { await worker.terminate().catch(() => undefined); },
@@ -78,12 +56,12 @@ export function ocrWorkerFactoryReset(): void { ocrWorkerFactory = ocrWorkerCrea
 /**
  * Renders the first pages of a scanned PDF to PNG images for the OCR worker. Uses pdf-parse (already the text reader of
  * the index), which renders with pdfjs and its bundled canvas: no new dependency. A PDF that cannot be rendered throws;
- * the caller marks the attempt empty.
+ * the caller marks the attempt empty. The dpi setting becomes the pdfjs scale (200 dpi is scale 2).
  */
-export async function pdfPageRenders(bytes: Buffer, maxPages = OCR_PDF_MAX_PAGES): Promise<Buffer[]> {
+export async function pdfPageRenders(bytes: Buffer, maxPages = OCR_PDF_MAX_PAGES, dpi = OCR_DPI): Promise<Buffer[]> {
   const parser = new PDFParse({ data: new Uint8Array(bytes) });
   try {
-    const shots = await parser.getScreenshot({ scale: 2, first: maxPages });
+    const shots = await parser.getScreenshot({ scale: Math.max(1, Math.min(3, dpi / 100)), first: maxPages });
     return shots.pages.map((p) => Buffer.from(p.data));
   } finally {
     await parser.destroy().catch(() => undefined);

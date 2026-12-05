@@ -2,21 +2,20 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { parseIfMatch } from '../common/etag';
-import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';
-import { ocrKindOf, ocrLangsFrom, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
+import { ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
 import { StorageService } from './storage.service';
 
 export const TEXT_INDEX_EVERY_MS = 5 * 60 * 1000;
 export const TEXT_INDEX_BATCH = 20;
 
-interface OcrConfigJson { enabled: boolean; langs: string; max_pages: number; max_mb: number; batch: number; options_version: number }
+interface OcrSettingsJson { enabled: boolean; langs: string; max_pages: number; max_mb: number; batch: number; dpi: number }
+
 interface Pending { file_id: string; storage_key: string; original_name: string; mime_type: string; size_bytes: bigint | number }
 
 /**
@@ -79,22 +78,22 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
   }
 
   /**
-   * OCR pass (the second half of N-090, migration 0892): when the System Admin switch documents.ocr_enabled is on, the
+   * OCR pass (migration 5068, the union of N-090's engine and ENG-14's settings): when the System Admin switch documents.ocr is on, the
    * clean-scan image files whose text row is unsupported or empty, and the clean-scan PDF files without a text layer
    * (status empty), are read once with OCR and the found text goes through document_ocr_put into document_texts, so global
-   * search finds scanned documents. Off by default; off means no file is read for OCR at all. One tesseract worker per
-   * batch. Runs at the tail of indexBatch, off the request path.
+   * search finds scanned documents. Off by default; off means no file is read for OCR at all. The limits (languages, pages,
+   * size, batch, render resolution) come from the documents.ocr setting. One tesseract worker per batch. A file that reads
+   * nothing or cannot be read is marked ocr_none and is not tried again. Runs at the tail of indexBatch, off the request path.
    */
-  async ocrBatch(limit?: number): Promise<{ done: number; failed: number }> {
-    // the switch and the options (migration 1471: languages, pages per file, largest file, files per run; the defaults are the values used before)
-    const cfgRows = await this.db.client.$queryRaw<{ c: OcrConfigJson }[]>`SELECT document_ocr_config() AS c`;
-    const cfg = cfgRows[0]?.c;
-    if (!cfg?.enabled) return { done: 0, failed: 0 };
-    const rows = await this.db.client.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit ?? cfg.batch}::int)`);
-    if (rows.length === 0) return { done: 0, failed: 0 };
+  async ocrBatch(): Promise<{ done: number; none: number }> {
+    const cfgRows = await this.db.client.$queryRaw<{ j: OcrSettingsJson }[]>(Prisma.sql`SELECT document_ocr_config() AS j`);
+    const c = cfgRows[0]?.j;
+    if (!c?.enabled) return { done: 0, none: 0 };
+    const rows = await this.db.client.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${c.batch}::int)`);
+    if (rows.length === 0) return { done: 0, none: 0 };
     const id = await this.runs.start('document_ocr');
-    const langs = ocrLangsFrom(cfg.langs);
-    const maxBytes = cfg.max_mb * 1024 * 1024;
+    const langs = c.langs.split('+').map((l) => l.trim()).filter(Boolean);
+    const maxBytes = c.max_mb * 1024 * 1024;
     let worker: Awaited<ReturnType<typeof ocrWorkerFactory>>;
     try {
       worker = await ocrWorkerFactory(langs);
@@ -102,70 +101,46 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
       // the language data cannot be loaded (the vendored eng and ara files under assets/ocr are missing or unreadable): not a crash, an
       // admin-visible System Log error, and the pending rows stay pending for the next pass
       await this.runs.finish(id, 'skipped', 0, 'ocr language data unavailable', null);
-      await this.syslog.write('error', 'OCR pass skipped: the language data could not be loaded. The packaged eng.traineddata.gz and ara.traineddata.gz under apps/api/assets/ocr are missing or unreadable; reinstall the package or set PMIS_OCR_LANG_PATH to a folder that holds them.', { error: e instanceof Error ? e.message : String(e) });
-      return { done: 0, failed: 0 };
+      await this.syslog.write('error', 'OCR pass skipped: the language data could not be loaded. The packaged eng.traineddata.gz and ara.traineddata.gz under apps/api/assets/ocr are missing or unreadable; reinstall the package or set PMIS_OCR_LANG_PATH to a local directory holding them.', { reason: e instanceof Error ? e.message.split('\n')[0] : 'unknown' });
+      return { done: 0, none: 0 };
     }
-    let done = 0, failed = 0;
+    let done = 0, none = 0;
     try {
       for (const r of rows) {
         let res: { status: string; text: string };
         try {
-          const kind = ocrKindOf(r.original_name, r.mime_type);
           const bytes = await this.storage.store.readPlain(r.storage_key);
-          if (kind === null || Number(r.size_bytes) > maxBytes) res = { status: 'empty', text: '' };
-          else if (kind === 'pdf') {
-            // a scanned PDF has no text layer: its first pages (the option max_pages) are rendered to images and each is read
-            const pages = await pdfPageRenders(bytes, cfg.max_pages);
+          if (Number(r.size_bytes) > maxBytes) res = { status: 'ocr_none', text: '' };
+          else if (r.mime_type === 'application/pdf') {
+            // a scanned PDF has no text layer: its pages are rendered to images and each is read (first pages only)
+            const pages = await pdfPageRenders(bytes, c.max_pages, c.dpi);
             const parts: string[] = [];
             for (const page of pages) {
               const text = await worker.recognize(page);
               if (text) parts.push(text);
             }
-            res = parts.length ? { status: 'done', text: parts.join(' ') } : { status: 'empty', text: '' };
+            res = parts.length ? { status: 'ocr', text: parts.join(' ') } : { status: 'ocr_none', text: '' };
           } else {
             const text = await worker.recognize(bytes);
-            res = text ? { status: 'done', text } : { status: 'empty', text: '' };
+            res = text ? { status: 'ocr', text } : { status: 'ocr_none', text: '' };
           }
-        } catch (e) {
-          res = { status: 'empty', text: '' };
-          failed++;
-          if (e instanceof Error && e.name === 'OcrTimeout') {
-            // a call that ran past OCR_TIMEOUT_MS may still hold the worker: replace it for the rest of the batch
-            await worker.terminate();
-            try { worker = await ocrWorkerFactory(langs); } catch { res = { status: 'empty', text: '' }; await this.db.client.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`); break; }
-          }
+        } catch {
+          res = { status: 'ocr_none', text: '' };
         }
+        if (res.status !== 'ocr') none++;
         await this.db.client.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`);
-        if (res.status === 'done') done++;
+        if (res.status === 'ocr') done++;
       }
     } finally {
       await worker.terminate();
     }
-    await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', done, failed > 0 ? `${failed} file(s) could not be read for OCR` : null, { ocr_done: done, failed });
-    return { done, failed };
+    await this.runs.finish(id, 'ok', done, none > 0 ? `${none} file(s) had no readable text` : null, { ocr_done: done, no_text: none });
+    return { done, none };
   }
 
-  /** The System Admin switch for the OCR pass (the SQL door checks the right, needs a reason and If-Match, and audits the change). */
-  async setOcrEnabled(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
-    const version = parseIfMatch(ifMatch);
-    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean() }).strict(), raw);
-    return this.registers.call<unknown>(auth, Prisma.sql`SELECT admin_save_document_ocr(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS r`);
-  }
-
-  /**
-   * The OCR options (migration 1471): languages, pages per file, largest file, files per run. A System Admin saves them with a reason and the options
-   * version (If-Match); the SQL door checks the right, validates and audits. The switch itself stays with setOcrEnabled.
-   */
-  async setOcrOptions(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
-    const version = parseIfMatch(ifMatch);
-    const { reason, ...patch } = parse(z.object({
-      reason: z.string().trim().min(3).max(1000),
-      langs: z.string().max(20).optional(),
-      max_pages: z.number().optional(),
-      max_mb: z.number().optional(),
-      batch: z.number().optional(),
-    }).strict(), raw);
-    return this.registers.call<unknown>(auth, Prisma.sql`SELECT admin_save_document_ocr_options(${JSON.stringify(patch)}::jsonb, ${reason}::text, ${version}::int) AS r`);
+  /** Settings > Documents > OCR: save a settings patch (System Admin only, a reason and the version; the SQL door checks and audits). */
+  saveOcr(auth: AuthContext, version: number | null, patch: Record<string, unknown>, reason: string): Promise<Record<string, unknown>> {
+    return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT admin_save_document_ocr(${JSON.stringify(patch)}::jsonb, ${reason}::text, ${version}::int) AS r`);
   }
 
   /** Settings > Documents > Search index (System Admin only; the SQL door checks). */
