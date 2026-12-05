@@ -1070,6 +1070,11 @@
     "new_version_note": "Saving creates a new version"
   },
   "comment": {
+    "edit": "Edit",
+    "edit_tip": "Change your comment (allowed for {{minutes}} minutes after you wrote it)",
+    "edit_label": "Edit your comment",
+    "edited": "Edited",
+    "edited_tip": "The author changed this comment after writing it",
     "reply_cancel": "Cancel reply",
     "reply": "Reply",
     "reply_tip": "Answer this comment (one level of replies)",
@@ -1677,6 +1682,7 @@
     "section_workflow_columns": "Columns",
     "section_workflow_sequence": "Sequence",
     "section_workflow_freeze": "Structural freeze",
+    "section_workflow_task-options": "Task options",
     "section_workflow_idle": "Idle-task alert",
     "section_workflow_board": "Board WIP limits",
     "section_sla_rules": "SLA rules",
@@ -8972,6 +8978,18 @@
     "all_members": "All members",
     "disabled": "(disabled)",
     "edit_in_matrix": "Open the Responsibility Matrix to change who approves"
+  },
+  "taskopts": {
+    "title": "Task options",
+    "note": "Two workflow rules of the task screen. Both are off until you switch them on here.",
+    "d6": "Start D6 from the TE MOS date",
+    "d6_note": "When a task D6 (TE installation) is started without a date, the start date is the actual date of D5 (TE MOS) of the same site, if it has one that is not in the future. Otherwise it is today. A date typed by the person is never replaced.",
+    "minutes": "Minutes an author can edit a comment",
+    "minutes_note": "0 means comments cannot be edited. The workflow story uses 15. Only the author, only their own comment, never a rejection note, and a comment is never deleted. The change is audited and the comment is marked as edited.",
+    "updated": "Last changed by {{name}} on {{when}}.",
+    "never": "Never changed. Both options are off.",
+    "readonly": "Only a System Admin can change this.",
+    "confirm": "Save the task options?"
   },
   "threads": {
     "title": "Comment threads",

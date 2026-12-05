@@ -12,7 +12,7 @@ import { useSession } from '@/api/hooks';
 import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
-import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
+import { useAddRegisterComment, useCommentReaction, useCommentResolved, useEditComment, useRegisterComments } from '@/api/x';
 import type { Page, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
@@ -160,6 +160,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const addComment = useAddRegisterComment(key, record?.id ?? '');
   const reactComment = useCommentReaction(['register-comments', key, record?.id ?? '']);
   const resolveComment = useCommentResolved(['register-comments', key, record?.id ?? '']);
+  const editComment = useEditComment(['register-comments', key, record?.id ?? '']);
   // 0.12.5: a register with a file field reads the record's slots too (the slots of a record without a site come with Q228)
   const hasFile = rawDef.fields.some((f) => f.type === 'file');
   const recSlots = useRecordSlots(key, record && (record.site_id || hasFile) ? record.id : null);
@@ -546,7 +547,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                 cells={def.fields.filter((f) => f.type !== 'file').map((f) => ({ key: f.code, label: labelOf(f.code) }))}
                 onSend={(body, ids, o) => addComment.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}), ...o })}
                 onReact={(commentId, emoji, on) => reactComment.mutate({ commentId, emoji, on })}
-                onToggleResolved={(commentId, resolved) => resolveComment.mutate({ commentId, resolved })} />
+                onToggleResolved={(commentId, resolved) => resolveComment.mutate({ commentId, resolved })}
+                onEdit={(commentId, body) => editComment.mutate({ commentId, body })} />
             ) : <p className="text-mute" data-testid="reg-comments-global">{t('registers.comments_global')}</p>}
           </div>
         )}

@@ -189,6 +189,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/records/:id/comments'],
   ['post', '/registers/:key/records/:id/comments'],
   // Contract 0.15.247 (0346): a reaction and a resolved flag on any comment.
+  ['get', '/settings/task-options'],
+  ['put', '/settings/task-options'],
+  ['patch', '/comments/:id'],
   ['put', '/comments/:id/reactions'],
   ['delete', '/comments/:id/reactions'],
   ['put', '/comments/:id/resolved'],

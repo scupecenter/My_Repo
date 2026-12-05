@@ -1,5 +1,5 @@
 import type { FlowSettings } from '@/api/dashboardFlow';
-import { threadCfg } from './commentThreads';
+import { taskOptCfg, threadCfg } from './commentThreads';
 // MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
@@ -710,6 +710,25 @@ export const settingsHandlers = [
     const i = headerAliases.findIndex((x) => x.register === row.register && x.alias === row.alias);
     if (i >= 0) headerAliases[i] = row; else headerAliases.push(row);
     return HttpResponse.json(row);
+  }),
+  http.get(`${B}/settings/task-options`, () => { const g = guard(); if (g) return g; const j = { ...taskOptCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/task-options`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ d6_start_from_te_mos?: unknown; comment_edit_minutes?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['d6_start_from_te_mos', 'comment_edit_minutes', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.d6_start_from_te_mos !== 'boolean') errs.push({ path: '/d6_start_from_te_mos', code: 'required' });
+    if (!Number.isInteger(b.comment_edit_minutes) || (b.comment_edit_minutes as number) < 0 || (b.comment_edit_minutes as number) > 1440) errs.push({ path: '/comment_edit_minutes', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, taskOptCfg.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (taskOptCfg.d6_start_from_te_mos === b.d6_start_from_te_mos && taskOptCfg.comment_edit_minutes === b.comment_edit_minutes) return problem(409, 'invalid_transition', 'These are already the task options in force.');
+    const v = viewer()!;
+    Object.assign(taskOptCfg, { d6_start_from_te_mos: b.d6_start_from_te_mos as boolean, comment_edit_minutes: b.comment_edit_minutes as number, version: taskOptCfg.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
+    save();
+    const j = { ...taskOptCfg, can_edit: isAdmin() };
+    return HttpResponse.json(j, tag(j.version));
   }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
