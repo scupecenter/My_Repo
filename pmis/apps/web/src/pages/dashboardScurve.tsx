@@ -115,7 +115,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
   );
 
   return (
-    <Card
+    <Card stampQuery="project-status-snapshots"
       title={t("dash.scurve.title")}
       testid="dash-scurve"
       aside={

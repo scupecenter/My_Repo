@@ -4176,6 +4176,16 @@
         "completed": "Completed"
       }
     },
+    "refresh": {
+      "updated": "Updated {{at}}",
+      "updated_hint": "When the figures on this screen were last read from the server",
+      "now": "Refresh now",
+      "now_hint": "Read the live figures again",
+      "auto": "Auto refresh",
+      "auto_hint": "The live cards refresh by themselves while this tab is open and visible. Snapshot cards (weekly curve, sparklines) keep their saved values.",
+      "off": "Off",
+      "every": "Every {{n}} min"
+    },
     "tabs": {
       "label": "Dashboard sections",
       "pmo": "PMO",
@@ -10594,6 +10604,8 @@
     "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
+    "extra_dash_card_stamps": "Per-card last-updated stamps",
+    "extra_dash_card_stamps_hint": "Shows under each dashboard card when its figures were last updated.",
     "extra_copy_link": "Copy-link button in drawers",
     "extra_copy_link_hint": "Shows a button in a task or record drawer that copies the address of that record.",
     "extra_skip_link": "Skip link and page announcement",
