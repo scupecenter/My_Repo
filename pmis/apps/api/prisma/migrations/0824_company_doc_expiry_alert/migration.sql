@@ -1,5 +1,5 @@
 -- 0824_company_doc_expiry_alert: the company document expiry rule of the Automation centre (automation item 1; contract 0.15.826). Notifications only, additive.
--- Mirror: db/sql/823_company_doc_expiry_alert.sql (kept identical to prisma/migrations/0824_company_doc_expiry_alert/migration.sql).
+-- Mirror: db/sql/0824_company_doc_expiry_alert.sql (kept identical to prisma/migrations/0824_company_doc_expiry_alert/migration.sql).
 -- Needs 0745 (company_documents, company_document_types): it is built on the companies documents branch.
 --
 --   company_doc_expiry  {type_code?, days 0..365 optional}  fires once per document and expiry date for every active document of an active company whose
