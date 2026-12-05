@@ -15,6 +15,8 @@ export type GecolOrderWarnings = S['GecolOrderWarnings'];
 export type GecolOrderWarningsInput = S['GecolOrderWarningsInput'];
 export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
+export type ReadyNotify = S['ReadyNotify'];
+export type ReadyNotifyRule = S['ReadyNotifyRule'];
 
 /** PUT /registers/hlc/records/{id}/purchase-requests (If-Match = record version). */
 export function useSetHlcPurchaseRequests() {
@@ -127,6 +129,16 @@ export function useSetDeriveRules() {
   return useMutation<DeriveRules, ApiError, { version: number; body: { rules: DeriveRule[]; reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/settings/derive-rules', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['deriveRules'] }); void qc.invalidateQueries({ queryKey: ['register-records'] }); },
+  });
+}
+
+/** 0.15.4997: who is told when an approved record lets the next register start (Settings, Registers). */
+export const useReadyNotify = () => useQuery({ queryKey: ['readyNotify'], queryFn: () => api.get<ReadyNotify>('/settings/ready-notify') });
+export function useSetReadyNotify() {
+  const qc = useQueryClient();
+  return useMutation<ReadyNotify, ApiError, { version: number; body: { rules: ReadyNotifyRule[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/ready-notify', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['readyNotify'] }),
   });
 }
 
