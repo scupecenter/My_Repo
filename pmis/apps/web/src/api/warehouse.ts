@@ -112,3 +112,13 @@ export function useReceive() {
 }
 export const useSerial = (serial: string) =>
   useQuery({ queryKey: ['wh-serial', serial], enabled: serial.trim() !== '', retry: false, queryFn: () => api.get<SerialLookup>(`/warehouse/serials/${encodeURIComponent(serial.trim())}`) });
+/** RG-ASB (migration 2912): where the CW PAC form takes its quantities (as_built or net), and its save. */
+export type PacSettings = { qty_source: 'as_built' | 'net'; version: number };
+export const usePacSettings = () => useQuery({ queryKey: ['wh-pac-settings'], queryFn: () => api.get<PacSettings>('/warehouse/pac-settings') });
+export function useSavePacSettings() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { qty_source: 'as_built' | 'net'; version: number; reason: string }>({
+    mutationFn: ({ qty_source, version, reason }) => api.put('/warehouse/pac-settings', { body: { qty_source, reason }, ...(version > 0 ? { version } : {}) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
+  });
+}
