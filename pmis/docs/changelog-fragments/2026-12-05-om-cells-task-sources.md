@@ -1,1 +1,4 @@
-- Registers (G-C2, G-C7; migration 4200): `permits_hse_om` gets default L1/L3 Matrix cells (holders named in Settings; no more B10-only fallback), and As-Built, Dismantle, Warehouse and Warranty/DLP approvals now close their matching workflow tasks (D15/E2/E3/B14).
+## 2026-12-05: خلايا مصفوفة تصاريح التشغيل والصيانة وقاعدتا مصدر مهمة (G-C2 وG-C7)
+**إضافة**
+- سجل تصاريح التشغيل والصيانة (permits_hse_om) يحصل على خليتي المستوى الأول والثالث الافتراضيتين في مصفوفة المسؤوليات دون تعيين صاحب، ويسمّي المالك أصحابها من الإعدادات، فلا يبقى المسار الاحتياطي الوحيد عبر B10.
+- أُضيفت قاعدتان معطّلتان افتراضياً في إعدادات مصادر المهام: المخزن يغلق E3 بتاريخ المستند، والضمان وفترة DLP يغلق B14 بتاريخ البداية. لا تعمل أي منهما حتى يفعّلها المالك.
