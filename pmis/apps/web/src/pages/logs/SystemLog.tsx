@@ -17,6 +17,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
 import { csvCell } from './ActivityReport';
 import { DateInput } from '@/components/DateInput';
+import { getOrgZone } from '@/lib/orgZone';
 
 /**
  * System Log (owner request 2026-11-09, contract 0.15.2): errors and warnings of the server, the importer, template checks and mail, for a System Admin or
@@ -29,13 +30,13 @@ const DEFS: ColDef[] = [
 ];
 const TONE: Record<string, string> = { error: 'bg-lateBg text-lateInk', warn: 'bg-waitBg text-waitInk', info: 'bg-openBg text-openInk' };
 
-const TRIPOLI = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-/** `YYYY-MM-DD HH:mm:ss` on the Tripoli clock (digits always Latin, so the column lines up in both languages). */
+const stampFormat = () => new Intl.DateTimeFormat('en-CA', { timeZone: getOrgZone(), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+/** `YYYY-MM-DD HH:mm:ss` on the organisation clock (calc.timezone) (digits always Latin, so the column lines up in both languages). */
 export function tripoliStamp(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  const p = Object.fromEntries(TRIPOLI.formatToParts(d).map((x) => [x.type, x.value]));
+  const p = Object.fromEntries(stampFormat().formatToParts(d).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
 }
 
