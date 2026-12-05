@@ -249,6 +249,20 @@ import { SiteMasterColumnsService } from './site-master/site-master-columns.serv
 import { SiteMasterService } from './site-master/site-master.service';
 import { EntityRelatedController } from './relations/entity-related.controller';
 import { EntityRelatedService } from './relations/entity-related.service';
+import { EntityKindsController } from './relations/entity-kinds.controller';
+import { EntityKindsService } from './relations/entity-kinds.service';
+import { LinkTypesController } from './relations/link-types.controller';
+import { LinkTypesService } from './relations/link-types.service';
+import { FileSourcesController } from './relations/file-sources.controller';
+import { FileSourcesService } from './relations/file-sources.service';
+import { EntityFeaturesController } from './relations/entity-features.controller';
+import { EntityFeaturesService } from './relations/entity-features.service';
+import { EntityCommentsController } from './relations/entity-comments.controller';
+import { EntityActionsController } from './relations/entity-actions.controller';
+import { EntityActionsService } from './relations/entity-actions.service';
+import { RecordLocksController } from './relations/record-locks.controller';
+import { RecordLocksService } from './relations/record-locks.service';
+import { EntityCommentsService } from './relations/entity-comments.service';
 import { P4cController } from './registers/p4c.controller';
 import { FleetController } from './registers/fleet.controller';
 import { FleetService } from './registers/fleet.service';
@@ -352,9 +366,11 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
+      InvitationsController, PublicInvitationsController,
+      UsersController,
+      AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, GroupsController, DepartmentsController, MessagesController,
       FileLimitsController, // 0.15.2771 (own line)
-      InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
-      AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
+      // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
       NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
@@ -366,6 +382,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
+      EntityKindsController, LinkTypesController, FileSourcesController, EntityFeaturesController, EntityCommentsController, EntityActionsController, EntityRelatedController, RecordLocksController,
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -422,9 +439,9 @@ GuestAccessController,
       CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
-      DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
+      DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
       InvitationsService, // 0091
-      AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
+      AccessService, AuthService, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
       DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
@@ -436,6 +453,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      EntityKindsService, LinkTypesService, FileSourcesService, EntityFeaturesService, EntityCommentsService, EntityActionsService, EntityRelatedService, RecordLocksService,
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)

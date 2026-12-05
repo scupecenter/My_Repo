@@ -58,3 +58,28 @@ describe('personal labels', () => {
     expect((await ann.api.call('get', '/labels/links?kind=bogus')).status).toBe(422);
   });
 });
+
+describe('labels follow the catalogue of kinds (migration 1980)', () => {
+  it('a kind that gets a labels row in entity_features gets labels with no code change; hiding the row stops new labels but not reading', async () => {
+    const kind = `lk${randomBytes(3).toString('hex')}`;
+    const code = `${kind}_labels`;
+    const ann = await actor(app, db, { grants: [['sites', 'view']] });
+    const id = (await ann.api.call('post', '/labels', { name: `Cat ${TAG}`, colour: 'blue' })).body.id as string;
+    const rec = '5f0d2e0e-7d7e-4c0e-9a77-222222222222';
+    try {
+      expect((await ann.api.call('post', `/labels/${id}/assign`, { kind, ref_id: rec })).status).toBe(422);
+      await db.query(`INSERT INTO entity_kinds (kind, name_en, source_table, id_column, label_expr, module_key, has_related, sort_order) VALUES ($1, 'Test kind', 'sites', 'id', 't.name', 'sites', false, 900)`, [kind]);
+      await db.query(`INSERT INTO entity_features (code, kind, feature, name_en, store_table, module_key, sort_order) VALUES ($1, $2, 'labels', 'Test labels', 'user_label_links', 'sites', 900)`, [code, kind]);
+      expect((await ann.api.call('post', `/labels/${id}/assign`, { kind, ref_id: rec })).body).toMatchObject({ on: true, kind });
+      expect((await ann.api.call('get', `/labels/links?kind=${kind}`)).body.items).toEqual([{ ref_id: rec, context: null, label_ids: [id] }]);
+      await db.query(`UPDATE entity_features SET is_active = false WHERE code = $1`, [code]);
+      expect((await ann.api.call('post', `/labels/${id}/assign`, { kind, ref_id: '5f0d2e0e-7d7e-4c0e-9a77-333333333333' })).status).toBe(422);
+      expect((await ann.api.call('get', `/labels/links?kind=${kind}`)).status).toBe(200);
+      expect((await ann.api.call('post', `/labels/${id}/assign`, { kind: 'site', ref_id: rec })).body).toMatchObject({ on: true });
+    } finally {
+      await db.query(`DELETE FROM user_label_links WHERE kind = $1`, [kind]);
+      await db.query(`DELETE FROM entity_features WHERE kind = $1`, [kind]);
+      await db.query(`DELETE FROM entity_kinds WHERE kind = $1`, [kind]);
+    }
+  });
+});
