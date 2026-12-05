@@ -351,7 +351,7 @@ END $do$;
 
 DO $do$
 DECLARE def text; anchor text := $E24$INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-    VALUES (u, 'in_app', 'security_alert', ttl, p_rule, '/admin/security-alerts?id=' || aid::text, 'admin.security_log');$E24$; repl text := $E24$PERFORM public.notify_emit(ARRAY[u], 'security_alert', ttl, p_rule, '/admin/security-alerts?id=' || aid::text, NULL, NULL, 'admin.security_log');$E24$;
+    VALUES (u, 'in_app', 'security_alert', ttl, p_rule, '/admin/logs/alerts?id=' || aid::text, 'admin.security_log');$E24$; repl text := $E24$PERFORM public.notify_emit(ARRAY[u], 'security_alert', ttl, p_rule, '/admin/logs/alerts?id=' || aid::text, NULL, NULL, 'admin.security_log');$E24$;
 BEGIN
   def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'sec_alert_raise_at' ORDER BY length(pg_get_functiondef(p.oid)) DESC LIMIT 1));
   IF def IS NULL THEN RAISE EXCEPTION 'eng24 3033: function sec_alert_raise_at not found'; END IF;
