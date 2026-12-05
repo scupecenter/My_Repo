@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Real-stack walkthrough of the Data hub (runbook docs/ops/walkthrough.md). Run only with WALK=1.
+// Real-stack walkthrough of the Data Hub (runbook docs/ops/walkthrough.md). Run only with WALK=1.
 test.skip(!process.env.WALK, 'real stack run only');
 
 async function login(page: Page, locale: 'en' | 'ar') {
