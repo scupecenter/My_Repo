@@ -1685,6 +1685,7 @@
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
     "section_registers_gecol": "GECOL order warnings",
+    "section_registers_relation-scheduling": "Relation scheduling",
     "section_registers_relations": "Relation types",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
@@ -11876,5 +11877,6 @@
   },
   "noAccess": {
     "line": "No access"
-  }
+  },
+  "relationScheduling": {"title": "Relation scheduling", "note": "When a record that blocks another ends after the date the other one needs, a daily run proposes a new date to the people who enter data in the blocked register. Nothing changes until a person saves a new version. Pairs are off until you switch them on.", "enabled": "Relation scheduling is on", "pair_on": "Pair on", "blocker_register": "Blocking register", "blocker_field": "Its end date", "blocked_register": "Blocked register", "blocked_field": "The date to move", "add": "Add a pair", "remove": "Remove"}
 }

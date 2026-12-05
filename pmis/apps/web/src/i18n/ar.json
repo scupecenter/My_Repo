@@ -1686,6 +1686,7 @@
     "section_registers_contractors": "قواعد المقاولين",
     "section_registers_derive": "القيم المشتقة بين السجلات",
     "section_registers_gecol": "تنبيهات ترتيب GECOL",
+    "section_registers_relation-scheduling": "جدولة العلاقات",
     "section_registers_relations": "أنواع العلاقات",
     "section_registers_issue-map": "تصنيف المشكلة حسب المهمة",
     "section_registers_team-scope": "مطابقة الفريق والنطاق",
@@ -11990,5 +11991,6 @@
   },
   "noAccess": {
     "line": "لا صلاحية"
-  }
+  },
+  "relationScheduling": {"title": "جدولة العلاقات", "note": "عندما ينتهي سجل يعطّل سجلاً آخر بعد التاريخ الذي يحتاجه الآخر، يقترح تشغيل يومي تاريخاً جديداً لمن يدخلون البيانات في السجل المعطَّل. لا يتغير شيء حتى يحفظ شخص نسخة جديدة. الأزواج متوقفة حتى تشغّلها.", "enabled": "جدولة العلاقات قيد التشغيل", "pair_on": "الزوج قيد التشغيل", "blocker_register": "السجل المعطِّل", "blocker_field": "تاريخ انتهائه", "blocked_register": "السجل المعطَّل", "blocked_field": "التاريخ المراد تحريكه", "add": "إضافة زوج", "remove": "إزالة"}
 }

@@ -10565,6 +10565,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/relation-scheduling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Relation scheduling pairs (0.15.5000)
+         * @description 0.15.5000. The setting `registers.relation_scheduling`: `enabled` (default false) and pairs of a blocker date field and a blocked date field. Reading needs the Settings screen.
+         */
+        get: operations["getRelationScheduling"];
+        /**
+         * Save relation scheduling (reason, If-Match, audited)
+         * @description 0.15.5000. System Admin or a delegation of `admin.settings` edit. Field errors: `invalid`, `too_many`, `unknown_key`, `duplicate`, `required`, `unknown_register`, `unknown_field`.
+         */
+        put: operations["setRelationScheduling"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/relation-shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proposed new dates for blocked records (0.15.5000)
+         * @description 0.15.5000. The caller sees proposals for registers where they hold the entry right (or all, for a settings admin). `status` open (default), applied, dismissed or all.
+         */
+        get: operations["listRelationShifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/relation-shifts/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a proposal as applied (with your new version) or dismissed
+         * @description 0.15.5000. `applied` needs `new_record`: your own entry version of the blocked record that carries the proposed date. Writes no record itself. Audited.
+         */
+        post: operations["closeRelationShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/{entity_id}/blocker-chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The records that must finish first, up to 10 steps (0.15.5000)
+         * @description 0.15.5000. Read only. Blockers of a record through relations of a blocking type, nearest first; records the caller cannot view are left out.
+         */
+        get: operations["getRecordBlockerChain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard": {
         parameters: {
             query?: never;
@@ -27671,6 +27755,70 @@ export interface components {
             link_field: string | null;
             /** @description With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it). */
             site_fallback?: boolean;
+        };
+        RelationSchedulingPair: {
+            key: string;
+            enabled: boolean;
+            blocker_register: string;
+            /** @description An active date field of the blocker register. */
+            blocker_field: string;
+            blocked_register: string;
+            /** @description An active typed-in date field of the blocked register. */
+            blocked_field: string;
+        };
+        RelationSchedulingInput: {
+            enabled: boolean;
+            pairs: components["schemas"]["RelationSchedulingPair"][];
+        };
+        RelationScheduling: components["schemas"]["RelationSchedulingInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar?: string | null;
+                fields: {
+                    code: string;
+                    label_en: string;
+                    label_ar?: string | null;
+                }[];
+            }[];
+        };
+        RelationShiftProposal: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "open" | "applied" | "dismissed";
+            pair_key: string;
+            blocked_register: string;
+            /** Format: uuid */
+            blocked_record: string;
+            blocked_version?: number;
+            blocked_code?: string | null;
+            blocked_field: string;
+            before: string;
+            after: string;
+            /** Format: uuid */
+            blocker_record?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            closed_at?: string | null;
+            /** Format: uuid */
+            new_record?: string | null;
+        };
+        RelationChainItem: {
+            register_key: string;
+            /** Format: uuid */
+            entity_id: string;
+            /** Format: uuid */
+            record_id: string;
+            depth: number;
+            state: string;
+            open: boolean;
+            site_code?: string | null;
         };
         DeriveRulesInput: {
             rules: components["schemas"]["DeriveRule"][];
@@ -50442,6 +50590,152 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRelationScheduling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationScheduling"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setRelationScheduling: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["RelationSchedulingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationScheduling"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listRelationShifts: {
+        parameters: {
+            query?: {
+                status?: "open" | "applied" | "dismissed" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RelationShiftProposal"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    closeRelationShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "applied" | "dismissed";
+                    /** Format: uuid */
+                    new_record?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Closed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        status: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordBlockerChain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                register_key: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chain. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RelationChainItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getDashboardSettings: {

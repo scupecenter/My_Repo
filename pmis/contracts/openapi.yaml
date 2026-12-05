@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5000 (2026-12-05, I-3 stage 3): relation scheduling (migration 4209, mirror `db/sql/4209_relation_shifts.sql`). Additive. `GET`/`PUT /settings/relation-scheduling` (`getRelationScheduling`, `setRelationScheduling`), `GET /relation-shifts`, `POST /relation-shifts/{id}/close`, `GET /registers/{register_key}/{entity_id}/blocker-chain`. Seeded OFF with no pair. The daily job proposes moving a blocked date when its blocker ends later; it never writes a record.
     - 0.15.4996 (2026-12-05): typed record relations, stage 1 and 1b (migrations 4207 and 4208, mirror `db/sql/4208_blocked_by_open_warning.sql`: the `blocked_by_open` reviewer warning; the types are a catalogue: `GET`/`PUT /settings/relation-types`, `getRelationTypes`, `setRelationTypes`, `RelationTypes`) (migration 4207, mirror `db/sql/4207_record_relations.sql`; records review gap I-3). Additive. `GET`/`POST /registers/{register_key}/{entity_id}/relations` (`listRecordRelations`, `addRecordRelation`) and `DELETE .../relations/{relation_id}` (`removeRecordRelation`): blocks, duplicates, relates between two records of the same site; edit right on the source record; no cycle of blocks; audited; a relation changes no record. `RecordRelation`, `RecordRelationInput`.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
@@ -16296,6 +16297,119 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/relation-scheduling:
+    get:
+      tags: [settings]
+      operationId: getRelationScheduling
+      summary: Relation scheduling pairs (0.15.5000)
+      description: '0.15.5000. The setting `registers.relation_scheduling`: `enabled` (default false) and pairs of a blocker date field and a blocked date field. Reading needs the Settings screen.'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationScheduling'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setRelationScheduling
+      summary: Save relation scheduling (reason, If-Match, audited)
+      description: '0.15.5000. System Admin or a delegation of `admin.settings` edit. Field errors: `invalid`, `too_many`, `unknown_key`, `duplicate`, `required`, `unknown_register`, `unknown_field`.'
+      x-db-path: admin_save_relation_scheduling
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/RelationSchedulingInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationScheduling'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /relation-shifts:
+    get:
+      tags: [settings]
+      operationId: listRelationShifts
+      summary: Proposed new dates for blocked records (0.15.5000)
+      description: '0.15.5000. The caller sees proposals for registers where they hold the entry right (or all, for a settings admin). `status` open (default), applied, dismissed or all.'
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [open, applied, dismissed, all]}}
+      responses:
+        '200':
+          description: The proposals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RelationShiftProposal'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /relation-shifts/{id}/close:
+    post:
+      tags: [settings]
+      operationId: closeRelationShift
+      summary: Close a proposal as applied (with your new version) or dismissed
+      description: '0.15.5000. `applied` needs `new_record`: your own entry version of the blocked record that carries the proposed date. Writes no record itself. Audited.'
+      x-db-path: relation_shift_proposal_close
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [applied, dismissed]}
+                new_record: {type: [string, 'null'], format: uuid}
+      responses:
+        '200':
+          description: Closed.
+          content:
+            application/json:
+              schema: {type: object, required: [id, status], properties: {id: {type: string, format: uuid}, status: {type: string}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/{entity_id}/blocker-chain:
+    get:
+      tags: [registers]
+      operationId: getRecordBlockerChain
+      summary: The records that must finish first, up to 10 steps (0.15.5000)
+      description: '0.15.5000. Read only. Blockers of a record through relations of a blocking type, nearest first; records the caller cannot view are left out.'
+      parameters:
+      - {name: register_key, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The chain.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RelationChainItem'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/dashboard:
     get:
       tags: [settings]
@@ -36993,6 +37107,70 @@ components:
         source: { type: string, description: '`external_party` (the company of the source record) or a field code of the source register.' }
         link_field: { type: [string, 'null'], description: 'A field of the target register that holds the record id or entity id of the source record; null = match by site only.' }
         site_fallback: { type: boolean, description: 'With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it).' }
+    RelationSchedulingPair:
+      type: object
+      required: [key, enabled, blocker_register, blocker_field, blocked_register, blocked_field]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$'}
+        enabled: {type: boolean}
+        blocker_register: {type: string}
+        blocker_field: {type: string, description: 'An active date field of the blocker register.'}
+        blocked_register: {type: string}
+        blocked_field: {type: string, description: 'An active typed-in date field of the blocked register.'}
+    RelationSchedulingInput:
+      type: object
+      required: [enabled, pairs]
+      properties:
+        enabled: {type: boolean}
+        pairs: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/RelationSchedulingPair'}}
+    RelationScheduling:
+      allOf:
+      - {$ref: '#/components/schemas/RelationSchedulingInput'}
+      - type: object
+        required: [version, registers]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+          registers:
+            type: array
+            items:
+              type: object
+              required: [register_key, name_en, fields]
+              properties:
+                register_key: {type: string}
+                name_en: {type: string}
+                name_ar: {type: [string, 'null']}
+                fields: {type: array, items: {type: object, required: [code, label_en], properties: {code: {type: string}, label_en: {type: string}, label_ar: {type: [string, 'null']}}}}
+    RelationShiftProposal:
+      type: object
+      required: [id, status, pair_key, blocked_register, blocked_record, blocked_field, before, after, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [open, applied, dismissed]}
+        pair_key: {type: string}
+        blocked_register: {type: string}
+        blocked_record: {type: string, format: uuid}
+        blocked_version: {type: integer}
+        blocked_code: {type: [string, 'null']}
+        blocked_field: {type: string}
+        before: {type: string}
+        after: {type: string}
+        blocker_record: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+        closed_at: {type: [string, 'null'], format: date-time}
+        new_record: {type: [string, 'null'], format: uuid}
+    RelationChainItem:
+      type: object
+      required: [register_key, entity_id, record_id, depth, state, open]
+      properties:
+        register_key: {type: string}
+        entity_id: {type: string, format: uuid}
+        record_id: {type: string, format: uuid}
+        depth: {type: integer, minimum: 1, maximum: 10}
+        state: {type: string}
+        open: {type: boolean}
+        site_code: {type: [string, 'null']}
     DeriveRulesInput:
       type: object
       required: [rules]

@@ -186,3 +186,15 @@ export const useRegisterSaveWarnings = (key: string, siteId: string | null | und
     queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
   });
 };
+
+export type RelationScheduling = S['RelationScheduling'];
+export type RelationSchedulingPair = S['RelationSchedulingPair'];
+/** 0.15.5000: pairs of a blocker date and a blocked date; the daily run proposes the new date (Settings, Registers). */
+export const useRelationScheduling = () => useQuery({ queryKey: ['relationScheduling'], queryFn: () => api.get<RelationScheduling>('/settings/relation-scheduling') });
+export function useSetRelationScheduling() {
+  const qc = useQueryClient();
+  return useMutation<RelationScheduling, ApiError, { version: number; body: { enabled: boolean; pairs: RelationSchedulingPair[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/relation-scheduling', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['relationScheduling'] }),
+  });
+}
