@@ -65,15 +65,19 @@ CREATE TABLE IF NOT EXISTS public.record_pages (
 
 ALTER TABLE public.goals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.goals FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON public.goals;
 CREATE POLICY rls_seed_write ON public.goals FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 ALTER TABLE public.goal_key_results ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.goal_key_results FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON public.goal_key_results;
 CREATE POLICY rls_seed_write ON public.goal_key_results FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 ALTER TABLE public.goal_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.goal_links FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON public.goal_links;
 CREATE POLICY rls_seed_write ON public.goal_links FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 ALTER TABLE public.record_pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.record_pages FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON public.record_pages;
 CREATE POLICY rls_seed_write ON public.record_pages FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 CREATE OR REPLACE FUNCTION public.goal_may_edit(p_owner uuid) RETURNS boolean
@@ -201,6 +205,31 @@ BEGIN
   RETURN jsonb_build_object('id', p_id, 'current', val);
 END $$;
 
+CREATE OR REPLACE FUNCTION public.goals_visibility_value() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  SELECT value INTO v FROM public.settings WHERE key = 'goals.visibility';
+  RETURN jsonb_build_object('org_wide', coalesce(jsonb_typeof(v -> 'org_wide') = 'boolean' AND (v ->> 'org_wide')::boolean, false));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.goal_can_read(p_goal uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.app_actor() IS NOT NULL AND (
+    public.app_actor_is_admin('settings', 'edit')
+    OR (public.goals_visibility_value() ->> 'org_wide')::boolean
+    OR EXISTS (
+      WITH RECURSIVE up AS (
+        SELECT g.id, g.parent_goal_id, g.owner_user_id, 1 AS d FROM public.goals g WHERE g.id = p_goal
+        UNION ALL SELECT g.id, g.parent_goal_id, g.owner_user_id, up.d + 1 FROM public.goals g JOIN up ON g.id = up.parent_goal_id WHERE up.d < 20)
+      SELECT 1 FROM up WHERE up.owner_user_id = public.app_actor())
+    OR EXISTS (
+      WITH RECURSIVE down AS (
+        SELECT g.id, g.owner_user_id, 1 AS d FROM public.goals g WHERE g.id = p_goal
+        UNION ALL SELECT g.id, g.owner_user_id, down.d + 1 FROM public.goals g JOIN down ON g.parent_goal_id = down.id WHERE down.d < 20)
+      SELECT 1 FROM down WHERE down.owner_user_id = public.app_actor()))
+$$;
+
 CREATE OR REPLACE FUNCTION public.goal_health(p_goal_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE prog numeric;
@@ -311,14 +340,6 @@ CREATE TRIGGER b_settings_goals_visibility_update BEFORE UPDATE ON public.settin
 CREATE TRIGGER b_settings_goals_visibility_delete BEFORE DELETE ON public.settings FOR EACH ROW
   WHEN (OLD.key = 'goals.visibility') EXECUTE FUNCTION public.settings_guarded_keys();
 
-CREATE OR REPLACE FUNCTION public.goals_visibility_value() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb;
-BEGIN
-  SELECT value INTO v FROM public.settings WHERE key = 'goals.visibility';
-  RETURN jsonb_build_object('org_wide', coalesce(jsonb_typeof(v -> 'org_wide') = 'boolean' AND (v ->> 'org_wide')::boolean, false));
-END $$;
-
 CREATE OR REPLACE FUNCTION public.goals_visibility_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE s public.settings%ROWTYPE;
@@ -359,31 +380,17 @@ BEGIN
   RETURN res;
 END $$;
 
-CREATE OR REPLACE FUNCTION public.goal_can_read(p_goal uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT public.app_actor() IS NOT NULL AND (
-    public.app_actor_is_admin('settings', 'edit')
-    OR (public.goals_visibility_value() ->> 'org_wide')::boolean
-    OR EXISTS (
-      WITH RECURSIVE up AS (
-        SELECT g.id, g.parent_goal_id, g.owner_user_id, 1 AS d FROM public.goals g WHERE g.id = p_goal
-        UNION ALL SELECT g.id, g.parent_goal_id, g.owner_user_id, up.d + 1 FROM public.goals g JOIN up ON g.id = up.parent_goal_id WHERE up.d < 20)
-      SELECT 1 FROM up WHERE up.owner_user_id = public.app_actor())
-    OR EXISTS (
-      WITH RECURSIVE down AS (
-        SELECT g.id, g.owner_user_id, 1 AS d FROM public.goals g WHERE g.id = p_goal
-        UNION ALL SELECT g.id, g.owner_user_id, down.d + 1 FROM public.goals g JOIN down ON g.parent_goal_id = down.id WHERE down.d < 20)
-      SELECT 1 FROM down WHERE down.owner_user_id = public.app_actor()))
-$$;
-
 -- data reset (0152): goals are company configuration (keep); a record's page is kept only when the record is kept.
 DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''goals''' IN def) = 0 THEN
-    IF position('(''workflow_definitions'', ''keep'')' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep anchor was not found'; END IF;
-    def := replace(def, '(''workflow_definitions'', ''keep'')', '(''workflow_definitions'', ''keep''), (''goals'', ''keep''), (''goal_key_results'', ''keep''), (''goal_links'', ''keep'')');
+    IF position('(''workflow_definitions'', ''keep'')' IN def) > 0 THEN
+      def := replace(def, '(''workflow_definitions'', ''keep'')', '(''workflow_definitions'', ''keep''), (''goals'', ''keep''), (''goal_key_results'', ''keep''), (''goal_links'', ''keep'')');
+    ELSIF position('''departments'', ''pmis_context_keys'',' IN def) > 0 THEN
+      def := replace(def, '''departments'', ''pmis_context_keys'',', '''departments'', ''pmis_context_keys'', ''goals'', ''goal_key_results'', ''goal_links'',');
+    ELSE RAISE EXCEPTION 'data_reset_plan: the keep anchor was not found'; END IF;
   END IF;
   IF position('''record_pages''' IN def) = 0 THEN
     IF position('  ) v(tbl, action, keep_where)' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the mixed list anchor was not found'; END IF;
