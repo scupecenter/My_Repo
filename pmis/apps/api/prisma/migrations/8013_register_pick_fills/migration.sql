@@ -13,6 +13,18 @@ VALUES ('pick.fills', '{"version": 0, "rows": []}'::jsonb,
         'Fill on pick: fields of a register record that are filled from the linked record when it is picked in the form (see migration 8013). Off until rows are added.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Guard: the key is protected by settings_guarded_keys (as every other single-door setting), so no direct INSERT, UPDATE or DELETE by the application role can bypass the writer's validation.
+DROP TRIGGER IF EXISTS b_settings_pick_fills ON settings;
+DROP TRIGGER IF EXISTS b_settings_pick_fills_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_pick_fills_delete ON settings;
+CREATE TRIGGER b_settings_pick_fills BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'pick.fills') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_pick_fills_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'pick.fills' OR NEW.key = 'pick.fills') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_pick_fills_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'pick.fills') EXECUTE FUNCTION settings_guarded_keys();
+GRANT INSERT, UPDATE ON settings TO pmis_definer;
+
 CREATE OR REPLACE FUNCTION pick_fills_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
