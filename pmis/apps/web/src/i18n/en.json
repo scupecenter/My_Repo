@@ -10671,7 +10671,9 @@
     "close": "Close the scanner",
     "unsupported": "This browser cannot read barcodes. Type the code, or use a hardware scanner that types into the field.",
     "denied": "The camera is not available or was not allowed. Type the code instead.",
-    "keyboard": "The camera image is read on this device and is not stored or sent."
+    "keyboard": "The camera image is read on this device and is not stored or sent.",
+    "not_found": "No match for this code in the copy on this device. Sync now, or type it.",
+    "ambiguous": "More than one record has this code. Choose one."
   },
   "related": {
     "new_linked": "New {{register}} linked to this record",
