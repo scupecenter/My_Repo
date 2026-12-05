@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import type { AuthContext } from "../auth/auth.types";
 import { mapDbError } from "../common/db-errors";
 import { parse } from "../common/zod";
