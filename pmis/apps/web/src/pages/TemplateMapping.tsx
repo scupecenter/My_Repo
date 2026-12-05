@@ -8,6 +8,7 @@ import {
   type ImportAlias, type TemplateMappingChange, type TemplateMappingResult, type TemplateTaskField,
 } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { DraftRegion } from '@/components/DraftRegion';
 import { useToast } from '@/components/Toast';
 import { IntakeReview } from '@/pages/IntakeReview';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -83,12 +84,13 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
   const [reason, setReason] = useState('');
   const [impact, setImpact] = useState<TemplateMappingResult | null>(null);
   const [errs, setErrs] = useState<string[]>([]);
+  const [savedTick, setSavedTick] = useState(0);
   const change = (): TemplateMappingChange => (v.active
     ? { op: 'upsert', task_code: v.task_code.trim(), field_key: v.field_key.trim(), label: v.label.trim(), field_type: v.field_type as TemplateMappingChange['field_type'],
         master_col: v.master_col.trim() || null, read_only: v.read_only, projection: (v.projection || null) as TemplateMappingChange['projection'], options: field.options ?? null, scenarios: field.scenarios ?? null }
     : { op: 'deactivate', task_code: v.task_code.trim(), field_key: v.field_key.trim() });
   const run = (dry: boolean) => save.mutate({ changes: [change()], reason, dry_run: dry }, {
-    onSuccess: (r) => { setErrs([]); if (dry) setImpact(r); else { toast(t('tmap.saved')); onClose(); } },
+    onSuccess: (r) => { setErrs([]); if (dry) setImpact(r); else { setSavedTick((n) => n + 1); toast(t('tmap.saved')); onClose(); } },
     onError: (e) => { setImpact(null); setErrs(fieldErrors(e).length ? fieldErrors(e) : [registerErrorMessage(t, e)]); },
   });
   const isNew = !field.task_code;
@@ -99,6 +101,7 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
         <Dialog.Content data-testid="tmap-dialog" className="mo-dialog card fixed inset-x-0 top-[8vh] z-[70] mx-auto max-h-[84vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
           <Dialog.Title className="text-lg font-bold">{isNew ? t('tmap.add') : `${field.task_code} · ${field.field_key}`}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('tmap.dialog_hint')}</Dialog.Description>
+          <DraftRegion id="template-mapping" scope="pages" drop={savedTick || undefined}>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="text-sm">{t('tmap.col_task')}<input className="input mt-1 w-full" data-testid="tmap-task" disabled={!isNew} value={v.task_code} onChange={(e) => setV({ ...v, task_code: e.target.value })} /></label>
             <label className="text-sm">{t('tmap.col_field')}<input className="input mt-1 w-full" data-testid="tmap-key" disabled={!isNew} value={v.field_key} onChange={(e) => setV({ ...v, field_key: e.target.value })} /></label>
@@ -131,6 +134,7 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
             <button className="btn" data-testid="tmap-test" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(true)}>{t('tmap.test')}</button>
             <button className="btn btn-primary" data-testid="tmap-save" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(false)}>{t('common.save')}</button>
           </div>
+          </DraftRegion>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -160,7 +164,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
           <tbody>
             {list.data.items.map((a) => (
               <tr key={a.alias} className="border-t border-line" data-testid={`tmap-alias-${a.alias}`} data-status={a.status}>
-                <td className="p-2 font-semibold">{a.label}</td>
+                <td className="p-2 font-semibold">{a.label}{a.source === 'learned' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tmap-alias-learned-${a.alias}`}>{t('tmap.source_learned')}</span>}</td>
                 <td className="p-2">{a.target_name ?? '—'}</td>
                 <td className="p-2"><span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span></td>
                 <td className="p-2 text-mute">{a.note ?? ''}</td>
