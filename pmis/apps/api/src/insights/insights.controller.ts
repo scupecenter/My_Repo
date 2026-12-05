@@ -39,6 +39,11 @@ export class InsightsController {
     return this.svc.stateDurationsReport(auth, q);
   }
 
+  @Get("reports/team-calendar")
+  teamCalendar(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.teamCalendar(auth, q);
+  }
+
   @Get("reports/workload")
   workload(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.svc.workload(auth, q);
