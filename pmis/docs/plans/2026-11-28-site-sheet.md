@@ -1,5 +1,7 @@
 # One-page printable site sheet EN/AR (data-entry item 13)
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/SiteSheet.tsx`, `apps/web/src/pages/siteSheet.test.tsx`.
+
 Label: 0.15.733. Web only: no migration, no contract change. Additive.
 
 ## What
