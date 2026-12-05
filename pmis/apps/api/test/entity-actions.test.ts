@@ -94,7 +94,7 @@ describe('record locks (FR-6 step 3, migration 1116)', () => {
     const cur = await admin.api.call('get', '/settings/record-locks');
     expect(cur.body.enabled).toBe(false);
     expect((await admin.api.call('put', `/entities/task/${tid}/lock`, { locked: true, reason: 'Freeze it' })).status).toBe(409);
-    const on = await admin.api.call('put', '/settings/record-locks', { reason: 'Draft check', enabled: true, excluded_kinds: [] }, { 'If-Match': cur.headers.etag });
+    const on = await admin.api.call('put', '/settings/record-locks', { reason: 'Draft check', enabled: true, excluded_kinds: [] }, { 'If-Match': cur.headers.etag! });
     expect(on.status).toBe(200);
     expect((await editor.api.call('put', `/entities/task/${tid}/lock`, { locked: true, reason: 'Not mine to do' })).status).toBe(403);
     expect((await admin.api.call('put', `/entities/task/${tid}/lock`, { locked: true, reason: 'Freeze it' })).status).toBe(200);

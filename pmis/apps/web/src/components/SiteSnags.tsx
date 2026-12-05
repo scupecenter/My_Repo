@@ -1,7 +1,6 @@
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
 import { RecordLockButton } from './RecordLockButton';
-import { useRef, useState } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';

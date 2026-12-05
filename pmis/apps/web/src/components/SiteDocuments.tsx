@@ -1,7 +1,6 @@
 import { Archive, Download } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
 import { RecordLockButton } from './RecordLockButton';
-import { useState } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
