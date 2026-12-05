@@ -226,6 +226,10 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/weight-sets/:id'],
   ['post', '/settings/weight-sets/:id/preview'],
   ['post', '/settings/weight-sets/:id/publish'],
+  ['get', '/settings/task-trigger-rules'],
+  ['post', '/settings/task-trigger-rules'],
+  ['put', '/settings/task-trigger-rules/:id'],
+  ['post', '/settings/task-trigger-rules/:id/preview'],
   // Contract 0.11.0: dashboard follow-up of the owner answers (apps/api: dashboard; migration 0046). Manual Project Status values (Q118), delay periods (Q122).
   ['get', '/project-status/manual-items'],
   ['post', '/project-status/manual-items/:code/values'],
