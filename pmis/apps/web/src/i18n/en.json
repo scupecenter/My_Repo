@@ -1684,6 +1684,7 @@
     "section_registers_columns": "Register columns",
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
+    "section_registers_pick-fills": "Fill on pick",
     "section_registers_gecol": "GECOL order warnings",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
@@ -2692,6 +2693,10 @@
   },
   "registers": {
     "duplicate_number": "Another record of this register already has this number ({{count}}). You can still save.",
+    "derived_title": "Values from other registers",
+    "derived_note": "Computed by the server when the record is read; never typed here.",
+    "derived_procurement_contractor": "Contractor",
+    "derived_procurement_pr_no": "PR No.",
     "duplicate": "Duplicate",
     "duplicate_hint": "Start a new record filled from this one. Nothing is saved until you save or submit.",
     "link_banner": "Opened from {{label}}: the link to that record is filled in. Nothing is saved yet. Check the form, then save or submit.",
@@ -2812,6 +2817,9 @@
     "contractor_company": "Contractor company",
     "contractor_hint": "Pick from the companies with an active contract. The contract is checked against the scope at submit.",
     "prefilled": "Prefilled",
+    "pick_preview": "Shown after save (from the linked record):",
+    "pick_filled": "Filled from the linked record",
+    "pick_filled_hint": "Taken from the record you picked. You can change it. It is saved with the form.",
     "prefilled_hint": "Filled from the default set in Settings; change it if it does not apply."
   },
   "regErrors": {
@@ -7074,6 +7082,19 @@
     "partial_credit_turn_on": "Turn on",
     "partial_credit_turn_off": "Turn off"
   },
+  "pickFills": {
+    "title": "Fill on pick",
+    "note": "When a person picks a linked record in a register form, the empty fields listed here are filled from the chosen field of that record. Only empty fields are filled, the values stay editable and nothing is saved until the form is saved. Only the configured fields of the linked record are read, and only if the person may read it. Each fill is audited. Off by default: with no rows nothing is filled.",
+    "off": "Off. No field is filled when a link is picked.",
+    "enabled": "On",
+    "register": "In register",
+    "link": "When this link is picked",
+    "source_field": "Take this field of the linked record",
+    "field": "Fill this empty field",
+    "add": "Add a row",
+    "remove": "Remove",
+    "duplicate": "One row per link and field."
+  },
   "deriveRules": {
     "title": "Derived values between registers",
     "note": "A register can show a value taken from another register (for example the contractor of a GECOL record from Procurement). Only the configured value is shown, never the source record. It is computed when the record is read and is not stored. People who may see the target record see the value even without access to the source register. Each rule is audited when it is read.",
@@ -7106,6 +7127,10 @@
     "save_warn_note": "This is a warning only. You can still save.",
     "receipt_no_order": "No order (stock without an order)",
     "receipt_order_hint": "Optional. PR No., PO / WO No. and the contractor are read from the order.",
+    "derived_preview_title": "From the linked order",
+    "derived_preview_note": "Read-only preview. The values the saved record shows come from the server.",
+    "derived_procurement_contractor": "Contractor",
+    "derived_procurement_pr_no": "PR No.",
     "advance_none": "Choose the advance",
     "link_suggested": "Suggested:",
     "link_suggest_exact": "Same number",
