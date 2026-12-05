@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8024 (2026-12-05, AUTO-G8): the baseline writer (migration 8024, mirror `db/sql/8024_baseline_writer.sql`). Additive. `GET /baselines`, `POST /baselines` (a draft built from the baseline proposal for every site that is not cancelled) and `POST /baselines/{id}/approve` (the draft becomes the one approved baseline, the previous one becomes `superseded`). System Admin or a `baseline` delegate for all regions, reason, audited (`baseline_create_draft`, `baseline_approve`). Nothing is automatic. No table, permission key, role or RLS change.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -25757,6 +25758,114 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /baselines:
+    get:
+      tags: [settings]
+      operationId: listBaselines
+      summary: The baseline versions (draft, approved, superseded)
+      description: |
+        0.15.8024. System Admin or a `baseline` delegate (403 `action_forbidden`). `can_edit` is true for a System Admin or a delegate for all regions.
+      x-db-path: baseline_versions_json
+      responses:
+        '200':
+          description: The versions, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        version: {type: integer}
+                        label: {type: [string, 'null']}
+                        status: {type: string, enum: [draft, approved, superseded]}
+                        approved_by: {type: [string, 'null'], format: uuid}
+                        approved_at: {type: [string, 'null'], format: date-time}
+                        created_at: {type: string, format: date-time}
+                        entries: {type: integer}
+                        sites: {type: integer}
+                  can_edit: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createBaselineDraft
+      summary: Create a draft baseline from the proposal (reason, audited)
+      description: |
+        0.15.8024. A new draft version holds the dates of `baseline_proposal` for every site that is not cancelled (a site with no MS1 date gets no row). Never approves. System Admin or a `baseline` delegate for all regions. Audited as `baseline_create_draft`.
+      x-db-path: baseline_create_draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                label: {type: [string, 'null'], maxLength: 200}
+      responses:
+        '201':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  version: {type: integer}
+                  label: {type: [string, 'null']}
+                  status: {type: string, enum: [draft]}
+                  entries: {type: integer}
+                  sites: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /baselines/{id}/approve:
+    post:
+      tags: [settings]
+      operationId: approveBaseline
+      summary: Approve a draft baseline (reason, audited)
+      description: |
+        0.15.8024. Only a draft with at least one entry (409 `invalid_transition`, 422 `validation_failed`). The previously approved version becomes `superseded`, so readers see one approved version. Audited as `baseline_approve`.
+      x-db-path: baseline_approve
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The approved baseline.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  version: {type: integer}
+                  label: {type: [string, 'null']}
+                  status: {type: string, enum: [approved]}
+                  entries: {type: integer}
+                  superseded_id: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:
