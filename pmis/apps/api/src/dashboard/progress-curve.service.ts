@@ -6,9 +6,10 @@ import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
 import { DashboardService } from './dashboard.service';
+import { limit as opsLimit } from '../ops/ops-limits';
 
 type Json = Record<string, unknown>;
-const DEFAULT_WEEKS = 12;
+/** The request ceiling: a compute guard, not a policy (owner decision 2026-12-04), so it stays in code. The default window is the limit curve.default_weeks (default 12, migration 4011). */
 const MAX_WEEKS = 26;
 
 /**
@@ -34,7 +35,7 @@ export class ProgressCurveService {
     const weeksRaw = oneParam(q, 'weeks');
     if (regionRaw !== undefined && !/^[1-7]$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
     if (weeksRaw !== undefined && !/^[0-9]{1,2}$/.test(weeksRaw)) throw problems.validation([{ path: '/weeks', code: 'invalid', message: `weeks is 2 to ${MAX_WEEKS}.` }]);
-    const weeks = weeksRaw === undefined ? DEFAULT_WEEKS : Number(weeksRaw);
+    const weeks = weeksRaw === undefined ? opsLimit('curve.default_weeks') : Number(weeksRaw);
     if (weeks < 2 || weeks > MAX_WEEKS) throw problems.validation([{ path: '/weeks', code: 'out_of_range', message: `weeks is 2 to ${MAX_WEEKS}.` }]);
     const src = (await this.db.tx.$queryRaw<{ j: { source: string } }[]>`SELECT curve_source_json() AS j`)[0]!.j.source;
     if (src === 'snapshots') return { source: src, reports_applied: false, points: [] };
