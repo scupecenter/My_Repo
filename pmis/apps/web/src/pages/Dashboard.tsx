@@ -682,7 +682,12 @@ export function Dashboard() {
   const opsCmpOn = !!cmp && cmpAll.all_cards;
   const opsPrev = useDashboardOps(q, opsCmpOn && !!d, opsCmpOn && cmp ? compareRefDate(refDate, cmp) : "");
   const opsCompare: OpsCompare | undefined = opsCmpOn
-    ? { prev: opsPrev.data, chip: (testid, cur, prev, goodUp) => cmpChip(testid, cur, prev, "", goodUp) }
+    ? { prev: opsPrev.data, chip: (testid, cur, prev, goodUp) => {
+          const c = cmpChip(testid, cur, prev, "", goodUp);
+          // the limits of an earlier day on these cards, as a hover hint
+          return c ? <span title={t("dash.cmpOpsHint")}>{c}</span> : null;
+        },
+      }
     : undefined;
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
   const sparks = useSparklines(!!d);
@@ -1608,6 +1613,8 @@ export function Dashboard() {
                   <SiteMap
                     testid="dash-site-map"
                     height={520}
+                    // DB-P10b step 2b: with a period chosen and all_cards on, the sites that reached a milestone since the earlier date are marked
+                    sinceRef={opsCmpOn && cmp ? compareRefDate(refDate, cmp) : ""}
                     // DB-P10b: the change of the number of sites with this status since the earlier date (the headline of the earlier response), beside the legend count
                     legendChange={(c) => {
                       const key = ({ on_air: "on_air", hold: "on_hold", idle: "not_started", cancelled: "cancelled" } as Record<string, string>)[c];

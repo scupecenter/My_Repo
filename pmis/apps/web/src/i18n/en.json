@@ -4099,6 +4099,7 @@
     "reset": "Reset view"
   },
   "dash": {
+    "cmpOpsHint": "Change since the earlier date, rebuilt from approved register versions. Records deleted or moved after that date, plan and budget values, and the split of pending warehouse movements by state are not rebuilt.",
     "kpis": {
       "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",
@@ -7439,6 +7440,9 @@
     }
   },
   "siteMap": {
+    "reached_tip": "Reached since the earlier date: {{codes}}",
+    "since_legend": "Reached a milestone since {{date}}",
+    "since_hint": "Sites that reached a milestone after the earlier date, read with the dashboard rule. The points and lights show the live state.",
     "map_empty": "No site on the map has coordinates yet. Use the list layout to see them, or add coordinates in Site Master.",
     "title": "Sites on the map",
     "forbidden": "The map needs the view right on the Site Master.",

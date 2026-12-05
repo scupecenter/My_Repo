@@ -31526,6 +31526,8 @@ export interface components {
         };
         /** @description 0.14.5: one site of the dashboard map (OV-12). */
         SiteMapItem: {
+            /** @description 0.15.1801: the milestone codes the site reached after `ref_date` (empty without it). */
+            reached_since?: string[];
             /** Format: uuid */
             id: string;
             site_code: string;
@@ -31641,6 +31643,11 @@ export interface components {
         SiteMap: {
             /** Format: date-time */
             as_of: string;
+            /**
+             * Format: date
+             * @description 0.15.1801: the earlier day of `reached_since` (null when none was asked).
+             */
+            ref_date?: string | null;
             /** @description The regions of the list (null = every region). */
             scope_regions: components["schemas"]["RegionId"][] | null;
             counts: {
@@ -59617,6 +59624,8 @@ export interface operations {
             query?: {
                 /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
                 filter?: components["parameters"]["DashboardFilterTree"];
+                /** @description 0.15.1801 (DB-P10b step 2b): an earlier day, `YYYY-MM-DD` (422 `validation_failed` when it is not a date or is in the future). Each item then lists in `reached_since` the milestone codes the site reached after that day, read with the dashboard rule (the milestones `GET /dashboard` counts as completed on a date, from dated facts or the snapshot of that day). Today or no value: `reached_since` is empty. Needs no new right. The map points and lights stay the live state. */
+                ref_date?: string;
             };
             header?: never;
             path?: never;

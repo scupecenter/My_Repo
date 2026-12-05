@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1801 (2026-12-02): dashboard Compare with, the per-site marker of the map (DB-P10b step 2b; migration 1801, mirror `db/sql/1801_dash_milestones_done.sql`). Additive and read only. `GET /dashboard/site-map` takes an optional `ref_date`, answers `ref_date` and gives each item `reached_since` (the milestone codes reached after that day, by the dashboard rule through the new read function `dash_milestones_done`). No new table, policy, role or permission key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -23896,6 +23897,11 @@ paths:
         cluster, late only, search) are applied in the browser.
       parameters:
       - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - name: ref_date
+        in: query
+        required: false
+        description: '0.15.1801 (DB-P10b step 2b): an earlier day, `YYYY-MM-DD` (422 `validation_failed` when it is not a date or is in the future). Each item then lists in `reached_since` the milestone codes the site reached after that day, read with the dashboard rule (the milestones `GET /dashboard` counts as completed on a date, from dated facts or the snapshot of that day). Today or no value: `reached_since` is empty. Needs no new right. The map points and lights stay the live state.'
+        schema: {type: string, format: date}
       responses:
         '200':
           description: The sites of the map.
@@ -40615,6 +40621,7 @@ components:
       required: [id, site_code, name, name_ar, region_id, sub_region, cluster_code, latitude, longitude, has_coordinates, overall_status, delivery_scenario, tower_owner,
         stream_code, milestone_code, last_milestone_code, on_air_reached, late_task_count, behind_baseline, late, task_progress_pct]
       properties:
+        reached_since: {type: array, items: {type: string}, description: '0.15.1801: the milestone codes the site reached after `ref_date` (empty without it).'}
         id: {type: string, format: uuid}
         site_code: {type: string}
         name: {type: string}
@@ -40720,6 +40727,7 @@ components:
       required: [as_of, scope_regions, counts, streams, milestones, items]
       properties:
         as_of: {type: string, format: date-time}
+        ref_date: {type: [string, 'null'], format: date, description: '0.15.1801: the earlier day of `reached_since` (null when none was asked).'}
         scope_regions:
           type: [array, 'null']
           items: {$ref: '#/components/schemas/RegionId'}

@@ -84,7 +84,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
  * started; dark grey cancelled (only when the status filter asks). A red ring marks a late site. Drawn by ECharts on a bundled outline of the country: no tiles,
  * nothing is fetched from outside the server. Filters live in the URL (prefix map_); a site card opens in the drawer.
  */
-export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', legendChange }: { outer?: OuterScope; height?: number; testid?: string; legendChange?: (category: string) => ReactNode }) {
+export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', legendChange, sinceRef = '' }: { outer?: OuterScope; height?: number; testid?: string; legendChange?: (category: string) => ReactNode; sinceRef?: string }) {
   const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
@@ -94,7 +94,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const f = useMemo(() => readFilters(new URLSearchParams(fKey)), [fKey]);
   const outerKey = JSON.stringify(outerIn ?? {});
   const outer = useMemo(() => JSON.parse(outerKey) as OuterScope, [outerKey]);
-  const q = useSiteMap(true, outer.filter);
+  const q = useSiteMap(true, outer.filter, sinceRef);
   const regions = useRegions();
   const reduced = useReducedMotion();
   const [full, setFull] = useState(false);
@@ -150,6 +150,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
     `${t(`status.${s.overall_status}`)}${s.stream_code ? ` · ${streamName(s.stream_code)}` : ''}${s.milestone_code ? ` · ${msName(s.milestone_code)}` : ''}`,
     ...(s.on_air_reached ? [t('siteMap.light.on_air')] : []),
     ...(s.late ? [t('siteMap.late_tip', { n: s.late_task_count })] : []),
+    ...(s.reached_since?.length ? [t('siteMap.reached_tip', { codes: s.reached_since.map((c) => msName(c)).join(', ') })] : []),
   ].join('\n'), [ar, t, d]); // eslint-disable-line react-hooks/exhaustive-deps -- names come from d
   const build = useMemo(() => (_p: unknown, rtl: boolean) => (d ? buildMapOption(ms, {
     by: f.by, streams: d.streams, milestones: d.milestones, reducedMotion: reduced, rtl, tip, cityName: (k) => t(`siteMap.city.${k}`),
@@ -242,6 +243,11 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
           );
         })}
         <span className="chip gap-1 border border-line text-xs" data-testid="map-legend-late"><span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-late" aria-hidden />{t('siteMap.late_ring')}</span>
+        {sinceRef && (
+          <span className="chip gap-1 border border-line text-xs" data-testid="map-legend-since" title={t('siteMap.since_hint')}>
+            {t('siteMap.since_legend', { date: sinceRef })} <b className="tnum" data-testid="map-since-count">{shown.filter((s) => s.reached_since?.length).length}</b>
+          </span>
+        )}
       </div>
 
       <RoutePlanner stops={route} onChange={setRoute} regionName={regionName} />
@@ -265,7 +271,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
               {visible.slice(0, LIST_LIMIT).map((s) => {
                 const l = lightOf(s);
                 return (
-                  <tr key={s.id} className="border-t border-line" data-testid={`map-row-${s.site_code}`} data-light={l} data-pulse={l === 'progress' && !reduced} data-late={s.late}>
+                  <tr key={s.id} className="border-t border-line" data-testid={`map-row-${s.site_code}`} data-light={l} data-pulse={l === 'progress' && !reduced} data-late={s.late} data-since={!!s.reached_since?.length}>
                     <td className="px-2 py-1"><button type="button" className="mono font-semibold text-link hover:underline" data-testid={`map-open-${s.site_code}`} onClick={() => setOpen(s.id)}>{s.site_code}</button>{wxOn && <WeatherBadge siteId={s.id} testid={`map-weather-${s.site_code}`} />}</td>
                     <td className="px-2">{(ar && s.name_ar) || s.name}</td>
                     <td className="px-2">{regionName(s.region_id)}</td>

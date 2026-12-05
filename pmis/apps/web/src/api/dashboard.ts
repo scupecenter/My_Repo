@@ -107,8 +107,14 @@ export const useProjectStatusByPhase = (q: DashboardQuery, enabled = true) => {
 export type SiteMap = S['SiteMap'];
 export type SiteMapItem = S['SiteMapItem'];
 /** The sites of the map: the caller's dashboard.view regions that are also sites.view regions. Filters are applied in the browser (lib/siteMap). */
-export const useSiteMap = (enabled = true, filter = '') =>
-  useQuery({ queryKey: ['dashboard-site-map', filter], staleTime: 60_000, enabled, queryFn: () => api.get<SiteMap>('/dashboard/site-map', { query: filter ? { filter } : {} }) });
+export const useSiteMap = (enabled = true, filter = '', sinceRef = '') =>
+  useQuery({
+    // DB-P10b step 2b: `sinceRef` (an earlier day) makes every item list the milestones reached after it (`reached_since`)
+    queryKey: ['dashboard-site-map', filter, sinceRef],
+    staleTime: 60_000,
+    enabled,
+    queryFn: () => api.get<SiteMap>('/dashboard/site-map', { query: { ...(filter ? { filter } : {}), ...(sinceRef ? { ref_date: sinceRef } : {}) } }),
+  });
 
 // ---------------------------------------------------------------- 0.15.803: the activity heat calendar (item 9)
 export type ActivityCalendar = S['ActivityCalendar'];
