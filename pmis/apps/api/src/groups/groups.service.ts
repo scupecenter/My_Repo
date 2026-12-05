@@ -33,6 +33,8 @@ interface GroupRow {
   member_count: bigint;
   matrix_cell_count: bigint;
   announcement_count: bigint;
+  task_count: bigint;
+  staff_visibility_count: bigint;
   members_key: string | null;
 }
 
@@ -45,6 +47,8 @@ export interface GroupDto {
   member_count: number;
   matrix_cell_count: number;
   announcement_count: number;
+  task_count: number;
+  staff_visibility_count: number;
   version: number;
 }
 
@@ -64,6 +68,8 @@ const GROUP_SELECT = Prisma.sql`g.id::text AS id, g.name, g.description, g.is_sy
   (SELECT count(*) FROM group_members gm WHERE gm.group_id = g.id) AS member_count,
   (SELECT count(DISTINCT a.cell_id) FROM matrix_cell_assignees a WHERE a.kind = 'group' AND a.ref_id = g.id) AS matrix_cell_count,
   (SELECT count(*) FROM announcement_targets t WHERE t.kind = 'group' AND t.target_id = g.id) AS announcement_count,
+  (SELECT count(*) FROM task_instances ti WHERE ti.ball_in_court_group_id = g.id) AS task_count,
+  (SELECT count(*) FROM staff_registry_visibility_entries v WHERE v.kind = 'group' AND v.ref_id = g.id) AS staff_visibility_count,
   (SELECT string_agg(gm.user_id::text, ',' ORDER BY gm.user_id) FROM group_members gm WHERE gm.group_id = g.id) AS members_key`;
 
 const toGroup = (r: GroupRow): GroupDto => ({
@@ -75,6 +81,8 @@ const toGroup = (r: GroupRow): GroupDto => ({
   member_count: Number(r.member_count),
   matrix_cell_count: Number(r.matrix_cell_count),
   announcement_count: Number(r.announcement_count),
+  task_count: Number(r.task_count),
+  staff_visibility_count: Number(r.staff_visibility_count),
   // groups have no version column: the version is derived from what can change (name, description, active, members)
   version: contentVersion([r.name, r.description, r.is_active, r.members_key]),
 });

@@ -77,6 +77,10 @@ export interface RoleDto extends RoleRefDto {
   active_assignment_count: number;
   /** Announcements aimed at this role (gap 23). Counted as a use of the role. */
   announcement_count: number;
+  /** Tasks that wait on this role (ball in court, gap 24). Counted as a use of the role. */
+  task_count: number;
+  /** Staff registry visibility entries (allow or deny) that name this role (gap 38). Counted as a use of the role. */
+  staff_visibility_count: number;
   version: number;
 }
 
@@ -219,6 +223,12 @@ export class RolesService {
     const annCounts = await this.db.tx.$queryRaw<{ role_id: string; n: bigint }[]>(Prisma.sql`SELECT target_id::text AS role_id, count(*) AS n FROM announcement_targets
       WHERE kind = 'role' AND target_id = ANY(${rows.map((r) => r.id)}::uuid[]) GROUP BY target_id`);
     const annCount = new Map(annCounts.map((c) => [c.role_id, Number(c.n)]));
+    const taskCounts = await this.db.tx.$queryRaw<{ role_id: string; n: bigint }[]>(Prisma.sql`SELECT ball_in_court_role_id::text AS role_id, count(*) AS n FROM task_instances
+      WHERE ball_in_court_role_id = ANY(${rows.map((r) => r.id)}::uuid[]) GROUP BY ball_in_court_role_id`);
+    const taskCount = new Map(taskCounts.map((c) => [c.role_id, Number(c.n)]));
+    const visCounts = await this.db.tx.$queryRaw<{ role_id: string; n: bigint }[]>(Prisma.sql`SELECT ref_id::text AS role_id, count(*) AS n FROM staff_registry_visibility_entries
+      WHERE kind = 'role' AND ref_id = ANY(${rows.map((r) => r.id)}::uuid[]) GROUP BY ref_id`);
+    const visCount = new Map(visCounts.map((c) => [c.role_id, Number(c.n)]));
     const access = new Map((await this.db.tx.$queryRaw<{ id: string; dashboard_tabs: string[]; hide_messages_inbox: boolean }[]>(Prisma.sql`
       SELECT id::text AS id, dashboard_tabs, hide_messages_inbox FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, c]));
     const caps = new Map((await this.db.tx.$queryRaw<{ id: string; capabilities: string[] }[]>(Prisma.sql`
@@ -240,6 +250,8 @@ export class RolesService {
         is_active: r.is_active,
         active_assignment_count: count.get(r.id) ?? 0,
         announcement_count: annCount.get(r.id) ?? 0,
+        task_count: taskCount.get(r.id) ?? 0,
+        staff_visibility_count: visCount.get(r.id) ?? 0,
         version: contentVersion([r.code, r.name_en, r.name_ar, r.description_en, r.description_ar, r.team, r.default_profile_id,
           r.default_all_regions, r.default_all_modules, r.can_hold_matrix_levels, r.sort, r.is_active, regions, modules, caps.get(r.id) ?? [], access.get(r.id)?.dashboard_tabs ?? [], access.get(r.id)?.hide_messages_inbox ?? false]),
       };
