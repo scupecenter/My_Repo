@@ -695,6 +695,7 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 let mcoState: { version: number; enabled: boolean; updated_at: string | null; updated_by: null } = { version: 0, enabled: false, updated_at: null, updated_by: null };
+
 export const settingsHandlers = [
   // ------------------------------------------------------------------ 0.15.1487: carry the open actions of the previous meeting (off by default)
   http.get(`${B}/meeting-carry-over`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...mcoState }, tag(mcoState.version)); }),
