@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useMatrixCoverage } from '@/api/sites';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/Select';
 
 const TONE: Record<string, string> = { ok: 'text-ok', empty: 'text-bad font-semibold', no_active_holder: 'text-warn font-semibold' };
 
@@ -35,10 +36,10 @@ export function MatrixCoverageScreen() {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1"><input type="checkbox" checked={gapsOnly} onChange={(e) => setGapsOnly(e.target.checked)} data-testid="mc-gaps-only" />{t('matrixCoverage.gaps_only')}</label>
         <label className="flex items-center gap-1">{t('matrixCoverage.region')}
-          <select className="input" value={region} onChange={(e) => setRegion(e.target.value)} data-testid="mc-region"><option value="">{t('matrixCoverage.all')}</option>{d.regions.map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}</select>
+          <Select className="input" value={region} onChange={(e) => setRegion(e.target.value)} data-testid="mc-region"><option value="">{t('matrixCoverage.all')}</option>{d.regions.map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}</Select>
         </label>
         <label className="flex items-center gap-1">{t('matrixCoverage.module')}
-          <select className="input" value={mod} onChange={(e) => setMod(e.target.value)} data-testid="mc-module"><option value="">{t('matrixCoverage.all')}</option>{modules.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+          <Select className="input" value={mod} onChange={(e) => setMod(e.target.value)} data-testid="mc-module"><option value="">{t('matrixCoverage.all')}</option>{modules.map((m) => <option key={m} value={m}>{m}</option>)}</Select>
         </label>
         <Link className="link ms-auto" to="/admin/matrix" data-testid="mc-open-matrix">{t('matrixCoverage.open_matrix')}</Link>
       </div>

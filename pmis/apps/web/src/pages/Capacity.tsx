@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Select } from '@/components/Select';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -71,10 +72,10 @@ export function Capacity() {
     <div className="space-y-4" data-testid="page-capacity">
       <PageHeader title={t('capacity.title')} subtitle={t('capacity.subtitle')} settings="capacity" />
       <Toolbar filters={
-        <select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="capacity-region" value={region} onChange={(e) => setRegion(e.target.value)}>
+        <Select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="capacity-region" value={region} onChange={(e) => setRegion(e.target.value)}>
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
-        </select>
+        </Select>
       } tools={<Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>} />
       {body()}
     </div>

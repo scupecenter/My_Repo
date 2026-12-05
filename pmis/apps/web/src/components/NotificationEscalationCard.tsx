@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Select } from '@/components/Select';
 import { useTranslation } from 'react-i18next';
 import { useNotificationEscalation, useSetNotificationEscalation, type EscalationStep, type NotificationEscalation } from '@/api/notificationPersonal';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -42,16 +43,16 @@ function Card({ s }: { s: NotificationEscalation }) {
       {rows.map((r, i) => (
         <div key={i} className="flex flex-wrap items-end gap-3" data-testid={`esc-row-${i}`}>
           <label className="text-sm">{t('npp.esc_kind')}
-            <select className="input mt-1 block" data-testid={`esc-kind-${i}`} value={r.kind} onChange={(e) => set(i, { kind: e.target.value })}>
+            <Select className="input mt-1 block" data-testid={`esc-kind-${i}`} value={r.kind} onChange={(e) => set(i, { kind: e.target.value })}>
               {KINDS.map((k) => <option key={k} value={k}>{t(`npp.k_${k}`)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="text-sm">{t('npp.esc_hours')}<input inputMode="numeric" className="input mt-1 block w-24" data-testid={`esc-hours-${i}`} value={r.hours} onChange={(e) => set(i, { hours: e.target.value })} aria-invalid={!hoursOk(r)} /></label>
           <label className="text-sm">{t('npp.esc_to')}
-            <select className="input mt-1 block" data-testid={`esc-to-${i}`} value={r.target} onChange={(e) => set(i, { target: e.target.value as Row['target'] })}>
+            <Select className="input mt-1 block" data-testid={`esc-to-${i}`} value={r.target} onChange={(e) => set(i, { target: e.target.value as Row['target'] })}>
               <option value="manager">{t('npp.esc_manager')}</option>
               <option value="role">{t('npp.esc_role')}</option>
-            </select>
+            </Select>
           </label>
           {r.target === 'role'
             ? <label className="text-sm">{t('npp.esc_role_name')}<input className="input mt-1 block w-40" data-testid={`esc-role-${i}`} value={r.role} onChange={(e) => set(i, { role: e.target.value })} /></label>
