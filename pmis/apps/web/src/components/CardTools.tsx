@@ -73,7 +73,7 @@ export function CardToolsHost({ userId, filterText, csv = false }: { userId: str
   void rev;
   const save = () => { setNote(userId, id, text); setEditing(false); setRev((x) => x + 1); };
   return (
-    <div ref={bar} className="fixed z-30 print:hidden" style={{ top: Math.max(rect.top - 20, 4), insetInlineEnd: Math.max(window.innerWidth - rect.right, 0) + 4 }} data-testid="card-tools" data-card={id}>
+    <div ref={bar} className="fixed z-dropdown print:hidden" style={{ top: Math.max(rect.top - 20, 4), insetInlineEnd: Math.max(window.innerWidth - rect.right, 0) + 4 }} data-testid="card-tools" data-card={id}>
       <div className="flex gap-1">
         <button type="button" className="btn min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-note-btn" aria-pressed={editing} title={t('dash.card_tools.note')} aria-label={t('dash.card_tools.note')}
           onClick={() => { setText(note?.text ?? ''); setEditing((v) => !v); }}>

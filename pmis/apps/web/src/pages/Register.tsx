@@ -1396,7 +1396,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
                       className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
                     >
-                      <div className="sticky start-0 z-10 flex items-center justify-center gap-1 bg-inherit">
+                      <div className="sticky start-0 z-sticky flex items-center justify-center gap-1 bg-inherit">
                         {!tmp && (
                           <SelectBox
                             checked={on}

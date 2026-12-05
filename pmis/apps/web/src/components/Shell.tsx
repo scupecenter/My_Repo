@@ -242,7 +242,7 @@ function ShellFrame() {
   if (tv) {
     return (
       <div className="min-h-screen bg-bg p-6" data-testid="tv-mode" style={{ zoom: 1.2 }}>
-        <button className="btn fixed end-4 top-4 z-50" data-testid="tv-exit" onClick={() => nav('/dashboard')}><X size={16} />{t('dash.tv_exit')}</button>
+        <button className="btn fixed end-4 top-4 z-overlay" data-testid="tv-exit" onClick={() => nav('/dashboard')}><X size={16} />{t('dash.tv_exit')}</button>
         <Outlet context={{ items: sideItems }} />
       </div>
     );
@@ -251,12 +251,12 @@ function ShellFrame() {
   return (
     <div className="flex min-h-screen">
       {auto && !focus && <div className="hidden shrink-0 md:block" style={{ width: 56 }} aria-hidden />}
-      {skipOn && <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-[70] focus:rounded focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow" onClick={(e) => { e.preventDefault(); document.getElementById("main-content")?.focus(); }}>{t("a11y.skip_to_content")}</a>}
+      {skipOn && <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-dialog focus:rounded focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow" onClick={(e) => { e.preventDefault(); document.getElementById("main-content")?.focus(); }}>{t("a11y.skip_to_content")}</a>}
       {!focus && <>
       <aside ref={asideRef} data-testid="sidebar" data-auto={auto ? 'true' : 'false'} aria-label={t('nav.sidebar_label')} style={{ width: rail ? 56 : width }}
         onPointerDown={auto ? (e) => { if (e.pointerType === 'touch') setHover(true); } : undefined} onMouseEnter={auto ? () => setHover(true) : undefined} onMouseLeave={auto ? () => setHover(false) : undefined}
         onFocus={auto ? () => setHover(true) : undefined} onBlur={auto ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false); } : undefined}
-        className={`side-scope ${auto ? 'fixed start-0 z-40' : 'sticky'} top-0 hidden h-screen shrink-0 flex-col border-e border-line bg-side md:flex`}>
+        className={`side-scope ${auto ? 'fixed start-0 z-overlay-lo' : 'sticky'} top-0 hidden h-screen shrink-0 flex-col border-e border-line bg-side md:flex`}>
         {brand}
         <SidebarBody items={sideItems} compact={rail} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} side={side} onPinsChange={savePins} />
         {/* the sample-data label only in the pure mock build (P0 of the 2026-11-17 audit: it also showed against the real server) */}
@@ -265,7 +265,7 @@ function ShellFrame() {
       </aside>
       </>}
       {drawer && (
-        <div className="fixed inset-0 z-50 md:hidden" data-testid="sidebar-drawer-root">
+        <div className="fixed inset-0 z-overlay md:hidden" data-testid="sidebar-drawer-root">
           <button className="absolute inset-0 bg-scrim" aria-label={t('nav.close_menu')} tabIndex={-1} onClick={() => setDrawer(false)} />
           <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col border-e border-line bg-card">
             <div className="flex items-center justify-between pe-2">
@@ -278,7 +278,7 @@ function ShellFrame() {
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
-        {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
+        {!focus && <header className="sticky top-0 z-dropdown flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
           <TrainingPill />
@@ -309,7 +309,7 @@ function ShellFrame() {
               </button>
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`card z-50 ${MENU_W} p-2`}>
+              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`card z-overlay ${MENU_W} p-2`}>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
@@ -365,7 +365,7 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
         <button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`card z-50 ${MENU_W} p-2`}>
+        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`card z-overlay ${MENU_W} p-2`}>
           {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn w-full justify-start" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
         </Popover.Content>
       </Popover.Portal>

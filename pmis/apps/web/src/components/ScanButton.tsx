@@ -49,7 +49,7 @@ export function ScanButton({ onScan, testId = 'scan', label }: { onScan: (value:
         <button type="button" className="btn" aria-label={name} data-testid={testId} onClick={() => { setMsg(ctor() ? null : t('scan.unsupported')); setOpen(true); }}><ScanLine size={16} aria-hidden />{name}</button>
       </Tip>
       {open && (
-        <div role="dialog" aria-modal="true" aria-label={name} data-testid={`${testId}-dialog`} className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
+        <div role="dialog" aria-modal="true" aria-label={name} data-testid={`${testId}-dialog`} className="fixed inset-0 z-tour flex items-center justify-center bg-black/50 p-4">
           <div className="card w-full max-w-md space-y-2 p-3">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold">{name}</h3>

@@ -64,7 +64,7 @@ function SubmenuFlyout({ enabled, onNavigate, children, panel, testid = 'nav-fly
       onKeyDown={(e) => { if (e.key === 'Escape') setPos(null); }}>
       {children}
       {enabled && pos && (
-        <div className="fixed z-50 min-w-48 rounded-md border border-line bg-card p-1 shadow-lg" style={pos} data-testid={testid}>
+        <div className="fixed z-overlay min-w-48 rounded-md border border-line bg-card p-1 shadow-lg" style={pos} data-testid={testid}>
           {panel ? panel(() => { setPos(null); onNavigate?.(); }) : <SiteSubmenus onNavigate={() => { setPos(null); onNavigate?.(); }} />}
         </div>
       )}
@@ -327,6 +327,6 @@ export function SidebarSplitter({ width, onChange, asideRef }: { width: number; 
   return (
     <div role="separator" aria-orientation="vertical" tabIndex={0} aria-label={t('nav.resize')} aria-valuemin={SIDEBAR_MIN} aria-valuemax={SIDEBAR_MAX} aria-valuenow={width}
       data-testid="sidebar-resizer" onKeyDown={key} onPointerDown={down} onPointerMove={moveP} onPointerUp={() => { drag.current = false; }}
-      className="absolute inset-y-0 -end-1 z-10 w-2 cursor-col-resize touch-none hover:bg-accentSoft focus-visible:bg-accentSoft" />
+      className="absolute inset-y-0 -end-1 z-sticky w-2 cursor-col-resize touch-none hover:bg-accentSoft focus-visible:bg-accentSoft" />
   );
 }

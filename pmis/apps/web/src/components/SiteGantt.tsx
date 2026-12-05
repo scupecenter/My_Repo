@@ -20,7 +20,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const movable = m.rows.filter((r) => r.actual === null && (r.actual ?? r.planned ?? r.baseline) !== null);
   const nm = (n: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && n.name_ar) || n.name_en;
   const dot = (d: number | null, cls: string, label: string) => d === null ? null : (
-    <span key={label} title={label} className={`absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${cls}`} style={{ left: `${pos(sm, d)}%` }} />
+    <span key={label} title={label} className={`absolute top-1/2 z-sticky h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${cls}`} style={{ left: `${pos(sm, d)}%` }} />
   );
   const conflicts = m.deps.filter((d) => d.conflict).length;
   const depOf = (code: string) => m.deps.find((d) => d.to === code);
@@ -96,7 +96,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                   {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'))}
                   {dot(r.actual, 'bg-accent', t('gantt.actual'))}
                   {wi?.moved[r.code] !== undefined && (
-                    <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, wi.moved[r.code]!)}%` }} />
+                    <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-sticky h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, wi.moved[r.code]!)}%` }} />
                   )}
                 </span>
               </li>

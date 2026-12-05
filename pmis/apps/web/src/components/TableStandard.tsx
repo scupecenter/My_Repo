@@ -143,7 +143,7 @@ export function PastedChip({ search, testid = 'pasted-chip' }: { search: PastedS
             <button type="button" className="underline underline-offset-2" data-testid={`${testid}-missing`}>{t('tstd.not_found', { count: search.not_found.length })}</button>
           </Popover.Trigger>
           <Popover.Portal>
-            <Popover.Content align="start" sideOffset={6} className="card z-50 max-h-72 w-64 overflow-auto p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
+            <Popover.Content align="start" sideOffset={6} className="card z-overlay max-h-72 w-64 overflow-auto p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
               <div className="mb-2 flex items-center gap-2"><b className="flex-1">{t('tstd.not_found_title')}</b>
                 <button type="button" className="btn px-1.5 py-0.5" aria-label={t('table.copy_codes')} data-testid={`${testid}-copy`} onClick={() => void navigator.clipboard?.writeText(search.not_found.join('\n'))}><Copy size={12} /></button></div>
               <ul className="mono space-y-0.5" data-testid={`${testid}-list`}>{search.not_found.map((c) => <li key={c}>{c}</li>)}</ul>
@@ -211,10 +211,10 @@ export function GroupBands({ cols, sel, section, group, selW, testid = 'list-ban
   const at = (id: string) => { let x = sel ? selW : 0; for (const c of cols) { if (c.id === id) break; if (c.pinned) x += c.px; } return x; };
   const row = (runs: HeaderRun[], kind: 'section' | 'group') => (
     <div role="row" className={`gx-head grid items-stretch text-xs font-semibold ${kind === 'section' ? 'text-mute' : ''}`} style={{ gridTemplateColumns: tracksCss, minWidth, height: 26 }} data-testid={`${testid}-${kind}`}>
-      {sel && <div className="sticky start-0 z-10 bg-inherit" aria-hidden />}
+      {sel && <div className="sticky start-0 z-sticky bg-inherit" aria-hidden />}
       {runs.map((r) => (
         <div key={r.key} role="columnheader" aria-colspan={r.span} data-testid={`${testid}-${kind}-cell`} data-span={r.span}
-          className={`truncate border-e border-line px-2 leading-[26px] ${r.label || kind === 'section' ? 'border-b' : ''} ${r.pinned ? 'sticky z-10 bg-inherit' : ''}`}
+          className={`truncate border-e border-line px-2 leading-[26px] ${r.label || kind === 'section' ? 'border-b' : ''} ${r.pinned ? 'sticky z-sticky bg-inherit' : ''}`}
           style={{ gridColumn: `span ${r.span}`, ...(r.pinned ? { insetInlineStart: at(r.ids[0]!) } : {}) }} title={r.label || undefined}>
           {r.label}
         </div>

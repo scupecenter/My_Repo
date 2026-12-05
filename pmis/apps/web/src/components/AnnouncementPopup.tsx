@@ -38,10 +38,10 @@ export function AnnouncementPopup() {
   return (
     <Dialog.Root open modal>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[100] bg-scrim/70 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-top bg-scrim/70 backdrop-blur-[2px]" />
         <Dialog.Content data-testid="ann-popup" key={item.id}
           onEscapeKeyDown={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()} onFocusOutside={(e) => e.preventDefault()}
-          className="card fixed inset-x-0 top-[8vh] z-[100] mx-auto max-h-[84vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
+          className="card fixed inset-x-0 top-[8vh] z-top mx-auto max-h-[84vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
           <p className="text-xs font-semibold text-waitInk" data-testid="ann-popup-kind">{t('annPopup.kind')}</p>
           <Dialog.Title className="text-lg font-bold" data-testid="ann-popup-title">{item.title}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute" data-testid="ann-popup-meta">

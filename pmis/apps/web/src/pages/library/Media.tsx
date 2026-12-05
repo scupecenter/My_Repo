@@ -56,7 +56,7 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
   return (
     <li className={`card overflow-hidden ${it.state === 'current' ? '' : 'opacity-70'}`} data-testid={`media-card-${it.id}`} data-kind={it.kind} data-state={it.state}>
       <div className="relative">
-        <span className="absolute start-2 top-2 z-10 rounded bg-card p-1"><PickBox it={it} pick={pick} /></span>
+        <span className="absolute start-2 top-2 z-sticky rounded bg-card p-1"><PickBox it={it} pick={pick} /></span>
         <button type="button" className="flex aspect-[4/3] w-full items-center justify-center bg-card2" aria-label={t('media.view')} data-testid="media-thumb-open" onClick={() => onOpen(it)}>
           {th.data ? <img src={th.data} alt={typeName} loading="lazy" className="h-full w-full object-cover" data-testid="media-thumb" />
             : it.mime_type.startsWith('image/') ? <FileImage size={36} className="text-mute" aria-hidden /> : <FileText size={36} className="text-mute" aria-hidden />}

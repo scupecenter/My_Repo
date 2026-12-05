@@ -323,7 +323,7 @@ export function SiteMasterGrid({
                 ? undefined
                 : { background: bandTint(band.name, false) }
             }
-            className={`sticky top-0 z-[3] border border-line px-2 py-0.5 text-start text-xs font-semibold ${band.is_phase_gate ? "bg-sideOn text-accentText" : "text-ink"}`}
+            className={`sticky top-0 z-cell border border-line px-2 py-0.5 text-start text-xs font-semibold ${band.is_phase_gate ? "bg-sideOn text-accentText" : "text-ink"}`}
           >
             <button
               type="button"
@@ -346,7 +346,7 @@ export function SiteMasterGrid({
         collapsed.includes(i) ? (
           <th
             key={`g-${i}`}
-            className="sticky top-[26px] z-[3] border border-line bg-card"
+            className="sticky top-[26px] z-cell border border-line bg-card"
           />
         ) : (
           <Fragment key={`g-${i}`}>
@@ -362,7 +362,7 @@ export function SiteMasterGrid({
                       ? undefined
                       : { background: bandTint(band.name, true) }
                   }
-                  className={`sticky top-[26px] z-[3] border border-line px-2 py-0.5 text-start text-xs ${band.is_phase_gate ? "bg-sideOn" : ""}`}
+                  className={`sticky top-[26px] z-cell border border-line px-2 py-0.5 text-start text-xs ${band.is_phase_gate ? "bg-sideOn" : ""}`}
                 >
                   {g.name ?? ""}
                 </th>
@@ -387,7 +387,7 @@ export function SiteMasterGrid({
       <div
         role="menu"
         data-testid={`${testid}-menu-panel-${letter}`}
-        className="absolute end-0 top-full z-[5] mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal shadow-lg"
+        className="absolute end-0 top-full z-cell-top mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal shadow-lg"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col gap-1 border-b border-line pb-2">
@@ -538,7 +538,7 @@ export function SiteMasterGrid({
               top: 52,
               ...stickyStyle(ord),
             }}
-            className={`sticky z-[3] border border-line px-2 py-0.5 text-start text-xs font-bold ${c.is_phase_gate ? "bg-sideOn" : "bg-card"}`}
+            className={`sticky z-cell border border-line px-2 py-0.5 text-start text-xs font-bold ${c.is_phase_gate ? "bg-sideOn" : "bg-card"}`}
           >
             <div className="flex items-center justify-between gap-1">
               <span className="truncate">

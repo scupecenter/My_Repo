@@ -29,7 +29,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
     <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto" data-testid={testid} onScroll={vr.onScroll}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{t('viewMode.grid')}</caption>
-        <thead className="sticky top-0 z-10 bg-card">
+        <thead className="sticky top-0 z-sticky bg-card">
           <tr>
             <th scope="col" data-col="#" className="whitespace-nowrap border-b border-line px-2 py-2 text-end font-semibold">#</th>
             {columns.map((c, i) => (

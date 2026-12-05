@@ -35,7 +35,7 @@ export function NavGadgets() {
   if (!bar && !showFocus && !showTop) return null;
   const btn = 'btn min-h-9 min-w-9 shadow';
   return (
-    <div className="fixed bottom-4 end-4 z-40 flex flex-col items-end gap-2" data-testid="nav-gadgets">
+    <div className="fixed bottom-4 end-4 z-overlay-lo flex flex-col items-end gap-2" data-testid="nav-gadgets">
       {(bar || focus) && (
         <div className="card flex gap-1 p-1" role="toolbar" aria-label={t('ui.gadgets_bar')} data-testid="nav-quick-bar">
           {showFocus && <button type="button" className={btn} data-testid="nav-focus" aria-pressed={focus} title={t(focus ? 'ui.gadget_focus_off' : 'ui.gadget_focus_on')} aria-label={t(focus ? 'ui.gadget_focus_off' : 'ui.gadget_focus_on')} onClick={() => setFocus(!focus)}>{focus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>}

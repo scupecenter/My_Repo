@@ -197,7 +197,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       </div>
 
       {n > 0 && (
-        <div role="status" className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-waitInk bg-waitBg p-2 text-sm text-waitInk" data-testid="studio-unsaved">
+        <div role="status" className="sticky top-0 z-sticky flex flex-wrap items-center gap-2 rounded-lg border border-waitInk bg-waitBg p-2 text-sm text-waitInk" data-testid="studio-unsaved">
           <span className="font-semibold" data-testid="studio-unsaved-count">{t('studioLists.unsaved', { count: n })}</span>
           {wrong && <span role="alert" className="text-lateInk" data-testid="studio-unsaved-bad">{t('studioLists.bad_row', { code: wrong })}</span>}
           {failed && <span role="alert" className="text-lateInk" data-testid="studio-unsaved-failed">{failed}</span>}

@@ -116,8 +116,8 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="triage-dialog" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
+        <Dialog.Overlay className="fixed inset-0 z-dialog bg-scrim/60" />
+        <Dialog.Content data-testid="triage-dialog" className="card fixed inset-x-0 top-1/4 z-dialog mx-auto w-[min(460px,92vw)] space-y-3 p-5">
           <Dialog.Title className="font-bold">{op ? t(`registers.triage_${op}_title`) : ''}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('registers.triage_title')}</Dialog.Description>
           {merging && (
