@@ -4,7 +4,7 @@ import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterG
 import { SiteMasterSourcePanel } from '@/components/SiteMasterSource';
 import { useRefreshSiteMasterRows, useSaveSiteMasterCell, useSiteMasterRowsPaged, useSiteMasterSections } from '@/api/siteMaster';
 import { SitesBulkEdit } from '@/components/SitesBulkEdit';
-import { CalendarDays, CalendarRange, Columns3, Grid3x3, FileDown, FilePlus2, FileUp, Map as MapIcon, Pencil, RotateCcw, Table2, TableProperties } from 'lucide-react';
+import { LayoutList, CalendarDays, CalendarRange, Columns3, Grid3x3, FileDown, FilePlus2, FileUp, Map as MapIcon, Pencil, RotateCcw, Table2, TableProperties } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
@@ -19,6 +19,7 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { ExportMenu } from '@/components/RecordTools';
 import { TemplateExportMenu } from '@/components/TemplateExportMenu';
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
+import { SiteHub } from '@/components/SiteHub';
 import { useRememberedView } from '@/lib/viewPreference';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter, type ExtraField } from '@/components/UnifiedFilter';
@@ -61,7 +62,13 @@ const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed',
 const TONE: Record<string, string> = { completed: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', on_hold: 'bg-waitBg text-waitInk', not_started: 'bg-lockBg text-lockInk', cancelled: 'bg-lateBg text-lateInk' };
 const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', not_started: 'bg-lockBg text-lockInk', na: 'bg-lockBg text-lockInk' };
 
+/** The Site Hub (layout=hub) is its own page body: one table of full site data with the scope filter. Every other layout is the Site list below. */
 export function Sites() {
+  const [sp] = useSearchParams();
+  return sp.get('layout') === 'hub' ? <SiteHub /> : <SitesList />;
+}
+
+function SitesList() {
   const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
   const [sp, setSp] = useSearchParams();
@@ -160,6 +167,7 @@ export function Sites() {
     { id: 'board', label: t('board.board'), hint: t('view.board_hint'), icon: <Columns3 size={14} />, testid: 'sites-layout-board' },
     { id: 'timeline', label: t('timeline.title'), hint: t('timeline.view_hint'), icon: <CalendarRange size={14} />, testid: 'sites-layout-timeline' },
     { id: 'calendar', label: t('calview.title'), hint: t('view.calendar_hint'), icon: <CalendarDays size={14} />, testid: 'sites-layout-calendar' },
+    { id: 'hub', label: t('siteHub.title'), hint: t('siteHub.hint'), icon: <LayoutList size={14} />, testid: 'sites-layout-hub' },
     { id: 'map', label: t('sites.map'), hint: t('view.map_hint'), icon: <MapIcon size={14} />, testid: 'sites-layout' },
   ];
   const applyView = (id: string) => setParams({ layout: id === 'list' ? '' : id, sel: '' });
