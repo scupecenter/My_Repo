@@ -18495,7 +18495,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition" | "training_records";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -22427,6 +22427,11 @@ export interface components {
              * @default false
              */
             dry_run: boolean;
+            /**
+             * @description 1147 (G-8). For `reassign`: the caller has seen the warning that `to_user_id` has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning`; with the Settings switch `block` on it answers 422 `training_missing` whatever this says.
+             * @default false
+             */
+            training_ack: boolean;
         };
         ActOnBehalfRequest: {
             /**
@@ -24379,7 +24384,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "training_records";
         RegisterField: {
             code: string;
             label_en: string;

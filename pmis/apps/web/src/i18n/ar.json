@@ -491,6 +491,7 @@
     "tools_equipment": "الأدوات والمعدات",
     "contract_boq": "كميات العقد (BOQ)",
     "warranty_dlp": "متابعة الضمان وفترة العيوب",
+    "training_records": "التدريب والكفاءة",
     "incidents": "الحوادث والأمن"
   },
   "toast": {
@@ -1555,6 +1556,7 @@
     "decision_act_on_behalf": "التصرف نيابة",
     "do_keep": "إبقاء الشخص",
     "do_reassign": "إعادة الإسناد",
+    "assign_anyway": "إسناد رغم ذلك",
     "do_act_on_behalf": "التصرف نيابة",
     "scope": "ينطبق على",
     "scope_task": "هذه المهمة",
