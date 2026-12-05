@@ -252,6 +252,7 @@ export type ListValue = S['ListValue'];
 export type IssueTaskMapItem = S['IssueTaskMapItem'];
 export type IssueTaskMapList = S['IssueTaskMapList'];
 export type IssueStoppedRowList = S['IssueStoppedRowList'];
+export type IssueStageCauses = S['IssueStageCauses'];
 export type ListCatalogue = S['ListCatalogue'];
 export type ListCatalogueInput = S['ListCatalogueInput'];
 export type ListCataloguePatch = S['ListCataloguePatch'];
