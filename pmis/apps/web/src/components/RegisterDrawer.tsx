@@ -500,6 +500,23 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               </div>
             </section>
           ))}
+          {(rk === 'rf_design' || (rk as string) === 'as_built') && record && (() => {
+            const c = record.derived as { uplink_site?: string | null; los_result?: string | null } | undefined;
+            if (!c) return null;
+            return (
+              <section aria-labelledby="rs-calc-rf" data-testid="reg-section-calc-rf" className="space-y-2">
+                <h3 id="rs-calc-rf" className="font-semibold">{t('registers.calc_rf')}</h3>
+                <div className="rounded border border-line bg-card p-2 text-sm text-mute" data-testid="reg-calc-uplink-site">
+                  <span className="font-semibold">{t('registers.uplink_site')}: </span>{c.uplink_site ?? t('registers.calc_none')}
+                </div>
+                {rk === 'rf_design' && (
+                  <div className="rounded border border-line bg-card p-2 text-sm text-mute" data-testid="reg-calc-los-result">
+                    <span className="font-semibold">{t('registers.los_result')}: </span>{c.los_result ?? t('registers.calc_none')}
+                  </div>
+                )}
+              </section>
+            );
+          })()}
           {hasContractor && (
             <section aria-labelledby="rs-contractor" data-testid="reg-section-contractor" className="space-y-2">
               <h3 id="rs-contractor" className="font-semibold">{t('registers.contractor')}</h3>

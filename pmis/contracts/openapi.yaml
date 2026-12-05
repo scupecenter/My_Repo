@@ -33759,7 +33759,7 @@ components:
       type: object
       required: [id, register_key, state, data, version]
       properties:
-        derived: { type: object, additionalProperties: true, description: '0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record.' }
+        derived: { type: object, additionalProperties: true, description: '0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record. 5134 (D30): an RF & Design record also carries `uplink_site` (its MW Far-end Site) and `los_result` (the MW LOS Check of the Selected Acquisition candidate), and an As-Built record `uplink_site` (from the approved RF & Design of the site); each is null while unavailable.' }
         procurement_contractor: { $ref: '#/components/schemas/ExternalPartyRef', description: '0.15.90. GECOL and HLC records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). HLC: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a GECOL or HLC record stays what the approval rules use (the party the record itself is approved for).' }
         docs:
           type: object
