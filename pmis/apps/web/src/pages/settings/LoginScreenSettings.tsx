@@ -8,6 +8,8 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { LoginCfgOverride, LoginPreviewFlag, OVERLAY_COLORS } from '@/lib/loginCfg';
 import i18n from '@/i18n';
+import { Select } from '@/components/Select';
+import { Switch } from '@/components/ui';
 
 /** The screen fields of the sign-in page (migration 0828): layout, info panel, background images, overlay and the system-frozen notice. Render only. */
 export type ScreenDraft = Pick<LoginPage, 'layout' | 'panel_side' | 'panel_title_en' | 'panel_title_ar' | 'panel_text_en' | 'panel_text_ar' | 'panel_bullets_en' | 'panel_bullets_ar' | 'bg_mode' | 'bg_transition' | 'bg_interval_s' | 'overlay_color' | 'overlay_opacity' | 'frozen' | 'frozen_until' | 'frozen_contact_url'>;
@@ -88,9 +90,9 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
             <BackgroundSlots cur={cur} ro={ro} />
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block text-sm font-semibold">{t('loginPage.bg_transition')}
-                <select className="input mt-1 w-full" data-testid="lp-bg-transition" disabled={ro} value={v.bg_transition} onChange={(e) => patch({ bg_transition: e.target.value as ScreenDraft['bg_transition'] })}>
+                <Select className="input mt-1 w-full" data-testid="lp-bg-transition" disabled={ro} value={v.bg_transition} onChange={(e) => patch({ bg_transition: e.target.value as ScreenDraft['bg_transition'] })}>
                   {(['fade', 'slide', 'zoom'] as const).map((x) => <option key={x} value={x}>{t(`loginPage.transition_${x}`)}</option>)}
-                </select></label>
+                </Select></label>
               <label className="block text-sm font-semibold">{t('loginPage.bg_interval')}
                 <input type="number" min={3} max={60} className="input mt-1 w-full" data-testid="lp-bg-interval" disabled={ro} value={v.bg_interval_s} onChange={(e) => patch({ bg_interval_s: Number(e.target.value) })} /></label>
               <label className="block text-sm font-semibold">{t('loginPage.overlay_opacity')}
@@ -112,7 +114,7 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
       <fieldset className="space-y-2" data-testid="lp-frozen">
         <legend className="mb-1 text-sm font-semibold">{t('loginPage.frozen')}</legend>
         <p className="text-xs text-mute">{t('loginPage.frozen_note')}</p>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="lp-frozen-on" disabled={ro} checked={v.frozen} onChange={(e) => patch({ frozen: e.target.checked })} />{t('loginPage.frozen_on')}</label>
+        <Switch label={t('loginPage.frozen_on')} data-testid="lp-frozen-on" disabled={ro} checked={v.frozen} onChange={(e) => patch({ frozen: e.target.checked })} />
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">{t('loginPage.frozen_until')}
             <input type="datetime-local" className="input mt-1 w-full" data-testid="lp-frozen-until" disabled={ro} value={toLocal(v.frozen_until)} onChange={(e) => patch({ frozen_until: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>

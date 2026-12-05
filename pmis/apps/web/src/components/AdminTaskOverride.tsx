@@ -6,6 +6,7 @@ import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 /**
  * Owner decision 2026-11-12 (2), contract 0.15.6: a System Admin sets any date of a task at once ("Edit date"), reason and step-up required, flagged "Admin override".
@@ -46,9 +47,9 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
         <div className="space-y-2" data-testid="admin-override-form">
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="flex flex-col gap-1"><span className="text-mute">{t('adminOverride.which')}</span>
-              <select className="input" data-testid="admin-override-field" value={field} onChange={(e) => pick(e.target.value as DateField)}>
+              <Select className="input" data-testid="admin-override-field" value={field} onChange={(e) => pick(e.target.value as DateField)}>
                 {OVERRIDE_DATE_FIELDS.map((f) => <option key={f} value={f}>{t(`adminOverride.field.${f}`)}</option>)}
-              </select></label>
+              </Select></label>
             <label className="flex flex-col gap-1"><span className="text-mute">{t('adminOverride.new_date')}</span>
               <DateInput className="input mono" data-testid="admin-override-date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           </div>
