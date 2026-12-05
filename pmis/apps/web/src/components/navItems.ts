@@ -8,6 +8,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'approvals', to: '/approvals', icon: 'approval', group: 'work' },
   { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
+  { key: 'goals', to: '/goals', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },

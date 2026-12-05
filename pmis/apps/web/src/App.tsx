@@ -34,6 +34,7 @@ import { DailyPlan } from '@/pages/DailyPlan';
 import { Timesheet } from '@/pages/Timesheet';
 import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
 import { Companies } from '@/pages/Companies';
+import { Goals } from '@/pages/Goals';
 import { CompanyPage } from '@/pages/CompanyPage';
 import { RegisterBatch } from '@/pages/RegisterBatch';
 import { DataHubPage } from '@/pages/DataHub';
@@ -157,6 +158,7 @@ function staffRoutes() {
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
         <Route path="capacity" element={<Capacity />} />
+        <Route path="goals" element={<Goals />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />

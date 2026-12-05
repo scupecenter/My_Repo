@@ -116,6 +116,7 @@ info:
     - 0.15.846 (2026-11-29): Field mode shows the distance to each site and lists the nearest first (N-099; migration 0846, mirror `db/sql/846_field_nearest_sites.sql`). Additive. `UiFieldPwa` gains the optional `show_distance` (boolean, default true) and `distance_unit` (`km` or `mi`, default `km`); a stored section without them stays valid. The position of the device is read in the browser only when the person presses Nearest first and is never sent or stored. No new path, no grant or permission change.
     - 0.15.539 (2026-11-28): where a photo was taken, and panorama and drone files in the Media gallery (migration 0477, mirror `db/sql/476_media_geotag.sql`; depends on 0.15.292). Additive. New table `media_geo` (derived from the file: the GPS point of the EXIF block, the altitude, the capture time, the camera make, the pixel size and the media kind `photo`, `panorama` or `drone`; a row goes with its file; rows are visible only with the file or photo they describe). The point is read when a file is uploaded to a document slot or a QC snag (a snag photo without a point in its file keeps the device point of the in-app camera) and, for older files, by `POST /media/geo/scan` (a System Admin or an all-regions delegate of `settings` edit; up to 200 images per call; audited in the system log as `media_geo_scan`). `GET /media/items` gains `media_kind` and `geo` (`lat`, `lon`, `altitude_m`, `taken_at`, `source` exif, device or none, `make`, `model`, `width_px`, `height_px`, `distance_m` to the site, `far`), the site gains `latitude` and `longitude`, and two filters: `geo` (far, near, has, missing, unscanned) and `media_kind`. New `GET` and `PUT /media/geo/settings` (setting `media.geotag`: `enabled`, `max_distance_m` 50 to 100000, `flag_missing`, `panorama`, `panorama_min_ratio`, `panorama_min_width_px`, `drone_makes`; read by every signed-in user, changed by a System Admin or an all-regions delegate of `settings` edit with a reason, a step-up and If-Match, audited `media_geo_update`) and `GET /media/geo/status`. The file is never changed and the original download is unchanged; thumbnails still carry no location. No permission, visibility or authentication change.
     - 0.15.537 (2026-11-28): a low-stock kind for the generic alert rules (D1; migration 0475, mirror `db/sql/474_stock_low_alert_kind.sql`): `stock_below_reorder` fires weekly per active warehouse item whose available stock is at or under its reorder level (`/warehouse/reorder-limits`). No params, audience system admin or the module, no region, in-app only. Additive: the `kind` enums gain one value; no table, no reset-plan change.
+    - 0.15.5004 (2026-12-05, I-7): the goals (OKR) and record page endpoints (migration 4228, on top of 4245): `GET`/`POST /okr/goals`, `GET`/`PUT /okr/goals/{id}`, key results (`POST .../key-results`, `PUT .../key-results/{kid}`, `POST .../refresh`), `POST .../links`, and `GET`/`PUT /registers/{key}/records/{entity}/page`.
     - 0.15.781 (2026-11-28): no endpoint or field change (A5, web only, no migration). The task screen shows today as the default actual date when a task about to be submitted has none; Submit saves it with `PATCH /tasks/{id}` and then calls `POST /tasks/{id}/submit` with the new version. The rule that submit needs `actual_date` is unchanged.
     - 0.15.782 (2026-11-28): `suggestion` on `GET /tasks/{id}/delay-periods` (A6; no migration): a suggested delay period with dates prefilled and the party guessed from the task group, computed on read. A suggestion only: nothing is stored or proposed until a person submits the usual form (`POST /tasks/{id}/delay-periods`). Related: the daily delay log (#469).
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
@@ -16132,6 +16133,250 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /okr/goals:
+    get:
+      tags: [registers]
+      operationId: listOkrGoals
+      summary: The goals with progress and health (0.15.5004, I-7)
+      description: |
+        0.15.5004 (migrations 4245, 4228). Every goal with its owner, period, parent, status, progress (the mean of its key results, 0 to 100) and health (`on_track` at 70 or more, `at_risk` at 40 or more, else `off_track`, `no_results` without key results). Any signed-in user reads.
+      responses:
+        '200':
+          description: The goals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/OkrGoal'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [registers]
+      operationId: createOkrGoal
+      summary: Create a goal (reason, audited)
+      description: 0.15.5004. A System Admin or a delegate of `settings` edit, or any user for a goal they own. 422 on a bad period (`YYYY` or `YYYY-Qn`), status or parent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrGoalInput'}
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /okr/goals/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [registers]
+      operationId: getOkrGoal
+      summary: One goal with its key results and links
+      description: 0.15.5004. `can_edit` tells whether the caller may change it.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [registers]
+      operationId: updateOkrGoal
+      summary: Change a goal (reason, audited)
+      description: 0.15.5004. Same rights and errors as the create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrGoalInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /okr/goals/{id}/key-results:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [registers]
+      operationId: createOkrKeyResult
+      summary: Add a key result to a goal
+      description: 0.15.5004. `current` is recomputed from the source register (count, pct, sum, avg), never typed. `sum` and `avg` need a number field.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrKeyResultInput'}
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /okr/goals/{id}/key-results/{kid}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: kid, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [registers]
+      operationId: updateOkrKeyResult
+      summary: Change a key result
+      description: 0.15.5004. The value is recomputed after the change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrKeyResultInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /okr/goals/{id}/key-results/{kid}/refresh:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: kid, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [registers]
+      operationId: refreshOkrKeyResult
+      summary: Recompute a key result from its source register
+      description: 0.15.5004. Counts only current, non-voided records in the regions the caller may read.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /okr/goals/{id}/links:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [registers]
+      operationId: linkOkrGoal
+      summary: Link a goal to a project, a task or a record
+      description: 0.15.5004. Linking twice is a no-op.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OkrGoalLinkInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OkrGoalDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/records/{entity}/page:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+      - { name: entity, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [registers]
+      operationId: getRecordPage
+      summary: The record's own page (blocks)
+      description: |
+        0.15.5004 (migration 4245). `entity` is the record's `entity_id`. Anyone who may read the record reads its page. `version` 0 means no page yet.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [registers]
+      operationId: saveRecordPage
+      summary: Save the record's own page (whole page, reason, audited)
+      description: |
+        0.15.5004. At most 200 blocks of the types heading, paragraph, checklist, image, embed, divider (422 otherwise). An entry holder of the record or an admin writes. Not the wiki and not rich documents.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordPageInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/goals-visibility:
+    get:
+      tags: [settings]
+      operationId: getGoalsVisibility
+      summary: Who reads goals (0.15.5004, I-7)
+      description: |
+        0.15.5004 (migration 4245). `org_wide` false (default): a goal is read by an admin, its owner, the owners of the goals above it and the owners of the goals below it. True: every signed-in user reads every goal. `can_edit` is true for a System Admin.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GoalsVisibility'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setGoalsVisibility
+      summary: Change who reads goals (System Admin, reason, If-Match, audited)
+      description: 0.15.5004. 403 for anyone but a System Admin, 412 on a stale version, 409 `invalid_transition` when the value does not change.
+      x-db-path: admin_set_goals_visibility
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GoalsVisibilityInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GoalsVisibility'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/derive-rules:
     get:
       tags: [settings]
@@ -30492,6 +30737,131 @@ components:
         claimed_by: {type: [object, 'null'], additionalProperties: true}
         claimed_at: {type: [string, 'null']}
         can_triage: {type: boolean}
+    OkrGoal:
+      type: object
+      required: [id, title_en, period, status, progress_pct, health, key_results, links]
+      properties:
+        id: { type: string, format: uuid }
+        title_en: { type: string }
+        title_ar: { type: [string, 'null'] }
+        owner_user_id: { type: [string, 'null'], format: uuid }
+        owner_name: { type: [string, 'null'] }
+        period: { type: string, description: 'YYYY or YYYY-Qn.' }
+        parent_goal_id: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [draft, active, closed] }
+        progress_pct: { type: number }
+        health: { type: string, enum: [on_track, at_risk, off_track, no_results] }
+        key_results: { type: integer }
+        links: { type: integer }
+    OkrKeyResult:
+      type: object
+      required: [id, title_en, metric, target, current, progress_pct]
+      properties:
+        id: { type: string, format: uuid }
+        title_en: { type: string }
+        title_ar: { type: [string, 'null'] }
+        metric: { type: string, enum: [count, sum, avg, pct] }
+        target: { type: number }
+        current: { type: number }
+        source_register: { type: [string, 'null'] }
+        source_field: { type: [string, 'null'] }
+        source_filter: { type: object, additionalProperties: true }
+        updated_at: { type: string, format: date-time }
+        progress_pct: { type: number }
+    OkrGoalDetail:
+      type: object
+      required: [id, title_en, period, status, can_edit, health, key_results, links]
+      properties:
+        id: { type: string, format: uuid }
+        title_en: { type: string }
+        title_ar: { type: [string, 'null'] }
+        owner_user_id: { type: [string, 'null'], format: uuid }
+        owner_name: { type: [string, 'null'] }
+        period: { type: string }
+        parent_goal_id: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [draft, active, closed] }
+        can_edit: { type: boolean }
+        health:
+          type: object
+          required: [id, progress_pct, status]
+          properties:
+            id: { type: string, format: uuid }
+            progress_pct: { type: number }
+            status: { type: string, enum: [on_track, at_risk, off_track] }
+            key_results: { type: array, items: { type: object, additionalProperties: true } }
+        key_results: { type: array, items: {$ref: '#/components/schemas/OkrKeyResult'} }
+        links:
+          type: array
+          items:
+            type: object
+            required: [id, kind, ref_id]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [project, task, record] }
+              ref_id: { type: string, format: uuid }
+    OkrGoalInput:
+      type: object
+      additionalProperties: false
+      required: [title_en, period, status, reason]
+      properties:
+        title_en: { type: string, maxLength: 200 }
+        title_ar: { type: [string, 'null'], maxLength: 200 }
+        owner_user_id: { type: [string, 'null'], format: uuid }
+        period: { type: string, pattern: '^\d{4}(-Q[1-4])?$' }
+        parent_goal_id: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [draft, active, closed] }
+        reason: { $ref: '#/components/schemas/Reason' }
+    OkrKeyResultInput:
+      type: object
+      additionalProperties: false
+      required: [title_en, metric, target, reason]
+      properties:
+        title_en: { type: string, maxLength: 200 }
+        title_ar: { type: [string, 'null'], maxLength: 200 }
+        metric: { type: string, enum: [count, sum, avg, pct] }
+        target: { type: number, minimum: 0 }
+        source_register: { type: [string, 'null'] }
+        source_field: { type: [string, 'null'] }
+        source_filter: { type: [object, 'null'], additionalProperties: true, description: 'Equality pairs on the record data.' }
+        reason: { $ref: '#/components/schemas/Reason' }
+    OkrGoalLinkInput:
+      type: object
+      additionalProperties: false
+      required: [kind, ref_id, reason]
+      properties:
+        kind: { type: string, enum: [project, task, record] }
+        ref_id: { type: string, format: uuid }
+        reason: { $ref: '#/components/schemas/Reason' }
+    RecordPage:
+      type: object
+      required: [entity_id, blocks, version]
+      properties:
+        entity_id: { type: string, format: uuid }
+        blocks: { type: array, items: { type: object, additionalProperties: true, description: 'type is heading, paragraph, checklist, image, embed or divider.' } }
+        version: { type: integer }
+    RecordPageInput:
+      type: object
+      additionalProperties: false
+      required: [blocks, reason]
+      properties:
+        blocks: { type: array, maxItems: 200, items: { type: object, additionalProperties: true } }
+        reason: { $ref: '#/components/schemas/Reason' }
+    GoalsVisibility:
+      type: object
+      required: [org_wide, version, can_edit]
+      properties:
+        org_wide: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'], additionalProperties: true }
+        version: { type: integer, description: 'ETag (If-Match).' }
+        can_edit: { type: boolean }
+    GoalsVisibilityInput:
+      type: object
+      additionalProperties: false
+      required: [org_wide, reason]
+      properties:
+        org_wide: { type: boolean }
+        reason: { $ref: '#/components/schemas/Reason' }
     WithReason:
       type: object
       required: [reason]
