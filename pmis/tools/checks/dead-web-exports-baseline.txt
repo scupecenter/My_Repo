@@ -63,8 +63,6 @@ apps/web/src/api/p4c.ts:SiteRelations
 apps/web/src/api/partialCredit.ts:PartialCredit
 apps/web/src/api/push.ts:PushAdminStatus
 apps/web/src/api/qc.ts:SnagOp
-apps/web/src/api/qc.ts:useDocumentsQcSettings
-apps/web/src/api/qc.ts:useSaveDocumentsQcSettings
 apps/web/src/api/qc.ts:useSaveSnagSeverities
 apps/web/src/api/registers.ts:BatchFilters
 apps/web/src/api/registers.ts:ContractorCompany
@@ -80,7 +78,6 @@ apps/web/src/api/settings.ts:LinkTriggersData
 apps/web/src/api/settings.ts:MailPolicyDoc
 apps/web/src/api/settings.ts:MailPolicySave
 apps/web/src/api/settings.ts:Tagged
-apps/web/src/api/settings.ts:useIssueStoppedRows
 apps/web/src/api/settings.ts:verifyIntegrity
 apps/web/src/api/siteMaster.ts:SITE_MASTER_MENU_KEYS
 apps/web/src/api/siteMaster.ts:SiteMasterRowsQuery
@@ -95,16 +92,22 @@ apps/web/src/api/sites.ts:SiteFilters
 apps/web/src/api/sites.ts:useTaskSave
 apps/web/src/api/sites.ts:useUpload
 apps/web/src/api/taskSourceRules.ts:TaskSourceField
+apps/web/src/api/timeTracking.ts:RunningTimer
+apps/web/src/api/timeTracking.ts:TIME_TRACKING_KEYS
+apps/web/src/api/timeTracking.ts:TeamWeek
+apps/web/src/api/timeTracking.ts:WeekState
 apps/web/src/api/types.ts:NavHeadingT
 apps/web/src/api/types.ts:NavSubHeadingT
 apps/web/src/api/types.ts:PastedSearchResult
 apps/web/src/api/views.ts:DefaultView
 apps/web/src/api/views.ts:SavedViewList
 apps/web/src/api/warehouse.ts:DemandGroup
+apps/web/src/api/warehouse.ts:PacSettings
 apps/web/src/api/warehouse.ts:ReversalBody
 apps/web/src/api/warehouseColumns.ts:ItemColumnCreate
 apps/web/src/api/warehouseColumns.ts:ItemColumnPatch
 apps/web/src/api/warehouseLogistics.ts:RmaPrefill
+apps/web/src/api/warehouseSuppliers.ts:ItemSupplier
 apps/web/src/api/warrantyMonths.ts:WarrantyMonthsLookup
 apps/web/src/api/workflowEditor.ts:EstimateInput
 apps/web/src/api/workflowEditor.ts:InsertInput
@@ -113,10 +116,10 @@ apps/web/src/api/workflowEditor.ts:RemoveResult
 apps/web/src/api/workflowEditor.ts:TaskCreateInput
 apps/web/src/api/workflowEditor.ts:TaskPatchInput
 apps/web/src/api/workflowEditor.ts:TaskSla
-apps/web/src/api/workflowEditor.ts:useBulkTaskPatch
 apps/web/src/api/workflowEditor.ts:useTaskSla
 apps/web/src/api/x.ts:InboxPage
 apps/web/src/api/x.ts:InsightFilter
+apps/web/src/api/x.ts:TeamCalendarItem
 apps/web/src/components/AssignTemplates.tsx:AssignBundle
 apps/web/src/components/AssignmentPanels.tsx:Member
 apps/web/src/components/AuthShell.tsx:AuthToolbar
@@ -133,7 +136,6 @@ apps/web/src/components/ColumnDialog.tsx:codeFrom
 apps/web/src/components/Comments.tsx:CommentSendOpts
 apps/web/src/components/DocSlots.tsx:GenerateContext
 apps/web/src/components/DocSlots.tsx:slotUploadable
-apps/web/src/components/DraftBar.tsx:AUTOSAVE_MS
 apps/web/src/components/DrawerFrame.tsx:DRAWER_MIN
 apps/web/src/components/EChart.tsx:readPalette
 apps/web/src/components/HubWidget.tsx:HubIds
@@ -174,12 +176,14 @@ apps/web/src/components/TemplateChanges.tsx:ChangeList
 apps/web/src/components/TemplateQuickBar.tsx:QuickAction
 apps/web/src/components/TwoFactor.tsx:enrolCodeComplete
 apps/web/src/components/TwoFactor.tsx:formatEnrolCode
+apps/web/src/components/WeatherBadge.tsx:CondIcon
 apps/web/src/components/logs/ChangeDiff.tsx:groupChanges
 apps/web/src/components/logs/LogFilters.tsx:ACTIONS
 apps/web/src/components/logs/LogFilters.tsx:ENTITY_TYPES
 apps/web/src/content/whatsNew.ts:WhatsNewEntry
 apps/web/src/i18n/arOrphans.test.ts:arOrphans
 apps/web/src/i18n/index.ts:Locale
+apps/web/src/i18n/noDupKeys.test.ts:dupKeys
 apps/web/src/lib/accessExplain.ts:ExplainAssignment
 apps/web/src/lib/accessExplain.ts:ExplainProfile
 apps/web/src/lib/accessExplain.ts:ExplainReason
@@ -200,6 +204,7 @@ apps/web/src/lib/commentRich.ts:LinkPart
 apps/web/src/lib/commentRich.ts:SLASH_COMMANDS
 apps/web/src/lib/commentRich.ts:SlashCommand
 apps/web/src/lib/commentRich.ts:slashQuery
+apps/web/src/lib/companyScoreGroups.ts:Scored
 apps/web/src/lib/condFormat.ts:RULE_OPS
 apps/web/src/lib/configDiff.ts:DiffLine
 apps/web/src/lib/dailyPlan.ts:DP_COLUMNS
@@ -263,7 +268,6 @@ apps/web/src/lib/riskBands.ts:RiskBand
 apps/web/src/lib/roleCodes.ts:BUILT_IN_ROLE_CODES
 apps/web/src/lib/roleMeaning.ts:ROLE_MEANING_KEY
 apps/web/src/lib/rowNav.ts:CTX_TARGET
-apps/web/src/lib/rowNav.ts:CtxAction
 apps/web/src/lib/rowNav.ts:RowKey
 apps/web/src/lib/screenSettings.ts:ScreenSettingsTarget
 apps/web/src/lib/sidebarPrefs.ts:BadgeStyle
@@ -292,8 +296,6 @@ apps/web/src/lib/tileMapCluster.ts:CLUSTER_CELL_PX
 apps/web/src/lib/timeline.ts:TlModel
 apps/web/src/lib/timeline.ts:TlPoint
 apps/web/src/lib/timeline.ts:TlRow
-apps/web/src/lib/unsavedGuard.tsx:GuardScope
-apps/web/src/lib/unsavedGuard.tsx:useGuardApi
 apps/web/src/lib/viewAnalytics.ts:MAX_SLICES
 apps/web/src/lib/viewAnalytics.ts:NumberStats
 apps/web/src/lib/viewAnalytics.ts:Slice
@@ -330,6 +332,7 @@ apps/web/src/mocks/handlers.settings.ts:validateSlaRules
 apps/web/src/mocks/handlers.settings.ts:validateWeightInput
 apps/web/src/mocks/handlers.settings.ts:weightErrors
 apps/web/src/mocks/handlers.siteColumns.ts:SITE_FIELD_USED_ID
+apps/web/src/mocks/handlers.timeTracking.ts:resetTimeTrackingMock
 apps/web/src/mocks/handlers.workflowLocks.ts:importSites
 apps/web/src/mocks/logsWebData.ts:DEVICES
 apps/web/src/mocks/matrixData.ts:asGroup
@@ -399,6 +402,7 @@ apps/web/src/pages/settings/Settings.tsx:useSettingsMode
 apps/web/src/pages/settings/SettingsSearch.tsx:SettingsHit
 apps/web/src/pages/settings/SettingsSearch.tsx:settingsIndex
 apps/web/src/pages/settings/StructureByTemplate.tsx:StructureReviewPanel
+apps/web/src/pages/settings/SystemValues.tsx:SYSTEM_VALUE_GROUPS
 apps/web/src/pages/settings/WorkflowStructure.tsx:useStructureErr
 apps/web/src/pages/settings/studio/StudioColumns.tsx:COLUMN_TYPE_LIST
 apps/web/src/pages/settings/studio/StudioForms.tsx:baseOf
