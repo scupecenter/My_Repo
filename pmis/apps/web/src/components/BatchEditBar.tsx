@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BATCH_CONFIRM_ABOVE, countChanges, type BatchDraft } from '@/lib/batchDraft';
+import { DataTable } from '@/components/DataTable';
 
 export type BatchResult = { id: string; label: string; status: 'saved' | 'conflict' | 'failed'; message?: string };
 
@@ -41,16 +42,22 @@ export function BatchEditBar({ draft, results, busy, fieldLabel, valueText, onSa
         </ul>
       )}
       {review && (
-        <table className="w-full text-sm" data-testid="batch-review-list">
-          <thead className="text-mute"><tr><th className="p-1 text-start">{t('batchedit.record')}</th><th className="p-1 text-start">{t('batchedit.field')}</th><th className="p-1 text-start">{t('batchedit.was')}</th><th className="p-1 text-start">{t('batchedit.now')}</th></tr></thead>
-          <tbody>
-            {Object.entries(draft.changes).flatMap(([id, r]) => Object.entries(r.set).map(([code, c]) => (
-              <tr key={`${id}-${code}`} className="border-t border-line" data-testid={`batch-row-${id}-${code}`}>
-                <td className="p-1">{r.label}</td><td className="p-1">{fieldLabel(code)}</td><td className="p-1 text-mute">{valueText(code, c.from) || '-'}</td><td className="p-1 font-semibold">{valueText(code, c.to) || '-'}</td>
-              </tr>
-            )))}
-          </tbody>
-        </table>
+        <DataTable
+          testid="batch-review-list"
+          headClass="text-mute"
+          thClass="p-1 text-start"
+          tdClass="p-1"
+          rowClass="border-t border-line"
+          rows={Object.entries(draft.changes).flatMap(([id, r]) => Object.entries(r.set).map(([code, c]) => ({ id, r, code, c })))}
+          rowKey={(x) => `${x.id}-${x.code}`}
+          rowTestId={(x) => `batch-row-${x.id}-${x.code}`}
+          cols={[
+            { id: 'record', head: t('batchedit.record'), cell: (x) => x.r.label },
+            { id: 'field', head: t('batchedit.field'), cell: (x) => fieldLabel(x.code) },
+            { id: 'was', head: t('batchedit.was'), td: 'text-mute', cell: (x) => valueText(x.code, x.c.from) || '-' },
+            { id: 'now', head: t('batchedit.now'), td: 'font-semibold', cell: (x) => valueText(x.code, x.c.to) || '-' },
+          ]}
+        />
       )}
     </section>
   );
