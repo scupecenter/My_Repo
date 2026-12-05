@@ -14241,27 +14241,6 @@ export interface paths {
         /** Edit or deactivate (never deleted) */
         patch: operations["updateWarehouseItem"];
         trace?: never;
-    "/warehouse/pac-settings": {
-    "/warehouse/valuation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
-        get: operations["getWarehousePacSettings"];
-        /**
-         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
-         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
-         */
-        put: operations["putWarehousePacSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
     };
     "/warehouse/valuation": {
         parameters: {
