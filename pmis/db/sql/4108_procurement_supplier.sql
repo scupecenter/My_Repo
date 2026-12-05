@@ -31,6 +31,7 @@ BEGIN
   RETURN NEW;
 END $$;
 ALTER FUNCTION procurement_supplier_rules() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION procurement_supplier_rules() FROM PUBLIC;
 DROP TRIGGER IF EXISTS b_procurement_supplier ON register_records;
 CREATE TRIGGER b_procurement_supplier BEFORE INSERT OR UPDATE OF data, state ON register_records
   FOR EACH ROW WHEN (NEW.register_key = 'procurement') EXECUTE FUNCTION procurement_supplier_rules();
