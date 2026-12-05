@@ -350,3 +350,5 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Assignment module keys (gap 33).** `user_role_assignment_modules.module_key` stays free text (no FK; the list is code plus custom registers). `unknownModuleKeys()` checks it at `tryAssign`/`tryUpdate`, matching on the part before the first dot like the database. `GET /assignments/unknown-modules` reports existing strays, read only.
 **Dashboard export timing diagnostic (test only, 2026-12-01).** No table, function, endpoint or setting. One logging-only test in `dashboard-perf.test.ts` reads the existing `dash_overview` and `GET /dashboard/export` and reports timings and plans. Nothing else reads or depends on it.
+
+**Site-visit photos (1991, DAY1-39).** The exploratory visit of the Site Requests register (`permits_hse`, 0825) has a photo field: the seeded document type `PHOTO_SITE_VISIT` (kind `photo`, 0470 pattern) placed on the register and scoped by the record rule `request_kind = exploratory_visit`; required/optional and the minimum are the type settings; the photos feed the Media gallery. Spec: `docs/specs/site-visit-photos.md`.
