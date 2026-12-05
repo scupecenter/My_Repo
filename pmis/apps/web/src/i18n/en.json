@@ -3521,6 +3521,10 @@
     "load_failed": "This screen could not be loaded."
   },
   "table": {
+    "cols_search": "Find a column",
+    "cols_all": "All",
+    "cols_none": "None",
+    "cols_count": "{{shown}} of {{total}} columns shown",
     "columns": "Columns",
     "more": "More",
     "more_search": "Search the tools",

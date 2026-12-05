@@ -3529,6 +3529,10 @@
     "load_failed": "تعذّر تحميل هذه الشاشة."
   },
   "table": {
+    "cols_search": "ابحث عن عمود",
+    "cols_all": "الكل",
+    "cols_none": "لا شيء",
+    "cols_count": "{{shown}} من {{total}} أعمدة ظاهرة",
     "columns": "الأعمدة",
     "more": "المزيد",
     "more_search": "ابحث في الأدوات",
