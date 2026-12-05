@@ -211,13 +211,13 @@ describe('Settings > Screens > Interface (ui.features)', () => {
   });
   it('the cards section (0996): screens that keep the table and the two key lines, closed, saved on its own', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { cards: { off: ['Bad Key'], lines: { sites: ['a', 'b', 'c'] }, extra: 1 } }, reason: 'Bad cards' }, etag(cur));
+    const bad = await putUiFeatures(admin, { sections: { cards: { off: ['Bad Key'], lines: { sites: ['a', 'b', 'c'] }, extra: 1 } }, reason: 'Bad cards' });
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/cards/off:invalid', '/sections/cards/lines:out_of_range', '/sections/cards/extra:unknown_key']));
-    const ok = await put(admin, { sections: { cards: { off: ['sites'], lines: { 'my-work': ['site', 'ball'] } } }, reason: 'Cards' }, etag(cur));
+    const ok = await putUiFeatures(admin, { sections: { cards: { off: ['sites'], lines: { 'my-work': ['site', 'ball'] } } }, reason: 'Cards' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.cards).toEqual({ off: ['sites'], lines: { 'my-work': ['site', 'ball'] } });
-    const back = await put(admin, { sections: { cards: CARDS_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await putUiFeatures(admin, { sections: { cards: CARDS_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
