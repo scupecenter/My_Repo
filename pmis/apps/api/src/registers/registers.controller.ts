@@ -47,6 +47,11 @@ export class RegistersController {
     return this.tag(res, await this.registers.get(auth, key, id));
   }
 
+  @Get(':key/records/:id/automations')
+  async automations(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string) {
+    return this.registers.automations(auth, key, id);
+  }
+
   @Patch(':key/records/:id')
   async patch(
     @Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
