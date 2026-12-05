@@ -2414,7 +2414,10 @@
     "unarchive": "Restore",
     "leave": "Leave",
     "mute": "Mute",
-    "unmute": "Muted"
+    "unmute": "Muted",
+    "notify_level": "Notify",
+    "notify_all": "Every reply",
+    "notify_first_unread": "Until read"
   },
   "mset": {
     "title": "Messaging",

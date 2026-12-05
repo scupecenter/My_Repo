@@ -1090,8 +1090,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Mute a thread for me (optionally until a time)
-         * @description 0.15.2110. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.
+         * Mute a thread for me (optionally until a time) and set my notify level
+         * @description 0.15.2893. My own row in `message_thread_prefs`; muted members are skipped by reply notifications. `notify` = first_unread also skips reply notifications while an unread notification of the thread is already waiting; when `notify` is not sent the current level is kept.
          */
         put: operations["setThreadPrefs"];
         post?: never;
@@ -21628,6 +21628,11 @@ export interface components {
              * @description My last read time; replies after it are new.
              */
             last_read_at?: string | null;
+            /**
+             * @description 0.15.2893: my notify level on the thread (default all).
+             * @enum {string}
+             */
+            notify?: "all" | "first_unread";
         };
         AnnouncementAudience: {
             /** @default false */
@@ -34067,6 +34072,11 @@ export interface operations {
                     muted: boolean;
                     /** Format: date-time */
                     muted_until?: string | null;
+                    /**
+                     * @description 0.15.2893: all (default) notifies on every reply; first_unread notifies only until an unread notification of the thread is waiting.
+                     * @enum {string}
+                     */
+                    notify?: "all" | "first_unread";
                 };
             };
         };

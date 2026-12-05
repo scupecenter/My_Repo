@@ -246,7 +246,7 @@ export const useArchiveChannel = (threadId: string) => {
 
 export const useSetThreadPrefs = (threadId: string) => {
   const qc = useQueryClient();
-  return useMutation<MessageThread, ApiError, { muted: boolean; muted_until?: string | null }>({
+  return useMutation<MessageThread, ApiError, { muted: boolean; muted_until?: string | null; notify?: 'all' | 'first_unread' }>({
     mutationFn: (b) => api.put<MessageThread>(`/messages/threads/${threadId}/prefs`, { body: b }),
     onSuccess: (t) => { qc.setQueryData(['thread', threadId], t); },
   });

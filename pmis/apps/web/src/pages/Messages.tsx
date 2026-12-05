@@ -295,6 +295,14 @@ function ChannelBar({ th, meId }: { th: MessageThread; meId: string }) {
           <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="channel-mute" aria-pressed={th.muted}
             onClick={() => prefs.mutate({ muted: !th.muted })} title={t(th.muted ? 'channels.unmute' : 'channels.mute')}>
             <BellOff size={12} aria-hidden />{t(th.muted ? 'channels.unmute' : 'channels.mute')}</button>
+          <label className="flex items-center gap-1 text-xs text-ink2">{t('channels.notify_level')}
+            <select className="rounded border border-line bg-card px-1 py-0.5 text-xs" data-testid="channel-notify"
+              value={th.notify ?? 'all'} aria-label={t('channels.notify_level')}
+              onChange={(e) => prefs.mutate({ muted: th.muted, notify: e.target.value as 'all' | 'first_unread' })}>
+              <option value="all">{t('channels.notify_all')}</option>
+              <option value="first_unread">{t('channels.notify_first_unread')}</option>
+            </select>
+          </label>
           {fx.data?.allow_rename !== false && !th.archived && (
             <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="channel-rename" onClick={() => { setSubject(th.subject); setRenaming(true); }}>
               <Pencil size={12} aria-hidden />{t('channels.rename')}</button>)}
