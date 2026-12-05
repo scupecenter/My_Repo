@@ -58,6 +58,7 @@ info:
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
+    - 0.15.1461 (2026-12-01): warehouse stock count (WH-1; migration 1461, mirror `db/sql/1461_warehouse_stock_count.sql`; spec `docs/plans/specs/warehouse-stock-count.md`, ops `docs/ops/warehouse-stock-count.md`). Additive; a draft: the switch (`warehouse.stock_count`) is off by default and while it is off the Stock tab shows no count button. No table and no constraint change: the count posts one ordinary adjustment movement (`record_type 'adj'`, quantity = counted minus system, a reason required) through the existing approval chain. New operations: `GET /warehouse/stock-count-settings` (every signed-in user) and `GET`/`PUT /settings/warehouse-stock-count` (System Admin, reason, step-up, If-Match; audited `wh_stock_count_update`). New schemas `StockCountView`, `StockCountConfig`, `StockCountSetting`.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -20607,6 +20608,64 @@ paths:
                 - {$ref: '#/components/schemas/MaterialsFlow'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/stock-count-settings:
+    get:
+      tags: [warehouse]
+      operationId: getStockCountView
+      summary: Whether the warehouse stock count is switched on
+      description: '0.15.1461 (migration 1461). Every signed-in user. While `enabled` is false the Stock tab shows no count button.'
+      responses:
+        '200':
+          description: The public view of the stock count setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/warehouse-stock-count:
+    get:
+      tags: [settings]
+      operationId: getStockCountSetting
+      summary: Settings > Registers > Stock count (the switch)
+      description: '0.15.1461 (migration 1461). System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setStockCountSetting
+      summary: Switch the warehouse stock count on or off
+      description: '0.15.1461: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`wh_stock_count_update`, before and after).'
+      x-db-path: admin_save_wh_stock_count
+      parameters:
+      - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - { $ref: '#/components/schemas/WithReason' }
+              - { $ref: '#/components/schemas/StockCountConfig' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCountSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /warehouse/dispatch-status:
     get:
       tags: [warehouse]
@@ -37379,7 +37438,7 @@ components:
           minProperties: 2
     StockLevel:
       type: object
-      required: [item_id, on_hand, reserved, pending_issue, pending_return, available]
+      required: [item_id, item_code, item_name, uom, on_hand, reserved, pending_issue, pending_return, available]
       properties:
         item_id: { type: string, format: uuid }
         item_code: { type: string }
@@ -37489,6 +37548,25 @@ components:
         region_name: { type: string }
         wl_vendor: { type: [string, 'null'], enum: [Cambium, Intracom, null] }
         version: { type: integer, description: '0 = never set.' }
+    StockCountView:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    StockCountConfig:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    StockCountSetting:
+      allOf:
+      - { $ref: '#/components/schemas/StockCountConfig' }
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer }
+          updated_at: { type: string, format: date-time }
+          updated_by: { $ref: '#/components/schemas/UserRef' }
     WarehouseConfigGaps:
       type: object
       required: [pending_need_rules, provisional_codes, regions_without_wl_vendor, regions_without_sequence]

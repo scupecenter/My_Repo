@@ -13471,6 +13471,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/stock-count-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the warehouse stock count is switched on
+         * @description 0.15.1461 (migration 1461). Every signed-in user. While `enabled` is false the Stock tab shows no count button.
+         */
+        get: operations["getStockCountView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/warehouse-stock-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings > Registers > Stock count (the switch)
+         * @description 0.15.1461 (migration 1461). System Admin.
+         */
+        get: operations["getStockCountSetting"];
+        /**
+         * Switch the warehouse stock count on or off
+         * @description 0.15.1461: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`wh_stock_count_update`, before and after).
+         */
+        put: operations["setStockCountSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/dispatch-status": {
         parameters: {
             query?: never;
@@ -28106,9 +28150,9 @@ export interface components {
         StockLevel: {
             /** Format: uuid */
             item_id: string;
-            item_code?: string;
-            item_name?: string;
-            uom?: string;
+            item_code: string;
+            item_name: string;
+            uom: string;
             /**
              * Format: uuid
              * @description null = central warehouse; set = net quantity on that site.
@@ -28243,6 +28287,18 @@ export interface components {
             wl_vendor: "Cambium" | "Intracom" | null;
             /** @description 0 = never set. */
             version: number;
+        };
+        StockCountView: {
+            enabled: boolean;
+        };
+        StockCountConfig: {
+            enabled: boolean;
+        };
+        StockCountSetting: components["schemas"]["StockCountConfig"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
         };
         WarehouseConfigGaps: {
             pending_need_rules: {
@@ -55582,6 +55638,83 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getStockCountView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public view of the stock count setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCountView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getStockCountSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCountSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setStockCountSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["StockCountConfig"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCountSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listSiteDispatch: {
