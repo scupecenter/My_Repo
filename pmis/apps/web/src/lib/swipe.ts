@@ -1,9 +1,9 @@
-import { loadPref, savePref } from '@/lib/localPref';
+import { setToggle, toggleOn } from '@/lib/toggles';
 
 /** Swipe gestures on cards (improvement list item 17). One switch per browser, on by default, touch screens only. */
 export const SWIPE_KEY = 'pmis.swipe';
-export const swipeOn = (): boolean => loadPref<boolean>(SWIPE_KEY, true) !== false;
-export const setSwipe = (on: boolean): void => savePref(SWIPE_KEY, on);
+export const swipeOn = (): boolean => toggleOn('swipe');
+export const setSwipe = (on: boolean): void => setToggle('swipe', on);
 
 export const SWIPE_MIN = 64;
 
