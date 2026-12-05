@@ -106,7 +106,7 @@ describe('register links (migration 0409)', () => {
   });
 });
 
-describe('auto-fill rules of the links (migration 7222)', () => {
+describe('auto-fill rules of the links (migration 8016)', () => {
   it('saves a rule with a reason, refuses a bad one, and returns the values of the picked record', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);

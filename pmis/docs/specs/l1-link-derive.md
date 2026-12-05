@@ -1,6 +1,6 @@
 # L1: auto-fill derived fields from a linked record
 
-Additive. Migration 0857 (mirror `db/sql/857_link_derive.sql`), contract 0.15.857. No new table.
+Additive. Migration 8016 (mirror `db/sql/8016_link_derive.sql`), contract 0.15.8016. No new table.
 
 - What: rules `{register_key, field, from_field, to_field, enabled}` in the guarded setting `registers.link_derive` (`link_derive_json()`, `admin_save_link_derive()`), and `register_link_derive(register, field, entity)` / `GET /registers/{key}/link-derive/{field}` that returns the values to copy.
 - Mechanism reused: `register_links` (the declared links), the setting pattern of 0574 (reader, guarded writer, version, reason, audit), the generic picker `RecordLinkSelect` and the register rights of `link-options`, the Settings > Registers > Links page.

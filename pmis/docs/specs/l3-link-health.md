@@ -1,6 +1,6 @@
 # L3: link health panel
 
-Read only. Migration 0855 (mirror `db/sql/855_link_health.sql`), contract 0.15.855.
+Read only. Migration 8015 (mirror `db/sql/8015_link_health.sql`), contract 0.15.8015.
 
 - What: `register_link_health(limit)` and `GET /registers/links/health` (System Admin). Per declared link: rows, with value, broken, empty, and up to 20 example records of each.
 - Mechanism reused: `register_links`, the orphan rule of `register_link_orphans` (#567), the Settings links catalogue panel (#512 area).

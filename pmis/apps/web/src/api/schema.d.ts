@@ -5263,13 +5263,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The auto-fill rules of the register links (0.15.7222)
-         * @description 0.15.7222 (L1, migration 7222). Any signed-in user reads the rules; the record form needs them.
+         * The auto-fill rules of the register links (0.15.8016)
+         * @description 0.15.8016 (L1, migration 8016). Any signed-in user reads the rules; the record form needs them.
          */
         get: operations["getLinkDerive"];
         /**
-         * Save the auto-fill rules of the register links (0.15.7222)
-         * @description 0.15.7222 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+         * Save the auto-fill rules of the register links (0.15.8016)
+         * @description 0.15.8016 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
          */
         put: operations["setLinkDerive"];
         post?: never;
@@ -9739,8 +9739,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Health of the declared links, with example records to fix (0.15.7221)
-         * @description 0.15.7221 (L3, migration 7221). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+         * Health of the declared links, with example records to fix (0.15.8015)
+         * @description 0.15.8015 (L3, migration 8015). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
          */
         get: operations["getRegisterLinkHealth"];
         put?: never;
@@ -9799,8 +9799,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The values to copy from the picked record into empty fields (0.15.7222)
-         * @description 0.15.7222 (L1, migration 7222). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+         * The values to copy from the picked record into empty fields (0.15.8016)
+         * @description 0.15.8016 (L1, migration 8016). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
          */
         get: operations["getRegisterLinkDerive"];
         put?: never;
@@ -17066,7 +17066,7 @@ export interface components {
             /** @description Default true. A rule is switched off, never removed. */
             enabled?: boolean;
         };
-        /** @description 0.15.7222. The setting registers.link_derive (default no rule). */
+        /** @description 0.15.8016. The setting registers.link_derive (default no rule). */
         LinkDerive: {
             version: number;
             rules: components["schemas"]["LinkDeriveRule"][];

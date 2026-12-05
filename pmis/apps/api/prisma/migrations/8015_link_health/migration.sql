@@ -1,5 +1,5 @@
--- 7221_link_health: the link health panel (L3). Read only, additive: one function, no table, no grant of a role changes.
--- Mirror: db/sql/7221_link_health.sql (kept identical to prisma/migrations/7221_link_health/migration.sql).
+-- 8015_link_health: the link health panel (L3). Read only, additive: one function, no table, no grant of a role changes.
+-- Mirror: db/sql/8015_link_health.sql (kept identical to prisma/migrations/8015_link_health/migration.sql).
 --
 -- register_link_health(limit): per active declared link (register_links, 0409): `rows` (current records of the source register), `with_value`, `orphan_rows`
 -- (the id is no current record of the target, the same rule as register_link_orphans, 0660), `empty_rows` (no value yet) and up to `limit` example records

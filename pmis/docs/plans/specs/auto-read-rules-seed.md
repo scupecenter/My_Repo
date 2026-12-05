@@ -1,6 +1,6 @@
-# Auto-read rules: the default set (FINAL-R2, migration 1094)
+# Auto-read rules: the default set (FINAL-R2, migration 8017)
 
-The auto-read engine (0857, L1: setting `registers.link_derive`, the door `register_link_derive`, the Settings screen) shipped empty;
+The auto-read engine (8016, L1: setting `registers.link_derive`, the door `register_link_derive`, the Settings screen) shipped empty;
 #654, #778, #983 and #985 seed no rules. This migration loads the default set, editable afterwards in Settings with a reason and audit.
 
 - When a person picks the linked record in a record form, the still-empty fields fill from it; the person can still change them (a copy,

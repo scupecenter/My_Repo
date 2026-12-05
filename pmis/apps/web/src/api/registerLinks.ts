@@ -24,7 +24,7 @@ export function useSaveRegisterLinkCatalogue() {
   });
 }
 
-/** Contract 0.15.7222 (L1): the auto-fill rules of the register links (setting registers.link_derive). Read by every signed-in user, written by the settings admin. */
+/** Contract 0.15.8016 (L1): the auto-fill rules of the register links (setting registers.link_derive). Read by every signed-in user, written by the settings admin. */
 export type LinkDeriveRule = { register_key: string; field: string; from_field: string; to_field: string; enabled?: boolean };
 export type LinkDeriveRules = { version: number; rules: LinkDeriveRule[]; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null };
 const KD = ['link-derive-rules'] as const;

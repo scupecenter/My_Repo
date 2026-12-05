@@ -1,7 +1,7 @@
--- 7223_auto_read_rule_seeds (FINAL-R2, contract 0.15.7223): the default auto-read rules.
--- Mirror: db/sql/7223_auto_read_rule_seeds.sql (kept byte-identical).
+-- 8017_auto_read_rule_seeds (FINAL-R2, contract 0.15.8017): the default auto-read rules.
+-- Mirror: db/sql/8017_auto_read_rule_seeds.sql (kept byte-identical).
 --
--- The auto-read engine (7222, L1: setting `registers.link_derive`, door register_link_derive, Settings screen) ships EMPTY (#654/#778,
+-- The auto-read engine (8016, L1: setting `registers.link_derive`, door register_link_derive, Settings screen) ships EMPTY (#654/#778,
 -- #983/#985 seed no rules). This migration loads the default set: when a person picks the linked record in a record form, the still-empty
 -- fields below fill in from that record; the person can still change them (a copy, not a read-only derive). Rules, register / link field ->
 -- field of the linked register -> field of this register:
@@ -21,6 +21,6 @@ VALUES ('registers.link_derive',
           {"register_key":"warehouse","field":"procurement_order_id","from_field":"pr_no","to_field":"pr_no","enabled":true},
           {"register_key":"quality","field":"procurement_order_id","from_field":"team_id","to_field":"team_id","enabled":true},
           {"register_key":"dismantle","field":"closing_rn_id","from_field":"doc_no","to_field":"closing_rn_ref","enabled":true}]'::jsonb,
-        'Auto-read rules (L1, 7222; defaults loaded by 7223, FINAL-R2): when a linked record is picked in a form, these fields of it fill the still-empty fields of the new record.',
+        'Auto-read rules (L1, 8016; defaults loaded by 8017, FINAL-R2): when a linked record is picked in a form, these fields of it fill the still-empty fields of the new record.',
         now())
 ON CONFLICT (key) DO NOTHING;
