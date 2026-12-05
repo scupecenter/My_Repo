@@ -50,19 +50,19 @@ REVOKE ALL ON gecol_pr_links FROM PUBLIC;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE ALL ON gecol_pr_links FROM pmis_app; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, DELETE ON gecol_pr_links TO pmis_reset_owner; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON gecol_pr_links TO pmis_reset_owner; END IF;
 END $$;
 
--- data reset: a link goes with its GECOL record (patched in place, once; raises when the anchor is gone)
+-- data reset: KEEP table (the reset role gets SELECT and UPDATE only, no DELETE). A link is removed with its GECOL record by the foreign key cascade.
+-- The reset plan is patched in place, once, and raises when the anchor is gone.
 DO $$
-DECLARE def text; anchor text := '(''hlc_pr_links'', ''delete'', ''*'','; hits int;
+DECLARE def text; anchor text := '    ''departments'', ''pmis_context_keys'','; hits int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''gecol_pr_links''' IN def) = 0 THEN
     hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
-    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one hlc_pr_links row to patch, found %', hits; END IF;
-    def := replace(def, anchor, '(''gecol_pr_links'', ''delete'', ''*'', ''coalesce((SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.gecol_record_id), ARRAY[''''gecol''''])''),' || chr(10) || '    ' || anchor);
-    EXECUTE def;
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one keep-list anchor to patch, found %', hits; END IF;
+    EXECUTE replace(def, anchor, '    ''gecol_pr_links'',' || chr(10) || anchor);
   END IF;
 END $$;
 
