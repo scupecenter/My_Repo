@@ -10,12 +10,12 @@ export type SiteHealthDetail = S["SiteHealthDetail"];
 export type SiteHealthWeights = S["SiteHealthWeights"];
 export type SiteHealthBand = S["SiteHealthBand"];
 
-export const useSiteHealth = (band: SiteHealthBand | "", q: string) =>
+export const useSiteHealth = (band: SiteHealthBand | "", q: string, regionId = "") =>
   useQuery({
-    queryKey: ["siteHealth", band, q],
+    queryKey: ["siteHealth", band, q, regionId],
     staleTime: 30_000,
     queryFn: () =>
-      api.get<SiteHealthList>("/dashboard/site-health", { query: { limit: 15, ...(band ? { band } : {}), ...(q.trim() ? { q: q.trim() } : {}) } }),
+      api.get<SiteHealthList>("/dashboard/site-health", { query: { limit: 15, ...(band ? { band } : {}), ...(regionId ? { region_id: regionId } : {}), ...(q.trim() ? { q: q.trim() } : {}) } }),
   });
 
 export const useSiteHealthDetail = (siteId: string | null) =>
