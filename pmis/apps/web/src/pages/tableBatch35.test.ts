@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Table batch 35: these screens render through StandardTable (phone cards, shared header and row look), no raw <table>. Paths are relative to src/pages. */
-const SCREENS: Array<[string, string]> = [
+const SCREENS: [string, string][] = [
   ['WarehouseLogistics.tsx', 'warehouse-reorder'],
   ['WarehouseLogistics.tsx', 'warehouse-rma'],
 ];

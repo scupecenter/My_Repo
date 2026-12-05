@@ -1,3 +1,4 @@
+import { FlowSettingsPanel } from './FlowSettings';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Square } from "lucide-react";
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
@@ -74,7 +75,7 @@ export function DashboardSettings() {
   if (!q.data)
     return (
       <section className="card p-4" data-testid="page-dashboard-settings">
-        <QueryFallback queries={[q]} testid="dash-settings-loading" />
+        <QueryFallback queries={[q]} testid="dash-settings-loading" variant="table" />
       </section>
     );
   const s = q.data;
@@ -391,6 +392,7 @@ export function DashboardSettings() {
         />
       )}
     </section>
+    <FlowSettingsPanel />
     <PartialCreditCard />
       <ShareLinksCard />
     </>
@@ -407,7 +409,7 @@ function PartialCreditCard() {
   if (!q.data)
     return (
       <section className="card p-4" data-testid="partial-credit-card">
-        <QueryFallback queries={[q]} testid="partial-credit-loading" />
+        <QueryFallback queries={[q]} testid="partial-credit-loading" variant="table" />
       </section>
     );
   const s = q.data;

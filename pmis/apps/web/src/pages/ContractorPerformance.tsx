@@ -9,12 +9,12 @@ import type { ContractorPerformanceRow } from '@/api/types';
 type Level = ContractorPerformanceRow['level'];
 const TONE: Record<Level, string> = { ok: 'bg-card2', amber: 'bg-lateBg text-lateInk', red: 'bg-lateBg text-lateInk font-bold', insufficient: 'bg-card2 text-mute' };
 
-function Chip({ level, label, testid }: { level: Level; label: string; testid?: string }) {
+export function Chip({ level, label, testid }: { level: Level; label: string; testid?: string }) {
   const { t } = useTranslation();
   return <span className={`chip ${TONE[level]}`} data-testid={testid} data-level={level}>{label} <span className="text-xs">({t(`contractorPerf.level_${level}`)})</span></span>;
 }
 
-const pctText = (p: number | null | undefined) => (p === null || p === undefined ? '—' : `${p}%`);
+export const pctText = (p: number | null | undefined) => (p === null || p === undefined ? '—' : `${p}%`);
 
 /** Contractor performance, read only (contract 0.15.89): a section of the Contractors reports; a caller who may not read it sees nothing. */
 export function ContractorPerformance() {

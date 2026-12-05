@@ -162,6 +162,8 @@ export const adminHandlers = [
   }),
 
   // ------------------------------------------------------------------ assignments
+  // Gap 33: the demo data names only real modules, so the list is empty.
+  http.get(`${B}/assignments/unknown-modules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], total: 0 }); }),
   http.get(`${B}/assignments`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url).searchParams, role = u.get('role_id'), user = u.get('user_id'), ended = u.get('include_ended') === 'true';
@@ -526,7 +528,7 @@ export const adminHandlers = [
     const b = (await request.json()) as { scope: 'task' | 'site' | 'person'; task_id?: string; site_id?: string; from_user_id?: string; decision: 'reassign' | 'act_on_behalf' | 'keep'; to_user_id?: string; reason?: string; dry_run?: boolean };
     const r = noReason(b); if (r) return r;
     const from = b.from_user_id ? eOf(b.from_user_id) : undefined;
-    let tasks: MockTask[] = [];
+    let tasks: MockTask[];
     if (b.scope === 'task') { const t = b.task_id ? find(b.task_id) : undefined; if (!t) return problem(404, 'not_found', 'Task not found'); tasks = [t]; }
     else if (!from) return bad('/from_user_id', 'required');
     else tasks = tasksAll().filter((t) => heldBy(t, from) && t.state !== 'approved' && (b.scope === 'person' || t.site_id === b.site_id));
@@ -663,6 +665,8 @@ const PARTS = ([
 const COLUMNS: Record<string, string[]> = {
   sites: ['site_code', 'site_name', 'region', 'scenario', 'overall_status', 'current_stage'],
   tasks: ['site_code', 'task_code', 'task_name', 'stage', 'task_state', 'holder', 'due_date', 'sla_status', 'approved_at'],
+  permits_hse: ['site_code', 'region', 'record_type', 'state', 'permit_type', 'status', 'valid_to'],
+  quality: ['site_code', 'region', 'record_type', 'state', 'inspection_date', 'result'],
 };
 // A reviewer lacks the export grant for the commercial and finance registers.
 const denied = (): string[] => (viewer()?.key === 'pm' ? [] : ['procurement', 'contractors', 'warehouse', 'financial_advances', 'invoices']);
