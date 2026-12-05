@@ -121,6 +121,10 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+// WH-2: the receipt-vs-order check switch (in memory, reset with the module).
+const PC = { enabled: false, version: 0 };
+const pcPublic = () => ({ enabled: PC.enabled });
+const pcJson = () => ({ ...pcPublic(), version: PC.version, updated_at: null, updated_by: null });
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -2243,6 +2247,21 @@ export const settingsHandlers = [
     if (prev) { prev.effective_to = b.effective_date!; if (b.effective_date! <= today) prev.is_active = false; }
     Object.assign(x, { status: 'published', is_active: b.effective_date! <= today, effective_from: b.effective_date!, reason: b.reason!.trim(), changed_by: me(), published_at: new Date().toISOString(), _rev: x._rev + 1 }); save();
     return HttpResponse.json({ weight_set: wOut(x), previous_set_id: prev?.id ?? null, recalculation_job_id: x.code === 'project_status' ? `job-${crypto.randomUUID().slice(0, 8)}` : null });
+  }),
+
+  // ------------------------------------------------- WH-2: receipt check against the Procurement order (migration 1484, contract 0.15.1484)
+  http.get(`${B}/warehouse/po-receipt-check-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pcPublic()); }),
+  http.get(`${B}/settings/warehouse-po-receipt-check`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(pcJson(), tag(PC.version)); }),
+  http.put(`${B}/settings/warehouse-po-receipt-check`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, PC.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    Object.assign(PC, { enabled: b.enabled, version: PC.version + 1 });
+    return HttpResponse.json(pcJson(), tag(PC.version));
   }),
 
   // ------------------------------------------------------------------ freeze

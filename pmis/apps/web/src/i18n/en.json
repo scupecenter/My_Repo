@@ -1777,6 +1777,7 @@
     "section_data_health": "System health",
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
+    "section_registers_receipt-check": "Receipt check",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits"
@@ -11807,6 +11808,34 @@
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
 },
+  "poLines": {
+    "title": "Order lines",
+    "empty": "No order lines yet. Add the items and quantities this order buys.",
+    "item": "Item",
+    "name": "Name",
+    "unit": "Unit",
+    "ordered": "Ordered",
+    "received": "Received",
+    "pending": "Pending",
+    "open": "Open",
+    "add_line": "Add a line",
+    "remove_line": "Remove the line",
+    "confirm_note": "The lines replace the current draft lines of this order. Only a draft order can be changed.",
+    "status_not_received": "Not received",
+    "status_partially_received": "Partially received",
+    "status_received": "Received",
+    "status_over_received": "Over-received"
+  },
+  "poRcpt": {
+    "settings_title": "Receipt check against the Procurement order",
+    "settings_note": "While this is on, a receipt that names a Procurement order is checked against the order lines: the receipt form shows what was ordered, received and still open, and receiving more than was ordered asks for a confirmation but does not block.",
+    "enabled": "Check receipts against the Procurement order",
+    "confirm_note": "Applies to every warehouse. Off by default.",
+    "check_title": "Check against the order",
+    "order_not_found": "The linked Procurement order is not in your reach.",
+    "no_lines": "The order has no lines yet.",
+    "over_warn": "This order is already fully received. A new receipt against it will be an over-receipt; it is recorded and shown, not blocked."
+  },
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",
