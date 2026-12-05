@@ -16,7 +16,7 @@ const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template',
 const STATUSES = ['uploaded', 'in_review', 'approved', 'rejected'] as const;
 
 /**
- * The Documents tab of a site (CLAUDE.md "Documents and QC"): every file of the site's slots with filters and version history, single downloads,
+ * The Documents tab of a site (owner-answers-2026-11-04.md "Documents and QC"): every file of the site's slots with filters and version history, single downloads,
  * and the bulk zip (the files you ticked, or everything the filters show). "All sites" lifts the site filter, for a document type or a stage across sites.
  */
 export function SiteDocuments({ siteId, stages }: { siteId: string; stages: PipelineNode[] }) {
