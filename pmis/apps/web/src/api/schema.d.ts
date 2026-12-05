@@ -9374,6 +9374,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/system-health/db-sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The database size and its 20 largest tables (0.15.914)
+         * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). Read only; it changes nothing. `approx_rows` is the planner estimate, not an exact count.
+         */
+        get: operations["getDbSizes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/training-mode": {
         parameters: {
             query?: never;
@@ -26406,6 +26426,21 @@ export interface components {
             values: {
                 [key: string]: number;
             };
+        };
+        /** @description 0.15.914. Database size and the 20 largest tables of the public schema (migration 0914). */
+        DbSizes: {
+            /** Format: int64 */
+            database_bytes: number;
+            tables: {
+                name: string;
+                /**
+                 * Format: int64
+                 * @description Table, indexes and TOAST.
+                 */
+                total_bytes: number;
+                /** Format: int64 */
+                approx_rows: number;
+            }[];
         };
         /** @description 0.15.829. The training mode banner (setting `ui.training_mode`, migration 0829). */
         TrainingMode: {
@@ -48461,6 +48496,28 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getDbSizes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sizes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbSizes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getTrainingMode: {

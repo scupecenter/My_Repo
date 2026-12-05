@@ -11704,6 +11704,12 @@
     "manage_schedules": "Manage scheduled exports"
   },
   "health": {
+    "db": "Database size",
+    "db_total": "Whole database: {{size}}. Largest tables:",
+    "db_rows": "about {{count}} rows",
+    "errors": "Errors in the system log",
+    "errors_today": "{{count}} error entries today",
+    "failed_jobs": "{{count}} jobs whose last run failed",
     "title": "System health",
     "note": "A read-only overview for System Admins: the health answer, the mail queue, the last run of each job and the last deployment. Nothing is changed or sent here.",
     "refresh": "Refresh",

@@ -1907,6 +1907,7 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.312: operational limits
+  http.get(`${B}/settings/system-health/db-sizes`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ database_bytes: 734003200, tables: [{ name: 'audit_log', total_bytes: 209715200, approx_rows: 410000 }, { name: 'system_log', total_bytes: 52428800, approx_rows: 90000 }] }); }),
   http.get(`${B}/settings/training-mode`, () => { const g = guard(); if (g) return g; const j = trainingView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/training-mode`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

@@ -500,6 +500,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.914 (migration 0914): the database size and its 20 largest tables, for Settings > Data > System health. New GET /settings/system-health/db-sizes (System Admin, read only; EXECUTE on admin_db_sizes() to pmis_app only). Additive; no table, grant, policy or setting change.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
@@ -14675,6 +14676,21 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/system-health/db-sizes:
+    get:
+      tags: [settings]
+      operationId: getDbSizes
+      summary: The database size and its 20 largest tables (0.15.914)
+      description: System Admin only (403 `action_forbidden` otherwise, a delegate included). Read only; it changes nothing. `approx_rows` is the planner estimate, not an exact count.
+      x-db-path: admin_db_sizes
+      responses:
+        '200':
+          description: The sizes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DbSizes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/training-mode:
     get:
       tags: [settings]
@@ -35469,6 +35485,21 @@ components:
           required: [values]
           properties:
             values: { type: object, additionalProperties: { type: integer }, description: 'The limits that differ from their default, key to value. A key that is left out returns to its default.' }
+    DbSizes:
+      type: object
+      description: '0.15.914. Database size and the 20 largest tables of the public schema (migration 0914).'
+      required: [database_bytes, tables]
+      properties:
+        database_bytes: { type: integer, format: int64 }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [name, total_bytes, approx_rows]
+            properties:
+              name: { type: string }
+              total_bytes: { type: integer, format: int64, description: 'Table, indexes and TOAST.' }
+              approx_rows: { type: integer, format: int64 }
     TrainingMode:
       type: object
       description: '0.15.829. The training mode banner (setting `ui.training_mode`, migration 0829).'
