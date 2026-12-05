@@ -183,6 +183,7 @@ export function AlertRules() {
         { id: 'edit', label: '', w: 90, action: true, cell: (r) => <button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button>, text: () => '' },
       ] as StdCol<AlertRule>[])} rows={rules} rowId={(r) => r.id} rowTestId={(r) => `ar-row-${r.code}`}
         empty={t('alertRules.empty')} exportName="alert-rules" noun="records" />
+      {rules.filter((r) => r.code === openLog).map((r) => <div key={r.id} className="rounded border border-line p-2"><RuleLog rule={r} /></div>)}
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
       {v && (
         <fieldset className="space-y-3 rounded border border-line p-3" data-testid="ar-form">
