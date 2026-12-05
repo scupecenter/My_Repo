@@ -7093,6 +7093,21 @@
     "billing_after": "The billing conversion follows (contract event)",
     "billing_none": "No check (not set in the contract yet)"
   },
+  "relations": {
+    "title": "Relations",
+    "none": "No relations yet.",
+    "out_blocks": "Blocks",
+    "in_blocks": "Blocked by",
+    "out_duplicates": "Duplicates",
+    "in_duplicates": "Duplicated by",
+    "out_relates": "Relates to",
+    "in_relates": "Related from",
+    "remove": "Remove",
+    "add": "Add relation",
+    "type": "Relation type",
+    "register": "Register of the other record",
+    "entity": "Entity ID of the other record"
+  },
   "p4c": {
     "save_warn_title": "Check before saving",
     "save_warn_note": "This is a warning only. You can still save.",

@@ -18,6 +18,10 @@ const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().
  * Work package P4c (migration 0063, contract 0.12.11): the HLC record names its purchase requests (Q150), the Dismantle order picker (Q114) and the one-time
  * migration of the legacy HLC requests into Procurement drafts (Q139). The database decides every rule; the API checks the module and the region first.
  */
+const relationSchema = z
+  .object({ to_register_key: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), to_entity_id: z.guid(), relation_type: z.enum(['blocks', 'duplicates', 'relates']) })
+  .strict();
+
 @Injectable()
 export class P4cService {
   constructor(
@@ -217,6 +221,31 @@ export class P4cService {
         return { ...g, items: g.items.slice(start, start + limit), total: g.items.length, offset: start, capped: g.items.length >= 200 };
       });
     return { groups };
+  }
+
+  /** I-3 stage 1 (4207): the typed relations of a record, both directions (the other end only when the caller may view it). */
+  async recordRelations(auth: AuthContext, key: string, entityId: string): Promise<{ items: unknown[] }> {
+    this.relationIds(key, entityId);
+    await this.access.requireRegions(key, 'view');
+    const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT record_relations_of(${key}::text, ${entityId}::uuid) AS r`);
+    return { items };
+  }
+
+  async addRecordRelation(auth: AuthContext, key: string, entityId: string, raw: unknown): Promise<{ id: string }> {
+    this.relationIds(key, entityId);
+    const b = parse(relationSchema, raw);
+    return this.registers.call<{ id: string }>(auth, Prisma.sql`SELECT record_relation_add(${key}::text, ${entityId}::uuid, ${b.to_register_key}::text, ${b.to_entity_id}::uuid, ${b.relation_type}::text) AS r`);
+  }
+
+  async removeRecordRelation(auth: AuthContext, key: string, entityId: string, relationId: string): Promise<{ id: string; removed: boolean }> {
+    this.relationIds(key, entityId);
+    if (!uuidSchema.safeParse(relationId).success) throw problems.validation([{ path: '/relation_id', code: 'invalid', message: 'relation_id is a uuid.' }]);
+    return this.registers.call<{ id: string; removed: boolean }>(auth, Prisma.sql`SELECT record_relation_remove(${key}::text, ${entityId}::uuid, ${relationId}::uuid) AS r`);
+  }
+
+  private relationIds(key: string, entityId: string): void {
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(key)) throw problems.validation([{ path: '/register_key', code: 'invalid', message: 'Not a register key.' }]);
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
   }
 
   /** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason and step-up). */

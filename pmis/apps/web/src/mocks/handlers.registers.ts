@@ -145,6 +145,8 @@ function actions(r: MockRecord): RegisterRecord['allowed_actions'] {
 }
 
 const versionsOf = (r: MockRecord) => R().records.filter((x) => x.entity_id === r.entity_id).sort((a, b) => b.version_no - a.version_no);
+type MockRelation = { id: string; from_entity: string; to_entity: string; relation_type: string; created_at: string };
+const relCfg = (): MockRelation[] => ((db().cfg as { recordRelations?: MockRelation[] }).recordRelations ??= []);
 const isLatest = (r: MockRecord) => versionsOf(r)[0]!.id === r.id;
 /** The approved version in force: the newest approved one. */
 const isCurrent = (r: MockRecord) => r.state === 'approved' && versionsOf(r).find((x) => x.state === 'approved')!.id === r.id;
@@ -242,6 +244,49 @@ export const registerHandlers = [
     const u = new URL(request.url).searchParams, field = u.get('field') ?? '', value = (u.get('value') ?? '').trim().toLowerCase(), self = u.get('entity_id');
     const hits = R().records.filter((r) => r.register_key === params.key && isLatest(r) && r.state !== 'voided' && r.entity_id !== self && String((r.data as Record<string, unknown>)[field] ?? '').trim().toLowerCase() === value);
     return HttpResponse.json({ field, count: hits.length, sites: [...new Set(hits.map((r) => (r.site_index === null ? undefined : siteMeta(r.site_index).code)).filter((c): c is string => !!c))].slice(0, 5) });
+  }),
+  // I-3 stage 1: typed relations of a record (blocks, duplicates, relates); same site, edit right on the source, no loop of blocks
+  http.get(`${B}/registers/:key/:entity/relations`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const key = params.key as string, ent = params.entity as string;
+    const rows = relCfg();
+    const other = (e: string) => R().records.find((r) => r.entity_id === e && isLatest(r) && r.state !== 'voided');
+    const items = rows.filter((x) => x.from_entity === ent || x.to_entity === ent).flatMap((x) => {
+      const out = x.from_entity === ent, o = other(out ? x.to_entity : x.from_entity);
+      if (!o || !viewer()!.nav.includes(defOf(o.register_key)?.module_key ?? '')) return [];
+      return [{ id: x.id, relation_type: x.relation_type, direction: out ? 'to' : 'from', register_key: o.register_key, entity_id: o.entity_id, record_id: o.id, state: o.state, site_code: toRecord(o).site_code ?? null, created_at: x.created_at }];
+    });
+    return key ? HttpResponse.json({ items }) : HttpResponse.json({ items: [] });
+  }),
+  http.post(`${B}/registers/:key/:entity/relations`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const ent = params.entity as string;
+    const b = (await request.json().catch(() => ({}))) as { to_register_key?: string; to_entity_id?: string; relation_type?: string };
+    const src = R().records.find((r) => r.entity_id === ent && isLatest(r) && r.state !== 'voided');
+    if (!src) return problem(404, 'not_found', 'Not found');
+    if (!['blocks', 'duplicates', 'relates'].includes(b.relation_type ?? '')) return invalid([{ path: '/relation_type', code: 'invalid' }]);
+    if (b.to_entity_id === ent) return invalid([{ path: '/to_entity_id', code: 'self_relation' }]);
+    const dst = R().records.find((r) => r.entity_id === b.to_entity_id && isLatest(r) && r.state !== 'voided');
+    if (!dst) return invalid([{ path: '/to_entity_id', code: 'not_found' }]);
+    if (src.site_index !== dst.site_index) return invalid([{ path: '/to_entity_id', code: 'other_site' }]);
+    const rows = relCfg();
+    if (rows.some((x) => x.from_entity === ent && x.to_entity === b.to_entity_id && x.relation_type === b.relation_type)) return invalid([{ path: '/to_entity_id', code: 'duplicate' }]);
+    if (b.relation_type === 'blocks') {
+      const seen = new Set<string>(), stack = [b.to_entity_id as string];
+      while (stack.length) { const e = stack.pop()!; if (seen.has(e)) continue; seen.add(e); for (const x of rows) if (x.relation_type === 'blocks' && x.from_entity === e) stack.push(x.to_entity); }
+      if (seen.has(ent)) return invalid([{ path: '/to_entity_id', code: 'cycle' }]);
+    }
+    const id = uid(`rel-${rows.length + 1}-${ent}`);
+    rows.push({ id, from_entity: ent, to_entity: b.to_entity_id as string, relation_type: b.relation_type as string, created_at: new Date().toISOString() });
+    save();
+    return HttpResponse.json({ id }, { status: 201 });
+  }),
+  http.delete(`${B}/registers/:key/:entity/relations/:rid`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const rows = relCfg(), i = rows.findIndex((x) => x.id === params.rid && x.from_entity === params.entity);
+    if (i < 0) return problem(404, 'not_found', 'Not found');
+    rows.splice(i, 1); save();
+    return HttpResponse.json({ id: params.rid, removed: true });
   }),
   http.get(`${B}/registers/:key/records`, ({ params, request }) => {
     const g = guard(); if (g) return g;

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -141,6 +141,23 @@ export class P4cController {
   @Get(':register_key/:entity_id/related')
   related(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Query() q: Record<string, unknown>) {
     return this.p4c.relatedRecords(auth, key, entityId, q);
+  }
+
+  /** I-3 stage 1 (4207): typed relations between register records (blocks, duplicates, relates). */
+  @Get(':register_key/:entity_id/relations')
+  relations(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string) {
+    return this.p4c.recordRelations(auth, key, entityId);
+  }
+
+  @Post(':register_key/:entity_id/relations')
+  @HttpCode(201)
+  addRelation(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Body() body: unknown) {
+    return this.p4c.addRecordRelation(auth, key, entityId, body);
+  }
+
+  @Delete(':register_key/:entity_id/relations/:relation_id')
+  removeRelation(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Param('relation_id') relationId: string) {
+    return this.p4c.removeRecordRelation(auth, key, entityId, relationId);
   }
 
   @Post('hlc/legacy-migration')
