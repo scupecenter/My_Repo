@@ -1,6 +1,7 @@
 import * as HoverCard from '@radix-ui/react-hover-card';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useAway } from '@/api/availability';
 import { useStaffCard } from '@/api/hooks';
 import type { UserAccountStatus } from '@/api/types';
@@ -73,6 +74,7 @@ function CardBody({ employeeId, open }: { employeeId: string; open: boolean }) {
       <Row id="region" k={t('card.region')} v={c.region} />
       <Row id="email" k={t('card.email')} v={c.hidden_fields.includes('email') || !c.email ? hidden : c.email} />
       <Row id="phone" k={t('card.phone')} v={c.hidden_fields.includes('phone') || !c.phone ? hidden : c.phone} />
+      {c.user_id && <Link to={`/admin/users/${c.user_id}`} data-testid="card-user-link" className="mt-1 inline-block text-xs text-link underline">{t('card.openUser')}</Link>}
     </div>
   );
 }

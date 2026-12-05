@@ -679,7 +679,7 @@
     "hidden": "غير مرئي لك",
     "inactive": "غير نشط",
     "loading": "جارٍ التحميل…",
-    "unavailable": "البطاقة غير متاحة"
+    "unavailable": "البطاقة غير متاحة", "openUser": "فتح الحساب"
   },
   "changePreview": {
     "title": "راجع التغيير",
