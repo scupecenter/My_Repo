@@ -68,6 +68,7 @@ export const whLandedHandlers = [
   http.put(`${B}/warehouse/inbound/lines/:id/landed-override`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    if (!state.enabled) return problem(422, 'disabled', 'The landed cost switch is off');
     const b = (await request.json()) as { landed_unit_cost?: number | null; reason?: string };
     const e = reasonBad(b.reason); if (e) return e;
     overrides.set(String(params.id), b.landed_unit_cost ?? null);
