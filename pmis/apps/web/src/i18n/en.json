@@ -2814,6 +2814,7 @@
     "range_cells": "{{count}} cells",
     "range_copy": "Copy",
     "range_copy_tip": "Copy the selected cells as spreadsheet text (Ctrl+C)",
+    "range_done": "{{done}} cells saved, {{skipped}} skipped (not editable)",
     "triage_send": "Decide",
     "inline_saved": "Saved. You can undo for 8 seconds.",
     "inline_undone": "Change undone.",
