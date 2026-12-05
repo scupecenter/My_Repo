@@ -276,7 +276,7 @@ export class MasterExportService {
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string }): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`export:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`export:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'export_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many exports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
