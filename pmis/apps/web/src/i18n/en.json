@@ -371,29 +371,12 @@
     "empty": "No budget set yet.",
     "planned": "Planned amount",
     "add_site": "Add a site",
-    "add_party": "Add a contractor"
+    "add_party": "Add a contractor",
+    "category": "Category",
+    "category_hint": "Budget category of this line (Settings, Lists, Budget category)",
+    "no_category": "No category"
   },
   "fhub": {
-    "ev_progress": "Progress",
-    "ev_ev": "Earned",
-    "budget_actual_split": "Invoices {{invoiced}} + advances {{advances}}",
-    "contract_value": "Contract value {{value}}",
-    "contract_other_cur": "{{n}} contract(s) in another currency, not counted",
-    "committed": "Committed: {{value}}",
-    "committed_hint": "Orders of the Procurement register with a value (approved, not cancelled). Not yet invoiced.",
-    "committed_other_cur": "{{n}} order group(s) in another currency, not counted",
-    "equip_title": "Equipment cost",
-    "equip_hint": "Purchase cost of tools and equipment plus the invoices that name the item. Set the cost in the item, and pick the item on an invoice.",
-    "equip_item": "Item",
-    "equip_purchase": "Purchase",
-    "equip_invoiced": "Invoiced",
-    "equip_total": "Total",
-    "equip_other_cur": "other currency, not counted",
-    "ev_cpi": "CPI",
-    "ev_eac": "EAC",
-    "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",
-    "cpi_hint": "Cost performance index = earned / actual. Below 1.00 the work costs more than it earns.",
-    "eac_hint": "Estimate at completion = planned / CPI. In red when above the planned amount.",
     "ctl_title": "Finance controls",
     "ctl_note": "Derived from the registers, nothing is blocked. Match tolerance {{pct}}%, advances overdue after {{days}} days.",
     "ctl_match": "Orders outside the 3-way match",
@@ -454,7 +437,29 @@
     "tpl_adv": "Financial advances (TPL-ADV)",
     "tpl_inv": "Invoices (TPL-INVOICES)",
     "open_register": "Open",
-    "open_templates": "Templates"
+    "open_templates": "Templates",
+    "ev_progress": "Progress",
+    "ev_ev": "Earned",
+    "ev_cpi": "CPI",
+    "ev_eac": "EAC",
+    "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",
+    "cpi_hint": "Cost performance index = earned / actual. Below 1.00 the work costs more than it earns.",
+    "eac_hint": "Estimate at completion = planned / CPI. In red when above the planned amount.",
+    "budget_actual_split": "Invoices {{invoiced}} + advances {{advances}}",
+    "contract_value": "Contract value {{value}}",
+    "contract_other_cur": "{{n}} contract(s) in another currency, not counted",
+    "committed": "Committed: {{value}}",
+    "committed_hint": "Orders of the Procurement register with a value (approved, not cancelled). Not yet invoiced.",
+    "committed_other_cur": "{{n}} order group(s) in another currency, not counted",
+    "equip_title": "Equipment cost",
+    "equip_hint": "Purchase cost of tools and equipment plus the invoices that name the item. Set the cost in the item, and pick the item on an invoice.",
+    "equip_item": "Item",
+    "equip_purchase": "Purchase",
+    "equip_invoiced": "Invoiced",
+    "equip_total": "Total",
+    "equip_other_cur": "other currency, not counted",
+    "cat_title": "By category",
+    "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists."
   },
   "dhub": {
     "title": "Data hub",
@@ -4429,30 +4434,6 @@
       "view": "View",
       "all_views": "All views"
     },
-    "cpi": {
-      "title": "CPI: earned value against actual cost",
-      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
-      "open": "Open the Finance hub"
-    },
-    "index": {
-      "na": "not available",
-      "spi": {
-        "name": "SPI",
-        "ahead": "Ahead of plan",
-        "on": "On plan",
-        "behind": "Behind plan",
-        "explain": "Progress divided by planned progress at today's date (same items and weights). Above 1 = ahead of plan, below 1 = behind plan.",
-        "unavailable": "No plan is set for this scope, so the index cannot be worked out."
-      },
-      "cpi": {
-        "name": "CPI",
-        "ahead": "Under budget",
-        "on": "On budget",
-        "behind": "Over budget",
-        "explain": "Value earned (planned amount x progress) divided by the actual cost so far. Above 1 = under budget, below 1 = over budget.",
-        "unavailable": "No budget line with cost yet, so the index cannot be worked out."
-      }
-    },
     "kpi": {
       "progress": "Weighted progress (to HOTO)",
       "planned": "Planned",
@@ -4988,6 +4969,30 @@
       "title": "Region health",
       "open": "Open the Weekly status",
       "week": "Week of {{date}}"
+    },
+    "cpi": {
+      "title": "CPI: earned value against actual cost",
+      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
+      "open": "Open the Finance hub"
+    },
+    "index": {
+      "na": "not available",
+      "spi": {
+        "name": "SPI",
+        "ahead": "Ahead of plan",
+        "on": "On plan",
+        "behind": "Behind plan",
+        "explain": "Progress divided by planned progress at today's date (same items and weights). Above 1 = ahead of plan, below 1 = behind plan.",
+        "unavailable": "No plan is set for this scope, so the index cannot be worked out."
+      },
+      "cpi": {
+        "name": "CPI",
+        "ahead": "Under budget",
+        "on": "On budget",
+        "behind": "Over budget",
+        "explain": "Value earned (planned amount x progress) divided by the actual cost so far. Above 1 = under budget, below 1 = over budget.",
+        "unavailable": "No budget line with cost yet, so the index cannot be worked out."
+      }
     }
   },
   "docs": {
@@ -7126,25 +7131,6 @@
     "title": "Weekly snapshot day",
     "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Tripoli dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
     "weekday": "Day of the week"
-  },
-  "indexTexts": {
-    "title": "SPI and CPI wording",
-    "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",
-    "lower": "Behind plan or over budget below",
-    "upper": "Ahead of plan or under budget above",
-    "lang_en": "English wording",
-    "lang_ar": "Arabic wording",
-    "invalid": "Both edges are numbers above 0 up to 10, and the lower edge must be below the upper edge.",
-    "keys": {
-      "spi.ahead": "SPI, ahead of plan",
-      "spi.on": "SPI, on plan",
-      "spi.behind": "SPI, behind plan",
-      "spi.explain": "SPI, explanation",
-      "cpi.ahead": "CPI, under budget",
-      "cpi.on": "CPI, on budget",
-      "cpi.behind": "CPI, over budget",
-      "cpi.explain": "CPI, explanation"
-    }
   },
   "tabActivities": {
     "title": "Dashboard tab activities",
@@ -11942,5 +11928,24 @@
     "off": "(off)",
     "switch_off": "Switch off",
     "switch_on": "Switch on"
+  },
+  "indexTexts": {
+    "title": "SPI and CPI wording",
+    "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",
+    "lower": "Behind plan or over budget below",
+    "upper": "Ahead of plan or under budget above",
+    "lang_en": "English wording",
+    "lang_ar": "Arabic wording",
+    "invalid": "Both edges are numbers above 0 up to 10, and the lower edge must be below the upper edge.",
+    "keys": {
+      "spi.ahead": "SPI, ahead of plan",
+      "spi.on": "SPI, on plan",
+      "spi.behind": "SPI, behind plan",
+      "spi.explain": "SPI, explanation",
+      "cpi.ahead": "CPI, under budget",
+      "cpi.on": "CPI, on budget",
+      "cpi.behind": "CPI, over budget",
+      "cpi.explain": "CPI, explanation"
+    }
   }
 }
