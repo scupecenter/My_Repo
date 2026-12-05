@@ -10573,6 +10573,9 @@
   },
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
+    "draft_found": "A draft of what you typed here was kept.",
+    "draft_restore": "Restore",
+    "draft_discard": "Discard",
     "gadgets_title": "Navigation gadgets",
     "gadgets_note": "Small helpers on every page. These switches are for this browser only and change nothing for other people.",
     "gadgets_bar": "Quick toggles",
@@ -10651,6 +10654,8 @@
     "guard_enabled": "Ask before leaving unsaved changes",
     "guard_comment": "A comment you typed",
     "guard_message": "A message reply you typed",
+    "guard_pages": "Full pages",
+    "guard_pages_hint": "Standalone data-entry pages with typed input (never the sign-in or security pages)",
     "guard_settings": "Settings pages",
     "guard_settings_hint": "Settings pages with edited, unsaved values",
     "guard_dialogs": "Form dialogs",
