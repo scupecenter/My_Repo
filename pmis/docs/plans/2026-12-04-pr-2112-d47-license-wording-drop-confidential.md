@@ -1,6 +1,10 @@
-# Plan note for PR #2112: D47: LICENSE wording, drop "confidential"
+# PR 2112 plan: LICENSE wording
 
-Written from the PR diff and its commits; no scope is added.
+Spec: docs/plans/specs/pr-2112-d47-license-wording-drop-confidential.md
 
-Change: D47: LICENSE wording, drop "confidential".
-Changelog fragment: `docs/changelog-fragments/2026-12-03-license-wording.md`.
+1. Edit the third line of `LICENSE`.
+2. Count the field-trips test dates from today.
+3. Add the Arabic changelog fragment.
+4. CI is the check: licence checker and the field-trips test.
+
+Rollback: revert the commit; the old line and the fixed test dates come back.
