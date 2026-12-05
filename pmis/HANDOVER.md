@@ -78,6 +78,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Personal record templates | `docs/specs/personal-record-templates.md` | Save a record as a personal template and start a new record from a template or a previous one (migration 0741, contract 0.15.621) |
 | Comment threads | `docs/plans/2026-11-29-comment-threads.md` | Replies under a comment and comments about one field of a record, a Settings switch, default on (migration 0833, contract 0.15.833) |
 | Range copy, paste and fill-down | `docs/plans/2026-11-29-range-edit.md` | Spreadsheet editing of a range on the Site Master grid, a Display option, default on (migration 0832, contract 0.15.832) |
+| Time tracking | `docs/plans/2026-11-29-time-tracking.md` | A timer and a weekly timesheet of the caller's own time, off by default (migration 0830, contract 0.15.830) |
 | Find and replace | `docs/specs/n058-find-replace.md` | Selection bar of a register list: preview, apply and undo on one text field (web only) |
 | Roadmap and dependency network | `docs/specs/c091-c092-roadmap-network.md` | Read only roadmap lanes in Settings > Sequence; Network layout on the site timeline (web only) |
 | Quality inspection snag, same site (F5) | `docs/specs/f5-quality-snag-site.md` | Migration 0882: a trigger refuses a snag of another site; old rows untouched. |

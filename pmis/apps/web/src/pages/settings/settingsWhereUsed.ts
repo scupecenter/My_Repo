@@ -15,6 +15,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'workflow/sequence': { en: 'Which tasks wait for others (strict or open dates), used when dates are entered on a site and as the default for new sites.', ar: 'أي المهام تنتظر غيرها (صارم أو تواريخ مفتوحة)، ويُستخدم عند إدخال تواريخ الموقع وكافتراضي للمواقع الجديدة.' },
   'workflow/freeze': { en: 'Blocks changes to the stages and tasks of sites that are already running.', ar: 'يمنع تغيير مراحل ومهام المواقع الجارية.' },
   'workflow/idle': { en: 'The idle-task alert sent to owners and shown on My Work.', ar: 'تنبيه المهمة الخاملة المرسل للمسؤولين والظاهر في عملي.' },
+  'workflow/time': { en: 'The timer on a task and the weekly timesheet of each person (My Work). Everyone sees only their own time; no task, date or permission changes.', ar: 'مؤقت المهمة وجدول الوقت الأسبوعي لكل شخص (عملي). يرى كل شخص وقته فقط ولا تتغير أي مهمة أو تاريخ أو صلاحية.', to: '/timesheet' },
   'workflow/board': { en: 'The work-in-progress limits of the task board columns.', ar: 'حدود العمل الجاري لأعمدة لوحة المهام.' },
   'workflow/coverage': { en: 'A check that every step has an approver in the responsibility matrix. Read only.', ar: 'فحص أن لكل خطوة معتمِدًا في مصفوفة المسؤوليات. للقراءة فقط.' },
   'workflow/levels': { en: 'How each kind of record is approved: the two fixed levels and the matrix rules in use. Read only, it changes nothing.', ar: 'كيف يُعتمد كل نوع من السجلات: المستويان الثابتان وقواعد المصفوفة المستخدمة. للقراءة فقط ولا يغير شيئاً.' },
