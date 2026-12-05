@@ -110,6 +110,7 @@ CREATE TRIGGER b_site_contacts_rules BEFORE INSERT OR UPDATE OF data, state ON r
 -- read scope: the profiles that already view Acquisition also view Site Contacts (view only; the regions come from their assignments)
 INSERT INTO permission_grants (profile_id, module_key, action)
 SELECT g.profile_id, 'site_contacts', 'view'::"PermissionAction" FROM permission_grants g WHERE g.module_key = 'acquisition' AND g.action = 'view'::"PermissionAction"
+  AND NOT EXISTS (SELECT 1 FROM permission_profiles gp WHERE gp.id = g.profile_id AND gp.code = 'guest_view') -- the guest_view profile holds only the guest modules
 ON CONFLICT DO NOTHING;
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
@@ -153,11 +154,11 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE def text; marker text := ', ''invoices'') THEN p_key';
+DECLARE def text; marker text := '''invoices''';
 BEGIN
   def := pg_get_functiondef('public.data_reset_register_part(text)'::regprocedure);
   IF position('site_contacts' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_register_part() has no invoices key to patch'; END IF;
-    EXECUTE replace(def, marker, ', ''invoices'', ''site_contacts'') THEN p_key');
+    EXECUTE replace(def, marker, '''invoices'', ''site_contacts''');
   END IF;
 END $$;
