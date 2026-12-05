@@ -72,4 +72,18 @@ describe('Settings > Screens > Field mode', () => {
     await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
     expect((screen.getByTestId('fps-receiving-outbox') as HTMLInputElement).checked).toBe(true);
   });
+
+  it('the equipment queue switch is off by default and saves on (WH-5)', async () => {
+    await signIn('pm');
+    renderApp(<App />, { route: '/admin/settings/screens/field-mode' });
+    const sw = (await screen.findByTestId('fps-equipment-outbox')) as HTMLInputElement;
+    expect(sw.checked).toBe(false);
+    const u = userEvent.setup();
+    await u.click(sw);
+    await u.click(screen.getByTestId('fps-save'));
+    await u.type(await screen.findByTestId('fps-dialog-reason'), 'equipment from site');
+    await u.click(screen.getByTestId('fps-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
+    expect((screen.getByTestId('fps-equipment-outbox') as HTMLInputElement).checked).toBe(true);
+  });
 });
