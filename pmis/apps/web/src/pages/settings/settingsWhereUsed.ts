@@ -19,6 +19,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'workflow/coverage': { en: 'A check that every step has an approver in the responsibility matrix. Read only.', ar: 'فحص أن لكل خطوة معتمِدًا في مصفوفة المسؤوليات. للقراءة فقط.' },
   'workflow/levels': { en: 'How each kind of record is approved: the two fixed levels and the matrix rules in use. Read only, it changes nothing.', ar: 'كيف يُعتمد كل نوع من السجلات: المستويان الثابتان وقواعد المصفوفة المستخدمة. للقراءة فقط ولا يغير شيئاً.' },
   'workflow/simulate': { en: 'A what-if view of who approves a step. Read only, it changes nothing.', ar: 'عرض افتراضي لمن يعتمد خطوة ما. للقراءة فقط ولا يغير شيئًا.' },
+  'registers/receipt-check': { en: 'Receipt check: a receipt that names a Procurement order is checked against the order lines; over-receipt warns but does not block.', ar: 'فحص الاستلام: يُقارن سند الاستلام المرتبط بأمر شراء ببنود الأمر؛ الاستلام الزائد يُحذِّر ولا يمنع.' },
   'registers/columns': { en: 'The columns and forms of every register, the import templates and the exports.', ar: 'أعمدة ونماذج كل سجل وقوالب الاستيراد والتصدير.' },
   'registers/custom': { en: 'Registers the administrator adds. Each one appears in the menu and in the dashboard custom metrics.', ar: 'السجلات التي يضيفها المسؤول. يظهر كل منها في القائمة وفي المؤشرات المخصصة للوحة المعلومات.' },
   'registers/lists': { en: 'The drop-down choices used by register forms, filters and imports.', ar: 'خيارات القوائم المنسدلة في نماذج السجلات والمرشحات والاستيراد.' },
