@@ -12,3 +12,12 @@ Settings > Data > Quality shows a read-only report of data that looks wrong and 
   - `missing_photos`: slots whose type has `photo_rules.min_count` (D6) and fewer current image files than that minimum.
 - Setting: `GET`/`PUT /settings/data-quality`, System Admin or an all-regions delegate of settings edit, a reason, a step-up and If-Match, one audit row `data_quality_update`.
 - No new table, so nothing is added to the data reset plan. Nothing is public, no permission is widened, nothing is deleted or hidden.
+
+## Photo minimum that blocks a send (N-100, contract 0.15.875)
+
+- A photo document type can set `photo_rules.blocks_send` in Settings > Documents > Document types ("Block sending until the photos are complete"). It is off for every type. No migration and no table: the key is saved in the same `photo_rules` JSON as `min_count` and `camera_only`.
+- When it is on, the type is mandatory and `min_count` is set, a task cannot be sent while a slot of that type has fewer current image files than `min_count`. The refusal is 422 `mandatory_slots_missing` and the task detail names the gap.
+- A slot built before the option was turned on keeps the rules of its own version and is not stopped. A task accepted under the historical-load waiver is never stopped.
+- Without `blocks_send` the photo minimum only informs (the `missing_photos` check above and the slot's `photos_missing`).
+- Code: `apps/api/src/documents/photo-missing.rules.ts` (rules), tests `apps/api/test/photo-missing.rules.test.ts` and `apps/web/src/pages/settings/documentBlocksSend.test.tsx`.
+- No permission is widened, nothing is deleted or hidden.
