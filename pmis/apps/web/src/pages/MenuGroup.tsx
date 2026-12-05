@@ -4,7 +4,8 @@ import { useNavLayout } from '@/api/settings';
 import type { NavItem } from '@/components/navItems';
 import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { useMe } from '@/api/hooks';
-import { applySidebarOverlay, sanitizeUiNav } from '@/lib/sidebarPrefs';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { applySidebarOverlay, sanitizeUiNav, withOrgHidden } from '@/lib/sidebarPrefs';
 import { headingName, NO_PAGE_GROUPS, resolveLayout, type NavSub } from '@/lib/navLayout';
 
 /**
@@ -18,7 +19,7 @@ export function MenuGroup() {
   const navQ = useNavLayout();
   const me = useMe(true);
   // the page lists what the menu lists: the personal hide and order apply here too
-  const layout = applySidebarOverlay(resolveLayout(navQ.data?.layout ?? null), sanitizeUiNav(me.data?.user.ui_prefs?.sidebar ?? {}));
+  const layout = applySidebarOverlay(resolveLayout(navQ.data?.layout ?? null), withOrgHidden(sanitizeUiNav(me.data?.user.ui_prefs?.sidebar ?? {}), useUiFeatures().menu?.hidden));
   const head = layout.headings.find((h) => h.id === id);
   // a group with no page of its own: an old link or bookmark opens its first screen instead
   const firstKey = head ? head.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)).find((k) => items.some((i) => i.key === k)) : undefined;

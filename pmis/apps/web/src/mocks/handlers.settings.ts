@@ -2478,6 +2478,13 @@ export const settingsHandlers = [
           if (typeof o.recent_max !== 'number' || !Number.isInteger(o.recent_max)) errs.push({ path: `${path}/recent_max`, code: 'invalid' });
           else if ((o.recent_max as number) < 1 || (o.recent_max as number) > 50) errs.push({ path: `${path}/recent_max`, code: 'out_of_range' });
         }
+      } else if (name === 'menu') {
+        for (const k of Object.keys(o)) if (k !== 'hidden') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const hl = o.hidden;
+        if (hl !== undefined) {
+          if (!Array.isArray(hl) || hl.some((c) => typeof c !== 'string' || !/^[a-z][a-z0-9_.-]{0,60}$/.test(c) || c === 'dashboard')) errs.push({ path: `${path}/hidden`, code: 'invalid' });
+          else if (hl.length > 200) errs.push({ path: `${path}/hidden`, code: 'out_of_range' });
+        }
       } else if (name === 'charts') {
         for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const tn = o.tones;

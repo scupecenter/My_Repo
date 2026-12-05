@@ -41,6 +41,7 @@ info:
 
     ## Versions
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
+    - 0.15.994 (2026-11-29): the menu hidden for everyone (migration 0994, mirror `db/sql/0994_menu_defaults.sql`). Additive. `ui.features` gains the section `menu` `{hidden: [menu keys, at most 200]}` (default `{}`, Settings > Screens > Interface and the menu editor). Visibility only: a hidden screen is left out of the menu and the palette for everyone, and its route and rights are unchanged; `dashboard` cannot be hidden. No table, no permission change.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
@@ -32168,6 +32169,15 @@ components:
         menu_seconds: { type: integer, minimum: 5, maximum: 600 }
         presence_seconds: { type: integer, minimum: 5, maximum: 600 }
         data_hub_seconds: { type: integer, minimum: 5, maximum: 600 }
+    UiMenu:
+      type: object
+      description: '0.15.994 (migration 0994). The screens an admin hid from the menu for everyone: `hidden` is a list of menu keys (at most 200; `dashboard` is refused). Visibility only: it never grants or removes access.'
+      additionalProperties: false
+      properties:
+        hidden:
+          type: array
+          maxItems: 200
+          items: { type: string, pattern: '^[a-z][a-z0-9_.-]{0,60}$' }
     UiRecords:
       type: object
       description: '0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps.'
@@ -32520,6 +32530,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        menu: { $ref: '#/components/schemas/UiMenu' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesPatch:
@@ -32547,6 +32558,7 @@ components:
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
+        menu: { $ref: '#/components/schemas/UiMenu' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesSetting:
