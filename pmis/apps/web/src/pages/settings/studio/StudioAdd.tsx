@@ -72,6 +72,8 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
   const [after, setAfter] = useState(rows.length ? rows[rows.length - 1]!.task_code : '');
   const [before, setBefore] = useState('');
   const [rewire, setRewire] = useState(false);
+  // AUTO-GAP2-STUDIOADD: with the version published, the task can also be added to its open sites in the same save (off unless chosen; a draft reaches open sites through the migration at publish)
+  const [addOpen, setAddOpen] = useState(false);
   const [code, setCode] = useState(''), [en, setEn] = useState(''), [ar, setAr] = useState('');
   const [counts, setCounts] = useState(true);
   // D53: the closing task of the milestone can be chosen when the task is created (structure: draft versions only)
@@ -86,6 +88,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
   const { mutate } = preview;
   useEffect(() => { if (preds.length || succs.length) mutate({ stage_code: stage, predecessors: after ? [after] : [], successors: before ? [before] : [], remove_direct_links: rewire, counts_toward_milestone: counts }); }, [mutate, stage, after, before, rewire, counts, preds.length, succs.length]);
   const pv = preds.length || succs.length ? preview.data ?? null : null;
+  const openSites = pv?.version_status === 'published' ? pv.open_sites ?? 0 : 0;
   const cycle = pv?.errors?.find((e) => e.code === 'cycle');
   const phrase = pv?.master_confirmation_needed ? pv.confirmation_phrase ?? null : null;
   const slaBad = slaChoice === 'set' && (mn === '' || mx === '' || Number(mn) > Number(mx));
@@ -95,7 +98,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
   const pickStage = (s: string) => { setStage(s); const r = c.placements.filter((p) => p.stage_code === s && p.is_active !== false).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)); setAfter(r.length ? r[r.length - 1]!.task_code : ''); setBefore(''); };
   const submit = () => c.askReason({
     title: `${t('studio.add_to_draft')}: ${code}`, hint: t('wfe.insert_hint'),
-    run: (reason, cb) => c.W.insertTask.mutate({ stage_code: stage, code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, after_task_code: after || null, predecessors: preds, successors: succs, remove_direct_links: rewire, add_to_open_sites: false, reason, ...(master ? { confirm_master_impact: master } : {}) }, {
+    run: (reason, cb) => c.W.insertTask.mutate({ stage_code: stage, code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, after_task_code: after || null, predecessors: preds, successors: succs, remove_direct_links: rewire, add_to_open_sites: addOpen && openSites > 0, reason, ...(master ? { confirm_master_impact: master } : {}) }, {
       onError: cb.onError,
       onSuccess: async (r) => {
         const path = `/workflow/versions/${c.v.version}/tasks/${code}`;
@@ -122,6 +125,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
           <label className={lbl}>{t('studio.comes_before')}<select className={field} data-testid="studio-add-before" value={before} onChange={(e) => setBefore(e.target.value)}><option value="">{t('studio.at_end')}</option>{rows.filter((p) => p.task_code !== after).map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></label>
         </div>
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-rewire" checked={rewire} onChange={(e) => setRewire(e.target.checked)} />{t('studio.rewire')}</label>
+        {openSites > 0 && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-open-sites" checked={addOpen} onChange={(e) => setAddOpen(e.target.checked)} />{t('wfe.add_open_sites', { count: openSites })}</label>}
         <section aria-live="polite" className="rounded-lg border border-line bg-hover p-3 text-sm" data-testid="studio-add-chain">
           <h4 className="font-semibold">{t('wfe.chain')}</h4>
           {!pv && <p className="text-mute">{t('wfe.chain_empty')}</p>}

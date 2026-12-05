@@ -2,7 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { api } from '@/api/client';
+import { http, HttpResponse } from 'msw';
+import { api, API_BASE } from '@/api/client';
+import { server } from '@/mocks/server';
 import { resetWorkflowEditorMock } from '@/mocks/handlers.workflowEditor';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
@@ -116,6 +118,7 @@ describe('Workflow Studio', () => {
     await u.selectOptions(screen.getByTestId('studio-add-after'), 'A1');
     await u.selectOptions(screen.getByTestId('studio-add-before'), 'A2');
     await u.click(screen.getByTestId('studio-add-rewire'));
+    expect(screen.queryByTestId('studio-add-open-sites')).toBeNull(); // a draft has no open sites to add to
     expect(await screen.findByTestId('studio-add-rewire-A2')).toHaveTextContent('A1 → ? → A2');
     await u.type(screen.getByTestId('studio-add-code'), 'NEW1');
     await u.type(screen.getByTestId('studio-add-en'), 'Site photos');
@@ -140,6 +143,30 @@ describe('Workflow Studio', () => {
     expect(await screen.findByTestId('studio-task-form')).toHaveAttribute('data-code', 'NEW1');
     const v2 = await api.get<{ placements: { task_code: string; predecessors?: string[] }[] }>('/workflow/versions/2');
     expect(v2.placements.find((p) => p.task_code === 'A2')?.predecessors).toContain('NEW1');
+  }, 90_000);
+
+  it('GAP-2: a published version with open sites shows the checkbox (off) and sends add_to_open_sites only when ticked', async () => {
+    const u = userEvent.setup();
+    const bodies: { add_to_open_sites?: boolean }[] = [];
+    server.use(
+      http.post(`${API_BASE}/workflow/versions/:version/tasks/insert-preview`, () => HttpResponse.json({ valid: true, errors: [], predecessors: [], successors: [], rewiring: [], removed_link_count: 0, warnings: [], version_status: 'published', open_sites: 12, master_confirmation_needed: false, confirmation_phrase: null })),
+      http.post(`${API_BASE}/workflow/versions/:version/tasks/insert`, async ({ request }) => { bodies.push((await request.json()) as { add_to_open_sites?: boolean }); return HttpResponse.json({ code: 'bad' }, { status: 422 }); }),
+    );
+    await open({ lift: true });
+    await expand(u, 'MS1');
+    await u.click(await waitForEnabled('studio-add-task-MS1'));
+    const box = await screen.findByTestId('studio-add-open-sites');
+    expect(box).not.toBeChecked();
+    expect(box.closest('label')).toHaveTextContent('Also add the task to 12 open sites');
+    await u.type(screen.getByTestId('studio-add-code'), 'NEW2');
+    await u.type(screen.getByTestId('studio-add-en'), 'Site photos');
+    await u.click(screen.getByTestId('studio-add-sla-none'));
+    await u.type(screen.getByTestId('studio-add-sla-none-reason'), 'Information step, no clock');
+    await u.click(box);
+    await u.click(screen.getByTestId('studio-add-submit'));
+    await reasonAndSave(u);
+    await waitFor(() => expect(bodies.length).toBe(1));
+    expect(bodies[0].add_to_open_sites).toBe(true);
   }, 90_000);
 
   it('adds a milestone from the add screen', async () => {
