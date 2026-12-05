@@ -17,7 +17,7 @@ export function SendReportToContact({ partyId, report }: { partyId: string; repo
   const preview = usePreviewReportContact(), send = useSendReportContact();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const [format, setFormat] = useState<'text' | 'pdf' | 'upload'>('text');
+  const [format, setFormat] = useState<'text' | 'pdf' | 'xlsx' | 'upload'>('text');
   const [upload, setUpload] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [fileErr, setFileErr] = useState<string | null>(null);
