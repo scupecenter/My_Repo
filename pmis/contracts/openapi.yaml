@@ -3428,6 +3428,35 @@ paths:
                       items: { type: array, items: { $ref: '#/components/schemas/Assignment' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /assignments/unknown-modules:
+    get:
+      tags: [assignments]
+      operationId: listUnknownAssignmentModules
+      summary: Module keys of current assignments that name no module (read only)
+      description: |
+        Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+        of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+      responses:
+        '200':
+          description: The keys, possibly none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [module_key, assignments, users]
+                      properties:
+                        module_key: {type: string}
+                        assignments: {type: integer}
+                        users: {type: integer}
+                  total: {type: integer}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /assignments/bulk-assign:
     post:
       tags: [assignments]
