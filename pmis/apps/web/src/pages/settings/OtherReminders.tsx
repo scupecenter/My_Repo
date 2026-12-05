@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { useCalendarReminderDays, useContractorRules } from '@/api/settings';
+import { QueryFallback } from '@/components/States';
 
 /**
  * The reminders that run today with their own settings, shown next to the Expiry sources so all of them are seen in one place (REN-1, screen only). Read-only: the values and
@@ -9,7 +10,7 @@ import { useCalendarReminderDays, useContractorRules } from '@/api/settings';
 export function OtherReminders() {
   const { t } = useTranslation();
   const rules = useContractorRules(), cal = useCalendarReminderDays();
-  if (!rules.data && !cal.data) return null;
+  if (!rules.data && !cal.data) return <QueryFallback queries={[rules, cal]} testid="otherrem-loading" />;
   return (
     <section className="card space-y-2 p-4" data-testid="other-reminders">
       <div>
