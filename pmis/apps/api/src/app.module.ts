@@ -130,7 +130,9 @@ import { ProgressRagService } from './dashboard/progress-rag.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
+import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
+import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
 import { CurveSourceController } from './dashboard/curve-source.controller';
 import { CurveSourceService } from './dashboard/curve-source.service';
 import { ProgressCurveController } from './dashboard/progress-curve.controller';
@@ -382,6 +384,8 @@ GuestAccessController,
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
+      GithubController, // FT-14 (4263: GitHub inbound, own line)
+      GithubAdminController, // FT-14 (4263: GitHub inbound, own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -450,6 +454,7 @@ GuestAccessService,
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      GithubService, // FT-14 (4263: GitHub inbound, own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,

@@ -18,7 +18,14 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.disable('x-powered-by');
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
-  app.useBodyParser('json', { limit: '100kb' });
+  // FT-14 (4263): the GitHub webhook is HMAC-signed over the raw body, so the parser keeps the raw bytes for that
+  // one path only; every other route keeps JSON only (like the CSP-report line below).
+  app.useBodyParser('json', {
+    limit: '100kb',
+    verify: (req, _res, buf) => {
+      if (req.url?.startsWith(`/${API_PREFIX}/integrations/github/webhook`)) (req as { rawBody?: Buffer }).rawBody = buf;
+    },
+  });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   app.use(requestIdMiddleware);
