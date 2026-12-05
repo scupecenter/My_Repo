@@ -5384,6 +5384,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/issues/stage-causes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every in-delivery site with its current stage cause, counted by category (computed, never stored)
+         * @description 0.15.980 (dashboard card "Issues by cause"). One row per in-delivery site (not completed or cancelled, On-Air milestone MS6 not approved) that has an open task.
+         *     The cause is the stopped task (the latest late or blocked task, as `/issues/stopped-rows`) with `cause_state` late or blocked, or, when nothing is late or blocked,
+         *     the current task (first open task in workflow order) with `cause_state` on_track. `category` and `blocker_reason` come from `/settings/issue-task-map`, whose values are
+         *     the Settings lists IssueCategory and BlockerReason that the manual Issues register uses too. `by_category` counts the computed rows and, beside them, the open manual
+         *     Issues register records of the same category (`manual`), with the site codes of the computed rows for click-through. Read only; the caller's regions of `issues` apply.
+         */
+        get: operations["getIssueStageCauses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/issue-task-map": {
         parameters: {
             query?: never;
@@ -17517,6 +17541,44 @@ export interface components {
                 total: number;
                 not_classified: number;
                 uplink_not_ready?: number;
+            };
+        };
+        IssueStageCauses: {
+            items: {
+                site_code: string;
+                task_code: string;
+                task_name_en?: string;
+                task_name_ar?: string | null;
+                stage_code: string;
+                stage_name?: string;
+                /** @enum {string} */
+                cause_state: "blocked" | "late" | "on_track";
+                category: string;
+                blocker_reason?: string | null;
+            }[];
+            by_category: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                computed: number;
+                blocked: number;
+                late: number;
+                on_track: number;
+                manual: number;
+                site_codes: string[];
+            }[];
+            by_reason: {
+                code?: string | null;
+                label_en?: string | null;
+                label_ar?: string | null;
+                count: number;
+            }[];
+            counts: {
+                total: number;
+                blocked: number;
+                late: number;
+                on_track: number;
+                manual_open: number;
             };
         };
         IssueTaskMapItem: {
@@ -41073,6 +41135,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssueStoppedRowList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getIssueStageCauses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows and the counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueStageCauses"];
                 };
             };
             401: components["responses"]["Unauthorized"];

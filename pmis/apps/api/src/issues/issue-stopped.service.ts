@@ -95,6 +95,92 @@ export class IssueStoppedService {
     return { items: rows, counts: { total: rows.length, not_classified: rows.filter((i) => i.not_classified === true).length, uplink_not_ready: rows.filter((i) => i.uplink_not_ready === true).length } };
   }
 
+  /**
+   * GET /issues/stage-causes (read only, the caller's Issues regions). Dashboard card "Issues by cause" (dashboard decision 6, item 2).
+   * EVERY in-delivery site (not completed or cancelled, On-Air milestone MS6 not approved) that has an open task gets ONE row: its cause is the stopped task
+   * (latest late or blocked task, exactly the rule of `rows`) or, when nothing is late or blocked, its current task (the first open task in workflow order,
+   * state `on_track`). Category and reason come from the same editable map and the same Settings lists (IssueCategory, BlockerReason) the manual Issues register uses,
+   * and the manual open issues are counted per category beside them, so the card has one set of categories. Counts, never a stored row.
+   */
+  async stageCauses(auth: AuthContext, regionId?: string): Promise<unknown> {
+    void auth;
+    const regions = await this.access.requireRegions('issues', 'view');
+    const scope = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
+    // The dashboard region filter only narrows (an id the caller may not see gives an empty answer, never more rows).
+    const only = /^[1-9][0-9]{0,8}$/.test(regionId ?? '') ? Prisma.sql`AND s.region_id = ${Number(regionId)}` : Prisma.empty;
+    const rows = await this.db.tx.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
+      WITH open_all AS (
+        SELECT t.site_id, td.code AS task_code, td.name_en, td.name_ar, st.code AS stage_code, st.name_en AS stage_name, st.seq, td.sort_order, t.state::text AS state,
+               (t.state IN ('rejected', 'suspended') OR sl.colour = 'red') AS stopped
+        FROM task_instances t
+        JOIN sites s ON s.id = t.site_id
+        JOIN task_definitions td ON td.id = t.task_def_id
+        JOIN stage_definitions st ON st.id = td.stage_id
+        LEFT JOIN sla_rules r ON r.id = t.sla_rule_id
+        LEFT JOIN LATERAL (
+          SELECT sla_colour(x.elapsed, r.min_working_days, r.max_working_days) AS colour
+          FROM (SELECT CASE WHEN t.sla_start_date IS NULL OR r.id IS NULL THEN NULL
+                            ELSE cal_workdays_between(t.sla_start_date, cal_today(), r.calendar_id) END AS elapsed) x
+        ) sl ON true
+        WHERE t.state IN ('open', 'entry', 'in_review', 'in_approval', 'rejected', 'suspended')
+          AND NOT td.is_milestone_task
+          AND s.overall_status NOT IN ('completed', 'cancelled')
+          AND NOT EXISTS (SELECT 1 FROM task_instances m JOIN task_definitions md ON md.id = m.task_def_id
+                          WHERE m.site_id = t.site_id AND md.code = 'MS6' AND m.state = 'approved')
+          ${scope} ${only}
+      ), stopped_pick AS (
+        SELECT DISTINCT ON (site_id) *, CASE WHEN state IN ('rejected', 'suspended') THEN 'blocked' ELSE 'late' END AS cause_state
+        FROM open_all WHERE stopped ORDER BY site_id, seq DESC, sort_order DESC, task_code DESC
+      ), current_pick AS (
+        SELECT DISTINCT ON (site_id) *, 'on_track'::text AS cause_state
+        FROM open_all o WHERE NOT EXISTS (SELECT 1 FROM stopped_pick p WHERE p.site_id = o.site_id) ORDER BY site_id, seq ASC, sort_order ASC, task_code ASC
+      ), picked AS (SELECT * FROM stopped_pick UNION ALL SELECT * FROM current_pick)
+      SELECT s.site_code, p.task_code, p.name_en AS task_name_en, p.name_ar AS task_name_ar, p.stage_code, p.stage_name, p.cause_state,
+             coalesce(m.category, 'Other') AS category, m.reason AS blocker_reason
+      FROM picked p
+      JOIN sites s ON s.id = p.site_id
+      LEFT JOIN issue_task_map m ON m.task_code = p.task_code AND m.is_active
+      ORDER BY s.site_code`);
+    const manual = await this.db.tx.$queryRaw<Array<{ category: string | null; n: number }>>(Prisma.sql`
+      SELECT nullif(r.data ->> 'issue_category', '') AS category, count(*)::int AS n
+      FROM register_records r JOIN sites s ON s.id = r.site_id
+      WHERE r.register_key = 'issues' AND r.is_current AND s.overall_status NOT IN ('cancelled')
+        AND lower(coalesce(r.data ->> 'issue_status', '')) !~ '^(closed|resolved|done|cancel)'
+        AND nullif(r.data ->> 'resolution_date', '') IS NULL
+        ${scope} ${only}
+      GROUP BY 1`);
+    const labels = await this.db.tx.$queryRaw<Array<{ catalogue_code: string; code: string; label_en: string | null; label_ar: string | null }>>(Prisma.sql`
+      SELECT catalogue_code, code, label_en, label_ar FROM list_values WHERE catalogue_code IN ('IssueCategory', 'BlockerReason')`);
+    const label = (cat: string, code: string) => {
+      const l = labels.find((x) => x.catalogue_code === cat && x.code === code);
+      return { label_en: l?.label_en ?? code, label_ar: l?.label_ar ?? null };
+    };
+    const byCat = new Map<string, { code: string; computed: number; blocked: number; late: number; on_track: number; manual: number; site_codes: string[] }>();
+    const slot = (code: string) => {
+      let c = byCat.get(code);
+      if (!c) byCat.set(code, (c = { code, computed: 0, blocked: 0, late: 0, on_track: 0, manual: 0, site_codes: [] }));
+      return c;
+    };
+    const byReason = new Map<string, number>();
+    for (const r of rows) {
+      const c = slot(String(r.category));
+      c.computed += 1;
+      c[String(r.cause_state) as 'blocked' | 'late' | 'on_track'] += 1;
+      c.site_codes.push(String(r.site_code));
+      const rk = r.blocker_reason ? String(r.blocker_reason) : '';
+      byReason.set(rk, (byReason.get(rk) ?? 0) + 1);
+    }
+    for (const m of manual) slot(m.category ?? 'Other').manual += m.n;
+    const by_category = [...byCat.values()]
+      .map((c) => ({ ...c, ...label('IssueCategory', c.code) }))
+      .sort((a, b) => b.computed + b.manual - (a.computed + a.manual) || a.code.localeCompare(b.code));
+    const by_reason = [...byReason.entries()]
+      .map(([code, count]) => ({ code: code || null, count, ...(code ? label('BlockerReason', code) : { label_en: null, label_ar: null }) }))
+      .sort((a, b) => b.count - a.count);
+    const states = (k: 'blocked' | 'late' | 'on_track') => rows.filter((r) => r.cause_state === k).length;
+    return { items: rows, by_category, by_reason, counts: { total: rows.length, blocked: states('blocked'), late: states('late'), on_track: states('on_track'), manual_open: manual.reduce((n, m) => n + m.n, 0) } };
+  }
+
   /** GET /settings/issue-task-map: every task of the version in force with its category and reason (a missing row shows as Not classified). */
   async map(auth: AuthContext): Promise<unknown> {
     await this.access.requireModuleView(auth, 'admin.settings');

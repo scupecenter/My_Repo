@@ -547,6 +547,7 @@ const DASH_CATALOGUE = {
     { code: 'warehouse_stock', label_en: 'Warehouse stock: received, issued, returned, on hand and available per item group', label_ar: 'مخزون المستودع: المستلم والمصروف والمرتجع والمتوفر لكل مجموعة أصناف' },
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
+    { code: 'ops_issue_causes', label_en: 'Issues by cause: every site in delivery by its current stage cause', label_ar: 'المشاكل حسب السبب: كل موقع قيد التنفيذ حسب سبب مرحلته الحالية' },
     { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: GECOL and HLC waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع GECOL وHLC المنتظرة حسب العمر' },
     { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
@@ -2098,6 +2099,7 @@ export const settingsHandlers = [
     return HttpResponse.json({ version: 1, status: 'published', is_current: true, light_revision: 1, milestones: MILESTONES, gates: GATES, placements: TASK_DEFS.map((t) => ({ task_code: t.code, stage_code: t.stage_code, sort_order: t.sort_order })) });
   }),
   http.get(`${B}/settings/task-definitions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: TASK_DEFS }); }),
+  http.get(`${B}/issues/stage-causes`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], by_category: [], by_reason: [], counts: { total: 0, blocked: 0, late: 0, on_track: 0, manual_open: 0 } }); }),
   http.get(`${B}/issues/stopped-rows`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], counts: { total: 0, not_classified: 0 } }); }),
   http.get(`${B}/settings/issue-task-map`, () => {
     const g = needAdmin(); if (g) return g;
