@@ -6572,6 +6572,8 @@
     "review_decision_match": "مطابقة",
     "review_decision_review": "يحتاج مراجعة",
     "review_decision_none": "لا مطابقة",
+
+    "source_learned": "مُتعلَّم",
     "status_mapped": "مربوط",
     "status_ambiguous": "ملتبس",
     "status_unmapped": "غير مربوط",
