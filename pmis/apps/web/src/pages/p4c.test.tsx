@@ -160,8 +160,8 @@ describe('Derived values between registers (Settings, 0.15.260)', () => {
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/derive' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('derive-rule-1')).toBeInTheDocument();
-    expect((screen.getByTestId('derive-target-0') as HTMLSelectElement).value).toBe('gecol');
-    expect((screen.getByTestId('derive-link-1') as HTMLSelectElement).value).toBe('procurement_record_id');
+    expect(screen.getByTestId('derive-target-0')).toHaveValue('gecol');
+    expect(screen.getByTestId('derive-link-1')).toHaveValue('Procurement record');
     await u.click(screen.getByTestId('derive-add'));
     expect(screen.getByTestId('derive-rule-2')).toBeInTheDocument();
     await u.click(screen.getByTestId('derive-save'));
