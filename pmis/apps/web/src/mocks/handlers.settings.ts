@@ -583,6 +583,8 @@ const dashView = () => ({
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
 let snapState = { version: 0, weekday: 4, updated_at: null as string | null, updated_by: null as null };
 const snapView = () => ({ ...snapState });
+let invState = { version: 0, hours: 72, updated_at: null as string | null, updated_by: null as null };
+const invView = () => ({ ...invState });
 let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
 const tabView = () => ({ ...tabState });
 /** The colours of the progress figures (contract 0.15.432): nothing enabled until saved, the suggested numbers shown. */
@@ -895,6 +897,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     snapState = { ...snapState, version: snapState.version + 1, weekday: b.weekday!, updated_at: new Date().toISOString() };
     return HttpResponse.json(snapView(), tag(snapState.version));
+  }),
+  // ------------------------------------------------------------------ invitation link lifetime (contract 0.15.5155)
+  http.get(`${B}/settings/invitation-expiry`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(invView(), tag(invState.version)); }),
+  http.put(`${B}/settings/invitation-expiry`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, invState.version); if (p) return p;
+    const b = (await request.json()) as { hours?: number; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!int(b.hours, 1, 720)) errs.push({ path: '/hours', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    invState = { ...invState, version: invState.version + 1, hours: b.hours!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(invView(), tag(invState.version));
   }),
   // ------------------------------------------------------------------ CW and TE tab activities (contract 0.15.1220)
   http.get(`${B}/settings/dashboard/tab-activities`, () => { const g = guard(); if (g) return g; return HttpResponse.json(tabView(), tag(tabState.version)); }),

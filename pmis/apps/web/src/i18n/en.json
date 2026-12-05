@@ -1738,6 +1738,7 @@
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
+    "section_security_invites": "Invitation links",
     "section_security_newdevice": "New-device code",
     "section_security_tokens": "API tokens",
     "section_security_passkeys": "Passkeys",
@@ -6953,6 +6954,13 @@
     "hint": "The version, its milestones, gates, tasks, links, SLA rules and views are archived as one snapshot, then removed. Nothing a site uses is touched; the server refuses the delete if a site, a site task or a site migration still depends on it.",
     "confirm": "Type v{{version}} to confirm",
     "deleted": "Version deleted; its snapshot is archived."
+  },
+  "invitationExpiry": {
+    "title": "Invitation links",
+    "note": "How many hours an invitation link works after it is sent: a whole number from 1 to 720 (72 by default). A change applies to invitations sent from then on. An invitation already sent keeps the end time it was created with.",
+    "hours": "Hours an invitation link works",
+    "invalid": "Enter a whole number from 1 to 720.",
+    "readonly": "Only a System Admin manages invitation links."
   },
   "snapshotSchedule": {
     "title": "Weekly snapshot day",
