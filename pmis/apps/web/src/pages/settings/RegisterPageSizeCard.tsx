@@ -5,6 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 
 /**
@@ -27,6 +28,7 @@ export function RegisterPageSizeCard() {
   const dirty = draft !== null && n !== s.page_size;
   return (
     <section className="card space-y-3 p-4" data-testid="card-register-page-size">
+      <UnsavedGuard scope="settings" dirty={dirty && Number.isInteger(n)} needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { page_size: n, reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <div><h2 className="font-bold">{t("registerPageSize.title")}</h2><p className="text-sm text-mute">{t("registerPageSize.note")}</p></div>
       <div className="flex items-center gap-2">
         <input type="number" dir="ltr" className="input w-24" min={10} max={200} step={1} aria-label={t("registerPageSize.title")}
