@@ -15,7 +15,7 @@ let admin: Actor;
 let adminId: string;
 beforeAll(async () => {
   app = await startApp(); db = await superDb(); admin = await plainAdmin(app, db);
-  adminId = admin.id;
+  adminId = admin.user.id;
 });
 afterAll(async () => {
   await db.query(`DELETE FROM register_chain_rules WHERE register_key = 'issues' AND target_register = 'risks'`);
@@ -35,7 +35,7 @@ describe('on-approval chain rules (4116)', () => {
     });
     expect(put.status).toBe(200);
     const row = (put.body.rows as J[]).find((x) => x.register_key === 'issues' && x.target_register === 'risks');
-    expect(row.is_active).toBe(false);
+    expect(row?.is_active).toBe(false);
     expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_chain_rules_update'`)).rows[0].n).toBeGreaterThan(0);
   });
 
