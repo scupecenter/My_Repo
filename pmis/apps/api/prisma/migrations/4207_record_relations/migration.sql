@@ -216,3 +216,14 @@ BEGIN
     GRANT EXECUTE ON FUNCTION record_relation_types_json(), admin_save_relation_types(jsonb, text, integer), record_relations_of(text, uuid), record_relation_add(text, uuid, text, uuid, text), record_relation_remove(text, uuid, uuid) TO pmis_app;
   END IF;
 END $$;
+
+-- the catalogue changes only through admin_save_relation_types (audited): the generic settings door refuses it (guarded key)
+DROP TRIGGER IF EXISTS b_settings_relation_types ON settings;
+DROP TRIGGER IF EXISTS b_settings_relation_types_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_relation_types_delete ON settings;
+CREATE TRIGGER b_settings_relation_types BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'registers.relation_types') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_relation_types_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'registers.relation_types' OR NEW.key = 'registers.relation_types') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_relation_types_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'registers.relation_types') EXECUTE FUNCTION settings_guarded_keys();

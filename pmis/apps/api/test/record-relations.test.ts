@@ -15,6 +15,10 @@ describe('4207 record relations', () => {
     expect(mirror8).toBe(sql8);
     expect(sql).not.toMatch(/DROP\s+(TABLE|COLUMN)|ALTER\s+TABLE\s+\w+\s+DROP/i);
   });
+  it('guards the relation_types key against the generic settings door', () => {
+    expect(sql.match(/EXECUTE FUNCTION settings_guarded_keys\(\)/g)?.length).toBe(3);
+    expect(sql).toContain("WHEN (NEW.key = 'registers.relation_types')");
+  });
   it('creates the table (types are a catalogue in Settings, no CHECK) and the functions', () => {
     expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS record_relations/);
     expect(sql).not.toMatch(/relation_type\s+text NOT NULL CHECK/);
