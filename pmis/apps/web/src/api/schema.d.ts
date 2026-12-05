@@ -22792,7 +22792,7 @@ export interface components {
             invoiced: number;
             /** @description 0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register. */
             advances: number;
-            /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
+            /** @description 0.15.594, source changed in 0.15.1057. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights. */
             progress_pct: number | null;
             /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
             ev: number | null;
