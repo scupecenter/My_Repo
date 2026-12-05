@@ -66,16 +66,23 @@ export class AttendanceController {
   }
 
   @Get('admin/attendance/payroll')
-  payroll(@Query('month') month: string | undefined) {
-    return this.svc.payroll(month);
+  payroll(@Query('month') month: string | undefined, @Query('site_code') siteCode: string | undefined) {
+    return this.svc.payroll(month, siteCode);
   }
 
   @Get('admin/attendance/payroll.csv')
-  async payrollCsv(@Query('month') month: string | undefined, @Res({ passthrough: true }) res: Response) {
-    const csv = await this.svc.payrollCsv(month);
+  async payrollCsv(
+    @Query('month') month: string | undefined,
+    @Query('site_code') siteCode: string | undefined,
+    @Query('lang') lang: string | undefined,
+    @Query('unit') unit: string | undefined,
+    @Query('totals') totals: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const f = await this.svc.payrollCsv(month, siteCode, { lang, unit, totals });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="attendance-${String(month)}.csv"`);
-    return csv;
+    res.setHeader('Content-Disposition', `attachment; filename="${f.name}"`);
+    return f.csv;
   }
 
   @Get('admin/attendance/approvals')
