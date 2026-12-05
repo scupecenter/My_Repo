@@ -503,6 +503,8 @@ info:
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
+    - 0.15.4992 (2026-12-03): the background loop periods join the operational limits, and the dashboard TV refresh joins the interface settings (Settings deep review item 4; migration 1635, mirror `db/sql/1250_loop_periods.sql`; depends on 0.15.312 and 0.15.849). Additive. `OpsLimitItem.key` gains ten loop periods in the group `system`: `jobs.text_index_seconds` (300), `jobs.export_schedules_seconds` (3600), `jobs.outbound_seconds` (30), `jobs.notify_policy_seconds` (3600), `jobs.alerts_seconds` (300), `jobs.purge_seconds` (86400), `jobs.backup_check_seconds` (21600), `jobs.mail_seconds` (60), `jobs.push_seconds` (30) and `jobs.import_resume_seconds` (120); the API loops read their period at every arm, so a change applies on the next tick. The polling section of `ui.features` gains `tv_seconds` (60, the dashboard TV wall refresh, 5 to 600 like the other polling keys). The 30-second refresh of the limits cache itself and the 1-second re-read of the maintenance flag stay in the code (reasons in the spec). Every default is the number the code used before.
+
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -32168,6 +32170,7 @@ components:
         menu_seconds: { type: integer, minimum: 5, maximum: 600 }
         presence_seconds: { type: integer, minimum: 5, maximum: 600 }
         data_hub_seconds: { type: integer, minimum: 5, maximum: 600 }
+        tv_seconds: { type: integer, minimum: 5, maximum: 600, description: '0.15.4992 (SET-DEEP-4): the dashboard TV wall refresh.' }
     UiRecords:
       type: object
       description: '0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps.'
@@ -35444,8 +35447,8 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
-        group: { type: string, enum: [sessions, rows, exports, media] }
+        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.text_index_seconds, jobs.export_schedules_seconds, jobs.outbound_seconds, jobs.notify_policy_seconds, jobs.alerts_seconds, jobs.purge_seconds, jobs.backup_check_seconds, jobs.mail_seconds, jobs.push_seconds, jobs.import_resume_seconds] }
+        group: { type: string, enum: [sessions, rows, exports, media, system] }
         unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute] }
         default: { type: integer }
         min: { type: integer }

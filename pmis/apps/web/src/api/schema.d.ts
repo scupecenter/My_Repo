@@ -23081,6 +23081,10 @@ export interface components {
             menu_seconds?: number;
             presence_seconds?: number;
             data_hub_seconds?: number;
+            /**
+             * @description 0.15.1635 (SET-DEEP-4): the dashboard TV wall refresh.
+             */
+            tv_seconds?: number;
         };
         /** @description 0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps. */
         UiRecords: {
@@ -26377,9 +26381,9 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
+            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.text_index_seconds" | "jobs.export_schedules_seconds" | "jobs.outbound_seconds" | "jobs.notify_policy_seconds" | "jobs.alerts_seconds" | "jobs.purge_seconds" | "jobs.backup_check_seconds" | "jobs.mail_seconds" | "jobs.push_seconds" | "jobs.import_resume_seconds";
             /** @enum {string} */
-            group: "sessions" | "rows" | "exports" | "media";
+            group: "sessions" | "rows" | "exports" | "media" | "system";
             /** @enum {string} */
             unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute";
             default: number;
