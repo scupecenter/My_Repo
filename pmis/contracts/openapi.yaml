@@ -54,6 +54,7 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.1519 (2026-12-01): QR label buttons on register records and warehouse items (WH-4; migration 1519, mirror `db/sql/1519_ui_qr_labels.sql`). Additive. The interface features setting gains the section `qr_labels` (`registers`: register keys that show the button, default empty; `warehouse`: item labels and a sheet, default false). Display only; the label opens the ordinary page. No other operation changes.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
 
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
@@ -502,6 +503,11 @@ info:
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
+    - 0.15.1470 (2026-12-01): ENG-10, locks for sites and documents (migration 1470). Additive, OFF by default. The `entity-locks` routes take the kinds `site` (a site, and a column of the site identity or custom fields for every site) and `document` (one document slot, record lock only). The right is the existing administer right: on sites in the site's region, or on the slot's task region or register region (a slot of no region needs administer in all regions); a reason, step-up and an audit entry as before. When on, a locked site or document refuses the site writers (custom fields, change proposals, identity proposals, admin edits) and the document writers (upload, withdraw, signed/stamped mark, move) with 403 `register_locked` for everyone except a System Admin. `GET /settings/entity-locks` and `PUT /settings/entity-locks/{kind}` (System Admin, a reason, If-Match) switch each kind on or off; while a kind is off nothing is enforced and no new lock is taken, and locks already recorded apply again when it is switched on. No new table, no grant or role change.
+    - 0.15.1493 (2026-12-01): item 10, `GET /warehouse/reorder-limits` returns `max_level` (optional top level, null when not set). Additive; the web shows the suggested order quantity (max_level minus available) and takes it into the draft purchase request as a suggestion only.
+    - 0.15.1491 (2026-12-01): item 10, bin or shelf per item per store (migration 1491). New table `warehouse_item_bins` (RLS enabled and forced, region rules, writes only through `warehouse_item_bin_save`, definer), setting `warehouse.bins.enabled` (OFF by default). `GET /warehouse/bins`, `PUT /warehouse/bins/{item_id}/{site_id}`, `GET` and `PUT /settings/warehouse-bins`, `PUT /warehouse/reorder-max/{item_id}` (optional top level; new column `warehouse_reorder_limits.max_level`).
+    - 0.15.1492 (2026-12-01): item 4, QR labels. `GET /warehouse/items/{item_id}/serials` lists the serial numbers of an item for per-serial labels (read only, Warehouse view right, region rules, at most 2000). No migration, table or grant. Web: one label sheet for company, register record (single and selected), warehouse item, serial and tool.
+    - 0.15.1490 (2026-12-01): item 22, one list of all locks (migration 1490). `GET /entity-locks/overview` (System Admin) lists register, entity and site-workflow locks; list only, enforcement unchanged. The lock check of sites and documents answers only a caller who can see the target (otherwise the writer's own 404 stands). Web: Settings > Documents > Locks shows the list; the Archive list shows a lock icon on a locked document. No table, no right.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
@@ -1058,6 +1064,7 @@ paths:
               schema: {$ref: '#/components/schemas/DocumentSearchIndex'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  # ------------------------------------------------------------------ auth
   /admin/document-search-index/ocr-enabled:
     put:
       tags: [documents]
@@ -9611,6 +9618,57 @@ paths:
       summary: Set partial credit for in-progress tasks
       description: '0.15.269 (migration 0543, `admin_save_progress_partial_credit`): System Admin only, a reason and If-Match (the setting version). Audited.'
       x-db-path: admin_save_progress_partial_credit
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartialCreditSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/entity-locks:
+    get:
+      tags: [settings]
+      operationId: getEntityLockSettings
+      summary: Whether sites and documents can be locked (0.15.1470)
+      description: '0.15.1470 (migration 1470): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.'
+      x-db-path: ent_lock_settings_json
+      responses:
+        '200':
+          description: The two settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityLockSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/entity-locks/{kind}:
+    parameters:
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [site, document] } }
+    put:
+      tags: [settings]
+      operationId: putEntityLockSetting
+      summary: Switch locks of sites or documents on or off (0.15.1470)
+      description: '0.15.1470 (migration 1470, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.'
+      x-db-path: admin_save_entity_lock_setting
       parameters:
         - { $ref: '#/components/parameters/IfMatch' }
       requestBody:
@@ -21543,13 +21601,216 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/items/{item_id}/serials:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseItemSerials
+      summary: Serial numbers of one item (0.15.1492)
+      description: 'For per-serial QR labels. Needs the Warehouse view right; rows follow the region rules of the serials. At most 2000, ordered by serial; `truncated` says more exist.'
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The serials.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, truncated]
+                properties:
+                  truncated: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, serial_no]
+                      properties:
+                        id: {type: string, format: uuid}
+                        serial_no: {type: string}
+                        status: {type: [string, 'null']}
+                        site_code: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/bins:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseBins
+      summary: Bin or shelf per item per store (0.15.1491)
+      description: 'Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.'
+      parameters:
+      - {name: item_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The bins.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, items]
+                properties:
+                  enabled: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [item_id, site_id, site_code, bin_location, version]
+                      properties:
+                        item_id: {type: string, format: uuid}
+                        site_id: {type: string, format: uuid}
+                        site_code: {type: string}
+                        bin_location: {type: string}
+                        version: {type: integer}
+                        updated_at: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/bins/{item_id}/{site_id}:
+    put:
+      tags: [warehouse]
+      operationId: saveWarehouseBin
+      summary: Set or clear the bin of an item in one store (0.15.1491)
+      description: 'Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.'
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bin_location, reason]
+              properties:
+                bin_location: {type: string, maxLength: 60}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved bin.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id: {type: string, format: uuid}
+                  site_id: {type: string, format: uuid}
+                  bin_location: {type: [string, 'null']}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/reorder-max/{item_id}:
+    put:
+      tags: [warehouse]
+      operationId: saveWarehouseReorderMax
+      summary: Optional top stock level of an item (0.15.1491)
+      description: 'Needs a reorder limit first. The suggested order quantity is the top level minus the available stock. Admin right in all regions, a reason, If-Match (the limit version), audited.'
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [max_level, reason]
+              properties:
+                max_level: {type: [number, 'null'], minimum: 0}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved top level.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id: {type: string, format: uuid}
+                  max_level: {type: [number, 'null']}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/warehouse-bins:
+    get:
+      tags: [settings]
+      operationId: getWarehouseBinsSetting
+      summary: Whether bins per store are on (0.15.1491, System Admin)
+      responses:
+        '200':
+          description: The setting (off by default).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveWarehouseBinsSetting
+      summary: Switch bins per store on or off (0.15.1491, System Admin)
+      description: 'A reason and If-Match (the version) are required. Audited.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /entity-locks/overview:
+    get:
+      tags: [warehouse]
+      operationId: getLocksOverview
+      summary: Every open lock in one list (0.15.1490)
+      description: 'System Admin only. Register locks (0103), entity locks (0565, 1470) and the sites whose workflow locks are switched off (0085). List only; enforcement is unchanged.'
+      responses:
+        '200':
+          description: The open locks, newest first (at most 1500).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, scope, kind, reason, at]
+                      properties:
+                        source: {type: string, enum: [register, entity, workflow]}
+                        scope: {type: string, enum: [record, column, site_open]}
+                        kind: {type: string}
+                        target_id: {type: [string, 'null']}
+                        field: {type: [string, 'null']}
+                        label: {type: [string, 'null']}
+                        reason: {type: string}
+                        at: {type: string}
+                        by: {type: [string, 'null']}
+        '403': {description: Not a System Admin.}
   /entity-locks:
     get:
       tags: [warehouse]
       operationId: listEntityLocks
       summary: Open locks of the Warehouse and the Daily Plan (0.15.408)
       parameters:
-      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, site, document]}}
       responses:
         '200':
           description: The open record locks and column locks.
@@ -21559,6 +21820,12 @@ paths:
                 type: object
                 required: [records, columns]
                 properties:
+                  enabled:
+                    type: object
+                    description: '0.15.1470: whether locks of sites and documents are switched on in Settings.'
+                    properties:
+                      site: {type: boolean}
+                      document: {type: boolean}
                   records:
                     type: array
                     items:
@@ -21588,7 +21855,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /entity-locks/columns/{kind}/{field}:
     parameters:
-    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan_row]}}
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan_row, site]}}
     - {name: field, in: path, required: true, schema: {type: string}}
     post:
       tags: [warehouse]
@@ -21647,7 +21914,7 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /entity-locks/{kind}/{target_id}:
     parameters:
-    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, site, document]}}
     - {name: target_id, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       tags: [warehouse]
@@ -26165,6 +26432,14 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    WarehouseBinsSetting:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null']}
+        updated_by: {type: [string, 'null']}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -32494,6 +32769,13 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiQrLabels:
+      type: object
+      description: '0.15.1519: WH-4: QR label buttons (Settings > Screens > Records). Display only, off by default.'
+      additionalProperties: false
+      properties:
+        registers: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 80 } }
+        warehouse: { type: boolean }
     UiCalendarFeed:
       type: object
       description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only.'
@@ -32573,6 +32855,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        qr_labels: { $ref: '#/components/schemas/UiQrLabels' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -32600,6 +32883,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        qr_labels: { $ref: '#/components/schemas/UiQrLabels' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -37520,6 +37804,7 @@ components:
         uom: {type: [string, 'null']}
         reorder_level: {type: number}
         reorder_qty: {type: [number, 'null']}
+        max_level: {type: [number, 'null'], description: '0.15.1493: optional top stock level (migration 1491); the suggested order quantity is max_level minus available. Saved with PUT /warehouse/reorder-max/{itemId}.'}
         available: {type: number}
         below_reorder: {type: boolean}
         version: {type: integer}
@@ -39783,6 +40068,12 @@ components:
         version: { type: integer }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    EntityLockSettings:
+      type: object
+      required: [site, document]
+      properties:
+        site: { $ref: '#/components/schemas/PartialCreditSettings' }
+        document: { $ref: '#/components/schemas/PartialCreditSettings' }
     PartialPlanIndex:
       description: '0.12.7 (Q177): Actual / Planned over the items that have a plan, with the share of the weight they cover.'
       type: object

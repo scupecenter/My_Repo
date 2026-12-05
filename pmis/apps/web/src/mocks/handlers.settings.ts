@@ -2407,7 +2407,12 @@ export const settingsHandlers = [
           if (!['card_keys', 'still'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
-
+      } else if (name === 'qr_labels') {
+        for (const k of Object.keys(o)) {
+          if (!['registers', 'warehouse'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (k === 'warehouse' && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+          else if (k === 'registers' && !(Array.isArray(o[k]) && (o[k] as unknown[]).every((x) => typeof x === 'string'))) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'calendar_feed') {
         for (const k of Object.keys(o)) {
           if (!['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
