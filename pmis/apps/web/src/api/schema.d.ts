@@ -6160,13 +6160,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Assignment rules (0.15.481)
-         * @description 0.15.481 (migration 0622). System Admin only. The rules that name who a level opens to, oldest first (hidden ones are left out).
+         * Assignment rules (0.15.4908)
+         * @description 0.15.4908 (migration 0622). System Admin only. The rules that name who a level opens to, oldest first (hidden ones are left out).
          */
         get: operations["listAssignmentRules"];
         put?: never;
         /**
-         * Add an assignment rule (0.15.481)
+         * Add an assignment rule (0.15.4908)
          * @description System Admin only. A rule names a person for a task or register level, optionally limited to a region, a task code or register key, and a level kind. It never adds a holder. At run time the person must already be eligible by the matrix, the grants and the region, or the rule is skipped. Audit `assign_rule_create`.
          */
         post: operations["createAssignmentRule"];
@@ -6192,7 +6192,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change, switch off or remove an assignment rule (0.15.481)
+         * Change, switch off or remove an assignment rule (0.15.4908)
          * @description System Admin only. If-Match is the rule `version` (412 when it moved). Sending removed true hides it (never deleted). Audit `assign_rule_update` or `assign_rule_remove`.
          */
         patch: operations["updateAssignmentRule"];
