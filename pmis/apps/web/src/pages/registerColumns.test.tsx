@@ -163,3 +163,25 @@ describe('register columns (0.15.103): the default value of a column', () => {
     expect(columnDefaults(REGISTER_DEFS.find((d) => d.register_key === 'gecol'))).toEqual({});
   });
 });
+
+describe('register columns (0.15.3816, SUP-81): the default display width of a column', () => {
+  it('is admin only, is set from the column list, reaches the register table default and can be cleared', async () => {
+    await signIn('engineer');
+    expect(await errCode(api.put('/registers/gecol/fields/remark/width', { body: { width: 240, reason: 'Wider remark column' } }))).toBe('403:action_forbidden');
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await u.click(await screen.findByTestId('regcols-width-edit-remark'));
+    const dlg = await screen.findByTestId('column-width');
+    await u.clear(within(dlg).getByTestId('column-width-value'));
+    await u.type(within(dlg).getByTestId('column-width-value'), '240');
+    await u.type(within(dlg).getByTestId('column-width-reason'), 'Wider remark column');
+    await u.click(within(dlg).getByTestId('column-width-submit'));
+    await waitFor(() => expect(screen.getByTestId('regcols-width-remark')).toHaveTextContent('240'));
+    const { REGISTER_DEFS } = await import('@/mocks/registersData');
+    expect(REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields.find((f) => f.code === 'remark')?.display_width).toBe(240);
+    await api.put('/registers/gecol/fields/remark/width', { body: { width: null, reason: 'Back to the table default' } });
+    expect(REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields.find((f) => f.code === 'remark')?.display_width ?? null).toBeNull();
+  });
+});
+
