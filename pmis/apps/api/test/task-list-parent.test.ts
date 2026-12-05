@@ -22,6 +22,8 @@ let db: PgClient;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  // the list and template-field writes fire tpl_sync_all: take the template-version lock the other suites share (770101)
+  await db.query('SELECT pg_advisory_lock(770101)');
   await db.query(
     `INSERT INTO list_catalogues (code, name_en, critical, status, allow_other) VALUES ($1, $1, false, 'confirmed', false)`,
     [PARENT_LIST],
@@ -52,12 +54,15 @@ beforeAll(async () => {
     `INSERT INTO template_task_fields (task_code, field_key, label, field_type, list_catalogue) VALUES ('A1', $1, 'Zlp child', 'list', $2)`,
     [`v:${CHILD_KEY}`, CHILD_LIST],
   );
+  await db.query('SELECT pg_advisory_unlock(770101)');
 });
 afterAll(async () => {
+  await db.query('SELECT pg_advisory_lock(770101)');
   await db.query(
     `DELETE FROM template_task_fields WHERE field_key = ANY($1::text[])`,
     [[`v:${PARENT_KEY}`, `v:${CHILD_KEY}`]],
   );
+  await db.query('SELECT pg_advisory_unlock(770101)');
   await db.end();
   await app.close();
 });
