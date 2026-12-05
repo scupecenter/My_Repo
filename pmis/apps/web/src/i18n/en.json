@@ -609,6 +609,7 @@
     "late": "Late",
     "do_now": "Do now",
     "waiting": "Waiting on others",
+    "pool": "Claim pool",
     "nothing": "Nothing here",
     "empty_title": "You are all caught up",
     "empty_body": "No task is assigned to you in your regions.",
@@ -7811,7 +7812,8 @@
       "t_moved": "Tasks moved",
       "t_renamed": "Tasks renamed",
       "t_relinked": "Tasks with new links",
-      "t_closing": "Closing task changed"
+      "t_closing": "Closing task changed",
+      "t_pool": "Claim pool changed"
     },
     "show_columns": "Show columns",
     "show_table": "Show all tasks as a table",
@@ -8578,6 +8580,7 @@
     "milestone": "Milestone",
     "closes_milestone": "This task closes the milestone (replaces the current closing task of the milestone)",
     "counts_toward": "Counts toward the milestone",
+    "claim_pool": "Can be picked from the pool",
     "save_general": "Save general",
     "move_to_ms": "Move to milestone",
     "order_deps": "Order and dependencies",
@@ -8657,6 +8660,7 @@
     "change_t_renamed": "Task renamed",
     "change_t_relinked": "Order changed",
     "change_t_closing": "Closing task changed",
+    "change_t_pool": "Claim pool changed",
     "change_sla_changed": "SLA changed",
     "change_weight_changed": "Weight changed",
     "new_column": "New Site Master column",
