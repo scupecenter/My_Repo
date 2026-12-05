@@ -55,6 +55,13 @@ const schema = z.object({
   SMTP_ALLOW_PLAIN_AUTH: z.enum(['true', 'false']).optional(),
   SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   SMTP_HELO_NAME: z.string().optional(),
+  // Two-way calendar sync (FT-17, migration 4252). A provider is on only when its client id and secret are both set; the redirect URI is the
+  // OAuth callback of the API (GET /me/calendar-sync/callback) and must match the one registered with the provider.
+  GOOGLE_CALENDAR_CLIENT_ID: z.string().optional(),
+  GOOGLE_CALENDAR_CLIENT_SECRET: z.string().optional(),
+  OUTLOOK_CALENDAR_CLIENT_ID: z.string().optional(),
+  OUTLOOK_CALENDAR_CLIENT_SECRET: z.string().optional(),
+  CALENDAR_REDIRECT_URI: z.string().optional(),
   // Base of the links in mails, for example https://pmis.aljeel.local (no trailing slash). Empty: the links stay relative.
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
@@ -102,6 +109,19 @@ export interface WebPushConfig {
   subject: string;
 }
 
+/** One OAuth app registration for calendar sync (FT-17): the client id/secret live in the environment only, never in the database. */
+export interface CalendarOAuthClient {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
+
+/** Two-way calendar sync (FT-17, migration 4252). A provider is absent when its client id/secret are not both set. */
+export interface CalendarConfig {
+  google?: CalendarOAuthClient;
+  outlook?: CalendarOAuthClient;
+}
+
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
   databaseUrl: string;
@@ -126,6 +146,8 @@ export interface AppConfig {
   scan: ScanConfig;
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
+  /** Two-way calendar sync (FT-17). Absent providers cannot connect. */
+  calendar?: CalendarConfig;
   /** Base of the links in mails. */
   appBaseUrl?: string;
   /** Directory of the external anchor files of the integrity check. */
@@ -148,6 +170,25 @@ export function parseFrom(v: string): { address: string; header: string } | null
 }
 
 /** Web Push is on only when the public key, the private key and the contact subject (mailto: or https:) are all set. A half-set configuration stays off. */
+/** Two-way calendar sync (FT-17): a provider is configured only when its client id and secret are both set; the redirect URI is required then. A half-set provider is a configuration error, not a silent off. */
+function calendarFrom(v: z.infer<typeof schema>): CalendarConfig {
+  const e = (x: string | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
+  const redirect = e(v.CALENDAR_REDIRECT_URI);
+  const out: CalendarConfig = {};
+  const problems: string[] = [];
+  for (const [name, id, secret] of [
+    ['google', e(v.GOOGLE_CALENDAR_CLIENT_ID), e(v.GOOGLE_CALENDAR_CLIENT_SECRET)],
+    ['outlook', e(v.OUTLOOK_CALENDAR_CLIENT_ID), e(v.OUTLOOK_CALENDAR_CLIENT_SECRET)],
+  ] as const) {
+    if (id === undefined && secret === undefined) continue;
+    if (id === undefined || secret === undefined) problems.push(`${name === 'google' ? 'GOOGLE_CALENDAR_CLIENT_ID' : 'OUTLOOK_CALENDAR_CLIENT_ID'} and ${name === 'google' ? 'GOOGLE_CALENDAR_CLIENT_SECRET' : 'OUTLOOK_CALENDAR_CLIENT_SECRET'} go together (both or neither)`);
+    else if (!redirect) problems.push('CALENDAR_REDIRECT_URI is required when a calendar provider is configured');
+    else out[name] = { clientId: id, clientSecret: secret, redirectUri: redirect };
+  }
+  if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((p) => `  ${p}`).join('\n')}`);
+  return out;
+}
+
 function webPushFrom(v: z.infer<typeof schema>): WebPushConfig {
   const e = (x: string | undefined): string => (x ?? '').trim();
   const publicKey = e(v.VAPID_PUBLIC_KEY), privateKey = e(v.VAPID_PRIVATE_KEY), subject = e(v.VAPID_SUBJECT);
@@ -234,6 +275,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
+    calendar: calendarFrom(v),
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
