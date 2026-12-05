@@ -5,6 +5,9 @@ import { useProposeSiteChange, useUpdateSite, type SiteCustomField } from '@/api
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { useMe } from '@/api/hooks';
+import { roleCodesOf, useShowIfRules } from '@/api/showIfRules';
+import { showIfHolds } from '@/lib/showIf';
 
 /**
  * The site's custom fields (owner answer Q130: the yes/no field near_airport). A yes/no field the caller may edit is a switch; the others are shown as
@@ -18,9 +21,12 @@ export function SiteFields({ site }: { site: SiteDetail }) {
   const save = useUpdateSite(site.id);
   const propose = useProposeSiteChange(site.id);
   const [draft, setDraft] = useState<{ code: string; value: unknown; reason: string } | null>(null);
-  const fields = (site.custom_fields ?? []) as SiteCustomField[];
-  if (!fields.length) return null;
+  const customRules = useShowIfRules(true).data?.custom ?? {};
+  const viewerRoles = roleCodesOf(useMe(true).data);
   const values = (site.custom ?? {}) as Record<string, unknown>;
+  // UX-4 (display only): a field whose show-if rule does not hold for this site (other custom fields, the viewer's roles) is not shown; nothing is cleared or protected.
+  const fields = ((site.custom_fields ?? []) as SiteCustomField[]).filter((f) => showIfHolds(customRules[f.code], { data: values, state: 'new', roles: viewerRoles }, (f as { required?: boolean }).required));
+  if (!fields.length) return null;
   const label = (f: SiteCustomField) => (i18n.language === 'ar' && f.label_ar) || f.label_en;
   const show = (v: unknown) => (v === true ? t('common.yes') : v === false ? t('common.no') : v === undefined || v === null || v === '' ? '—' : String(v));
   const send = () => {
