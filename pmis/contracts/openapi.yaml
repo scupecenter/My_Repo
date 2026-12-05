@@ -6,6 +6,8 @@ info:
   description: |
     - 0.15.5000 (2026-12-05, I-3 stage 3): relation scheduling (migration 4209, mirror `db/sql/4209_relation_shifts.sql`). Additive. `GET`/`PUT /settings/relation-scheduling` (`getRelationScheduling`, `setRelationScheduling`), `GET /relation-shifts`, `POST /relation-shifts/{id}/close`, `GET /registers/{register_key}/{entity_id}/blocker-chain`. Seeded OFF with no pair. The daily job proposes moving a blocked date when its blocker ends later; it never writes a record.
     - 0.15.4996 (2026-12-05): typed record relations, stage 1 and 1b (migrations 4207 and 4208, mirror `db/sql/4208_blocked_by_open_warning.sql`: the `blocked_by_open` reviewer warning; the types are a catalogue: `GET`/`PUT /settings/relation-types`, `getRelationTypes`, `setRelationTypes`, `RelationTypes`) (migration 4207, mirror `db/sql/4207_record_relations.sql`; records review gap I-3). Additive. `GET`/`POST /registers/{register_key}/{entity_id}/relations` (`listRecordRelations`, `addRecordRelation`) and `DELETE .../relations/{relation_id}` (`removeRecordRelation`): blocks, duplicates, relates between two records of the same site; edit right on the source record; no cycle of blocks; audited; a relation changes no record. `RecordRelation`, `RecordRelationInput`.
+    - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
+    - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -14,6 +16,7 @@ info:
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
+    - 0.15.4636 (2026-12-03): DAY1-1 step 2, documentation only: the description of `POST /exports/master` names the system (`master_columns`) as the reference of the Master layout, not a workbook file. No path, schema or behaviour change.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -949,7 +952,7 @@ paths:
       tags: [notifications]
       operationId: readMyCalendarFeed
       summary: Read a personal calendar feed (secret link, no session)
-      description: 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
+      description: '0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. AI-3: an address that asks for more than 20 wrong links in a minute waits 2, 4, 8 ... up to 60 seconds and gets 429 `rate_limited` with `Retry-After` meanwhile; only wrong links count. The body is an iCalendar file of the owner''s own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.'
       security: []
       parameters:
         - { name: file, in: path, required: true, schema: { type: string, maxLength: 80 } }
@@ -960,6 +963,7 @@ paths:
             text/calendar:
               schema: { type: string }
         '404': {$ref: '#/components/responses/NotFound'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /me/push/subscribe:
     post:
       tags: [notifications]
@@ -8059,7 +8063,7 @@ paths:
       operationId: startMasterExport
       summary: Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
       description: |
-        All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
+        All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
         Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
         the comparison. Starting the export is audited.
 
