@@ -869,6 +869,7 @@ export function UnifiedFilter({
             collisionPadding={8}
             aria-label={t("filters.title")}
             data-testid="filter-popover"
+            data-sheet-mobile=""
             className="card z-[70] flex max-h-[min(34rem,var(--radix-popover-content-available-height))] w-[min(26rem,calc(100vw-1rem))] flex-col overflow-hidden p-2 text-sm shadow-lg max-sm:w-[calc(100vw-1rem)]"
           >
             {!step ? (
