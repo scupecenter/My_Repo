@@ -97,6 +97,7 @@ info:
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
     - 0.15.872 (2026-11-29): team overlay on the Sites calendar (N-087; no migration). Additive. New `GET /reports/team-calendar` (`getTeamCalendar`; View on `sites` and `reports`, the caller's regions only): open tasks with a planned date, at most 1000, each with `holder` (the person it is pinned to, or null when nobody claimed it), `late`, the site and the task name; optional `from`, `to`, `region_id`. Read only. No permission, role or default changes.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
+    - 0.15.864 (2026-11-29): show-if rule per register column, N-084 (migration 0864). Additive. `PUT /registers/{key}/fields/{code}/show-if` (`setRegisterFieldShowIf`, System Admin or delegate of `fields.edit`, reason, optional If-Match; `rule` null clears); `RegisterColumn.show_if` and `RegisterField.show_if`. The register form hides the column while the rule is false; the server does not refuse a value for a hidden column. The form also gets a step-by-step mode and a formatting bar on long text (screen only, no API).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
     - 0.15.480 (2026-11-28): frozen plans and variance against them (migration 0621, mirror `db/sql/620_plan_freezes.sql`). Additive. `GET`/`POST /plan-freezes`, `DELETE /plan-freezes/{freeze_id}` and `GET /plan-freezes/{freeze_id}/report`. A System Admin freezes the plan: the approved baseline date of each milestone of every active site is copied under a name; the official baselines are not changed. The report (view on the dashboard module, rows limited to the caller's regions, optional `region_id`) gives per stage, per region and for the 50 worst rows the rows, how many are done, done late, open past their frozen date, the average variance and the worst, in calendar days (actual minus the frozen date). Hide, never delete. Audit `plan_freeze_create`, `plan_freeze_hide`.
@@ -17605,6 +17606,44 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/{register_key}/fields/{code}/show-if:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldShowIf
+      summary: Set or clear the show-if rule of a register column
+      description: |
+        0.15.864 (N-084). System Admin or a delegate of `fields.edit` (403 otherwise). The register form hides the column while the rule is false and does not send its value; the server does not refuse a value for a hidden column. `rule` is `{field, op, value}`: `field` is another active column of the same register (422 `unknown_column`; 422 `loop` when that column is shown only by this one), `op` is eq, ne (text value), in (list of 1 to 50 texts), filled or empty (no value). `rule` null clears it. If-Match (the column version) is optional. Audited (`register_field_show_if`).
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule, reason]
+              properties:
+                rule: { type: [object, 'null'], properties: { field: { type: string }, op: { type: string, enum: [eq, ne, in, filled, empty] }, value: {} } }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  show_if: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /registers/{register_key}/fields-order:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -33336,6 +33375,7 @@ components:
         in_export: { type: boolean }
         import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         default_value: { description: '0.15.154. Prefilled on a new record (null or absent = none).' }
+        show_if: { type: [object, 'null'], description: '0.15.864. Show-if rule of the column (null or absent = always shown).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server.' }
         is_active: { type: boolean }
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
@@ -33487,6 +33527,7 @@ components:
           items: { $ref: '#/components/schemas/RegisterFieldColumn' }
         in_list: { type: boolean }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
+        show_if: { type: object, description: '0.15.864. Show-if rule: the column shows only while the column `field` matches (`op` eq, ne, in, filled, empty; `value`). Absent = always shown.', properties: { field: { type: string }, op: { type: string, enum: [eq, ne, in, filled, empty] }, value: {} } }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
         is_custom: { type: boolean }
         section: { type: [string, 'null'], description: '0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields.' }

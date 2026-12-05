@@ -283,6 +283,28 @@ export const registerColumnHandlers = [
     c.version += 1;
     return HttpResponse.json({ code: c.code, version: c.version, default_value: value });
   }),
+  http.put(`${B}/registers/:key/fields/:code/show-if`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const st = state(String(params.key));
+    const c = st?.fields.find((f) => f.code === params.code);
+    if (!st || !c) return problem(404, "not_found", "The column does not exist.");
+    const b = (await request.json()) as { rule?: { field?: string; op?: string; value?: unknown } | null; reason?: string };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    const rule = b.rule ?? null;
+    if (rule) {
+      if (!rule.field || rule.field === params.code || !st.fields.some((f) => f.code === rule.field && f.is_active)) return invalid("/rule/field", "unknown_column");
+      if (!["eq", "ne", "in", "filled", "empty"].includes(String(rule.op))) return invalid("/rule/op", "invalid");
+      const back = (st.fields.find((f) => f.code === rule.field) as { show_if?: { field?: string } | null } | undefined)?.show_if;
+      if (back?.field === params.code) return invalid("/rule/field", "loop");
+    }
+    (c as { show_if?: unknown }).show_if = rule;
+    const rf = REGISTER_DEFS.find((d) => d.register_key === params.key)?.fields.find((f) => f.code === params.code);
+    if (rf) (rf as { show_if?: unknown }).show_if = rule ?? undefined;
+    c.version += 1;
+    return HttpResponse.json({ code: c.code, version: c.version, show_if: rule });
+  }),
   http.delete(
     `${B}/registers/:key/fields/:code`,
     async ({ params, request }) => {

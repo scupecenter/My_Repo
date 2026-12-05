@@ -220,6 +220,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   // a copy starts dirty: it is unsaved input, so leaving it asks first and the draft keeps it
   const [dirty, setDirty] = useState((!!copyOf || !!linkTo) && !record);
   const [tried, setTried] = useState(false);
+  // N-084: step-by-step mode (one form section at a time); a choice of the screen only
+  const [wiz, setWiz] = useState(false);
+  const [step, setStep] = useState(0);
   const [server, setServer] = useState<Record<string, FieldIssue>>({});
   const [rejecting, setRejecting] = useState(false);
   const [triaging, setTriaging] = useState<TriageOp | null>(null);
@@ -457,7 +460,13 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               </div>
             </section>
           )}
-          {sections.map((s) => (
+          {editable && sections.length > 1 && (
+            <div className="flex items-center justify-between gap-2" data-testid="reg-wizard-bar">
+              <label className="flex items-center gap-2 text-sm" title={t('regWizard.hint')}><input type="checkbox" role="switch" data-testid="reg-wizard-toggle" checked={wiz} onChange={(e) => { setWiz(e.target.checked); setStep(0); }} />{t('regWizard.toggle')}</label>
+              {wiz && <span className="text-sm text-mute" data-testid="reg-wizard-count">{t('regWizard.step', { n: Math.min(step, sections.length - 1) + 1, total: sections.length })}</span>}
+            </div>
+          )}
+          {sections.filter((_, i) => !(wiz && editable) || i === Math.min(step, sections.length - 1)).map((s) => (
             <section key={s.id} aria-labelledby={`rs-${s.id}`} data-testid={`reg-section-${s.id}`} className="space-y-2">
               <h3 id={`rs-${s.id}`} className="font-semibold">{t(`regSections.${s.id}`, { defaultValue: (lang === 'ar' && s.title_ar) || s.title })}</h3>
               <div className="grid grid-cols-2 gap-3">
@@ -500,6 +509,12 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               </div>
             </section>
           ))}
+          {wiz && editable && sections.length > 1 && (
+            <div className="flex justify-between gap-2" data-testid="reg-wizard-nav">
+              <button type="button" className="btn" data-testid="reg-wizard-back" disabled={step <= 0} onClick={() => setStep((n) => Math.max(0, n - 1))}>{t('regWizard.back')}</button>
+              <button type="button" className="btn btn-primary" data-testid="reg-wizard-next" disabled={step >= sections.length - 1} onClick={() => setStep((n) => Math.min(sections.length - 1, n + 1))}>{t('regWizard.next')}</button>
+            </div>
+          )}
           {hasContractor && (
             <section aria-labelledby="rs-contractor" data-testid="reg-section-contractor" className="space-y-2">
               <h3 id="rs-contractor" className="font-semibold">{t('registers.contractor')}</h3>

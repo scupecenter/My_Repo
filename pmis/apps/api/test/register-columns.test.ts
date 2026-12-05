@@ -417,6 +417,29 @@ describe('default value of a column (0254)', () => {
   });
 });
 
+describe('show-if rule of a column (0864)', () => {
+  const sif = (code: string, rule: unknown, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/show-if`, { rule, reason: REASON }, headers);
+  it('sets, serves to the form, validates, refuses a loop, clears and is admin only', async () => {
+    expect((await add({ code: 'c_sif_kind', label_en: 'Kind', field_type: 'text' })).status).toBe(201);
+    expect((await add({ code: 'c_sif_why', label_en: 'Why', field_type: 'text' })).status).toBe(201);
+    expect((await sif('c_sif_why', { field: 'c_sif_kind', op: 'eq', value: 'other' }, plain)).status).toBe(403);
+    const ok = await sif('c_sif_why', { field: 'c_sif_kind', op: 'eq', value: 'other' });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.show_if).toEqual({ field: 'c_sif_kind', op: 'eq', value: 'other' });
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; show_if?: unknown }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_sif_why')?.show_if).toEqual({ field: 'c_sif_kind', op: 'eq', value: 'other' });
+    expect((await sif('c_sif_why', { field: 'c_sif_why', op: 'filled' })).status).toBe(422);
+    expect((await sif('c_sif_why', { field: 'no_such_col', op: 'filled' })).status).toBe(422);
+    expect((await sif('c_sif_why', { field: 'c_sif_kind', op: 'between', value: 'x' })).status).toBe(422);
+    expect((await sif('c_sif_why', { field: 'c_sif_kind', op: 'filled', value: 'x' })).status).toBe(422);
+    expect((await sif('c_sif_kind', { field: 'c_sif_why', op: 'filled' })).status).toBe(422);
+    expect((await sif('c_sif_why', { field: 'c_sif_kind', op: 'in', value: ['a', 'b'] }, admin, { 'If-Match': '"999"' })).status).toBe(412);
+    expect((await sif('c_sif_why', null)).status).toBe(200);
+    expect((await field('c_sif_why'))?.show_if ?? null).toBeNull();
+  });
+});
+
 describe('prefill from the latest record of the site (0776, B3)', () => {
   const prefill = (code: string, enabled: boolean, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/prefill-from-last`, { enabled, reason: REASON }, headers);
   it('sets, serves to the form, is admin only and audited; the team columns are seeded on; the server never fills a record', async () => {

@@ -1,4 +1,17 @@
 {
+  "regWizard": {
+    "toggle": "Step by step",
+    "hint": "Show one form section at a time",
+    "step": "Step {{n}} of {{total}}",
+    "back": "Back",
+    "next": "Next"
+  },
+  "richNote": {
+    "bar": "Text formatting",
+    "bold": "Bold",
+    "italic": "Italic",
+    "bullet": "Bullet list"
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
@@ -6179,6 +6192,20 @@
     "move_up": "Move {{code}} up",
     "move_down": "Move {{code}} down",
     "default_value": "Default",
+    "show_if": "Show if",
+    "show_if_edit": "Show-if rule of {{code}}",
+    "show_if_title": "Show-if rule of {{code}}",
+    "show_if_note": "The form shows this column only while the rule is true. It is a screen rule: it does not stop a value from being sent. Leave Always shown to remove the rule.",
+    "show_if_field": "Column to test",
+    "show_if_always": "Always shown",
+    "show_if_op": "Condition",
+    "show_if_value": "Value",
+    "show_if_values_hint": "Values separated by commas",
+    "op_eq": "equals",
+    "op_ne": "is not",
+    "op_in": "is one of",
+    "op_filled": "is filled",
+    "op_empty": "is empty",
     "default_edit": "Default value of {{code}}",
     "default_title": "Default value of {{code}}",
     "default_note": "Prefilled on a new record and shown as prefilled; the person can change it. The server never fills it in by itself (imports and API calls are unchanged).",

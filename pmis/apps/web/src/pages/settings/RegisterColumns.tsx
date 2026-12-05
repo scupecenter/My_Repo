@@ -3,7 +3,7 @@ import { InlineCell } from '@/components/InlineCell';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useUpdateColumn } from '@/api/registerColumns';
+import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useSetColumnShowIf, useUpdateColumn } from '@/api/registerColumns';
 import { useRegisterDefs } from '@/api/registers';
 import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { FieldInput, showValue } from '@/components/RegisterFields';
@@ -22,7 +22,7 @@ import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMen
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
-  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn };
+  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'showif'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn };
 
 /** 0.15.103: the column types that can carry a default value (the database refuses the others). */
 const DEFAULTABLE = ['text', 'long_text', 'email', 'phone', 'link', 'number', 'currency', 'percentage', 'date', 'yes_no', 'list', 'multi_list'];
@@ -124,6 +124,8 @@ function RegisterColumnsOf() {
   const setDefault = useSetColumnDefault(key);
   const setPrefill = useSetColumnPrefill(key);
   const [dval, setDval] = useState<unknown>('');
+  const setShowIf = useSetColumnShowIf(key);
+  const [sif, setSif] = useState<{ field: string; op: string; value: string }>({ field: '', op: 'eq', value: '' });
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState({ en: '', ar: '' });
@@ -203,7 +205,7 @@ function RegisterColumnsOf() {
           <table className="w-full text-sm" data-testid="regcols-table">
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
-              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
+              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.show_if')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
             </tr></thead>
             <tbody>
               {fields.map((c, i) => (
@@ -231,6 +233,16 @@ function RegisterColumnsOf() {
                             ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-default-edit-${c.code}`} aria-label={t('regcols.default_edit', { code: c.code })} title={t('regcols.default_edit', { code: c.code })}
                                 onClick={() => { setDval(dv ?? ''); setDlg({ k: 'default', c }); }}><TextCursorInput size={14} /></button>
                             : null}
+                        </span>
+                      ); })()}
+                  </td>
+                  <td className="p-2" data-testid={`regcols-showif-${c.code}`}>
+                    {(() => { const r = (c as { show_if?: { field: string; op: string; value?: string | string[] } | null }).show_if;
+                      return (
+                        <span className="inline-flex items-center gap-1">
+                          <span className={r ? '' : 'text-mute'}>{r ? `${r.field} ${t(`regcols.op_${r.op}`)} ${Array.isArray(r.value) ? r.value.join(', ') : (r.value ?? '')}`.trim() : '—'}</span>
+                          {c.is_active ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-showif-edit-${c.code}`} aria-label={t('regcols.show_if_edit', { code: c.code })} title={t('regcols.show_if_edit', { code: c.code })}
+                            onClick={() => { setSif(r ? { field: r.field, op: r.op, value: Array.isArray(r.value) ? r.value.join(', ') : (r.value ?? '') } : { field: '', op: 'eq', value: '' }); setDlg({ k: 'showif', c }); }}><Eye size={14} /></button> : null}
                         </span>
                       ); })()}
                   </td>
@@ -270,6 +282,25 @@ function RegisterColumnsOf() {
         onSubmit={(reason) => dlg?.k === 'delete' && void run(async () => { const r = await del.mutateAsync({ code: dlg.c.code, reason }); toast(r.mode === 'deleted' ? t('regcols.deleted') : t('regcols.deactivated')); }, '')}>
         {impact.isLoading && <p className="text-mute">{t('common.loading')}</p>}
         {impact.data && <p data-testid="column-delete-mode">{impact.data.delete_mode === 'hard' ? t('regcols.delete_hard') : t('regcols.delete_deactivate', { count: impact.data.usage.records_with_value ?? 0 })}</p>}
+      </FormDialog>
+
+      <FormDialog inline open={dlg?.k === 'showif'} onClose={close} testid="column-showif" title={dlg?.k === 'showif' ? t('regcols.show_if_title', { code: dlg.c.code }) : ''} error={err} busy={setShowIf.isPending}
+        onSubmit={(reason) => dlg?.k === 'showif' && void run(() => setShowIf.mutateAsync({ code: dlg.c.code, version: dlg.c.version, rule: sif.field ? { field: sif.field, op: sif.op, ...(sif.op === 'eq' || sif.op === 'ne' ? { value: sif.value } : sif.op === 'in' ? { value: sif.value.split(',').map((x) => x.trim()).filter(Boolean) } : {}) } : null, reason }), t('regcols.saved'))}>
+        <div className="space-y-2">
+          <p className="text-sm text-mute">{t('regcols.show_if_note')}</p>
+          <select className="input" data-testid="column-showif-field" aria-label={t('regcols.show_if_field')} value={sif.field} onChange={(e) => setSif({ ...sif, field: e.target.value })}>
+            <option value="">{t('regcols.show_if_always')}</option>
+            {fields.filter((x) => x.is_active && dlg?.k === 'showif' && x.code !== dlg.c.code).map((x) => <option key={x.code} value={x.code}>{x.code}</option>)}
+          </select>
+          {sif.field !== '' && (
+            <>
+              <select className="input" data-testid="column-showif-op" aria-label={t('regcols.show_if_op')} value={sif.op} onChange={(e) => setSif({ ...sif, op: e.target.value })}>
+                {['eq', 'ne', 'in', 'filled', 'empty'].map((o) => <option key={o} value={o}>{t(`regcols.op_${o}`)}</option>)}
+              </select>
+              {['eq', 'ne', 'in'].includes(sif.op) && <input className="input" data-testid="column-showif-value" aria-label={t('regcols.show_if_value')} placeholder={sif.op === 'in' ? t('regcols.show_if_values_hint') : ''} value={sif.value} onChange={(e) => setSif({ ...sif, value: e.target.value })} />}
+            </>
+          )}
+        </div>
       </FormDialog>
 
       <FormDialog inline open={dlg?.k === 'default'} onClose={close} testid="column-default" title={dlg?.k === 'default' ? t('regcols.default_title', { code: dlg.c.code }) : ''} error={err} busy={setDefault.isPending}
