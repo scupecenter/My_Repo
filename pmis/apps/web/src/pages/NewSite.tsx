@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
+import { DraftRegion } from '@/components/DraftRegion';
 import { useWorkflowVersions } from '@/api/workflowEditor';
 import { useCreateSiteDraft, useDecideSiteDraft, useDiscardSiteDraft, useRegions, useSiteDrafts, useSubmitSiteDraft, useUpdateSiteDraft } from '@/api/sites';
 import type { SiteDraft, SiteDraftInput } from '@/api/types';
@@ -142,7 +143,8 @@ export function NewSite() {
   return (
     <div data-testid="page-new-site">
       <PageHeader title={t('newSite.title')} subtitle={t('newSite.subtitle')} context={<Link className="btn ms-auto px-2 py-1 text-xs" to="/sites" data-testid="ns-back">{t('newSite.back')}</Link>} />
-      <form className="card mb-6 space-y-4 p-4" data-testid="new-site-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <DraftRegion id="new-site" scope="pages" className="mb-6">
+      <form className="card space-y-4 p-4" data-testid="new-site-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <h2 className="text-lg font-bold">{editing ? t('newSite.edit_title', { code: editing.site_code }) : t('newSite.form_title')}</h2>
         {saved && <div role="status" className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ns-saved-warnings"><p className="font-semibold">{t('newSite.warn.saved_title', { code: saved.code })}</p>{warnList(saved.warnings, 'ns-saved-warning-list')}</div>}
         {formError && <p role="alert" className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="ns-form-error">{formError}</p>}
@@ -181,6 +183,7 @@ export function NewSite() {
           {editing && <button type="button" className="btn" data-testid="ns-cancel-edit" onClick={reset}>{t('common.cancel')}</button>}
         </div>
       </form>
+      </DraftRegion>
 
       <section aria-labelledby="ns-drafts-title">
         <h2 id="ns-drafts-title" className="mb-2 text-lg font-bold">{t('newSite.drafts')}</h2>
