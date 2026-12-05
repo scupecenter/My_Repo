@@ -53,7 +53,7 @@ interface AddressRow {
   site_id: string | null; allowed_senders: string[]; secret_enc: string; enabled: boolean; owner_id: string;
 }
 
-/** Email-in (FT-15, contract 0.15.4250, migration 4250): a per-register inbound address turns a forwarded mail into a register record. */
+/** Email-in (FT-15, contract 0.15.4267, migration 4267): a per-register inbound address turns a forwarded mail into a register record. */
 @Injectable()
 export class MailInboundService {
   private readonly log = new Logger('MailInbound');
