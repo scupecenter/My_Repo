@@ -79,9 +79,9 @@ function expected(r: RegisterRecord, op: RecordOp): RegisterRecordState {
 /** Submit, review, approve, reject (note) and void (reason): optimistic, If-Match = record version, rolled back on failure. */
 export function useRecordOp(key: string) {
   const qc = useQueryClient();
-  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; op: RecordOp; note?: string }, { rollback: () => void; before?: RegisterRecord }>({
-    mutationFn: ({ record, op, note }) =>
-      api.post(`/registers/${key}/records/${record.id}/${op}`, { version: record.version, ...(op === 'reject' ? { body: { note } } : op === 'void' ? { body: { reason: note } } : {}) }),
+  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; op: RecordOp; note?: string; linkOverrideReason?: string }, { rollback: () => void; before?: RegisterRecord }>({
+    mutationFn: ({ record, op, note, linkOverrideReason }) =>
+      api.post(`/registers/${key}/records/${record.id}/${op}`, { version: record.version, ...(op === 'reject' ? { body: { note } } : op === 'void' ? { body: { reason: note } } : op === 'submit' && linkOverrideReason ? { body: { link_override_reason: linkOverrideReason } } : {}) }),
     onMutate: async ({ record, op }) => {
       await qc.cancelQueries({ queryKey: ['register-record', key, record.id] });
       const before = qc.getQueryData<RegisterRecord>(['register-record', key, record.id]);

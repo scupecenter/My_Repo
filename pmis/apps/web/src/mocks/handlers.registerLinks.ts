@@ -16,6 +16,13 @@ export const resetRegisterLinks = () => { links = SEED.map((l) => ({ ...l })); v
 const isAdmin = () => viewer()?.key === 'pm';
 
 export const registerLinksHandlers = [
+  http.get(`${B}/settings/register-links/required-preview`, ({ request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const u = new URL(request.url);
+    return HttpResponse.json({ from_register: u.searchParams.get('from_register') ?? '', field: u.searchParams.get('field') ?? '', would_block: 2 });
+  }),
   http.get(`${B}/settings/register-links`, () => {
     const g = guard();
     if (g) return g;
