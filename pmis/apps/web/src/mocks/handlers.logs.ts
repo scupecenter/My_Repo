@@ -114,7 +114,7 @@ export const logsHandlers = [
   }),
   http.get(`${B}/audit-log/exports/:id/download`, () => new HttpResponse('﻿"id","at","action"\r\n"905","2026-11-02T09:41:12.004211Z","register_record_update"\r\n',
     { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="GSDN_AuditLog_20261102.csv"' } })),
-  // migration 2928_audit_log_retention_export: the audit archive export (System Admin only; the mock seeds one archived row)
+  // migration 8014_audit_log_retention_export: the audit archive export (System Admin only; the mock seeds one archived row)
   http.post(`${B}/audit-log/archive/exports`, () => {
     const g = guard(); if (g) return g;
     const id = crypto.randomUUID(); exportsDone.set(id, 'audit_archive_export');

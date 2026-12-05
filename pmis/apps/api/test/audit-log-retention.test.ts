@@ -75,7 +75,7 @@ describe('migration 2928_audit_log_retention: audit_log retention', () => {
     await expect(db.query(`SELECT * FROM audit_archive_read('{}'::jsonb, 10)`)).rejects.toThrow(/System Admin/);
   });
 
-  it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 2928_audit_log_retention_export)', async () => {
+  it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 8014_audit_log_retention_export)', async () => {
     await oldRow(390, 'retention_export_old');
     await db.query('SELECT log_purge_audit_log() AS n');
 

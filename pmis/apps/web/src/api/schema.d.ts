@@ -4502,7 +4502,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Export the archived prefix of the Audit Log as CSV (migration 2928_audit_log_retention_export)
+         * Export the archived prefix of the Audit Log as CSV (migration 8014_audit_log_retention_export)
          * @description System Admin only (403 `action_forbidden` otherwise). Above the row cap the export is refused with the exact count (`too_many_rows`), never cut. Start, refusal, completion and every download ride the Audit Log. Filter by `from`, `to`, `action`, `q`.
          */
         post: operations["exportAuditArchive"];

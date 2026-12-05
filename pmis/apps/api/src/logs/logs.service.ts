@@ -124,7 +124,7 @@ const exportSecBody = z.object({
   from: z.string().optional(), to: z.string().optional(), event: z.array(z.string()).max(30).optional(), outcome: z.string().optional(), q: z.string().max(200).optional(),
   user_id: z.string().optional(), ip: z.string().optional(),
 }).strict();
-/** The log export kinds. audit_archive_export (migration 2928_audit_log_retention_export) is the file export of the archived prefix; System Admin only. */
+/** The log export kinds. audit_archive_export (migration 8014_audit_log_retention_export) is the file export of the archived prefix; System Admin only. */
 type LogExportKind = 'audit_export' | 'security_export' | 'audit_archive_export';
 const exportArchiveBody = z.object({
   from: z.string().optional(), to: z.string().optional(), action: z.string().max(80).optional(), q: z.string().max(200).optional(),

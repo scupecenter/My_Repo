@@ -17,5 +17,5 @@ The nightly job (`log_purge`) calls `log_purge_audit_log()` beside the other pur
 ## The archive
 `audit_log_archive` is append-only (its own block triggers, no purge exception), RLS on with no policy (no direct path), written only by the purge as the definer, and read by a System Admin through `audit_archive_read` (`GET /audit-log/archive`), which audits every read. No new permission key.
 
-## Exporting the archive (migration 2928_audit_log_retention_export)
+## Exporting the archive (migration 8014_audit_log_retention_export)
 `POST /audit-log/archive/exports` streams the archived prefix (optionally filtered by `from` / `to` / `action` / `q`) through the same job engine as the live exports and the Security Log, so it reuses the row cap, the idempotency key, the requester-only download and the 7-day file expiry. It is System Admin only — no permission key: the archive is the purge's own copy, the System Admin already sees it through the reader, and giving the export to a scoped admin would hand out rows outside their scope. Above the cap the export is refused with the exact count, never cut. Start, refusal, completion and every download ride the Audit Log (`audit_archive.export_*`). The web page carries an admin-only **Archive (CSV)** button (labels in EN/AR); no new setting — the feature exists exactly where the retention setting lives.

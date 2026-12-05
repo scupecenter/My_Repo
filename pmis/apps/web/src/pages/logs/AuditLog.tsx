@@ -133,7 +133,7 @@ export function AuditLog() {
     }
   };
   const doExport = () => { setExporting(true); exportAuditLog(f).then(() => toast(t('logs.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExporting(false)); };
-  // The archived prefix (migration 2928_audit_log_retention_export) exports unfiltered: it is the purge's own copy, usually small and always System Admin only.
+  // The archived prefix (migration 8014_audit_log_retention_export) exports unfiltered: it is the purge's own copy, usually small and always System Admin only.
   const doExportArchive = () => { setExportingArc(true); exportAuditArchive().then(() => toast(t('logs.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExportingArc(false)); };
   const check = () => { setTooLarge(false); verify.mutate('audit', { onSuccess: setRes, onError: (e) => (isTooLarge(e) ? setTooLarge(true) : toast(errText(e, t), 'err')) }); };
   return (
