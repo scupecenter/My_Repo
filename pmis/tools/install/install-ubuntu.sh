@@ -641,7 +641,7 @@ TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
 # could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits (PMIS_IMPORT_*) are kept
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
-KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/pmis.env" || true )
+KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES|VAPID_PUBLIC_KEY|VAPID_PRIVATE_KEY|VAPID_SUBJECT)=' "$CONF_DIR/pmis.env" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
@@ -692,6 +692,9 @@ PREV_CSP_MODE='$CSP_MODE'
 EOF
 umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/pmis.env"; chmod 640 "$CONF_DIR/pmis.env"; chmod 600 "$CONF_DIR/install.conf"
+# Web Push keys: made once and kept (a new pair breaks every browser subscription saved so far). The contact is the admin email, or the site address on an update.
+if [[ -n ${ADMIN_EMAIL:-} ]]; then VAPID_CONTACT="mailto:$ADMIN_EMAIL"; else VAPID_CONTACT="https://$SERVER_NAME"; fi
+bash "$SCRIPT_DIR/vapid-ensure.sh" "$CONF_DIR/pmis.env" "$VAPID_CONTACT" "$API_SRC"
 
 cat > /etc/systemd/system/gsdn-pmis-api.service <<EOF
 [Unit]
