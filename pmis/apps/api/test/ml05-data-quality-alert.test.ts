@@ -68,4 +68,15 @@ describe('data quality alert job functions (6206)', () => {
     expect((await db.query('SELECT data_quality_job_counts() AS c')).rows[0].c).toEqual({});
     await db.query('ROLLBACK');
   });
+
+  it('the scheduler registry holds the toggle: switched off, the job writes nothing', async () => {
+    expect((await db.query(`SELECT cadence, is_active FROM job_registry WHERE code = 'data_quality_alert'`)).rows[0]).toMatchObject({ cadence: 'daily', is_active: true });
+    await asJob();
+    await db.query('SET LOCAL session_replication_role = replica');
+    await db.query(`UPDATE job_registry SET is_active = false WHERE code = 'data_quality_alert'`);
+    await db.query('SET LOCAL session_replication_role = origin');
+    expect((await db.query(`SELECT job_enabled('data_quality_alert') AS on`)).rows[0].on).toBe(false);
+    expect((await db.query('SELECT data_quality_job_run() AS n')).rows[0].n).toBe(0);
+    await db.query('ROLLBACK');
+  });
 });

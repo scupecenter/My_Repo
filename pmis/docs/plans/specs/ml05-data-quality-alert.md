@@ -14,3 +14,6 @@ The checks of Settings > Data > Quality (0476) were pull-only. A new orphan, an 
 
 ## Tests
 `ml05-data-quality-alert.test.ts` (refusals, counts, dedup per day, audit row, off and empty settings); web `DataQualityCheckParam.test.tsx`.
+
+## Admin toggle (restored from PR 3000)
+The scheduler registry row `data_quality_alert` (Settings > Schedules, `job_enabled`, a missing row means on) switches the daily alert off; `data_quality_job_run()` returns 0 while it is off. The report settings (`data_quality.report`) still choose the checks.

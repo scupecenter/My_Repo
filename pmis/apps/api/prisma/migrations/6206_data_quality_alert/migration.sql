@@ -75,6 +75,7 @@ DECLARE
   lbl_ar jsonb := '{"site_required_empty": "مواقع حقولها المطلوبة فارغة", "dates_out_of_order": "مهام تواريخها غير مرتبة", "site_without_contractor": "مواقع بلا مقاول", "orphan_ids": "مراجع مكسورة (معرّفات يتيمة)", "missing_photos": "مستندات صورها أقل من المطلوب"}';
 BEGIN
   PERFORM public.data_quality_job_gate();
+  IF NOT public.job_enabled('data_quality_alert') THEN RETURN 0; END IF;  -- the admin toggle of the scheduler registry (Settings > Schedules)
   counts := public.data_quality_job_counts();
   FOR k, v IN SELECT key, (value #>> '{}')::bigint FROM jsonb_each(counts) ORDER BY key COLLATE "C" LOOP
     CONTINUE WHEN v IS NULL OR v <= 0;
@@ -113,3 +114,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION data_quality_job_run() TO pmis_app;
   END IF;
 END $$;
+
+-- The toggle: one row of the scheduler registry (1097), so a System Admin switches the daily alert on or off in Settings > Schedules. A missing row means ON.
+INSERT INTO job_registry (code, label_en, label_ar, cadence)
+VALUES ('data_quality_alert', 'Data quality alert', 'تنبيه جودة البيانات', 'daily')
+ON CONFLICT (code) DO NOTHING;
