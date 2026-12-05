@@ -1,5 +1,8 @@
 import { WeatherBadge } from '@/components/WeatherBadge';
-import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { RoutePlanner } from '@/components/RoutePlanner';
+import { useSiteMap } from '@/api/dashboard';
+import { nearestOrder, type Stop } from '@/lib/routePlan';
+import { Route as RouteIcon, ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -106,6 +109,17 @@ export function DailyPlan() {
       toast(t('dailyPlan.copy_failed'), 'err');
     }
   };
+  // CP-04: the visit order of the sites of the shown plan (nearest-next from the first site, the rule of the site map); nothing is saved
+  const siteMap = useSiteMap(true);
+  const [route, setRoute] = useState<Stop[]>([]);
+  const planRoute = () => {
+    const byId = new Map((siteMap.data?.items ?? []).map((x) => [x.id, x]));
+    const seen = new Set<string>();
+    const stops: Stop[] = [];
+    for (const r of rows) { const x = byId.get(r.site_id); if (x && !seen.has(r.site_id)) { seen.add(r.site_id); stops.push(x); } }
+    if (stops.length === 0) { toast(t('dailyPlan.route_none'), 'err'); return; }
+    setRoute(nearestOrder(stops));
+  };
   const importer = useImportDailyPlan();
   const importInput = useRef<HTMLInputElement>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -170,10 +184,13 @@ export function DailyPlan() {
               { id: 'export', label: t('dailyPlan.export'), icon: <Download size={16} aria-hidden />, testid: 'daily-plan-export', disabled: !progress.data, onSelect: doExport },
               { id: 'template', label: t('dailyPlan.template'), icon: <FileSpreadsheet size={16} aria-hidden />, testid: 'daily-plan-template', disabled: !progress.data, onSelect: doTemplate },
               ...(plans.some((p) => p.can_edit) ? [{ id: 'import', label: t('dailyPlan.import'), icon: <Upload size={16} aria-hidden />, testid: 'daily-plan-import', onSelect: () => importInput.current?.click() }] : []),
+              { id: 'route', label: t('dailyPlan.route_order'), icon: <RouteIcon size={16} aria-hidden />, testid: 'daily-plan-route', disabled: rows.length === 0 || !siteMap.data, onSelect: planRoute },
               { id: 'copy', label: t('dailyPlan.copy'), icon: <ClipboardCopy size={16} aria-hidden />, testid: 'daily-plan-copy', disabled: !progress.data || !tomorrow.data, onSelect: () => void copy() },
             ]} />
         </span>
       </div>
+
+      {route.length > 0 && <RoutePlanner stops={route} onChange={setRoute} regionName={(id) => { const p = planOf(id); return p ? regionName(p) : String(id); }} />}
 
       {plans.length > 0 && (
         <ul className="flex flex-wrap gap-2" data-testid="daily-plan-regions">
