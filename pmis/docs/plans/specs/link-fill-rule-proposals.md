@@ -16,4 +16,4 @@
 - Procurement: one optional field. Invoices: one inactive fill-rule proposal on its existing order link.
 
 ## Rollout
-- Migration 4282 with its byte-identical db/sql mirror, additive and idempotent; the rule is inert until enabled. Not run locally; CI is the first run.
+- Migration 8039 with its byte-identical db/sql mirror, additive and idempotent; the rule is inert until enabled. Not run locally; CI is the first run.

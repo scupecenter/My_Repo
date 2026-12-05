@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { superDb } from './helpers';
 
-/** Automation review item 1 (migration 4282): the first proposed link-fill rule, seeded inactive. */
+/** Automation review item 1 (migration 8039): the first proposed link-fill rule, seeded inactive. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
@@ -12,7 +12,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe('link-fill rule proposals (4282)', () => {
+describe('link-fill rule proposals (8039)', () => {
   it('seeds procurement.invoice_no as an optional field', async () => {
     const rows = await q<{ code: string; required: boolean; is_active: boolean }>(
       db,

@@ -1,6 +1,6 @@
--- 4282_link_fill_rule_proposals (automation review item 1): the first proposed link-fill rule, seeded INACTIVE.
+-- 8039_link_fill_rule_proposals (automation review item 1): the first proposed link-fill rule, seeded INACTIVE.
 -- Additive; no table, no grant, no permission change; nothing is deleted. The rule writes nothing until it is switched on in Settings.
--- Mirror: db/sql/4282_link_fill_rule_proposals.sql (kept identical to prisma/migrations/4282_link_fill_rule_proposals/migration.sql).
+-- Mirror: db/sql/8039_link_fill_rule_proposals.sql (kept identical to prisma/migrations/8039_link_fill_rule_proposals/migration.sql).
 --
 -- The link-fill engine (0772) ships seeded empty: nothing fires until a rule exists and is active. The review asks for a proposed rule set as inactive rows,
 -- each switched on only by the owner in Settings (each rule writes data, so each needs his yes). The first proposal: when an invoice is approved, the order
