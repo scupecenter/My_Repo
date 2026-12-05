@@ -456,6 +456,8 @@ describe('hybrid mode list', () => {
       'GET /companies/:id/documents/:doc_id/file', 'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items',
       'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
       'PUT /companies/:id/onboarding/:item',
+      'GET /settings/status-site-link',
+      'PUT /settings/status-site-link',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

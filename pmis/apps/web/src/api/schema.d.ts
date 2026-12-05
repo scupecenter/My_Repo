@@ -11274,6 +11274,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/status-site-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site-on-a-status-update switch (0.15.5146)
+         * @description Every signed-in user reads (the Weekly status form needs it). `can_edit` is true only for a System Admin or an all-regions delegate of `admin.settings`.
+         */
+        get: operations["getStatusSiteLink"];
+        /**
+         * Switch the site on a status update (System Admin or all-regions delegate, step-up, reason, If-Match, audited)
+         * @description 0.15.5146. Audited as `status_site_link_update`. While off, a `site_id` on `POST /status-updates` or `PATCH /status-updates/{update_id}` is refused 403 `action_forbidden`.
+         */
+        put: operations["setStatusSiteLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recycle-bin": {
         parameters: {
             query?: never;
@@ -30288,10 +30312,34 @@ export interface components {
             team?: string;
             health: components["schemas"]["StatusHealth"];
             summary: string;
+            /**
+             * Format: uuid
+             * @description 0.15.5130 (A1-18): the site the update is about. It must exist and be visible on the Sites regions of the caller.
+             */
+            site_id?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.5130 (A1-18): the task the update is about. With site_id, it must belong to that site.
+             */
+            task_id?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.5130 (A1-18): the issue (the approved projection of the Issues register) the update is about. With site_id, it must belong to that site.
+             */
+            issue_id?: string | null;
         };
         StatusUpdatePatch: {
             health?: components["schemas"]["StatusHealth"];
             summary?: string;
+            /**
+             * Format: uuid
+             * @description 0.15.5130 (A1-18): sending any of site_id, task_id or issue_id replaces the whole link set; an omitted field is cleared. Omit all three to leave the links untouched.
+             */
+            site_id?: string | null;
+            /** Format: uuid */
+            task_id?: string | null;
+            /** Format: uuid */
+            issue_id?: string | null;
         };
         StatusUpdate: {
             /** Format: uuid */
@@ -30318,6 +30366,52 @@ export interface components {
             updated_at: string;
             /** @description true for the author until the end of the week. */
             editable: boolean;
+            /** @description 0.15.5130 (A1-18): the linked site, null when the update names none. */
+            site: components["schemas"]["StatusUpdateSiteLink"] | null;
+            /** @description 0.15.5130 (A1-18): the linked task, null when the update names none. */
+            task: components["schemas"]["StatusUpdateTaskLink"] | null;
+            /** @description 0.15.5130 (A1-18): the linked issue, null when the update names none. */
+            issue: components["schemas"]["StatusUpdateIssueLink"] | null;
+        };
+        StatusUpdateSiteLink: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name: string;
+            name_ar: string | null;
+        };
+        StatusUpdateTaskLink: {
+            /** Format: uuid */
+            id: string;
+            task_code: string;
+            name_en: string;
+            name_ar: string | null;
+        };
+        StatusUpdateIssueLink: {
+            /**
+             * Format: uuid
+             * @description The logical record (the entity_id); every version of the issue shares it.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The current register record of the issue; the drawer link /registers/issues?record= uses it.
+             */
+            record_id: string | null;
+            title: string;
+        };
+        StatusSiteLink: {
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            /** @description The ETag of the setting row (send as If-Match on the PUT). */
+            version: number;
+            can_edit: boolean;
+        };
+        StatusSiteLinkInput: {
+            enabled: boolean;
+            reason: string;
         };
         RegionHealth: {
             region_id: number;
@@ -51590,6 +51684,61 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getStatusSiteLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusSiteLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setStatusSiteLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusSiteLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusSiteLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getRecycleBin: {
         parameters: {
             query?: never;
@@ -58808,6 +58957,8 @@ export interface operations {
                 region_id?: number;
                 team?: string;
                 week_start?: string;
+                /** @description Only updates that name this site (0.15.4230). */
+                site_id?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];

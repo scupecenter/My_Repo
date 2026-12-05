@@ -3159,6 +3159,10 @@ model StatusUpdate {
   week_start DateTime @db.Date // the Sunday that opens the working week
   health     String // on_track | at_risk | off_track
   summary    String
+  // 5130 (A1-18): the optional site, task and issue the update is about; written only by x_status_post / x_status_edit
+  site_id    String?  @db.Uuid
+  task_id    String?  @db.Uuid
+  issue_id   String?  @db.Uuid
   author_id  String   @db.Uuid
   version    Int      @default(1)
   created_at DateTime @default(now()) @db.Timestamptz(6)

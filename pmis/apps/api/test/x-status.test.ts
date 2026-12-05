@@ -4,7 +4,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor, plainAdmin } from './wf-helpers';
+import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * X7, weekly status updates (migration 0031, the lead check on edit in 0040). Regions 6 and 7. The lists are filtered by author, because other suites write
