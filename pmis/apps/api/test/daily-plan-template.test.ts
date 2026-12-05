@@ -181,10 +181,10 @@ describe('POST /daily-plans/import', () => {
 });
 
 describe('the sub-stream templates the inventory asked about', () => {
-  it('TPL-PERMITS (one template for every permit stream) and TPL-HLC are listed, versioned and download', async () => {
+  it('TPL-PERMITS (one template for every permit stream) and TPL-OPTICAL-FIBER are listed, versioned and download', async () => {
     const list = (await admin.api.call('get', '/templates')).body.items as J[];
-    for (const id of ['TPL-PERMITS', 'TPL-HLC']) expect(list.find((t) => t.template_id === id), id).toMatchObject({ template_kind: 'register', current_version: expect.any(Number) });
-    for (const id of ['TPL-PERMITS', 'TPL-HLC']) expect((await downloadTemplate(admin.api, id)).status, id).toBe(200);
+    for (const id of ['TPL-PERMITS', 'TPL-OPTICAL-FIBER']) expect(list.find((t) => t.template_id === id), id).toMatchObject({ template_kind: 'register', current_version: expect.any(Number) });
+    for (const id of ['TPL-PERMITS', 'TPL-OPTICAL-FIBER']) expect((await downloadTemplate(admin.api, id)).status, id).toBe(200);
     // the permit type column lists every active type, so a row of each stream (CW, TE, ACQ, OM) can be typed in the one template
     const cols = (await db.query(`SELECT v.columns FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-PERMITS' AND v.is_current`)).rows[0].columns as J[];
     const typeCol = cols.find((c) => /permit_type/.test(String(c.code)));

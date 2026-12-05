@@ -18,7 +18,7 @@ afterAll(async () => {
 
 const ORDER = [
   'CW', 'Tower Erection', 'Site Adaption', 'Grounding', 'CW Dismantle', 'TE Dismantle', 'TE Installation',
-  'STA', 'ST', 'GECOL', 'HLC', 'Survey', 'Acquisition Visit', 'Inspection', 'Maintenance', 'Emergency',
+  'STA', 'ST', 'GRID_POWER', 'OPTICAL_FIBER', 'Survey', 'Acquisition Visit', 'Inspection', 'Maintenance', 'Emergency',
 ];
 
 describe('procurement scope flat list (0173)', () => {
@@ -29,8 +29,8 @@ describe('procurement scope flat list (0173)', () => {
     expect(v.rows.map((r: { code: string }) => r.code)).toEqual(ORDER);
     const label = (code: string) => v.rows.find((r: { code: string }) => r.code === code)?.label_en;
     expect(label('CW')).toBe('Full Civil Work');
-    expect(label('GECOL')).toBe('Power (GECOL)');
-    expect(label('HLC')).toBe('HLC Fiber');
+    expect(label('GRID_POWER')).toBe('Power (Grid power)');
+    expect(label('OPTICAL_FIBER')).toBe('Optical fiber Fiber');
     expect(label('Grounding')).toBe('Grounding');
   });
 
@@ -41,11 +41,11 @@ describe('procurement scope flat list (0173)', () => {
     expect(f.rows[0].options).toEqual(ORDER);
   });
 
-  it('a Procurement record with scope GECOL is still refused wrong_register (the refusal lifts with P1, not here)', async () => {
+  it('a Procurement record with scope Grid power is still refused wrong_register (the refusal lifts with P1, not here)', async () => {
     const t = await team(app, db, 'procurement', 'procurement', 7);
     const r = await t.entry.api.call('post', recPath('procurement'), {
       site_id: t.site.id,
-      data: { scope: 'GECOL', order_status: 'Active' },
+      data: { scope: 'GRID_POWER', order_status: 'Active' },
     });
     expect(r.status).toBe(422);
     expect(r.body.errors).toContainEqual(expect.objectContaining({ path: '/data/scope', code: 'wrong_register' }));

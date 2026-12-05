@@ -74,9 +74,9 @@ describe('Q15 and Q3: scenario applicability of a site', () => {
     expect(na[0]!.na_reason).toMatch(/^applicability: Q15/);
   });
 
-  it('refuses to apply the scope of a Cold Swap with GECOL = Yes until the conflict is reviewed, and a scope exception resolves it', async () => {
+  it('refuses to apply the scope of a Cold Swap with Grid power = Yes until the conflict is reviewed, and a scope exception resolves it', async () => {
     const s = await site('cold_swap');
-    await flags(s, `scope_gecol_power = 'yes'`);
+    await flags(s, `scope_grid_power = 'yes'`);
     await allLocked(db, s);
     const a = await admin.api.call('get', `/sites/${s.id}/applicability`);
     expect(a.body.rfi).toEqual({ applies: false, master_rfi: true, differs: true });     // the Master formula only in the comparison
@@ -139,9 +139,9 @@ describe('Q15 and Q3: scenario applicability of a site', () => {
     const tri = await actor(app, db, { level: 'entry', regions: [1] });
     const s = await site('hot_swap', 5);
     expect((await tri.api.call('get', `/sites/${s.id}/applicability`)).status).toBe(404);
-    await flags(s, `scope_gecol_power = 'yes'`);
+    await flags(s, `scope_grid_power = 'yes'`);
     const nb = await site('new_build', 5);
-    await flags(nb, `scope_gecol_power = 'yes'`);
+    await flags(nb, `scope_grid_power = 'yes'`);
     for (const x of [s, nb]) await makeTask(db, x, 'MS1', 'approved', { actualDate: await wd(db, -3) });
     const ms4 = async (x: Site) => (await q<{ d: string | null }>(db, `SELECT proposed_date::text AS d FROM baseline_proposal($1) WHERE milestone_code = 'MS4'`, [x.id]))[0]!.d;
     expect(await ms4(s)).toBeNull();
@@ -290,16 +290,16 @@ describe('Q13 and Q136: end events in a new rule-set version', () => {
     const draft = await admin.api.call('post', '/settings/sla-rule-sets', { reason: 'review ended (synthetic)' });
     expect(draft.status).toBe(201);
     const pick = (code: string) => draft.body.rules.find((r: { task_code: string }) => r.task_code === code);
-    expect(pick('C4')).toMatchObject({ end_event: 'hlc.installation_date' });
+    expect(pick('C4')).toMatchObject({ end_event: 'optical_fiber.installation_date' });
     const bad = await admin.api.call('patch', `/settings/sla-rule-sets/${draft.body.id}`,
-      { reason: 'switch C-4', rules: [{ ...pick('C4'), end_event: 'hlc.nothing' }] }, { 'If-Match': String(draft.headers.etag) });
+      { reason: 'switch C-4', rules: [{ ...pick('C4'), end_event: 'optical_fiber.nothing' }] }, { 'If-Match': String(draft.headers.etag) });
     expect(bad.status).toBe(422);
     const ok = await admin.api.call('patch', `/settings/sla-rule-sets/${draft.body.id}`, {
       reason: 'switch C-4 to the in-service date; measure the Layout Submitted Date',
-      rules: [{ ...pick('C4'), end_event: 'hlc.in_service_date' }, { ...pick('B6'), end_event: 'task.layout_submitted_date' }],
+      rules: [{ ...pick('C4'), end_event: 'optical_fiber.in_service_date' }, { ...pick('B6'), end_event: 'task.layout_submitted_date' }],
     }, { 'If-Match': String(draft.headers.etag) });
     expect(ok.status).toBe(200);
-    expect(ok.body.rules.find((r: { task_code: string }) => r.task_code === 'C4')).toMatchObject({ end_event: 'hlc.in_service_date' });
+    expect(ok.body.rules.find((r: { task_code: string }) => r.task_code === 'C4')).toMatchObject({ end_event: 'optical_fiber.in_service_date' });
     expect(ok.body.rules.find((r: { task_code: string }) => r.task_code === 'C3')).toMatchObject({ pending_confirmation: true });   // kept from the version in force
     const pub = await admin.api.call('post', `/settings/sla-rule-sets/${draft.body.id}/publish`,
       { effective_date: await dbDate(db, 'cal_today()'), reason: 'review ended (synthetic)' }, { 'If-Match': String(ok.headers.etag) });
@@ -315,7 +315,7 @@ describe('Q13 and Q136: end events in a new rule-set version', () => {
     const inst = await wd(db, -6);
     const svc = await wd(db, -3);
     for (const s of [fresh, oldC4]) {
-      await db.query(`INSERT INTO hlc_records (site_id, region_id, installation_date, tx_link_tested_date, in_service_date) VALUES ($1, $2, $3, $3, $4)`, [s.id, s.region, inst, svc]);
+      await db.query(`INSERT INTO optical_fiber_records (site_id, region_id, installation_date, tx_link_tested_date, in_service_date) VALUES ($1, $2, $3, $3, $4)`, [s.id, s.region, inst, svc]);
       await db.query(`UPDATE task_instances SET state = 'approved', actual_date = $2, approved_date = $2 WHERE id = $1`, [await taskId(db, s, 'C4'), svc]);
     }
     expect((await taskRow(db, fresh, 'C4')).sla_end_date).toBe(svc);

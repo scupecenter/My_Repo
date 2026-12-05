@@ -654,7 +654,7 @@ export const adminHandlers = [
 const PARTS = ([
   // contract 0.15.34: the sheet each part is written on, as the API names it (contract 0.15.310: the five registers with no Master columns have their own sheet)
   ['sites', 'Sites', 'المواقع', 'Master'], ['milestones', 'Milestones', 'المعالم', 'Master'], ['tasks', 'Tasks by stage', 'المهام حسب المرحلة', 'Master'], ['project_status', 'Project Status', 'حالة المشروع', 'Project Status'],
-  ['procurement', 'Procurement (PR/PO/WO)', 'المشتريات', 'PR-PO'], ['gecol', 'GECOL power', 'كهرباء GECOL', 'GECOL'], ['hlc', 'HLC fiber', 'ألياف HLC', 'HLC'],
+  ['procurement', 'Procurement (PR/PO/WO)', 'المشتريات', 'PR-PO'], ['grid_power', 'الشبكة الكهربائية', 'كهرباء الشبكة الكهربائية', 'GRID_POWER'], ['optical_fiber', 'الألياف الضوئية', 'الألياف الضوئية', 'OPTICAL_FIBER'],
   ['permits_hse', 'Permits & HSE', 'التصاريح والسلامة', 'Permission Log'], ['warehouse', 'Warehouse', 'المخزن', 'Warehouse'], ['quality', 'Quality', 'الجودة', 'Quality Inspections'], ['issues', 'Issue Log', 'سجل المشاكل', 'Issue Log'],
   ['risks', 'Risk Register', 'سجل المخاطر', 'Risk Register'], ['change_control', 'Change Control', 'ضبط التغيير', 'Change Control'], ['readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'Readiness & Handover'],
   ['as_built', 'As-Built', 'كما بُني', 'As-Built'], ['meetings', 'Meetings', 'الاجتماعات', 'Meetings'], ['contractors', 'Contractors', 'المقاولون', 'Contractors'],

@@ -52,7 +52,7 @@ export function buildFieldChanges(): FieldChange[] {
     const f = FIELDS[i % 5], s = SITES[i % 4], isTask = f[3] === 'task';
     add(i, {
       entity_type: f[3], entity_id: isTask ? taskIdOf(s, i % 6) : `a0000000-0000-4000-8000-${String(s * 100 + 10 + (i % 3)).padStart(12, '0')}`, field: f[0],
-      old_value: f[0] === 'remark' ? 'Waiting for GECOL' : f[0] === 'permit_status' ? 'pending' : dayOf(i), new_value: f[0] === 'remark' ? 'GECOL visited' : f[0] === 'permit_status' ? 'approved' : dayOf(i + 6),
+      old_value: f[0] === 'remark' ? 'Waiting for Grid power' : f[0] === 'permit_status' ? 'pending' : dayOf(i), new_value: f[0] === 'remark' ? 'Grid power visited' : f[0] === 'permit_status' ? 'approved' : dayOf(i + 6),
     }, s);
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
@@ -67,9 +67,9 @@ export function buildAudit(): AuditRow[] {
     rows.push({
       id: 1850 - i, at: new Date(BASE - i * 5.1 * 3600e3).toISOString(), actor: ref(emp), action, entity_type, entity_id: entity_type === 'task' ? taskIdOf(s, i % 6) : `a0000000-0000-4000-8000-${String(s * 100).padStart(12, '0')}`,
       site_id: entity_type === 'setting' || entity_type === 'audit_log' ? null : siteIdOf(s), site_code: entity_type === 'setting' || entity_type === 'audit_log' ? null : m.code, region_id: entity_type === 'setting' ? null : (m.region_id as AuditRow['region_id']),
-      module_key: entity_type === 'task' ? 'sites' : entity_type === 'register_record' ? 'gecol' : null,
-      before: isField ? { planned_date: dayOf(i), state: 'entry', remark: 'Waiting for GECOL' } : action === 'task.approve' ? { state: 'in_approval' } : action === 'settings.update' ? { 'work.weekend': 'fri,sat' } : null,
-      after: isField ? { planned_date: dayOf(i + 5), state: 'entry', remark: 'Waiting for GECOL' } : action === 'task.approve' ? { state: 'approved', actual_date: dayOf(i) } : action === 'settings.update' ? { 'work.weekend': 'fri' } : null,
+      module_key: entity_type === 'task' ? 'sites' : entity_type === 'register_record' ? 'grid_power' : null,
+      before: isField ? { planned_date: dayOf(i), state: 'entry', remark: 'Waiting for Grid power' } : action === 'task.approve' ? { state: 'in_approval' } : action === 'settings.update' ? { 'work.weekend': 'fri,sat' } : null,
+      after: isField ? { planned_date: dayOf(i + 5), state: 'entry', remark: 'Waiting for Grid power' } : action === 'task.approve' ? { state: 'approved', actual_date: dayOf(i) } : action === 'settings.update' ? { 'work.weekend': 'fri' } : null,
       reason: action === 'settings.update' ? 'Owner request' : action === 'task.reject' ? 'Document unreadable' : null, bulk_action_id: via === 'bulk' ? `c0000000-0000-4000-8000-${String(i).padStart(12, '0')}` : null,
       batch_id: via === 'template' ? `b0000000-0000-4000-8000-${String(i).padStart(12, '0')}` : null, is_admin_override: action === 'settings.update', privileged: action === 'settings.update' || i === 2,
       stepup_verified: action === 'settings.update' || i === 2, mfa: i % 5 !== 0, self_approval: i === 2, ip: via === 'api' ? '10.20.9.5' : `10.20.${1 + (i % 3)}.${20 + (i % 40)}`, request_id: `req-${2000 + i}`,
@@ -89,7 +89,7 @@ export function buildSessions(): AdminSession[] {
     { session_id: SESSION(1), user: ref('1102'), started_at: ago(140), last_activity_at: ago(2), ip: '10.20.2.34', device: DEVICES[1], current_screen: '/approvals', auth_method: 'oidc', mfa: true },
     { session_id: SESSION(2), user: ref('1204'), started_at: ago(95), last_activity_at: ago(9), ip: '10.20.3.8', device: DEVICES[4], current_screen: '/sites/TR101', auth_method: 'local', mfa: false },
     { session_id: SESSION(3), user: ref('1103'), started_at: ago(60), last_activity_at: ago(1), ip: '10.20.1.77', device: DEVICES[3], current_screen: '/audit', auth_method: 'local', mfa: true },
-    { session_id: SESSION(4), user: ref('1211'), started_at: ago(30), last_activity_at: ago(20), ip: '10.20.2.90', device: DEVICES[5], current_screen: '/registers/gecol', auth_method: 'oidc', mfa: true },
+    { session_id: SESSION(4), user: ref('1211'), started_at: ago(30), last_activity_at: ago(20), ip: '10.20.2.90', device: DEVICES[5], current_screen: '/registers/grid_power', auth_method: 'oidc', mfa: true },
   ];
 }
 

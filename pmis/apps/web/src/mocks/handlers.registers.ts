@@ -13,7 +13,7 @@ import { holdersOf, rowOf } from './matrixData';
 import { REGISTER_DEFS, REGISTER_TEMPLATES, STREAM_TEMPLATES, recId, type MockBatch, type MockBatchRow, type MockRecord, type MockRun } from './registersData';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, TODAY } from './sites';
 import { isSystemAdmin, waiver } from './waiverData';
-import { deriveDismantle, gecolCfg, hlcPrView, p4cWarnings } from './p4cData';
+import { deriveDismantle, gridPowerCfg, opticalFiberPrView, p4cWarnings } from './p4cData';
 
 const B = API_BASE;
 const R = () => db().reg;
@@ -25,8 +25,8 @@ const ref = () => { const v = viewer()!; return { id: uid(v.employee_id ?? '9999
 const userHolds = (key: string, level: number, emp?: string | null, n?: number) => holdersOf(db().matrix, key, level, n ?? levelsOf(key)).some((a) => a.kind === 'user' && a.employee_id === emp);
 /** The admin account acts at every level (as in the task mock); anyone else only where the matrix row names them. */
 const canAt = (key: string, level: number, n?: number) => { const v = viewer(); return !!v && (v.key === 'pm' || userHolds(key, level, v.employee_id, n)); };
-/** Migration 0042: a Procurement record of scope HLC is decided by the Matrix row of its scope (the HLC Fiber Team's), every other record by its register's row. */
-const SCOPE_ROWS: Record<string, Record<string, string>> = { procurement: { HLC: 'procurement_hlc' } };
+/** Migration 0042: a Procurement record of scope Optical fiber is decided by the Matrix row of its scope (the Optical fiber Fiber Team's), every other record by its register's row. */
+const SCOPE_ROWS: Record<string, Record<string, string>> = { procurement: { OPTICAL_FIBER: 'procurement_optical_fiber' } };
 /** Migration 0054 (Q220, D220b): the stream of a permit type (fixed) or the streams a purpose-based type may be entered on (chosen per permit). */
 export const PERMIT_STREAM: Record<string, string | string[]> = {
   'City Council Permit': 'ACQ', 'Civil Aviation Authority Permit': 'ACQ', 'Security Clearance': ['CW', 'TE', 'ACQ', 'OM'], 'Other Permit': ['CW', 'TE', 'ACQ', 'OM'],
@@ -67,30 +67,30 @@ function entryScopes(def: RegisterDefinition): string[] | undefined {
   if (viewer()?.key === 'pm') return all;
   return all.filter((s) => canAt(rows[s] ?? def.register_key, 1));
 }
-/** The approved scope-HLC order of a site, which an HLC record is linked to (derived fields, filled by the server). */
-const hlcPrOf = (site: number | null) => R().records.find((x) => x.register_key === 'procurement' && x.site_index === site && x.state === 'approved' && x.data.scope === 'HLC');
-function linkHlc(r: MockRecord) {
-  if (r.register_key !== 'hlc' || r.state !== 'entry') return;
-  const pr = hlcPrOf(r.site_index);
-  delete r.data.pr_no; delete r.data.hlc_approval_date; delete r.data.procurement_record_id;
-  if (pr) Object.assign(r.data, { procurement_record_id: pr.id, pr_no: pr.data.pr_no, ...(pr.data.hlc_approval_date ? { hlc_approval_date: pr.data.hlc_approval_date } : {}) });
+/** The approved scope-OPTICAL-FIBER order of a site, which an Optical fiber record is linked to (derived fields, filled by the server). */
+const opticalFiberPrOf = (site: number | null) => R().records.find((x) => x.register_key === 'procurement' && x.site_index === site && x.state === 'approved' && x.data.scope === 'OPTICAL_FIBER');
+function linkOpticalFiber(r: MockRecord) {
+  if (r.register_key !== 'optical_fiber' || r.state !== 'entry') return;
+  const pr = opticalFiberPrOf(r.site_index);
+  delete r.data.pr_no; delete r.data.optical_fiber_approval_date; delete r.data.procurement_record_id;
+  if (pr) Object.assign(r.data, { procurement_record_id: pr.id, pr_no: pr.data.pr_no, ...(pr.data.optical_fiber_approval_date ? { optical_fiber_approval_date: pr.data.optical_fiber_approval_date } : {}) });
 }
 /** Ordering issues that only warn the reviewer (Q96), as the server's reg_warnings. */
 function warningsOf(r: MockRecord): { path: string; code: string }[] {
   const d = r.data as Record<string, string | undefined>, w: { path: string; code: string }[] = [];
-  if (r.register_key === 'hlc') {
-    const pr = hlcPrOf(r.site_index), ap = pr?.data.hlc_approval_date as string | undefined;
-    if (!pr) w.push({ path: '/data/pr_no', code: 'no_approved_hlc_pr' });
-    else if (!ap) w.push({ path: '/data/hlc_approval_date', code: 'hlc_not_approved' });
+  if (r.register_key === 'optical_fiber') {
+    const pr = opticalFiberPrOf(r.site_index), ap = pr?.data.optical_fiber_approval_date as string | undefined;
+    if (!pr) w.push({ path: '/data/pr_no', code: 'no_approved_optical_fiber_pr' });
+    else if (!ap) w.push({ path: '/data/optical_fiber_approval_date', code: 'optical_fiber_not_approved' });
     else {
-      if (d.link_received_date && d.link_received_date < ap) w.push({ path: '/data/link_received_date', code: 'before_hlc_approval' });
-      if (d.installation_date && d.installation_date < ap) w.push({ path: '/data/installation_date', code: 'before_hlc_approval' });
+      if (d.link_received_date && d.link_received_date < ap) w.push({ path: '/data/link_received_date', code: 'before_optical_fiber_approval' });
+      if (d.installation_date && d.installation_date < ap) w.push({ path: '/data/installation_date', code: 'before_optical_fiber_approval' });
     }
     if (d.link_received_date && d.installation_date && d.installation_date < d.link_received_date) w.push({ path: '/data/installation_date', code: 'before_link_received' });
     if (d.tx_link_tested_date && !d.installation_date) w.push({ path: '/data/installation_date', code: 'test_without_installation' });
     if (d.in_service_date && !d.tx_link_tested_date) w.push({ path: '/data/tx_link_tested_date', code: 'in_service_without_test' });
-  } else if (r.register_key === 'procurement' && d.scope === 'HLC' && d.hlc_approval_date && d.pr_date && d.hlc_approval_date < d.pr_date) {
-    w.push({ path: '/data/hlc_approval_date', code: 'approval_before_pr' });
+  } else if (r.register_key === 'procurement' && d.scope === 'OPTICAL_FIBER' && d.optical_fiber_approval_date && d.pr_date && d.optical_fiber_approval_date < d.pr_date) {
+    w.push({ path: '/data/optical_fiber_approval_date', code: 'approval_before_pr' });
   }
   return w;
 }
@@ -158,12 +158,12 @@ export function toRecord(r: MockRecord): RegisterRecord {
     allowed_actions: actions(r), created_by: { id: uid(r.created_by), display_name: r.created_by }, created_at: r.created_at, updated_at: r.updated_at, version: r.version,
     ...(r.triage ? { triage: r.triage } : {}),
     entity_id: r.entity_id, version_no: r.version_no, supersedes_id: r.supersedes_id ?? null, is_current: isCurrent(r), source: r.source ?? 'manual', ...(r.task ? { task: r.task } : {}),
-    warnings: [...warningsOf(r), ...p4cWarnings(r, R().records, gecolCfg())],
-    // 0063 (Q150, Q114): the HLC purchase requests of an HLC record; the contractor of a record (derived from the order for an outsourced Dismantle part)
-    ...(r.register_key === 'hlc' && r.site_index !== null ? { purchase_requests: hlcPrView(r, R().records) } : {}),
+    warnings: [...warningsOf(r), ...p4cWarnings(r, R().records, gridPowerCfg())],
+    // 0063 (Q150, Q114): the Optical fiber purchase requests of an Optical fiber record; the contractor of a record (derived from the order for an outsourced Dismantle part)
+    ...(r.register_key === 'optical_fiber' && r.site_index !== null ? { purchase_requests: opticalFiberPrView(r, R().records) } : {}),
     ...(r.external_party ? { external_party: r.external_party } : {}),
-    // 0.15.89: the Contractor of a GECOL / HLC record comes from the latest approved Procurement record of the site that names a company
-    ...((r.register_key === 'gecol' || r.register_key === 'hlc') && r.site_index !== null
+    // 0.15.89: the Contractor of a Grid power / Optical fiber record comes from the latest approved Procurement record of the site that names a company
+    ...((r.register_key === 'grid_power' || r.register_key === 'optical_fiber') && r.site_index !== null
       ? (() => { const p = R().records.find((x) => x.register_key === 'procurement' && x.site_index === r.site_index && x.state === 'approved' && x.external_party && isCurrent(x)); return p?.external_party ? { procurement_contractor: p.external_party } : {}; })()
       : {}),
   };
@@ -278,7 +278,7 @@ export const registerHandlers = [
     if (def.register_key === 'permits_hse') { const pe = permitIssues(b.data ?? {}); if (pe.length) return invalid(pe); }
     // the entry holders of the record's row: the row of its scope (0042), as the database decides
     if (!viewer() || !(viewer()!.key === 'pm' || userHolds(rowKey(def.register_key, b.data ?? {}), 1, viewer()!.employee_id))) return problem(403, 'not_eligible_holder', 'You are not an entry holder (L1) of this row of the Matrix');
-    if (def.register_key === 'procurement' && b.data?.scope === 'GECOL') return invalid([{ path: '/data/scope', code: 'wrong_register' }]);
+    if (def.register_key === 'procurement' && b.data?.scope === 'GRID_POWER') return invalid([{ path: '/data/scope', code: 'wrong_register' }]);
     if (def.register_key === 'dismantle') {
       if (!b.record_type) return invalid([{ path: '/record_type', code: 'required' }]);
       const errs = dismantleErrors(visibleData(def, b.data ?? {})); if (errs.length) return invalid(errs);
@@ -296,7 +296,7 @@ export const registerHandlers = [
     if (b.external_party_id) r.external_party = companyOf(b.external_party_id) as never;
     if (TRIAGE_KEYS.includes(def.register_key)) r.triage = { state: 'pending', note: null, at: null, duplicate_of: null };
     step(r, 'create', 1);
-    linkHlc(r);
+    linkOpticalFiber(r);
     deriveDismantle(r, R().records);
     R().records.unshift(r); save();
     return HttpResponse.json(toRecord(r), { status: 201, headers: { ETag: `"${r.version}"` } });
@@ -327,10 +327,10 @@ export const registerHandlers = [
     if (rowKey(def.register_key, next) !== rk(r) && viewer()?.key !== 'pm' && !userHolds(rowKey(def.register_key, next), 1, viewer()?.employee_id)) {
       return problem(403, 'not_eligible_holder', 'This scope is entered by another team (its own row of the Matrix)');
     }
-    // the legacy request fields of an HLC record entered before 0042 are kept as they are (readable, never typed)
+    // the legacy request fields of an Optical fiber record entered before 0042 are kept as they are (readable, never typed)
     for (const k of ['request_no', 'request_date']) if (r.data[k] !== undefined && !(k in next)) next[k] = r.data[k];
     r.data = next;
-    linkHlc(r);
+    linkOpticalFiber(r);
     deriveDismantle(r, R().records);
     if (b.data && !hasExpiry(r.data)) delete r.data.valid_to;
     step(r, 'edit', 1);
@@ -493,7 +493,7 @@ export const registerHandlers = [
     const v: MockRecord = { ...r, id, version_no: r.version_no + 1, supersedes_id: r.id, state: 'entry', current_level: 1, levels_required: levelsOf(r.register_key), version: 1, return_count: 0, last_return_note: null, task: null,
       data: Object.fromEntries(Object.entries(r.data).filter(([c]) => !ro.has(c))), created_at: now, updated_at: now, created_by: viewer()!.employee_id ?? '9999', steps: [], claimed_by: undefined, triage: TRIAGE_KEYS.includes(r.register_key) ? { state: 'pending', note: null, at: null, duplicate_of: null } : undefined };
     step(v, 'new_version', 1);
-    linkHlc(v);
+    linkOpticalFiber(v);
     R().records.unshift(v); save();
     return HttpResponse.json(toRecord(v), { status: 201, headers: { ETag: `"${v.version}"` } });
   }),
@@ -578,8 +578,8 @@ export const registerHandlers = [
         R().batches.unshift(b); save();
         return HttpResponse.json(toBatch(b), { status: 202, headers: { ETag: `"${b.version}"` } });
       }
-      const gid = crypto.randomUUID(), parts = [makeStreamBatch('CW', 'TPL-CIVIL', f.name, gid), makeStreamBatch('TE', 'TPL-INSTALL', f.name, gid), makeBatch('gecol', 'TPL-GECOL', f.name)];
-      Object.assign(parts[2]!, { group_id: gid, part_sheet: 'GECOL' });
+      const gid = crypto.randomUUID(), parts = [makeStreamBatch('CW', 'TPL-CIVIL', f.name, gid), makeStreamBatch('TE', 'TPL-INSTALL', f.name, gid), makeBatch('grid_power', 'TPL-GRID-POWER', f.name)];
+      Object.assign(parts[2]!, { group_id: gid, part_sheet: 'Grid power' });
       const bigRows = /bigmaster(\d+)/.exec(text);
       if (bigRows) {
         // 0.15.3: a big file is staged in the background: 202 `parsing` with the progress; each read of the upload stages 100 more rows, then it answers its parts
@@ -593,7 +593,7 @@ export const registerHandlers = [
       const warnings = [
         { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by GSDN Workspace: 3 value(s) ignored.' },
         { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by GSDN Workspace: it is ignored.' },
-        ...(text.includes('skipgecol') ? [] : []),
+        ...(text.includes('skipgrid_power') ? [] : []),
       ];
       return HttpResponse.json({ ...toBatch(parts[0]!), parts: parts.map(toBatch), warnings }, { status: 202, headers: { ETag: `"${parts[0]!.version}"` } });
     }
@@ -930,9 +930,9 @@ function createRecordFor(b: MockBatch, row: MockBatchRow, self: boolean): MockRe
 function makeBatch(key: MockRecord['register_key'], template_id: string, file_name: string): MockBatch {
   const def = defOf(key)!;
   const sample = (i: number): Record<string, unknown> => key === 'procurement' ? { scope: 'CW', delivery: 'Outsourced', pr_no: `PR-2026-1${i}`, pr_date: '2026-09-1' + i, order_status: 'Open' }
-    : key === 'gecol' ? { pr_no: `GPR-2026-1${i}`, request_date: '2026-09-0' + i, survey_date: `2026-09-0${i + 1}`, meter_no: `M-9${i}00` } : key === 'hlc' ? { request_no: `HLC-2026-1${i}`, request_date: '2026-09-1' + i, fiber_status: 'Planned' }
+    : key === 'grid_power' ? { pr_no: `GPR-2026-1${i}`, request_date: '2026-09-0' + i, survey_date: `2026-09-0${i + 1}`, meter_no: `M-9${i}00` } : key === 'optical_fiber' ? { request_no: `OPTICAL-FIBER-2026-1${i}`, request_date: '2026-09-1' + i, fiber_status: 'Planned' }
       : { permit_type: 'Access - CW', status: 'Approved', valid_from: `2026-09-0${i + 1}`, has_expiry: true, valid_to: '2027-01-01' };
-  const change: Record<string, unknown> = key === 'procurement' ? { order_status: 'Issued' } : key === 'gecol' ? { meter_no: 'M-99999' } : key === 'hlc' ? { fiber_status: 'Installed' } : { valid_to: '2027-06-30' };
+  const change: Record<string, unknown> = key === 'procurement' ? { order_status: 'Issued' } : key === 'grid_power' ? { meter_no: 'M-99999' } : key === 'optical_fiber' ? { fiber_status: 'Installed' } : { valid_to: '2027-06-30' };
   const taken = new Set(R().records.filter((r) => r.register_key === key && !def.multiple_per_site).map((r) => r.site_index));
   const sites = [10, 11, 12, 13].map((s) => { let x = s; while (taken.has(x)) x += 7; return x; });
   const rows: MockBatchRow[] = sites.slice(0, 2).map((s, i) => ({ id: crypto.randomUUID(), row_no: i + 2, key: siteMeta(s).code, action: 'create' as const, decision: 'pending' as const, payload: sample(i + 1), site_index: s, errors: [], diff: Object.fromEntries(Object.entries(sample(i + 1)).slice(0, 4).map(([k, v]) => [k, { old: null, new: v }])) }));

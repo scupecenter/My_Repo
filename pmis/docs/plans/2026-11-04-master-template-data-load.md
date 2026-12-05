@@ -23,7 +23,7 @@
    - B3. **Workspace has no way to create a site** (no `POST /sites`, no site template; Q350: P3 never creates a site). With no sites, every row is `site_not_in_pmis`.
    - B4. **Stage 1 has no dates** (TSSR Submitted / Approved, LLD Approved and SAR are empty or absent), so Site Release (MS1) cannot be derived. Gate W stays closed and every PRE-CW and CW row of the Master would be held `gate_locked` (Q208).
    - B5. Historical tasks carry **no documents**, and submit requires the mandatory slots (B6 layout, B7 approval email and CW DN, B8 / B9 MOS proof, B13 PAC certificate, and others).
-3. **Recommended path:** prepare the settings (section 3.1). Create the 469 sites through a new bulk "New site" template (gap G1). Load the register sheets through Workspace-issued register templates (TPL-RF, TPL-ACQ, TPL-PRM, TPL-PO, TPL-GECOL, TPL-HLC, TPL-ASB, TPL-RSK). Each upload is one batch that goes to L2. Then load the Master sheet through the P3 legacy import: preview, comparison report, apply in `submit` mode, one batch per stream, L2 decides. P3 is used in preview mode only.
+3. **Recommended path:** prepare the settings (section 3.1). Create the 469 sites through a new bulk "New site" template (gap G1). Load the register sheets through Workspace-issued register templates (TPL-RF, TPL-ACQ, TPL-PRM, TPL-PO, TPL-GRID-POWER, TPL-OPTICAL-FIBER, TPL-ASB, TPL-RSK). Each upload is one batch that goes to L2. Then load the Master sheet through the P3 legacy import: preview, comparison report, apply in `submit` mode, one batch per stream, L2 decides. P3 is used in preview mode only.
 4. **Owner questions:** Q460 to Q469 (section 6).
 
 ---
@@ -39,7 +39,7 @@
 | External links | **1** (`xl/externalLinks/externalLink1.xml`), pointing at an `.xlsb` copy of the Master on a user's PC. No formula and no defined name uses it (it is orphaned), but the guard refuses the whole file because the part exists. |
 | `_tpl` sheet | **Absent.** The file carries no `template_id` or `version`. It is not a Workspace-issued template, so the Templates upload rejects it (owner-answers-2026-11-04.md "Approved templates only"; R8). Only the admin legacy path (P3, Q1) can read it. |
 | Hidden sheets | None. All 10 sheets are visible. |
-| Hidden columns | One filter-helper column each on RF & Design (BF), Acquisition (AE), Permission Log (Q), GECOL (W), HLC (O) and PR-PO (M). They hold `SUBTOTAL` formulas only. |
+| Hidden columns | One filter-helper column each on RF & Design (BF), Acquisition (AE), Permission Log (Q), Grid power (W), Optical fiber (O) and PR-PO (M). They hold `SUBTOTAL` formulas only. |
 | Sheet protection | None |
 | Defined names | 494, of which **263 point to `#REF!`** (left over from the 13 removed sheets). Harmless for the load; it shows the file was cut down from the full Master. |
 | Excel tables | Only Risk Register (`tblRiskRegister`) and Setting (75 list tables). The reference's data tables (`tblRF`, `tblCandidates`, `tblOrders` and the others) are gone; the data sits in plain ranges. |
@@ -54,13 +54,13 @@
 | Acquisition | Acquisition | 1; row 2 `SUBTOTAL` | 3 | 474 (one row per site) | 28 + note + helper / 34 |
 | Permission Log | Permits & HSE (renamed and reshaped) | 1; row 2 `SUBTOTAL` | 3 | 255 | 14 + note + helper / 22 |
 | As-Built | As-Built | 1–3; row 4 `SUBTOTAL` | 5 | 332 | 63 / 67 |
-| GECOL | GECOL | 1; row 2 `SUBTOTAL` | 3 | 241 | 20 + note + helper / 19 |
-| HLC | HLC | 1; row 2 `SUBTOTAL` | 3 | 114 | 12 + note + helper / 13 |
+| Grid power | Grid power | 1; row 2 `SUBTOTAL` | 3 | 241 | 20 + note + helper / 19 |
+| Optical fiber | Optical fiber | 1; row 2 `SUBTOTAL` | 3 | 114 | 12 + note + helper / 13 |
 | PR-PO | PR-PO (`tblOrders` only) | 1; row 2 `SUBTOTAL` | 3 | 650 orders on 398 sites | 12 / 30 (orders 15, contractors 8, teams 5) |
 | Risk Register | Risk Register | 1 (reference: 2) | 2 | 25 | 18 / 18 |
 | Setting | Setting | 1–2 | 3 | 75 list tables; Staff and Holidays **empty** | 166 / 166 |
 
-**Reference sheets missing from the upload (14):** Guide, Dashboard, Project Status, Progress & Plan, WH, WH Serials, Permits & HSE (replaced by Permission Log), Data Quality, Quality Inspections, Change Control, Readiness & Handover, SLA, Baseline, Site Calc. **Added (1):** Permission Log. The sheet order also differs: Permission Log and As-Built come before GECOL.
+**Reference sheets missing from the upload (14):** Guide, Dashboard, Project Status, Progress & Plan, WH, WH Serials, Permits & HSE (replaced by Permission Log), Data Quality, Quality Inspections, Change Control, Readiness & Handover, SLA, Baseline, Site Calc. **Added (1):** Permission Log. The sheet order also differs: Permission Log and As-Built come before Grid power.
 
 ### 1.3 Column differences
 
@@ -80,9 +80,9 @@
 - Added: Region.
 - Renamed: "PO No." (was "PO / WO No."), "PO Date" (was "PO / WO Date"), "Status" (was "Order Status").
 
-**GECOL:** added Survey Requested (G); every later column moves one letter to the right.
+**Grid power:** added Survey Requested (G); every later column moves one letter to the right.
 
-**HLC:**
+**Optical fiber:**
 - Renamed: Termination Point (was Fiber Uplink).
 - Added: No. of Sites on Link.
 - Missing: Internal Fiber Team, Status.
@@ -109,8 +109,8 @@
 | Acquisition | selected (410, all "Yes"), landlord, contact (409), phone (409), e-mail (410), contract no. (408), sign-off (225), completed (225), status (474) | candidate letter, SAR, LOS, test pit, selection date, lease dates |
 | Permission Log | 255 rows, all "Access - CW", "Approved", open-ended, with Valid From | authority, reference, applied date, expiry |
 | As-Built | TE configuration of 332 sites | all 31 CW quantities (D:AH), backup time, D.G |
-| GECOL | status (241), installation finish (231), remark (231) | PR No., contractor, survey to billing (all other dates) |
-| HLC | request date (108), installation (42), fiber status (31), termination point (39) | request no., TX test |
+| Grid power | status (241), installation finish (231), remark (231) | PR No., contractor, survey to billing (all other dates) |
+| Optical fiber | request date (108), installation (42), fiber status (31), termination point (39) | request no., TX test |
 | PR-PO | scope (650), PR date (530), PO date (471), contractor (432), PR No. (257), status (21) | PO No. (all blank) |
 
 ---
@@ -218,7 +218,7 @@ The target template is Workspace-issued template of the register (0037). The key
 | C, D | calc |
 | **Missing from the file** | `delivery` (critical), `team_id` |
 
-**GECOL → TPL-GECOL** (`gecol`, key Site ID):
+**Grid power → TPL-GRID-POWER** (`grid_power`, key Site ID):
 
 | Upload column | Target |
 |---|---|
@@ -229,7 +229,7 @@ The target template is Workspace-issued template of the register (0037). The key
 | S Status | calc (no field) |
 | **No target** | G Survey Requested. **Missing:** `request_date` (required). |
 
-**HLC → TPL-HLC** (`hlc`, key Site ID):
+**Optical fiber → TPL-OPTICAL-FIBER** (`optical_fiber`, key Site ID):
 
 | Upload column | Target |
 |---|---|
@@ -273,8 +273,8 @@ The template is matched by its own headers. The file's columns are one letter to
 | RF & Design | W Coverage Objective, AC RF Survey Plan Date, AE RF Survey Report Ref, AG Candidate Approval Date, AH Candidate Approved By, AT Busbar Height (m) |
 | Acquisition | M Rejection Reason, X Visit Restrictions / Access Notes, Y Contract Copy (file ref) |
 | Permission Log | E Issued By / Authority, F Reference No., N Contact / Visit Restrictions |
-| GECOL | G Survey Requested |
-| HLC | H No. of Sites on Link |
+| Grid power | G Survey Requested |
+| Optical fiber | H No. of Sites on Link |
 | As-Built | none (AI maps to `cw_as_built_submitted`) |
 | Setting | `tblRegionVendor` (Warehouse D58 table `warehouse_region_vendors`; empty) |
 
@@ -292,7 +292,7 @@ The fix needs no code. The System Admin adds custom fields to the register (owne
 | P2 | Work calendar (holidays, weekend) | Settings → Work calendar | owner (the file's holiday table is empty) | owner data |
 | P3 | Staff registry, users, local accounts | Staff registry template, Users & Roles | owner (the file's Staff table is empty) | owner data |
 | P4 | Roles and role aliases | Roles & Responsibilities; mapping screen (`import-aliases`) | owner (Q356) | owner data |
-| P5 | Responsibility Matrix: L1 and L2 of stages 1 to 4, and of the rows RF & Design, Acquisition, Permits & HSE, Procurement, GECOL, HLC, As-Built and Risk, in each region | Matrix screen | owner | owner data |
+| P5 | Responsibility Matrix: L1 and L2 of stages 1 to 4, and of the rows RF & Design, Acquisition, Permits & HSE, Procurement, Grid power, Optical fiber, As-Built and Risk, in each region | Matrix screen | owner | owner data |
 | P6 | List values: confirm the pending lists; resolve the out-of-list values of 5.3 (add, alias or correct) | Settings → Lists | owner (Q293, Q464) | owner data |
 | P7 | Custom fields for the columns of 2.3, then re-issue the templates | Settings → Fields | owner says which to keep | config |
 | P8 | Mapping of Master AR / AS | mapping screen (`tpl_mapping_save`) | Q467 | decision |
@@ -315,7 +315,7 @@ The importing user needs these rights:
 | 3 | Acquisition (474) | TPL-ACQ | one batch → L2 Acquisition. Blocked until the candidate letter and the selection date exist (Q468). |
 | 4 | Permits: 255 "Access - CW" rows | TPL-PRM | one batch → L2 Permits & HSE. An approved row is the source of B3 (0019 task source) once B3 is open. |
 | 5 | Procurement orders (650) | TPL-PO, after the contractors (P9) | one batch → L2 Procurement. These are the sources of B1 and B2. |
-| 6 | GECOL (241), HLC (114) | TPL-GECOL, TPL-HLC | one batch each. Blocked by the required PR No. / request no. and request date (Q468). |
+| 6 | Grid power (241), Optical fiber (114) | TPL-GRID-POWER, TPL-OPTICAL-FIBER | one batch each. Blocked by the required PR No. / request no. and request date (Q468). |
 | 7 | As-Built TE configuration (332) | TPL-ASB | one batch → L2 As-Built |
 | 8 | Risk Register (25) | TPL-RSK | one batch → L2 Risk |
 | 9 | **Master** (CW history, 380 sites) | P3: `POST /master-import/runs` (preview) → resolve the exceptions → `POST /master-import/runs/{id}/apply` with `mode = submit`, a reason and step-up | one group, one batch per stream (only CW has data). L1 is the caller; L2 of each stage decides row by row or all at once. Held rows (gate, predecessor) are sent again when unlocked. |
@@ -350,7 +350,7 @@ Why registers come before the Master:
 | Q331 / Q361 ProcStatus and its cancelled value | **Partly.** Same 4 values; the data uses only "Cancelled" and "Rejected" (21 rows) and leaves 629 blank. |
 | Q332 Company Type values | **Partly.** Same 6 values as the reference; the type map still needs the owner. |
 | Q356 role mapping | No (Staff table empty) |
-| Q367 GECOL chain and billing event | No (only installation finish and status) |
+| Q367 Grid power chain and billing event | No (only installation finish and status) |
 | Official holiday calendar | No (Holidays table empty) |
 | SLA of C-3 and C-4 | No |
 | Q254, Q370, Q372 | not applicable |
@@ -363,7 +363,7 @@ Why registers come before the Master:
 |---|---|---|---|
 | G1 | **No site creation.** There is no `POST /sites` and no site template. P3 never creates a site (Q350). The scope columns X:AG have no write path except Change Control on an existing site. | Build the Q46 default: a "New site" form in the Site Register, with an Identity section stored in the site's RF & Design record and a Scope section (X:AG). Add a bulk template `TPL-SITE-NEW` (Site ID, Region, Name, identity, scope) through batch → L2 of the stage-1 row. Contract first, then migration (`site_create` definer function, region check, duplicate refusal DQ01, workflow version), API, web and tests. | L |
 | G2 | **The upload guard refuses external links**, and **CL is renamed**. | (a) The owner breaks the link and saves the file again (no code). (b) Restore CL3, or add a header alias table for the Master (`master_column_aliases`, read by `mi_stage_run`, edited on the mapping screen, audited) so a known rename is accepted and reported. | S |
-| G3 | **The register sheets have no loader in P3** (Q352). The columns of this file differ from the issued templates (sections 1.3 and 2.2). | **Built 2026-11-05 (CHANGELOG 103):** the offline helper `tools/master-import/fill-templates.py` with one mapping file per register (now in `apps/api/src/master-import/register-maps/`, shared with the API since CHANGELOG 135; README in `tools/master-import/`; questions Q490 to Q494). It covers TPL-RF, ACQ, PRM, PO, GECOL, HLC, ASB and RSK. Later, if the owner wants register sheets compared: a per-register column mapping in P3 (structure, preview, comparison). | S–M (helper); L (P3 extension) |
+| G3 | **The register sheets have no loader in P3** (Q352). The columns of this file differ from the issued templates (sections 1.3 and 2.2). | **Built 2026-11-05 (CHANGELOG 103):** the offline helper `tools/master-import/fill-templates.py` with one mapping file per register (now in `apps/api/src/master-import/register-maps/`, shared with the API since CHANGELOG 135; README in `tools/master-import/`; questions Q490 to Q494). It covers TPL-RF, ACQ, PRM, PO, Grid power, Optical fiber, ASB and RSK. Later, if the owner wants register sheets compared: a per-register column mapping in P3 (structure, preview, comparison). | S–M (helper); L (P3 extension) |
 | G4 | **Stage 1 has no data** (TSSR, LLD, SAR, selection date), so MS1 and gate W never open and the CW history is held (Q208). | Owner data: the dates per site (Q461). With them, no code is needed. Without them, any "historical Site Release" rule is a new owner decision and an ADR (it would bypass D32). Not proposed by default. | data / L |
 | G5 | **No documents for historical tasks**, while submit needs the mandatory slots. | Owner decision (Q462): (a) scan and upload; (b) an admin "accept without document" override per task (exists, reason and step-up, flagged in KPIs); (c) a one-time, owner-approved historical waiver, built as a Document Library rule "not required for tasks loaded from the Master before date X", audited and flagged. | none / none / M |
 | G6 | **Master AR / AS are unmapped.** | One row each on the mapping screen once Q467 is answered (B6 `actual_date` → AR, B7 `actual_date` → AS is the catalogue reading). | S |
@@ -398,9 +398,9 @@ This keeps "Approved templates only": the uploaded file is the issued template w
 
 | Check | Result |
 |---|---|
-| Duplicate Site IDs | **0** in Master (469), RF & Design (475), Acquisition (474), As-Built (332), GECOL (241), HLC (114) and Permission Log (255; also 0 duplicates of site + type + valid from) |
+| Duplicate Site IDs | **0** in Master (469), RF & Design (475), Acquisition (474), As-Built (332), Grid power (241), Optical fiber (114) and Permission Log (255; also 0 duplicates of site + type + valid from) |
 | Site ID shapes | two forms: two letters + three digits (434 in the Master) and the same with a space and a suffix letter (35). One RF & Design and one Acquisition key has neither shape. |
-| Site IDs not in the Master | RF & Design 6, Acquisition 6, PR-PO 14, HLC 3, GECOL 1, As-Built 1. One Master site has no Acquisition row. |
+| Site IDs not in the Master | RF & Design 6, Acquisition 6, PR-PO 14, Optical fiber 3, Grid power 1, As-Built 1. One Master site has no Acquisition row. |
 | PR-PO | 650 rows on 398 sites (several orders per site is normal). 393 rows have neither a PR No. nor a PO No. (for example F260, F261, F262), so the natural key is incomplete and a second upload would duplicate them. 1 duplicate site + scope + PR + PO. |
 | Site references | Uplink / backup / FN references that match no Site ID: RF & Design K 12, AW 29, AX 5; Master L 10; As-Built AW 10. Primary and Secondary MFN (AY, AZ) do not use Site IDs (428 and 295 non-matching; they are free text in Workspace). |
 | Region consistency | 0 sites with a different region between sheets |
@@ -419,7 +419,7 @@ This keeps "Approved templates only": the uploaded file is the issued template w
 | RF Survey (S) after CW Access (AL) | 11 | S125/AL125 |
 | Acquisition Date (T) after CW Access (AL) | 21 | T8/AL8 |
 | Actual Start after Actual End (BL > BN) | 0 | |
-| HLC Request after Installation (F > J) | 3 | F57/J57 |
+| Optical fiber Request after Installation (F > J) | 3 | F57/J57 |
 | PR Date after PO Date (PR-PO G > I) | 4 | G59/I59 |
 | Planned later than actual (AN > AO; information only, not an error) | 35 | AN133/AO133 |
 
@@ -450,23 +450,23 @@ Spaces to trim (no effect after normalising): Master J 118 cells and N 117 cells
 |---|---|
 | Master Y Delivery Batch | 86 |
 | Master AB Site Adaption | 59 |
-| Master AC GECOL Power | 440 |
-| Master AD HLC Fiber | 440 |
+| Master AC Grid power Power | 440 |
+| Master AD Optical fiber Fiber | 440 |
 | Master AG CW Delivery Model | **469** (DQ06 mandatory) |
 | Master U (Site Release baseline) and every milestone | 469 |
 | RF & Design Site Type / Site Scenario / RT-GF / Tower Type / Tower Height | 27 / 11 / 21 / 23 / 28 |
 | RF & Design TSSR Submitted, TSSR Approved, LLD Approved | 475 each (G4) |
 | Acquisition Candidate (required) | 474 |
 | Acquisition Selection Date (required with Selected = Yes) | 410 (column absent) |
-| GECOL PR No. (required) | 241 |
-| GECOL request date (required; column absent) | 241 |
-| HLC Request No. (required) | 114 |
-| HLC Request Date (required) | 6 |
+| Grid power PR No. (required) | 241 |
+| Grid power request date (required; column absent) | 241 |
+| Optical fiber Request No. (required) | 114 |
+| Optical fiber Request Date (required) | 6 |
 | PR-PO Status (required) | 629 |
 | PR-PO PO No. | 650 |
 | PR-PO Contractor on rows with a PO date | 146 |
 
-Scope inconsistency: 240 of the 241 GECOL sites and 113 of the 114 HLC sites have Master AC / AD not "Yes", so the C-track tasks would be N/A while the register holds installed work (Q465).
+Scope inconsistency: 240 of the 241 Grid power sites and 113 of the 114 Optical fiber sites have Master AC / AD not "Yes", so the C-track tasks would be N/A while the register holds installed work (Q465).
 
 ### 5.5 Formulas against typed values
 
@@ -506,8 +506,8 @@ No effect on the load: P3 composes the Master headers from rows 1 to 3, and the 
 
 | Check | Result |
 |---|---|
-| Cells with Arabic script | Master D 330, C 42; RF & Design D 334, C 9; Acquisition C 333, P 406, X 409; PR-PO C 497, J 87, L 76; HLC G 39, L 42; GECOL C 158; As-Built C 197 |
-| Mixed Arabic and Latin in one cell | Master C 1, D 2; RF & Design D 2; Acquisition P 23, X 18; HLC L 41; PR-PO L 8, C 3. Examples: D115, P35, L10. |
+| Cells with Arabic script | Master D 330, C 42; RF & Design D 334, C 9; Acquisition C 333, P 406, X 409; PR-PO C 497, J 87, L 76; Optical fiber G 39, L 42; Grid power C 158; As-Built C 197 |
+| Mixed Arabic and Latin in one cell | Master C 1, D 2; RF & Design D 2; Acquisition P 23, X 18; Optical fiber L 41; PR-PO L 8, C 3. Examples: D115, P35, L10. |
 | Tatweel, Arabic-Indic digits, Persian kaf / yeh, diacritics, zero-width or bidi control characters, NBSP | 0 in every sheet |
 | Master D against RF & Design D | 4 differ, all where RF & Design is blank; 0 that differ only by Alef / Yeh / Teh-marbuta spelling |
 | Arabic in Latin-only fields | Site ID 0. Site Owner ID 42 (Master C) and 9 (RF & Design C). Contractor name 87 (PR-PO J), which must be matched to the Contractors register by hand. |
@@ -525,10 +525,10 @@ No effect on the load: P3 composes the Master headers from rows 1 to 3, and the 
 | Q462 | **Documents of historical tasks.** Upload the scans (layout, approval email and CW DN, MOS proof, PAC certificate) per task? Or one admin "accept without document" override per task (flagged in KPIs)? Or a one-time historical waiver for tasks before a cut-off date? | The normal rule: the mandatory slots must be filled before submit. |
 | Q463 | **Which file is the authority?** This file is a 10-sheet, values-only copy with no milestone formulas. For the import and the comparison, will you give the live 23-sheet Master as it is (formulas kept, external link broken)? May we fill the issued register templates with a conversion tool? May we rehearse the load on a non-production copy first? | No rehearsal, and no tool-filled templates, until you agree. The comparison waits for the live Master. |
 | Q464 | **Values outside the lists.** For each, say "map to X", "add to the list" or "the data is wrong": Site Scenario Indoor / Outdoor (and should the RF & Design field use the Scenario list, not Delivery Scenario?); Tower Type values not in the list (7 cells); "Existing" and "No need" for adaption items (33 cells); PR-PO scopes "Busbar / Grounding" (54) and "Tower + Adaption" (3); TeamType "Vendor". | Cells and rows refused, and listed in the rejected-rows report |
-| Q465 | **Scope flags.** AG CW Delivery Model is blank for every site. AC / AD are blank for 440 sites, while 240 sites have GECOL records and 113 have HLC records. Y is blank for 86 and AB for 59. What is the scope of these sites? | Blank flags stay `na` (the site default). GECOL and HLC tasks stay N/A. |
+| Q465 | **Scope flags.** AG CW Delivery Model is blank for every site. AC / AD are blank for 440 sites, while 240 sites have Grid power records and 113 have Optical fiber records. Y is blank for 86 and AB for 59. What is the scope of these sites? | Blank flags stay `na` (the site default). Grid power and Optical fiber tasks stay N/A. |
 | Q466 | **Cancelled sites.** 34 sites show "Cancelled" in S or T (27 are also cancelled in Acquisition), and 6 of them have CW dates. Create them and cancel them through Change Control (Q382), or leave them out? | Created, then cancelled through Change Control |
 | Q467 | **Master AR / AS.** Are they B6 Layout Submitted and B7 Layout Approved (task catalogue), or the STA submitted and approved dates (old mapping)? | Not loaded |
-| Q468 | **Missing register keys.** The Acquisition candidate letter (474) and the selection date (410) are blank. The GECOL PR No. and request date (241) are blank. The HLC request no. (114) is blank. The PR-PO status (629) and PO No. (650) are blank, and 146 orders with a PO date have no contractor. The Contract No. column looks like month-year in 388 cells. Can these be supplied? Or may we use a default (for example candidate "A" for the single selected candidate, selection date = contract sign-off)? | Rows refused. No default without your approval. |
+| Q468 | **Missing register keys.** The Acquisition candidate letter (474) and the selection date (410) are blank. The Grid power PR No. and request date (241) are blank. The Optical fiber request no. (114) is blank. The PR-PO status (629) and PO No. (650) are blank, and 146 orders with a PO date have no contractor. The Contract No. column looks like month-year in 388 cells. Can these be supplied? Or may we use a default (for example candidate "A" for the single selected candidate, selection date = contract sign-off)? | Rows refused. No default without your approval. |
 | Q469 | **Names and personal data.** Which column is the English site name and which the Arabic one? Column C (Site Owner ID) mixes ID-like values (201) and names (268). Should Workspace keep an Arabic site name? Should the landlord contacts (names, phones, e-mails) and the AAT SE names be loaded, or left out? | One name (Master D). Personal contact fields are not loaded until you confirm. |
 
 ---

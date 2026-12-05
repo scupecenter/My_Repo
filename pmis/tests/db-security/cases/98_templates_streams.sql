@@ -75,7 +75,7 @@ UPDATE template_parts SET sheet_name = 'Renamed';
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied for function
-SELECT imp_stage_register_batch('TPL-GECOL', 1, repeat('0', 64), 'x.xlsx', 'x', NULL, '[]'::jsonb);
+SELECT imp_stage_register_batch('TPL-GRID-POWER', 1, repeat('0', 64), 'x.xlsx', 'x', NULL, '[]'::jsonb);
 -- @end
 
 -- @case TS-09

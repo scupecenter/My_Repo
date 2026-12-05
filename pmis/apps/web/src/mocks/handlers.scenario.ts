@@ -8,16 +8,16 @@ import { gridOf, siteIndex, siteMeta, SITE_COUNT, TODAY } from './sites';
 /**
  * Contract 0.12.0 (P1, migration 0052): scenario applicability, scope exceptions, the gate history, the scenario rules and the SLA sheet columns.
  * The rules follow the seed of the migration: A1, A3 and the Site RFI are N/A for Hot / Cold Swap, D-1 is not measured there. Every third Swap site
- * has GECOL = Yes in the mock, so it shows the Q3 conflict until a scope exception is approved.
+ * has Grid power = Yes in the mock, so it shows the Q3 conflict until a scope exception is approved.
  */
 const B = API_BASE;
 // LS-6 (0.15.1093): the Settings-managed scope flag list
-const SCOPE_COLS = ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber', 'scope_te_full', 'scope_te_ip_router_only'];
-const SYS_DEF: Record<string, string[]> = { cw: ['scope_tower_erection', 'scope_site_adaption'], tower: ['scope_tower_erection'], adaption_only: ['scope_site_adaption'], gecol: ['scope_gecol_power'], hlc: ['scope_hlc_fiber'], rfi: ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber'], te: ['scope_te_full', 'scope_te_ip_router_only'], hub_terminal: [] };
+const SCOPE_COLS = ['scope_tower_erection', 'scope_site_adaption', 'scope_grid_power', 'scope_optical_fiber', 'scope_te_full', 'scope_te_ip_router_only'];
+const SYS_DEF: Record<string, string[]> = { cw: ['scope_tower_erection', 'scope_site_adaption'], tower: ['scope_tower_erection'], adaption_only: ['scope_site_adaption'], grid_power: ['scope_grid_power'], optical_fiber: ['scope_optical_fiber'], rfi: ['scope_tower_erection', 'scope_site_adaption', 'scope_grid_power', 'scope_optical_fiber'], te: ['scope_te_full', 'scope_te_ip_router_only'], hub_terminal: [] };
 type ScopeFlagRow = { code: string; label_en: string; label_ar: string | null; is_system: boolean; expr_cols: string[]; is_active: boolean };
 const scopeFlags: ScopeFlagRow[] = [
-  ['cw', 'CW works', 'الأعمال المدنية'], ['tower', 'Tower erection', 'نصب البرج'], ['adaption_only', 'Site adaption only', 'تأهيل الموقع فقط'], ['gecol', 'GECOL power', 'كهرباء الشركة العامة'],
-  ['hlc', 'HLC fiber', 'ألياف HLC'], ['rfi', 'Any site work (RFI)', 'أي عمل بالموقع (RFI)'], ['te', 'TE works', 'أعمال الاتصالات'], ['hub_terminal', 'HUB or Terminal site', 'موقع HUB أو Terminal'],
+  ['cw', 'CW works', 'الأعمال المدنية'], ['tower', 'Tower erection', 'نصب البرج'], ['adaption_only', 'Site adaption only', 'تأهيل الموقع فقط'], ['grid_power', 'الشبكة الكهربائية', 'كهرباء الشركة العامة'],
+  ['optical_fiber', 'الألياف الضوئية', 'الألياف الضوئية'], ['rfi', 'Any site work (RFI)', 'أي عمل بالموقع (RFI)'], ['te', 'TE works', 'أعمال الاتصالات'], ['hub_terminal', 'HUB or Terminal site', 'موقع HUB أو Terminal'],
 ].map(([code, label_en, label_ar]) => ({ code, label_en, label_ar, is_system: true, expr_cols: SYS_DEF[code], is_active: true }));
 let scopeFlagsVersion = 1;
 const sfJson = () => ({ flags: scopeFlags, site_columns: SCOPE_COLS, version: scopeFlagsVersion, can_edit: true });
@@ -37,7 +37,7 @@ let excSeq = 0;
 const excId = () => `5c000000-0000-4000-8000-${String(++excSeq).padStart(12, '0')}`;
 type Exc = SiteApplicability['exceptions'][number];
 const exceptions: Record<string, Exc[]> = {};
-const gecolYes = (i: number) => SWAP.has(siteMeta(i).scenario) && i % 3 === 0;
+const gridPowerYes = (i: number) => SWAP.has(siteMeta(i).scenario) && i % 3 === 0;
 const me = () => ({ id: db().session?.account ?? 'u', display_name: 'You', employee_id: null });
 
 function applicability(i: number): SiteApplicability {
@@ -49,11 +49,11 @@ function applicability(i: number): SiteApplicability {
   const swap = SWAP.has(m.scenario);
   const rfiExc = exc.some((e) => e.task_code === 'MS4');
   const rfi = rfiExc || !swap;
-  const master = gecolYes(i) || !swap;
+  const master = gridPowerYes(i) || !swap;
   return {
     site_id: m.id, delivery_scenario: m.scenario,
     rfi: { applies: rfi, master_rfi: master, differs: rfi !== master },
-    conflicts: swap && gecolYes(i) && !rfiExc ? [{ task_code: 'MS4', scenario: m.scenario, flag_expr: 'rfi', message: 'The scenario makes MS4 N/A, but the scope flags say the work exists.' }] : [],
+    conflicts: swap && gridPowerYes(i) && !rfiExc ? [{ task_code: 'MS4', scenario: m.scenario, flag_expr: 'rfi', message: 'The scenario makes MS4 N/A, but the scope flags say the work exists.' }] : [],
     tasks: tasks.map((t) => {
       const byExc = exc.find((e) => e.task_code === t.task_code);
       const naByScenario = swap && ['A1', 'A3', 'MS4'].includes(t.task_code);

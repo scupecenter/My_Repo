@@ -6,7 +6,7 @@ import type { PermitEntryType, RegisterDefinition, RegisterField } from '@/api/t
  * `GET /registers`, and `RegisterField.section` (contract 0.4.6) gives the section of each base field. The checks below
  * mirror the rules the server repeats at submit (V1 to V6), so Submit stays off until they pass.
  */
-export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp'] as const;
+export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'grid_power', 'optical_fiber', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp'] as const;
 /** Migration 0592: a custom register key is `custom_` and letters; the register definition list says whether it exists and is enabled. */
 export const isCustomKey = (k: string): boolean => /^custom_[a-z_]{2,24}$/.test(k);
 export const isLive = (k: string): k is (typeof REGISTER_KEYS_LIVE)[number] => (REGISTER_KEYS_LIVE as readonly string[]).includes(k);
@@ -53,13 +53,13 @@ export function sectionsFor(def: RegisterDefinition, data: Data): FormSection[] 
   return out;
 }
 
-/** Migration 0042: the scope whose purchase request is entered by the HLC Fiber Team in Procurement. */
-export const HLC_SCOPE = 'HLC';
-const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
+/** Migration 0042: the scope whose purchase request is entered by the Optical fiber Fiber Team in Procurement. */
+export const OPTICAL_FIBER_SCOPE = 'OPTICAL_FIBER';
+const isOpticalFiberScope = (d: Data) => d.scope === OPTICAL_FIBER_SCOPE;
 
 /**
  * A field that is not shown is not sent: `valid_to` of a permanent permit, N/A fields on other rows, PTW fields on other permit types,
- * the HLC approval date on a Procurement scope other than HLC, and the HLC record's pointer to its purchase request (shown as a link instead).
+ * the Optical fiber approval date on a Procurement scope other than Optical fiber, and the Optical fiber record's pointer to its purchase request (shown as a link instead).
  */
 /** Q111: the old free text of a meeting, read-only until its conversion; shown only on a record that has it. */
 export const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
@@ -68,9 +68,9 @@ export function isHidden(key: string, code: string, d: Data, def?: RegisterDefin
   if (key === 'meetings' && MEETING_LEGACY.includes(code)) return d[code] === undefined || d[code] === null || d[code] === '';
   // 0181: PR No., PO / WO No. and the contractor of a receipt come from its Procurement order; shown only when there is one
   if (key === 'warehouse') return ['pr_no', 'po_wo_no', 'order_contractor'].includes(code) && (d[code] === undefined || d[code] === null || d[code] === '');
-  if (key === 'procurement') return code === 'hlc_approval_date' && !isHlcScope(d);
+  if (key === 'procurement') return code === 'optical_fiber_approval_date' && !isOpticalFiberScope(d);
   // 0063 (Q148): the reason of an emergency exception exists only with the exception
-  if (key === 'hlc') return code === 'procurement_record_id' || (code === 'pr_exception_reason' && d.pr_exception !== true);
+  if (key === 'optical_fiber') return code === 'procurement_record_id' || (code === 'pr_exception_reason' && d.pr_exception !== true);
   // 0063 (Q114): an outsourced Dismantle part names its Procurement order (the contractor comes from it), an in-house one its internal team
   if (key === 'dismantle') return (code === 'procurement_order_id' && !is(d.execution_mode, 'Outsourced')) || (code === 'internal_team' && !is(d.execution_mode, 'In-House'));
   if (key !== 'permits_hse') return false;
@@ -141,11 +141,11 @@ export function patchData(def: RegisterDefinition, before: Data, after: Data): D
 }
 
 /** Who enters what (Q56): the note shown under the title of each register. */
-export const OWNER_NOTE: Record<string, string> = { procurement: 'registers.owner_procurement', gecol: 'registers.owner_gecol', hlc: 'registers.owner_hlc', permits_hse: 'registers.owner_permits', dismantle: 'registers.owner_dismantle' };
+export const OWNER_NOTE: Record<string, string> = { procurement: 'registers.owner_procurement', grid_power: 'registers.owner_grid_power', optical_fiber: 'registers.owner_optical_fiber', permits_hse: 'registers.owner_permits', dismantle: 'registers.owner_dismantle' };
 
 /**
  * Values a new form starts with. Q63c: the permit type gives the default of the expiry switch; the Setting is not in the contract, so Yes.
- * 0042: when the caller may enter one scope only (the HLC Fiber Team in Procurement: `entry_scopes` = ["HLC"]), that scope is preset.
+ * 0042: when the caller may enter one scope only (the Optical fiber Fiber Team in Procurement: `entry_scopes` = ["OPTICAL_FIBER"]), that scope is preset.
  */
 export const defaultsFor = (key: string, def?: RegisterDefinition): Data => {
   // 0.15.103: the admin's per-column defaults (Settings > Register columns) sit under the built-in ones
@@ -198,13 +198,13 @@ function forPermitEntry(def: RegisterDefinition, d: Data): RegisterDefinition {
 export const DATE_MIN = '2020-01-01';
 export const DATE_MAX = '2035-12-31';
 /** Actual dates may not lie in the future (V2): the fields the server marks `is_actual`. The date of a task source is checked by the server at submit. */
-const NO_FUTURE: Record<string, string[] | 'all-dates'> = { procurement: ['pr_date', 'po_wo_date', 'hlc_approval_date'], gecol: 'all-dates', hlc: 'all-dates', permits_hse: ['applied_date', 'stop_lifted_date'], dismantle: ['rfd_date', 'work_start_date', 'work_end_date'] };
+const NO_FUTURE: Record<string, string[] | 'all-dates'> = { procurement: ['pr_date', 'po_wo_date', 'optical_fiber_approval_date'], grid_power: 'all-dates', optical_fiber: 'all-dates', permits_hse: ['applied_date', 'stop_lifted_date'], dismantle: ['rfd_date', 'work_start_date', 'work_end_date'] };
 /** later >= earlier: the chronology rules the server enforces (spec §3; Q96 lists what is not enforced). */
 const ORDER: Record<string, [string, string][]> = {
   procurement: [['pr_date', 'po_wo_date']],
-  gecol: [['request_date', 'installation_finish']],
-  // 0042: the two blocking date rules of the HLC record (owner decision 2026-11-02); every other order only warns the reviewer (Q96, RegisterRecord.warnings)
-  hlc: [['installation_date', 'tx_link_tested_date'], ['tx_link_tested_date', 'in_service_date']],
+  grid_power: [['request_date', 'installation_finish']],
+  // 0042: the two blocking date rules of the Optical fiber record (owner decision 2026-11-02); every other order only warns the reviewer (Q96, RegisterRecord.warnings)
+  optical_fiber: [['installation_date', 'tx_link_tested_date'], ['tx_link_tested_date', 'in_service_date']],
   permits_hse: [['valid_from', 'valid_to']],
 };
 
@@ -242,8 +242,8 @@ export function validateRecord(def: RegisterDefinition, data: Data, siteId: stri
     if (is(data.delivery, 'In-House') && hasPr) fail('pr_no', 'in_house_with_pr');
     if (is(data.delivery, 'Outsourced') && hasPo && !hasPr) fail('pr_no', 'po_without_pr');
     if (is(data.scope, 'TE Installation') && (hasPr || hasPo)) fail('scope', 'no_pr_po');
-    // 0042: an HLC purchase request needs its PR No. and PR date
-    if (isHlcScope(data)) { if (!data.pr_no) fail('pr_no', 'required'); if (!data.pr_date) fail('pr_date', 'required'); }
+    // 0042: an Optical fiber purchase request needs its PR No. and PR date
+    if (isOpticalFiberScope(data)) { if (!data.pr_no) fail('pr_no', 'required'); if (!data.pr_date) fail('pr_date', 'required'); }
   }
   if (key === 'permits_hse') {
     if (isApproved(data) && !data.valid_from) fail('valid_from', 'approved_needs_valid_from');
@@ -255,7 +255,7 @@ export function validateRecord(def: RegisterDefinition, data: Data, siteId: stri
     if (permitMeta(def, data)?.choose_stream && !data.permit_stream) fail('permit_stream', 'stream_required');
   }
   // 0063 (Q148): an emergency exception needs its reason (the right to give it and the purchase requests are checked by the server)
-  if (key === 'hlc' && data.pr_exception === true && !String(data.pr_exception_reason ?? '').trim()) fail('pr_exception_reason', 'required');
+  if (key === 'optical_fiber' && data.pr_exception === true && !String(data.pr_exception_reason ?? '').trim()) fail('pr_exception_reason', 'required');
   return out;
 }
 

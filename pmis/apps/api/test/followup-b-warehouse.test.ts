@@ -291,7 +291,7 @@ describe("Q270: quarantined stock leaves quarantine through three movements", ()
     const reader = await actor(app, db, { grants: G("warehouse", "view"), regions: [R], modules: null });
     const r1 = await exitDoc(body, reader.api);
     expect(r1.status).toBe(403);
-    const other = await actor(app, db, { grants: G("gecol", "view"), regions: [R], modules: null });
+    const other = await actor(app, db, { grants: G("grid_power", "view"), regions: [R], modules: null });
     expect((await exitDoc(body, other.api)).status).toBe(403);
     // nothing was held
     expect(await stock(it1.id)).toMatchObject({ quarantine: 2, quarantine_pending: 0 });

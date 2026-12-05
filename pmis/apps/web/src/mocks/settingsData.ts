@@ -13,7 +13,7 @@ import { byId, uid } from './ids';
 export const SPEC_SEED: { code: string; label_en: string; label_ar: string; group: 'CW' | 'TE' | null; groups: ('CW' | 'TE')[] }[] = [
   { code: 'TOWER_RT', label_en: 'Tower RT', label_ar: 'برج سطح', group: 'CW', groups: ['CW'] }, { code: 'TOWER_GF', label_en: 'Tower GF', label_ar: 'برج أرضي', group: 'CW', groups: ['CW'] },
   { code: 'ADAPTION', label_en: 'Adaption', label_ar: 'تهيئة الموقع', group: 'CW', groups: ['CW'] }, { code: 'TE', label_en: 'TE', label_ar: 'تركيب المعدات', group: 'TE', groups: ['TE'] },
-  { code: 'DISMANTLE', label_en: 'Dismantle', label_ar: 'تفكيك', group: 'CW', groups: ['CW', 'TE'] }, { code: 'GECOL', label_en: 'GECOL', label_ar: 'كهرباء GECOL', group: null, groups: [] },
+  { code: 'DISMANTLE', label_en: 'Dismantle', label_ar: 'تفكيك', group: 'CW', groups: ['CW', 'TE'] }, { code: 'GRID_POWER', label_en: 'GRID_POWER', label_ar: 'كهرباء الشبكة الكهربائية', group: null, groups: [] },
   { code: 'FIBER', label_en: 'Fiber', label_ar: 'ألياف', group: null, groups: [] }, { code: 'SURVEY', label_en: 'Survey', label_ar: 'مسح', group: null, groups: [] },
 ];
 
@@ -118,7 +118,7 @@ export function initCfg() {
     // 0.15.64 (W8): the defaults of the Display menu of the site-data tables (null until read, then the seed)
     tableDisplay: undefined as TableDisplaySetting | undefined,
     uiFeatures: undefined as UiFeaturesSetting | undefined,
-    // Q97 seed of migration 0043 as converted by 0061 (P4b, Q143, Q144): the 8 catalogue codes, the old column CW as the group CW, HLC takes a Fiber team.
+    // Q97 seed of migration 0043 as converted by 0061 (P4b, Q143, Q144): the 8 catalogue codes, the old column CW as the group CW, Optical fiber takes a Fiber team.
     scopeMatch: {
       specializations: SPEC_SEED.map((s) => s.code),
       groups: ['CW', 'TE'],
@@ -128,7 +128,7 @@ export function initCfg() {
         { scope: 'Site Adaption', exempt: false, allowed: [], allowed_groups: ['CW'] }, { scope: 'TE Installation', exempt: false, allowed: ['TE'], allowed_groups: [] },
         { scope: 'CW Dismantle', exempt: false, allowed: ['DISMANTLE'], allowed_groups: ['CW'] }, { scope: 'TE Dismantle', exempt: false, allowed: ['TE', 'DISMANTLE'], allowed_groups: ['CW'] },
         { scope: 'STA', exempt: false, allowed: [], allowed_groups: [] }, { scope: 'ST', exempt: false, allowed: [], allowed_groups: [] },
-        { scope: 'GECOL', exempt: false, allowed: ['GECOL'], allowed_groups: ['CW'] }, { scope: 'HLC', exempt: true, allowed: ['FIBER'], allowed_groups: [] },
+        { scope: 'GRID_POWER', exempt: false, allowed: ['GRID_POWER'], allowed_groups: ['CW'] }, { scope: 'OPTICAL_FIBER', exempt: true, allowed: ['FIBER'], allowed_groups: [] },
       ],
       version: 2, can_edit: true, updated_at: '2026-11-04T08:00:00Z', updated_by: null,
     } as TeamScopeMatch,

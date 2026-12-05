@@ -18,11 +18,11 @@ const procurement: RegisterDefinition = {
   register_key: 'procurement', name_en: 'Procurement (PR / PO / WO)', name_ar: 'المشتريات (PR / PO / WO)', module_key: 'procurement', site_scoped: true, multiple_per_site: true, record_types: ['pr', 'po', 'wo'], approval_levels: 2,
   fields: [
     // Migration 0173: the flat 16-value scope list (owner design 2026-11-26); labels come from the ProcScope list.
-    F('scope', 'Scope', 'النطاق', 'list', 'Site and scope', { required: true, in_list: true, options: ['CW', 'Tower Erection', 'Site Adaption', 'Grounding', 'CW Dismantle', 'TE Dismantle', 'TE Installation', 'STA', 'ST', 'GECOL', 'HLC', 'Survey', 'Acquisition Visit', 'Inspection', 'Maintenance', 'Emergency'] }),
+    F('scope', 'Scope', 'النطاق', 'list', 'Site and scope', { required: true, in_list: true, options: ['CW', 'Tower Erection', 'Site Adaption', 'Grounding', 'CW Dismantle', 'TE Dismantle', 'TE Installation', 'STA', 'ST', 'GRID_POWER', 'OPTICAL_FIBER', 'Survey', 'Acquisition Visit', 'Inspection', 'Maintenance', 'Emergency'] }),
     F('delivery', 'Delivery', 'طريقة التنفيذ', 'list', 'Site and scope', { in_list: true, options: ['Outsourced', 'In-House', 'TE Vendor'] }),
     F('pr_no', 'PR No.', 'رقم طلب الشراء', 'text', 'Request', { in_list: true }), F('pr_date', 'PR Date', 'تاريخ طلب الشراء', 'date', 'Request', { in_list: true }),
-    // migration 0042: the HLC approval date of a scope-HLC request (the HLC purchase request lives here, entered by the HLC Fiber Team)
-    F('hlc_approval_date', 'HLC Approval Date', 'تاريخ موافقة HLC', 'date', 'Request', { in_list: true }),
+    // migration 0042: the Optical fiber approval date of a scope-OPTICAL-FIBER request (the Optical fiber purchase request lives here, entered by the Optical fiber Fiber Team)
+    F('optical_fiber_approval_date', 'Optical fiber Approval Date', 'تاريخ موافقة الألياف الضوئية', 'date', 'Request', { in_list: true }),
     F('po_wo_no', 'PO / WO No.', 'رقم أمر الشراء / العمل', 'text', 'Order', { in_list: true }), F('po_wo_date', 'PO / WO Date', 'تاريخ أمر الشراء / العمل', 'date', 'Order', { in_list: true }),
     F('team_id', 'Team', 'الفريق', 'text', 'Assignment'),
     F('order_status', 'Order Status', 'حالة الطلب', 'list', 'Status and remark', { required: true, in_list: true }),
@@ -30,32 +30,32 @@ const procurement: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Status and remark'),
   ],
 };
-const gecol: RegisterDefinition = {
-  register_key: 'gecol', name_en: 'GECOL power', name_ar: 'كهرباء GECOL', module_key: 'gecol', site_scoped: true, multiple_per_site: false, approval_levels: 2,
+const grid_power: RegisterDefinition = {
+  register_key: 'grid_power', name_en: 'Grid power', name_ar: 'كهرباء الشبكة الكهربائية', module_key: 'grid_power', site_scoped: true, multiple_per_site: false, approval_levels: 2,
   fields: [
-    F('pr_no', 'GECOL PR No.', 'رقم طلب الشراء (GECOL)', 'text', 'Request', { required: true, in_list: true }), F('request_date', 'GECOL Request Date', 'تاريخ طلب GECOL', 'date', 'Request', { required: true, in_list: true }),
-    F('contractor', 'GECOL Contractor', 'مقاول GECOL', 'text', 'Request'),
+    F('pr_no', 'Grid power PR No.', 'رقم طلب الشراء (الشبكة الكهربائية)', 'text', 'Request', { required: true, in_list: true }), F('request_date', 'Grid power Request Date', 'تاريخ طلب الشبكة الكهربائية', 'date', 'Request', { required: true, in_list: true }),
+    F('contractor', 'Grid power Contractor', 'مقاول الشبكة الكهربائية', 'text', 'Request'),
     F('survey_date', 'Survey Date', 'تاريخ المسح', 'date', 'Survey and layout'), F('layout_received', 'Layout Received', 'استلام المخطط', 'date', 'Survey and layout'), F('layout_approved', 'Layout Approved', 'اعتماد المخطط', 'date', 'Survey and layout'),
-    F('notice_date', 'GECOL Notice Date', 'تاريخ إشعار GECOL', 'date', 'Notice and works'), F('mos_date', 'MOS Date', 'تاريخ MOS', 'date', 'Notice and works'),
+    F('notice_date', 'Grid power Notice Date', 'تاريخ إشعار الشبكة الكهربائية', 'date', 'Notice and works'), F('mos_date', 'MOS Date', 'تاريخ MOS', 'date', 'Notice and works'),
     F('installation_finish', 'Installation Finish Date', 'تاريخ انتهاء التركيب', 'date', 'Notice and works', { in_list: true }),
-    F('aat_acceptance_date', 'AAT Acceptance Date', 'تاريخ قبول AAT', 'date', 'Acceptance'), F('docs_approval_date', 'GECOL Docs Approval Date', 'تاريخ اعتماد مستندات GECOL', 'date', 'Acceptance'),
+    F('aat_acceptance_date', 'AAT Acceptance Date', 'تاريخ قبول AAT', 'date', 'Acceptance'), F('docs_approval_date', 'Grid power Docs Approval Date', 'تاريخ اعتماد مستندات الشبكة الكهربائية', 'date', 'Acceptance'),
     F('meter_no', 'Meter No.', 'رقم العداد', 'text', 'Meter and power-on'), F('power_on_date', 'Power-On Date (Meter Charging)', 'تاريخ التشغيل (شحن العداد)', 'date', 'Meter and power-on', { in_list: true }),
     F('billing_conversion_date', 'Billing Conversion Date', 'تاريخ تحويل الفوترة', 'date', 'Meter and power-on'),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark', { prefill_from_last: true }),
   ],
 };
-// migration 0042: execution only, linked to the approved scope-HLC Procurement record (pr_no, hlc_approval_date, procurement_record_id are filled by the server)
-const hlc: RegisterDefinition = {
-  register_key: 'hlc', name_en: 'HLC fiber', name_ar: 'ألياف HLC', module_key: 'hlc', site_scoped: true, multiple_per_site: false, approval_levels: 2,
+// migration 0042: execution only, linked to the approved scope-OPTICAL-FIBER Procurement record (pr_no, optical_fiber_approval_date, procurement_record_id are filled by the server)
+const optical_fiber: RegisterDefinition = {
+  register_key: 'optical_fiber', name_en: 'Optical fiber', name_ar: 'الألياف الضوئية', module_key: 'optical_fiber', site_scoped: true, multiple_per_site: false, approval_levels: 2,
   fields: [
-    F('pr_no', 'HLC PR No.', 'رقم طلب شراء HLC', 'text', 'Purchase request', { in_list: true, read_only: true }),
-    F('hlc_approval_date', 'HLC Approval Date', 'تاريخ موافقة HLC', 'date', 'Purchase request', { read_only: true }),
+    F('pr_no', 'Optical fiber PR No.', 'رقم طلب شراء الألياف الضوئية', 'text', 'Purchase request', { in_list: true, read_only: true }),
+    F('optical_fiber_approval_date', 'Optical fiber Approval Date', 'تاريخ موافقة الألياف الضوئية', 'date', 'Purchase request', { read_only: true }),
     F('procurement_record_id', 'Procurement record', 'سجل المشتريات', 'text', 'Purchase request', { read_only: true }),
     F('pr_exception', 'Emergency Exception (no approved PR)', 'استثناء طارئ (بدون طلب شراء معتمد)', 'yes_no', 'Purchase request'),
     F('pr_exception_reason', 'Emergency Exception Reason', 'سبب الاستثناء الطارئ', 'text', 'Purchase request'),
     F('fiber_uplink', 'Fiber Uplink (Exchange / Post)', 'وصلة الألياف (مقسم / عمود)', 'text', 'Status and team'),
     F('fiber_status', 'Fiber Status', 'حالة الألياف', 'list', 'Status and team', { in_list: true }), F('internal_fiber_team', 'Internal Fiber Team', 'فريق الألياف الداخلي', 'text', 'Status and team'),
-    F('link_received_date', 'Link Received (handover from HLC)', 'استلام الوصلة (تسليم من HLC)', 'date', 'Installation and test', { in_list: true }),
+    F('link_received_date', 'Link Received (handover from Optical fiber)', 'استلام الوصلة (تسليم من الألياف الضوئية)', 'date', 'Installation and test', { in_list: true }),
     F('installation_date', 'Installation Date', 'تاريخ التركيب', 'date', 'Installation and test', { in_list: true }), F('tx_link_tested_date', 'TX Link Tested Date', 'تاريخ فحص وصلة TX', 'date', 'Installation and test', { in_list: true }),
     F('in_service_date', 'In Service (operation)', 'دخول الخدمة (التشغيل)', 'date', 'In service', { in_list: true }),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
@@ -301,7 +301,7 @@ export const invoices: RegisterDefinition = {
   ],
 };
 export const REGISTER_DEFS: RegisterDefinition[] = [
-  procurement, contractors, gecol, hlc, permits,
+  procurement, contractors, grid_power, optical_fiber, permits,
   more('warehouse', 'Warehouse', 'المخزن', 'warehouse', false, ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']),
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
@@ -311,11 +311,11 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
 for (const d of REGISTER_DEFS) if (d.register_key === 'issues' || d.register_key === 'change_control') d.triage_enabled = true;
-export const REGISTER_TEMPLATES: Record<string, RegisterKey> = { 'TPL-PROCUREMENT': 'procurement', 'TPL-GECOL': 'gecol', 'TPL-HLC': 'hlc', 'TPL-PERMITS': 'permits_hse' };
+export const REGISTER_TEMPLATES: Record<string, RegisterKey> = { 'TPL-PROCUREMENT': 'procurement', 'TPL-GRID-POWER': 'grid_power', 'TPL-OPTICAL-FIBER': 'optical_fiber', 'TPL-PERMITS': 'permits_hse' };
 /** Contract 0.11.5: one Site Register template per stream, and the whole Master (kind master). */
 export const STREAM_TEMPLATES: Record<string, 'DESIGN_ACQ' | 'CW' | 'TE' | 'CLOSURE'> = { 'TPL-DESIGN-ACQ': 'DESIGN_ACQ', 'TPL-CIVIL': 'CW', 'TPL-INSTALL': 'TE', 'TPL-CLOSURE': 'CLOSURE' };
 export const TEMPLATE_OF_REGISTER: Record<string, string> = {
-  procurement: 'TPL-PROCUREMENT', contractors: 'TPL-CONTRACTORS', rf_design: 'TPL-RF', acquisition: 'TPL-ACQUISITION', gecol: 'TPL-GECOL', hlc: 'TPL-HLC', permits_hse: 'TPL-PERMITS', warehouse: 'TPL-WAREHOUSE',
+  procurement: 'TPL-PROCUREMENT', contractors: 'TPL-CONTRACTORS', rf_design: 'TPL-RF', acquisition: 'TPL-ACQUISITION', grid_power: 'TPL-GRID-POWER', optical_fiber: 'TPL-OPTICAL-FIBER', permits_hse: 'TPL-PERMITS', warehouse: 'TPL-WAREHOUSE',
   quality: 'TPL-QUALITY', issues: 'TPL-ISSUES', risks: 'TPL-RISKS', change_control: 'TPL-CHANGES', readiness_handover: 'TPL-READINESS', as_built: 'TPL-AS-BUILT', meetings: 'TPL-MEETINGS', dismantle: 'TPL-DISMANTLE',
   lessons_learned: 'TPL-LESSONS-LEARNED',
   invoices: 'TPL-INVOICES',
@@ -341,8 +341,8 @@ export type MockRecord = {
   /** Entered through a template batch (contract 0.7.0): the import row the version came from. */
   source?: 'manual' | 'template'; batch_row_id?: string;
   /** The contractor of the record (RegisterRecord.external_party); 0063 (Q114): derived from the Procurement order for an outsourced Dismantle part. */
-  external_party?: { id: string; name: string; type: 'cw_contractor' | 'te_vendor' | 'gecol' | 'hlc' | 'supplier' | 'landlord' | 'other' } | null;
-  /** 0063 (Q150): the HLC purchase requests (Procurement entity ids) an HLC record names. */
+  external_party?: { id: string; name: string; type: 'cw_contractor' | 'te_vendor' | 'grid_power' | 'optical_fiber' | 'supplier' | 'landlord' | 'other' } | null;
+  /** 0063 (Q150): the Optical fiber purchase requests (Procurement entity ids) an Optical fiber record names. */
   pr_links?: string[];
   /** 0.15.240: the intake triage of a record of a triage-enabled register (Issue Log, Change Control). */
   triage?: RegisterRecord['triage'];
@@ -398,18 +398,18 @@ export function initRegisters() {
     rec('procurement', 'po', 1, 'in_review', { scope: 'CW', delivery: 'Outsourced', pr_no: 'PR-2026-015', pr_date: '2026-09-05', po_wo_no: 'PO-2026-031', po_wo_date: '2026-09-12', order_status: 'Issued', receipt_pct: 45 }),
     rec('procurement', 'wo', 2, 'entry', { scope: 'Site Adaption', delivery: 'In-House', po_wo_no: 'WO-2026-007', po_wo_date: '2026-09-20', order_status: 'Open', receipt_pct: 10 }),
     rec('procurement', 'pr', 3, 'in_approval', { scope: 'Tower Erection', delivery: 'Outsourced', pr_no: 'PR-2026-019', pr_date: '2026-09-18', order_status: 'Open' }),
-    rec('gecol', null, 0, 'approved', { pr_no: 'GPR-2026-002', request_date: '2026-08-10', contractor: 'Aljeel Co.', remark: 'Crew Bravo stable', survey_date: '2026-08-20', notice_date: '2026-09-01', installation_finish: '2026-09-25', meter_no: 'M-77120', power_on_date: '2026-10-02' }, { task: { id: task(0, 13), task_code: 'C2' } }),
-    rec('gecol', null, 4, 'entry', { pr_no: 'GPR-2026-009', request_date: '2026-10-01', survey_date: '2026-10-01', notice_date: '2026-10-08' }),
-    rec('hlc', null, 1, 'in_review', { pr_no: 'HPR-2026-044', hlc_approval_date: '2026-09-14', procurement_record_id: recId(14), fiber_uplink: 'Exchange Ain Zara', fiber_status: 'In Progress', internal_fiber_team: 'HLC Team 1', link_received_date: '2026-09-28', installation_date: '2026-10-05' }),
+    rec('grid_power', null, 0, 'approved', { pr_no: 'GPR-2026-002', request_date: '2026-08-10', contractor: 'Aljeel Co.', remark: 'Crew Bravo stable', survey_date: '2026-08-20', notice_date: '2026-09-01', installation_finish: '2026-09-25', meter_no: 'M-77120', power_on_date: '2026-10-02' }, { task: { id: task(0, 13), task_code: 'C2' } }),
+    rec('grid_power', null, 4, 'entry', { pr_no: 'GPR-2026-009', request_date: '2026-10-01', survey_date: '2026-10-01', notice_date: '2026-10-08' }),
+    rec('optical_fiber', null, 1, 'in_review', { pr_no: 'HPR-2026-044', optical_fiber_approval_date: '2026-09-14', procurement_record_id: recId(14), fiber_uplink: 'Exchange Ain Zara', fiber_status: 'In Progress', internal_fiber_team: 'Optical fiber Team 1', link_received_date: '2026-09-28', installation_date: '2026-10-05' }),
     // entered before migration 0042: the old request fields stay readable (legacy), the request is not yet in Procurement
-    rec('hlc', null, 5, 'approved', { request_no: 'HLC-2026-031', request_date: '2026-08-14', fiber_status: 'Installed', installation_date: '2026-09-02', tx_link_tested_date: '2026-09-09' }),
+    rec('optical_fiber', null, 5, 'approved', { request_no: 'OPTICAL-FIBER-2026-031', request_date: '2026-08-14', fiber_status: 'Installed', installation_date: '2026-09-02', tx_link_tested_date: '2026-09-09' }),
     rec('permits_hse', null, 0, 'approved', { permit_type: 'Access - CW', applied_date: '2026-09-01', status: 'Approved', valid_from: '2026-09-10', has_expiry: true, valid_to: REL_PLUS_20 }),
     rec('permits_hse', null, 2, 'entry', { permit_type: 'PTW - CW', applied_date: '2026-10-10', status: 'Applied', has_expiry: true, jsa_tra: 'Done', stop_work: false }),
     rec('permits_hse', null, 3, 'approved', { permit_type: 'Civil Aviation Authority Permit', applied_date: '2026-08-01', status: 'Approved', valid_from: '2026-08-15', has_expiry: false }),
     rec('dismantle', 'cw', 0, 'approved', { rfd_date: '2026-09-15', dismantle_reason: 'Swap', work_start_date: '2026-09-20', work_end_date: '2026-09-24', closing_rn_ref: 'RN-2026-0042', closed: true }),
     rec('dismantle', 'te', 1, 'entry', { rfd_date: '2026-10-05', dismantle_reason: 'Relocation' }),
-    // migration 0042: the HLC purchase request of site 1, entered by the HLC Fiber Team in Procurement; it closed C3 on the HLC approval date
-    rec('procurement', 'pr', 1, 'approved', { scope: 'HLC', delivery: 'Outsourced', pr_no: 'HPR-2026-044', pr_date: '2026-09-10', hlc_approval_date: '2026-09-14', order_status: 'Open' }, { task: { id: task(1, 14), task_code: 'C3' } }),
+    // migration 0042: the Optical fiber purchase request of site 1, entered by the Optical fiber Fiber Team in Procurement; it closed C3 on the Optical fiber approval date
+    rec('procurement', 'pr', 1, 'approved', { scope: 'OPTICAL_FIBER', delivery: 'Outsourced', pr_no: 'HPR-2026-044', pr_date: '2026-09-10', optical_fiber_approval_date: '2026-09-14', order_status: 'Open' }, { task: { id: task(1, 14), task_code: 'C3' } }),
     // contract 0.12.5 (Q111): a meeting entered with the old free text, to convert after a review (recId(15))
     rec('meetings', null, 0, 'entry', { meeting_date: '2026-10-01', title: 'Weekly progress', attendees: 'Demo User 01, Demo User 02', linked_sites: 'TR101',
       minutes_ref: 'MoM-07 on the share', action_items: '- Send the LLD\n- Book the crane' }, { site_index: null }),

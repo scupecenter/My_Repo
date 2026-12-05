@@ -13,8 +13,8 @@ Warn when pr_no or po_wo_no already exists on another record. Warn only, never b
 
 ## What was built
 - Warn only. Nothing is refused by the check or by the save; no rule, permission, role or default changes.
-- Fields: Procurement PR No. and PO / WO No., GECOL PR No. HLC reads its PR No. from Procurement, so it is not checked again. A number is compared trimmed and without case; an empty value is never compared.
+- Fields: Procurement PR No. and PO / WO No., Grid power PR No. Optical fiber reads its PR No. from Procurement, so it is not checked again. A number is compared trimmed and without case; an empty value is never compared.
 - A record warning `duplicate_number` (with the count) is added on read to every such record whose number is also held by another current, non-voided record of the same register that the caller may see (region scope). One set-based query per page, so the lists and the record view show it with the existing warnings box.
 - While typing, `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` and the record form shows a soft note under the field (EN/AR).
-- Covered: Procurement and GECOL record form and warnings box. Left out: Contractors, Invoices and other registers that only read PR / PO numbers, and bulk template upload (a warning shows on the saved record afterwards).
+- Covered: Procurement and Grid power record form and warnings box. Left out: Contractors, Invoices and other registers that only read PR / PO numbers, and bulk template upload (a warning shows on the saved record afterwards).
 - Note: one purchase request can legitimately cover several sites, so a repeat is a prompt to check, not an error.

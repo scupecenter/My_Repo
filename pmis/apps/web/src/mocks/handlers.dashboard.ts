@@ -104,7 +104,7 @@ function manualList() {
     without_value: items.filter((i) => i.weight > 0 && !i.current).length, without_plan: items.filter((i) => i.weight > 0 && !i.plan).length };
 }
 
-const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'];
+const PARTIES: DelayParty[] = ['grid_power', 'optical_fiber', 'client', 'contractor', 'external', 'aljeel'];
 const me = () => { const v = viewer(); return { id: v?.key ?? 'user', display_name: v?.name ?? 'User', employee_id: v?.employee_id ?? null }; };
 
 // Mock of GET /dashboard (contract 0.7.2, 0.11.0). An account without `dashboard` in its navigation gets the module_forbidden answer.
@@ -300,12 +300,12 @@ export const dashboardHandlers = [
           ],
         },
       },
-      gecol_hlc: {
-        gecol: {
+      grid_power_optical_fiber: {
+        grid_power: {
           available: true, in_scope: 18, powered: 9, no_record: 2, civil_ready_no_power: 3,
           waiting: { buckets: [{ key: 'd0_7', count: 1 }, { key: 'd8_14', count: 2 }, { key: 'd15_30', count: 2 }, { key: 'over_30', count: 2 }], total: 7, oldest_days: 58 },
         },
-        hlc: {
+        optical_fiber: {
           available: true, in_scope: 21, in_service: 12, no_record: 1, installed_not_in_service: 2,
           waiting: { buckets: [{ key: 'd0_7', count: 3 }, { key: 'd8_14', count: 1 }, { key: 'd15_30', count: 1 }, { key: 'over_30', count: 1 }], total: 6, oldest_days: 34 },
         },
@@ -629,8 +629,8 @@ export const dashboardHandlers = [
     const id = params.id as string;
     return HttpResponse.json({ task_id: id, due_date: '2026-09-20', can_edit: canEdit(), can_decide: canEdit(), can_propose: canPropose(), me: me().id, parties: PARTIES,
       external_parties: [{ id: '00000000-0000-4000-8000-0000000000c1', name: 'A&T Global', type: 'te_vendor' }, { id: '00000000-0000-4000-8000-0000000000c2', name: 'Sahara Civil Works', type: 'cw_contractor' }],
-      // A6: the task ending b3 is late on its planned date (a GECOL task, C1), so the list carries a suggestion
-      suggestion: canPropose() && id.endsWith('b3') && !(S().periods[id] ?? []).length ? { from_date: '2026-09-21', to_date: '2026-10-02', party: 'gecol', basis: 'planned_date' } : null,
+      // A6: the task ending b3 is late on its planned date (a Grid power task, C1), so the list carries a suggestion
+      suggestion: canPropose() && id.endsWith('b3') && !(S().periods[id] ?? []).length ? { from_date: '2026-09-21', to_date: '2026-10-02', party: 'grid_power', basis: 'planned_date' } : null,
       items: S().periods[id] ?? [] });
   }),
   http.post(`${B}/tasks/:id/delay-periods`, async ({ params, request }) => {

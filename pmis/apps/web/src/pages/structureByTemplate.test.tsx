@@ -11,7 +11,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Contract 0.15.401 (migration 0560): Settings > Data > Edit through templates, the live templates, the proposals, the review and the approval. */
-const REG = { template_id: 'TPL-GECOL', name_en: 'GECOL power', name_ar: 'قوة جيكول', kind: 'data_import', template_kind: 'register', module_key: 'gecol', register_key: 'gecol', stream: null, current_version: 3 };
+const REG = { template_id: 'TPL-GRID-POWER', name_en: 'Grid power', name_ar: 'قوة الشبكة الكهربائية', kind: 'data_import', template_kind: 'register', module_key: 'grid_power', register_key: 'grid_power', stream: null, current_version: 3 };
 const page = (opts: { locale?: 'en' | 'ar' } = {}) => {
   server.use(http.get(`${API_BASE}/templates`, () => HttpResponse.json({ items: [REG] })));
   return renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/structure', ...opts });
@@ -21,9 +21,9 @@ describe('Settings, edit the structure through templates', () => {
   it('lists the live register templates with named icon buttons, and the pending proposals', async () => {
     await signIn('pm');
     page();
-    expect(await screen.findByTestId('struct-row-TPL-GECOL')).toHaveTextContent('v3');
-    for (const id of ['struct-dl-TPL-GECOL', 'struct-up-TPL-GECOL', 'struct-view-TPL-GECOL']) expect(screen.getByTestId(id)).toHaveAttribute('aria-label');
-    expect(screen.getByTestId('struct-dl-TPL-GECOL')).toHaveAttribute('aria-label', en.struct.download);
+    expect(await screen.findByTestId('struct-row-TPL-GRID-POWER')).toHaveTextContent('v3');
+    for (const id of ['struct-dl-TPL-GRID-POWER', 'struct-up-TPL-GRID-POWER', 'struct-view-TPL-GRID-POWER']) expect(screen.getByTestId(id)).toHaveAttribute('aria-label');
+    expect(screen.getByTestId('struct-dl-TPL-GRID-POWER')).toHaveAttribute('aria-label', en.struct.download);
     expect(screen.getByTestId('struct-pending-bar')).toHaveTextContent('2 waiting for review');
     expect(screen.getByTestId('settings-section-data-structure')).toHaveTextContent('Edit through templates');
     expect(screen.getByTestId('struct-note')).toHaveTextContent('Nothing changes at once');
@@ -62,7 +62,7 @@ describe('Settings, edit the structure through templates', () => {
     await signIn('pm');
     page({ locale: 'ar' });
     expect(await screen.findByTestId('struct-note')).toHaveTextContent(ar.struct.note);
-    expect(screen.getByTestId('struct-dl-TPL-GECOL')).toHaveAttribute('aria-label', ar.struct.download);
+    expect(screen.getByTestId('struct-dl-TPL-GRID-POWER')).toHaveAttribute('aria-label', ar.struct.download);
   });
 
   it('the rules card: every rule is shown, a change needs a reason and is saved; the keys match in Arabic', async () => {
@@ -92,7 +92,7 @@ describe('Settings, edit the structure through templates', () => {
   it('Settings, Registers, Columns has a Structure changes tab with the review of the register and the rules', async () => {
     await signIn('pm');
     const u = userEvent.setup();
-    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/columns?register=gecol' });
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/columns?register=grid_power' });
     await u.click(await screen.findByTestId('regcols-tab-structure'));
     expect(await screen.findByTestId('page-structure-changes')).toBeInTheDocument();
     expect(await screen.findByTestId('struct-p-00000000-0000-4000-8000-0000000000a1')).toBeInTheDocument();

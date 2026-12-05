@@ -23,8 +23,8 @@ const STEPS = [
   [2, "B11", "Tower / adaption items", [4, 8], null, "Master BA:BJ · BN", "Site tasks"],
   [2, "MS3", "CW Completion"],
   [3, "B13", "CW PAC · snags cleared", [1, 3], "CW PAC", "Master BR:BV", "Site tasks"],
-  [3, "C2", "GECOL Power-On", [7, 10], "Power-On Certificate", "GECOL · Power-On", "GECOL"],
-  [3, "C4", "HLC TX link tested", [7, 10], "TX Test Report", "HLC · TX Link Tested", "HLC"],
+  [3, "C2", "Grid power Power-On", [7, 10], "Power-On Certificate", "Grid power · Power-On", "GRID_POWER"],
+  [3, "C4", "Optical fiber TX link tested", [7, 10], "TX Test Report", "Optical fiber · TX Link Tested", "OPTICAL_FIBER"],
   [3, "MS4", "Site RFI"],
   [4, "D1", "TE access permission", [3, 5], "Access Permission", "Permits · Access - TE", "Permits"],
   [4, "D2", "TE survey", [1, 2], "Link Budget", "Master CC", "Site tasks"],
@@ -59,11 +59,11 @@ const TEMPLATES = [
   { id: "TPL-ACQ", name: "Acquisition", ver: "v1.0", scope: "Candidates and contracts", fmt: "xlsx", approved: "2026-10-21" },
   { id: "TPL-PO", name: "Procurement", ver: "v1.0", scope: "PR · PO / WO · contractor", fmt: "xlsx", approved: "2026-10-21" },
   { id: "TPL-PRM", name: "Permits", ver: "v1.0", scope: "Access and PTW", fmt: "xlsx", approved: "2026-10-21" },
-  { id: "TPL-GECOL", name: "GECOL", ver: "v1.0", scope: "Power steps per site", fmt: "xlsx", approved: "2026-10-21" },
-  { id: "TPL-HLC", name: "HLC", ver: "v1.0", scope: "Fiber request and installation", fmt: "xlsx", approved: "2026-10-21" },
+  { id: "TPL-GRID-POWER", name: "GRID_POWER", ver: "v1.0", scope: "Power steps per site", fmt: "xlsx", approved: "2026-10-21" },
+  { id: "TPL-OPTICAL-FIBER", name: "OPTICAL_FIBER", ver: "v1.0", scope: "Fiber request and installation", fmt: "xlsx", approved: "2026-10-21" },
   { id: "TPL-WH", name: "Warehouse movements", ver: "v1.0", scope: "PL · DN · RN · ADJ", fmt: "xlsx", approved: "2026-10-21" },
 ];
-const TPL_BY = { "Acquisition": "TPL-ACQ", "RF & Design": "TPL-RF", "Procurement": "TPL-PO", "Permits": "TPL-PRM", "Site tasks": "TPL-SITE", "GECOL": "TPL-GECOL", "HLC": "TPL-HLC", "Handover": "TPL-SITE" };
+const TPL_BY = { "Acquisition": "TPL-ACQ", "RF & Design": "TPL-RF", "Procurement": "TPL-PO", "Permits": "TPL-PRM", "Site tasks": "TPL-SITE", "GRID_POWER": "TPL-GRID-POWER", "OPTICAL_FIBER": "TPL-OPTICAL-FIBER", "Handover": "TPL-SITE" };
 
 const ROLES6 = ["Project Manager", "RF & Design / Acquisition Team Lead", "CW Team Lead", "TE Team Lead", "Inventory Supervisor", "Project Support"];
 const USERS = [
@@ -73,8 +73,8 @@ const USERS = [
   { id: "1203", name: "Demo User 05", role: "CW Team Lead", regions: "all", c: "#c8693f" },
   { id: "1204", name: "Demo User 06", role: "Site Engineers", sub: "CW Team Lead", regions: ["Tripoli Area", "Zawia Area"], c: "#d08b5b" },
   { id: "1205", name: "Demo User 07", role: "Site Engineers", sub: "CW Team Lead", regions: ["Middle Area", "WM Area"], c: "#b97a4f" },
-  { id: "1206", name: "Demo User 08", role: "GECOL Power Team", sub: "CW Team Lead", regions: "all", c: "#a0522d" },
-  { id: "1207", name: "Demo User 09", role: "HLC Fiber Team", sub: "CW Team Lead", regions: "all", c: "#8b6b3e" },
+  { id: "1206", name: "Demo User 08", role: "Grid power Power Team", sub: "CW Team Lead", regions: "all", c: "#a0522d" },
+  { id: "1207", name: "Demo User 09", role: "Optical fiber Fiber Team", sub: "CW Team Lead", regions: "all", c: "#8b6b3e" },
   { id: "1305", name: "Demo User 14", role: "TE Team Lead", regions: "all", c: "#2f6f8f" },
   { id: "1306", name: "Demo User 15", role: "Site Engineers", sub: "TE Team Lead", regions: ["Tripoli Area", "Zawia Area", "WM Area"], c: "#3f86a8" },
   { id: "1307", name: "Demo User 16", role: "HOTO Engineer", sub: "TE Team Lead", regions: "all", c: "#4a90a4" },
@@ -107,7 +107,7 @@ function wd(a, b) { if (!a || !b) return null; let d = new Date(a + "T00:00:00Z"
 
 const NAMES = ["Souq Al Juma", "Ain Zara", "Tajoura", "Janzour", "Gargaresh", "Hay Al Andalus", "Abu Salim", "Fashloum", "Misurata Port", "Zliten", "Khoms", "Gharyan", "Yefren", "Nalut", "Zawia Center", "Sabratha", "Surman", "Benina", "Al Kish", "Garyounis", "Ajdabiya", "Brak", "Ubari", "Sebha Center", "Bani Walid", "Tarhuna", "Msallata", "Al Maya", "Jadu", "Zuwara"];
 const CONTRACTORS = ["Alasema", "Omniacom", "Atlas", "ALC", "Alarabiya", "Almanar", "Alwadi", "Tamteen"];
-const GECOLC = ["Al Markaziya", "Najmat Al Ufuq", "Al Mashhar", "Al Bab Al Ali", "Nahr Tasnim"];
+const GRID_POWERC = ["Al Markaziya", "Najmat Al Ufuq", "Al Mashhar", "Al Bab Al Ali", "Nahr Tasnim"];
 const SITES = [];
 const regionW = [40, 30, 18, 14, 22, 14, 12];
 let seq = {};
@@ -120,17 +120,17 @@ for (let n = 0; n < 150; n++) {
     scen: pick(["Outdoor", "Outdoor", "Indoor"]), tower: pick(["RT · Existing", "GF · Existing", "RT · New", "N/A"]),
     phase: R() < .85 ? "PH1" : "PH2", batch: pick(["Batch 1", "Batch 2", "Batch 3", "Batch 3"]),
     scenario: R() < .9 ? "New Build" : pick(["Cold Swap", "Hot Swap", "Expansion"]),
-    contractor: pick(CONTRACTORS), vendor: "A&T Global", gecol: R() < .78, hlc: R() < .16, gcon: pick(GECOLC),
+    contractor: pick(CONTRACTORS), vendor: "A&T Global", grid_power: R() < .78, optical_fiber: R() < .16, gcon: pick(GRID_POWERC),
     cluster: "CL-" + code + "-" + (1 + Math.floor(R() * 4)), tasks: [], issues: [], status: "In Progress",
   };
   // progress: how many non-milestone steps are done
-  const work = STEPS.filter(s => !s.ms && !(s.code === "C2" && !site.gecol) && !(s.code === "C4" && !site.hlc) && !(s.code === "D8" && ["FN", "MFN", "Core"].includes(type)));
+  const work = STEPS.filter(s => !s.ms && !(s.code === "C2" && !site.grid_power) && !(s.code === "C4" && !site.optical_fiber) && !(s.code === "D8" && ["FN", "MFN", "Core"].includes(type)));
   const k = Math.min(work.length, Math.floor(Math.pow(R(), 0.8) * (work.length + 2)));
   let plan = "2025-" + pick(["09", "10", "11", "12"]) + "-" + String(1 + Math.floor(R() * 26)).padStart(2, "0");
   let act = plan, wi = 0, stalled = false;
   STEPS.forEach(s => {
     const t = { step: s.i, state: "lock", plan: "", act: "", docState: s.doc ? "missing" : "none", notes: [], hist: [], by: null };
-    const na = (s.code === "C2" && !site.gecol) || (s.code === "C4" && !site.hlc) || (s.code === "D8" && ["FN", "MFN", "Core"].includes(type)) || (["Cold Swap", "Hot Swap"].includes(site.scenario) && s.stage === 3);
+    const na = (s.code === "C2" && !site.grid_power) || (s.code === "C4" && !site.optical_fiber) || (s.code === "D8" && ["FN", "MFN", "Core"].includes(type)) || (["Cold Swap", "Hot Swap"].includes(site.scenario) && s.stage === 3);
     const dur = s.sla ? s.sla[1] : (s.ms ? 0 : 5);
     plan = addWd(plan, dur); t.plan = plan;
     if (na) { t.state = "na"; t.docState = "none"; site.tasks.push(t); return; }
@@ -173,13 +173,13 @@ function recompute(site) {
 function prevAct(site, i) { for (let j = i - 1; j >= 0; j--) { const t = site.tasks[j]; if (!STEPS[j].ms && t.act && t.state === "done") return t.act; } return null; }
 SITES.forEach(recompute);
 /* a few site issues */
-const ISSUE_TXT = ["No team available", "Access refused by owner", "GECOL meter delayed", "Uplink site not On-Air", "Material shortage (cabinet)", "Layout returned with comments", "Permit renewal pending"];
-SITES.forEach(s => { if (R() < .28 && s.stage < 10) s.issues.push({ text: pick(ISSUE_TXT), owner: pick(["A&T Global", s.contractor, "GECOL", "Aljeel"]), raised: addWd("2026-06-01", Math.floor(R() * 90)), status: R() < .8 ? "Open" : "In Progress" }); });
-/* GECOL register rows */
-const GECOL = SITES.filter(s => s.gecol).map(s => {
+const ISSUE_TXT = ["No team available", "Access refused by owner", "Grid power meter delayed", "Uplink site not On-Air", "Material shortage (cabinet)", "Layout returned with comments", "Permit renewal pending"];
+SITES.forEach(s => { if (R() < .28 && s.stage < 10) s.issues.push({ text: pick(ISSUE_TXT), owner: pick(["A&T Global", s.contractor, "GRID_POWER", "Aljeel"]), raised: addWd("2026-06-01", Math.floor(R() * 90)), status: R() < .8 ? "Open" : "In Progress" }); });
+/* Grid power register rows */
+const GRID_POWER = SITES.filter(s => s.grid_power).map(s => {
   const t = s.tasks[STEPS.find(x => x.code === "C2").i];
   const pr = s.tasks[STEPS.find(x => x.code === "B2").i].act;
-  return { site: s.id, contractor: s.gcon, pr, survey: pr ? addWd(pr, 3) : "", install: t.state === "done" ? addWd(t.act, -2) : "", powerOn: t.state === "done" ? t.act : "", follow: R() < .5 ? [{ at: "2026-10-12", by: "1206", text: "Called GECOL office · meter scheduled next week" }] : [] };
+  return { site: s.id, contractor: s.gcon, pr, survey: pr ? addWd(pr, 3) : "", install: t.state === "done" ? addWd(t.act, -2) : "", powerOn: t.state === "done" ? t.act : "", follow: R() < .5 ? [{ at: "2026-10-12", by: "1206", text: "Called Grid power office · meter scheduled next week" }] : [] };
 });
 /* audit and system log seeds */
 const AUDIT = [];

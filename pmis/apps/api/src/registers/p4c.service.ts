@@ -15,8 +15,8 @@ const linksSchema = z.object({ procurement_entity_ids: z.array(z.guid()).max(20)
 const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().min(3).max(2000).optional() }).strict();
 
 /**
- * Work package P4c (migration 0063, contract 0.12.11): the HLC record names its purchase requests (Q150), the Dismantle order picker (Q114) and the one-time
- * migration of the legacy HLC requests into Procurement drafts (Q139). The database decides every rule; the API checks the module and the region first.
+ * Work package P4c (migration 0063, contract 0.12.11): the Optical fiber record names its purchase requests (Q150), the Dismantle order picker (Q114) and the one-time
+ * migration of the legacy Optical fiber requests into Procurement drafts (Q139). The database decides every rule; the API checks the module and the region first.
  */
 @Injectable()
 export class P4cService {
@@ -27,13 +27,13 @@ export class P4cService {
     private readonly registers: RegistersService,
   ) {}
 
-  /** PUT /registers/hlc/records/{id}/purchase-requests (If-Match): replaces the list; an empty list = every submitted request of the site. */
-  async setHlcPurchaseRequests(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+  /** PUT /registers/optical_fiber/records/{id}/purchase-requests (If-Match): replaces the list; an empty list = every submitted request of the site. */
+  async setOpticalFiberPurchaseRequests(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(linksSchema, raw);
-    await this.registers.get(auth, 'hlc', id);   // 404 unless the caller may see the record in the HLC module
-    await this.registers.call<unknown>(auth, Prisma.sql`SELECT hlc_set_pr_links(${id}::uuid, ${version}::int, ${body.procurement_entity_ids}::uuid[]) AS r`);
-    return this.registers.get(auth, 'hlc', id);
+    await this.registers.get(auth, 'optical_fiber', id);   // 404 unless the caller may see the record in the OPTICAL_FIBER module
+    await this.registers.call<unknown>(auth, Prisma.sql`SELECT optical_fiber_set_pr_links(${id}::uuid, ${version}::int, ${body.procurement_entity_ids}::uuid[]) AS r`);
+    return this.registers.get(auth, 'optical_fiber', id);
   }
 
   /** GET /registers/dismantle/order-options?site_id=&record_type= : the approved, active orders of the site for the part (CW Dismantle / TE Dismantle). */
@@ -219,7 +219,7 @@ export class P4cService {
     return { groups };
   }
 
-  /** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason and step-up). */
+  /** POST /registers/optical_fiber/legacy-migration: the preview (dry_run) or the run (reason and step-up). */
   async legacyMigration(auth: AuthContext, raw: unknown): Promise<unknown> {
     const body = parse(legacySchema, raw);
     await this.access.requireAdmin('procurement', 'administer');
@@ -227,6 +227,6 @@ export class P4cService {
       if (!body.reason) throw problems.validation([{ path: '/reason', code: 'required', message: 'A reason of at least 3 characters is required.' }]);
       await this.stepUp.require(auth);
     }
-    return this.registers.call<unknown>(auth, Prisma.sql`SELECT hlc_legacy_to_drafts(${body.dry_run}::boolean, ${body.reason ?? null}::text) AS r`);
+    return this.registers.call<unknown>(auth, Prisma.sql`SELECT optical_fiber_legacy_to_drafts(${body.dry_run}::boolean, ${body.reason ?? null}::text) AS r`);
   }
 }

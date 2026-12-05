@@ -28,7 +28,7 @@ New menu, each with Grid / Vertical toggle and the shared toolbar:
 | Master (was All sites) | All 187 columns, same 3-level headers as the Master sheet |
 | Design & Acquisition | RF & DESIGN up to Site Release Date (B to V) |
 | SOW | Site data after Site Release: Project Phase, Delivery Batch, Delivery Scenario, CW SOW, TE SOW (X to AF) |
-| CW | PRE-CW (from CW procurement) and ACTUAL CW with CW PAC, GECOL and HLC (AG to BY) |
+| CW | PRE-CW (from CW procurement) and ACTUAL CW with CW PAC, Grid power and Optical fiber (AG to BY) |
 | TE | From RFI through TE installation, On-Air and TE PAC (BZ to EM) |
 | HOTO | After TE PAC up to handover to O&M: cluster optimization, launch, HOTO (EN to EZ) |
 | Dismantle | CW Dismantle and TE Dismantle as two bands (FN to FW) |
@@ -88,7 +88,7 @@ One-word tab names, related items grouped, no duplicates (18 tabs become 11):
 | Workflow | Workflow editor, structural freeze, idle-task alert |
 | SLA | SLA rules with bulk edit, DLP months |
 | Weights | Weight sets |
-| Registers | Register columns, contractor rules, GECOL order warnings, team/scope match |
+| Registers | Register columns, contractor rules, Grid power order warnings, team/scope match |
 | DDL | Lists (dropdown values, types, dependent lists, import) |
 | Site360 | Column-to-menu mapping |
 | Documents | Document Library, mail kinds |

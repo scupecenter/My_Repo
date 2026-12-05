@@ -53,14 +53,14 @@ describe('register column switches', () => {
   });
 
   it('In the export: off removes the column from the columns the register export offers, on keeps it', async () => {
-    const a = await actor(app, db, { regions: [7], grants: [['sites', 'view'], ['gecol', 'view'], ['gecol', 'export'], ['sites', 'export']] });
+    const a = await actor(app, db, { regions: [7], grants: [['sites', 'view'], ['grid_power', 'view'], ['grid_power', 'export'], ['sites', 'export']] });
     const on = `sx_on_${TAG}`, off = `sx_off_${TAG}`;
-    await field('gecol', on, { in_filter: true, in_export: true });
-    await field('gecol', off, { in_filter: true, in_export: false });
+    await field('grid_power', on, { in_filter: true, in_export: true });
+    await field('grid_power', off, { in_filter: true, in_export: false });
     const res = await a.api.call('get', '/exports/parts?include_columns=true');
     expect(res.status).toBe(200);
-    const gecol = res.body.items.find((p: { key: string }) => p.key === 'gecol').columns.map((c: { code: string }) => c.code);
-    expect(gecol).toContain(on);
-    expect(gecol).not.toContain(off);
+    const grid_power = res.body.items.find((p: { key: string }) => p.key === 'grid_power').columns.map((c: { code: string }) => c.code);
+    expect(grid_power).toContain(on);
+    expect(grid_power).not.toContain(off);
   });
 });

@@ -35,7 +35,8 @@ describe('the layout model (lib/navLayout)', () => {
 
   it('the catalogue of the migration lists exactly the screens of the menu (so a saved layout is never refused for a real screen)', () => {
     const read = (m: string) => readFileSync(path(process.cwd(), `../api/prisma/migrations/${m}/migration.sql`), 'utf8');
-    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => s.slice(1, -1));
+    const renamed = (k: string) => (k === 'gecol' ? 'grid_power' : k === 'hlc' ? 'optical_fiber' : k); // migration 7500 renames these two catalogue keys
+    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => renamed(s.slice(1, -1)));
     // Later releases add their screens in their own migration (0082: the System Log), one INSERT ... VALUES row per key: (key, default group, ord, added_in).
     // 0149: My Work > Daily Plan; 0151 (W5): Library > Forms and Archive (two rows of one INSERT)
 
@@ -90,16 +91,16 @@ describe('the layout model (lib/navLayout)', () => {
   it('drops with the pointer: reorders, moves into another heading or sub-heading, moves a sub-heading under another main heading, never into itself', () => {
     let l = addSub(defaultLayout(), 'registers', { name_en: 'Power', name_ar: 'الطاقة', icon: 'power' });
     const sub = (l.headings[3]!.children.at(-1) as { id: string }).id;
-    l = dropOn(l, itemRef('gecol'), `end:${sub}`)!;
-    expect(l.headings[3]!.children).not.toContain('gecol');
-    expect(l.headings[3]!.children.at(-1)).toMatchObject({ children: ['gecol'] });
+    l = dropOn(l, itemRef('grid_power'), `end:${sub}`)!;
+    expect(l.headings[3]!.children).not.toContain('grid_power');
+    expect(l.headings[3]!.children.at(-1)).toMatchObject({ children: ['grid_power'] });
     l = dropOn(l, itemRef('my_work'), itemRef('approvals'))!; // the same list: takes the place of the target
     expect(l.headings[1]!.children.slice(0, 4)).toEqual(['daily_plan', 'inbox', 'approvals', 'my_work']);
     l = dropOn(l, itemRef('templates'), itemRef('sites'))!; // another list: before the target
     expect(l.headings[2]!.children).toEqual(['templates', 'sites']);
     l = dropOn(l, headRef(sub), headRef('logs'))!;
     expect(l.headings[7]!.children.at(-1)).toMatchObject({ id: sub });
-    expect(dropOn(l, headRef(sub), itemRef('gecol'))).toBeNull();
+    expect(dropOn(l, headRef(sub), itemRef('grid_power'))).toBeNull();
     expect(dropOn(l, headRef('work'), headRef('logs'))!.headings.map((h) => h.id).at(-1)).toBe('work');
   });
 

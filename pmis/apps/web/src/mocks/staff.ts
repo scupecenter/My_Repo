@@ -84,7 +84,7 @@ export const STAFF: StaffRow[] = [
   "name_ar": "مستخدم تجريبي 08",
   "email": "demo.user.08@example.com",
   "phone": "+218 90 000 0008",
-  "position": "GECOL Power Coordinator",
+  "position": "Grid power Power Coordinator",
   "team": "cw",
   "region": "Zawia",
   "status": "active"
@@ -95,7 +95,7 @@ export const STAFF: StaffRow[] = [
   "name_ar": "مستخدم تجريبي 09",
   "email": "demo.user.09@example.com",
   "phone": "+218 90 000 0009",
-  "position": "HLC Fiber Engineer",
+  "position": "Optical fiber Fiber Engineer",
   "team": "cw",
   "region": "Tripoli",
   "status": "active"

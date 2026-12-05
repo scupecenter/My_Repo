@@ -14,8 +14,8 @@ import { RegisterColumns } from './settings/RegisterColumns';
  */
 const stepUpDone = () => api.post('/__mock/step-up');
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
-const page = () => renderApp(<Routes><Route path="/admin/settings/registers/columns" element={<RegisterColumns />} /></Routes>, { route: '/admin/settings/registers/columns?register=gecol' });
-const screenOf = () => api.get<RegisterColumnsScreen>('/registers/gecol/fields');
+const page = () => renderApp(<Routes><Route path="/admin/settings/registers/columns" element={<RegisterColumns />} /></Routes>, { route: '/admin/settings/registers/columns?register=grid_power' });
+const screenOf = () => api.get<RegisterColumnsScreen>('/registers/grid_power/fields');
 
 beforeEach(() => resetRegisterColumns());
 
@@ -27,22 +27,22 @@ describe('register columns (0.15.13): the rules of the doors', () => {
 
   it('adds a column with a reason, rejects a taken code, and keeps a list column tied to a catalogue', async () => {
     await signIn('pm');
-    expect(await errCode(api.post('/registers/gecol/fields', { body: { code: 'meter_ref', label_en: 'Meter no.', field_type: 'text' } }))).toBe('422:validation_failed');
-    await api.post('/registers/gecol/fields', { body: { code: 'meter_ref', label_en: 'Meter no.', field_type: 'text', reason: 'Track the meter' } });
+    expect(await errCode(api.post('/registers/grid_power/fields', { body: { code: 'meter_ref', label_en: 'Meter no.', field_type: 'text' } }))).toBe('422:validation_failed');
+    await api.post('/registers/grid_power/fields', { body: { code: 'meter_ref', label_en: 'Meter no.', field_type: 'text', reason: 'Track the meter' } });
     expect((await screenOf()).fields.some((f) => f.code === 'meter_ref')).toBe(true);
-    expect(await errCode(api.post('/registers/gecol/fields', { body: { code: 'meter_ref', label_en: 'Again', field_type: 'text', reason: 'Track the meter' } }))).toBe('409:duplicate');
-    expect(await errCode(api.post('/registers/gecol/fields', { body: { code: 'phase', label_en: 'Phase', field_type: 'list', reason: 'Track the phase' } }))).toBe('422:validation_failed');
+    expect(await errCode(api.post('/registers/grid_power/fields', { body: { code: 'meter_ref', label_en: 'Again', field_type: 'text', reason: 'Track the meter' } }))).toBe('409:duplicate');
+    expect(await errCode(api.post('/registers/grid_power/fields', { body: { code: 'phase', label_en: 'Phase', field_type: 'list', reason: 'Track the phase' } }))).toBe('422:validation_failed');
   });
 
   it('refuses to delete or retype a protected column, and needs the step-up for a delete', async () => {
     await signIn('pm');
     const scr = await screenOf();
     expect(scr.fields.find((f) => f.code === 'pr_no')?.is_system).toBe(true);
-    expect(await errCode(api.del('/registers/gecol/fields/pr_no', { body: { reason: 'Clean up the register' } }))).toBe('409:system_field');
-    await api.post('/registers/gecol/fields', { body: { code: 'meter_ref', label_en: 'Meter no.', field_type: 'text', reason: 'Track the meter' } });
-    expect(await errCode(api.del('/registers/gecol/fields/meter_ref', { body: { reason: 'Not needed any more' } }))).toBe('401:step_up_required');
+    expect(await errCode(api.del('/registers/grid_power/fields/pr_no', { body: { reason: 'Clean up the register' } }))).toBe('409:system_field');
+    await api.post('/registers/grid_power/fields', { body: { code: 'meter_ref', label_en: 'Meter no.', field_type: 'text', reason: 'Track the meter' } });
+    expect(await errCode(api.del('/registers/grid_power/fields/meter_ref', { body: { reason: 'Not needed any more' } }))).toBe('401:step_up_required');
     await stepUpDone();
-    await api.del('/registers/gecol/fields/meter_ref', { body: { reason: 'Not needed any more' } });
+    await api.del('/registers/grid_power/fields/meter_ref', { body: { reason: 'Not needed any more' } });
     expect((await screenOf()).fields.some((f) => f.code === 'meter_ref')).toBe(false);
   });
 
@@ -50,21 +50,21 @@ describe('register columns (0.15.13): the rules of the doors', () => {
     await signIn('pm'); await stepUpDone();
     const used = (await screenOf()).fields.find((f) => f.code === 'request_date');
     expect(used?.usage?.records_with_value).toBeGreaterThan(0);
-    expect(await api.del<{ mode: string }>('/registers/gecol/fields/request_date', { body: { reason: 'Retire the old date' } })).toMatchObject({ mode: 'deactivated' });
+    expect(await api.del<{ mode: string }>('/registers/grid_power/fields/request_date', { body: { reason: 'Retire the old date' } })).toMatchObject({ mode: 'deactivated' });
     expect((await screenOf()).fields.find((f) => f.code === 'request_date')?.is_active).toBe(false);
-    await api.patch('/registers/gecol/fields/request_date', { body: { is_active: true, reason: 'Needed again' } });
+    await api.patch('/registers/grid_power/fields/request_date', { body: { is_active: true, reason: 'Needed again' } });
     expect((await screenOf()).fields.find((f) => f.code === 'request_date')?.is_active).toBe(true);
   });
 
   it('keeps sections empty-only for delete and renames the register', async () => {
     await signIn('pm');
-    const made = await api.post<{ id: string }>('/registers/gecol/sections', { body: { name_en: 'Site data', reason: 'Group the columns' } });
-    await api.patch('/registers/gecol/fields/pr_no', { body: { section: 'Site data', reason: 'Group the columns' } });
-    expect(await errCode(api.del(`/registers/gecol/sections/${made.id}`, { body: { reason: 'Not needed any more' } }))).toBe('409:section_not_empty');
-    await api.patch('/registers/gecol/fields/pr_no', { body: { section: null, reason: 'Group the columns' } });
-    await api.del(`/registers/gecol/sections/${made.id}`, { body: { reason: 'Not needed any more' } });
-    await api.patch('/registers/gecol', { body: { name_en: 'GECOL supply', reason: 'Clearer name' } });
-    expect((await screenOf()).register.name_en).toBe('GECOL supply');
+    const made = await api.post<{ id: string }>('/registers/grid_power/sections', { body: { name_en: 'Site data', reason: 'Group the columns' } });
+    await api.patch('/registers/grid_power/fields/pr_no', { body: { section: 'Site data', reason: 'Group the columns' } });
+    expect(await errCode(api.del(`/registers/grid_power/sections/${made.id}`, { body: { reason: 'Not needed any more' } }))).toBe('409:section_not_empty');
+    await api.patch('/registers/grid_power/fields/pr_no', { body: { section: null, reason: 'Group the columns' } });
+    await api.del(`/registers/grid_power/sections/${made.id}`, { body: { reason: 'Not needed any more' } });
+    await api.patch('/registers/grid_power', { body: { name_en: 'Grid power supply', reason: 'Clearer name' } });
+    expect((await screenOf()).register.name_en).toBe('Grid power supply');
   });
 });
 
@@ -146,7 +146,7 @@ describe('register columns: edit in place next to the pencil', () => {
 describe('register columns (0.15.103): the default value of a column', () => {
   it('is admin only, is set from the column list, reaches the form defaults and can be cleared', async () => {
     await signIn('engineer');
-    expect(await errCode(api.put('/registers/gecol/fields/remark/default', { body: { value: 'x', reason: 'Prefill the remark' } }))).toBe('403:action_forbidden');
+    expect(await errCode(api.put('/registers/grid_power/fields/remark/default', { body: { value: 'x', reason: 'Prefill the remark' } }))).toBe('403:action_forbidden');
     await signIn('pm');
     const u = userEvent.setup();
     page();
@@ -158,8 +158,8 @@ describe('register columns (0.15.103): the default value of a column', () => {
     await waitFor(() => expect(screen.getByTestId('regcols-default-remark')).toHaveTextContent('Checked on site'));
     const { columnDefaults } = await import('@/lib/registerForms');
     const { REGISTER_DEFS } = await import('@/mocks/registersData');
-    expect(columnDefaults(REGISTER_DEFS.find((d) => d.register_key === 'gecol'))).toEqual({ remark: 'Checked on site' });
-    await api.put('/registers/gecol/fields/remark/default', { body: { value: null, reason: 'Not needed any more' } });
-    expect(columnDefaults(REGISTER_DEFS.find((d) => d.register_key === 'gecol'))).toEqual({});
+    expect(columnDefaults(REGISTER_DEFS.find((d) => d.register_key === 'grid_power'))).toEqual({ remark: 'Checked on site' });
+    await api.put('/registers/grid_power/fields/remark/default', { body: { value: null, reason: 'Not needed any more' } });
+    expect(columnDefaults(REGISTER_DEFS.find((d) => d.register_key === 'grid_power'))).toEqual({});
   });
 });

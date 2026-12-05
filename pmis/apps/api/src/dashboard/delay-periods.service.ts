@@ -9,7 +9,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
-export const DELAY_PARTIES = ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'] as const;
+export const DELAY_PARTIES = ['grid_power', 'optical_fiber', 'client', 'contractor', 'external', 'aljeel'] as const;
 const day = z.string().refine(isCalendarDate, 'Use YYYY-MM-DD.');
 const reason = z.string().trim().min(3).max(1000);
 const addSchema = z.object({
@@ -79,7 +79,7 @@ export class DelayPeriodsService {
   /**
    * A6: a suggested delay period, computed on read, never stored and never written by itself. It exists while the task is still running and its planned date has
    * passed or its SLA colour is red; its dates start on the day after the planned date (or after the last period that already counts, proposed or approved)
-   * and end today; the party is guessed from the task group (GECOL tasks C1 and C2, HLC tasks C3 and C4, otherwise none). One per task: nothing is suggested while
+   * and end today; the party is guessed from the task group (Grid power tasks C1 and C2, Optical fiber tasks C3 and C4, otherwise none). One per task: nothing is suggested while
    * a proposed or approved period already covers today, and a voided or rejected period does not count. The person proposes it through the usual form.
    */
   private async suggestion(taskId: string, items: Json[]): Promise<Json | null> {
@@ -154,6 +154,6 @@ export function suggestDelay(x: { planned: string | null; code: string; today: s
   let from = passed ? next(x.planned as string) : x.today;
   for (const p of live) if (typeof p.to_date === 'string' && next(p.to_date) > from) from = next(p.to_date);
   if (from > x.today) return null;
-  const party = x.code === 'C1' || x.code === 'C2' ? 'gecol' : x.code === 'C3' || x.code === 'C4' ? 'hlc' : null;
+  const party = x.code === 'C1' || x.code === 'C2' ? 'grid_power' : x.code === 'C3' || x.code === 'C4' ? 'optical_fiber' : null;
   return { from_date: from, to_date: x.today, party, basis: passed && red ? 'planned_date_and_sla' : passed ? 'planned_date' : 'sla' };
 }

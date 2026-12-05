@@ -4,7 +4,7 @@ import { superDbPstd } from './helpers';
 
 /**
  * Migration 0547 (0.15.269, owner decision 2026-11-27): the B11 split. Draft workflow v2 carries B12 (Internal AC/DC) and B16 (Site internal fiber)
- * after B9 like B11, feeding MS3, with the B11 SLA; B9/B11/B12/B16 apply to every site; GECOL/HLC rules unchanged; the draft v2 weight set reads
+ * after B9 like B11, feeding MS3, with the B11 SLA; B9/B11/B12/B16 apply to every site; Grid power / Optical fiber rules unchanged; the draft v2 weight set reads
  * 4.3 = [B11,B12] and 4.5 = [B11,B16] while published v1 keeps B11 only; the site migration carries an approved B11 into B12/B16 approvals with
  * the B11 date and leaves B12/B16 open when B11 is in progress.
  */
@@ -48,14 +48,14 @@ describe('the draft workflow v2', () => {
     }
   });
 
-  it('applies B9/B11/B12/B16 to every site and keeps the GECOL/HLC rules', async () => {
+  it('applies B9/B11/B12/B16 to every site and keeps the Grid power / Optical fiber rules', async () => {
     const r = await db.query(`SELECT task_code, rule, flag_expr FROM scenario_task_rules WHERE workflow_id = ${V2} AND is_active`);
     const forTask = (c: string) => r.rows.filter((x) => x.task_code === c);
     // no adaption_only (or any flag) restriction on the four, so they apply to every site
     for (const c of ['B9', 'B11', 'B12', 'B16']) expect(forTask(c).filter((x) => x.rule === 'flag')).toHaveLength(0);
     expect(forTask('B12')).toHaveLength(0);
     expect(forTask('B16')).toHaveLength(0);
-    for (const [c, flag] of [['C1', 'gecol'], ['C2', 'gecol'], ['C3', 'hlc'], ['C4', 'hlc']] as const) {
+    for (const [c, flag] of [['C1', 'grid_power'], ['C2', 'grid_power'], ['C3', 'optical_fiber'], ['C4', 'optical_fiber']] as const) {
       expect(forTask(c).some((x) => x.rule === 'flag' && x.flag_expr === flag)).toBe(true);
     }
   });

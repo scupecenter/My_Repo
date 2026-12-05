@@ -6,8 +6,8 @@ employee_id,name_en,name_ar,email,phone,position,team,main_role,region,status,no
 1203,Demo User 05,مستخدم تجريبي 05,demo.user.05@example.com,+218 90 000 0005,CW Team Lead,CW,CW Team Lead,All,active,
 1204,Demo User 06,مستخدم تجريبي 06,demo.user.06@example.com,+218 90 000 0006,Site Engineer (CW),CW,CW Team Lead,Tripoli,active,
 1205,Demo User 07,مستخدم تجريبي 07,demo.user.07@example.com,+218 90 000 0007,Site Engineer (CW),CW,CW Team Lead,Middle,active,
-1206,Demo User 08,مستخدم تجريبي 08,demo.user.08@example.com,+218 90 000 0008,GECOL Power Coordinator,CW,CW Team Lead,Zawia,active,
-1207,Demo User 09,مستخدم تجريبي 09,demo.user.09@example.com,+218 90 000 0009,HLC Fiber Engineer,CW,CW Team Lead,Tripoli,active,
+1206,Demo User 08,مستخدم تجريبي 08,demo.user.08@example.com,+218 90 000 0008,Grid power Power Coordinator,CW,CW Team Lead,Zawia,active,
+1207,Demo User 09,مستخدم تجريبي 09,demo.user.09@example.com,+218 90 000 0009,Optical fiber Fiber Engineer,CW,CW Team Lead,Tripoli,active,
 1208,Demo User 10,مستخدم تجريبي 10,demo.user.10@example.com,+218 90 000 0010,Site Engineer (CW),CW,CW Team Lead,Benghazi,active,
 1209,Demo User 11,مستخدم تجريبي 11,demo.user.11@example.com,+218 90 000 0011,Site Engineer (CW),CW,CW Team Lead,Sebha,active,
 1210,Demo User 12,مستخدم تجريبي 12,demo.user.12@example.com,+218 90 000 0012,Site Engineer (CW),CW,CW Team Lead,Middle,active,Pending assignment in the prototype

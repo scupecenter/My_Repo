@@ -21,12 +21,12 @@ const RECORD = '7a000000-0000-4000-8000-000000000001';
 
 const audit = [
   { id: 905, at: '2026-11-02T09:41:12.004211Z', actor: ACTOR, on_behalf_of: null, on_behalf_kind: null, action: 'register_record_update', entity_type: 'register_record',
-    entity_id: '7b000000-0000-4000-8000-000000000003', site_id: '5a000000-0000-4000-8000-000000000001', site_code: 'TR-0001', region_id: 1, module_key: 'gecol',
+    entity_id: '7b000000-0000-4000-8000-000000000003', site_id: '5a000000-0000-4000-8000-000000000001', site_code: 'TR-0001', region_id: 1, module_key: 'grid_power',
     before: { data: { pr_no: 'GP-1' } }, after: { data: { pr_no: 'GP-2' } }, reason: null, bulk_action_id: null, batch_id: null, batch_row: null, is_admin_override: false,
     privileged: false, stepup_verified: false, mfa: false, self_approval: false, ip: '10.20.1.15', user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0', request_id: 'req-905',
     session_id: '6a000000-0000-4000-8000-000000000001', auth_method: 'local', via: 'manual', device: CHROME, job_name: null, chain_seq: 905 },
   { id: 904, at: '2026-11-02T09:10:00.000000Z', actor: LEAD, on_behalf_of: null, on_behalf_kind: null, action: 'register_record_approve', entity_type: 'register_record',
-    entity_id: '7b000000-0000-4000-8000-000000000002', site_id: '5a000000-0000-4000-8000-000000000001', site_code: 'TR-0001', region_id: 1, module_key: 'gecol',
+    entity_id: '7b000000-0000-4000-8000-000000000002', site_id: '5a000000-0000-4000-8000-000000000001', site_code: 'TR-0001', region_id: 1, module_key: 'grid_power',
     before: { state: 'in_approval' }, after: { state: 'approved' }, reason: null, bulk_action_id: null, batch_id: '8a000000-0000-4000-8000-000000000001', batch_row: null,
     is_admin_override: false, privileged: false, stepup_verified: true, mfa: true, self_approval: false, ip: '10.20.4.9', user_agent: 'Mozilla/5.0 (iPhone) Safari', request_id: 'req-904',
     session_id: '6a000000-0000-4000-8000-000000000002', auth_method: 'local', via: 'template', device: PHONE, job_name: null, chain_seq: 904 },
@@ -38,13 +38,13 @@ const audit = [
 
 const changes = [
   { id: '3001', audit_id: 905, at: '2026-11-02T09:41:12.004211Z', actor: { ...ACTOR, name: ACTOR.display_name }, on_behalf_of: null, action: 'register_record_update',
-    entity_type: 'register_record', entity_id: RECORD, record_id: '7b000000-0000-4000-8000-000000000003', entity_label: 'GECOL · TR-0001',
-    site_id: '5a000000-0000-4000-8000-000000000001', site_code: 'TR-0001', region_id: 1, module_key: 'gecol', field: 'pr_no', field_label_en: 'GECOL PR No.',
+    entity_type: 'register_record', entity_id: RECORD, record_id: '7b000000-0000-4000-8000-000000000003', entity_label: 'Grid power · TR-0001',
+    site_id: '5a000000-0000-4000-8000-000000000001', site_code: 'TR-0001', region_id: 1, module_key: 'grid_power', field: 'pr_no', field_label_en: 'Grid power PR No.',
     field_label_ar: 'رقم طلب الكهرباء', old_value: 'GP-1', new_value: 'GP-2', via: 'manual', batch_id: null, ip: '10.20.1.15', device: CHROME,
     user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0', session_id: '6a000000-0000-4000-8000-000000000001', request_id: 'req-905', auth_method: 'local', mfa: false, reason: null },
   { id: '2950', audit_id: 870, at: '2026-10-30T11:02:00.000000Z', actor: { ...LEAD, name: LEAD.display_name }, on_behalf_of: null, action: 'register_record_create',
-    entity_type: 'register_record', entity_id: RECORD, record_id: '7b000000-0000-4000-8000-000000000001', entity_label: 'GECOL · TR-0001',
-    site_id: '5a000000-0000-4000-8000-000000000001', site_code: 'TR-0001', region_id: 1, module_key: 'gecol', field: 'pr_no', field_label_en: 'GECOL PR No.',
+    entity_type: 'register_record', entity_id: RECORD, record_id: '7b000000-0000-4000-8000-000000000001', entity_label: 'Grid power · TR-0001',
+    site_id: '5a000000-0000-4000-8000-000000000001', site_code: 'TR-0001', region_id: 1, module_key: 'grid_power', field: 'pr_no', field_label_en: 'Grid power PR No.',
     field_label_ar: 'رقم طلب الكهرباء', old_value: null, new_value: 'GP-1', via: 'template', batch_id: '8a000000-0000-4000-8000-000000000001', ip: '10.20.4.9', device: PHONE,
     user_agent: 'Mozilla/5.0 (iPhone) Safari', session_id: '6a000000-0000-4000-8000-000000000002', request_id: 'req-870', auth_method: 'local', mfa: true, reason: null },
 ];
@@ -66,7 +66,7 @@ let thresholds = { failed_sign_ins: { count: 5, minutes: 15 }, failed_by_ip: { c
   severity: { ...DEFAULT_SEV }, mandatory_severity: { retention_reduced: 'critical', audit_integrity_failure: 'critical' }, email_min_severity: 'low', trusted_networks: [] as string[], version: 1, updated_at: null as string | null, updated_by: null as unknown };
 let sessions = [
   { session_id: '6a000000-0000-4000-8000-000000000001', user: ACTOR, status: 'online', started_at: '2026-11-02T07:30:00Z', last_activity_at: '2026-11-02T09:41:12Z', ip: '10.20.1.15',
-    device: CHROME, current_screen: '/registers/gecol', auth_method: 'local', mfa: false, is_current: false },
+    device: CHROME, current_screen: '/registers/grid_power', auth_method: 'local', mfa: false, is_current: false },
   { session_id: '6a000000-0000-4000-8000-000000000002', user: LEAD, status: 'idle', started_at: '2026-11-02T06:55:00Z', last_activity_at: '2026-11-02T09:10:00Z', ip: '10.20.4.9',
     device: PHONE, current_screen: '/approvals', auth_method: 'local', mfa: true, is_current: false },
 ];
@@ -76,7 +76,7 @@ const exportsDone = new Set<string>();
 const systemLog = [
   { id: 81, at: '2026-11-09T08:12:44Z', level: 'warn', source: 'template-check', code: null, message: 'template upload rejected: not_xlsx', request_id: 'req-81a', user: ACTOR,
     route: null, details: { reason: 'not_xlsx', detail: 'The file could not be read as an Excel workbook.', load_error: 'End of data reached (data length = 0, requested read 30)',
-      file_name: 'GECOL_Tripoli_<b>week45</b>.xlsx', size: 48213, template: { code: 'TPL-GECOL', version: 3 } } },
+      file_name: 'GRID_POWER_Tripoli_<b>week45</b>.xlsx', size: 48213, template: { code: 'TPL-GRID-POWER', version: 3 } } },
   { id: 80, at: '2026-11-09T07:58:02Z', level: 'error', source: 'mail', code: null, message: 'mail given up', request_id: null, user: LEAD, route: null,
     details: { kind: 'approval_reminder', to: 'o***@example.com', error: 'connect ECONNREFUSED 10.20.0.25:25', permanent: false } },
   { id: 79, at: '2026-11-08T21:40:10Z', level: 'warn', source: 'master-import', code: 'row_skipped', message: 'master import: row skipped (unknown region)', request_id: 'req-79c', user: ACTOR,

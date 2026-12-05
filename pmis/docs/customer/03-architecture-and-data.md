@@ -105,7 +105,7 @@ sequenceDiagram
 | **المستندات وضبط الجودة** | `document_types`, `document_type_placements`, `document_slots`, `document_files` (كل النسخ)، `snag_types`, `snags`, `snag_photos` |
 | **القوالب والاستيراد** | `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows` |
 | **الخط الأساسي والتغيير** | `baseline_versions`, `baseline_entries`, `change_requests` (الإيقاف/الاستئناف) |
-| **السجلات** | `procurement_records`, `gecol_records`, `hlc_records`, `permit_records`, `warehouse_items`, `warehouse_serials`, `warehouse_site_qty`, `quality_inspections`, `issues`, `risks`, `readiness_handover`, `as_built_records`, `meetings`, `meeting_actions` |
+| **السجلات** | `procurement_records`, `grid_power_records`, `optical_fiber_records`, `permit_records`, `warehouse_items`, `warehouse_serials`, `warehouse_site_qty`, `quality_inspections`, `issues`, `risks`, `readiness_handover`, `as_built_records`, `meetings`, `meeting_actions` |
 | **الإعدادات بنسخ** | `work_calendars`, `holidays`, `sla_rules`, `weight_sets`, `weight_activities`, `weight_items`, `progress_snapshots`, `field_definitions`, `field_list_values`, `settings` |
 | **السجلات والإشعارات** | `audit_log`, `system_log`, `notifications` |
 
@@ -261,7 +261,7 @@ Source: `db/erd.md` and Prisma. Field names are snake_case and shared with the M
 | **Documents and QC** | `document_types`, `document_type_placements`, `document_slots`, `document_files` (all versions), `snag_types`, `snags`, `snag_photos` |
 | **Templates and import** | `template_definitions`, `template_versions`, `import_batches`, `import_batch_rows` |
 | **Baseline and change** | `baseline_versions`, `baseline_entries`, `change_requests` (suspension/resumption) |
-| **Registers** | `procurement_records`, `gecol_records`, `hlc_records`, `permit_records`, `warehouse_items`, `warehouse_serials`, `warehouse_site_qty`, `quality_inspections`, `issues`, `risks`, `readiness_handover`, `as_built_records`, `meetings`, `meeting_actions` |
+| **Registers** | `procurement_records`, `grid_power_records`, `optical_fiber_records`, `permit_records`, `warehouse_items`, `warehouse_serials`, `warehouse_site_qty`, `quality_inspections`, `issues`, `risks`, `readiness_handover`, `as_built_records`, `meetings`, `meeting_actions` |
 | **Versioned settings** | `work_calendars`, `holidays`, `sla_rules`, `weight_sets`, `weight_activities`, `weight_items`, `progress_snapshots`, `field_definitions`, `field_list_values`, `settings` |
 | **Logs and notifications** | `audit_log`, `system_log`, `notifications` |
 

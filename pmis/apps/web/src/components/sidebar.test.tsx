@@ -245,7 +245,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect([...sub.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
     expect(screen.getByTestId('nav-group-site_register')).not.toContainElement(screen.getByTestId('nav-dismantle'));
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`));
+    expect(regs).toEqual(['dismantle', 'procurement', 'grid_power', 'optical_fiber', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`));
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control Log');
   });
 
@@ -283,10 +283,10 @@ describe('Sidebar tree (N1-N12)', () => {
     }
   });
 
-  it('names the renamed registers in English: GECOL Power, Quality Control, RF & Design', async () => {
+  it('names the renamed registers in English: Grid power Power, Quality Control, RF & Design', async () => {
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-gecol')).toHaveTextContent('GECOL Power');
+    expect(screen.getByTestId('nav-grid_power')).toHaveTextContent('Grid power Power');
     expect(screen.getByTestId('nav-quality')).toHaveTextContent('Quality Control');
     expect(screen.getByTestId('nav-rf_design')).toHaveTextContent('RF & Design');
   });
@@ -382,7 +382,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-site-master-te')).toHaveTextContent('التركيبات');
     expect(screen.getByTestId('nav-site-master-hoto')).toHaveTextContent('التسليم والإغلاق');
     expect(screen.queryByTestId('nav-site-master-dismantle')).not.toBeInTheDocument();
-    expect(screen.getByTestId('nav-gecol')).toHaveTextContent('كهرباء GECOL');
+    expect(screen.getByTestId('nav-grid_power')).toHaveTextContent('كهرباء الشبكة الكهربائية');
     expect(screen.getByTestId('nav-quality')).toHaveTextContent('ضبط الجودة');
     expect(screen.getByTestId('nav-rf_design')).toHaveTextContent('الترددات والتصميم');
     expect(screen.getByTestId('nav-site-master-om')).toHaveTextContent('التشغيل والصيانة');

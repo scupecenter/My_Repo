@@ -21,7 +21,7 @@ await p.click('[data-act=loginback]');await p.fill('#lookup','1001');await p.cli
 ok('an employee ID never becomes a login_hint (no email disclosure)',hint3==='',hint3);
 await p.fill('#empid','1001');await p.click('form[data-form=idlogin] button.pri');await p.waitForSelector('.shell');ok('first-sign-in employee-ID step still signs in',/my-work/.test(p.url()));
 /* ---- routes render EN/AR */
-const R=['settings?tab=calendar','settings?tab=staff','settings?tab=workflow','settings?tab=dlp','settings?tab=forms','absence','register/procurement','register/risks','register/gecol','matrix','users'];
+const R=['settings?tab=calendar','settings?tab=staff','settings?tab=workflow','settings?tab=dlp','settings?tab=forms','absence','register/procurement','register/risks','register/grid_power','matrix','users'];
 async function sweep(tag){for(const r of R){await ev(r=>PMIS.go(r),r);await wait(80);const n=(await p.locator('#page').innerText()).trim().length;ok(`route ${r} renders (${tag})`,n>80,n+' chars')}}
 await sweep('EN');await ev(()=>PMIS.setLang('ar'));ok('AR sets dir=rtl',(await p.getAttribute('html','dir'))==='rtl');await sweep('AR');
 ok('Arabic strings are translated on the calendar',await (async()=>{await ev(()=>PMIS.go('settings?tab=calendar'));await wait(100);return /تقويم العمل/.test(await p.innerText('#page'))&&/أيام نهاية الأسبوع/.test(await p.innerText('#page'))})());
@@ -143,7 +143,7 @@ await p.click('[data-act=rgsubmit]');ok('submit blocked until required fields ar
 await p.fill('#rgf-title','Test risk');await p.selectOption('#rgf-cat','Cost');await p.fill('#rgf-prob','9');await p.fill('#rgf-imp','3');await p.selectOption('#rgf-owner','1102');await p.fill('#rgf-mit','Plan B');await p.click('[data-act=rgsubmit]');ok('risk probability above 5 refused',/must be 1 to 5/.test(await p.innerText('#toasts')));
 await p.fill('#rgf-prob','4');await p.click('[data-act=rgsubmit]');await wait(80);ok('valid risk goes to review',await ev(()=>PMIS.RGD.risks.slice(-1)[0].wf.state)==='review');await p.keyboard.press('Escape');await wait(80);ok('Escape closes the record drawer',await p.locator('#rdrawer').count()===0);
 await ev(()=>PMIS.go('register/risks'));await wait(100);await shot('24-register-risk');
-await ev(()=>PMIS.go('register/gecol'));await wait(100);await p.locator('[data-act=rgopen]').first().click();await p.waitForSelector('#rdrawer');ok('GECOL record opens the same drawer',/Power-On/.test(await p.innerText('#rdrawer')));await shot('25-register-gecol-drawer');await p.keyboard.press('Escape');
+await ev(()=>PMIS.go('register/grid_power'));await wait(100);await p.locator('[data-act=rgopen]').first().click();await p.waitForSelector('#rdrawer');ok('Grid power record opens the same drawer',/Power-On/.test(await p.innerText('#rdrawer')));await shot('25-register-grid-power-drawer');await p.keyboard.press('Escape');
 /* ---- 10 matrix */
 await ev(()=>PMIS.signIn('1001'));await ev(()=>PMIS.go('matrix'));await wait(120);
 ok('matrix has a row per register and Dismantle (14 extra)',await p.locator('table.mx tbody tr th[scope=row]').count()===24&&/Dismantle/.test(await p.innerText('table.mx')));

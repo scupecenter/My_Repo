@@ -37,7 +37,7 @@ describe('F19: Settings tabs and old routes', () => {
     ['staff-visibility', '/admin/settings/security/staff'],
     ['team-scope', '/admin/settings/registers/team-scope'],
     ['contractor-rules', '/admin/settings/registers/contractors'],
-    ['gecol-order', '/admin/settings/registers/gecol'],
+    ['grid-power-order', '/admin/settings/registers/grid_power'],
     ['register-columns', '/admin/settings/registers/columns'],
     ['lists', '/admin/settings/registers/lists'],
     ['mail-kinds', '/admin/settings/alerts/mail'],
@@ -56,8 +56,8 @@ describe('F19: Settings tabs and old routes', () => {
   });
 
   it('keeps the query string when an old URL redirects (Register > Manage columns link)', async () => {
-    at('/admin/settings/register-columns?register=gecol');
-    await waitFor(() => expect(probe()).toBe('/admin/settings/registers/columns?register=gecol'));
+    at('/admin/settings/register-columns?register=grid_power');
+    await waitFor(() => expect(probe()).toBe('/admin/settings/registers/columns?register=grid_power'));
     expect(await screen.findByTestId('settings-section-registers-columns')).toHaveClass('btn-accent');
   });
 

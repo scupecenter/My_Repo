@@ -15,7 +15,7 @@ import wh
 from common import Names, register, title, font
 
 ORDER = ["Guide", "Master", "Dashboard", "Project Status", "Progress & Plan", "RF & Design", "Acquisition",
-         "PR-PO", "GECOL", "HLC", "As-Built", "WH", "WH Serials", "Risk Register", "Permits & HSE",
+         "PR-PO", "GRID_POWER", "OPTICAL_FIBER", "As-Built", "WH", "WH Serials", "Risk Register", "Permits & HSE",
          "Data Quality", "Quality Inspections", "Change Control", "Readiness & Handover", "SLA", "Baseline",
          "Setting", "Site Calc"]
 
@@ -60,8 +60,8 @@ def main(rebuilt, old, out):
     register(ws, names, "tblTeams", "cTeam", R.TEAM, first_col=len(R.ORD) + len(R.CO) + 3)
     names.add("ContractorNames", "tblContractors[Contractor]")
     names.add("TeamNames", "tblTeams[Team]")
-    reg_sheet(wb, names, "GECOL", "tblPower", "cPwr", R.PWR, "D3")
-    reg_sheet(wb, names, "HLC", "tblFiber", "cFib", R.FIB, "D3")
+    reg_sheet(wb, names, "GRID_POWER", "tblPower", "cPwr", R.PWR, "D3")
+    reg_sheet(wb, names, "OPTICAL_FIBER", "tblFiber", "cFib", R.FIB, "D3")
     reg_sheet(wb, names, "As-Built", "tblAsBuilt", "cAB", R.AB, "D3")
     wh.build_wh(wb, names)
     wh.build_serials(wb, names)

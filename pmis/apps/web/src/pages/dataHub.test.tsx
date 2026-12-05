@@ -11,8 +11,8 @@ import { DataHubPage } from './DataHub';
 const Routed = () => (<Routes><Route path="/data-hub" element={<DataHubPage />} /></Routes>);
 const summary = {
   batches: { count: 2, items: [{ id: 'b1', file_name: 'Permits.xlsx', action: 'send', status: 'validated', template_id: 'TPL-PERMITS', template_version: 1, register_key: 'permits_hse', stream: null, counts: { valid: 3, invalid: 0 } }] },
-  template_changes: [{ template_id: 'TPL-GECOL', name_en: 'GECOL', version: 2, issued_at: '2026-11-20T00:00:00Z', added: ['A'], removed: [], renamed: [], mine_is_old: true }],
-  my_downloads: [{ template_id: 'TPL-GECOL', version: 1, prefill: false, at: '2026-11-26T10:00:00Z' }],
+  template_changes: [{ template_id: 'TPL-GRID-POWER', name_en: 'GRID_POWER', version: 2, issued_at: '2026-11-20T00:00:00Z', added: ['A'], removed: [], renamed: [], mine_is_old: true }],
+  my_downloads: [{ template_id: 'TPL-GRID-POWER', version: 1, prefill: false, at: '2026-11-26T10:00:00Z' }],
 };
 
 describe('Data hub landing', () => {
@@ -22,7 +22,7 @@ describe('Data hub landing', () => {
     renderApp(<Routed />, { route: '/data-hub' });
     expect(await screen.findByTestId('hub-widget-batches')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('hub-badge-batches')).toHaveTextContent('2'));
-    expect(screen.getByTestId('hub-change-TPL-GECOL')).toHaveTextContent('v2');
+    expect(screen.getByTestId('hub-change-TPL-GRID-POWER')).toHaveTextContent('v2');
     expect(screen.getByTestId('hub-my-downloads')).toHaveTextContent('2026-11-26');
     expect(screen.getByTestId('hub-widget-health')).toBeInTheDocument();
     expect(screen.getByTestId('hub-link-data-reset')).toHaveAttribute('href', '/admin/settings/data/reset');
@@ -45,11 +45,11 @@ describe('Data hub landing', () => {
     const tpl = await screen.findByTestId('hub-quickbar-template');
     expect(screen.getByTestId('hub-quickbar-go')).toBeDisabled();
     await u.click(tpl);
-    await u.type(tpl, 'gecol');
+    await u.type(tpl, 'grid');
     await u.keyboard('{Enter}');
     await u.click(screen.getByTestId('hub-quickbar-action'));
     await u.click(await screen.findByTestId('hub-quickbar-action-opt-blank'));
     await u.click(screen.getByTestId('hub-quickbar-go'));
-    await waitFor(() => expect(asked).toEqual(['TPL-GECOL?']));
+    await waitFor(() => expect(asked).toEqual(['TPL-GRID-POWER?']));
   });
 });

@@ -64,7 +64,7 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
   it('Q122: the delay attribution names the party of a period and the suspension days left out', async () => {
     await signIn('pm');
     page();
-    expect(await screen.findByTestId('dash-delay-chart')).toHaveAccessibleName(/GECOL 30/);
+    expect(await screen.findByTestId('dash-delay-chart')).toHaveAccessibleName(/Grid power 30/);
     expect(screen.getByTestId('dash-delay-suspended')).toHaveTextContent('12 working days left out for suspension');
     expect(screen.getByTestId('dash-delay-draft')).toHaveTextContent('Draft');
   });
@@ -136,13 +136,13 @@ describe('Q122: delay attribution periods in the task drawer', () => {
       await u.clear(screen.getByTestId('delayp-reason')); await u.type(screen.getByTestId('delayp-reason'), reason);
     };
     expect(screen.getByTestId('delayp-add')).toBeDisabled();
-    await fill('2026-09-25', '2026-10-05', 'gecol', 'no power from GECOL');
+    await fill('2026-09-25', '2026-10-05', 'grid_power', 'no power from Grid power');
     await u.click(screen.getByTestId('delayp-add'));
     expect(await screen.findByText('The period was proposed. It counts once it is approved.')).toBeInTheDocument();
     const list = await screen.findByTestId('delayp-list');
     expect(list).toHaveTextContent('2026-09-25 → 2026-10-05');
-    expect(list).toHaveTextContent('GECOL');
-    await fill('2026-10-01', '2026-10-03', 'hlc', 'overlapping');
+    expect(list).toHaveTextContent('Grid power');
+    await fill('2026-10-01', '2026-10-03', 'optical_fiber', 'overlapping');
     await u.click(screen.getByTestId('delayp-add'));
     expect(await screen.findByTestId('delayp-add-error')).toBeInTheDocument();
     const id = list.querySelector('li')!.getAttribute('data-testid')!.replace('delayp-', '');

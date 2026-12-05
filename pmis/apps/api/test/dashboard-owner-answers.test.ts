@@ -242,13 +242,13 @@ describe('Q122: delay attribution periods', () => {
   });
 
   it('the reviewer (L2 holder) proposes a period; another viewer may not; the panel says who may', async () => {
-    expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_edit: true, can_propose: true, items: [], parties: ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'] });
+    expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_edit: true, can_propose: true, items: [], parties: ['grid_power', 'optical_fiber', 'client', 'contractor', 'external', 'aljeel'] });
     expect((await periods(tripoli, t1b8)).body).toMatchObject({ can_edit: false, can_propose: false });
-    const body = { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'gecol', reason: 'no power from GECOL' };
+    const body = { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'grid_power', reason: 'no power from Grid power' };
     expect((await addPeriod(tripoli, t1b8, body)).status).toBe(403);
     const r = await addPeriod(reviewer, t1b8, body);
     expect(r.status, JSON.stringify(r.body)).toBe(201);
-    expect(r.body).toMatchObject({ party: 'gecol', from_date: body.from_date, to_date: body.to_date, voided: false, status: 'proposed', created_by: { id: reviewer.user.id } });
+    expect(r.body).toMatchObject({ party: 'grid_power', from_date: body.from_date, to_date: body.to_date, voided: false, status: 'proposed', created_by: { id: reviewer.user.id } });
     const audit = await q<{ site_id: string; region_id: number; actor_id: string }>(db,
       `SELECT site_id::text AS site_id, region_id, actor_id::text AS actor_id FROM audit_log WHERE action = 'delay_period.proposed' AND entity_id = $1`, [r.body.id]);
     expect(audit).toEqual([{ site_id: fx.site.T1!.id, region_id: 1, actor_id: reviewer.user.id }]);
@@ -263,26 +263,26 @@ describe('Q122: delay attribution periods', () => {
 
   it('attributes the covered working days to the party of the approved period (computed by hand)', async () => {
     const dl = (await get(admin)).delay;
-    const gecol = await wdBetween(db, 21, 11);  // the working days from 20 to 11 days ago, all after the due date (30 days ago)
+    const grid_power = await wdBetween(db, 21, 11);  // the working days from 20 to 11 days ago, all after the due date (30 days ago)
     const suspended = await wdBetween(db, 41, 31);
-    expect(dl.items.find((i: J) => i.kind === 'period' && i.period_party === 'gecol')).toMatchObject({ party: 'gecol', late_tasks: 1, late_working_days: gecol });
-    expect(dl.items.find((i: J) => i.suggested_party?.name === 'cw_contractor').late_working_days).toBe(await wdBetween(db, 30) - gecol + await wdBetween(db, 60) - suspended);
-    expect(dl.period_working_days).toBe(gecol);
-    expect(dl.scorecard).toEqual([expect.objectContaining({ period_party: 'gecol', late_working_days: gecol })]);
+    expect(dl.items.find((i: J) => i.kind === 'period' && i.period_party === 'grid_power')).toMatchObject({ party: 'grid_power', late_tasks: 1, late_working_days: grid_power });
+    expect(dl.items.find((i: J) => i.suggested_party?.name === 'cw_contractor').late_working_days).toBe(await wdBetween(db, 30) - grid_power + await wdBetween(db, 60) - suspended);
+    expect(dl.period_working_days).toBe(grid_power);
+    expect(dl.scorecard).toEqual([expect.objectContaining({ period_party: 'grid_power', late_working_days: grid_power })]);
     expect(dl.periods_count).toBe(1);
     expect(dl.total_late_working_days).toBe(await wdBetween(db, 30) + await wdBetween(db, 60) - suspended + await t2a2());
     expect(dl.items.reduce((a: number, i: J) => a + i.share_pct, 0)).toBeCloseTo(100, 0);
   });
 
   it('refuses an overlapping period, a reversed one, an unknown party, and a task outside the caller\'s regions', async () => {
-    const r1 = await addPeriod(reviewer, t1b8, { from_date: await ago(db, 12), to_date: await ago(db, 8), party: 'hlc', reason: 'overlaps the GECOL one' });
+    const r1 = await addPeriod(reviewer, t1b8, { from_date: await ago(db, 12), to_date: await ago(db, 8), party: 'optical_fiber', reason: 'overlaps the Grid power one' });
     expect(r1.status).toBe(422);
     expect(r1.body.errors[0]).toMatchObject({ path: '/from_date', code: 'period_overlap' });
-    const r2 = await addPeriod(reviewer, t1b8, { from_date: await ago(db, 5), to_date: await ago(db, 7), party: 'hlc', reason: 'reversed' });
+    const r2 = await addPeriod(reviewer, t1b8, { from_date: await ago(db, 5), to_date: await ago(db, 7), party: 'optical_fiber', reason: 'reversed' });
     expect(r2.status).toBe(422);
     expect(r2.body.errors[0]).toMatchObject({ path: '/to_date', code: 'before_from' });
     expect((await addPeriod(reviewer, t1b8, { from_date: await ago(db, 5), to_date: await ago(db, 3), party: 'aat_se', reason: 'never a party' })).status).toBe(422);
-    expect((await addPeriod(reviewer, b1b8, { from_date: await ago(db, 5), to_date: await ago(db, 3), party: 'hlc', reason: 'Benghazi task' })).status).toBe(404);
+    expect((await addPeriod(reviewer, b1b8, { from_date: await ago(db, 5), to_date: await ago(db, 3), party: 'optical_fiber', reason: 'Benghazi task' })).status).toBe(404);
     expect((await periods(reviewer, b1b8)).status).toBe(404);
   });
 
@@ -302,7 +302,7 @@ describe('Q122: delay attribution periods', () => {
     expect(dl.items.some((i: J) => i.period_party === 'contractor')).toBe(false);
     expect(dl.periods_count).toBe(1);
     const list = (await periods(tripoli, t1b8)).body.items;
-    expect(list.map((p: J) => [p.party, p.voided])).toEqual([['gecol', false], ['contractor', true]]);
+    expect(list.map((p: J) => [p.party, p.voided])).toEqual([['grid_power', false], ['contractor', true]]);
     // the same days may be proposed again once the first period is voided
     expect((await addPeriod(admin, t1b8, { from_date: await ago(db, 6), to_date: await ago(db, 6), party: 'client', reason: 'client closed the site' })).status).toBe(201);
     const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'delay_period.voided' AND entity_id = $1`, [r.body.id]);
@@ -321,7 +321,7 @@ describe('Q122: delay attribution periods', () => {
     await appDb.connect();
     try {
       await expect(appDb.query(`UPDATE task_delay_periods SET reason = 'x'`)).rejects.toThrow(/permission denied/);
-      await expect(appDb.query(`SELECT delay_period_add($1, cal_today(), cal_today(), 'gecol', NULL, 'no actor')`, [t1b8])).rejects.toThrow(/sign in first/);
+      await expect(appDb.query(`SELECT delay_period_add($1, cal_today(), cal_today(), 'grid_power', NULL, 'no actor')`, [t1b8])).rejects.toThrow(/sign in first/);
     } finally {
       await appDb.end();
     }

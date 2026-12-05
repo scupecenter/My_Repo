@@ -297,7 +297,7 @@ SELECT site_draft_create('{"site_code":"SECSC052","region":"Atlantis","latitude"
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 validation_failed
-SELECT site_draft_create('{"site_code":"SECSC053","region_id":1,"latitude":32.5,"longitude":13.2,"name":"Swap","delivery_scenario":"Hot Swap","scope_gecol_power":"Yes"}'::jsonb);
+SELECT site_draft_create('{"site_code":"SECSC053","region_id":1,"latitude":32.5,"longitude":13.2,"name":"Swap","delivery_scenario":"Hot Swap","scope_grid_power":"Yes"}'::jsonb);
 -- @end
 
 -- ---------------------------------------------------------------------------------------------------------------------

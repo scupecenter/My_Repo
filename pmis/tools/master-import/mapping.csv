@@ -27,8 +27,8 @@ Y,Delivery Batch,sites,delivery_batch,trim,Setting list DeliveryBatches,
 Z,Delivery Scenario,sites,delivery_scenario,map New Build/Expansion/Hot Swap/Cold Swap/Relocation to enum,required; Setting list DeliveryScenario,
 AA,CW SOW / Tower Erection,sites,scope_tower_erection,"Yes->yes, N/A->na",Yes/N/A (Setting YesNoNA),Scope flags drive task applicability
 AB,CW SOW / Site Adaption,sites,scope_site_adaption,"Yes->yes, N/A->na",Yes/N/A,
-AC,CW SOW / GECOL Power,sites,scope_gecol_power,"Yes->yes, N/A->na",Yes/N/A,
-AD,CW SOW / HLC Fiber,sites,scope_hlc_fiber,"Yes->yes, N/A->na",Yes/N/A,
+AC,CW SOW / Grid power Power,sites,scope_grid_power,"Yes->yes, N/A->na",Yes/N/A,
+AD,CW SOW / Optical fiber Fiber,sites,scope_optical_fiber,"Yes->yes, N/A->na",Yes/N/A,
 AE,TE SOW / Full Scope,sites,scope_te_full,"Yes->yes, N/A->na",Yes/N/A,
 AF,TE SOW / IP Router Only,sites,scope_te_ip_router_only,"Yes->yes, N/A->na",Yes/N/A,
 AG,CW PROCUREMENT / CW Delivery Model,sites,cw_delivery_model,trim,Setting list DeliveryModel (outsourced/internal),
@@ -73,8 +73,8 @@ BS,CW Preliminary Acceptance / Snags Found,task_instances,CW_PAC.values.snags_fo
 BT,CW Preliminary Acceptance / Snags Cleared,task_instances,CW_PAC.values.snags_cleared,int,0..snags_found,
 BU,CW Preliminary Acceptance / CW As-Built Submitted,task_instances,CW_PAC.values.as_built_submitted,date,valid date,
 BV,CW Preliminary Acceptance / CW PAC Actual Date,task_instances,CW_PAC.actual_date,date (Excel serial or ISO),valid date; not before Site Release,
-BW,GECOL Status,,,"computed, not imported",,Master formula column; recomputed by PMIS (RFI)
-BX,HLC Fiber Status,,,"computed, not imported",,Master formula column; recomputed by PMIS (RFI)
+BW,Grid power Status,,,"computed, not imported",,Master formula column; recomputed by PMIS (RFI)
+BX,Optical fiber Fiber Status,,,"computed, not imported",,Master formula column; recomputed by PMIS (RFI)
 BY,Baseline / Site RFI Date,,,"computed, not imported",,Master formula column; recomputed by PMIS (RFI)
 BZ,Milestone / Site RFI Date,,,"computed, not imported",,Master formula column; recomputed by PMIS (RFI)
 CA,Phase Gate / TE Installation Readiness,,,"computed, not imported",,Master formula column; recomputed by PMIS (Phase Gate)

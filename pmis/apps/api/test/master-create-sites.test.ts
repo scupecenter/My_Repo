@@ -84,7 +84,7 @@ interface SiteRow { id: string; name: string; region_id: number; owner_site_id: 
 const siteOf = async (siteCode: string): Promise<SiteRow | undefined> => (await q<SiteRow>(db,
   `SELECT s.id, s.name, s.region_id, s.owner_site_id, s.sub_region, c.cluster_code AS cluster, c.region_id AS cluster_region, s.latitude::text, s.longitude::text,
      s.site_scenario, s.project_phase, s.delivery_batch, s.delivery_scenario::text, s.cw_delivery_model, s.rf_survey_date::text,
-     concat_ws(',', s.scope_tower_erection, s.scope_site_adaption, s.scope_gecol_power, s.scope_hlc_fiber, s.scope_te_full, s.scope_te_ip_router_only) AS flags,
+     concat_ws(',', s.scope_tower_erection, s.scope_site_adaption, s.scope_grid_power, s.scope_optical_fiber, s.scope_te_full, s.scope_te_ip_router_only) AS flags,
      s.overall_status::text
    FROM sites s LEFT JOIN clusters c ON c.id = s.cluster_id WHERE s.site_code = $1`, [siteCode]))[0];
 const taskOf = async (siteId: string, taskCode: string) => (await q<{ state: string; actual_date: string | null }>(db,

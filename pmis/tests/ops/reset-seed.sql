@@ -152,14 +152,14 @@ INSERT INTO risks (risk_code, statement, probability, impact, is_global) VALUES 
 INSERT INTO meetings (id, title, meeting_date, is_global) VALUES ('a0000000-0000-4000-8000-000000000080', 'Synthetic meeting', now(), true);
 INSERT INTO meeting_actions (meeting_id, description) VALUES ('a0000000-0000-4000-8000-000000000080', 'Synthetic action');
 INSERT INTO register_records (id, entity_id, version_no, is_current, register_key, site_id, region_id, state, data) VALUES
-  ('a0000000-0000-4000-8000-00000000002b', gen_random_uuid(), 1, true, 'hlc', pg_temp.i('site1'), 1, 'entry', '{}');
-INSERT INTO hlc_pr_links (hlc_record_id, procurement_entity_id, site_id, region_id) VALUES ('a0000000-0000-4000-8000-00000000002b', pg_temp.i('proc_e'), pg_temp.i('site1'), 1);
-INSERT INTO hlc_legacy_migrations (hlc_entity_id, hlc_record_id, procurement_entity_id, procurement_record_id, outcome, site_id, region_id, migrated_by, reason)
+  ('a0000000-0000-4000-8000-00000000002b', gen_random_uuid(), 1, true, 'optical_fiber', pg_temp.i('site1'), 1, 'entry', '{}');
+INSERT INTO optical_fiber_pr_links (optical_fiber_record_id, procurement_entity_id, site_id, region_id) VALUES ('a0000000-0000-4000-8000-00000000002b', pg_temp.i('proc_e'), pg_temp.i('site1'), 1);
+INSERT INTO optical_fiber_legacy_migrations (optical_fiber_entity_id, optical_fiber_record_id, procurement_entity_id, procurement_record_id, outcome, site_id, region_id, migrated_by, reason)
 VALUES (gen_random_uuid(), 'a0000000-0000-4000-8000-00000000002b', pg_temp.i('proc_e'), pg_temp.i('proc_r'), 'created', pg_temp.i('site1'), 1, pg_temp.i('admin'), 'synthetic');
 INSERT INTO rf_design_records (site_id, region_id) VALUES (pg_temp.i('site1'), 1);
 INSERT INTO acquisition_candidates (site_id, region_id, candidate_no) VALUES (pg_temp.i('site1'), 1, 'C1');
-INSERT INTO gecol_records (site_id, region_id) VALUES (pg_temp.i('site1'), 1);
-INSERT INTO hlc_records (site_id, region_id) VALUES (pg_temp.i('site1'), 1);
+INSERT INTO grid_power_records (site_id, region_id) VALUES (pg_temp.i('site1'), 1);
+INSERT INTO optical_fiber_records (site_id, region_id) VALUES (pg_temp.i('site1'), 1);
 INSERT INTO permit_records (site_id, region_id, permit_type) VALUES (pg_temp.i('site1'), 1, (SELECT code FROM permit_types ORDER BY code LIMIT 1));
 INSERT INTO quality_inspections (record_code, record_type, site_id, region_id) VALUES ('QC-RST-1', 'qc', pg_temp.i('site1'), 1);
 INSERT INTO readiness_handover (site_id, region_id) VALUES (pg_temp.i('site1'), 1);

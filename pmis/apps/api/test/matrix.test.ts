@@ -38,14 +38,14 @@ interface Cell { id: string; level: number; level_kind: string; used: boolean; r
 interface Row { kind: string; code: string; register_key: string | null; approval_levels: number; used_levels: number[]; region_ids_with_cells: number[]; cells: Cell[]; task_counts?: { not_submitted: number; in_flight: number }; preview: { single_level: boolean; skips: { user: { id: string }; from_level_kind: string; skipped_level_kinds: string[]; self_approval: boolean; region_ids: number[]; task_code: string | null }[] } }
 interface MatrixBody { workflow_version: number; version: number; stages: Row[] }
 
-const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'contractors', 'rf_design', 'acquisition', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om', 'warehouse', 'quality', 'quality_te', 'issues', 'risks', 'change_control',
+const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_optical_fiber', 'contractors', 'rf_design', 'acquisition', 'grid_power', 'optical_fiber', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om', 'warehouse', 'quality', 'quality_te', 'issues', 'risks', 'change_control',
   'readiness_handover', 'as_built', 'meetings', 'deliverables', 'car_dispatcher', 'financial_advances', 'daily_plan', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'warranty_dlp'];
 /** Built in migration 0019: the registers suite owns their level count and region cells (it changes them while this suite runs). Migration 0035 (Q90) gives them their L2 holders.
  *  quality_te: the Matrix row of the TE stream of QC snags (migration 0056, Q230), seeded as a copy of the Quality row.
  *  permits_hse_te: the Matrix row of the TE stream of Permits & HSE (migration 0050, Q90), L1 Site Engineers (TE), L2 TE Team Lead.
  *  permits_hse_acq, permits_hse_om: the Acquisition / RF & Design and O&M stream rows of Permits & HSE (migration 0054, Q220); O&M has no default holder.
- *  procurement_hlc: the Matrix row of the Procurement scope HLC (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
-const BUILT = ['procurement', 'procurement_hlc', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
+ *  procurement_optical_fiber: the Matrix row of the Procurement scope Optical fiber (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
+const BUILT = ['procurement', 'procurement_optical_fiber', 'grid_power', 'optical_fiber', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
 /** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). */
 const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'warranty_dlp'];
 const NOT_BUILT = [...REGISTER_CODES.filter((c) => !BUILT.includes(c) && !EMPTY_SEED.includes(c)), 'dismantle'];
@@ -124,10 +124,10 @@ describe('GET /matrix', () => {
     expect(typeof role.member_count).toBe('number');
   });
 
-  it('shows the four registers of migration 0019 with the defaults of Q56 and Q90 (migration 0035): entry cells for Procurement, GECOL and HLC, L2 = the Team Lead', async () => {
+  it('shows the four registers of migration 0019 with the defaults of Q56 and Q90 (migration 0035): entry cells for Procurement, Grid power and Optical fiber, L2 = the Team Lead', async () => {
     const { api } = await adminApi(app, db);
     const m = (await getMatrix(api)).body as MatrixBody;
-    for (const [code, role] of [['procurement', 'Project Procurement Team'], ['procurement_hlc', 'HLC Fiber Team'], ['gecol', 'GECOL Power Team'], ['hlc', 'HLC Fiber Team']] as const) {
+    for (const [code, role] of [['procurement', 'Project Procurement Team'], ['procurement_optical_fiber', 'Optical fiber Fiber Team'], ['grid_power', 'Grid power Power Team'], ['optical_fiber', 'Optical fiber Fiber Team']] as const) {
       expect(cellOf(m, code, 1).assignees.map((a) => a.label), code).toEqual([role]);
       expect(cellOf(m, code, 2), code).toBeUndefined(); // no middle cell: they were never on three levels
       expect(cellOf(m, code, 3).assignees.map((a) => a.label), code).toEqual(['CW Team Lead']); // Q90
@@ -224,7 +224,7 @@ describe('GET /matrix', () => {
         WHERE c.region_id IS NULL AND c.task_def_id IS NULL AND c.register_key IS NOT NULL AND c.level IN (1, 3) GROUP BY c.register_key, c.level`);
       const got = Object.fromEntries(rows.rows.map((r) => [`${r.register_key}:${r.level}`, r.roles as string]));
       const expected: Record<string, string> = {
-        'procurement:3': 'CW_TL', 'gecol:3': 'CW_TL', 'hlc:3': 'CW_TL', 'permits_hse:3': 'CW_TL,TE_TL', // Q90: only where the cell was empty or missing
+        'procurement:3': 'CW_TL', 'gecol:3': 'CW_TL', 'hlc:3': 'CW_TL', 'permits_hse:3': 'CW_TL,TE_TL', // Q90: only where the cell was empty or missing (the scratch database stops at 0035, before the 7500 rename: the keys are still gecol and hlc there)
         'rf_design:1': 'ACQ_TEAM,MW_ENG,RF_ENG', 'rf_design:3': 'RFD_ACQ_TL', 'acquisition:1': 'ACQ_TEAM,MW_ENG,RF_ENG', 'acquisition:3': 'RFD_ACQ_TL',
         'quality:1': 'SITE_ENG_CW,SITE_ENG_TE', 'issues:1': 'PROJ_SUPPORT,SITE_ENG_CW,SITE_ENG_TE', 'issues:3': 'CW_TL,TE_TL',
         'change_control:1': 'PROJ_SUPPORT', 'change_control:3': 'CW_TL,TE_TL', 'readiness_handover:1': 'HOTO_ENG,SITE_ENG_TE', 'readiness_handover:3': 'TE_TL',
@@ -857,11 +857,11 @@ describe('the seed of the register rows', () => {
       const seed = sql.slice(from, to).replace(/ARRAY\[\]::text\[\], 3, /g, 'ARRAY[]::text[], 2, ');
       expect(seed).not.toContain('ARRAY[]::text[], 3, ');
 
-      // 0019 seeded the Q56 entry cells of procurement, gecol and hlc and nothing for permits_hse, and 0035 gave them the L2 of Q90: the seed of 0020 leaves the four built registers alone
+      // 0019 seeded the Q56 entry cells of procurement, grid_power and optical_fiber and nothing for permits_hse, and 0035 gave them the L2 of Q90: the seed of 0020 leaves the four built registers alone
       const built = (await calc.query(`SELECT string_agg(c.register_key || ':' || c.level || ':' || coalesce(r.code, '-'), ',' ORDER BY c.register_key COLLATE "C", c.level, r.code COLLATE "C") AS s
         FROM matrix_cells c LEFT JOIN matrix_cell_assignees a ON a.cell_id = c.id LEFT JOIN roles r ON r.id = a.ref_id
-        WHERE c.register_key IN ('procurement', 'gecol', 'hlc', 'permits_hse')`)).rows[0].s as string;
-      expect(built).toBe('gecol:1:GECOL_TEAM,gecol:3:CW_TL,hlc:1:HLC_TEAM,hlc:3:CW_TL,permits_hse:1:SITE_ENG_CW,permits_hse:3:CW_TL,procurement:1:PROC_TEAM,procurement:3:CW_TL');
+        WHERE c.register_key IN ('procurement', 'grid_power', 'optical_fiber', 'permits_hse')`)).rows[0].s as string;
+      expect(built).toBe('grid_power:1:GRID_POWER_TEAM,grid_power:3:CW_TL,optical_fiber:1:OPTICAL_FIBER_TEAM,optical_fiber:3:CW_TL,permits_hse:1:SITE_ENG_CW,permits_hse:3:CW_TL,procurement:1:PROC_TEAM,procurement:3:CW_TL');
 
       await calc.query(`DELETE FROM matrix_cells WHERE register_key = 'deliverables'`);
       // deleting the template cascades to its parts, and that trigger re-issues a template for every active register without one: switch the register off first (0326)
@@ -884,7 +884,7 @@ describe('the seed of the register rows', () => {
         (SELECT count(*)::int FROM matrix_cell_assignees a JOIN matrix_cells c ON c.id = a.cell_id WHERE c.register_key = 'procurement' AND c.level = 1) AS proc`);
       expect(kept.rows[0]).toEqual({ emptied: 0, levels: 2, name: 'Quality (edited by the admin)', proc: 0 });
       // the catalogue rows of the registers that exist since 0019 are not rewritten
-      const def = await calc.query(`SELECT enabled FROM register_definitions WHERE register_key IN ('procurement', 'gecol', 'hlc', 'permits_hse') ORDER BY register_key COLLATE "C"`);
+      const def = await calc.query(`SELECT enabled FROM register_definitions WHERE register_key IN ('procurement', 'grid_power', 'optical_fiber', 'permits_hse') ORDER BY register_key COLLATE "C"`);
       expect(def.rows.map((r) => r.enabled)).toEqual([true, true, true, true]);
       // a second run changes nothing
       const n1 = (await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n;

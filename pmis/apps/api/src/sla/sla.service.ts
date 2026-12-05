@@ -17,7 +17,7 @@ const reason = z.string().trim().min(3).max(1000);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD.').refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)), 'Not a date.');
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'] as const;
 const days = z.number().int().min(0).max(365);
-const END_EVENTS = ['gecol.installation_finish', 'hlc.installation_date', 'hlc.in_service_date', 'task.layout_submitted_date'] as const;
+const END_EVENTS = ['grid_power.installation_finish', 'optical_fiber.installation_date', 'optical_fiber.in_service_date', 'task.layout_submitted_date'] as const;
 
 const overrideSchema = z.object({
   scenario: z.enum(SCENARIOS).optional(),

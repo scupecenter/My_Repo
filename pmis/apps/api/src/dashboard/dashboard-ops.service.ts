@@ -107,8 +107,8 @@ export class DashboardOpsService {
     const procRegions = await this.access.regions("procurement", "view");
     const whRegions = await this.access.regions("warehouse", "view");
     const permitRegions = await this.access.regions("permits_hse", "view");
-    const gecolRegions = await this.access.regions("gecol", "view");
-    const hlcRegions = await this.access.regions("hlc", "view");
+    const gridPowerRegions = await this.access.regions("grid_power", "view");
+    const opticalFiberRegions = await this.access.regions("optical_fiber", "view");
     const contractorRegions = await this.access.regions("contractors", "view");
     const qualityRegions = await this.access.regions("quality", "view");
     const approvalsRegions = await this.access.regions("approvals", "view");
@@ -133,8 +133,8 @@ export class DashboardOpsService {
     const procScope = intersect(dash, procRegions);
     const whScope = intersect(dash, whRegions);
     const permitScope = intersect(dash, permitRegions);
-    const gecolScope = intersect(dash, gecolRegions);
-    const hlcScope = intersect(dash, hlcRegions);
+    const gridPowerScope = intersect(dash, gridPowerRegions);
+    const opticalFiberScope = intersect(dash, opticalFiberRegions);
     const qualityScope = intersect(dash, qualityRegions);
     const approvalsScope = intersect(
       dash,
@@ -143,8 +143,8 @@ export class DashboardOpsService {
     const procOk = procRegions === null || procRegions.length > 0;
     const whOk = whRegions === null || whRegions.length > 0;
     const permitsOk = permitRegions === null || permitRegions.length > 0;
-    const gecolOk = gecolRegions === null || gecolRegions.length > 0;
-    const hlcOk = hlcRegions === null || hlcRegions.length > 0;
+    const gridPowerOk = gridPowerRegions === null || gridPowerRegions.length > 0;
+    const opticalFiberOk = opticalFiberRegions === null || opticalFiberRegions.length > 0;
     const contractorsOk =
       contractorRegions === null || contractorRegions.length > 0;
     const qualityOk =
@@ -163,11 +163,11 @@ export class DashboardOpsService {
     const permits = permitsOk
       ? await this.permitsSection(permitScope, p.region_id ?? null, phaseFilter)
       : null;
-    const gecol = gecolOk
-      ? await this.gecolSection(gecolScope, p.region_id ?? null, phaseFilter)
+    const grid_power = gridPowerOk
+      ? await this.gridPowerSection(gridPowerScope, p.region_id ?? null, phaseFilter)
       : null;
-    const hlc = hlcOk
-      ? await this.hlcSection(hlcScope, p.region_id ?? null, phaseFilter)
+    const optical_fiber = opticalFiberOk
+      ? await this.opticalFiberSection(opticalFiberScope, p.region_id ?? null, phaseFilter)
       : null;
     const perfItems = contractorsOk ? (await this.perf.reportData(phaseFilter)).items : null;
     const score = perfItems ? scorecardSummary(perfItems) : null;
@@ -214,22 +214,22 @@ export class DashboardOpsService {
           by_contractor: materials?.by_contractor ?? null,
         },
       },
-      gecol_hlc: {
-        gecol: {
-          available: gecolOk,
-          in_scope: gecol?.in_scope ?? null,
-          powered: gecol?.powered ?? null,
-          waiting: gecol?.waiting ?? null,
-          no_record: gecol?.no_record ?? null,
-          civil_ready_no_power: gecol?.civil_ready_no_power ?? null,
+      grid_power_optical_fiber: {
+        grid_power: {
+          available: gridPowerOk,
+          in_scope: grid_power?.in_scope ?? null,
+          powered: grid_power?.powered ?? null,
+          waiting: grid_power?.waiting ?? null,
+          no_record: grid_power?.no_record ?? null,
+          civil_ready_no_power: grid_power?.civil_ready_no_power ?? null,
         },
-        hlc: {
-          available: hlcOk,
-          in_scope: hlc?.in_scope ?? null,
-          in_service: hlc?.in_service ?? null,
-          waiting: hlc?.waiting ?? null,
-          no_record: hlc?.no_record ?? null,
-          installed_not_in_service: hlc?.installed_not_in_service ?? null,
+        optical_fiber: {
+          available: opticalFiberOk,
+          in_scope: optical_fiber?.in_scope ?? null,
+          in_service: optical_fiber?.in_service ?? null,
+          waiting: optical_fiber?.waiting ?? null,
+          no_record: optical_fiber?.no_record ?? null,
+          installed_not_in_service: optical_fiber?.installed_not_in_service ?? null,
         },
       },
       permits_hse: {
@@ -334,12 +334,12 @@ export class DashboardOpsService {
   }
 
   /**
-   * The GECOL power position (0.15.201, item 4): the active, not cancelled sites with the GECOL scope, the powered
-   * ones (power_on_date set), the waiting ones with their age since the GECOL request date (bucketed 0-7, 8-14,
-   * 15-30, over 30), the in-scope sites with no GECOL record at all, and the civilly ready but not electrified: the
+   * The Grid power position (0.15.201, item 4): the active, not cancelled sites with the Grid power scope, the powered
+   * ones (power_on_date set), the waiting ones with their age since the Grid power request date (bucketed 0-7, 8-14,
+   * 15-30, over 30), the in-scope sites with no Grid power record at all, and the civilly ready but not electrified: the
    * CW PAC (task B13) is approved but the power is not on yet.
    */
-  private async gecolSection(
+  private async gridPowerSection(
     scope: number[] | null,
     region: number | null,
     phase: string[] | null = null,
@@ -362,18 +362,18 @@ export class DashboardOpsService {
              count(*) FILTER (WHERE g.id IS NULL)::int AS no_record,
              count(*) FILTER (WHERE g.power_on_date IS NULL AND pac.approved_date IS NOT NULL)::int AS civil_ready_no_power
       FROM sites s
-      LEFT JOIN gecol_records g ON g.site_id = s.id AND g.region_id = s.region_id
+      LEFT JOIN grid_power_records g ON g.site_id = s.id AND g.region_id = s.region_id
       LEFT JOIN LATERAL (
         SELECT ti.approved_date FROM task_instances ti
         JOIN task_definitions td ON td.id = ti.task_def_id
         WHERE ti.site_id = s.id AND td.code = 'B13' AND ti.approved_date IS NOT NULL
         LIMIT 1
       ) pac ON true
-      WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_gecol_power = 'yes' ${where}`);
+      WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_grid_power = 'yes' ${where}`);
     const ages = await this.db.tx.$queryRaw<{ days: number | null }[]>(Prisma.sql`
       SELECT (CURRENT_DATE - g.request_date)::int AS days
-      FROM sites s JOIN gecol_records g ON g.site_id = s.id AND g.region_id = s.region_id
-      WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_gecol_power = 'yes'
+      FROM sites s JOIN grid_power_records g ON g.site_id = s.id AND g.region_id = s.region_id
+      WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_grid_power = 'yes'
         AND g.power_on_date IS NULL ${where}`);
     const c = counts[0] ?? { in_scope: 0, powered: 0, no_record: 0, civil_ready_no_power: 0 };
     return {
@@ -386,12 +386,12 @@ export class DashboardOpsService {
   }
 
   /**
-   * The HLC fiber position (0.15.201, item 4): the active, not cancelled sites with the HLC scope, the in-service
-   * ones (in_service_date set), the waiting ones with their age since the request (the HLC record's request date,
+   * The Optical fiber position (0.15.201, item 4): the active, not cancelled sites with the Optical fiber scope, the in-service
+   * ones (in_service_date set), the waiting ones with their age since the request (the Optical fiber record's request date,
    * else the PR date of the linked Procurement order), the installed lines not yet in service, and the in-scope
-   * sites with no HLC record at all.
+   * sites with no Optical fiber record at all.
    */
-  private async hlcSection(
+  private async opticalFiberSection(
     scope: number[] | null,
     region: number | null,
     phase: string[] | null = null,
@@ -414,14 +414,14 @@ export class DashboardOpsService {
              count(*) FILTER (WHERE h.id IS NULL)::int AS no_record,
              count(*) FILTER (WHERE h.in_service_date IS NULL AND h.installation_date IS NOT NULL)::int AS installed_not_in_service
       FROM sites s
-      LEFT JOIN hlc_records h ON h.site_id = s.id AND h.region_id = s.region_id
-      WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_hlc_fiber = 'yes' ${where}`);
+      LEFT JOIN optical_fiber_records h ON h.site_id = s.id AND h.region_id = s.region_id
+      WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_optical_fiber = 'yes' ${where}`);
     const ages = await this.db.tx.$queryRaw<{ days: number | null }[]>(Prisma.sql`
       SELECT (CURRENT_DATE - coalesce(h.request_date, pr.pr_date))::int AS days
       FROM sites s
-      JOIN hlc_records h ON h.site_id = s.id AND h.region_id = s.region_id
+      JOIN optical_fiber_records h ON h.site_id = s.id AND h.region_id = s.region_id
       LEFT JOIN procurement_records pr ON pr.id = h.procurement_record_id
-      WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_hlc_fiber = 'yes'
+      WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_optical_fiber = 'yes'
         AND h.in_service_date IS NULL ${where}`);
     const c = counts[0] ?? { in_scope: 0, in_service: 0, no_record: 0, installed_not_in_service: 0 };
     return {

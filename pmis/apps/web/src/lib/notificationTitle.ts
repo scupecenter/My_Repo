@@ -33,7 +33,9 @@ const EXACT: Record<string, string> = {
   "Approval path changed to two levels": "t_approval_path_changed_to_two_levels",
   "A task is waiting for your approval (L2)": "t_a_task_is_waiting_for_your_approval_l2",
   "A record is waiting for your approval (L2)": "t_a_record_is_waiting_for_your_approval_l2",
-  "Procurement approved: HLC execution data can be entered": "t_procurement_approved_hlc_execution_data_can_be_entered",
+  "Procurement approved: Optical fiber execution data can be entered": "t_procurement_approved_optical_fiber_execution_data_can_be_entered",
+  // the title migration 0174 wrote before the rename (stored notifications and the old migration keep it): same translation
+  "Procurement approved: HLC execution data can be entered": "t_procurement_approved_optical_fiber_execution_data_can_be_entered",
   "A task was returned to you": "t_a_task_was_returned_to_you",
   "A task was returned": "t_a_task_was_returned",
   "Review the type of a contractor": "t_review_the_type_of_a_contractor",

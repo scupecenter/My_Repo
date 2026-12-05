@@ -18,7 +18,7 @@ import { WeightSets } from './WeightSets';
 import { StaffVisibility } from './StaffVisibility';
 import { TeamScopeMatch } from './TeamScopeMatch';
 import { DeriveRulesScreen } from './DeriveRules';
-import { GecolOrderWarnings } from './GecolOrderWarnings';
+import { GridPowerOrderWarnings } from './GridPowerOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
 import { OutboundSettings } from './OutboundSettings';
@@ -39,7 +39,7 @@ import { ExportSchedulesScreen } from './ExportSchedules';
 import { MatrixCoverageScreen } from './MatrixCoverage';
 import { MatrixSimulateScreen } from './MatrixSimulate';
 import { ApprovalLevelsScreen } from './ApprovalLevels';
-import { GecolHlcCounts } from './GecolHlcCounts';
+import { GridPowerOpticalFiberCounts } from './GridPowerOpticalFiberCounts';
 import { Lists } from './Lists';
 import { RegisterColumns } from './RegisterColumns';
 import { CustomRegisters } from './CustomRegisters';
@@ -126,7 +126,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
   { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }] },
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
-  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'lists' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'recycle', adminOnly: true }] },
+  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'lists' }, { key: 'contractors' }, { key: 'grid_power' }, { key: 'derive' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
   { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
@@ -167,7 +167,7 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   'my-work/daily-plan': 'screens/daily-plan',
   'sla/dlp': 'security/dlp',
   'contractor-rules': 'registers/contractors',
-  'gecol-order': 'registers/gecol',
+  'grid-power-order': 'registers/grid_power',
   'register-columns': 'registers/columns',
   'mail-kinds': 'alerts/mail',
   'documents/mail': 'alerts/mail',
@@ -249,7 +249,7 @@ function TabFrame({ tab }: { tab: string }) {
   );
 }
 
-/** Keeps the search and hash of an old URL, so `register-columns?register=gecol` still opens that register. */
+/** Keeps the search and hash of an old URL, so `register-columns?register=grid_power` still opens that register. */
 function LegacyRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
   return <Navigate to={{ pathname: `/admin/settings/${to}`, search, hash }} replace />;
@@ -373,7 +373,7 @@ export function SettingsRoutes() {
           <Route path="lists" element={<Lists />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
           <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
-          <Route path="gecol" element={<GecolOrderWarnings />} />
+          <Route path="grid_power" element={<GridPowerOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
@@ -393,7 +393,7 @@ export function SettingsRoutes() {
           <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><HeaderAliases /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
-          <Route path="counts" element={<GecolHlcCounts />} />
+          <Route path="counts" element={<GridPowerOpticalFiberCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
           <Route path="structure" element={<StructureByTemplate />} />
           <Route path="start" element={<StartChecklist />} />

@@ -6,7 +6,7 @@ Python 3 and `openpyxl` only (`pip install openpyxl`). Run it on your own comput
 
 ## Step by step
 
-1. **Download blank templates** from GSDN Workspace (Templates page): TPL-RF, TPL-ACQUISITION, TPL-PERMITS, TPL-PROCUREMENT, TPL-GECOL, TPL-HLC, TPL-AS-BUILT, TPL-RISKS, as many as you want to load. Do not edit them. A template that already has rows, or whose header row was changed, is refused.
+1. **Download blank templates** from GSDN Workspace (Templates page): TPL-RF, TPL-ACQUISITION, TPL-PERMITS, TPL-PROCUREMENT, TPL-GRID-POWER, TPL-OPTICAL-FIBER, TPL-AS-BUILT, TPL-RISKS, as many as you want to load. Do not edit them. A template that already has rows, or whose header row was changed, is refused.
 2. **Save the Master as `.xlsx`** (values only, no macros). If Excel shows an external link, break it first (Data, Edit Links, Break Link). The tool does not follow links either way.
 3. **Run the tool** with a new, empty output folder:
 

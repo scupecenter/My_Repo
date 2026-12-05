@@ -16,13 +16,13 @@ describe('Settings, Matrix coverage', () => {
     expect(await screen.findByTestId('page-matrix-coverage')).toBeInTheDocument();
     expect(await screen.findByTestId('mc-summary')).toHaveTextContent('5 covered, 2 empty, 1 named but nobody active, of 8 cells');
     expect(screen.getByTestId('mc-row-MS1-2-L2')).toHaveTextContent('Empty');
-    expect(screen.getByTestId('mc-row-gecol-1-L1')).toHaveTextContent('Nobody active');
+    expect(screen.getByTestId('mc-row-grid_power-1-L1')).toHaveTextContent('Nobody active');
     expect(screen.queryByTestId('mc-row-MS1-1-L1')).toBeNull();
     fireEvent.click(screen.getByTestId('mc-gaps-only'));
     expect(screen.getByTestId('mc-row-MS1-1-L1')).toHaveTextContent('Covered');
     fireEvent.change(screen.getByTestId('mc-region'), { target: { value: '2' } });
     expect(screen.queryByTestId('mc-row-MS1-1-L1')).toBeNull();
-    expect(screen.getByTestId('mc-row-gecol-2-L1')).toBeInTheDocument();
+    expect(screen.getByTestId('mc-row-grid_power-2-L1')).toBeInTheDocument();
     expect(screen.getByTestId('no-grants-badge')).toHaveTextContent('invoices (Invoices)');
     expect(screen.getByTestId('mc-open-matrix')).toHaveAttribute('href', '/admin/matrix');
     expect(screen.getByTestId('page-matrix-coverage').querySelectorAll('button')).toHaveLength(0);

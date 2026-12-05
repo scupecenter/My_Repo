@@ -6,7 +6,7 @@ import { etagHeader } from '../common/etag';
 import { IdempotencyService } from '../common/idempotency.service';
 import { RegisterTransition, RegistersService } from './registers.service';
 
-/** The register framework: Procurement, GECOL, HLC and Permits & HSE through the generic contract paths (tag registers). */
+/** The register framework: Procurement, Grid power, Optical fiber and Permits & HSE through the generic contract paths (tag registers). */
 @Controller('registers')
 export class RegistersController {
   constructor(private readonly registers: RegistersService, private readonly idem: IdempotencyService) {}

@@ -70,7 +70,7 @@ import {
   canEditColumns,
   useGridColumnMenu,
 } from "@/components/GridColumnAdmin";
-import { HlcLegacyDialog } from "@/components/P4cPanels";
+import { OpticalFiberLegacyDialog } from "@/components/P4cPanels";
 import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
@@ -136,7 +136,7 @@ import {
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
-const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
+const RF_KEYS = ["q", "region_id", "state", "record_type", "triage", "has_procurement_request"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
 const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
@@ -210,6 +210,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     state: sp.get("state") ?? "",
     record_type: sp.get("record_type") ?? "",
     triage: sp.get("triage") ?? "",
+    has_procurement_request: sp.get("has_procurement_request") ?? "",
   };
   // F3 (0.15.31): the AND/OR filter tree lives in the URL as JSON (adv) and goes to the server as `filter`, which compiles it
   const adv = sp.get("adv") ?? "";
@@ -298,7 +299,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   );
   const templates = useTemplates();
   const [uploading, setUploading] = useState(false);
-  const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy HLC requests
+  const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy Optical fiber requests
   // The saved-views control mounts once the first page has settled; the list keeps its previous data, so a filter change does not unmount it.
   const viewsReady = !list.isPending;
   // The unified filter (owner request 2026-11-22): region and state are fields of the register list; the older URL parameters stay as chips so links and saved views keep working.
@@ -308,6 +309,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { key: "state", label: t("registers.all_states"), kind: "text", hidden: true, value: f.state, set: set("state"), chip: `${t("registers.state")}: ${f.state ? t(`regState.${f.state}`) : ""}` },
     ...(def.triage_enabled
       ? [{ key: "triage", label: t("registers.triage_all"), group: "fields", kind: "enum" as const, options: ["pending", "accepted", "deferred", "rejected", "merged"].map((x) => ({ value: x, label: t(`triageState.${x}`) })), value: f.triage ?? "", set: set("triage") }]
+      : []),
+    ...(def.register_key === "grid_power" || def.register_key === "optical_fiber"
+      ? [{ key: "has_procurement_request", label: t("registers.procurement_all"), group: "fields", kind: "enum" as const, options: [{ value: "true", label: t("registers.procurement_yes") }, { value: "false", label: t("registers.procurement_no") }], value: f.has_procurement_request ?? "", set: set("has_procurement_request") }]
       : []),
     ...(def.record_types?.length && !tabDefs.length
       ? [{ key: "record_type", label: t("registers.record_type"), group: "fields", kind: "enum" as const, options: def.record_types.map((x) => ({ value: x, label: x.toUpperCase() })), value: f.record_type, set: set("record_type") }]
@@ -1026,7 +1030,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         }
         more={
             <MoreMenu
-              settings={key === 'gecol' ? 'register_gecol' : key === 'issues' ? 'register_issues' : key === 'contractors' ? 'register_contractors' : 'register'}
+              settings={key === 'grid_power' ? 'register_grid_power' : key === 'issues' ? 'register_issues' : key === 'contractors' ? 'register_contractors' : 'register'}
               items={[
                 ...(key === "as_built"
                   ? [
@@ -1039,13 +1043,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       },
                     ]
                   : []),
-                ...(key === "hlc"
+                ...(key === "optical_fiber"
                   ? [
                       {
-                        id: "hlc-legacy",
+                        id: "optical-fiber-legacy",
                         label: t("p4c.legacy_menu"),
                         icon: <ArrowRightLeft size={16} />,
-                        testid: "register-hlc-legacy",
+                        testid: "register-optical-fiber-legacy",
                         onSelect: () => setLegacy(true),
                       },
                     ]
@@ -1166,8 +1170,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         />
       )}
       {grid.dialogs}
-      {key === "hlc" && (
-        <HlcLegacyDialog open={legacy} onClose={() => setLegacy(false)} />
+      {key === "optical_fiber" && (
+        <OpticalFiberLegacyDialog open={legacy} onClose={() => setLegacy(false)} />
       )}
       <WhatsNewHint id="register-board-preview-2026-11">{t("whatsnew.register_traits")}</WhatsNewHint>
       <ActiveChips chips={chips} onClear={clearAll} />

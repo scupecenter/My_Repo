@@ -60,7 +60,7 @@ describe('Q104: the list catalogue', () => {
     const spec = by('TeamSpecialization');
     expect(spec).toMatchObject({ status: 'confirmed', critical: true, allow_other: false });
     expect(spec.values.filter((v: { is_active: boolean }) => v.is_active).map((v: { code: string }) => v.code))
-      .toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'GECOL', 'Fiber', 'Survey']);
+      .toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'GRID_POWER', 'Fiber', 'Survey']);
     expect(spec.values.find((v: { code: string }) => v.code === 'CW')).toMatchObject({ is_active: false, groups: ['CW'] });
     expect(by('StaffStatus')).toMatchObject({ status: 'confirmed' });
     expect(by('CompletionStatus').values.map((v: { code: string }) => v.code)).toEqual(['Done', 'Pending', 'N/A']);
@@ -325,7 +325,7 @@ describe('Q12 and Q111: Meetings with structured fields', () => {
     expect(m.fields.find((x: { code: string }) => x.code === 'attendee_users')).toMatchObject({ type: 'multi_user' });
     const t = await meetingsTeam();
     const base = { meeting_date: '2026-01-12', title: `P5X ${U}` };
-    const vendors = 'A&T Global (TE vendor); GECOL power team; HLC fiber lead; landlord of the Zawia site';
+    const vendors = 'A&T Global (TE vendor); Grid power team; Optical fiber lead; landlord of the Zawia site';
     const res = await t.entry.api.call('post', recPath('meetings'), { data: { ...base, attendee_users: [t.entry.user.employeeId], external_attendees: `  ${vendors}  ` } });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.data).toMatchObject({ attendee_users: [t.entry.user.id], external_attendees: vendors });
@@ -338,17 +338,17 @@ describe('Q12 and Q111: Meetings with structured fields', () => {
     expect(long.body.errors).toEqual([expect.objectContaining({ path: '/data/external_attendees', code: 'invalid' })]);
     // the person who may only view cannot write it
     const viewer = await actor(app, db, { level: 'view', grants: G('meetings', 'view'), regions: [R], modules: null });
-    expect((await viewer.api.call('post', recPath('meetings'), { data: { ...base, title: `P5V ${U}`, external_attendees: 'GECOL' } })).status).toBe(403);
+    expect((await viewer.api.call('post', recPath('meetings'), { data: { ...base, title: `P5V ${U}`, external_attendees: 'GRID_POWER' } })).status).toBe(403);
     // the approved template has a column for it and reads it
     const dl = await downloadTemplate(t.entry.api, 'TPL-MEETINGS');
     expect((await load(dl.buffer)).getWorksheet('Data')!.getRow(1).values as string[]).toEqual(expect.arrayContaining(['Attendees', 'External attendees']));
     const title = `P5T ${U}`;
-    const up = await uploadFile(t.entry.api, await fillTemplate(dl.buffer, [{ Date: day('2026-02-05'), Title: title, 'External attendees': 'HLC fiber lead; GECOL' }]));
+    const up = await uploadFile(t.entry.api, await fillTemplate(dl.buffer, [{ Date: day('2026-02-05'), Title: title, 'External attendees': 'Optical fiber lead; Grid power' }]));
     expect(up.status).toBe(202);
     expect(up.body.counts).toMatchObject({ create: 1, error: 0 });
     const sub = await t.entry.api.call('post', `/import-batches/${up.body.id}/submit`, undefined, { 'If-Match': '"1"' });
     expect(sub.body.outcome).toMatchObject({ submitted: 1, failed: [] });
-    expect((await q<{ data: Record<string, unknown> }>(db, `SELECT data FROM register_records WHERE register_key = 'meetings' AND data ->> 'title' = $1`, [title]))[0]!.data).toMatchObject({ external_attendees: 'HLC fiber lead; GECOL' });
+    expect((await q<{ data: Record<string, unknown> }>(db, `SELECT data FROM register_records WHERE register_key = 'meetings' AND data ->> 'title' = $1`, [title]))[0]!.data).toMatchObject({ external_attendees: 'Optical fiber lead; Grid power' });
   });
 });
 

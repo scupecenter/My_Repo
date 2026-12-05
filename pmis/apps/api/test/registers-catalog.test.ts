@@ -334,7 +334,7 @@ describe.each(SPECS)("$key register", (s) => {
     if (s.onePerSite) expect(def.multiple_per_site).toBe(false);
 
     const denied = await actor(app, db, {
-      grants: G("gecol", "view"),
+      grants: G("grid_power", "view"),
       regions: [R],
       modules: null,
     });

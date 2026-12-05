@@ -5,21 +5,21 @@ Status (checked against main 2026-12-04): a requirements or decisions record (ru
 
 Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
 
-## RG-GEC GECOL power (D21, D50; Master AC, BW)
-- **Given** a site with AC GECOL Power = Yes
-  **When** a GECOL row is created
-  **Then** the following are entered: PR Date (from PR-PO, Scope = GECOL), Installation Finish and Power-On Date.
+## RG-GEC Grid power (D21, D50; Master AC, BW)
+- **Given** a site with AC Grid power Power = Yes
+  **When** a Grid power row is created
+  **Then** the following are entered: PR Date (from PR-PO, Scope = Grid power), Installation Finish and Power-On Date.
   **And** Status is calculated:
   - N/A when AC = N/A;
   - Done when the scope is Yes, the site has exactly one row, and the Power-On Date is valid;
   - otherwise Pending.
 - **Given** a site with AC = N/A
-  **When** a GECOL row is added for it
+  **When** a Grid power row is added for it
   **Then** a scope-conflict alert is raised (D68 check 7).
 
-## RG-HLC HLC fiber (D21, D52; Master AD, BX)
-- **Given** a site with AD HLC Fiber = Yes
-  **When** an HLC row is entered
+## RG-OPTICAL-FIBER Optical fiber (D21, D52; Master AD, BX)
+- **Given** a site with AD Optical fiber Fiber = Yes
+  **When** an Optical fiber row is entered
   **Then** it holds Request Date, Installation Date, TX Link Tested Date, Fiber Status, and Fiber Uplink (Exchange / Post).
   **And** the TX Link Tested Date must not be after the In Service date, and the In Service date (owner decision 2026-11-02, migration 0042) closes task C4, which feeds Site RFI (MS4) with the latest date among its linked tasks (rules.md section 3). A TX Link Tested Date feeds Site RFI through that chain, not directly.
 - **Given** Fiber Status = No Fiber or Through MW Link while AD = Yes
