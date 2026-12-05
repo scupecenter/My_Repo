@@ -245,6 +245,10 @@ jobs:
         working-directory: pmis
         run: bash tools/checks/check-neutral-docs.sh
 
+      - name: Dead web exports guard (baseline-guarded, C-02)
+        working-directory: pmis
+        run: node tools/checks/check-dead-web-exports.mjs
+
       - name: Register read-visibility report (report only)
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
