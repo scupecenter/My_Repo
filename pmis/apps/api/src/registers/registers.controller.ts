@@ -38,8 +38,9 @@ export class RegistersController {
 
   @Post(':key/records')
   @HttpCode(201)
-  async create(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    return this.tag(res, await this.registers.create(auth, key, body));
+  async create(@Auth() auth: AuthContext, @Param('key') key: string, @Headers('idempotency-key') idemKey: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    // SUP-51: a replay with the same key returns the first answer instead of creating a second record.
+    return this.tag(res, await this.idem.run(auth.user.id, 'createRegisterRecord', idemKey, { key, body: body ?? null }, () => this.registers.create(auth, key, body)));
   }
 
   @Get(':key/records/:id')
