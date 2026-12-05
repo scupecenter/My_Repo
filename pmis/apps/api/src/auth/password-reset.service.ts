@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { z } from 'zod';
@@ -55,13 +55,13 @@ export class PasswordResetService {
     const { identifier: typed } = parse(requestSchema, rawBody);
     const identifier = normalise(typed);
     const masked = this.hmac.mask(identifier);
-    const wait = this.limiter.hit(`pwreset:ip:${ip ?? 'unknown'}`, limit('reset.request_per_ip'), resetWindowMs());
+    const wait = await this.limiter.hit(`pwreset:ip:${ip ?? 'unknown'}`, limit('reset.request_per_ip'), resetWindowMs());
     if (wait) {
       await this.syslog.write('warn', 'password_reset_rate_limited', { by: 'ip', ip }, undefined, requestId);
       throw problems.rateLimited(wait);
     }
     // Per account (by keyed hash of what was typed): over the limit the request is dropped quietly, the answer stays the same.
-    const quiet = this.limiter.hit(`pwreset:id:${masked}`, limit('reset.request_per_identifier'), resetWindowMs()) > 0;
+    const quiet = (await this.limiter.hit(`pwreset:id:${masked}`, limit('reset.request_per_identifier'), resetWindowMs())) > 0;
     // The token is made for every request, matched or not, so the work does not tell the two apart.
     const token = randomBytes(32).toString('base64url');
     const ctx = ctxOf(ip, userAgent, requestId);
@@ -102,7 +102,7 @@ export class PasswordResetService {
    */
   async confirm(rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<void> {
     const body = confirmSchema.safeParse(rawBody);
-    const wait = this.limiter.hit(`pwreset:confirm:${ip ?? 'unknown'}`, limit('reset.confirm_per_ip'), resetWindowMs());
+    const wait = await this.limiter.hit(`pwreset:confirm:${ip ?? 'unknown'}`, limit('reset.confirm_per_ip'), resetWindowMs());
     if (wait) throw problems.rateLimited(wait);
     if (!body.success) throw this.badLink();
     const hash = sha256Hex(body.data.token);

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { AuthService, SessionBody } from '../auth/auth.service';
@@ -331,7 +331,7 @@ export class ProfileService {
   async requestEmailChange(auth: AuthContext, raw: unknown): Promise<EmailChangeDto> {
     this.needLocal(auth, 'Your account signs in with Microsoft 365. Ask an administrator to change your email.');
     const body = parse(emailRequestSchema, raw);
-    const wait = this.limiter.hit(`emailchange:${auth.user.id}`, opsLimit('self.email_change_per_minute'));
+    const wait = await this.limiter.hit(`emailchange:${auth.user.id}`, opsLimit('self.email_change_per_minute'));
     if (wait) throw problems.rateLimited(wait);
     await this.auth.checkOwnPassword(auth, body.password, 'email_change');
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT idm_request_email_change(${body.new_email}::text)::text AS id`;
@@ -348,7 +348,7 @@ export class ProfileService {
     const pending = (await this.emailChanges()).find((x) => x.status === 'pending');
     if (!pending) throw problems.notFound('No email change is waiting for a decision.');
     if (pending.verified_at) throw new ProblemException(409, 'invalid_transition', { detail: 'The new address is already confirmed.' });
-    const wait = this.limiter.hit(`emailverify:send:${auth.user.id}`, opsLimit('self.email_verify_resend_per_minute'));
+    const wait = await this.limiter.hit(`emailverify:send:${auth.user.id}`, opsLimit('self.email_verify_resend_per_minute'));
     if (wait) throw problems.rateLimited(wait);
     await this.sendVerification(auth, pending.id, pending.new_email);
     return this.myEmailChange(pending.id);
@@ -360,7 +360,7 @@ export class ProfileService {
    */
   async verifyEmailChange(auth: AuthContext, raw: unknown): Promise<EmailChangeDto> {
     const { code } = parse(verifySchema, raw);
-    const wait = this.limiter.hit(`emailverify:${auth.user.id}`, opsLimit('self.email_verify_per_minute'));
+    const wait = await this.limiter.hit(`emailverify:${auth.user.id}`, opsLimit('self.email_verify_per_minute'));
     if (wait) throw problems.rateLimited(wait);
     const pending = (await this.emailChanges()).find((x) => x.status === 'pending');
     if (!pending) throw problems.notFound('No email change is waiting for a decision.');
@@ -408,7 +408,7 @@ export class ProfileService {
   async requestPhoneChange(auth: AuthContext, raw: unknown): Promise<PhoneChangeDto> {
     this.needLocal(auth, 'Your account signs in with Microsoft 365. Ask an administrator to change your phone.');
     const body = parse(phoneRequestSchema, raw);
-    const wait = this.limiter.hit(`phonechange:${auth.user.id}`, opsLimit('self.phone_change_per_minute'));
+    const wait = await this.limiter.hit(`phonechange:${auth.user.id}`, opsLimit('self.phone_change_per_minute'));
     if (wait) throw problems.rateLimited(wait);
     await this.auth.checkOwnPassword(auth, body.password, 'phone_change');
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT idm_request_phone_change(${body.new_phone}::text)::text AS id`;
@@ -438,7 +438,7 @@ export class ProfileService {
     const tf = await this.twoFactor.state(auth.user.id);
     if (tf.required) throw new ProblemException(409, 'invalid_transition', { detail: 'Two-factor is already on for your account.' });
     await this.stepUp.require(auth);
-    const wait = this.limiter.hit(`2fa:self:${auth.user.id}`, opsLimit('self.two_factor_per_minute'));
+    const wait = await this.limiter.hit(`2fa:self:${auth.user.id}`, opsLimit('self.two_factor_per_minute'));
     if (wait) throw problems.rateLimited(wait);
     const e = await this.twoFactor.selfBeginEnrol(auth.user.id, auth.session.id, auth.user.email);
     if (!e.ok) throw this.twoFactor.problem('locked', false);
@@ -449,7 +449,7 @@ export class ProfileService {
   async enrolConfirm(auth: AuthContext, raw: unknown): Promise<{ recovery_codes: string[]; two_factor: TwoFactorSelfDto; other_sessions_ended: number }> {
     this.needLocal(auth, 'Your account signs in with Microsoft 365, where two-factor is managed.');
     const { code } = parse(confirmSchema, raw);
-    const wait = this.limiter.hit(`2fa:self:${auth.user.id}`, opsLimit('self.two_factor_per_minute'));
+    const wait = await this.limiter.hit(`2fa:self:${auth.user.id}`, opsLimit('self.two_factor_per_minute'));
     if (wait) throw problems.rateLimited(wait);
     const r = await this.twoFactor.selfCheckPending(auth.user.id, auth.session.id, code.replace(/\s/g, ''));
     if (!r.ok) {
@@ -475,7 +475,7 @@ export class ProfileService {
     if (await this.twoFactor.enforced(auth.user.id)) {
       throw new ProblemException(403, 'two_factor_enforced', { detail: 'An administrator enforces two-factor on your account, so you cannot turn it off. Ask an administrator.' });
     }
-    const wait = this.limiter.hit(`2fa:self:${auth.user.id}`, opsLimit('self.two_factor_per_minute'));
+    const wait = await this.limiter.hit(`2fa:self:${auth.user.id}`, opsLimit('self.two_factor_per_minute'));
     if (wait) throw problems.rateLimited(wait);
     await this.auth.checkOwnPassword(auth, body.password, 'two_factor_disable');
     const input = body.recovery_code !== undefined ? { recovery_code: body.recovery_code } : { code: (body.code ?? '').replace(/\s/g, '') };
