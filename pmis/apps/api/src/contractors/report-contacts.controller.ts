@@ -5,6 +5,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { ReportContactsService, type UploadedBlob } from './report-contacts.service';
 
 const fileUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 + 1024, files: 1, fields: 8, parts: 10 } });
@@ -51,9 +52,7 @@ export class ReportContactsController {
   @HttpCode(200)
   async previewFile(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const f = await this.svc.previewFile(auth, body);
-    res.setHeader('Content-Type', f.mime);
-    res.setHeader('Content-Disposition', `inline; filename="${f.filename}"`);
-    res.setHeader('Cache-Control', 'no-store');
+    downloadHeaders(res, { name: f.filename, contentType: f.mime, inline: true });
     return new StreamableFile(f.buffer);
   }
 }
