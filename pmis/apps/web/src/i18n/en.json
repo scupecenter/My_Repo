@@ -1685,6 +1685,7 @@
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
     "section_registers_gecol": "GECOL order warnings",
+    "section_registers_relations": "Relation types",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_team-scope": "Team / scope match",
     "section_documents_library": "Document Library",
@@ -7100,6 +7101,28 @@
     "add_chain": "Add a chain",
     "billing_after": "The billing conversion follows (contract event)",
     "billing_none": "No check (not set in the contract yet)"
+  },
+  "reltypes": {
+    "title": "Relation types",
+    "note": "The ways a record can be related to another record of the same site. Each type has a label and the label seen from the other record, in both languages. A blocking type stops two records from blocking each other and warns the reviewer when an open record blocks the one in review. A type that relations use is switched off, never removed.",
+    "label_en": "Label (English)",
+    "label_ar": "Label (Arabic)",
+    "inverse_label_en": "Seen from the other record (English)",
+    "inverse_label_ar": "Seen from the other record (Arabic)",
+    "blocking": "Blocking",
+    "active": "Active",
+    "seeded": "standard",
+    "add": "Add a type",
+    "save_title": "Save the relation types"
+  },
+  "relations": {
+    "title": "Relations",
+    "none": "No relations yet.",
+    "remove": "Remove",
+    "add": "Add relation",
+    "type": "Relation type",
+    "register": "Register of the other record",
+    "entity": "Entity ID of the other record"
   },
   "p4c": {
     "save_warn_title": "Check before saving",

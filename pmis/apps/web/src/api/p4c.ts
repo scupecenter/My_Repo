@@ -88,6 +88,28 @@ export const useRelatedRecords = (key: string | null | undefined, entityId: stri
     queryKey: ['related-records', key, entityId], enabled: !!key && !!entityId,
     queryFn: () => api.get<{ groups: S['RelatedRecordGroup'][] }>(`/registers/${key}/${entityId}/related`).then((r) => r.groups),
   });
+/** I-3 stage 1 (0.15.4996): the typed relations of a record (blocks, duplicates, relates), both directions; add and remove. */
+export type RecordRelation = S['RecordRelation'];
+export type RelationType = S['RecordRelationInput']['relation_type'];
+export const useRecordRelations = (key: string | null | undefined, entityId: string | null | undefined) =>
+  useQuery({
+    queryKey: ['record-relations', key, entityId], enabled: !!key && !!entityId,
+    queryFn: () => api.get<{ items: RecordRelation[] }>(`/registers/${key}/${entityId}/relations`).then((r) => r.items),
+  });
+export function useAddRecordRelation(key: string, entityId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { to_register_key: string; to_entity_id: string; relation_type: RelationType }>({
+    mutationFn: (body) => api.post(`/registers/${key}/${entityId}/relations`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['record-relations'] }),
+  });
+}
+export function useRemoveRecordRelation(key: string, entityId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; removed: boolean }, ApiError, string>({
+    mutationFn: (id) => api.del(`/registers/${key}/${entityId}/relations/${id}`),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['record-relations'] }),
+  });
+}
 /** LH-2: the next page of one group (`direction:register_key:field`) of the related records panel. */
 export const relatedPage = (key: string, entityId: string, group: string, offset: number) =>
   api.get<{ groups: S['RelatedRecordGroup'][] }>(`/registers/${key}/${entityId}/related`, { query: { group, offset, limit: 25 } }).then((r) => r.groups[0]?.items ?? []);
