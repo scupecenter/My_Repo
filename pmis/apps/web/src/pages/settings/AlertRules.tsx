@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAlertRules, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import { getAlertRuleLog, useAlertRules, useAlertRuleRuns, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import type { AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
+import { fmtDateTime } from '@/lib/time';
 import { QueryFallback } from '@/components/States';
 
 /**
@@ -75,7 +79,7 @@ const toBody = (f: Form): AlertRuleInput => ({
   kind: f.kind as AlertRuleInput['kind'],
   params: f.kind === 'record_idle' ? { register_key: f.register_key, state: f.state.trim(), days: Number(f.days) }
     : f.kind === 'sla_breach' ? { ...(f.party_type.trim() ? { party_type: f.party_type.trim() } : {}), min_late_days: Number(f.min_late_days), min_snags: Number(f.min_snags) }
-    : (f.kind === 'link_orphans' || f.kind === 'link_empty') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
+    : (f.kind === 'link_orphans' || f.kind === 'link_empty' || f.kind === 'link_conflict') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
     : f.kind === 'stock_below_reorder' ? (f.draft_pr ? { draft_pr: true } : {})
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days) }
     : f.kind === 'region_progress_drop' ? { points: Number(f.points), days: Number(f.days) }
@@ -92,10 +96,44 @@ const toBody = (f: Form): AlertRuleInput => ({
   locked: f.locked,
 });
 
+/**
+ * AT-02 (deep review 2026-12-05): the firing journal of one rule, read from the existing log endpoint (GET
+ * /settings/alert-rules/{id}/log, migration 1478 — the runs and firings of one rule, newest first). Each firing's target
+ * links to the record or page it names (alertRuleTargetHref); a target that names nothing linkable stays plain text.
+ * Read only: nothing is sent and no journal row is written.
+ */
+function RuleLog({ rule }: { rule: AlertRule }) {
+  const { t, i18n } = useTranslation();
+  const [log, setLog] = useState<AlertRuleLog | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getAlertRuleLog(rule.id).then((l) => { if (live) setLog(l); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [rule.id]);
+  if (failed) return <p role="alert" className="text-xs text-danger" data-testid={`ar-log-failed-${rule.code}`}>{t('alertRules.log_failed')}</p>;
+  if (!log) return <p className="text-xs text-mute" data-testid={`ar-log-loading-${rule.code}`}>{t('alertRules.log_loading')}</p>;
+  if (log.fires.length === 0) return <p className="text-xs text-mute" data-testid={`ar-log-empty-${rule.code}`}>{t('alertRules.log_empty')}</p>;
+  return (
+    <ul className="list-disc ps-4 text-xs" data-testid={`ar-log-out-${rule.code}`}>
+      {log.fires.slice(0, 8).map((f) => {
+        const href = alertRuleTargetHref(rule, f.target);
+        return (
+          <li key={`${f.period_key}-${f.target}`}>
+            {fmtDateTime(f.fired_at, i18n.language)} · {f.period_key} · {href ? <Link className="underline" to={href}>{f.target}</Link> : f.target}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function AlertRules() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAlertRules();
+  const runs = useAlertRuleRuns();
+  const [openLog, setOpenLog] = useState<string | null>(null);
   const create = useCreateAlertRule();
   const update = useUpdateAlertRule();
   const [f, setF] = useState<Form | null>(null);
@@ -103,6 +141,8 @@ export function AlertRules() {
   if (!q.data) return <section className="card p-4" data-testid="page-alert-rules"><QueryFallback queries={[q]} testid="ar-loading" /></section>;
 
   const { rules, catalogue } = q.data;
+  // the runs endpoint returns the last 50 runs across all rules, newest first: the first row of a rule is its last run
+  const lastRun = (id: string) => runs.data?.runs.find((x) => x.rule_id === id);
   const errs = fieldErrors(create.error ?? update.error);
   const busy = create.isPending || update.isPending;
   const v = f;
@@ -110,7 +150,7 @@ export function AlertRules() {
   const bad = !v || v.code.trim().length < 2
     || (v.kind === 'record_idle' && (v.register_key === '' || v.state.trim() === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 3650))
     || (v.kind === 'sla_breach' && (!/^[0-9]+$/.test(v.min_late_days) || Number(v.min_late_days) < 1 || Number(v.min_late_days) > 100000 || !/^[0-9]+$/.test(v.min_snags) || Number(v.min_snags) < 1 || Number(v.min_snags) > 100000))
-    || ((v.kind === 'link_orphans' || v.kind === 'link_empty') && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1 || Number(v.min_rows) > 100000))
+    || ((v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1 || Number(v.min_rows) > 100000))
     || (v.kind === 'date_approaching' && (v.register_key === '' || v.date_field === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))
     || (v.kind === 'dlp_ending' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
@@ -139,20 +179,38 @@ export function AlertRules() {
           <th className="p-1 text-start">{t('alertRules.col_title')}</th>
           <th className="p-1 text-start">{t('alertRules.col_enabled')}</th>
           <th className="p-1 text-start">{t('alertRules.col_locked')}</th>
+          <th className="p-1 text-start">{t('alertRules.col_last_fired')}</th>
           <th className="p-1" />
         </tr></thead>
         <tbody>
-          {rules.map((r) => (
-            <tr key={r.id} className="border-t border-line" data-testid={`ar-row-${r.code}`}>
-              <td className="p-1 font-mono text-xs">{r.code}</td>
-              <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
-              <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
-              <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
-            </tr>
-          ))}
-          {rules.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
+          {rules.map((r) => {
+            const run = lastRun(r.id);
+            return (
+              <Fragment key={r.id}>
+                <tr className="border-t border-line" data-testid={`ar-row-${r.code}`}>
+                  <td className="p-1 font-mono text-xs">{r.code}</td>
+                  <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
+                  <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
+                  <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
+                  <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
+                  <td className="p-1" data-testid={`ar-last-${r.code}`}>
+                    {runs.isPending ? '…' : run ? t('alertRules.last_run', { at: fmtDateTime(run.run_at, i18n.language), count: run.fired }) : t('alertRules.never_run')}
+                    {' '}
+                    <button className="btn px-2 py-0.5 text-xs" data-testid={`ar-log-${r.code}`} onClick={() => setOpenLog(openLog === r.code ? null : r.code)}>
+                      {openLog === r.code ? t('alertRules.log_hide') : t('alertRules.log')}
+                    </button>
+                  </td>
+                  <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
+                </tr>
+                {openLog === r.code && (
+                  <tr className="border-t border-line">
+                    <td colSpan={7} className="p-2"><RuleLog rule={r} /></td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+          {rules.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
         </tbody>
       </table>
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
@@ -223,7 +281,7 @@ export function AlertRules() {
                 <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-snags" value={v.min_snags} onChange={(e) => setF({ ...v, min_snags: e.target.value })} /></label>
             </div>
           )}
-          {(v.kind === 'link_orphans' || v.kind === 'link_empty') && (
+          {(v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold">{t('alertRules.register')}
                 <select className="input mt-1 font-normal" data-testid="ar-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, field_code: '' })}>

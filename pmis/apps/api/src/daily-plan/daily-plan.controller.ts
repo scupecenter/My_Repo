@@ -9,6 +9,7 @@ import { IdempotencyService } from '../common/idempotency.service';
 import { UploadInterceptor, type UploadedFile } from '../templates/upload.interceptor';
 import { XLSX_MIME } from '../templates/templates.service';
 import { DailyPlanService } from './daily-plan.service';
+import { downloadHeaders } from '../documents/naming';
 
 /** My Work > Daily Plan (contract tag `daily-plan`, 0.15.67, migration 0149). The session guard is global; the database checks the rights. */
 @Controller('daily-plans')
@@ -31,10 +32,7 @@ export class DailyPlanController {
   @Get('export')
   async export(@Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     const { buffer, fileName } = await this.svc.export(q);
-    res.setHeader('Content-Type', XLSX_MIME);
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
     return new StreamableFile(buffer);
   }
 
