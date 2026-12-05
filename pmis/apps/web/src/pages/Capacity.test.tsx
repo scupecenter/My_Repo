@@ -63,4 +63,25 @@ describe('Capacity planning', () => {
     renderApp(<Routes><Route path="/capacity" element={<Capacity />} /></Routes>, { route: '/capacity' });
     expect(await screen.findByTestId('capacity-empty')).toBeInTheDocument();
   });
+  it('by person: off by default, then shows hours load per person once enabled and refuses bad hours (422)', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/capacity" element={<Capacity />} /></Routes>, { route: '/capacity' });
+    await u.click(await screen.findByTestId('capacity-view-people'));
+    expect(await screen.findByTestId('capacity-people-off')).toBeInTheDocument();
+    const cur = await api.get<CapacityPlanSettings>('/settings/capacity-plan');
+    expect(cur.by_person).toEqual({ enabled: false, hours_per_day: 8, default_weekly_hours: 40 });
+    const base = { skills: [{ code: 'civil', name_en: 'Civil', name_ar: '' }], crews: [], efforts: [{ task_code: 'civil_works', skill: 'civil', person_days: 1 }], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8, reason: 'test' };
+    const put = (b: object, version: number) => api.put<CapacityPlanSettings>('/settings/capacity-plan', { version, body: b }).then((r) => r, (e: { status?: number }) => e.status);
+    expect(await put({ ...base, by_person: { enabled: true, hours_per_day: 30, default_weekly_hours: 40 }, people: [] }, cur.version)).toBe(422);
+    expect(await put({ ...base, by_person: { enabled: true, hours_per_day: 8, default_weekly_hours: 40 }, people: [{ user_id: 'x', weekly_hours: 200 }] }, cur.version)).toBe(422);
+    const ok = await put({ ...base, by_person: { enabled: true, hours_per_day: 8, default_weekly_hours: 40 }, people: [{ user_id: '11111111-1111-4111-8111-111111111111', weekly_hours: 20 }] }, cur.version);
+    expect(typeof ok).toBe('object');
+    await u.click(screen.getByTestId('capacity-view-regions'));
+    await u.click(screen.getByTestId('capacity-view-people'));
+    const cell = await screen.findByTestId('capacity-person-cell-1001-1');
+    expect(cell).toHaveAttribute('data-status', 'tight');
+    expect(cell).toHaveTextContent('100%');
+  });
 });
