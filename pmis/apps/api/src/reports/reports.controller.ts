@@ -29,6 +29,21 @@ export class ReportsController {
     return r;
   }
 
+  /** The switch "send to company contacts" (0825). OFF by default; a System Admin turns it ON with a reason. Nothing external is sent while it is OFF. */
+  @Get('settings/reports/company-contacts')
+  async getCompanyContacts(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getCompanyContactsSwitch();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/reports/company-contacts')
+  async putCompanyContacts(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putCompanyContactsSwitch(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('reports/library')
   library() {
     return this.svc.library();
@@ -65,6 +80,13 @@ export class ReportsController {
   @Post('reports/:key/send')
   send(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
     return this.svc.send(auth, key, body);
+  }
+
+  /** A text notice to the saved contacts of a company (0825). Refuses while the switch in Settings > Data > Reports is OFF; a file-out action, so the export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/send-contacts')
+  sendContacts(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.svc.sendToContacts(auth, key, body);
   }
 
   @Post('reports/:key/run')
