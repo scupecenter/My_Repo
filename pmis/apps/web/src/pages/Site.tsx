@@ -1,3 +1,4 @@
+import { SitePlannedDates } from '@/components/SitePlannedDates';
 import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
 import { LabelPicker } from '@/components/LabelPicker';
@@ -149,6 +150,7 @@ export function Site() {
           </div>
           <SiteSummaryStrip site={s} />
           <SiteGantt site={s} />
+          <SitePlannedDates siteId={s.id} />
           <SiteIdentity site={s} />
           <SitePendingChanges siteId={s.id} />
           <SiteAdminEdit site={s} />

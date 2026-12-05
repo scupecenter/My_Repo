@@ -78,6 +78,19 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_idle_task_alert(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
+  // ------------------------------------------------------------------ planned-date rules (A4, migration 0603)
+  /** GET /settings/plan-rules */
+  planRules(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT plan_rules_json() AS j`);
+  }
+
+  /** PUT /settings/plan-rules (If-Match) */
+  setPlanRules(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_save_plan_rules(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ expiry radar (migration 0760)
   /** GET /settings/expiry-radar (System Admin or a delegate of admin.settings: the radar's lead times and the date fields that can be chosen) */
   expiryRadar(): Promise<{ version: number }> {

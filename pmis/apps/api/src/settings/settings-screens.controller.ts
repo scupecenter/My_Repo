@@ -35,9 +35,23 @@ export class SettingsScreensController {
     return r;
   }
 
+  @Get('plan-rules')
+  async planRules(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.planRules();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('expiry-radar')
   async expiryRadar(@Res({ passthrough: true }) res: Response) {
     const r = await this.screens.expiryRadar();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('plan-rules')
+  async setPlanRules(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setPlanRules(ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
