@@ -150,7 +150,9 @@ function RenameDialog({ open, title, current, onClose, onSend }: { open: boolean
   const { t } = useTranslation();
   const [code, setCode] = useState(current);
   const [err, setErr] = useState(false);
-  useEffect(() => { if (open) { setCode(current); setErr(false); } }, [open, current]);
+  // reset the field each time the dialog opens or the current code changes (adjusting state during render, not in an effect)
+  const [seen, setSeen] = useState({ open, current });
+  if (seen.open !== open || seen.current !== current) { setSeen({ open, current }); if (open) { setCode(current); setErr(false); } }
   return (
     <FormDialog open={open} onClose={onClose} title={title} description={t('registers.rename_hint')} testid="rename-dialog" withReason submitTestid="rename-submit" errorTestid="rename-error"
       submitLabel={t('registers.rename')} error={err ? t('registers.rename_code_required') : null} disabled={code.trim() === ''} onSubmit={(reason) => (code.trim() ? onSend(code.trim(), reason) : setErr(true))}>

@@ -746,7 +746,8 @@ describe('Record rename (AH-55)', () => {
     expect(au).toHaveLength(1);
     expect(au[0]!.before.data.record_code).toBe(before);
     expect(au[0]!.after.data.record_code).toBe(after);
-    // the link title follows live: the Related panel of the site shows the new code
+    // a draft is not in the Related panel (it lists the current version of each record): approve the renamed record, then the link title follows live
+    await approveAll(t, rec.id, renamed.body.version);
     const rel = await admin.api.call('get', `/entities/site/${t.site.id}/related`);
     expect(rel.status, JSON.stringify(rel.body)).toBe(200);
     const titles = (rel.body.groups as { items?: { id: string; title: string }[] }[]).flatMap((g) => g.items ?? []).filter((i) => i.id === rec.entity_id).map((i) => i.title);
@@ -768,7 +769,11 @@ describe('Record rename (AH-55)', () => {
     const t = await team(app, db, 'quality', 'quality', R);
     const admin = await plainAdmin(app, db);
     const rec = await makeQc(t, qcCode());
-    expect((await post(t.entry.api, 'quality', rec.id, 'rename', rec.version, { new_code: qcCode(), reason: 'no step-up' })).status).toBe(401);
+    const noStep = await actor(app, db, { level: 'entry', grants: G('quality', 'view', 'create', 'edit'), regions: [R], modules: null, stepUp: false });
+    await regCell(db, 'quality', R, 'entry', { user: [t.entry.user.id, noStep.user.id] });
+    const refused = await post(noStep.api, 'quality', rec.id, 'rename', rec.version, { new_code: qcCode(), reason: 'no step-up' });
+    expect(refused.status).toBe(401);
+    expect(refused.body.code).toBe('step_up_required');
     const approved = await approveAll(t, rec.id, rec.version);
     expect((await post(admin.api, 'quality', approved.id, 'rename', approved.version, { new_code: qcCode(), reason: 'too late' })).status).toBe(409);
   });
