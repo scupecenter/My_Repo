@@ -101,4 +101,13 @@ export const loadPrefs = (screen: string, user: string, defs: ColDef[]): Prefs =
   const raw = loadPref<Partial<Prefs>>(prefsKey(screen, user), {});
   return reconcile({ ...EMPTY_PREFS, ...raw, width: raw.width ?? {}, hidden: raw.hidden ?? defaultHidden(defs), order: raw.order ?? [] }, defs);
 };
-export const storePrefs = (screen: string, user: string, p: Prefs) => savePref(prefsKey(screen, user), p);
+/** When this browser's layout of the screen was last changed (ms); the server copy wins only when it is newer. */
+const prefsAtKey = (screen: string, user: string) => `${prefsKey(screen, user)}.at`;
+export const prefsChangedAt = (screen: string, user: string): number => loadPref<number>(prefsAtKey(screen, user), 0);
+export const hasStoredPrefs = (screen: string, user: string): boolean => prefsChangedAt(screen, user) > 0 || Object.keys(loadPref<Record<string, unknown>>(prefsKey(screen, user), {})).length > 0;
+export const storePrefs = (screen: string, user: string, p: Prefs, at: number = Date.now()) => { savePref(prefsKey(screen, user), p); savePref(prefsAtKey(screen, user), at); };
+/** A layout read from the server, as prefs (only the known keys; reconcile still drops unknown or forbidden columns). */
+export function prefsFromServer(layout: Record<string, unknown> | undefined, defs: ColDef[]): Prefs {
+  const l = (layout ?? {}) as Partial<Prefs>;
+  return reconcile({ ...EMPTY_PREFS, ...l, order: Array.isArray(l.order) ? l.order : [], hidden: Array.isArray(l.hidden) ? l.hidden : defaultHidden(defs), width: l.width && typeof l.width === 'object' ? l.width : {} }, defs);
+}
