@@ -351,7 +351,7 @@ describe('hybrid mode list', () => {
       'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change',
       'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide',
       // contract 0.12.10: P4a (Q225 site change proposals)
-      'POST /sites/:id/change-proposals',
+      'POST /sites/:id/change-proposals', 'POST /sites/:id/date-proposals',
       'GET /saved-views', 'POST /saved-views', 'POST /saved-views/import', 'GET /saved-views/filter-fields', 'GET /saved-views/filter-fields/:field/values', 'GET /saved-views/:id', 'PATCH /saved-views/:id', 'POST /saved-views/:id/deactivate',
       'POST /saved-views/:id/restore', 'POST /saved-views/:id/transfer', 'GET /saved-views/:id/versions',
       // contract 0.15.246 (item 17, migration 0345): the soft "... is editing this record" notice

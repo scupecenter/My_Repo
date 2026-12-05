@@ -1071,7 +1071,6 @@
   },
   "comment": {
     "reply_cancel": "Cancel reply",
-    "reply": "Reply",
     "reply_tip": "Answer this comment (one level of replies)",
     "reply_label": "Your reply",
     "about": "About: {{field}}",
@@ -9937,6 +9936,15 @@
     "docs": "{{n}} documents missing"
   },
   "gantt": {
+    "move": "Move a milestone date",
+    "move_tip": "Drag the outlined planned marker of a milestone, or pick it here. This opens a Change Control proposal; the planned date changes only when the proposal is approved.",
+    "move_stage": "Milestone",
+    "move_date": "New planned date",
+    "move_reason": "Reason",
+    "move_send": "Propose",
+    "move_sent": "Proposal {{id}} sent for approval. The date moves when it is approved.",
+    "move_drag": "Drag to propose a new planned date",
+    "move_error": "The proposal was not accepted.",
     "zoom": "Zoom",
     "zoom_fit": "Fit",
     "zoom_quarter": "Quarter",
@@ -9945,7 +9953,7 @@
     "zoom_day": "Day",
     "export": "Export image",
     "export_tip": "Save the timeline as a PNG picture. Milestones are drawn as diamonds.",
-    "title": "Timeline (read only)",
+    "title": "Timeline",
     "legend": "Hollow grey: baseline. Outlined: planned. Filled: actual. A thin line joins each stage to the one it waits for (red when it is dated earlier). The vertical line is today. Dates change only through the normal change flow.",
     "baseline": "Baseline",
     "planned": "Planned",
