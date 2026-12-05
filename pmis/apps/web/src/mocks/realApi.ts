@@ -193,6 +193,10 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/comments/:id/reactions'],
   ['put', '/comments/:id/resolved'],
   ['delete', '/comments/:id/resolved'],
+  // Contract 0.15.736 (6002): sub-tasks of a task or a register record.
+  ['get', '/sub-tasks/:kind/:parentId'],
+  ['post', '/sub-tasks/:kind/:parentId'],
+  ['patch', '/sub-tasks/:kind/:parentId/:id'],
   // Contract 0.15.480 (0621): frozen plans and the variance report.
   ['get', '/plan-freezes'],
   ['post', '/plan-freezes'],
