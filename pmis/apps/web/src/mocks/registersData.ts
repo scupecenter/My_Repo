@@ -64,6 +64,10 @@ const hlc: RegisterDefinition = {
 const permits: RegisterDefinition = {
   register_key: 'permits_hse', name_en: 'Permits & HSE', name_ar: 'التصاريح والسلامة', module_key: 'permits_hse', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
+    // migration 0825: the kind of site request (catalogue SiteRequestKind, edited in Settings > Registers > Lists)
+    { ...F('request_kind', 'Request kind', 'نوع الطلب', 'list', 'Permit', { in_list: true }), options: [
+      { value: 'access_permit', label_en: 'Access permit', label_ar: 'تصريح دخول' }, { value: 'assignment_letter', label_en: 'Assignment letter', label_ar: 'خطاب تكليف' },
+      { value: 'exploratory_visit', label_en: 'Exploratory visit', label_ar: 'زيارة استكشافية' }] },
     F('permit_type', 'Permit type', 'نوع التصريح', 'list', 'Permit', { required: true, in_list: true, options: PERMIT_TYPES }),
     // migration 0054 (Q220, D220b): the stream of a purpose-based permit type, chosen by the person entering it
     { ...F('permit_stream', 'Stream (by purpose)', 'المسار (حسب الغرض)', 'list', 'Permit', { in_list: true }), options: [
