@@ -287,6 +287,8 @@ import { RolesController } from './roles/roles.controller';
 import { RolesService } from './roles/roles.service';
 import { MessagesController } from './messages/messages.controller';
 import { MessagesService } from './messages/messages.service';
+import { PortfoliosController } from './portfolios/portfolios.controller';
+import { PortfoliosService } from './portfolios/portfolios.service';
 import { SitesController } from './sites/sites.controller';
 import { SitesService } from './sites/sites.service';
 import { SiteLocksService } from './sites/site-locks.service';
@@ -390,6 +392,7 @@ GuestAccessController,
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
+      PortfoliosController, // 0.15.4253 (own line)
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
@@ -464,6 +467,7 @@ GuestAccessService,
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
+      PortfoliosService, // 0.15.4253 (own line)
       StageTimesService, // 0.15.482 (own line)
       KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
