@@ -1,4 +1,4 @@
--- 0622_assignment_rules: auto-assign by rule, on top of the Responsibility Matrix (contract 0.15.481). Additive. Mirror: db/sql/621_assignment_rules.sql
+-- 0622_assignment_rules: auto-assign by rule, on top of the Responsibility Matrix (contract 0.15.481). Additive. Mirror: db/sql/0622_assignment_rules.sql
 -- (kept identical to prisma/migrations/0622_assignment_rules/migration.sql). Builds on the Automation centre (0612).
 --
 -- WHAT. A System Admin keeps a short list of rules such as "region X, this task or register, this level: person Y". When a level opens with the rule
