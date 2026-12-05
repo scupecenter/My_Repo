@@ -10889,6 +10889,7 @@
     "when_advance_unsettled": "an advance stays unsettled for {{days}} days",
     "when_invoice_due_soon": "an invoice is due within {{days}} days",
     "when_link_conflict": "at least {{min}} approved row(s) of a register link still point to an open record",
+    "when_data_gaps": "at least {{min}} site(s) of a region have missing data, every week",
     "when_link_orphans": "at least {{min}} row(s) of a register link point to a missing record"
   },
   "alertRules": {
@@ -10963,6 +10964,8 @@
     "auto_snag_note": "The snag is raised by the internal System actor, and the audit log names System with the reason \"automatic, rule\" and the rule code. Nothing is written to the record.",
     "kind_link_conflict": "Closed record with an open linked record",
     "kind_link_conflict_help": "Fires weekly for every declared register link that has at least the minimum number of approved records whose linked record in the target register is still open (neither approved nor voided). Leave register and field empty to check every link. Only a notification is sent; no record is changed. Placeholders: {{register}}, {{field}}, {{target}}, {{count}}.",
+    "kind_data_gaps": "Data gaps in sites",
+    "kind_data_gaps_help": "Fires weekly for every region that has at least the minimum number of active sites with missing data: a delivery scenario not set, or a task with no actual date that a later task already has. The audience is the module audience, so the reminder reaches the people who work on the sites of that region. Placeholders: {{region}}, {{count}}, {{week}}.",
     "kind_link_orphans": "Links leave records dangling",
     "kind_link_orphans_help": "Fires weekly for every declared register link that has at least the minimum rows (1 when empty) holding an id which is no current record of the target. Leave the register and field empty to check every link. Placeholders: {{register}}, {{field}}, {{target}}, {{count}}.",
     "kind_sla_breach": "A party is late on its snags (SLA breach)",
@@ -10972,6 +10975,7 @@
     "party_type_hint": "The type of the external party, for example contractor. Empty means every type.",
     "min_late_days": "Minimum days late",
     "min_late_days_hint": "Days late summed over the party's late snags.",
+    "min_sites": "Minimum sites",
     "min_snags": "Minimum late snags",
     "min_snags_hint": "Snags past their target date, open or closed late.",
     "min_rows": "Minimum rows",
