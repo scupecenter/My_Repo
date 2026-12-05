@@ -8927,7 +8927,7 @@
     "label": "Show who is away on people chips",
     "note": "A small chip beside a person who has an absence today. It only shows absences you may already read on the Absence screen. Saved in this browser."
   },
-  "recTpl": {
+  "recTpl": { "my_default": "My default", "no_default": "None", "use_default": "Use for new records",
     "start_from": "Start from",
     "mine": "My templates",
     "previous": "Previous records",
@@ -10604,6 +10604,9 @@
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
+    "fd_title": "Field defaults",
+    "fd_note": "A person can mark one of their own templates as their default for a register. A new record of that register then opens filled with it. It only fills the form: every right and rule of the normal create still applies.",
+    "fd_enabled": "New records open with the person's own default template",
     "extra_totals_row": "Totals row in grids",
     "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
     "guard_title": "Unsaved changes",

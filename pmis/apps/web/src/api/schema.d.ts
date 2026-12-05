@@ -16418,6 +16418,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/record-templates/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a template your default for new records, or stop (0.15.949)
+         * @description Only the caller's own, active template. At most one default per person and register, so setting one clears the previous. A new record of the register opens filled with it (when Settings > Interface > Field defaults is on). The normal create still checks every right and field rule.
+         */
+        post: operations["setRecordTemplateDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/labels": {
         parameters: {
             query?: never;
@@ -17125,6 +17145,8 @@ export interface components {
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
+            /** @description 0.15.949. The caller's default template of this register: a new record opens filled with it. */
+            is_default: boolean;
             /** Format: date-time */
             created_at: string;
         };
@@ -23355,6 +23377,10 @@ export interface components {
             navigation: boolean;
             pages: boolean;
         };
+        /** @description 0.15.949 (migration 0949). Per-user field defaults: whether a new register record opens filled with the person's own default template. */
+        UiFieldDefaults: {
+            enabled: boolean;
+        };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
             avatars: components["schemas"]["UiAvatars"];
@@ -23375,6 +23401,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            field_defaults: components["schemas"]["UiFieldDefaults"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
@@ -23400,6 +23427,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            field_defaults?: components["schemas"]["UiFieldDefaults"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
@@ -61066,6 +61094,37 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    setRecordTemplateDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    default: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listLabels: {
