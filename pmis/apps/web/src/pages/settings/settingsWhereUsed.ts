@@ -80,6 +80,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/records': { en: 'How a record opens (page, side panel or dialog). Personal to each user.', ar: 'طريقة فتح السجل (صفحة أو لوحة جانبية أو نافذة). شخصي لكل مستخدم.' },
   'screens/daily-plan': { en: 'The My Work Daily Plan: what it lists and in what order.', ar: 'الخطة اليومية في عملي: ما تعرضه وبأي ترتيب.' },
   'screens/goals': { en: 'The goals and targets shown in the goals progress card.', ar: 'الأهداف والمستهدفات في بطاقة تقدم الأهداف.' },
+  'screens/weekly-status': { en: 'The switch that lets a weekly status update name one site, used by the Status updates screen.', ar: 'مفتاح السماح للتحديث الأسبوعي بتسمية موقع واحد، تستخدمه شاشة تحديثات الحالة.' },
   'screens/pm-schedules': { en: 'The preventive maintenance schedules and the tasks they generate.', ar: 'جداول الصيانة الوقائية والمهام التي تولدها.' },
   'screens/motion': { en: 'Animation on every screen. Reduces motion for people who prefer it.', ar: 'الحركة في كل الشاشات. تقليلها لمن يفضل ذلك.' },
   'screens/login': { en: 'The text and notice on the sign-in page.', ar: 'نص وإشعار صفحة تسجيل الدخول.' },
