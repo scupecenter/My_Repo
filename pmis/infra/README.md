@@ -29,7 +29,7 @@ The PostgreSQL passwords in the workflow are CI-only test values for a service c
 
 ## API
 
-The API tests need a PostgreSQL 16 server reachable with a superuser URL and a password for the role `pmis_app`. `test/global-setup.ts` creates two throw-away databases, applies `prisma/migrations/0*/migration.sql` in order and `db/sql/app_grants.sql`, then runs the suites as `pmis_app`.
+The API tests need a PostgreSQL 16 server reachable with a superuser URL and a password for the role `pmis_app`. `test/global-setup.ts` builds one template database (every `prisma/migrations/0*/migration.sql` in order, then `db/sql/app_grants.sql`) and copies it for each throw-away suite database, then runs the suites as `pmis_app`.
 
 ```bash
 cd pmis/apps/api
