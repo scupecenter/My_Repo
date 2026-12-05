@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService, DbAction } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -415,7 +415,7 @@ export class RegistersService {
         reg_warnings(r.id) AS warnings,
         CASE WHEN r.register_key = 'hlc' THEN hlc_pr_view(r.id) END AS purchase_requests,
         EXISTS (SELECT 1 FROM register_records o WHERE o.entity_id = r.entity_id AND o.state IN ('entry', 'in_review', 'in_approval')) AS has_open,
-        EXISTS (SELECT 1 FROM register_record_locks rl WHERE rl.record_id = r.id AND rl.unlocked_at IS NULL) AS locked,
+        EXISTS (SELECT 1 FROM entity_locks rl WHERE rl.target_kind = 'register_record' AND rl.target_id = r.id AND rl.unlocked_at IS NULL) AS locked,
         ${Prisma.raw(TS_TEXT('r.created_at'))} AS ts
       FROM register_records r
       LEFT JOIN sites s ON s.id = r.site_id
