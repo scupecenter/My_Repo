@@ -1,25 +1,26 @@
-import { loadPref, savePref } from './localPref';
+import { loadPref } from './localPref';
 
-/** Notes on Dashboard cards (N-088). Kept in this browser, one per card and per user; they are shown on the card's PDF. */
+/**
+ * Notes on Dashboard cards (N-088). UX-13 phase 1: the notes now live on the server, one per user and card (contract 0.15.1400, `GET/PUT /me/dashboard-card-notes`),
+ * so they follow the user to another browser or device and are backed up. They are shown on the card's PDF.
+ * The browser key below is the legacy store: it is only read, once, to move its notes to the server (idempotent import, the server copy wins).
+ * The key is removed after the migration window (UX-13 phase 5).
+ */
 export const CARD_NOTES_KEY = 'pmis.dash.card_notes';
 export const NOTE_MAX = 500;
 export interface CardNote { text: string; at: string }
 type Store = Record<string, Record<string, CardNote>>;
 
-const read = (): Store => {
+/** The notes this browser still holds for the user (legacy store), by card; empty when there are none. */
+export function legacyNotes(user: string): Record<string, CardNote> {
   const raw = loadPref<unknown>(CARD_NOTES_KEY, {});
-  return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Store) : {};
-};
-export function getNote(user: string, card: string): CardNote | null {
-  const n = read()[user]?.[card];
-  return n && typeof n.text === 'string' && n.text ? n : null;
-}
-/** Saves the note (cut to NOTE_MAX); an empty text removes it. */
-export function setNote(user: string, card: string, text: string, at = new Date().toISOString()): CardNote | null {
-  const all = read();
-  const mine = { ...(all[user] ?? {}) };
-  const clean = text.trim().slice(0, NOTE_MAX);
-  if (clean) mine[card] = { text: clean, at }; else delete mine[card];
-  savePref(CARD_NOTES_KEY, { ...all, [user]: mine });
-  return clean ? mine[card] : null;
+  const all: Store = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Store) : {};
+  const mine = all[user];
+  const out: Record<string, CardNote> = {};
+  if (mine && typeof mine === 'object') {
+    for (const [card, n] of Object.entries(mine)) {
+      if (n && typeof n.text === 'string' && n.text.trim()) out[card] = { text: n.text.trim().slice(0, NOTE_MAX), at: typeof n.at === 'string' ? n.at : new Date(0).toISOString() };
+    }
+  }
+  return out;
 }

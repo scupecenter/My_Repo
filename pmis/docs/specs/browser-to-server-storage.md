@@ -1,0 +1,24 @@
+# UX-13: browser storage to the server
+
+Why: a preference kept only in one browser is lost on a new device, a cleared browser or another profile, and it is not in any backup. Personal data that matters (notes, table layouts) moves to the server, per user, under row level security. No permission, role or security logic changes: every phase reads and writes only the caller's own rows.
+
+## Phases (each its own PR, migration numbers 1400 to 1430)
+1. Card notes (`pmis.dash.card_notes`). Table `dash_card_notes`, `GET /me/dashboard-card-notes`, `PUT /me/dashboard-card-notes/{card}`, `POST /me/dashboard-card-notes/import`. Migration 1400.
+2. Per-screen table preferences (`pmis.table.*`): column order, width, density. Reuses the saved-views pattern.
+3. Record memory and recent filters (`pmis.records.*`, `pmis.recentfilters.*`).
+4. Small toggles through the existing `ui_prefs` frame (per user, org defaults in `ui_pref_defaults`, admin lock).
+5. Cleanup: duplicate keys (`pmis.motion`, `pmis.nav.icons`, `pmis.nav.auto`) and the legacy keys of phases 1 to 4 are removed after the migration window.
+
+## Stays in the browser (6)
+Session scroll positions, the maintenance-notice session flag, the offline outbox and IndexedDB snapshots, the PWA cache, the follow-my-device theme flag.
+
+## Migration rule (every phase)
+- Server first. On the first load after the release the web sends the browser values to an idempotent import. A value already on the server is never overwritten (the server copy wins). Repeating the import, or doing it from two devices, changes nothing.
+- The old browser key is only read, never written, after the release. It is deleted in phase 5, after the window, so a rollback of the web keeps the data.
+- Bad or unknown entries are skipped and counted, never an error for the user.
+
+## Phase 1 details
+- Notes are 1 to 500 characters, one per user and card. An empty text removes the note. The card code is checked against the dashboard card catalogue.
+- The note is still printed under the card on the one-card PDF.
+- Data reset keeps the table (personal display preference, like `dash_user_layouts`).
+- Migration numbering: `db/sql/1400_dash_card_notes.sql` and `apps/api/prisma/migrations/1400_dash_card_notes/migration.sql` are byte-identical and share the number, like recent migrations (for example 1290). `db/README.md` describes an older "mirror is one less" rule; CI only applies the migrations and does not check the number.

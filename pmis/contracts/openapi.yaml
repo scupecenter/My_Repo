@@ -71,6 +71,7 @@ info:
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
 
+    - 0.15.1400 (2026-11-30): UX-13 phase 1, card notes on the server (migration 1400, mirror `db/sql/1400_dash_card_notes.sql`). Additive. `GET /me/dashboard-card-notes`, `PUT /me/dashboard-card-notes/{card}` and `POST /me/dashboard-card-notes/import`: the caller's own note per Dashboard card (1 to 500 characters, an empty text removes it) replaces the browser key `pmis.dash.card_notes`; the import is one-time and idempotent (a server note is never overwritten). dashboard.view only, own rows, no permission change.
     - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
 
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
@@ -25486,6 +25487,97 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/dashboard-card-notes:
+    get:
+      tags: [dashboard]
+      operationId: getMyDashboardCardNotes
+      summary: The caller's own notes on Dashboard cards (0.15.1400)
+      description: "0.15.1400 (migration 1400, UX-13 phase 1). Personal: only the caller's rows. Replaces the browser key `pmis.dash.card_notes`."
+      x-db-path: dash_my_card_notes
+      responses:
+        '200':
+          description: Notes by card code.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardCardNotes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /me/dashboard-card-notes/import:
+    post:
+      tags: [dashboard]
+      operationId: importMyDashboardCardNotes
+      summary: One-time move of the notes kept in the browser (0.15.1400)
+      description: >-
+        0.15.1400 (UX-13 phase 1). Idempotent: a card that already has a server note is skipped (the server copy wins), unknown cards and empty texts are skipped
+        and counted. At most 200 notes. Safe to repeat and to call from several devices.
+      x-db-path: dash_my_card_notes_import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [notes]
+              additionalProperties: false
+              properties:
+                notes:
+                  type: object
+                  maxProperties: 200
+                  additionalProperties:
+                    type: object
+                    required: [text]
+                    properties:
+                      text: {type: string, maxLength: 2000}
+                      at: {type: string, maxLength: 40}
+      responses:
+        '200':
+          description: Counts and the notes after the import.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported, skipped, notes]
+                properties:
+                  imported: {type: integer}
+                  skipped: {type: integer}
+                  notes: {$ref: '#/components/schemas/DashboardCardNotes/properties/notes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/dashboard-card-notes/{card}:
+    parameters:
+      - {name: card, in: path, required: true, schema: {type: string, maxLength: 60}}
+    put:
+      tags: [dashboard]
+      operationId: saveMyDashboardCardNote
+      summary: Save or remove the caller's note on one card (0.15.1400)
+      description: '0.15.1400 (UX-13 phase 1). 1 to 500 characters; an empty text removes the note. Unknown card or a longer text answers 422 `validation_failed`.'
+      x-db-path: dash_my_card_note_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              additionalProperties: false
+              properties:
+                text: {type: string, maxLength: 500}
+      responses:
+        '200':
+          description: The saved note (text and at are null after a removal).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [card, text, at]
+                properties:
+                  card: {type: string}
+                  text: {type: [string, 'null']}
+                  at: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/dashboard-templates:
     get:
       tags: [dashboard]
@@ -38914,6 +39006,20 @@ components:
         half: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
         sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
         version: {type: integer, minimum: 1}
+    DashboardCardNotes:
+      type: object
+      description: '0.15.1400: the caller''s own notes on Dashboard cards, by card code.'
+      required: [notes]
+      additionalProperties: false
+      properties:
+        notes:
+          type: object
+          additionalProperties:
+            type: object
+            required: [text, at]
+            properties:
+              text: {type: string, maxLength: 500}
+              at: {type: string, format: date-time}
     UserDashboardLayouts:
       type: object
       description: '0.15.585: the tabs the caller customised; a tab that is absent follows the global layout.'
