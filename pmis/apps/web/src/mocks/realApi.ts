@@ -745,6 +745,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/structural-freeze'],
   ['put', '/settings/structural-freeze'],
   ['post', '/settings/structural-freeze/lift'],
+  // Contract 0.15.4126 (F-3, migration 4126; apps/api: settings/baseline): the baseline writer
+  ['get', '/settings/baseline/versions'],
+  ['post', '/settings/baseline/versions'],
+  ['get', '/settings/baseline/versions/:id'],
+  ['put', '/settings/baseline/versions/:id/entries'],
+  ['post', '/settings/baseline/versions/:id/approve'],
   ['get', '/site-master/sections'],
   ['get', '/site-master/:menu/rows'],
   ['patch', '/site-master/columns/:ord/sections'],
