@@ -26,6 +26,15 @@ BEGIN
   END IF;
 END $$;
 
+-- Reconcile the row 475 planted: a settings row holds the default checks, so the patched function default never shows while the row
+-- keeps the old list. When the stored list is still exactly the 475 default (nobody chose checks in Settings), the two far-end checks
+-- join it; a list an admin already edited is their choice and stays untouched. Idempotent.
+UPDATE settings
+   SET value = jsonb_set(value, '{checks}', (value -> 'checks') || '["hub_terminal_missing_far_end", "fibre_site_with_far_end"]'::jsonb),
+       updated_at = now()
+ WHERE key = 'data_quality.report'
+   AND value -> 'checks' = '["site_required_empty", "dates_out_of_order", "site_without_contractor", "orphan_ids", "missing_photos"]'::jsonb;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('data_quality_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'data_quality.report', 'checks_added', jsonb_build_array('hub_terminal_missing_far_end', 'fibre_site_with_far_end')),
