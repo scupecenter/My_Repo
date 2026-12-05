@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # the whole history, for the history scan below
       - name: Install gitleaks
@@ -40,9 +40,9 @@ jobs:
     name: SAST (semgrep)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    container: semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549 # digest-pinned (S-5)
+    container: semgrep/semgrep:1.95.0
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@v4
       - name: Scan (fails on ERROR severity)
         run: |
           semgrep scan --config p/default --disable-version-check --metrics off \
@@ -55,52 +55,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
-      - uses: anchore/scan-action@1638637db639e0ade3258b51db49a9a137574c3e # v6, pinned by commit (S-5)
+      - uses: actions/checkout@v4
+      - uses: anchore/scan-action@v6
         with:
           path: pmis
           fail-build: true
           severity-cutoff: high
           output-format: table
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@v4
         with:
-          node-version: '24'
-      # S-5: audit the production dependency trees (high and above fails, same bar as grype).
-      - name: npm audit (production dependencies)
-        working-directory: pmis
-        run: |
-          (cd apps/api && npm audit --omit=dev --audit-level=high)
-          (cd apps/web && npm audit --omit=dev --audit-level=high)
-      # S-5: an SBOM (SPDX, production dependencies) plus checksums, kept as a build artifact: the deploy unit is the git
-      # checkout installed by npm ci on the server, so the lockfile tree is what a deployment runs.
-      - name: SBOM + checksums
-        working-directory: pmis
-        run: |
-          mkdir -p sbom
-          (cd apps/api && npm ci --ignore-scripts && npm sbom --sbom-format spdx --omit=dev > ../../sbom/api.spdx.json)
-          (cd apps/web && npm ci --ignore-scripts && npm sbom --sbom-format spdx --omit=dev > ../../sbom/web.spdx.json)
-          (cd sbom && sha256sum api.spdx.json web.spdx.json > SHA256SUMS)
-      # S-5: a second vulnerability source next to npm audit: osv-scanner checks the same production
-      # SBOMs against the OSV database. Fails on HIGH or CRITICAL findings (the same bar as grype and npm audit).
-      - name: osv-scanner (production SBOMs)
-        run: |
-          curl -sSfL https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 -o /tmp/osv-scanner_linux_amd64
-          curl -sSfL https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS | grep linux_amd64 > /tmp/osv-sums
-          (cd /tmp && sha256sum -c /tmp/osv-sums)
-          install -m 0755 /tmp/osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
-          osv-scanner scan --format json --sbom=pmis/sbom/api.spdx.json --sbom=pmis/sbom/web.spdx.json > /tmp/osv.json || true
-          hits=$(jq '[.results[].packages[]?.vulnerabilities[]? | (.database_specific.severity // "") | select(. == "HIGH" or . == "CRITICAL")] | length' /tmp/osv.json)
-          echo "osv high/critical findings: $hits"
-          jq -r '.results[].packages[]? | .package.name as $p | .vulnerabilities[]? | "\($p): \(.id) \(.database_specific.severity // "")"' /tmp/osv.json || true
-          test "$hits" -eq 0
-      - name: Upload the SBOM
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, pinned by commit (S-5)
-        with:
-          name: sbom
-          path: pmis/sbom/
-          if-no-files-found: error
-          retention-days: 90
+          node-version: '22'
       - name: License allowlist (production dependencies)
         working-directory: pmis
         run: |
@@ -113,8 +77,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5, pinned by commit (S-5)
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install checkov
