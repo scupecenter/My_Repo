@@ -21,6 +21,7 @@ server {
   ssl_session_tickets off;
   server_tokens off;
   @@STAPLING@@
+
   root @@WEB_ROOT@@;
   index index.html;
 
@@ -65,7 +66,7 @@ server {
   location /api/ {
     limit_req zone=gsdn_api burst=60 nodelay;
     limit_conn gsdn_conn 50;
-    proxy_pass http://127.0.0.1:@@API_PORT@@;
+    proxy_pass http://@@API_HOST@@:@@API_PORT@@;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
