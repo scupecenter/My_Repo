@@ -387,3 +387,24 @@ BEGIN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movement_lots FROM pmis_app;
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The data reset plan (patched in place, the 1629 pattern): wh_movement_lots empties with the warehouse part, like wh_movements
+-- and wh_movement_lines (Settings reset refuses a table without a decision). The reset role reads every table.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE def text; anchor text := '(''wh_movement_lines'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),'; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_movement_lots''' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    def := replace(def, anchor, anchor || ' (''wh_movement_lots'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),');
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- The reset role (pmis_reset_owner) is the only grantee of this part, and only for what the plan row above says: wh_movement_lots is a 'delete' table, so it
+-- reads it (SELECT) and empties it (DELETE), the same two privileges the reset framework gives every delete table. No UPDATE (that is for keep tables), no other role.
+-- The reset itself is audited (data_reset_requests and the System Log rows of the reset, with the reason and the step-up).
+GRANT SELECT, DELETE ON public.wh_movement_lots TO pmis_reset_owner;
