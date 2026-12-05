@@ -233,8 +233,6 @@ export class LibraryMenuService {
       await this.storage.store.remove(key).catch(() => undefined);
       throw e;
     }
-    return { ...doc, warnings: out.missing };
-    const doc = await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_attach(${g.id}::uuid, ${sanitizeHtml(out.html).html}::text) AS j`);
     const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
     return { ...doc, warnings: [...out.missing, ...asb] };
   }
