@@ -12,7 +12,7 @@ import { MasterImportService } from './master-import.service';
 import { downloadHeaders } from '../documents/naming';
 
 
-/** Q1 / Q211: the admin-only legacy Master import and the parallel-run comparison report (tag templates). */
+/** Q1 / Q211: the admin-only legacy Master import and the comparison report (tag templates). */
 @Controller('master-import')
 export class MasterImportController {
   constructor(private readonly mi: MasterImportService, private readonly locks: SiteLocksService) {}
