@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.854 (migration 0854): a report notice to saved company contacts, behind a switch that is OFF by default. */
+/** Contract 0.15.854 (migration 7235): a report notice to saved company contacts, behind a switch that is OFF by default. */
 let app: NestExpressApplication;
 let db: PgClient;
 

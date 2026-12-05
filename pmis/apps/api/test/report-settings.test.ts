@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.603 (migration 0817): Settings > Reports. */
+/** Contract 0.15.603 (migration 7234): Settings > Reports. */
 let app: NestExpressApplication;
 let db: PgClient;
 

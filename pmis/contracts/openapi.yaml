@@ -309,11 +309,11 @@ info:
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
     - 0.15.595 (2026-11-28): resource capacity planning (migration 0666, mirror `db/sql/665_capacity_plan.sql`). Additive. `GET /capacity/plan` (the weekly load per region and skill: capacity days against the demand of the open tasks, by planned date else due date, with the effort entered per task definition; `region_id` filter; needs `sites` and `reports` view, region scoped) and `GET`/`PUT /settings/capacity-plan` (setting `capacity.plan`: skills, crews per region, effort per task definition, days per week, utilization, horizon; written by a System Admin or an all-regions delegate of `settings` edit with a reason, step-up and If-Match, audited `capacity_plan_update`). New navigation entry `capacity`.
     - 0.15.827 (2026-11-28): Report Center, step 7, a text notice to the saved contacts of a company, behind a switch that is OFF (migration 0825, db/sql 824). Additive. `GET/PUT /settings/reports/company-contacts` (`getReportsCompanyContacts`, `setReportsCompanyContacts`, ETag, If-Match, a reason; System Admin or an all-regions Settings delegate; audited `reports_company_contacts_update`): the switch, default OFF. `POST /reports/{key}/send-contacts` (`sendReportToContacts`): a notice to 1 to 20 saved contacts (`company_contacts`, active, with an address, of an active company); the mail holds the report name, the as-of time and the note, no figures, no file, no link; refuses with 403 `action_forbidden` while the switch is OFF, before the report is run; needs view on Companies; the export lock applies. `ReportSchedule` and its input gain `contact_ids` (a schedule may be saved while OFF; its run records "Company contacts skipped" while OFF and the system users still get their mail). `ReportDeliveries.items[].contacts` lists each contact with its status. Nothing external is sent unless a System Admin switches it ON.
-    - 0.15.854 (2026-11-28): Report Center, step 7, a text notice to the saved contacts of a company, behind a switch that is OFF (migration 0854, db/sql 854). Additive. `GET/PUT /settings/reports/company-contacts` (`getReportsCompanyContacts`, `setReportsCompanyContacts`, ETag, If-Match, a reason; System Admin or an all-regions Settings delegate; audited `reports_company_contacts_update`): the switch, default OFF. `POST /reports/{key}/send-contacts` (`sendReportToContacts`): a notice to 1 to 20 saved contacts (`company_contacts`, active, with an address, of an active company); the mail holds the report name, the as-of time and the note, no figures, no file, no link; refuses with 403 `action_forbidden` while the switch is OFF, before the report is run; needs view on Companies; the export lock applies. `ReportSchedule` and its input gain `contact_ids` (a schedule may be saved while OFF; its run records "Company contacts skipped" while OFF and the system users still get their mail). `ReportDeliveries.items[].contacts` lists each contact with its status. Nothing external is sent unless a System Admin switches it ON.
+    - 0.15.854 (2026-11-28): Report Center, step 7, a text notice to the saved contacts of a company, behind a switch that is OFF (migration 7235, db/sql 854). Additive. `GET/PUT /settings/reports/company-contacts` (`getReportsCompanyContacts`, `setReportsCompanyContacts`, ETag, If-Match, a reason; System Admin or an all-regions Settings delegate; audited `reports_company_contacts_update`): the switch, default OFF. `POST /reports/{key}/send-contacts` (`sendReportToContacts`): a notice to 1 to 20 saved contacts (`company_contacts`, active, with an address, of an active company); the mail holds the report name, the as-of time and the note, no figures, no file, no link; refuses with 403 `action_forbidden` while the switch is OFF, before the report is run; needs view on Companies; the export lock applies. `ReportSchedule` and its input gain `contact_ids` (a schedule may be saved while OFF; its run records "Company contacts skipped" while OFF and the system users still get their mail). `ReportDeliveries.items[].contacts` lists each contact with its status. Nothing external is sent unless a System Admin switches it ON.
     - 0.15.604 (2026-11-28): Report Center, step 6, the contractor and company ranking as the first ready report. No migration and no new path. `GET /reports/library` lists `contractor_ranking` (group `projects`) to anyone with the contractors view; `POST /reports/contractor_ranking/run` (and the send, schedule and PDF paths of 0.15.601 to 0.15.603) answers the ranking of the scoring engine of 0.15.600 (`GET /reports/company-score`): best total first, one column per factor with its weight, the bounded manual adjustment, the band (Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data) as the grouping, and the as-of stamp of the read. Region, period and company options do not apply to it. Settings > Reports (row limit, hide, formats per role) apply.
-    - 0.15.603 (2026-11-28): Report Center, step 5, Settings > Reports (migration 0817, db/sql 816). Additive. `GET /settings/reports` (`getReportsSettings`, ETag): logo on or off, header text EN and AR, formats per role, row limit 100 to 5000 (default 5000), hidden reports, delivery log retention 30 to 3650 days (default 365), the roles and reports to pick from, and the formats the caller may use. `PUT /settings/reports` (`setReportsSettings`, If-Match, a reason): System Admin or an all-regions delegate of settings edit, audited. A hidden report leaves the library and its run answers 404; a role with formats listed may use only those for PDF and email (403 otherwise); a run carries `brand`; the delivery log shows the last retention days (rows stay). The defaults keep today's behaviour.
-    - 0.15.602 (2026-11-28): Report Center, step 4b, schedule a report to system users (migration 0815, db/sql 814). Additive. `GET /reports/schedules` (`listReportSchedules`): the caller's own live schedules (all for a System Admin with Settings view) and whether the unattended switch is on. `PUT /reports/schedules` (`saveReportSchedule`): create (no `id`) or change one of the caller's own schedules (report, options, 1 to 20 active system users, cadence daily, weekly with a weekday, or monthly with a day 1 to 28; at most 20 per person). `DELETE /reports/schedules/{id}` (`removeReportSchedule`): hides it, the row stays. The hourly job runs a due schedule as its owner through the send path of 0.15.601, only while the system switch `export.unattended` is ON and the lock `disable_export` is off; each run is in the delivery log with its snapshot.
-    - 0.15.601 (2026-11-28): Report Center, step 4a, send by email with a delivery log and a saved snapshot (migration 0813, db/sql 812). Additive. `POST /reports/{key}/send` (`sendReport`): runs the report as the caller (same body as a run, plus `recipients`, 1 to 20 active system users, and an optional `note`), saves the figures as a snapshot with the as-of time, logs each recipient and queues one plain text mail (kind `report_ready`) with a link and no data; the recipient opens the report under their own grants and regions, so nothing is widened. `GET /reports/deliveries` (`listReportDeliveries`): the caller's own sends, all of them for a System Admin with Settings view. `GET /reports/deliveries/{id}/snapshot` (`getReportSnapshot`): the saved run, for its sender or such an admin; anyone else gets 404. New tables are door tables (RLS, KEEP in the data reset).
+    - 0.15.603 (2026-11-28): Report Center, step 5, Settings > Reports (migration 7234, db/sql 7234). Additive. `GET /settings/reports` (`getReportsSettings`, ETag): logo on or off, header text EN and AR, formats per role, row limit 100 to 5000 (default 5000), hidden reports, delivery log retention 30 to 3650 days (default 365), the roles and reports to pick from, and the formats the caller may use. `PUT /settings/reports` (`setReportsSettings`, If-Match, a reason): System Admin or an all-regions delegate of settings edit, audited. A hidden report leaves the library and its run answers 404; a role with formats listed may use only those for PDF and email (403 otherwise); a run carries `brand`; the delivery log shows the last retention days (rows stay). The defaults keep today's behaviour.
+    - 0.15.602 (2026-11-28): Report Center, step 4b, schedule a report to system users (migration 7233, db/sql 7233). Additive. `GET /reports/schedules` (`listReportSchedules`): the caller's own live schedules (all for a System Admin with Settings view) and whether the unattended switch is on. `PUT /reports/schedules` (`saveReportSchedule`): create (no `id`) or change one of the caller's own schedules (report, options, 1 to 20 active system users, cadence daily, weekly with a weekday, or monthly with a day 1 to 28; at most 20 per person). `DELETE /reports/schedules/{id}` (`removeReportSchedule`): hides it, the row stays. The hourly job runs a due schedule as its owner through the send path of 0.15.601, only while the system switch `export.unattended` is ON and the lock `disable_export` is off; each run is in the delivery log with its snapshot.
+    - 0.15.601 (2026-11-28): Report Center, step 4a, send by email with a delivery log and a saved snapshot (migration 7232, db/sql 7232). Additive. `POST /reports/{key}/send` (`sendReport`): runs the report as the caller (same body as a run, plus `recipients`, 1 to 20 active system users, and an optional `note`), saves the figures as a snapshot with the as-of time, logs each recipient and queues one plain text mail (kind `report_ready`) with a link and no data; the recipient opens the report under their own grants and regions, so nothing is widened. `GET /reports/deliveries` (`listReportDeliveries`): the caller's own sends, all of them for a System Admin with Settings view. `GET /reports/deliveries/{id}/snapshot` (`getReportSnapshot`): the saved run, for its sender or such an admin; anyone else gets 404. New tables are door tables (RLS, KEEP in the data reset).
     - 0.15.599 (2026-11-28): Report Center, step 3, PDF engine B (no migration). Additive. `POST /reports/{key}/pdf` (`getReportPdf`): the same body as a run, answered as an A4 landscape PDF made by Chromium on the server (product name, title, filters, as-of stamp, groups with totals, rows, page footer; English and Arabic labels). A file out of the system, so the admin export lock `disable_export` applies (403 `export_locked`). 503 when Chromium is not installed on the host.
     - 0.15.598 (2026-11-28): Report Center, step 1 (spec `docs/plans/2026-11-28-report-center.md`; no migration). Additive. `GET /reports/library` (`getReportLibrary`): the ready reports the caller may run (a report whose register the caller cannot view in any region is left out). `POST /reports/{key}/run` (`runReport`): body `{region_id?, from?, to?, company_id?, group_by?}`; the answer holds `as_of` (the instant the rows were read), `freshness` (`live`), the columns, the rows (voided records left out, at most 5000, `truncated` says when more exist), the groups with counts and sums of number columns, the totals and a bar series for the chart. It reads through the register list service, so the view grant, regions and row rules are the register screen's own; nothing is written and no permission changes. `from` and `to` filter on the creation date of the record.
     - 0.15.68 (2026-11-24): W8 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 201; renumbered from 0.15.64 at the merge with main, which holds 0.15.62 to 0.15.67). Additive. (1) The search parameter `SiteSearch` (`q`) of the site-data lists reads a pasted list: two or more tokens separated by spaces, new lines, tabs, commas or semicolons match Site ID or Site Owner ID exactly, ignoring case, one row per site; at most 1000 distinct codes (422 `too_many_codes` at `/q`). One token keeps the "contains" search. `GET /sites` and `GET /site-master/{menu}/rows` (new `q`) read it on the server, so paging, counts and Export follow it. (2) `search` (`PastedSearch`: `pasted`, `found`, `not_found`) in the answer when `q` is a list; a code is found when it names a site the caller may see on the screen (region scope, row security), whatever the other filters. (3) `counts` (`ListCounts`: `total` every row the caller may see on the screen, `filtered` the rows matching the filters and the search) in the answer of `GET /sites`; `GET /site-master/{menu}/rows` already had both. (4) `GET`/`PUT /settings/table-display` (migration 0148, mirror `db/sql/147_table_display_settings.sql`): the defaults of the Display menu (`TableDisplay`: size, align, density, wrap, zebra), read by every signed-in user, written by a System Admin or an all-regions delegate of `admin.settings` with a reason and If-Match, audited. (5) `SavedViewColumns.density` takes `normal` and `SavedViewColumns.display` keeps the Display options of a view. (6) The same `q`, `counts` and `search` on `GET /registers/{register_key}/records`, `GET /approvals` and `GET /me/tasks`; the last two also take the `filter` tree (the whitelist of `tasks-board`).
@@ -26472,6 +26472,144 @@ components:
       properties:
         done: { type: integer }
         total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, done, count, link]
+            properties:
+              key: { type: string, enum: [calendar, holidays, sla_rules, weights, mail_kinds, alert_rules, register_links, budgets, staff] }
+              done: { type: boolean }
+              count: { type: integer }
+              link: { type: string }
+    Label:
+      type: object
+      required: [id, name, colour, is_active, link_count]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 40}
+        colour: {$ref: '#/components/schemas/LabelColour'}
+        is_active: {type: boolean}
+        link_count: {type: integer, minimum: 0}
+    LabelColour:
+      type: string
+      enum: [red, orange, amber, green, teal, blue, purple, pink, grey]
+    LabelInput:
+      type: object
+      required: [name, colour]
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 40}
+        colour: {$ref: '#/components/schemas/LabelColour'}
+    LabelPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 40}
+        colour: {$ref: '#/components/schemas/LabelColour'}
+    LabelLink:
+      type: object
+      required: [kind, ref_id]
+      additionalProperties: false
+      properties:
+        kind: {type: string, enum: [site, register_record, task, document]}
+        ref_id: {type: string, format: uuid}
+        context: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$', description: The register key; only for a register_record.}
+    SiteMergeSite:
+      type: object
+      required: [id, site_code, name, region_id]
+      properties:
+        id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+        region_id: {type: integer}
+    SiteMergeCount:
+      type: object
+      required: [table, rows]
+      properties:
+        table: {type: string}
+        rows: {type: integer}
+    SiteMergeChoice:
+      type: object
+      required: [table, key, choice]
+      properties:
+        table: {type: string, enum: [task_instances, baseline_entries]}
+        key: {type: string}
+        choice: {type: string, enum: [keep, duplicate, progress, newest]}
+    SiteMergeClash:
+      type: object
+      required: [table, key, label, keep_state, duplicate_state, keep_progress, duplicate_progress, method, needs_choice]
+      properties:
+        table: {type: string, enum: [task_instances, baseline_entries]}
+        key: {type: string}
+        label: {type: string}
+        keep_row: {type: string, format: uuid}
+        duplicate_row: {type: string, format: uuid}
+        keep_state: {type: string}
+        duplicate_state: {type: string}
+        keep_progress: {type: boolean}
+        duplicate_progress: {type: boolean}
+        method: {type: string, enum: [keep, duplicate, progress, newest]}
+        winner: {type: [string, 'null'], enum: [keep, duplicate, null]}
+        needs_choice: {type: boolean}
+    SiteMergePreview:
+      type: object
+      required: [ok, conflicts]
+      properties:
+        clashes: {type: array, items: {$ref: '#/components/schemas/SiteMergeClash'}}
+        ok: {type: boolean}
+        keep: {$ref: '#/components/schemas/SiteMergeSite'}
+        duplicate: {$ref: '#/components/schemas/SiteMergeSite'}
+        moves: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
+        stays: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: {type: string}
+              table: {type: string}
+              rows: {type: integer}
+    SiteMergeResult:
+      type: object
+      required: [ok, keep, duplicate, moved, stays]
+      properties:
+        ok: {type: boolean}
+        keep: {$ref: '#/components/schemas/SiteMergeSite'}
+        duplicate: {$ref: '#/components/schemas/SiteMergeSite'}
+        clashes: {type: array, items: {$ref: '#/components/schemas/SiteMergeClash'}}
+        moved: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
+        stays: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
+    RecordTemplateValue:
+      oneOf:
+        - {type: string, maxLength: 2000}
+        - {type: number}
+        - {type: boolean}
+        - {type: array, maxItems: 100, items: {type: string, maxLength: 200}}
+        - {type: 'null'}
+    RecordTemplate:
+      type: object
+      required: [id, register_key, name, record_type, data, created_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        register_key: {type: string}
+        name: {type: string, minLength: 1, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        created_at: {type: string, format: date-time}
+    RecordTemplateInput:
+      type: object
+      required: [register_key, name, data]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        name: {type: string, minLength: 1, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
     ReportRunInput:
       type: object
       additionalProperties: false
@@ -26694,140 +26832,6 @@ components:
           type: array
           items:
             type: object
-            required: [key, done, count, link]
-            properties:
-              key: { type: string, enum: [calendar, holidays, sla_rules, weights, mail_kinds, alert_rules, register_links, budgets, staff] }
-              done: { type: boolean }
-              count: { type: integer }
-              link: { type: string }
-    Label:
-      type: object
-      required: [id, name, colour, is_active, link_count]
-      additionalProperties: false
-      properties:
-        id: {type: string, format: uuid}
-        name: {type: string, minLength: 1, maxLength: 40}
-        colour: {$ref: '#/components/schemas/LabelColour'}
-        is_active: {type: boolean}
-        link_count: {type: integer, minimum: 0}
-    LabelColour:
-      type: string
-      enum: [red, orange, amber, green, teal, blue, purple, pink, grey]
-    LabelInput:
-      type: object
-      required: [name, colour]
-      additionalProperties: false
-      properties:
-        name: {type: string, minLength: 1, maxLength: 40}
-        colour: {$ref: '#/components/schemas/LabelColour'}
-    LabelPatch:
-      type: object
-      minProperties: 1
-      additionalProperties: false
-      properties:
-        name: {type: string, minLength: 1, maxLength: 40}
-        colour: {$ref: '#/components/schemas/LabelColour'}
-    LabelLink:
-      type: object
-      required: [kind, ref_id]
-      additionalProperties: false
-      properties:
-        kind: {type: string, enum: [site, register_record, task, document]}
-        ref_id: {type: string, format: uuid}
-        context: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$', description: The register key; only for a register_record.}
-    SiteMergeSite:
-      type: object
-      required: [id, site_code, name, region_id]
-      properties:
-        id: {type: string, format: uuid}
-        site_code: {type: string}
-        name: {type: string}
-        region_id: {type: integer}
-    SiteMergeCount:
-      type: object
-      required: [table, rows]
-      properties:
-        table: {type: string}
-        rows: {type: integer}
-    SiteMergeChoice:
-      type: object
-      required: [table, key, choice]
-      properties:
-        table: {type: string, enum: [task_instances, baseline_entries]}
-        key: {type: string}
-        choice: {type: string, enum: [keep, duplicate, progress, newest]}
-    SiteMergeClash:
-      type: object
-      required: [table, key, label, keep_state, duplicate_state, keep_progress, duplicate_progress, method, needs_choice]
-      properties:
-        table: {type: string, enum: [task_instances, baseline_entries]}
-        key: {type: string}
-        label: {type: string}
-        keep_row: {type: string, format: uuid}
-        duplicate_row: {type: string, format: uuid}
-        keep_state: {type: string}
-        duplicate_state: {type: string}
-        keep_progress: {type: boolean}
-        duplicate_progress: {type: boolean}
-        method: {type: string, enum: [keep, duplicate, progress, newest]}
-        winner: {type: [string, 'null'], enum: [keep, duplicate, null]}
-        needs_choice: {type: boolean}
-    SiteMergePreview:
-      type: object
-      required: [ok, conflicts]
-      properties:
-        clashes: {type: array, items: {$ref: '#/components/schemas/SiteMergeClash'}}
-        ok: {type: boolean}
-        keep: {$ref: '#/components/schemas/SiteMergeSite'}
-        duplicate: {$ref: '#/components/schemas/SiteMergeSite'}
-        moves: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
-        stays: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
-        conflicts:
-          type: array
-          items:
-            type: object
-            required: [code]
-            properties:
-              code: {type: string}
-              table: {type: string}
-              rows: {type: integer}
-    SiteMergeResult:
-      type: object
-      required: [ok, keep, duplicate, moved, stays]
-      properties:
-        ok: {type: boolean}
-        keep: {$ref: '#/components/schemas/SiteMergeSite'}
-        duplicate: {$ref: '#/components/schemas/SiteMergeSite'}
-        clashes: {type: array, items: {$ref: '#/components/schemas/SiteMergeClash'}}
-        moved: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
-        stays: {type: array, items: {$ref: '#/components/schemas/SiteMergeCount'}}
-    RecordTemplateValue:
-      oneOf:
-        - {type: string, maxLength: 2000}
-        - {type: number}
-        - {type: boolean}
-        - {type: array, maxItems: 100, items: {type: string, maxLength: 200}}
-        - {type: 'null'}
-    RecordTemplate:
-      type: object
-      required: [id, register_key, name, record_type, data, created_at]
-      additionalProperties: false
-      properties:
-        id: {type: string, format: uuid}
-        register_key: {type: string}
-        name: {type: string, minLength: 1, maxLength: 60}
-        record_type: {type: [string, 'null']}
-        data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
-        created_at: {type: string, format: date-time}
-    RecordTemplateInput:
-      type: object
-      required: [register_key, name, data]
-      additionalProperties: false
-      properties:
-        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
-        name: {type: string, minLength: 1, maxLength: 60}
-        record_type: {type: [string, 'null']}
-        data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
             required: [key, group, title_en, title_ar, group_by, default_view]
             additionalProperties: false
             properties:

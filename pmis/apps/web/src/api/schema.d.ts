@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -6651,7 +6655,6 @@ export interface paths {
         /**
          * Company score ranking (computed on read)
          * @description K5 (migration 0878). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
-         * @description K5 (migration 0820). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
          *     adjustment is applied), the eight computed `factors` (`value`, `source` computed or none, `weight`, `used_weight` after re-weighting) and the `flow` they come from (SLA tasks and late days, sites
          *     and starts within the grace after the access permit, average days assigned to access and access to start, PO value, daily rate and delay cost). Nothing is typed. Best first, no data last.
          */
@@ -6674,7 +6677,6 @@ export interface paths {
         /**
          * Score of one company with its factors
          * @description K5 (migration 0878). Needs `contractors` view. 404 when the company is not active or not visible.
-         * @description K5 (migration 0820). Needs `contractors` view. 404 when the company is not active or not visible.
          */
         get: operations["getCompanyScore"];
         put?: never;
@@ -6697,7 +6699,6 @@ export interface paths {
         /**
          * Set the bounded manual adjustment of the total (reason required, audited)
          * @description K5 (migration 0878). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
-         * @description K5 (migration 0820). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
          */
         post: operations["setCompanyScoreAdjustment"];
         delete?: never;
@@ -6776,13 +6777,11 @@ export interface paths {
         /**
          * Weights, adjustment bound and delay ceiling of the company score
          * @description K5 (migration 0878). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
-         * @description K5 (migration 0820). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
          */
         get: operations["getCompanyScoreSettings"];
         /**
          * Save the settings (reason, If-Match, audited)
          * @description K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
-         * @description K5 (migration 0820). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 0-50; `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
          */
         put: operations["setCompanyScoreSettings"];
         post?: never;
@@ -14110,7 +14109,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -16884,7 +16886,6 @@ export interface paths {
         trace?: never;
     };
     "/settings/api-tokens": {
-    "/reports/library": {
         parameters: {
             query?: never;
             header?: never;
@@ -16901,11 +16902,6 @@ export interface paths {
          * @description Reason (3+ characters), a step-up and `If-Match` are required. `max_days` is 1 to 365, `max_per_user` 1 to 50. Saving the values already in force is 409 `invalid_transition`. Audited `api_tokens_update`. Turning it off stops every token at once.
          */
         put: operations["setApiTokenSetting"];
-         * The ready reports the caller may run (0.15.598)
-         * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
-         */
-        get: operations["getReportLibrary"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -16938,7 +16934,6 @@ export interface paths {
         trace?: never;
     };
     "/me/api-tokens/{token_id}/revoke": {
-    "/reports/{key}/run": {
         parameters: {
             query?: never;
             header?: never;
@@ -16952,6 +16947,42 @@ export interface paths {
          * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
          */
         post: operations["revokeApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ready reports the caller may run (0.15.598)
+         * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
+         */
+        get: operations["getReportLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
          * Run a ready report (0.15.598)
          * @description 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
          */
@@ -17342,6 +17373,8 @@ export interface components {
             record_type?: string | null;
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+        };
         ReportRunInput: {
             region_id?: number;
             /** Format: date */
@@ -17594,27 +17627,6 @@ export interface components {
                     label: string;
                     value: number;
                 }[];
-            };
-        };
-        RecordTemplateValue: string | number | boolean | string[] | null;
-        RecordTemplate: {
-            /** Format: uuid */
-            id: string;
-            register_key: string;
-            name: string;
-            record_type: string | null;
-            data: {
-                [key: string]: components["schemas"]["RecordTemplateValue"];
-            };
-            /** Format: date-time */
-            created_at: string;
-        };
-        RecordTemplateInput: {
-            register_key: string;
-            name: string;
-            record_type?: string | null;
-            data: {
-                [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
@@ -35521,35 +35533,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35577,6 +35560,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -44250,7 +44262,6 @@ export interface operations {
                      * @enum {integer}
                      */
                     adjust_bound: 5 | 10 | 20 | 100;
-                    adjust_bound: number;
                     delay_ceiling: number;
                     grace_days: number;
                     cost_ceiling_pct: number;
@@ -57507,6 +57518,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57532,6 +57544,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57545,6 +57558,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -62321,7 +62335,6 @@ export interface operations {
         };
     };
     getApiTokenSetting: {
-    getReportLibrary: {
         parameters: {
             query?: never;
             header?: never;
@@ -62394,7 +62407,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Tokens. */
-            /** @description The library. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -62450,13 +62462,6 @@ export interface operations {
         };
     };
     revokeApiToken: {
-                    "application/json": components["schemas"]["ReportLibrary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    runReport: {
         parameters: {
             query?: never;
             header?: never;
@@ -62472,6 +62477,46 @@ export interface operations {
         };
         responses: {
             /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getReportLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The library. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLibrary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    runReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
                 key: string;
             };
             cookie?: never;
@@ -62488,14 +62533,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiToken"];
                     "application/json": components["schemas"]["ReportRun"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

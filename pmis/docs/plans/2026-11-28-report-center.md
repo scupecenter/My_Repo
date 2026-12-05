@@ -39,14 +39,14 @@ Additive migrations only; no permission widened; a report never shows more than 
 - The scoring engine (factors, weights, manual inputs, monthly snapshot) belongs to the Companies work (K-series, K2b and K5 to K8). This chain adds the ranking only as a ready report on top of it, and coordinates the interface with that work.
 - This chain stacks on #574 (report builder) and #618 (print layout) and merges after them.
 
-## Step 4b: schedule to system users (contract 0.15.602, migration 0815)
+## Step 4b: schedule to system users (contract 0.15.602, migration 7233)
 
 - Table `report_schedules` (hidden through `removed_at`, never deleted; RLS; KEEP in `data_reset_plan()`; `pmis_reset_owner` grant). One schedule: report key, options, 1 to 20 active system users, cadence daily, weekly (weekday) or monthly (day 1 to 28), at most 20 per person.
 - Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.
 - The hourly job runs a due schedule as its owner through the send path of step 4a (link only, no data in the mail, recipients open the report under their own grants). It runs only while the switch `export.unattended` is ON and `disable_export` is off. The cadence reuses `export_schedule_next`. Every run is a delivery with its snapshot; an error is kept on the schedule.
 - Web: schedule panel on the Report Center page, shared recipient picker, EN and AR. Nothing external: recipients are system users only.
 
-## Step 5: Settings > Data > Reports (contract 0.15.603, migration 0817)
+## Step 5: Settings > Data > Reports (contract 0.15.603, migration 7234)
 
 - One setting `reports.config` (no new table). Defaults equal today's behaviour, so nothing changes until a System Admin edits it.
 - Logo on or off (the workspace logo of Settings > Identity, no new upload) and one header line in English and Arabic, shown in the report header and the PDF. Formats csv, pdf and email per role: a role not listed keeps all; the setting only narrows (PDF and email answer 403, the CSV button is hidden). Row limit 100 to 5000 (default 5000). Hidden reports leave the library and their run answers 404 (hide, never delete). Delivery log retention 30 to 3650 days (default 365): the log shows only that window and old rows stay in the table.

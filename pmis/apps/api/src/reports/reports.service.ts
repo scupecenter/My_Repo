@@ -39,7 +39,7 @@ const runShape = {
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
 
-/** 0854: a notice to the saved contacts of a company. The same run options as a send, the contacts instead of the system users. */
+/** 7235: a notice to the saved contacts of a company. The same run options as a send, the contacts instead of the system users. */
 const sendContactsBody = z.object({ ...runShape, contact_ids: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
 const companySwitchBody = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean() }).strict();
 
@@ -178,7 +178,7 @@ export class ReportsService {
   }
 
   /**
-   * 0854: the switch "send to company contacts" (Settings > Data > Reports). OFF by default; while OFF nothing leaves the system for a contact.
+   * 7235: the switch "send to company contacts" (Settings > Data > Reports). OFF by default; while OFF nothing leaves the system for a contact.
    * Read by everyone signed in (the send form shows why it is disabled); changed only by a System Admin or an all-regions settings delegate (a reason, If-Match; audited).
    */
   async getCompanyContactsSwitch() {
@@ -195,7 +195,7 @@ export class ReportsService {
   }
 
   /**
-   * 0854: a notice to the saved contacts of a company (text only: the report name, the as-of time and the note; no figures, no file, no link, because a contact has no sign-in).
+   * 7235: a notice to the saved contacts of a company (text only: the report name, the as-of time and the note; no figures, no file, no link, because a contact has no sign-in).
    * The gate is the database: while the switch is OFF this refuses (403 action_forbidden) before the report is even run. The caller needs the Companies view; the contacts must
    * be active, with an address, of an active company. The run is saved as a snapshot like a send to users and each contact is logged with the address used.
    */
