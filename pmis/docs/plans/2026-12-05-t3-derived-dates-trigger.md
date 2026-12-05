@@ -1,4 +1,4 @@
-# T-3: derived dates filled by the server (register trigger)
+# T-3: derived dates filled by the server (folded into the computed host)
 
 Date: 2026-12-05. Owner: Registers agent. Status: draft PR; auditor verifies.
 
@@ -8,14 +8,16 @@ Item 14 of the joint review (automatic-derivation mandate) added Warranty / DLP 
 Next Due Date as *derived* dates (migration 1531, client helper `apps/web/src/lib/derivedDates.ts`). The derivation
 ran only in the open form, so records written any other way — import, master-import, API tokens, bulk / range edit,
 Excel paste — kept the dates empty, while the calendar feed (1444), the expiry radar and the `dlp_ending` alert read
-them. This change moves the same rule into a register trigger so every write path derives the same dates.
+them. This change moves the same rule into the server so every write path derives the same dates. The register save
+trigger budget (49) is full and the cap is never raised, so the rule is folded into `reg_computed_apply()` (the
+derived-fields host behind `register_records_computed`), the way 1369 folded the auto numbers: no new trigger.
 
 ## What
 
 - New migration `4125_derived_dates_trigger` (byte-identical mirror `db/sql/4125_derived_dates_trigger.sql`):
-  - `public.reg_derive_dates()` — BEFORE INSERT OR UPDATE OF data trigger function on `register_records`
-    (`SECURITY DEFINER`, pinned `search_path`), firing only for `register_key IN ('warranty_dlp','tools_equipment')`
-    and only when `data` changed.
+  - Patches `public.reg_computed_apply()` in place (anchored, idempotent): the derivation runs at the top of the
+    host, only for `register_key IN ('warranty_dlp','tools_equipment')`. The host already fires BEFORE INSERT OR
+    UPDATE OF data, the same events the rule needs.
   - Reads the flags straight from `settings.value->'sections'->'derived_dates'` (1531). It does not call
     `ui_features_json()` because that raises when there is no request actor (imports, tokens).
   - `warranty_end` on: `end_date = start_date + months` (months whole, 0..1200, PostgreSQL clamps to the month end,
@@ -32,6 +34,6 @@ them. This change moves the same rule into a register trigger so every write pat
 
 ## Gates
 
-Both flags ship OFF by default (1531), so the trigger is inert until Settings switches them on. Additive only: one
-function, one row trigger; no table, column, grant, permission or reader change. Migration applied by the normal
+Both flags ship OFF by default (1531), so the rule is inert until Settings switches them on. Additive only: one
+in-place function patch, no new trigger; no table, column, grant, permission or reader change. Migration applied by the normal
 runner; no existing data is rewritten here (a backfill is a separate decision).
