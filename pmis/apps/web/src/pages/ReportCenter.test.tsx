@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { ReportCenter, reportCsv } from './ReportCenter';
 
@@ -38,6 +39,41 @@ describe('Report Center', () => {
     const link = await screen.findByTestId('rc-drill-0');
     expect(link.getAttribute('href')).toMatch(/^\/registers\/[^/]+\/records\/.+/);
     expect(link).toHaveAttribute('aria-label', 'Open the record behind this row');
+  });
+
+  it('m076: the region and company pickers go to the run, and the sort orders the rows on screen', async () => {
+    await signIn('pm');
+    const bodies: Record<string, unknown>[] = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/reports/') && url.endsWith('/run') && init?.body) bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return orig(input, init);
+    }) as typeof fetch;
+    try {
+      page();
+      await screen.findByTestId('rc-report');
+      await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+      fireEvent.change(screen.getByTestId('rc-region'), { target: { value: '1' } });
+      const company = screen.getByTestId('rc-company') as HTMLSelectElement;
+      const cid = [...company.options].find((o) => o.value !== '')!.value;
+      fireEvent.change(company, { target: { value: cid } });
+      fireEvent.click(screen.getByTestId('rc-view'));
+      await screen.findByTestId('rc-asof');
+      expect(bodies.at(-1)).toMatchObject({ region_id: 1, company_id: cid });
+      // the sort orders the table rows by the picked column
+      fireEvent.click(screen.getByTestId('rc-mode-table'));
+      const table = await screen.findByTestId('rc-table');
+      const cellText = () => within(table).getAllByRole('row').slice(1).map((r) => r.querySelector('td')!.textContent);
+      const unsorted = cellText();
+      fireEvent.change(screen.getByTestId('rc-sort'), { target: { value: 'site_code' } });
+      await waitFor(() => expect(cellText()).toEqual([...unsorted].sort((a, b) => a!.localeCompare(b!))));
+      fireEvent.click(screen.getByTestId('rc-sort-dir'));
+      await waitFor(() => expect(cellText()).toEqual([...unsorted].sort((a, b) => b!.localeCompare(a!))));
+      // the sort also goes to the next run (and so to the PDF, the send and the schedule), which sort on the server
+      fireEvent.click(screen.getByTestId('rc-view'));
+      await waitFor(() => expect(bodies.at(-1)).toMatchObject({ sort_by: 'site_code', sort_dir: 'desc' }));
+    } finally { globalThis.fetch = orig; }
   });
 
   it('sends to a picked system user, shows it in the delivery log and opens the saved figures', async () => {
@@ -195,5 +231,31 @@ describe('Report Center', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');
     expect(csv).toContain('"x""y"');
+  });
+
+  it('offers no public link while the switch is OFF', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await screen.findByTestId('rc-asof');
+    await screen.findByTestId('rc-send-open');
+    expect(screen.queryByTestId('rc-share-open')).toBeNull();
+  });
+
+  it('with the switch ON: makes a link, shows the secret once and revokes it', async () => {
+    await signIn('pm');
+    await api.put('/settings/reports/public-share', { version: 1, body: { enabled: true, days: 3, reason: 'For the client' } });
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    fireEvent.click(await screen.findByTestId('rc-share-open'));
+    fireEvent.click(await screen.findByTestId('rc-share-submit'));
+    expect(((await screen.findByTestId('rc-share-url')) as HTMLInputElement).value).toMatch(/\/public\/reports\/a{43}$/);
+    expect(await screen.findByTestId(/^rc-share-state-/)).toHaveTextContent('Live');
+    fireEvent.click(await screen.findByTestId(/^rc-share-revoke-/));
+    await waitFor(() => expect(screen.getByTestId(/^rc-share-state-/)).toHaveTextContent('Revoked'));
   });
 });

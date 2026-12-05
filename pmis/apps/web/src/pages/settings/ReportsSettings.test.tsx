@@ -28,4 +28,27 @@ describe('Settings > Reports', () => {
     expect((screen.getByTestId('rs-fmt-PM-pdf') as HTMLInputElement).checked).toBe(false);
     expect((screen.getByTestId('rs-row-limit') as HTMLInputElement).value).toBe('1000');
   });
+
+  it('the company contacts switch starts OFF, and turning it on asks for a reason', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('rs-contacts-state')).toHaveTextContent(/OFF/);
+    fireEvent.click(screen.getByTestId('rs-contacts-toggle'));
+    fireEvent.change(await screen.findByTestId('rs-contacts-dialog-reason'), { target: { value: 'Contractors need the notice' } });
+    fireEvent.click(screen.getByTestId('rs-contacts-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('rs-contacts-state')).toHaveTextContent(/ON/));
+  });
+
+  it('the public report links switch starts OFF, refuses days out of range, and turning it on asks for a reason and keeps the days', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('rs-share-state')).toHaveTextContent(/OFF/);
+    fireEvent.change(screen.getByTestId('rs-share-days'), { target: { value: '30' } });
+    expect(screen.getByTestId('rs-share-toggle')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('rs-share-days'), { target: { value: '5' } });
+    fireEvent.click(screen.getByTestId('rs-share-toggle'));
+    fireEvent.change(await screen.findByTestId('rs-share-dialog-reason'), { target: { value: 'Share with the client' } });
+    fireEvent.click(screen.getByTestId('rs-share-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('rs-share-state')).toHaveTextContent(/ON.*5 days/));
+  });
 });

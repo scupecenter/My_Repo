@@ -31,6 +31,21 @@ export class ReportsController {
     return r;
   }
 
+  /** The switch "send to company contacts" (1871). OFF by default; a System Admin turns it ON with a reason. Nothing external is sent while it is OFF. */
+  @Get('settings/reports/company-contacts')
+  async getCompanyContacts(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getCompanyContactsSwitch();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/reports/company-contacts')
+  async putCompanyContacts(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putCompanyContactsSwitch(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('reports/library')
   library() {
     return this.svc.library();
@@ -86,8 +101,15 @@ export class ReportsController {
     return this.svc.send(auth, key, body);
   }
 
-  @Post('reports/:key/run')
+  /** A text notice to the saved contacts of a company (1871). Refuses while the switch in Settings > Data > Reports is OFF; a file-out action, so the export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/send-contacts')
+  sendContacts(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.svc.sendToContacts(auth, key, body);
+  }
+
   @HttpCode(200)
+  @Post('reports/:key/run')
   run(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
     return this.svc.run(auth, key, body);
   }
@@ -95,7 +117,6 @@ export class ReportsController {
   /** The report as an A4 PDF made by the PDF engine (Chromium on the server). A file out of the system, so the admin export lock applies. */
   @ExportAction()
   @Post('reports/:key/pdf')
-  @HttpCode(200)
   async pdfOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     await this.svc.requireFormat('pdf');
     const run = await this.svc.run(auth, key, body);
