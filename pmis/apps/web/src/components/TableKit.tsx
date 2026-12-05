@@ -627,6 +627,8 @@ export function BulkBar({
   loaded,
   total,
   onClear,
+  onSelectAll,
+  selectAllBusy,
   children,
   testid,
 }: {
@@ -634,6 +636,9 @@ export function BulkBar({
   loaded: number;
   total: number;
   onClear: () => void;
+  /** N-059: take every row of the filters (not only the loaded ones); offered when every loaded row is picked and more match */
+  onSelectAll?: () => void;
+  selectAllBusy?: boolean;
   children?: ReactNode;
   testid: string;
 }) {
@@ -651,6 +656,17 @@ export function BulkBar({
       <span className="text-mute" data-testid={`${testid}-scope`}>
         {t("table.scope", { loaded, total })}
       </span>
+      {onSelectAll && count >= loaded && total > count && (
+        <button
+          type="button"
+          className="btn"
+          data-testid={`${testid}-select-all`}
+          disabled={selectAllBusy}
+          onClick={onSelectAll}
+        >
+          {t("table.select_all_matching", { total })}
+        </button>
+      )}
       <span className="ms-auto flex flex-wrap items-center gap-2">
         {children}
         <button
