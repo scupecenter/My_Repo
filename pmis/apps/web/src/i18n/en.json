@@ -5976,6 +5976,21 @@
     "add_pick": "Choose a register",
     "undo": "Discard changes"
   },
+  "entity_qr": {
+    "due": "Due: {{date}}",
+    "title": "Label {{code}}",
+    "title_many": "{{count}} labels",
+    "note": "Print the label and stick it on the item. Scanning opens the normal page; anyone who is not signed in is asked to sign in first and sees only what their rights allow.",
+    "qr_label": "QR code that opens {{code}}",
+    "scan": "Scan to open",
+    "button_hint": "QR label (print or copy the link)",
+    "copy_hint": "Copy the address",
+    "bulk": "QR labels",
+    "column": "QR",
+    "serial_labels": "Serial labels",
+    "no_serials": "This item has no serial numbers yet.",
+    "serials_truncated": "Only the first 2000 serials are shown."
+  },
   "siteqr": {
     "title": "QR code of site {{code}}",
     "note": "Print this sheet and put it on the site cabinet or gate. Scanning opens the site page; anyone who is not signed in is asked to sign in first, and sees only what their rights allow.",
@@ -9506,6 +9521,8 @@
     "back": "All document types",
     "search_docs": "Site ID, number or file name",
     "include_superseded": "Older versions",
+    "only_site": "Only site {{site}}",
+    "only_site_clear": "Show all sites",
     "zip": "Download as zip",
     "zip_started": "The zip is being prepared. It will download when ready.",
     "zip_failed": "The zip could not be made.",

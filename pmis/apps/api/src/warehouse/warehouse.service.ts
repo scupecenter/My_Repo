@@ -376,6 +376,16 @@ export class WarehouseService {
     return rows[0];
   }
 
+  /** Item 4 (0.15.1447): the serial numbers of one item, for per-serial QR labels. Read only; the region rows policies of warehouse_serials apply. At most 2000, by serial. */
+  async listSerials(auth: AuthContext, rawId: string): Promise<{ items: { id: string; serial_no: string; status: string | null; site_code: string | null }[]; truncated: boolean }> {
+    await this.access.requireModuleView(auth, "warehouse");
+    const id = parse(uuidSchema, rawId);
+    const rows = await this.db.tx.$queryRaw<{ id: string; serial_no: string; status: string | null; site_code: string | null }[]>(
+      Prisma.sql`SELECT s.id::text AS id, s.serial_no, s.status, st.site_code FROM warehouse_serials s LEFT JOIN sites st ON st.id = s.site_id WHERE s.item_id = ${id}::uuid ORDER BY s.serial_no LIMIT 2001`,
+    );
+    return { items: rows.slice(0, 2000), truncated: rows.length > 2000 };
+  }
+
   private toPatch(b: Record<string, unknown>): Record<string, unknown> {
     const patch = { ...b };
     delete patch.reason;
