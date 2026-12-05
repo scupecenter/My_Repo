@@ -362,6 +362,44 @@ export const registerHandlers = [
     }
     return HttpResponse.json({ cols: out });
   }),
+  // 0.15.1411 (XL-7 g1): the groups of one or two columns with counts and number subtotals over the filtered rows
+  http.get(`${B}/registers/:key/records/groups`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const def = defOf(params.key as string);
+    if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
+    const u = new URL(request.url).searchParams;
+    const by = u.get('by') ?? '', then = u.get('then') ?? '';
+    const cols = (u.get('cols') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    const ok = (c: string) => ['site_code', 'record_type', 'state'].includes(c) || def.fields.some((x: { code: string; type: string }) => x.code === c && ['text', 'date', 'list', 'number'].includes(x.type));
+    if (!by || !ok(by)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/by', code: 'invalid' }] });
+    if (then && (!ok(then) || then === by)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/then', code: 'invalid' }] });
+    if (cols.some((c) => !def.fields.some((x: { code: string; type: string }) => x.code === c && ['number', 'currency', 'percentage'].includes(x.type))))
+      return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/cols', code: 'invalid' }] });
+    const res = filteredRecords(def, u);
+    if ('err' in res) return res.err as never;
+    type Sub = { count: number; sum: number | null; avg: number | null };
+    type Grp = { value: string | null; count: number; cols: Record<string, Sub>; children?: Grp[] };
+    const valOf = (r: RecRow, c: string): string | null => {
+      const x = c === 'site_code' ? (r as unknown as { site_code?: string }).site_code : c === 'record_type' ? (r as unknown as { record_type?: string }).record_type : c === 'state' ? (r as unknown as { state?: string }).state : (r.data as Record<string, unknown>)[c];
+      return x === undefined || x === null || x === '' ? null : String(x);
+    };
+    const build = (rows: RecRow[], keys: string[]): Grp[] => {
+      const m = new Map<string | null, RecRow[]>();
+      for (const r of rows) { const v = valOf(r, keys[0]!); m.set(v, [...(m.get(v) ?? []), r]); }
+      const out = [...m.entries()].map(([value, rs]): Grp => {
+        const sub: Record<string, Sub> = {};
+        for (const c of cols) {
+          const nums = rs.map((r) => (r.data as Record<string, unknown>)[c]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+          const sum = nums.length ? nums.reduce((a2, b2) => a2 + b2, 0) : null;
+          sub[c] = { count: nums.length, sum, avg: sum === null ? null : sum / nums.length };
+        }
+        return { value, count: rs.length, cols: sub, ...(keys.length > 1 ? { children: build(rs, keys.slice(1)) } : {}) };
+      });
+      return out.sort((a2, b2) => (a2.value === null ? 1 : b2.value === null ? -1 : a2.value.localeCompare(b2.value)));
+    };
+    const groups = build(res.all, then ? [by, then] : [by]);
+    return HttpResponse.json({ groups: groups.slice(0, 200), more: groups.length > 200 });
+  }),
   http.post(`${B}/registers/:key/records`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
