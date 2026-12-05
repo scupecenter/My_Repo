@@ -1,6 +1,6 @@
 import { linkFilterKey } from './link-filter-key';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
@@ -168,7 +168,7 @@ const siteMasterMenu = (screen: string): SiteMasterMenu | null => {
   const m = /^site-master-([a-z_]{2,20})$/.exec(screen)?.[1];
   return m && SITE_MASTER_MENU_KEYS.includes(m) ? (m as SiteMasterMenu) : null;
 };
-/** Admin list screens with a filter builder (pilot) and the module grant of their list endpoint. */
+/** Admin list screens with a filter builder and the module grant of their list endpoint. */
 const ADMIN_SCREENS: Record<string, string> = { users: 'admin.users', assignments: 'admin.users' };
 const isSitesLike = (screen: string): boolean => screen === 'sites' || screen === 'sites-stream' || screen === 'dashboard' || siteMasterMenu(screen) !== null;
 
@@ -236,7 +236,7 @@ export class FilterCatalogService {
   }
 
   /**
-   * The module grant a pilot admin screen (users, assignments) needs, or null for the other screens. These lists have no saved views and no region scope: their
+   * The module grant an admin list screen (users, assignments) needs, or null for the other screens. These lists have no saved views and no region scope: their
    * own list endpoint asks for the module view grant, and the filter fields ask for the same one, so a filter never reaches a list the caller cannot open.
    */
   static adminModuleOf(screen: string): string | null {
