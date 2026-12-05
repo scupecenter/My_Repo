@@ -60,11 +60,13 @@ interface BoardGridProps<C> {
   /** what an empty board says (no card in any column) */
   empty?: ReactNode;
   emptyTestid: string;
+  /** Optional: the test id of a cell's drop zone (the column key, the lane key). */
+  cellTestid?: (column: string, lane: string) => string | undefined;
   /** the accessible name of a cell's card list */
   label: (column: BoardColumn, lane: BoardLane) => string;
 }
 
-function BoardBody<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, empty, emptyTestid, label, total: totalIn, onDropTo, dragId, dropHint, size = 'md' }: BoardGridProps<C>) {
+function BoardBody<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, empty, emptyTestid, label, cellTestid, total: totalIn, onDropTo, dragId, dropHint, size = 'md' }: BoardGridProps<C>) {
   const total = totalIn ?? columns.reduce((n, c) => n + c.count, 0);
   const over = useDndState().overId;
   const hint = (c: string, l: string) => (over === `${c}${ZONE_SEP}${l}` && dropHint ? dropHint(c, l) : null);
@@ -88,7 +90,7 @@ function BoardBody<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, 
             {columns.map((c) => {
               const x = cell(c.key, l.key);
               return (
-                <DropZone key={c.key} id={`${c.key}${ZONE_SEP}${l.key}`} label={`${c.name}${showLanes ? ` · ${l.name}` : ''}`} className={`min-h-12 rounded-md ${CARD_SIZE_CLASS[size].cell} ${hint(c.key, l.key) ? (hint(c.key, l.key)!.ok ? 'bg-doneBg/50 outline outline-2 outline-doneInk' : 'bg-lateBg/50 outline outline-2 outline-dashed outline-lateInk') : 'bg-card2/40'}`} data-testid={`board-cell-${c.key}-${l.key}`}
+                <DropZone key={c.key} id={`${c.key}${ZONE_SEP}${l.key}`} label={`${c.name}${showLanes ? ` · ${l.name}` : ''}`} className={`min-h-12 rounded-md ${CARD_SIZE_CLASS[size].cell} ${hint(c.key, l.key) ? (hint(c.key, l.key)!.ok ? 'bg-doneBg/50 outline outline-2 outline-doneInk' : 'bg-lateBg/50 outline outline-2 outline-dashed outline-lateInk') : 'bg-card2/40'}`} data-testid={cellTestid?.(c.key, l.key) ?? `board-cell-${c.key}-${l.key}`}
                   data-drop={hint(c.key, l.key) ? (hint(c.key, l.key)!.ok ? 'ok' : 'refused') : undefined}>
                   {hint(c.key, l.key)?.ok === false && hint(c.key, l.key)?.reason && <p role="status" className="mb-1 text-xs font-semibold text-lateInk" data-testid={`board-drop-reason-${c.key}-${l.key}`}>{hint(c.key, l.key)!.reason}</p>}
                   <ul className={CARD_SIZE_CLASS[size].list} aria-label={label(c, l)}>

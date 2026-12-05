@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { DndRoot, DragItem, DropZone } from './dnd/Dnd';
+import { BoardGrid } from './Board';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { useTasksBoard, type TaskBoardColumn, type TasksBoard as Board } from '@/api/boards';
@@ -31,8 +31,7 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
   const { t, i18n } = useTranslation();
   const name = (i18n.language === 'ar' && task.name_ar) || task.name_en;
   return (
-    <DragItem as="li" id={task.id} label={`${task.site_code} ${task.task_code}`} data-ctx data-swipe data-testid={`board-task-${task.id}`} data-column={column}
-      className="rounded-md border border-line bg-card p-2 text-sm">
+    <div data-ctx data-swipe data-testid={`board-task-${task.id}`} data-column={column} className="rounded-md border border-line bg-card p-2 text-sm">
       <button type="button" data-ctx-open data-swipe-action className="block w-full text-start" data-testid={`board-task-open-${task.id}`} onClick={() => onOpen(task.id)}>
         <b className="mono" dir="ltr">{task.site_code}</b> {task.task_code} · {name}
       </button>
@@ -49,7 +48,7 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
           {BOARD_COLUMNS.filter((c) => c !== column).map((c) => <option key={c} value={c}>{t(`board.col_${c}`)}</option>)}
         </select>
       </label>
-    </DragItem>
+    </div>
   );
 }
 
@@ -85,21 +84,14 @@ export function TasksBoard({ query }: { query: Record<string, string | boolean |
       <p className="text-xs text-mute" data-testid="tasks-board-note">{t('board.drop_note')}</p>
       {q.isError && <p role="alert" className="text-sm text-lateInk">{t('common.error')}</p>}
       {b && (
-        <DndRoot onDrop={onDrop}>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {b.columns.map((c) => (
-            <DropZone as="section" key={c.key} id={c.key} label={t(`board.col_${c.key}`)} data-testid={`board-tcol-${c.key}`} aria-labelledby={`board-tcol-h-${c.key}`}
-              className="card p-2 data-[over=true]:outline data-[over=true]:outline-2 data-[over=true]:outline-accent">
-              <h3 id={`board-tcol-h-${c.key}`} className="mb-2 flex items-center gap-2 font-bold">{t(`board.col_${c.key}`)}<span className="chip ms-auto border border-line" data-testid={`board-tcol-count-${c.key}`}>{c.count}</span></h3>
-              <ul className="space-y-2">
-                {c.items.map((x) => <Card key={x.id} task={x} column={c.key} onMove={(task, to) => void move(task, to)} onOpen={(id) => setOpen({ id })} />)}
-                {!c.items.length && <li className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</li>}
-              </ul>
-              {c.more && <p className="mt-1 text-xs text-mute" data-testid={`board-tcol-more-${c.key}`}>{t('board.more', { count: c.count - c.items.length })}</p>}
-            </DropZone>
-          ))}
-        </div>
-        </DndRoot>
+        <BoardGrid<TaskSummary>
+          testid="tasks-board-grid" emptyTestid="tasks-board-empty" empty={t('myWork.nothing')}
+          columns={b.columns.map((c) => ({ key: c.key, name: t(`board.col_${c.key}`), count: c.count }))}
+          lanes={[{ key: 'all', name: '', count: b.columns.reduce((n, c) => n + c.count, 0) }]} showLanes={false}
+          cell={(col) => { const c = b.columns.find((x) => x.key === col); return c && { cards: c.items, more: c.more ? <p className="mt-1 text-xs text-mute" data-testid={`board-tcol-more-${c.key}`}>{t('board.more', { count: c.count - c.items.length })}</p> : undefined }; }}
+          card={(task) => <Card task={task} column={colOf(task.id) ?? 'entry'} onMove={(x, to) => void move(x, to)} onOpen={(id) => setOpen({ id })} />}
+          cardKey={(task) => task.id} dragId={(task) => task.id} onDropTo={(col, _lane, id) => onDrop(id, col)}
+          cellTestid={(col) => `board-tcol-${col}`} label={(col) => t(`board.col_${col.key}`)} />
       )}
       {/* after the drawer closes the board is read again (an action may have run through its usual endpoint) */}
       <TaskDrawer taskId={open?.id ?? null} intent={open?.intent} onClose={() => { setOpen(null); void qc.invalidateQueries({ queryKey: ['boards', 'tasks'] }); }} />
