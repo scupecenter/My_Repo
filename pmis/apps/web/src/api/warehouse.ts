@@ -30,6 +30,19 @@ export function useQuarantineExit() {
   });
 }
 /** A reversal of a posted DN or RN: a new document of the counterpart type with the same lines, through the existing POST /warehouse/movements; it waits for the normal approval. */
+/** WH-10 (contract 0.15.1592): a new site document (a delivery or return note) through POST /warehouse/movements; it waits for the normal approval. */
+export type CreateMovementBody = { record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn'; site_id: string; doc_date?: string; remark?: string; procurement_order_id?: string; task_id?: string; snag_id?: string; lines: { item_id: string; qty: number }[] };
+export function useCreateMovement() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, CreateMovementBody>({
+    mutationFn: (body) => api.post('/warehouse/movements', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
+  });
+}
+/** WH-10: the unit and the last quantity of an item on a document, the prefill of a new document line (GET /warehouse/movements/last-line). */
+export type MovementLastLine = { qty: number | null; record_type: string | null; doc_no: string | null; at: string | null; uom: string | null };
+export const fetchMovementLastLine = (q: { item_id: string; record_type?: string; site_id?: string }) => api.get<MovementLastLine>('/warehouse/movements/last-line', { query: q });
+
 export type ReversalBody = { record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn'; site_id: string; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
 export function useReverseMovement() {
   const qc = useQueryClient();

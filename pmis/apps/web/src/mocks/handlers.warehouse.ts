@@ -270,7 +270,8 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     const item = new URL(request.url).searchParams.get('item_id');
     const last = RMAS.find((r) => r.item_id === item);
-    return HttpResponse.json({ movement: item ? { movement_id: '00000000-0000-4000-8000-0000000000b1', qty: 3, at: '2026-11-26T09:00:00Z' } : null, supplier: last?.supplier ?? null, supplier_party_id: last?.supplier_party_id ?? null });
+    // WH-10 (0.15.1592): the supplier candidates of the order and of the region vendor join the last RMA; the web applies the precedence.
+    return HttpResponse.json({ movement: item ? { movement_id: '00000000-0000-4000-8000-0000000000b1', qty: 3, at: '2026-11-26T09:00:00Z' } : null, supplier: last?.supplier ?? null, supplier_party_id: last?.supplier_party_id ?? null, order_supplier: item ? 'Orbit Wireless' : null, order_supplier_party_id: null, region_vendor: item ? 'Cambium' : null });
   }),
   http.post(`${B}/warehouse/rma`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -368,6 +369,18 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams, status = u.get('status'), kind = u.get('kind');
     return page(W().movements.filter((m) => (!status || m.status === status) && (!kind || m.kind === kind)));
+  }),
+  // WH-10 (0.15.1592): the last document line of an item, the suggestion source of the new-document dialog.
+  http.get(`${B}/warehouse/movements/last-line`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url).searchParams, item = u.get('item_id'), rt = u.get('record_type'), site = u.get('site_id');
+    if (!item) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/item_id', code: 'required' }] });
+    if (rt && !['te_dn', 'cw_dn', 'te_rn', 'cw_rn'].includes(rt)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'not_in_list' }] });
+    const it = W().items.find((x) => x.id === item);
+    if (!it) return problem(404, 'not_found', 'Item not found');
+    const rows = W().movements.filter((m) => (!rt || m.record_type === rt) && (!site || m.site_id === site) && (m.lines ?? []).some((l) => l.item_id === item));
+    const last = rows[rows.length - 1];
+    return HttpResponse.json({ qty: last?.lines.find((l) => l.item_id === item)?.qty ?? null, record_type: last?.record_type ?? null, doc_no: last?.doc_no ?? null, at: last?.created_at ?? null, uom: it.uom ?? null });
   }),
 
   http.get(`${B}/as-built/items`, ({ request }) => {
