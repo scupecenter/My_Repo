@@ -13,9 +13,8 @@ import {accountKeyOf, capacityPlan, CARD_KEYS, cred, db, identity, loginBgSlots,
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
-import { SITE_COUNT, siteIndex, siteMeta } from './sites';
+import { mapItem, SITE_COUNT, siteIndex, siteMeta } from './sites';
 import { byId, uid } from './ids';
-import { mapItem, SITE_COUNT } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
