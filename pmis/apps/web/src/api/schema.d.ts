@@ -11464,6 +11464,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/fields/{code}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the min, max, pattern and unique rules of a register column
+         * @description 0.15.971 (E8). System Admin or a delegate of `fields.edit` (403 otherwise). `rules` is `{min, max, pattern, unique}`: min and max (numbers, number columns only, min not above max), pattern (a regular expression of up to 200 characters, text columns), unique (true: no other non-voided record of the register, apart from other versions of the same record, may hold the value). A value is checked when present and changed. `rules` null clears them. If-Match (the column version) is optional. Audited (`register_field_rules`).
+         */
+        put: operations["setRegisterFieldRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields/{code}/logic": {
         parameters: {
             query?: never;
@@ -24300,14 +24320,16 @@ export interface components {
             import_aliases?: string[];
             /** @description 0.15.154. Prefilled on a new record (null or absent = none). */
             default_value?: unknown;
+            /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
+            prefill_from_last?: boolean;
             /** @description 0.15.864. Show-if rule of the column (null or absent = always shown). */
             show_if?: Record<string, never> | null;
             /** @description 0.15.970. Required-if rule of the column (null or absent = not conditional). */
             required_if?: Record<string, never> | null;
             /** @description 0.15.970. Default-from rule of the column: {field} (null or absent = none). */
             default_from?: Record<string, never> | null;
-            /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
-            prefill_from_last?: boolean;
+            /** @description 0.15.971. min, max, pattern and unique rules of the column (null or absent = none). */
+            rules?: Record<string, never> | null;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
@@ -24445,6 +24467,8 @@ export interface components {
             in_list?: boolean;
             /** @description 0.15.154. Prefilled on a new record by the form (absent = none). */
             default_value?: unknown;
+            /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
+            prefill_from_last?: boolean;
             /** @description 0.15.864. Show-if rule: the column shows only while the column `field` matches (`op` eq, ne, in, filled, empty; `value`). Absent = always shown. */
             show_if?: {
                 field?: string;
@@ -24463,8 +24487,13 @@ export interface components {
             default_from?: {
                 field?: string;
             };
-            /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
-            prefill_from_last?: boolean;
+            /** @description 0.15.971. Rules of the column: min and max (numbers), pattern (regular expression), unique (true). Absent = none. */
+            rules?: {
+                min?: number;
+                max?: number;
+                pattern?: string;
+                unique?: boolean;
+            };
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
             section?: string | null;
@@ -52022,6 +52051,52 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    setRegisterFieldRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                register_key: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rules: {
+                        min?: number;
+                        max?: number;
+                        pattern?: string;
+                        unique?: boolean;
+                    } | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        version: number;
+                        rules?: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     setRegisterFieldLogic: {
         parameters: {
             query?: never;
@@ -52046,6 +52121,8 @@ export interface operations {
                     default_from: {
                         field?: string;
                     } | null;
+                    /** @description 0.15.971. min, max, pattern and unique rules of the column (null or absent = none). */
+                    rules?: Record<string, never> | null;
                     reason: components["schemas"]["Reason"];
                 };
             };
@@ -52728,6 +52805,9 @@ export interface operations {
                 site_id?: string;
                 region_id?: components["schemas"]["RegionId"];
                 state?: components["schemas"]["RegisterRecordState"];
+                /** @description 0.15.971: with `value`, only records whose column `field` equals `value` (the live unique hint of the form). */
+                field?: string;
+                value?: string;
                 record_type?: string;
                 /** @description 0.15.240: only records whose intake triage is in this state (triage-enabled registers). */
                 triage?: components["schemas"]["TriageState"];

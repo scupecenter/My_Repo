@@ -14,3 +14,9 @@
 - Enforced by the trigger `register_records_logic` on the merged data of the record; a save that does not change the data is not checked. The tested column must be another active column of the register; two columns cannot take their default from each other (422 `loop`).
 - Migration 0970 (`register_fields.required_if`, `default_from`, `reg_rule_holds`, `admin_reg_field_logic_set`, `reg_logic_apply`, in-place patch of `rcol_json`). Tests: `lib/formLogicRules.test.ts` (web), `register-columns.test.ts` "required-if and default-from" (API, CI only).
 
+## Field rules: range, pattern, unique (0971, E8)
+- A register column can carry `rules` `{min, max, pattern, unique}`. Set in Settings > Register columns (the sliders button in the "Required / default" column). `PUT /registers/{key}/fields/{code}/rules`, System Admin or delegate of `fields.edit`, reason, audited. Empty until set. Required is the column's own required flag (and `required_if`, 0970).
+- While typing: the form shows the range and pattern breach at once, and asks the register list (`field` and `value` query, same visibility as the list) whether another record has the value (unique). The database checks all records.
+- Same rule on server and upload: the trigger `register_records_rules` refuses a save or an upload row (422 `out_of_range`, `pattern`, `not_unique`, path `/data/<code>`). A value is checked when present and changed; unique ignores voided records and other versions of the same record.
+- Migration 0971 (`register_fields.rules`, `admin_reg_field_rules_set`, `reg_rules_apply`, patch of `rcol_json`). Tests: `lib/fieldRules.test.ts`, `register-columns.test.ts` "field rules" (CI only).
+
