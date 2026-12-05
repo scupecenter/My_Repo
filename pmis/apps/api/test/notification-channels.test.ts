@@ -334,17 +334,26 @@ describe("send to the recipient (contract 0.15.1008)", () => {
     }
   });
 
-  it("a person whose phone is not a valid international number gets nothing, and a valid one written with spaces, dashes or a leading 00 is normalised", async () => {
+  it("a person whose phone is not a valid international number gets nothing: the database refuses a bad number, a person without one or not active is skipped, a valid E.164 number is queued", async () => {
     await open();
     try {
-      for (const bad of ["", "abc", "12345", "+0123456789", "+1234567890123456", "+1 555 12", "05551234567x"]) {
+      // users_phone_e164 (0010) refuses anything that is not +, then 8 to 15 digits: a bad number cannot be stored at all
+      for (const bad of ["", "abc", "12345", "+0123456789", "+1234567890123456", "+1 555 12", "05551234567x", "00 (218) 91-234.5678"]) {
         const u = await makeUser(db, { status: "active" });
-        await db.query(`UPDATE users SET phone = $2 WHERE id = $1`, [u.id, bad]);
-        expect((await db.query(`SELECT outbound_user_number($1::uuid) AS n`, [u.id])).rows[0].n).toBeNull();
-        expect(await rows(await notify(u.id, `Invalid ${bad}`))).toHaveLength(0);
+        await expect(db.query(`UPDATE users SET phone = $2 WHERE id = $1`, [u.id, bad])).rejects.toMatchObject({ constraint: "users_phone_e164" });
       }
+      // no phone: nothing is returned and nothing is queued
+      const none = await makeUser(db, { status: "active" });
+      await db.query(`UPDATE users SET phone = NULL WHERE id = $1`, [none.id]);
+      expect((await db.query(`SELECT outbound_user_number($1::uuid) AS n`, [none.id])).rows[0].n).toBeNull();
+      expect(await rows(await notify(none.id, "No number"))).toHaveLength(0);
+      // a valid number of a person who is not active gets nothing
+      const gone = await makeUser(db, { status: "active" });
+      await db.query(`UPDATE users SET phone = '+218912345001', status = 'pending_assignment' WHERE id = $1`, [gone.id]);
+      expect((await db.query(`SELECT outbound_user_number($1::uuid) AS n`, [gone.id])).rows[0].n).toBeNull();
+      // a valid E.164 number is returned as it is stored and the notice is queued
       const ok = await makeUser(db, { status: "active" });
-      await db.query(`UPDATE users SET phone = '00 (218) 91-234.5678' WHERE id = $1`, [ok.id]);
+      await db.query(`UPDATE users SET phone = '+218912345678' WHERE id = $1`, [ok.id]);
       expect((await db.query(`SELECT outbound_user_number($1::uuid) AS n`, [ok.id])).rows[0].n).toBe("+218912345678");
       expect(await rows(await notify(ok.id, "Valid number"))).toHaveLength(1);
     } finally {
