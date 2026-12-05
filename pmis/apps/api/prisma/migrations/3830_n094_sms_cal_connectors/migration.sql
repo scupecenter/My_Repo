@@ -70,6 +70,9 @@ FROM register_definitions r WHERE r.register_key = 'calendar_connectors'
 ON CONFLICT (template_id) DO NOTHING;
 SELECT tpl_sync_all();
 
+-- The connector rows hold no site and no Master column (as car_dispatcher and financial_advances, 0076): TPL-MASTER keeps its sheets, these two get no sheet in it. Idempotent.
+UPDATE register_definitions SET rules = rules || '{"master_export": false}'::jsonb WHERE register_key IN ('sms_connectors', 'calendar_connectors');
+
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
 VALUES ('sms_connectors', 'registers', 50, '3830'), ('calendar_connectors', 'registers', 51, '3830')
 ON CONFLICT (key) DO NOTHING;
