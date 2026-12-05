@@ -65,6 +65,22 @@ describe("Stores (1540)", () => {
     expect((await viewer.api.call("get", "/warehouse/stores?include_inactive=true")).body.items.some((x: { id: string }) => x.id === made.body.id)).toBe(true);
     expect((await admin.api.call("put", `/warehouse/stores/${made.body.id}`, { code, name_en: "Stale", region_id: 1, reason: "Stale" }, { "If-Match": '"1"' })).status).toBe(412);
   });
+describe("Suppliers per item (1541)", () => {
+  it("lists a supplier, prefers another (one preferred at most), removes one; only supplier parties; a viewer reads only", async () => {
+    const mk = async (type: string) => (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Item sup ' || gen_random_uuid()::text, $1) RETURNING id::text AS id`, [type])).rows[0].id as string;
+    const a = await mk("supplier"), b = await mk("supplier"), other = await mk("other");
+    const put = (p: string, state: string) => admin.api.call("put", `/warehouse/items/${itemId}/suppliers/${p}`, { state, reason: "Sourcing" });
+    expect((await put(a, "listed")).status).toBe(200);
+    expect((await put(other, "listed")).status).toBe(422);
+    expect((await put(a, "preferred")).status).toBe(200);
+    expect((await put(b, "preferred")).status).toBe(200);
+    const list = (await viewer.api.call("get", `/warehouse/items/${itemId}/suppliers`)).body.items as { supplier_party_id: string; is_preferred: boolean }[];
+    expect(list.filter((x) => x.is_preferred).map((x) => x.supplier_party_id)).toEqual([b]);
+    expect(list).toHaveLength(2);
+    expect((await viewer.api.call("put", `/warehouse/items/${itemId}/suppliers/${a}`, { state: "removed", reason: "Nope" })).status).toBe(403);
+    expect((await put(a, "removed")).status).toBe(200);
+    expect((await put(a, "removed")).status).toBe(404);
+  });
 });
 
 describe("Supplier returns (RMA)", () => {
@@ -87,6 +103,27 @@ describe("Supplier returns (RMA)", () => {
     expect(list.body.items.some((x: { id: string }) => x.id === id)).toBe(true);
     const stock = await db.query("SELECT count(*)::int AS n FROM wh_movements WHERE created_at > now() - interval '1 minute' AND kind = 'quarantine_exit'");
     expect(stock.rows[0].n).toBe(0);
+  });
+
+  it("links a supplier party (migration 1517): the text is filled from its name, an unknown or inactive party is refused", async () => {
+    const sup = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('RMA Supplier ' || gen_random_uuid()::text, 'supplier') RETURNING id::text AS id, name`)).rows[0];
+    const other = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('RMA Other ' || gen_random_uuid()::text, 'other') RETURNING id::text AS id`)).rows[0];
+    const bad = await admin.api.call("post", "/warehouse/rma", { item_id: itemId, qty: 1, supplier_party_id: other.id, reason: "Faulty" });
+    expect(bad.status).toBe(422);
+    const none = await admin.api.call("post", "/warehouse/rma", { item_id: itemId, qty: 1, reason: "Faulty" });
+    expect(none.status).toBe(422);
+    const made = await admin.api.call("post", "/warehouse/rma", { item_id: itemId, qty: 1, supplier_party_id: sup.id, reason: "Faulty on arrival" });
+    expect(made.status).toBe(201);
+    expect(made.body.supplier).toBe(sup.name);
+    expect(made.body.supplier_party_id).toBe(sup.id);
+    const list = await viewer.api.call("get", "/warehouse/rma");
+    expect(list.body.items.find((x: { id: string }) => x.id === made.body.id).supplier_party_id).toBe(sup.id);
+    const picker = await viewer.api.call("get", "/warehouse/rma/suppliers");
+    expect(picker.body.items.some((x: { id: string }) => x.id === sup.id)).toBe(true);
+    expect(picker.body.items.some((x: { id: string }) => x.id === other.id)).toBe(false);
+    const pre = await viewer.api.call("get", `/warehouse/rma/prefill?item_id=${itemId}`);
+    expect(pre.status).toBe(200);
+    expect(pre.body.supplier_party_id).toBe(sup.id);
   });
 });
 

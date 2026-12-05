@@ -37,6 +37,10 @@ import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { WarehouseStores } from './WarehouseStores';
 
 type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'stores' | 'dispatch' | 'gate' | 'demand' | 'gaps';
+import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
+import { MaterialsFlowTab } from './WarehouseFlow';
+
+type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
 type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
@@ -57,6 +61,7 @@ function Items() {
   const save = useSaveItem<WarehouseItem>('/warehouse/items', 'wh-items');
   const del = useDeleteItem();
   const [hist, setHist] = useState<WarehouseItem | null>(null);
+  const [sup, setSup] = useState<{ id: string; code: string } | null>(null);
   const histQ = useItemHistory(hist?.id ?? null);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [f, setF] = useState<Form>(EMPTY);
@@ -142,6 +147,7 @@ function Items() {
     { id: 'qr', label: t('entity_qr.column'), w: 150, multi: true, action: true, text: () => '', cell: (x) => <span className="flex flex-wrap gap-1"><EntityQrButton testid={`wh-qr-${x.code}`} labels={[{ url: entityLink('warehouse_item', { code: x.code }), code: x.code, name: x.name_en, name_ar: x.name_ar, lines: [x.category ?? '', x.uom ?? '', ...(binsOn && binText(x.id) ? [`${t('wh.bins_column')}: ${binText(x.id)}`] : [])].filter(Boolean) }]} />{binsOn && <ItemBinsButton item={{ id: x.id, code: x.code }} admin={admin} />}{x.serial_tracked && <SerialLabelsButton item={{ id: x.id, code: x.code, name_en: x.name_en, name_ar: x.name_ar }} />}</span> },
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
+      <button className="btn" data-testid={`wh-sup-open-${x.code}`} title={t('wh.sup_open_hint')} onClick={() => setSup({ id: x.id, code: x.code })}>{t('wh.sup_open')}</button>
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>
       {x.is_active && <>
       <button className="btn" data-testid={`wh-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>
@@ -161,6 +167,7 @@ function Items() {
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
         extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
+      {sup && <ItemSuppliersDialog item={sup} onClose={() => setSup(null)} />}
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
           // Restore = the old values through the normal writer (PATCH items/:id): rights, locks, reason and audit as for any edit
@@ -804,6 +811,7 @@ export function Warehouse() {
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
   const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'reorder', 'rma', 'stores', 'dispatch', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
+  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
@@ -813,10 +821,13 @@ export function Warehouse() {
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {(['items', 'movements', 'stock', 'reorder', 'rma', 'stores', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
+        {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
+          <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
       {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'stores' && <WarehouseStores />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
+      {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }

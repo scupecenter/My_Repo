@@ -13,6 +13,10 @@ export const useStock = (q: string) => useQuery({ queryKey: ['wh-stock', q], que
 export const useStockLots = (itemId?: string) => useQuery({ queryKey: ['wh-lots', itemId ?? ''], queryFn: () => api.get<{ enabled: boolean; items: LotLevel[] }>('/warehouse/stock/lots', { query: { item_id: itemId } }) });
 export const useMovements = (status: string, filter?: string) =>
   useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
+/** GET /warehouse/materials-flow (contract 0.15.1067): BOQ, received, issued, returned, installed per item, read only. */
+import type { components } from './schema';
+export type MaterialsFlow = components['schemas']['MaterialsFlow'];
+export const useMaterialsFlow = () => useQuery({ queryKey: ['wh-materials-flow'], staleTime: 15_000, queryFn: () => api.get<MaterialsFlow | null>('/warehouse/materials-flow') });
 // Migration 0053 (P7): the TE dispatch of the sites (D6) and the owner data still missing (Q107).
 export const useDispatchList = (need_status: string) =>
   useQuery({ queryKey: ['wh-dispatch', need_status], queryFn: () => api.get<Page<SiteDispatch>>('/warehouse/dispatch-status', { query: { ...(need_status ? { need_status } : {}), limit: 200 } }) });
@@ -111,3 +115,13 @@ export function useReceive() {
 }
 export const useSerial = (serial: string) =>
   useQuery({ queryKey: ['wh-serial', serial], enabled: serial.trim() !== '', retry: false, queryFn: () => api.get<SerialLookup>(`/warehouse/serials/${encodeURIComponent(serial.trim())}`) });
+/** RG-ASB (migration 2912): where the CW PAC form takes its quantities (as_built or net), and its save. */
+export type PacSettings = { qty_source: 'as_built' | 'net'; version: number };
+export const usePacSettings = () => useQuery({ queryKey: ['wh-pac-settings'], queryFn: () => api.get<PacSettings>('/warehouse/pac-settings') });
+export function useSavePacSettings() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { qty_source: 'as_built' | 'net'; version: number; reason: string }>({
+    mutationFn: ({ qty_source, version, reason }) => api.put('/warehouse/pac-settings', { body: { qty_source, reason }, ...(version > 0 ? { version } : {}) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
+  });
+}

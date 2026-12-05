@@ -27,6 +27,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON watches, status_updates FROM pmis_app
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON template_definitions, template_versions, import_batches, import_batch_rows FROM pmis_app;  -- 0037: templates, versions, batches and rows are written only by tpl_sync*, imp_stage_batch, imp_submit_batch and imp_decide_batch
 REVOKE ALL ON user_totp, user_recovery_codes, auth_pending FROM pmis_app;  -- 0033: encrypted TOTP secrets, recovery-code hashes and pending sign-ins only through auth_totp_*, auth_pending_* and idm_*_two_factor
 REVOKE ALL ON auth_known_device, auth_device_challenge, auth_device_pass, auth_device_bypass FROM pmis_app;  -- 0292: new-device email code, only through auth_device_* and admin_new_device_* functions
+REVOKE ALL ON idempotency_keys FROM pmis_app;  -- 1406: Idempotency-Key entries only through idem_begin, idem_get, idem_finish, idem_release and idem_sweep
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON weight_sets, weight_activities, weight_items, progress_snapshots, site_snapshots FROM pmis_app;  -- 0039: weights only through admin_save_weight_set / admin_publish_weight_set, snapshots only through dash_snapshot_take (never rewritten)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_types, document_type_placements, document_slots, document_files, document_type_versions, document_type_drafts, document_blank_forms, document_export_jobs, document_task_snapshots FROM pmis_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_grid_views, document_site_overrides FROM pmis_app;  -- 0097: the grid view and site overrides only through docs_grid_view_save and docs_site_override_set/revert  -- 0038: the Document Library, slots, files and zip jobs only through admin_save_document_type, admin_publish_document_type, doc_attach_file, doc_withdraw_file, doc_add_slot, doc_blank_form_attach, doc_job_* (audited)
@@ -127,6 +128,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM pmis_app;  -- 025
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
+REVOKE ALL ON rate_limit_events FROM pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM pmis_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner pmis_definer, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM pmis_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM pmis_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner pmis_definer)
