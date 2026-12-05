@@ -23,6 +23,20 @@ describe('register link catalogue (0713)', () => {
     expect(screen.getByTestId('link-row-issues-risk_entity_id')).toBeInTheDocument();
   });
 
+  it('has one gate switch per link and state, all off, and switches one on with a reason (1109)', async () => {
+    await signIn('pm');
+    page();
+    const sw = await screen.findByTestId('link-gate-approved-warehouse-procurement_order_id');
+    expect(sw).not.toBeChecked();
+    expect(screen.getByTestId('link-gate-in_review-issues-risk_entity_id')).not.toBeChecked();
+    await userEvent.click(sw);
+    const dlg = await screen.findByTestId('link-gate-dialog');
+    await userEvent.type(within(dlg).getByRole('textbox'), 'pilot gate');
+    await userEvent.click(within(dlg).getByRole('button', { name: /save|confirm|submit|حفظ|تأكيد/i }));
+    await waitFor(() => expect(screen.getByTestId('link-gate-approved-warehouse-procurement_order_id')).toBeChecked());
+    expect(screen.getByTestId('link-gate-in_review-warehouse-procurement_order_id')).not.toBeChecked();
+  });
+
   it('is read only for a user who is not an admin', async () => {
     await signIn('engineer');
     page();
