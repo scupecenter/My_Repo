@@ -3971,7 +3971,7 @@ export interface paths {
          * Publish a draft (structural change); new sites use it
          * @description Runs the ADR 0010 §2 validation. Returns 422 `workflow_invalid` with the list of problems.
          *     Answers 409 `freeze_active` during the structural freeze (`GET /settings/structural-freeze`, B9).
-         *     During the parallel run, a change that affects Master export columns needs `confirm_master_impact` equal to the
+         *     While the freeze window is active, a change that affects Master export columns needs `confirm_master_impact` equal to the
          *     phrase in `master_impact.confirmation_phrase` of the validation result.
          *     Required typed confirmation (0.2.5, per owner-answers-2026-11-04.md), `confirm_text` must equal `v<version>` (for example `v4`), else 422 `confirmation_mismatch`.
          */
@@ -4028,7 +4028,7 @@ export interface paths {
         /**
          * Add a task inside a milestone of a draft (or of a published version, decision B8)
          * @description Decision 4 of 2026-11-12 (migration 0090). Needs a System Admin or a delegate of `task_definitions.create` for all regions (403 otherwise), a reason and a step-up (401).
-         *     The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` during the parallel run
+         *     The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` while the freeze window is active
          *     (422 `master_impact_unconfirmed`) and answers the warning `counting_task_may_move_milestone`. Field errors (422 `validation_failed`, `errors[].path` `/code`, `/name_en`, `/stage_code`,
          *     `/predecessors`, `/after_task_code`). The new task also gets its SLA rule, documents and matrix cells like any other (configured in their own screens).
          */
@@ -5093,7 +5093,7 @@ export interface paths {
          * Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
          * @description All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
          *     Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
-         *     the parallel-run comparison. Starting the export is audited.
+         *     the comparison. Starting the export is audited.
          *
          *     **Full, partial or current view (0.2.3).** No `parts` (or an empty array) exports the whole project. `parts` picks parts
          *     from `GET /exports/parts`. `view` exports exactly what a list screen shows (its filters, columns and sort). `parts` and
@@ -7640,7 +7640,7 @@ export interface paths {
         /** Structural-change freeze (B9) */
         get: operations["getStructuralFreeze"];
         /**
-         * Set the freeze window (pilot start to end of the parallel-run month)
+         * Set the freeze window (start and end of the window)
          * @description While active, publishing, replacing the structure of a draft, removing a milestone or gate, moving a task to another milestone and choosing the closing task answer 409 `freeze_active`. Light changes and new tasks inside an existing milestone stay allowed. Setting a window after a lift locks again (0.15.16).
          */
         put: operations["setStructuralFreeze"];
@@ -13913,6 +13913,24 @@ export interface paths {
         patch: operations["updateWarehouseItem"];
         trace?: never;
     };
+    "/warehouse/pac-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
+        get: operations["getWarehousePacSettings"];
+        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        put: operations["putWarehousePacSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/stock": {
         parameters: {
             query?: never;
@@ -17326,17 +17344,24 @@ export interface components {
             }[];
         };
         IssueStoppedRow: {
+            /** Format: uuid */
+            site_id?: string;
             site_code: string;
             /** Format: uuid */
-            task_id?: string;
-            task_code: string;
-            task_name_en?: string;
+            task_id?: string | null;
+            /** @description null on a row that is only an uplink row (0.15.4153). */
+            task_code: string | null;
+            task_name_en?: string | null;
             task_name_ar?: string | null;
-            stage_code: string;
-            stage_name?: string;
+            stage_code: string | null;
+            stage_name?: string | null;
             state: string;
             /** @enum {string} */
-            why: "late" | "rejected" | "suspended";
+            why: "late" | "rejected" | "suspended" | "uplink_not_ready";
+            /** @description 0.15.4153. True when the uplink site of this site is not On-Air. */
+            uplink_not_ready?: boolean;
+            uplink_site_code?: string | null;
+            uplink_site_name?: string | null;
             working_days_elapsed?: number | null;
             category: string;
             blocker_reason?: string | null;
@@ -17348,6 +17373,7 @@ export interface components {
             counts: {
                 total: number;
                 not_classified: number;
+                uplink_not_ready?: number;
             };
         };
         IssueTaskMapItem: {
@@ -20528,7 +20554,7 @@ export interface components {
             pending_confirmation?: boolean;
         };
         /**
-         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events during the parallel run (Q54); `hlc.in_service_date` is the C-4 end after the parallel run (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
+         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events (Q54); `hlc.in_service_date` is the C-4 end after the switch (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
          * @enum {string}
          */
         SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
@@ -21559,7 +21585,7 @@ export interface components {
             template_id: string;
             template_version: number;
             /**
-             * @description `master_template`: a part of a TPL-MASTER file (the parallel-run import path).
+             * @description `master_template`: a part of a TPL-MASTER file (the Master import path).
              * @enum {string}
              */
             source?: "template" | "master_import" | "legacy_master" | "master_template";
@@ -21701,7 +21727,7 @@ export interface components {
              * @description The site the Site ID of the row resolved to (null for an error row whose site is unknown). With `task_id` it opens the task: /sites/{site_id}?task={task_id}.
              */
             site_id?: string | null;
-            /** @description Where the row came from in the file, `Sheet!row` (the comparison report of the parallel run). */
+            /** @description Where the row came from in the file, `Sheet!row` (the comparison report). */
             source_ref?: string | null;
             /** @description Never blocking: `sla_negative`, `sla_late`, `date_order`, `calculated_column`, `held_predecessor`, `held_open_submission`, `held_gate_locked` (0.12.8). */
             warnings?: {
@@ -23994,12 +24020,12 @@ export interface components {
             active: boolean;
             /**
              * Format: date
-             * @description Pilot start.
+             * @description Start of the window.
              */
             starts_on?: string | null;
             /**
              * Format: date
-             * @description End of the parallel-run month.
+             * @description End of the window.
              */
             ends_on?: string | null;
             lifted?: boolean;
@@ -56567,6 +56593,76 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    qty_source: "as_built" | "net";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listStockLevels: {
