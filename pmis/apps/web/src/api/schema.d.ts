@@ -10992,6 +10992,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The history of one setting, newest first (0.15.940)
+         * @description 0.15.940 (SL-4). Read only. The audit rows the saves of that setting already wrote: who, when, the reason, the value before and after and the fields that changed. Needs `admin.settings` view
+         *     (403 `module_forbidden` otherwise). A key that names a secret (secret, token, password) returns no rows. With the history switched off the list is empty (`enabled` false). A restore is not an
+         *     endpoint: the screen sends the old value through the setting's own save, so its reason, step-up and If-Match apply.
+         */
+        get: operations["getSettingHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/setting-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The history settings (0.15.940)
+         * @description Every signed-in user reads them. `can_edit` is true for a System Admin only.
+         */
+        get: operations["getSettingHistorySettings"];
+        /**
+         * Change the history settings (System Admin, reason, step-up, If-Match, audited) (0.15.940)
+         * @description System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `setting_history_update`.
+         */
+        put: operations["setSettingHistorySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/change-log": {
         parameters: {
             query?: never;
@@ -31681,6 +31727,53 @@ export interface components {
                 items: components["schemas"]["DashboardRegion"][];
             };
         };
+        /** @description 0.15.940. The audit rows of one setting (migration 0940). */
+        SettingHistory: {
+            key: string;
+            /** @description False when a System Admin switched the history off; the list is then empty. */
+            enabled: boolean;
+            /** @description Whether the screen offers a restore (the Security tab never does). */
+            restore: boolean;
+            items: components["schemas"]["SettingHistoryItem"][];
+        };
+        SettingHistoryItem: {
+            id: number;
+            /** Format: date-time */
+            at: string;
+            action: string;
+            setting: string;
+            reason: string | null;
+            actor: components["schemas"]["UserRef"] | null;
+            before: {
+                [key: string]: unknown;
+            } | null;
+            after: {
+                [key: string]: unknown;
+            } | null;
+            changes: {
+                field: string;
+                before?: unknown;
+                after?: unknown;
+            }[];
+        };
+        /** @description 0.15.940. The setting `settings.history` (migration 0940). */
+        SettingHistorySettings: {
+            enabled: boolean;
+            restore: boolean;
+            rows: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        SettingHistorySettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            restore: boolean;
+            rows: number;
+        };
         TaskSourceRule: {
             register_key: string;
             task_code: string;
@@ -51125,6 +51218,89 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSettingHistory: {
+        parameters: {
+            query: {
+                /** @description The setting key */
+                key: string;
+                /** @description Rows; the default is the `rows` of the history settings. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingHistory"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingHistorySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingHistorySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setSettingHistorySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingHistorySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingHistorySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getSettingsChangeLog: {

@@ -72,6 +72,12 @@ export class DashboardController {
     return new StreamableFile(f.body);
   }
 
+  /** Q116: the pipeline style (A rings, B flat segmented track), read by anyone who can see the dashboard. The restore of dashboard.pipeline_variant reads here: the PUT takes the variant, the GET /dashboard returns it only inside meta. */
+  @Get('dashboard/pipeline-variant')
+  getPipelineVariant() {
+    return this.dash.getPipelineVariant();
+  }
+
   /** Q116: the pipeline style (A rings, B flat segmented track), set by a System Admin or a dashboard administer holder. */
   @Put('dashboard/pipeline-variant')
   setPipelineVariant(@Auth() auth: AuthContext, @Body() body: unknown) {
