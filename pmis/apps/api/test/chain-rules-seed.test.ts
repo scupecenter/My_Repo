@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, startApp, superDb } from './helpers';
 import { Actor, makeSite, plainAdmin } from './wf-helpers';
 
-/** G5 (migration 4284): the first ACTIVE on-approval chain rule, seeded by the migration (issues -> risks).
+/** G5 (migration 8040): the first ACTIVE on-approval chain rule, seeded by the migration (issues -> risks).
  *  The seed applies after #2694 (migration 4116) merges. On a branch without 4116 the chain tables are absent
  *  and the tests return early (vacuous pass); after #2694 merges (rebase), they must exercise the seeded
  *  rule for real. The seeded rule is never deleted here: it is the migration's row, not a test row. */
@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.end(); });
 
-describe('seeded on-approval chain rule (4284)', () => {
+describe('seeded on-approval chain rule (8040)', () => {
   it('is seeded active with the documented prefill', async () => {
     if (!hasChainTables) return;
     const r = await db.query(`SELECT register_key, target_register, record_type, prefill, is_active FROM register_chain_rules WHERE register_key = 'issues' AND target_register = 'risks'`);
