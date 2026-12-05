@@ -3269,6 +3269,8 @@
     "none": "No column is locked."
   },
   "wh": {
+    "contract_qty": "Contract qty",
+    "contract_qty_boq": "BOQ",
     "tab_gate": "Gate log",
     "tab_demand": "Demand",
     "gate_note": "Every time a posted delivery or return note passes the gate of its site, it is logged here.",
@@ -11379,6 +11381,14 @@
     "editing_task_one": "{{names}} is editing this task",
     "editing_task_other": "{{names}} are editing this task",
     "editing_join": ", "
+  },
+  "contractBaseline": {
+    "title": "Contract quantity baseline",
+    "note": "The Contract Quantities (BOQ) register is the one contract baseline. The warehouse item shows the quantity from its BOQ lines.",
+    "boq_wins": "Take the contract quantity from the BOQ register",
+    "boq_wins_note": "On by default. On: an item that has BOQ lines shows their total as its contract quantity; an item without BOQ lines keeps the quantity typed on the item. The typed quantity is never deleted. Off: the item shows its own typed quantity as before.",
+    "readonly": "Only a System Admin or a settings delegate can change this.",
+    "confirm": "The new value applies to the item list and the progress readings from now on."
   },
   "capture": {
     "dictate": "Dictate",
