@@ -9,8 +9,8 @@ const REL_PLUS_20 = (() => { const d = new Date(); d.setDate(d.getDate() + 20); 
  */
 type FT = RegisterField['type'];
 const opt = (values: string[]) => values.map((value) => ({ value, label_en: value }));
-const F = (code: string, label_en: string, label_ar: string, type: FT, section: string, o: { required?: boolean; in_list?: boolean; read_only?: boolean; options?: string[]; prefill_from_last?: boolean } = {}): RegisterField => ({
-  code, label_en, label_ar, type, section, required: !!o.required, read_only: !!o.read_only, in_list: !!o.in_list, is_custom: false, ...(o.options ? { options: opt(o.options) } : {}), ...(o.prefill_from_last ? { prefill_from_last: true } : {}),
+const F = (code: string, label_en: string, label_ar: string, type: FT, section: string, o: { required?: boolean; in_list?: boolean; read_only?: boolean; options?: string[]; prefill_from_last?: boolean; currency?: string } = {}): RegisterField => ({
+  code, label_en, label_ar, type, section, required: !!o.required, read_only: !!o.read_only, in_list: !!o.in_list, is_custom: false, ...(o.options ? { options: opt(o.options) } : {}), ...(o.prefill_from_last ? { prefill_from_last: true } : {}), ...(o.currency ? { currency: o.currency } : {}),
 });
 export const PERMIT_TYPES = ['City Council Permit', 'Civil Aviation Authority Permit', 'Security Clearance', 'Other Permit', 'Access - Survey', 'Access - CW', 'Access - TE', 'Access - Dismantle', 'Access - QC / Maintenance', 'PTW - CW', 'PTW - TE', 'PTW - Dismantle'];
 
@@ -164,13 +164,13 @@ export const financialAdvances: RegisterDefinition = {
   register_key: 'financial_advances' as RegisterDefinition['register_key'], name_en: 'Financial Advances', name_ar: 'العهد المالية', module_key: 'financial_advances', site_scoped: true, multiple_per_site: true, record_types: ['advance', 'expense', 'settlement'], approval_levels: 2,
   fields: [
     F('advance_scope', 'Scope', 'نوع العهدة', 'list', 'Advance', { in_list: true, options: ['individual', 'group'] }),
-    F('requested_amount', 'Requested (LYD)', 'المطلوب (د.ل)', 'number', 'Advance', { in_list: true }), F('approved_amount', 'Approved (LYD)', 'المعتمد (د.ل)', 'number', 'Advance'),
-    F('disbursed_amount', 'Disbursed (LYD)', 'المصروف (د.ل)', 'number', 'Advance'), F('disbursed_date', 'Disbursed on', 'تاريخ الصرف', 'date', 'Advance'),
+    F('requested_amount', 'Requested (LYD)', 'المطلوب (د.ل)', 'number', 'Advance', { in_list: true, currency: 'LYD' }), F('approved_amount', 'Approved (LYD)', 'المعتمد (د.ل)', 'number', 'Advance', { currency: 'LYD' }),
+    F('disbursed_amount', 'Disbursed (LYD)', 'المصروف (د.ل)', 'number', 'Advance', { currency: 'LYD' }), F('disbursed_date', 'Disbursed on', 'تاريخ الصرف', 'date', 'Advance'),
     F('payment_ref', 'Payment reference', 'مرجع الدفع', 'text', 'Advance'),
     F('advance_state', 'Advance state', 'حالة العهدة', 'list', 'Advance', { in_list: true, options: ['requested', 'approved_for_disbursement', 'disbursed', 'settlement_in_progress', 'settled', 'closed', 'cancelled'] }),
-    F('expense_date', 'Expense date', 'تاريخ المصروف', 'date', 'Expense'), F('amount', 'Amount (LYD)', 'المبلغ (د.ل)', 'number', 'Expense'),
+    F('expense_date', 'Expense date', 'تاريخ المصروف', 'date', 'Expense'), F('amount', 'Amount (LYD)', 'المبلغ (د.ل)', 'number', 'Expense', { currency: 'LYD' }),
     F('description', 'Description', 'الوصف', 'text', 'Expense'),
-    F('returned_amount', 'Returned (LYD)', 'المرتجع (د.ل)', 'number', 'Settlement'), F('settlement_note', 'Settlement note', 'ملاحظة التسوية', 'text', 'Settlement'),
+    F('returned_amount', 'Returned (LYD)', 'المرتجع (د.ل)', 'number', 'Settlement', { currency: 'LYD' }), F('settlement_note', 'Settlement note', 'ملاحظة التسوية', 'text', 'Settlement'),
   ],
 };
 // Owner approval 2026-11-26 (C3, migration 0184): Lessons Learned, one register for the lessons of the project.
@@ -293,7 +293,7 @@ export const invoices: RegisterDefinition = {
     F('invoice_date', 'Invoice Date', 'تاريخ الفاتورة', 'date', 'Invoice', { required: true, in_list: true }),
     F('received_date', 'Received Date', 'تاريخ الاستلام', 'date', 'Invoice', { in_list: true }),
     F('due_date', 'Due Date', 'تاريخ الاستحقاق', 'date', 'Invoice', { in_list: true }),
-    F('amount', 'Amount (LYD)', 'المبلغ (دينار)', 'number', 'Amount', { required: true, in_list: true }),
+    F('amount', 'Amount (LYD)', 'المبلغ (دينار)', 'number', 'Amount', { required: true, in_list: true, currency: 'LYD' }),
     F('invoice_state', 'Invoice state', 'حالة الفاتورة', 'list', 'Amount', { in_list: true, options: ['Received', 'UnderReview', 'Approved', 'Paid', 'Disputed', 'Cancelled'] }),
     F('paid_date', 'Paid Date', 'تاريخ الدفع', 'date', 'Payment', { in_list: true }),
     F('payment_ref', 'Payment reference', 'مرجع الدفع', 'text', 'Payment'),

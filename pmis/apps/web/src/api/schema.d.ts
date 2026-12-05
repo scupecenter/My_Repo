@@ -9351,6 +9351,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/org-currency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organisation currency (0.15.2779)
+         * @description 0.15.2779. The setting `org.currency` (an ISO 4217 code, default `LYD`, and the side of the mark: `locale` as the language writes it, `before` or `after`): the currency money is shown in. Display only, nothing is converted. Every signed-in user reads it.
+         *     `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getOrgCurrency"];
+        /**
+         * Save the organisation currency (reason, If-Match, audited)
+         * @description 0.15.2779. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The code is three capitals and the position one of the three words (422 `validation_failed`, paths `/code`, `/symbol_position`).
+         *     One audit row `org_currency_update` with the old and new value and the reason. The server code takes the new currency within 30 seconds.
+         */
+        put: operations["setOrgCurrency"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ops-limits": {
         parameters: {
             query?: never;
@@ -24404,6 +24430,8 @@ export interface components {
             /** @description 0.12.5. Only for `child_list`: the columns of a row, in order. */
             columns?: components["schemas"]["RegisterFieldColumn"][];
             in_list?: boolean;
+            /** @description 0956. Currency code (ISO, three capitals) of a number column with the format `currency`; a label for screens and exports, nothing is converted. */
+            currency?: string | null;
             /** @description 0.15.154. Prefilled on a new record by the form (absent = none). */
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
@@ -26335,6 +26363,15 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             minutes?: number;
+        };
+        OrgCurrency: {
+            code: string;
+            /** @enum {string} */
+            symbol_position: "locale" | "before" | "after";
+            default_code: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
         };
         SchedulesInput: {
             daily: number;
@@ -48406,6 +48443,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getOrgCurrency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The currency. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgCurrency"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setOrgCurrency: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    code: string;
+                    /** @enum {string} */
+                    symbol_position: "locale" | "before" | "after";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgCurrency"];
                 };
             };
             401: components["responses"]["Unauthorized"];
