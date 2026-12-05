@@ -8898,6 +8898,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-fold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The register field fold switch (fields admin) (0.15.4833)
+         * @description A fields admin (`fields` view) reads the switch, the register_fields and folded row counts, the open parity rows, the version and can_edit. `enabled` is `false` until a fields admin turns it on.
+         */
+        get: operations["getRegisterFold"];
+        /**
+         * Turn the register field fold on or off (fields admin, reason, If-Match, audited) (0.15.4833)
+         * @description The `fields` admin right. A reason (3+ characters) and `If-Match` (428 / 412) are required. Turning it on runs the fold and answers 422 `not_in_step` while a parity run is not empty.
+         *     Saving the state already in force is 409 `invalid_transition`. Audited `register_fold_update` with before and after. Turning it off never moves rows back; register_fields is dropped in a later reviewed change.
+         */
+        put: operations["setRegisterFold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/support-access": {
         parameters: {
             query?: never;
@@ -26185,6 +26210,22 @@ export interface components {
             }[];
             /** @description The types currently recorded. */
             entity_types: string[];
+        };
+        RegisterFoldState: {
+            enabled: boolean;
+            register_rows: number;
+            folded_rows: number;
+            /** @description Open parity rows; the switch may go on only at 0. */
+            parity_open: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        RegisterFoldStateInput: {
+            enabled: boolean;
+            reason: string;
         };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
         SupportAccessSetting: {
@@ -47579,6 +47620,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityRoleAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRegisterFold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch and its counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterFoldState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setRegisterFold: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterFoldStateInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterFoldState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
