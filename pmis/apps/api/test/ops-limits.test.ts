@@ -140,6 +140,25 @@ describe('sign-in rate limits (migration 0563)', () => {
   });
 });
 
+describe('register.board_max_rows (migration 4915)', () => {
+  it('is in the catalogue as 2000 (100 to 50000), is range-checked, and limit() follows a saved value', async () => {
+    await reset();
+    const r = await read(admin);
+    const item = (r.body.items as { key: string; value: number; default: number; min: number; max: number; is_default: boolean }[]).find((i) => i.key === 'register.board_max_rows');
+    expect(item).toMatchObject({ value: 2000, default: 2000, min: 100, max: 50000, is_default: true });
+    expect(limit('register.board_max_rows')).toBe(2000);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'register.board_max_rows': 99 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'register.board_max_rows': 50001 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'register.board_max_rows': 101 }, reason: REASON }, tag)).status).toBe(200);
+    await app.get(OpsLimitsService).refresh();
+    expect(limit('register.board_max_rows')).toBe(101);
+    await reset();
+    resetLimits();
+    expect(limit('register.board_max_rows')).toBe(2000);
+  });
+});
+
 describe('template blank rows (migration 2774)', () => {
   it('is in the catalogue as 300 (50 to 5000), is range-checked, and limit() follows a saved value', async () => {
     await reset();
