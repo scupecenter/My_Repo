@@ -5,7 +5,7 @@
 --     Returns the number of values added. Run by an administrator who already holds the 'fields' admin right (calc_require_admin).
 --   field_lists_uncopy(): removes exactly the copied catalogues and their values. Returns the number of values removed.
 --   field_lists_parity(): list values missing in the copy, only in the copy, or with a different label, order or active flag (empty = in step). The readers are switched to the one store only after a run is empty.
--- No new permission key, no role, no access widening.
+-- No new permission key, no role, no access widening. field_lists_uncopy keeps the owner of the list tables (as the 0102 value delete door does): pmis_definer holds no DELETE on them and none is granted.
 CREATE OR REPLACE FUNCTION field_lists_copy() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer;
@@ -49,10 +49,9 @@ $$;
 DO $$
 BEGIN
   ALTER FUNCTION field_lists_copy() OWNER TO pmis_definer;
-  ALTER FUNCTION field_lists_uncopy() OWNER TO pmis_definer;
   ALTER FUNCTION field_lists_parity() OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION field_lists_copy(), field_lists_uncopy(), field_lists_parity() FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION field_lists_copy(), field_lists_uncopy(), field_lists_parity() TO pmis_definer;
+  GRANT EXECUTE ON FUNCTION field_lists_copy(), field_lists_parity() TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION field_lists_copy(), field_lists_uncopy(), field_lists_parity() TO pmis_app;
   END IF;
