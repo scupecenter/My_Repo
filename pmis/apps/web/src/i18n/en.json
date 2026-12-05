@@ -550,6 +550,8 @@
     "too_many": "Only the first {{max}} IDs are checked"
   },
   "login": {
+    "session_limit": "A newer sign-in ended this session because of the session limit. Sign in again to continue.",
+
     "title": "Sign in to GSDN Workspace",
     "subtitle": "Enter your 4-digit employee ID, company email or registered phone, and your password.",
     "label": "Email, employee ID or phone",
@@ -10794,6 +10796,9 @@
     "wrong": "The code is not correct. Check your email and try again."
   },
   "mySessions": {
+    "end_all": "Sign out everywhere",
+    "end_all_confirm": "End all your sessions, including this browser?",
+
     "title": "My sessions",
     "note": "The devices signed in as you. Sign out of any you do not recognise or no longer use. This device stays signed in; use Sign out for it.",
     "this_device": "This device",
@@ -11300,6 +11305,12 @@
     "src_default": "built-in default"
   },
   "oplimits": {
+    "unit_sessions": "sessions",
+    "session_max_concurrent": "Maximum live sessions per user",
+    "session_max_concurrent_hint": "0 means no limit (default). A new sign-in ends the oldest live session when the cap is reached. Existing sessions are not ended when saving this setting.",
+    "session_bind_device": "Bind new sessions to this browser",
+    "session_bind_device_hint": "Off by default. New sessions need a separate browser cookie, not an IP match. Does not stop theft of both cookies. Turning it off releases binding.",
+
     "title": "Operational limits",
     "note": "The numbers the system keeps for itself: how long a sign-in lasts, how recent a password check must be, and how many rows one request or file may carry. Every value starts at the number the system always used, so nothing changes until you change one. Each change asks for your password again, needs a reason and is written to the audit log.",
     "group_sessions": "Sign-in and sessions",

@@ -70,6 +70,12 @@ export class MeController {
     return this.mySessions.list(auth);
   }
 
+  @Post('sessions/revoke-all')
+  @HttpCode(200)
+  endAllSessions(@Auth() auth: AuthContext) {
+    return this.mySessions.endAll(auth);
+  }
+
   @Post('sessions/revoke-others')
   @HttpCode(200)
   endOtherSessions(@Auth() auth: AuthContext) {

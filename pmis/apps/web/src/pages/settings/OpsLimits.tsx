@@ -37,7 +37,7 @@ export function OpsLimits() {
   const invalid = cur.items.some(bad) || sessionBad;
   const values = (): Record<string, number> => Object.fromEntries(cur.items.filter((i) => num(i) !== i.default).map((i) => [i.key, num(i)!]));
   const changed = Object.keys(values()).length;
-  const unit = (i: OpsLimitItem): string => t(`oplimits.unit_${i.unit}`);
+  const unit = (i: OpsLimitItem): string => i.key === 'session.max_concurrent' ? t('oplimits.unit_sessions') : t(`oplimits.unit_${i.unit}`);
   return (
     <section className="card space-y-5 p-4" data-testid="page-ops-limits">
       {/* Decision 11: edited limits that were not saved are asked about before the user leaves (Save asks for the reason) */}
@@ -62,12 +62,12 @@ export function OpsLimits() {
                 </label>
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <input id={`oplimits-${id(i.key)}`} type="text" inputMode="numeric" dir="ltr" className="input w-32 text-end" data-testid={`oplimits-${id(i.key)}`}
-                      value={text(i)} disabled={ro} aria-invalid={bad(i)} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.value })} />
-                    <span className="text-sm text-mute">{unit(i)}</span>
+                    {i.key === 'session.bind_device' ? <input id={`oplimits-${id(i.key)}`} type="checkbox" data-testid={`oplimits-${id(i.key)}`} checked={num(i) === 1} disabled={ro} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.checked ? '1' : '0' })} /> : <input id={`oplimits-${id(i.key)}`} type="text" inputMode="numeric" dir="ltr" className="input w-32 text-end" data-testid={`oplimits-${id(i.key)}`}
+                      value={text(i)} disabled={ro} aria-invalid={bad(i)} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.value })} />}
+                    {i.key !== 'session.bind_device' && <span className="text-sm text-mute">{unit(i)}</span>}
                     {!ro && isCustom && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`oplimits-${id(i.key)}-reset`} onClick={() => setDraft({ ...draft, [i.key]: String(i.default) })}>{t('oplimits.reset')}</button>}
                   </div>
-                  <p className="text-xs text-mute">{t(`oplimits.${id(i.key)}_hint`)} {t('oplimits.default', { value: i.default, unit: unit(i) })}. {t('oplimits.range', { min: i.min, max: i.max })}.</p>
+                  <p className="text-xs text-mute">{t(`oplimits.${id(i.key)}_hint`)} {i.key !== 'session.bind_device' && <>{t('oplimits.default', { value: i.default, unit: unit(i) })}. {t('oplimits.range', { min: i.min, max: i.max })}.</>}</p>
                   {bad(i) && <p className="text-xs text-danger" role="alert" data-testid={`oplimits-${id(i.key)}-error`}>{t('oplimits.bad_value', { min: i.min, max: i.max })}</p>}
                 </div>
               </div>

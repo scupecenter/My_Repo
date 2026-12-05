@@ -158,3 +158,12 @@ export function useEndMyOtherSessions() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['my-sessions'] }); },
   });
 }
+
+/** Ends every session of this user, including the current browser. */
+export function useEndMyAllSessions() {
+  const qc = useQueryClient();
+  return useMutation<{ revoked_count: number }, ApiError, void>({
+    mutationFn: () => api.post('/me/sessions/revoke-all', { body: {} }),
+    onSuccess: () => { qc.clear(); window.location.assign('/login'); },
+  });
+}
