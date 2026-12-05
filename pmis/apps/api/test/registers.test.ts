@@ -764,6 +764,46 @@ describe('Record rename (AH-55)', () => {
     expect((await post(admin.api, 'quality', a.id, 'rename', a.version, { new_code: qcCode() })).status).toBe(422);
   });
 
+  it('renames a record of a register that had no record code before (migration 8004, every register has the column)', async () => {
+    const t = await team(app, db, 'procurement', 'procurement', R);
+    const admin = await plainAdmin(app, db);
+    const rec = await createRec(t, PROC);
+    expect((rec.data as { record_code?: string }).record_code).toBeUndefined();
+    const code = `PR-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const renamed = await post(admin.api, 'procurement', rec.id, 'rename', rec.version, { new_code: code, reason: 'first code' });
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
+    expect((renamed.body.data as { record_code: string }).record_code).toBe(code);
+    expect(renamed.body.version).toBe(rec.version + 1);
+    // the same code in the same register is refused, in another register it is allowed
+    const other = await createRec(t, PROC);
+    expect((await post(admin.api, 'procurement', other.id, 'rename', other.version, { new_code: code, reason: 'same code again' })).status).toBe(422);
+  });
+
+  it('gives every register the optional record_code column, and a hidden column turns the rename off', async () => {
+    const miss = await q<{ register_key: string }>(db, `SELECT d.register_key FROM register_definitions d WHERE NOT EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = d.register_key AND f.code = 'record_code' AND f.is_active)`);
+    expect(miss).toEqual([]);
+    const col = await q<{ required: boolean; in_template: boolean; in_list: boolean }>(db, `SELECT required, in_template, in_list FROM register_fields WHERE register_key = 'procurement' AND code = 'record_code'`);
+    expect(col[0]).toMatchObject({ required: false, in_template: false, in_list: false });
+    // a register created later gets the column too (trigger on register_definitions)
+    const key = 'rc_trigger_probe';
+    await db.query(`INSERT INTO register_definitions (register_key, name_en, module_key, kind, site_scoped, multiple_per_site, record_types, approval_levels, rules, enabled, sort_order, is_active) VALUES ($1, $1, $1, 'register', false, true, ARRAY[]::text[], 2, '{}'::jsonb, false, 9999, true)`, [key]);
+    try {
+      expect(await q(db, `SELECT 1 FROM register_fields WHERE register_key = $1 AND code = 'record_code' AND is_active`, [key])).toHaveLength(1);
+    } finally {
+      await db.query(`DELETE FROM register_definitions WHERE register_key = $1`, [key]);
+    }
+    // the System Admin hides the column in Settings: the rename is refused for that register until it is shown again
+    const t = await team(app, db, 'procurement', 'procurement', R);
+    const admin = await plainAdmin(app, db);
+    const rec = await createRec(t, PROC);
+    await db.query(`UPDATE register_fields SET is_active = false WHERE register_key = 'procurement' AND code = 'record_code'`);
+    try {
+      expect((await post(admin.api, 'procurement', rec.id, 'rename', rec.version, { new_code: `PR-${randomUUID().slice(0, 8)}`, reason: 'hidden' })).status).toBe(422);
+    } finally {
+      await db.query(`UPDATE register_fields SET is_active = true WHERE register_key = 'procurement' AND code = 'record_code'`);
+    }
+  });
+
   it('refuses a rename without step-up and on an approved record', async () => {
     const t = await team(app, db, 'quality', 'quality', R);
     const admin = await plainAdmin(app, db);

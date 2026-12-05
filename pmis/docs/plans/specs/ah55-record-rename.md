@@ -52,3 +52,20 @@ prefills the current code and asks for the new code and the reason. EN and AR st
 carries before/after codes, the Related panel of the site shows the new code; a duplicate code, the
 same code and a missing reason are refused (422); a rename without step-up is refused (401); a rename
 of an approved record is refused (409).
+
+## Every register (migration 8004, follow-up)
+
+8003 refused a register without an active `record_code` field, and only Quality had one. 8004 adds one optional
+text column `record_code` ("Record code" / "رمز السجل") to every register that lacks it, in a section 'Record'
+(`register_sections`, last), and a trigger on `register_definitions` adds it to every register created later,
+custom registers included.
+
+- Defaults: optional, not in the list, in the filter and export, not in the import template (no issued template
+  changes its header), sort order 9000.
+- Settings: it is an ordinary register column. Settings > Registers > Columns renames the label, hides it (a hidden
+  column turns the rename off for that register), moves it, or puts it in the list, filter, export or template.
+- Existing records are untouched: no key is written until a record is renamed. Quality keeps its own required column.
+- Links: unchanged. The Related panel reads the code live from the record (code, then title, then id).
+- No new table, endpoint, permission key or grant. The trigger function is owned by `pmis_definer`.
+- Tests: `registers.test.ts`: a Procurement record (no code before) is renamed, a duplicate in the register is
+  refused, every register has the active column, a register created later gets it, a hidden column refuses the rename.
