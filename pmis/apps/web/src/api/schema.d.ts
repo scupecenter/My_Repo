@@ -24746,10 +24746,20 @@ export interface components {
             /** @description Base fields plus active custom fields visible to the caller. */
             fields: components["schemas"]["RegisterField"][];
             record_count?: number;
+            /** @description 0.15.1766 (LH-14). The stored derive values (rule mode `store`) of this register, usable as a list column (`derive:<code>`) to sort, filter and export. A rule in mode `show` is not listed. */
+            derived_columns?: components["schemas"]["RegisterDerivedColumn"][];
             /** @description 0.9.0. Only for a register whose scopes have their own Matrix rows (Procurement: scope HLC is entered by the HLC Fiber Team). The values of the `scope` list the caller may enter (empty = none). The server decides again on every write. */
             entry_scopes?: string[];
             /** @description 0.12.2 (Q222). Permits & HSE only: the permit types the caller may enter (by their Matrix L1 rows and regions), in the order of the type list; a type the caller may not enter is left out. The server decides again on every write. */
             entry_permit_types?: components["schemas"]["PermitEntryType"][];
+        };
+        RegisterDerivedColumn: {
+            /** @description The rule output; the key of `RegisterRecord.derived`. */
+            code: string;
+            rule_key: string;
+            name_en: string;
+            name_ar?: string | null;
+            source_register: string;
         };
         PermitEntryType: {
             /** @description The permit type (the values of the `permit_type` list). */
@@ -52899,6 +52909,8 @@ export interface operations {
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
+                /** @description 0.15.1766 (LH-14). `derive:<code>` or `-derive:<code>`: order by a stored derive value of this register (422 `invalid` otherwise). Records with no value come last. The page then follows an offset cursor. Without `sort` the order is newest first. */
+                sort?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];

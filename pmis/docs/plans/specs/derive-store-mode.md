@@ -12,3 +12,12 @@ Design (migration 1765, additive, no change to any permission, policy or grant o
 
 Rollout: applies to every derive rule (each can be switched in Settings; all existing rules stay `show`, nothing changes until an admin switches one). Not applicable: values that are not derive rules (roll-ups are LH-7, stored from the start).
 Follow-ups named: use the stored value as a list column, sort and filter on it, and export it.
+
+## List column, sort, filter, export (migration 1766)
+- Only `store` rules are columns: web column `d:<output>` (hidden by default), value from `derived[output]` (a party value reads as its name).
+- Sort `sort=derive:<output>` / `-derive:<output>`: the queue is drained first, records with no value come last, the cursor is an offset. Text order.
+- Filter field `derive:<output>`: text. Export: view export column `derive:<output>` and the selected-rows CSV.
+- Read rule unchanged: whoever may read the target record sees the value, as in `derive_values`. The names come from the source field's label (or the output name).
+
+
+Read rule (strictest): the column and its values need the view right of the SOURCE register for all regions (`wf_actor_regions(module, 'view')`), the same rule as the LH-7 roll-ups, besides reading the target record. A caller without it sees no column and no value, so sort and filter reveal nothing of the source. Covered by the DB security test in `derive-store.test.ts`.
