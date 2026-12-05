@@ -7,6 +7,7 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
+import { fmtNum } from '@/lib/format';
 
 const KEYS = ["company_file_max_mb", "media_export_max_items", "presence_minutes", "finance_scan_max_rows"] as const;
 const ENV_LABEL: Record<string, string> = {
@@ -56,7 +57,7 @@ export function FileLimitsSettings() {
           {s.environment.map((e) => (
             <div key={e.key} className="contents">
               <dt>{t(`fileLimits.${ENV_LABEL[e.key] ?? "env_other"}`)}</dt>
-              <dd dir="ltr" className="font-mono" data-testid={`file-limits-env-${e.key}`}>{e.value.toLocaleString("en-US")} <span className="text-xs text-mute">({t(`fileLimits.src_${e.source}`)})</span></dd>
+              <dd dir="ltr" className="font-mono" data-testid={`file-limits-env-${e.key}`}>{fmtNum(e.value, "en-US")} <span className="text-xs text-mute">({t(`fileLimits.src_${e.source}`)})</span></dd>
             </div>
           ))}
         </dl>
