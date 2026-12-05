@@ -58,7 +58,7 @@ info:
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
-    - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
+    - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -94,6 +94,7 @@ info:
     - 0.15.1629 (2026-11-29): data intake DI-3, the staging table and the review queue (migration 1629, mirror `db/sql/1629_intake_staging.sql`; builds on 0930 and 0931). Additive. `GET /import-intake`, `POST /import-intake/stage` and `POST /import-intake/decide`, all for `templates` edit for all regions (403 `action_forbidden` otherwise; no permission added). Staging scores names with the match engine and links nothing. A match is pre-selected, there is no automatic acceptance; accepting writes only an entity alias (0930) and the decision on the row, and a name that already means another record becomes `conflict`.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
+    - 0.15.1369 (2026-12-02): Earned Value completed on the budget report (s13k; no migration, no new endpoint). Every line gains `pv` (planned x the share of the schedule window passed, a straight line from the earliest task start to the latest task finish), `spi` (EV / PV), `start` and `finish`. Contractor lines now have progress, EV, CPI, EAC, VAC, PV and SPI from the milestone-counting tasks of that contractor (`external_party_id`). New `regions` (roll-up of the site lines by region, lines without progress counted apart) and `trend` (12 month ends, the site lines together: PV, EV, cumulative actual cost). Same visibility as before.
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
     - 0.15.872 (2026-11-29): team overlay on the Sites calendar (N-087; no migration). Additive. New `GET /reports/team-calendar` (`getTeamCalendar`; View on `sites` and `reports`, the caller's regions only): open tasks with a planned date, at most 1000, each with `holder` (the person it is pinned to, or null when nobody claimed it), `late`, the site and the task name; optional `from`, `to`, `region_id`. Read only. No permission, role or default changes.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -454,7 +455,6 @@ info:
     - 0.15.409 (2026-11-27): hardening layer 1b, locks for the Daily Plan (migration 0566, after 0565). Additive. The `entity-locks` routes of 0.15.408 take the kinds `daily_plan` (the plan of a region and day) and `daily_plan_row` (one stored row, and a column of the rows for every plan). A locked plan or row refuses the plan doors (a manual value, add, remove, and the template import) with 403 `register_locked` for everyone except a System Admin; a locked column refuses a body that names it. The plan head gains `plan_id` and `entity_locked`, a row gains `row_id` (null until stored), and `can_edit` is false on a locked plan for a non-admin. Same administer right, reason, step-up and audit as the register locks. The day lock of 0149 is unchanged.
     - 0.15.562 (2026-11-28): a module with registers and no permission grant is told to the System Admins and shown on the Matrix coverage screen (L8; migration 0702, mirror `db/sql/701_module_no_grants_notice.sql`). `GET /matrix/coverage` gains `modules_without_grants` (module_key, name_en, registers). The daily job writes one in-app notification (kind `module_no_grants`, link the Matrix, the admin's language) per System Admin and module the first time the module is seen without grants. Read and notify only: no grant, role, profile or Matrix cell is changed and the seeds stay empty. Additive, no table or setting.
     - 0.15.867 (2026-11-29): `GET /me/drafts/{draft_key}?optional=true` answers 204 when there is no draft (N-031; no migration). Additive. Without the parameter it still answers 404. The web form asks with it, so a missing `form.viewpref.*` draft no longer shows a 404 in the browser console. No table, grant or permission change.
-    - 0.15.897 (2026-11-29): `GET /health` gains three words in `checks`: `migrations` (`ok`, `behind`, `unmanaged`), `storage` (`ok`, `failing`) and `pdf` (`ok`, `missing`). Additive; no migration. `degraded` also when the document store is not writable or the database is behind the code. The installer and update.sh stop when database, migrations or storage are not `ok`.
     - 0.15.866 (2026-11-29): `PUT /settings/register-links` accepts what `GET` returns (N-030; no migration). Additive. The body may keep `version` (the precondition when there is no If-Match header; the header wins) and `can_edit` (ignored); the link items already ignored the read only `target_record_type` and `target_state`. Any other unknown key is still refused. No table, grant or permission change.
     - 0.15.586 (2026-11-28): Settings > Register links on the D60 table (migration 0713, mirror `db/sql/712_register_link_catalogue.sql`). Additive. `GET /settings/register-links` (`listRegisterLinkCatalogue`, every signed-in user) lists every declared link of `register_links`, switched-off ones included, with the version; `PUT /settings/register-links` (`saveRegisterLinkCatalogue`, System Admin, reason, If-Match, audited) switches a link on or off, sets `enforce` and `same_site`, and declares a new link; a link is switched off, never removed, and its register, field and target never change. New column `register_links.rev` (version). The picker, the check and the orphan report stay D60 (`GET /registers/{key}/links`, `GET /registers/{key}/link-options/{field}`).
     - 0.15.564 (2026-11-28): the missing photo indicator (D6, no migration, no table). Additive and read only. `DocumentSlot` gains `photo_min_count` and `photos_missing`, from the `photo_rules.min_count` of the document type (set in Settings > Documents) and the current image files of the slot. They inform only; nothing is blocked. No new right: the slots are shown to whoever can already see the task.
@@ -7774,7 +7774,7 @@ paths:
       tags: [system]
       operationId: getHealth
       summary: Health for an external monitor (no session; words only)
-      description: 'For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code''s migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
+      description: 'For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
       security: []
       responses:
         '200':
@@ -23191,7 +23191,7 @@ paths:
       parameters:
       - {name: scope, in: query, schema: {type: string, enum: [region, team]}}
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
-      - {name: team, in: query, schema: {type: string, description: 'A code of the StatusUpdateTeam list (Settings > Registers > Lists), active or not.'}}
+      - {name: team, in: query, schema: {type: string, enum: [cw, te]}}
       - {name: week_start, in: query, schema: {type: string, format: date}}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
@@ -31797,13 +31797,17 @@ components:
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     FinanceBudgetReportLine:
       type: object
-      required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, over, progress_pct, ev, cpi, eac, vac]
+      required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, over, progress_pct, ev, cpi, eac, vac, pv, spi, start, finish]
       properties:
         progress_pct: { type: [number, 'null'], description: '0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks.' }
         ev: { type: [number, 'null'], description: '0.15.594. Earned value = planned x progress. null when progress is null.' }
         cpi: { type: [number, 'null'], description: '0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown.' }
         eac: { type: [number, 'null'], description: '0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero.' }
         vac: { type: [number, 'null'], description: '0.15.594. Variance at completion = planned minus EAC.' }
+        pv: { type: [number, 'null'], description: '0.15.1369. Planned value = planned x the share of the schedule window passed today (a straight line from the earliest start to the latest finish of the milestone-counting tasks of the line). null without a usable window.' }
+        spi: { type: [number, 'null'], description: '0.15.1369. Schedule performance index = earned value / planned value; null when either is missing or planned value is 0.' }
+        start: { type: [string, 'null'], format: date, description: '0.15.1369. Start of the window PV uses (earliest task start, else actual start).' }
+        finish: { type: [string, 'null'], format: date, description: '0.15.1369. End of the window PV uses (latest task planned date, else due date).' }
         scope: { type: string, enum: [site, party] }
         ref: { type: string, format: uuid }
         label: { type: string }
@@ -31823,6 +31827,32 @@ components:
         planned: { type: number }
         actual: { type: number }
         paid: { type: number }
+    FinanceBudgetRegion:
+      type: object
+      required: [region_id, code, name_en, name_ar, planned, actual, pv, ev, cpi, spi, lines, lines_without_progress]
+      description: '0.15.1369. Roll-up of the site lines of one region. The sums cover only the lines whose progress is known; lines_without_progress counts the others.'
+      properties:
+        region_id: { type: integer }
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        planned: { type: number }
+        actual: { type: number }
+        pv: { type: number }
+        ev: { type: number }
+        cpi: { type: [number, 'null'] }
+        spi: { type: [number, 'null'] }
+        lines: { type: integer }
+        lines_without_progress: { type: integer }
+    FinanceBudgetTrendPoint:
+      type: object
+      required: [month, pv, ev, ac]
+      description: '0.15.1369. The site lines together at the end of a month (the last point is today): planned value, earned value and the cumulative actual cost.'
+      properties:
+        month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+        pv: { type: number }
+        ev: { type: number }
+        ac: { type: number }
     FinanceBudgetReport:
       type: object
       required: [available, currency, lines, totals]
@@ -31830,6 +31860,8 @@ components:
         available: { type: boolean }
         currency: { type: string }
         lines: { type: array, items: {$ref: '#/components/schemas/FinanceBudgetReportLine'} }
+        regions: { type: array, items: {$ref: '#/components/schemas/FinanceBudgetRegion'}, description: '0.15.1369. Absent while the caller reads no invoices.' }
+        trend: { type: array, items: {$ref: '#/components/schemas/FinanceBudgetTrendPoint'}, description: '0.15.1369. 12 points, oldest first. Absent while the caller reads no invoices.' }
         totals:
           anyOf:
           - type: object
@@ -38329,12 +38361,9 @@ components:
         status: { type: string, enum: [ok, degraded, down] }
         checks:
           type: object
-          required: [database, migrations, storage, mail, integrity, jobs, pdf]
+          required: [database, mail, integrity, jobs]
           properties:
             database: { type: string, enum: [ok, down] }
-            migrations: { type: string, enum: [ok, behind, unmanaged, unknown], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
-            storage: { type: string, enum: [ok, failing, unknown], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
-            pdf: { type: string, enum: [ok, missing, unknown], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
             mail: { type: string, enum: [ok, disabled, unverified, failing, unknown] }
             integrity: { type: string, enum: [ok, broken, unknown] }
             jobs: { type: string, enum: [ok, failing, unknown] }
@@ -39172,52 +39201,6 @@ components:
               tasks: { type: integer }
               done: { type: integer }
               rank: { type: [integer, 'null'] }
-    SiteCompareSide:
-      type: object
-      required: [id, site_code, region_id, status, tasks]
-      properties:
-        id: { type: string, format: uuid }
-        site_code: { type: string }
-        name: { type: [string, 'null'] }
-        name_ar: { type: [string, 'null'] }
-        region_id: { type: integer }
-        status: { type: string }
-        current_milestone: { type: [string, 'null'] }
-        delivery_scenario: { type: [string, 'null'] }
-        project_phase: { type: [string, 'null'] }
-        tasks:
-          type: object
-          required: [applicable, approved, open, overdue, worst_delay_days]
-          properties:
-            applicable: { type: integer }
-            approved: { type: integer }
-            open: { type: integer }
-            overdue: { type: integer }
-            worst_delay_days: { type: integer }
-    SiteCompare:
-      type: object
-      required: [as_of, a, b, stages]
-      properties:
-        as_of: { type: string, format: date }
-        a: { $ref: '#/components/schemas/SiteCompareSide' }
-        b: { $ref: '#/components/schemas/SiteCompareSide' }
-        stages:
-          type: array
-          items:
-            type: object
-            required: [code, seq, name_en]
-            properties:
-              code: { type: string }
-              seq: { type: integer }
-              name_en: { type: string }
-              name_ar: { type: [string, 'null'] }
-              a_state: { type: [string, 'null'] }
-              a_days: { type: [integer, 'null'] }
-              a_finished: { type: [string, 'null'] }
-              b_state: { type: [string, 'null'] }
-              b_days: { type: [integer, 'null'] }
-              b_finished: { type: [string, 'null'] }
-              diff_days: { type: [integer, 'null'], description: 'b minus a; set when both sides have days.' }
     StageTimesReport:
       type: object
       required: [as_of, stages, slowest_sites]
@@ -39341,7 +39324,7 @@ components:
       properties:
         scope: {type: string, enum: [region, team]}
         region_id: {type: integer, minimum: 1, maximum: 99, description: 'Required for a region update; optional for a team update (omitted = all regions).'}
-        team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
+        team: {type: string, enum: [cw, te], description: 'Required for a team update.'}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
     StatusUpdatePatch:

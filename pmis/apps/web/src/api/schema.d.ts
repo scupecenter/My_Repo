@@ -22774,6 +22774,14 @@ export interface components {
             eac: number | null;
             /** @description 0.15.594. Variance at completion = planned minus EAC. */
             vac: number | null;
+            /** @description 0.15.1369. Planned value: planned x the share of the schedule window passed (straight line). */
+            pv: number | null;
+            /** @description 0.15.1369. Schedule performance index = EV / PV. */
+            spi: number | null;
+            /** Format: date */
+            start: string | null;
+            /** Format: date */
+            finish: string | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -22794,10 +22802,32 @@ export interface components {
             actual: number;
             paid: number;
         };
+        FinanceBudgetRegion: {
+            region_id: number;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            planned: number;
+            actual: number;
+            pv: number;
+            ev: number;
+            cpi: number | null;
+            spi: number | null;
+            lines: number;
+            lines_without_progress: number;
+        };
+        FinanceBudgetTrendPoint: {
+            month: string;
+            pv: number;
+            ev: number;
+            ac: number;
+        };
         FinanceBudgetReport: {
             available: boolean;
             currency: string;
             lines: components["schemas"]["FinanceBudgetReportLine"][];
+            regions?: components["schemas"]["FinanceBudgetRegion"][];
+            trend?: components["schemas"]["FinanceBudgetTrendPoint"][];
             totals: {
                 site: components["schemas"]["FinanceBudgetTotals"];
                 party: components["schemas"]["FinanceBudgetTotals"];
@@ -30144,45 +30174,6 @@ export interface components {
                 rank?: number | null;
             }[];
         };
-        SiteCompareSide: {
-            /** Format: uuid */
-            id: string;
-            site_code: string;
-            name?: string | null;
-            name_ar?: string | null;
-            region_id: number;
-            status: string;
-            current_milestone?: string | null;
-            delivery_scenario?: string | null;
-            project_phase?: string | null;
-            tasks: {
-                applicable: number;
-                approved: number;
-                open: number;
-                overdue: number;
-                worst_delay_days: number;
-            };
-        };
-        SiteCompare: {
-            /** Format: date */
-            as_of: string;
-            a: components["schemas"]["SiteCompareSide"];
-            b: components["schemas"]["SiteCompareSide"];
-            stages: {
-                code: string;
-                seq: number;
-                name_en: string;
-                name_ar?: string | null;
-                a_state?: string | null;
-                a_days?: number | null;
-                a_finished?: string | null;
-                b_state?: string | null;
-                b_days?: number | null;
-                b_finished?: string | null;
-                /** @description b minus a; set when both sides have days. */
-                diff_days?: number | null;
-            }[];
-        };
         StageTimesReport: {
             /** Format: date */
             as_of: string;
@@ -30277,8 +30268,11 @@ export interface components {
             scope: "region" | "team";
             /** @description Required for a region update; optional for a team update (omitted = all regions). */
             region_id?: number;
-            /** @description Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists). */
-            team?: string;
+            /**
+             * @description Required for a team update.
+             * @enum {string}
+             */
+            team?: "cw" | "te";
             health: components["schemas"]["StatusHealth"];
             summary: string;
         };
@@ -58795,7 +58789,7 @@ export interface operations {
             query?: {
                 scope?: "region" | "team";
                 region_id?: number;
-                team?: string;
+                team?: "cw" | "te";
                 week_start?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
