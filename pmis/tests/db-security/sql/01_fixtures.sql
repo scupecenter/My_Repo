@@ -101,6 +101,10 @@ INSERT INTO secsuite_ids SELECT 'T_ALICE_BOB',
 SET app.user_id = '00000000-0000-4000-8000-00000000a003';
 SELECT msg_reply((SELECT value::uuid FROM secsuite_ids WHERE name = 'T_ALICE_BOB'), 'Synthetic reply');
 
+-- MSG-1 GAP-2: Alice has one saved reply; Carol has none and must never see Alice's.
+SET app.user_id = '00000000-0000-4000-8000-00000000a002';
+INSERT INTO secsuite_ids SELECT 'SR_ALICE', msg_saved_reply_save(NULL, 'Synthetic saved reply', 'Synthetic saved text') ->> 'id';
+
 -- Announcements: A goes to Alice and Carol, B to Carol only, C to Alice and Carol (nobody has answered C).
 SET app.user_id = '00000000-0000-4000-8000-00000000a001';
 INSERT INTO secsuite_ids SELECT 'ANN_A', ann_send('Synthetic notice A', 'Synthetic body A', false,
