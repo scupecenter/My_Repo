@@ -4,6 +4,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { GeoService } from '../media/geo.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 
 export const JOB_HOUR = 2;
@@ -91,6 +92,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly geo: GeoService,
   ) {}
 
   get enabled(): boolean {
@@ -225,6 +227,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       return null;
     }
     const result: PolicyTickResult = { ...counts };
+    const geoDone = await this.mediaGeoScan();
+    if (geoDone > 0) result.mediaGeoScanned = geoDone;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
@@ -350,6 +354,28 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       return 0;
     }
     return n;
+  }
+
+  /**
+   * ML-06 (migration 6202): the scheduled geo scan, hourly, up to 100 images without a location row per run (the setting media.geotag must be on; the
+   * scheduler registry can switch it off). It reads the stored files in the job's own transaction and never replaces an existing row. Never throws.
+   */
+  private async mediaGeoScan(): Promise<number> {
+    if (!(await this.jobEnabled('media_geo_scan'))) return 0;
+    let done = 0;
+    const n = await this.runs.run('media_geo_scan', async (tx) => {
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.media_geo_scan')) AS ok`;
+      if (!lock[0]?.ok) return { n: 0, detail: { skipped: 'locked' } };
+      const r = await this.geo.scanJob(tx, 100);
+      done = r.done;
+      return { n: r.done, detail: { scanned: r.done, pending: r.pending } };
+    });
+    if (n === null) {
+      this.log.warn('media geo scan failed');
+      await this.syslog.write('error', 'media geo scan failed', {});
+      return 0;
+    }
+    return done;
   }
 
   /** 0629 (L5): the link triggers propose, never write: one proposal per trigger and source version, a notice to the entry holders of the target row. */
