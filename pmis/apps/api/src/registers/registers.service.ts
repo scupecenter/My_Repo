@@ -136,6 +136,7 @@ interface RecordRow {
   triage_by: string | null;
   triage_at: Date | null;
   triage_duplicate_of: string | null;
+  triage_assignee: string | null;
   triage_holder: boolean | null;
   triage_has_holder: boolean | null;
   pin_holds: boolean | null;
@@ -404,7 +405,7 @@ export class RegistersService {
         r.approved_by::text AS approved_by, r.source, r.version,
         k.kind, k.cell_id::text AS cell_id, k.rule::text AS rule, k.has_holder, k.is_holder, k.votes_needed, k.votes_done,
         reg_is_eligible(r.id, 'entry', ${actor}::uuid) AS entry_holder,
-        r.triage_state, r.triage_note, r.triage_by::text AS triage_by, r.triage_at, r.triage_duplicate_of::text AS triage_duplicate_of,
+        r.triage_state, r.triage_note, r.triage_by::text AS triage_by, r.triage_at, r.triage_duplicate_of::text AS triage_duplicate_of, r.triage_assignee::text AS triage_assignee,
         CASE WHEN r.triage_state IN ('pending', 'deferred') THEN reg_is_eligible(r.id, 'approve', ${actor}::uuid) END AS triage_holder,
         CASE WHEN r.triage_state IN ('pending', 'deferred') THEN reg_has_holder(r.id, 'approve') END AS triage_has_holder,
         CASE WHEN r.ball_in_court_user_id IS NOT NULL AND r.state = 'entry' THEN reg_is_eligible(r.id, 'entry', r.ball_in_court_user_id) END AS pin_holds,
@@ -474,6 +475,12 @@ export class RegistersService {
     if (triage !== undefined) {
       if (!TRIAGE_STATES.includes(triage)) throw problems.validation([{ path: '/triage', code: 'invalid', message: `triage is one of ${TRIAGE_STATES.join(', ')}.` }]);
       conds.push(Prisma.sql`r.triage_state = ${triage}`);
+    }
+    // 0824: the queue of the person the assignment rules offered the record to ("Mine"); `me` is the signed-in user
+    const triageAssignee = oneParam(q, 'triage_assignee');
+    if (triageAssignee !== undefined) {
+      if (triageAssignee !== 'me') throw problems.validation([{ path: '/triage_assignee', code: 'invalid', message: 'triage_assignee is me.' }]);
+      conds.push(Prisma.sql`r.triage_assignee = ${auth.user.id}::uuid`);
     }
     const entity = oneParam(q, 'entity_id');
     if (entity !== undefined) {
@@ -574,7 +581,7 @@ export class RegistersService {
   private async dtos(auth: AuthContext, rows: RecordRow[]): Promise<Record<string, unknown>[]> {
     if (rows.length === 0) return [];
     const cells = [...new Set(rows.map((r) => r.cell_id).filter((x): x is string => !!x))];
-    const userIds = [...new Set(rows.flatMap((r) => [r.pinned, r.created_by, r.approved_by, r.triage_by]).filter((x): x is string => !!x))];
+    const userIds = [...new Set(rows.flatMap((r) => [r.pinned, r.created_by, r.approved_by, r.triage_by, r.triage_assignee]).filter((x): x is string => !!x))];
     const partyIds = [...new Set(rows.map((r) => r.external_party_id).filter((x): x is string => !!x))];
     const assignees = cells.length
       ? await this.db.tx.$queryRaw<{ cell_id: string; kind: string; ref_id: string; label: string; employee_id: string | null; status: string | null; deleted: boolean | null }[]>(Prisma.sql`
@@ -699,6 +706,7 @@ export class RegistersService {
           at: r.triage_at,
           duplicate_of: r.triage_duplicate_of,
           ...(r.triage_by && refs.get(r.triage_by) ? { by: refs.get(r.triage_by) } : {}),
+          ...(r.triage_assignee && refs.get(r.triage_assignee) ? { assignee: refs.get(r.triage_assignee) } : {}),
         };
       }
       const dc = docsOf.get(r.entity_id);

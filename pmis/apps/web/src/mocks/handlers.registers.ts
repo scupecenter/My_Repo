@@ -252,12 +252,13 @@ export const registerHandlers = [
     const tokens = [...new Set((u.get('q') ?? '').split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean))];
     if (tokens.length > 1000) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/q', code: 'too_many_codes' }] });
     const pasted = tokens.length > 1 ? tokens : null;
-    const q = pasted ? '' : (u.get('q') ?? '').trim().toLowerCase(), region = u.get('region_id'), state = u.get('state'), type = u.get('record_type'), site = u.get('site_id'), triage = u.get('triage');
+    const q = pasted ? '' : (u.get('q') ?? '').trim().toLowerCase(), region = u.get('region_id'), state = u.get('state'), type = u.get('record_type'), site = u.get('site_id'), triage = u.get('triage'), triageAssignee = u.get('triage_assignee');
     const limit = Math.min(Number(u.get('limit') ?? 50), 200), start = Number(u.get('cursor') ?? 0);
     const entity = u.get('entity_id'), allVersions = u.get('all_versions') === 'true';
     const all = R().records.filter((r) => r.register_key === def.register_key && (!entity || r.entity_id === entity) && (allVersions || entity || isLatest(r))).map(toRecord).filter((r) =>
       (!state || r.state === state) && (!type || r.record_type === type) && (!site || r.site_id === site) && (!region || String(r.region_id) === region)
       && (!triage || r.triage?.state === triage)
+      && (!triageAssignee || (triageAssignee === 'me' && r.triage?.assignee?.id === uid(viewer()?.employee_id ?? '')))
       && (!q || `${r.site_code ?? ''} ${Object.values(r.data).filter((x) => typeof x === 'string').join(' ')}`.toLowerCase().includes(q))
       && (!pasted || pasted.includes((r.site_code ?? '').toUpperCase())));
     const items = all.slice(start, start + limit);

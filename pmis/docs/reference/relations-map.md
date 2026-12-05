@@ -151,6 +151,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 **Role dialog tabs (N-042).** No new table and no new link. Layout only: the same role fields and the same `PATCH /roles/{id}` body, in three sections.
 **Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
+**Triage assignee (0824).** `register_records.triage_assignee` (uuid, FK `users`) and `triage_assigned_at` are filled by the trigger `reg_triage_assign` right after a record of a triage-enabled register enters `pending`: it calls `assign_rule_pick_record(record, 'approve')` of the assignment rules (0622, an eligible L2 holder of the register's Matrix row) and notifies the person (`task_assigned`). Nothing is decided by the rule: `reg_triage_act` (0340) is unchanged and any L2 holder still decides.
 
 ## 4. Gaps and proposals
 
