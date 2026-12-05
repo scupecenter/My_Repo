@@ -4094,9 +4094,9 @@
     "density": "Density",
     "density_comfortable": "Comfortable",
     "density_compact": "Compact",
+    "reset": "Reset view",
     "density_hint": "Compact fits more cards on the screen. Only the spacing changes, not the numbers.",
-    "saved_here": "These settings are saved in this browser and change only your own view.",
-    "reset": "Reset view"
+    "saved_here": "These settings are saved in this browser and change only your own view."
   },
   "dash": {
     "kpis": {
