@@ -1,9 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
+
+// Routes are lazy chunks (N-020): the first render of a page waits for its dynamic import, which can take longer than the default 1 s under load.
+configure({ asyncUtilTimeout: 5000 });
 
 // Node 24 (undici 7) builds the File objects of a multipart body from the global `File`, and jsdom replaces it, so MSW could not read an
 // upload ("Premature close"). While a body is parsed the global File is Node's own; the browser behaves the same way.
