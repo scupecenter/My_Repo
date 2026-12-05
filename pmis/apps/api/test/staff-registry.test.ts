@@ -318,6 +318,10 @@ describe('PATCH /staff-registry/{employee_id}', () => {
     expect(await norm('All')).toBe('All');
     expect(await norm('Region 99')).toBeNull();
     expect(await norm('Misrata')).toBeNull();
+    // owned by the definer role like every internal function (2805)
+    expect((await db.query(`SELECT pg_get_userbyid(proowner) AS o FROM pg_proc WHERE oid = 'public.staff_region_normalise(text)'::regprocedure`)).rows[0].o).toBe('pmis_definer');
+    // the data sanity check of the migration: every stored region normalises (the migration stops and names the values otherwise)
+    expect((await db.query(`SELECT 1 FROM staff_registry WHERE region <> 'All' AND public.staff_region_normalise(region) IS NULL`)).rowCount).toBe(0);
     // nothing in the table is left on an old name, and the table refuses one
     expect((await db.query(`SELECT 1 FROM staff_registry WHERE region NOT IN ('All') AND region !~ '^Region [0-9]{1,2}$'`)).rowCount).toBe(0);
     await expect(db.query(`UPDATE staff_registry SET region = 'Tripoli' WHERE employee_id = $1`, [row!.employee_id])).rejects.toThrow();

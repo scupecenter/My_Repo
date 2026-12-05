@@ -25,6 +25,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
                                                                                     WHEN 5 THEN 'benghazi' WHEN 6 THEN 'gm' WHEN 7 THEN 'sebha' END) LIMIT 1)
   END
 $$;
+ALTER FUNCTION staff_region_normalise(text) OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION staff_region_normalise(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION staff_region_normalise(text) TO pmis_definer;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT EXECUTE ON FUNCTION staff_region_normalise(text) TO pmis_app; END IF; END $$;
@@ -35,6 +36,17 @@ COMMENT ON COLUMN staff_registry.region_legacy IS '2805: the home region this ro
 ALTER TABLE staff_registry DROP CONSTRAINT IF EXISTS staff_registry_region_check;
 UPDATE staff_registry s SET region_legacy = s.region, region = public.staff_region_normalise(s.region)
  WHERE s.region <> 'All' AND s.region !~ '^Region [0-9]{1,2}$' AND public.staff_region_normalise(s.region) IS NOT NULL;
+-- Data sanity check: a row whose region the normaliser cannot map would make the new CHECK fail with no hint. Name the values first and stop (this block
+-- changes nothing; the UPDATE above only touched rows it could map, so a re-run after fixing the rows is safe).
+DO $$
+DECLARE n integer; vals text;
+BEGIN
+  SELECT count(*), string_agg(DISTINCT quote_literal(region), ', ') INTO n, vals FROM staff_registry
+   WHERE region <> 'All' AND (region !~ '^Region [0-9]{1,2}$' OR public.staff_region_normalise(region) IS NULL);
+  IF n > 0 THEN
+    RAISE EXCEPTION '2805: % staff_registry row(s) hold a region that does not normalise to a seeded region: %. Fix these rows, then run again.', n, vals;
+  END IF;
+END $$;
 ALTER TABLE staff_registry ADD CONSTRAINT staff_registry_region_check CHECK (region = 'All' OR region ~ '^Region [0-9]{1,2}$');
 COMMENT ON COLUMN staff_registry.region IS '2805: the home region as "Region N" (the region id) or All, for display only; it never limits who sees the row (assignments do, B3). 0142 stored the old names.';
 
