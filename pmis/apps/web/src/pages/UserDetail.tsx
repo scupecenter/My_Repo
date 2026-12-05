@@ -21,6 +21,7 @@ import { isAdmin } from '@/lib/perm';
 import { fmtDateTime } from '@/lib/time';
 import { MfaBadge, STATUS_TONE } from './Users';
 import { DateInput } from '@/components/DateInput';
+import { EntityRelated } from '@/components/EntityRelated';
 
 function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignment[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -185,6 +186,7 @@ export function UserDetailPage() {
         )}
         </div>
       </div>
+      <EntityRelated kind="user" id={u.id} />
       <section className="card p-4">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 className="me-auto font-bold">{t('users.assignments')}</h2>
