@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { team } from './reg-helpers';
 import { plainAdmin } from './wf-helpers';
 
-/** FINAL-R2 / migration 1094 (contract 0.15.1094): the default auto-read rules are loaded into the engine of 0857. */
+/** FINAL-R2 / migration 8021 (contract 0.15.8021): the default auto-read rules are loaded into the engine of 8020. */
 let app: NestExpressApplication;
 let db: PgClient;
 

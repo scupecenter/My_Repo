@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { team } from './reg-helpers';
 import { plainAdmin } from './wf-helpers';
 
-/** FINAL-S2 / migration 1111 (contract 0.15.1111): the rest of the default auto-fill rules are loaded into the engine of 0857. */
+/** FINAL-S2 / migration 8022 (contract 0.15.8022): the rest of the default auto-fill rules are loaded into the engine of 8020. */
 let app: NestExpressApplication;
 let db: PgClient;
 

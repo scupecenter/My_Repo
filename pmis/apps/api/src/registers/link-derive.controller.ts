@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { LinkDeriveService } from './link-derive.service';
 
-/** The auto-fill rules of the register links (contract tag `settings`, 0.15.857, L1). */
+/** The auto-fill rules of the register links (contract tag `settings`, 0.15.8020, L1). */
 @Controller('settings/register-link-derive')
 export class LinkDeriveController {
   constructor(private readonly svc: LinkDeriveService) {}

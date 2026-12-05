@@ -10,7 +10,7 @@ import { linkDerivePutSchema } from './link-derive.schema';
 interface DeriveJson { rules: unknown[]; version: number; updated_at: string | null; updated_by: string | null }
 
 /**
- * L1 (contract 0.15.857): the rules that copy a field of the linked record into an empty field of the record that holds the link (setting `registers.link_derive`).
+ * L1 (contract 0.15.8020): the rules that copy a field of the linked record into an empty field of the record that holds the link (setting `registers.link_derive`).
  * Every signed-in user reads them (the record form needs them); the write goes through admin_save_link_derive (admin.settings edit for all regions, reason, If-Match,
  * audited). The values to copy come from register_link_derive, under the caller's own register rights.
  */
