@@ -196,3 +196,11 @@ to these kinds, so a person with many waiting items gets the first 30 mails in a
 ## Map tiles (optional)
 
 `install-map-tiles.sh` builds the road map tiles of the site map on this server from free OpenStreetMap data (zoom 5 to 11, about 100 MB, run once). See `docs/ops/map-tiles.md`.
+
+## Other scripts in this folder
+
+- `reset-two-factor.sh <email>`: run as root on the server when the only System Admin lost the authenticator and no other admin can reset it in Users & Roles (ADR 0014). It resets the user's two-factor so the user enrols again, or switches it off.
+- `test-map-tiles.sh`: checks of `install-map-tiles.sh` that need no root and no network (tile counts and the dry run).
+- `test-migration-glob.sh`: regression check that every loop of the installer takes every numeric migration folder, not only those that start with 0.
+- `test-nginx-headers.sh`: checks that the HTTPS server and every location of the generated nginx site carry the four security headers.
+
