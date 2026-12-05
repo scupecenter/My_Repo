@@ -13990,6 +13990,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/locks/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The one list of every open lock (0.15.4840)
+         * @description 0.15.4840. Read only. Reads the view `locks_open` as the caller (System Admin, settings view); the lock stores keep their own row-level security. `kind` narrows to one kind. At most 500 rows, newest first; `truncated` says more exist. No lock or unlock here: each kind keeps the door that owns it.
+         */
+        get: operations["listOpenLocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks": {
         parameters: {
             query?: never;
@@ -17025,6 +17045,18 @@ export interface components {
                 source_field: string;
                 sort_order?: number;
                 is_active?: boolean;
+            }[];
+        };
+        OpenLocks: {
+            truncated: boolean;
+            items: {
+                kind: string;
+                target: string;
+                scope: string | null;
+                reason: string | null;
+                locked_by: string | null;
+                /** Format: date-time */
+                locked_at: string;
             }[];
         };
         StartChecklist: {
@@ -56690,6 +56722,30 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listOpenLocks: {
+        parameters: {
+            query?: {
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open locks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenLocks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listEntityLocks: {
