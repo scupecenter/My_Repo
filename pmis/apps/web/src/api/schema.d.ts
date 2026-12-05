@@ -16878,7 +16878,7 @@ export interface components {
                  */
                 type: "inner" | "left";
             };
-            /** @description 0.15.608. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
+            /** @description 0.15.4931. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
             calc?: {
                 label_en: string;
                 label_ar?: string;
@@ -16887,7 +16887,7 @@ export interface components {
                 a: string;
                 b: string;
             }[];
-            /** @description 0.15.608. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`. */
+            /** @description 0.15.4931. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`. */
             colours?: {
                 column: string;
                 /** @enum {string} */
@@ -17134,7 +17134,7 @@ export interface components {
                 width?: "narrow" | "normal" | "wide";
             }[];
             truncated: boolean;
-            /** @description 0.15.608. Cells painted by the colour rules of the run. */
+            /** @description 0.15.4931. Cells painted by the colour rules of the run. */
             cell_colours?: {
                 row: number;
                 column: string;
