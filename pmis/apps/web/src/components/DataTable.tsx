@@ -19,7 +19,7 @@ export type DataCol<T> = {
  * It renders the same markup a hand-written table had (the class props carry each screen's look), so a screen that moves to it looks and behaves as before.
  * Search, export and column prefs are the job of StandardTable and the wide tables; this has none, on purpose.
  */
-export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow, ariaLabel, detail, onRowClick, noHead }: {
+export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs, emptyRow, ariaLabel, detail, onRowClick, noHead, before, rowActivate }: {
   cols: DataCol<T>[];
   rows: T[];
   rowKey: (r: T) => string;
@@ -30,7 +30,7 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
   headRowClass?: string;
   thClass?: string;
   tdClass?: string;
-  rowClass?: string;
+  rowClass?: string | ((r: T) => string);
   rowTestId?: (r: T) => string;
   rowAttrs?: (r: T) => Record<string, string | undefined>;
   /** the row the screen shows when there are no items (kept exactly as the screen had it) */
@@ -43,6 +43,10 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
   onRowClick?: (r: T) => void;
   /** a table the screen wrote without a header row */
   noHead?: boolean;
+  /** a full-width row above an item (a group heading), when the screen has one; nothing when it returns null */
+  before?: (r: T, i: number) => ReactNode;
+  /** the rows can be focused and Enter on one does what a click does (needs onRowClick) */
+  rowActivate?: boolean;
 }) {
   const j = (...p: (string | undefined)[]) => p.filter(Boolean).join(' ') || undefined;
   return (
@@ -51,9 +55,10 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
         <tr className={headRowClass}>{cols.map((c) => <th key={c.id} scope="col" className={j(thClass, c.th)} {...c.thAttrs}>{c.head}</th>)}</tr>
       </thead>}
       <tbody data-testid={bodyTestId}>
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <Fragment key={rowKey(r)}>
-            <tr className={rowClass} data-testid={rowTestId?.(r)} {...rowAttrs?.(r)} onClick={onRowClick ? () => onRowClick(r) : undefined}>
+            {before?.(r, i)}
+            <tr className={typeof rowClass === 'function' ? rowClass(r) : rowClass} data-testid={rowTestId?.(r)} {...rowAttrs?.(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} tabIndex={rowActivate ? 0 : undefined} onKeyDown={rowActivate && onRowClick ? (e) => { if (e.key === 'Enter') onRowClick(r); } : undefined}>
               {cols.map((c) => <td key={c.id} className={j(tdClass, c.td)} {...c.tdAttrs?.(r)}>{c.cell(r)}</td>)}
             </tr>
             {detail?.(r)}
