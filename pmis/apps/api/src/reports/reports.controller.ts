@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { Auth } from '../auth/decorators';
+import { etagHeader } from '../common/etag';
 import type { AuthContext } from '../auth/auth.types';
 import { PdfService } from '../pdf/pdf.service';
 import { ExportAction } from '../security/export-lock';
@@ -12,6 +13,21 @@ import { ReportsService } from './reports.service';
 @Controller()
 export class ReportsController {
   constructor(private readonly svc: ReportsService, private readonly pdf: PdfService, private readonly schedules: ReportSchedulesService) {}
+
+  /** Settings > Reports: logo, header, formats per role, row limit, hidden reports, log retention (a reason and If-Match to change; audited). */
+  @Get('settings/reports')
+  async getConfig(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getConfig();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/reports')
+  async putConfig(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putConfig(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 
   @Get('reports/library')
   library() {
@@ -60,8 +76,9 @@ export class ReportsController {
   @ExportAction()
   @Post('reports/:key/pdf')
   async pdfOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    await this.svc.requireFormat('pdf');
     const run = await this.svc.run(auth, key, body);
-    const buf = await this.pdf.renderHtml(reportHtml(run), { orientation: 'landscape', title: run.title_en });
+    const buf = await this.pdf.renderHtml(reportHtml(run, await this.svc.logoDataUri(run)), { orientation: 'landscape', title: run.title_en });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.pdf"`);
     res.setHeader('Cache-Control', 'no-store');
