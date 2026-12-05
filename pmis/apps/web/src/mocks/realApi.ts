@@ -241,6 +241,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/documents'],
   ['post', '/exports/zip'],
   ['get', '/exports/zip/:id/download'],
+  // U-07 (contract 0.15.4231): the one export door.
+  ['get', '/exports/kinds'],
+  ['post', '/exports'],
+  ['get', '/exports'],
+  ['get', '/exports/:id/download'],
   ['get', '/jobs/:id'],
   ['get', '/document-library'],
   ['post', '/document-library'],
