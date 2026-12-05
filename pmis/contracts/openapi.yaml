@@ -40,6 +40,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.5147 (2026-12-05, LNK-28 follow-up): the switch `status.site_link` (5146) now also covers `task_id` and `issue_id` of `POST /status-updates` and `PATCH /status-updates/{update_id}` (migration 5147, mirror `db/sql/5147_status_link_task_issue.sql`; in-place patch of the two gate calls). Additive in effect only: while the switch is off a task or issue link is refused 403 `action_forbidden` like a site; clearing is allowed. No table, column, setting, permission key or grant.
     - 0.15.5146 (2026-12-05, LNK-28 follow-up; reconciles gap 28 / 0.15.4230 onto 0.15.5130): the switch `status.site_link` for the links of a weekly status update (migration 5146, mirror `db/sql/5146_status_link_setting.sql`). Additive. The columns `site_id`, `task_id` and `issue_id` are the 5130 ones (no 4230 column). `GET /status-updates` gains the `site_id` filter. The feature ships off: `GET`/`PUT /settings/status-site-link` (`StatusSiteLink`, `StatusSiteLinkInput`: `enabled` and a `reason`; every signed-in user reads, a System Admin or an all-regions delegate of `admin.settings` writes, step-up, If-Match, audited `status_site_link_update`) holds the setting. While it is off, a `site_id` on `POST`/`PATCH /status-updates` is refused (403 `action_forbidden`); clearing a link is always allowed. No permission change.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -17306,7 +17307,7 @@ paths:
       tags: [settings]
       operationId: setStatusSiteLink
       summary: Switch the site on a status update (System Admin or all-regions delegate, step-up, reason, If-Match, audited)
-      description: 0.15.5146. Audited as `status_site_link_update`. While off, a `site_id` on `POST /status-updates` or `PATCH /status-updates/{update_id}` is refused 403 `action_forbidden`.
+      description: 0.15.5146. Audited as `status_site_link_update`. While off, a `site_id`, `task_id` or `issue_id` (from 0.15.5147 the task and issue are covered too) on `POST /status-updates` or `PATCH /status-updates/{update_id}` is refused 403 `action_forbidden`; clearing a link is always allowed.
       x-step-up: true
       x-db-path: admin_set_status_site_link
       parameters:

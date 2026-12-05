@@ -210,3 +210,39 @@ describe('A1-18 status update links (migration 5130, switch 5146)', () => {
     expect(ok.body.site).toMatchObject({ id: site.id, site_code: site.code });
   });
 });
+
+describe('the switch covers the task and the issue (5147)', () => {
+  const fx = async () => {
+    const site = await makeSite(db, A, { prefix: 'LNK' });
+    const task = await makeTask(db, site, 'A1');
+    const issue = (await db.query(`INSERT INTO issues (site_id, region_id, title, owner_text, raised_date, status) VALUES ($1, $2, 'Gate issue', 'QA', cal_today(), 'open') RETURNING id::text AS id`, [site.id, A])).rows[0].id as string;
+    return { site, task, issue };
+  };
+  const setSwitch = (on: boolean) => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'status.site_link'`, [JSON.stringify({ enabled: on })]);
+
+  it('while off a task or an issue alone is refused 403 on post and edit, and nothing is stored', async () => {
+    const { task, issue } = await fx();
+    await setSwitch(false);
+    const before = (await db.query('SELECT count(*)::int AS n FROM status_updates')).rows[0].n as number;
+    expect((await leadA.api.call('post', '/status-updates', input({ task_id: task }))).status).toBe(403);
+    expect((await leadA.api.call('post', '/status-updates', input({ issue_id: issue }))).status).toBe(403);
+    expect((await db.query('SELECT count(*)::int AS n FROM status_updates')).rows[0].n).toBe(before);
+    const c = await leadA.api.call('post', '/status-updates', input());
+    expect(c.status).toBe(201);
+    expect((await leadA.api.call('patch', `/status-updates/${c.body.id}`, { task_id: task }, { 'If-Match': '"1"' })).status).toBe(403);
+    expect((await leadA.api.call('patch', `/status-updates/${c.body.id}`, { issue_id: issue }, { 'If-Match': '"1"' })).status).toBe(403);
+    expect((await db.query('SELECT version FROM status_updates WHERE id = $1', [c.body.id])).rows[0].version).toBe(1);
+  });
+
+  it('while on they are stored, and clearing them is allowed again after the switch goes off', async () => {
+    const { site, task, issue } = await fx();
+    await setSwitch(true);
+    const c = await leadA.api.call('post', '/status-updates', input({ site_id: site.id, task_id: task, issue_id: issue }));
+    expect(c.status).toBe(201);
+    expect(c.body).toMatchObject({ task: { id: task }, issue: { id: issue } });
+    await setSwitch(false);
+    const e = await leadA.api.call('patch', `/status-updates/${c.body.id}`, { site_id: null, task_id: null, issue_id: null }, { 'If-Match': '"1"' });
+    expect(e.status).toBe(200);
+    expect(e.body).toMatchObject({ site: null, task: null, issue: null });
+  });
+});

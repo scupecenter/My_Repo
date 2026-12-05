@@ -19,3 +19,6 @@ PR #2084 first added its own `status_updates.site_id` (migration 4230). A1-18 ow
 
 ## Tests
 `apps/api/test/x-status-site.test.ts`, `apps/web/src/pages/statusSiteLink.test.tsx`, `apps/web/src/pages/StatusUpdates.test.tsx`.
+
+## Follow-up 5147 (task and issue)
+`x_status_link_gate` already took the task and the issue, but the doors passed NULL for them, so a task or issue link was accepted while the switch was off. Migration 5147 (mirror `db/sql/5147_status_link_task_issue.sql`) patches the two calls in place (anchored, idempotent) to pass `p_task` and `p_issue`. While off, a site, task or issue is refused 403 `action_forbidden`; clearing is always allowed. No table, column, setting, permission key or grant. The web dialog already hides all three fields while off.
