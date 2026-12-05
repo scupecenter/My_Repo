@@ -397,17 +397,11 @@ describe('hybrid mode list', () => {
       'PUT /me/drafts/:key', 'DELETE /me/drafts/:key',
       // Contract 0.13.2 (follow-up group C, migration 0068): a System Admin cancels an approved Quality snag record entered by mistake (Q267).
       'POST /registers/quality/records/:id/cancel-snag',
-      // Contract 0.14.0 (site creation, migration 0070, Q460; apps/api: sites): POST /sites creates a site draft, /site-drafts/* is its life. The template download, the
-      // upload and the batch review use the paths of 0.7.0 above (no endpoint was added for them).
-      'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id',
-      'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
-      // Contract 0.14.2 (settings screens, migration 0072; apps/api: calendar, settings): the official calendar confirmation (Q440) and the mail notification kinds (Q441).
-      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/mail-policy',
-      'PUT /settings/mail-policy',
-      // Contract 0.15.660: project start checklist
-      'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
-      // Contract 0.14.3 (Q462, migration 0073; apps/api: settings): the one-time historical-load document waiver. The "historical load" option of the batch screens uses the
-      // paths of 0.7.0 and 0.12.8 above (no endpoint was added for it); the badge reads the task fields.
+      // contract 0.14.0: site creation (Q460): the draft and its life
+      'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id', 'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
+      // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
+      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/calendar/engine', 'PUT /settings/calendar/engine', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
+      // contract 0.14.3: the one-time historical-load document waiver (Q462)
       'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
       // Contract 0.14.5 (apps/api: dashboard, site-map.service): the site map of the dashboard (OV-12, SC-10). `GET /sites?coordinates=` and the tower fields of the site use
       // the paths above.
