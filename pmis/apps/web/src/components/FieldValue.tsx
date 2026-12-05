@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { RegisterField } from '@/api/types';
+import { CustomLinkValue } from './CustomLinkField';
+import type { LinkRef } from '@/api/customLinks';
 import { showValue } from './RegisterFields';
 
 /**
@@ -32,6 +34,7 @@ export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; 
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   if (v === undefined || v === null || v === '') return <>{showValue(f, v, lang, t)}</>;
+  if ((f.type as string) === 'link') return <CustomLinkValue link={(f as { link?: LinkRef }).link} value={v} testid={testid} />;
   if (colors && f.type === 'list' && typeof v === 'string') {
     const o = f.options?.find((x) => x.value === v);
     if (o?.colour) return (

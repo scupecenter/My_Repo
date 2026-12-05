@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { LinkRef } from '@/api/customLinks';
+import { CustomLinkInput } from './CustomLinkField';
 import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RegisterField, SiteListItem } from '@/api/types';
@@ -94,6 +96,8 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
         </div>
       );
     }
+    case 'link':
+      return <CustomLinkInput id={id} link={(field as { link?: LinkRef }).link} value={value} onChange={onChange} disabled={ro} />;
     case 'warehouse_item':
       // the item code; the server keeps the item's id (RegisterRecord.refs gives the name back)
       return <input className="input mono" placeholder={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
