@@ -350,3 +350,6 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Assignment module keys (gap 33).** `user_role_assignment_modules.module_key` stays free text (no FK; the list is code plus custom registers). `unknownModuleKeys()` checks it at `tryAssign`/`tryUpdate`, matching on the part before the first dot like the database. `GET /assignments/unknown-modules` reports existing strays, read only.
 **Dashboard export timing diagnostic (test only, 2026-12-01).** No table, function, endpoint or setting. One logging-only test in `dashboard-perf.test.ts` reads the existing `dash_overview` and `GET /dashboard/export` and reports timings and plans. Nothing else reads or depends on it.
+
+
+**Login screen design refresh (2026-12-03, DAY1-15, 0.15.4642).** Render only: `.auth-card`, `.auth-badge`, `.auth-card .btn-accent` and `.auth-panel` rules on the design tokens in `apps/web/src/styles/index.css`; the brand panel of `AuthShell` (`apps/web/src/components/AuthShell.tsx`) and the badge of the login card (`apps/web/src/pages/Login.tsx`). No data link, table, API or permission change. Spec: `docs/specs/login-screen-refresh.md`.
