@@ -14,6 +14,7 @@ export function useRecordTemplateOps(registerKey: string) {
   const settle = () => void qc.invalidateQueries({ queryKey: ['record-templates', registerKey] });
   return {
     save: useMutation<RecordTemplate, ApiError, RecordTemplateInput>({ mutationFn: (body) => api.post('/record-templates', { body }), onSuccess: settle }),
+    setDefault: useMutation<RecordTemplate, ApiError, { id: string; on: boolean }>({ mutationFn: ({ id, on }) => api.post(`/record-templates/${id}/default`, { body: { default: on } }), onSuccess: settle }),
     archive: useMutation<RecordTemplate, ApiError, string>({ mutationFn: (id) => api.post(`/record-templates/${id}/archive`), onSuccess: settle }),
   };
 }

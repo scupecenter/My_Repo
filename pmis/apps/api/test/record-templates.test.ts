@@ -33,4 +33,26 @@ describe('personal record templates', () => {
     expect(row.rows[0]).toEqual({ is_active: false });
     expect((await ann.api.call('get', '/record-templates')).status).toBe(422);
   });
+
+  it('my default (0949): one per person and register, only my own, cleared on hide, others unaffected', async () => {
+    const ann = await actor(app, db, { grants: [['sites', 'view']] });
+    const ben = await actor(app, db, { grants: [['sites', 'view']] });
+    const mk = async (n: string, key = 'procurement') => (await ann.api.call('post', '/record-templates', { register_key: key, name: `${n} ${TAG}`, data: { remark: n } })).body;
+    const a = await mk('A'), b = await mk('B'), c = await mk('C', 'gecol');
+    expect(a.is_default).toBe(false);
+    expect((await ann.api.call('post', `/record-templates/${a.id}/default`, { default: true })).body).toMatchObject({ id: a.id, is_default: true });
+    expect((await ann.api.call('post', `/record-templates/${c.id}/default`, { default: true })).body.is_default).toBe(true);
+    expect((await ann.api.call('post', `/record-templates/${b.id}/default`, { default: true })).body.is_default).toBe(true);
+    const list = (await ann.api.call('get', '/record-templates?register_key=procurement')).body.items as { id: string; is_default: boolean }[];
+    expect(list.filter((t) => t.is_default).map((t) => t.id)).toEqual([b.id]);
+    expect(((await ann.api.call('get', '/record-templates?register_key=gecol')).body.items as { is_default: boolean }[]).map((t) => t.is_default)).toEqual([true]);
+    expect((await ben.api.call('post', `/record-templates/${b.id}/default`, { default: true })).status).toBe(404);
+    expect((await ann.api.call('post', `/record-templates/${b.id}/default`, { default: 'yes' })).status).toBe(422);
+    expect((await ann.api.call('post', `/record-templates/${b.id}/default`, { default: false })).body.is_default).toBe(false);
+    await ann.api.call('post', `/record-templates/${a.id}/default`, { default: true });
+    await ann.api.call('post', `/record-templates/${a.id}/archive`);
+    const after = await db.query('SELECT is_default FROM user_record_templates WHERE id = $1', [a.id]);
+    expect(after.rows[0]).toEqual({ is_default: false });
+    expect((await ann.api.call('post', `/record-templates/${a.id}/default`, { default: true })).status).toBe(404);
+  });
 });
