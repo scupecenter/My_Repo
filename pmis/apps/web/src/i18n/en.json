@@ -8930,12 +8930,19 @@
   "recTpl": {
     "start_from": "Start from",
     "mine": "My templates",
+    "shared": "Shared with the team",
     "previous": "Previous records",
     "save_as": "Save as template",
     "name": "Template name",
     "save": "Save",
     "saved": "Template saved",
-    "exists": "You already have a template with this name."
+    "exists": "You already have a template with this name.",
+    "share": "Share",
+    "unshare": "Unshare",
+    "make_default": "Set as default",
+    "is_default": "Default",
+    "shared_with_team": "Share with the team",
+    "hide": "Hide"
   },
   "homeScreen": {
     "title": "Home screen",
