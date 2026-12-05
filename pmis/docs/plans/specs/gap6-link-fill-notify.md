@@ -1,6 +1,6 @@
 # Approval-fill notifies the owner of the filled record (GAP-6)
 
-Status: built. Contract: 0.15.4204. Migration: 4204 (`4204_register_link_fill_notify`, mirror `db/sql/4204_register_link_fill_notify.sql`).
+Status: built. Contract: 0.15.4246. Migration: 4246 (`4246_register_link_fill_notify`, mirror `db/sql/4246_register_link_fill_notify.sql`).
 
 ## What it is
 
