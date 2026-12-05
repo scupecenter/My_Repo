@@ -11,7 +11,7 @@ import ar from '@/i18n/ar.json';
 /** Settings editable-values audit (migration 4003): Settings > Data > Other settings. Eleven cards, one audited door each. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/other' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
-const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl', 'amap', 'afull', 'alead'];
+const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl', 'amap', 'afull', 'alead', 'mcap'];
 
 describe('settings other (editable-values audit)', () => {
   it('shows the eleven cards with their seeded values and a save on each', async () => {
@@ -28,6 +28,23 @@ describe('settings other (editable-values audit)', () => {
     expect(screen.getByTestId('other-excl-value')).toBeChecked();
     expect(screen.getByTestId('other-afull-items')).toHaveValue('PM');
     expect(screen.getByTestId('other-alead-items')).toHaveValue('RFD_ACQ_TL\nCW_TL\nTE_TL');
+    expect(screen.getByTestId('other-mcap-value')).toHaveValue('20');
+  }, 30_000);
+
+  it('saves the security knobs with a reason and refuses out-of-range', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const cap = await screen.findByTestId('other-mcap-value');
+    await u.clear(cap);
+    await u.type(cap, '50');
+    await u.click(screen.getByTestId('other-save-mcap'));
+    await u.type(screen.getByTestId('other-dialog-reason'), 'Raise the mail cap for the rollout');
+    await u.click(screen.getByTestId('other-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ address_send_per_hour: number }>('/settings/gap-settings')).address_send_per_hour).toBe(50));
+    await u.clear(screen.getByTestId('other-mcap-value'));
+    await u.type(cap, '0');
+    expect(screen.getByTestId('other-save-mcap')).toBeDisabled();
   }, 30_000);
 
   it('saves the audit-visibility keys with a reason', async () => {

@@ -11837,7 +11837,10 @@
     "afull_title": "Audit Log full readers",
     "afull_hint": "Role codes whose holders read the whole Audit Log. Every role must exist.",
     "alead_title": "Audit Log Team Leads",
-    "alead_hint": "Role codes of the Team Leads: they read the rows of their own modules and regions. Every role must exist."
+    "alead_hint": "Role codes of the Team Leads: they read the rows of their own modules and regions. Every role must exist.",
+    "mcap_label": "Mails an hour (1 to 1000)",
+    "mcap_title": "Mails to arbitrary addresses",
+    "mcap_hint": "How many mails one person may send to addresses that are not users, per hour. Stops bulk mailing."
   },
   "training": {
     "label": "Training mode",

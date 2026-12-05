@@ -625,6 +625,7 @@ interface GapState {
   audit_entity_modules: Record<string, string>;
   audit_full_reader_roles: string[];
   audit_team_lead_roles: string[];
+  address_send_per_hour: number;
 }
 const gapSeed = (): GapState => ({
   approval_digest: { enabled: true, stale_days: 3, registers: {}, version: 0 },
@@ -638,6 +639,7 @@ const gapSeed = (): GapState => ({
   audit_entity_modules: { task: 'sites', site: 'sites', snag: 'quality', setting: 'settings' },
   audit_full_reader_roles: ['PM'],
   audit_team_lead_roles: ['RFD_ACQ_TL', 'CW_TL', 'TE_TL'],
+  address_send_per_hour: 20,
 });
 let gapStateValue = gapSeed();
 const gapState = () => gapStateValue;
@@ -1296,6 +1298,21 @@ export const settingsHandlers = [
       const st = gapState();
       if (slug === 'audit-full-reader-roles') st.audit_full_reader_roles = b.items as string[];
       else st.audit_team_lead_roles = b.items as string[];
+      return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+    })),
+  ...([['address-send-cap', 'address_send_per_hour', 1, 1000]] as const).map(([slug, field, lo, hi]) =>
+    http.put(`${B}/settings/gap-settings/${slug}`, async ({ request }) => {
+      const g = needAdmin(); if (g) return g;
+      const b = await body<{ value?: unknown; reason?: string } & Record<string, unknown>>(request);
+      const ok = typeof b.value === 'number' && Number.isInteger(b.value) && b.value >= lo && b.value <= hi;
+      const errs = [
+        ...(ok ? [] : [{ path: '/value', code: ok === false && typeof b.value === 'number' ? 'out_of_range' : 'invalid' }]),
+        ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+        ...Object.keys(b).filter((k) => !['value', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+      ];
+      if (errs.length) return fields(...errs);
+      const st = gapState();
+      st[field] = b.value as number;
       return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
     })),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)

@@ -16850,6 +16850,23 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/address-send-cap:
+    put:
+      tags: [settings]
+      operationId: setGapAddressSendCap
+      summary: Edit the per-sender cap of mails to arbitrary addresses
+      description: |
+        0.15.4004. Edits `mail.address_send_per_hour` (seeded 20 by migration 4004) through the audited door `admin_set_address_send_cap` (`admin.settings` edit for all regions, a step-up, a reason). 1 to 1000 mails an hour. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GapKnobBody'}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/gap-settings/om-team-assigned:
     put:
       tags: [settings]
@@ -37041,7 +37058,7 @@ components:
         off: {type: integer, minimum: 0}
     GapSettings:
       type: object
-      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned, calc_timezone, exclude_overrides, audit_entity_modules, audit_full_reader_roles, audit_team_lead_roles]
+      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned, calc_timezone, exclude_overrides, audit_entity_modules, audit_full_reader_roles, audit_team_lead_roles, address_send_per_hour]
       properties:
         approval_digest:
           type: object
@@ -37080,6 +37097,14 @@ components:
         audit_entity_modules: {type: object, additionalProperties: {type: string}}
         audit_full_reader_roles: {type: array, items: {type: string}}
         audit_team_lead_roles: {type: array, items: {type: string}}
+        address_send_per_hour: {type: integer}
+    GapKnobBody:
+      type: object
+      additionalProperties: false
+      required: [value, reason]
+      properties:
+        value: {type: integer}
+        reason: {type: string, minLength: 3}
     GapStringListBody:
       type: object
       required: [items, reason]
