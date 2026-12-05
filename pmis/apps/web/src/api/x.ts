@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { BlockedBy, Comment, CommentThreadSettings, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
+import type { BlockedBy, Comment, CommentThreadSettings, Follow, Notification, NotificationGroup, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
 
 /** Hooks of the phase 4b features X1 to X7 (contract 0.4.10 and 0.7.1). The server decides what a caller may see; nothing here widens it. */
 
@@ -8,11 +8,19 @@ import type { BlockedBy, Comment, CommentThreadSettings, Follow, Notification, P
 export type InboxFilter = { unread: boolean; snoozed: 'hide' | 'only' | 'include'; kind: string };
 export type InboxPage = Page<Notification> & { unread_count: number };
 
-export const useInbox = (f: InboxFilter) =>
+export const useInbox = (f: InboxFilter, enabled = true) =>
   useInfiniteQuery({
-    queryKey: ['notifications', 'inbox', f], initialPageParam: '' as string,
+    queryKey: ['notifications', 'inbox', f], initialPageParam: '' as string, enabled,
     queryFn: ({ pageParam }) => api.get<InboxPage>('/notifications', { query: { unread_only: f.unread || undefined, snoozed: f.snoozed, kind: f.kind || undefined, limit: 30, cursor: pageParam } }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
+  });
+
+/** FT-11 (0.15.4254): the inbox grouped by source record — one row per task/link, newest group first, with its items inside. */
+export type GroupedInboxPage = { groups: NotificationGroup[]; unread_count: number };
+export const useGroupedInbox = (f: InboxFilter, enabled = true) =>
+  useQuery({
+    queryKey: ['notifications', 'grouped', f], enabled,
+    queryFn: () => api.get<GroupedInboxPage>('/notifications/grouped', { query: { unread_only: f.unread || undefined, snoozed: f.snoozed, kind: f.kind || undefined, limit: 20 } }),
   });
 
 export function useNotificationOps() {
