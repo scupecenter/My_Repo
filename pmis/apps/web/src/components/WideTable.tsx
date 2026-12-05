@@ -109,6 +109,8 @@ export function WideTable<R extends WideTableRow>({
     }
   };
   const stick = (id: 'num' | 'site', z: number) => ({ position: 'sticky' as const, insetInlineStart: pin(FROZEN.find((c) => c.id === id)!, false, FROZEN).style?.insetInlineStart, zIndex: z });
+  const th = 'border-b border-e border-line bg-card2 px-2 text-xs font-semibold whitespace-nowrap overflow-hidden text-ellipsis';
+  const minW = (c: WideColumn) => c.minWidth ?? 150;
   // the extra frozen columns sit after # and Site ID: each one's start offset is the sum of the widths before it
   const fz = frozenKeys ?? [];
   const fzStart = (key: string): number | null => {
@@ -116,13 +118,8 @@ export function WideTable<R extends WideTableRow>({
     if (i < 0) return null;
     return NUM_W + ID_W + fz.slice(0, i).reduce((a, k) => a + minW(cols.find((c) => c.key === k) ?? { key: k, header: '' }), 0);
   };
-  const fzStyle = (c: WideColumn, z: number) => { const at = fzStart(c.key); return at === null ? {} : { position: 'sticky' as const, insetInlineStart: at, zIndex: z, width: minW(c), maxWidth: minW(c) }; };
-  const th = 'border-b border-e border-line bg-card2 px-2 text-xs font-semibold whitespace-nowrap';
-  const minW = (c: WideColumn) => c.minWidth ?? 150;
-  const name = (c: WideColumn, top: number, extra = '') => (
-    <th key={c.key} scope="col" title={c.title} className={`${th} text-start ${extra}`} style={{ position: 'sticky', top, zIndex: 30, height: HEAD, minWidth: minW(c), ...fzStyle(c, 40) }} data-testid={`wide-col-${c.key}`} data-frozen={fzStart(c.key) !== null ? 'true' : undefined}>{c.header}</th>
-  const th = 'border-b border-e border-line bg-card2 px-2 text-xs font-semibold whitespace-nowrap overflow-hidden text-ellipsis';
-  const minW = (c: WideColumn) => c.minWidth ?? 150;
+  const fzStyle = (c: WideColumn, z: number) => { const at = fzStart(c.key); return at === null ? {} : { position: 'sticky' as const, insetInlineStart: at, zIndex: z }; };
+  const fzAttr = (key: string) => (fzStart(key) !== null ? { 'data-frozen': 'true' } : {});
   // N-019: one column track per column (TableKit tracks): the # and Site ID columns pinned, then every data column. Header cells are placed by
   // grid line, so a section or group spans its columns (aria-colspan) and a column without a group spans the group and name rows (aria-rowspan).
   const trackCols = [...FROZEN, ...cols.map((c) => ({ id: c.key, px: minW(c) }))];
@@ -131,7 +128,7 @@ export function WideTable<R extends WideTableRow>({
   const at = new Map(cols.map((c, i) => [c.key, i + 3]));
   const place = (col: number, span: number, row: number, rows = 1) => ({ gridColumn: `${col} / span ${span}`, gridRow: `${row} / span ${rows}` });
   const name = (c: WideColumn, row: number, extra = '', rows = 1) => (
-    <div key={c.key} role="columnheader" title={c.title} className={`${th} flex items-center text-start ${extra}`} style={{ ...place(at.get(c.key)!, 1, row, rows), minWidth: 0 }} data-testid={`wide-col-${c.key}`} {...(rows > 1 ? { 'aria-rowspan': rows, 'data-span-rows': rows } : {})}>{c.header}</div>
+    <div key={c.key} role="columnheader" title={c.title} className={`${th} flex items-center text-start ${extra}`} style={{ ...place(at.get(c.key)!, 1, row, rows), minWidth: 0, ...fzStyle(c, 40) }} data-testid={`wide-col-${c.key}`} {...fzAttr(c.key)} {...(rows > 1 ? { 'aria-rowspan': rows, 'data-span-rows': rows } : {})}>{c.header}</div>
   );
   let gstart = 3;
   const groupCells = groups.map((g, i) => { const col = gstart; gstart += g.n; return { g, i, col }; });
@@ -157,8 +154,6 @@ export function WideTable<R extends WideTableRow>({
                   {midCells.map(({ g, col }) => {
                     const c = cols.find((x) => x.key === g.key)!;
                     return g.mid === null
-                      ? <th key={g.key} rowSpan={2} scope="col" title={col.title} className={`${th} text-start`} style={{ position: 'sticky', top: HEAD, zIndex: 30, height: HEAD * 2, minWidth: minW(col), ...fzStyle(col, 40) }} data-testid={`wide-col-${col.key}`} data-frozen={fzStart(col.key) !== null ? 'true' : undefined} data-span-rows="2">{col.header}</th>
-                      : <th key={g.key} colSpan={g.n} scope="colgroup" className={`${th} text-start`} style={{ position: 'sticky', top: HEAD, zIndex: 30, height: HEAD }} data-testid="wide-subgroup" data-span={g.n}>{g.mid}</th>;
                       ? name(c, 2, '', 2)
                       : <div key={g.key} role="columnheader" aria-colspan={g.n} className={`${th} flex items-center text-start`} style={place(col, g.n, 2)} data-testid="wide-subgroup" data-span={g.n}>{g.mid}</div>;
                   })}
@@ -182,8 +177,7 @@ export function WideTable<R extends WideTableRow>({
                     const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{noMarks(x.text) || t('sites.wide_not_entered')}</span>;
                     const isEditing = !!x.edit && editing?.row === r.id && editing.col === c.key;
                     return (
-                      <td key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason} className={`border-b border-e border-line px-2 ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'} ${fzStart(c.key) !== null ? `overflow-hidden ${bg}` : ''}`} style={fzStyle(c, 20)} data-frozen={fzStart(c.key) !== null ? 'true' : undefined} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
-                      <div role="cell" key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason ?? (x.text || undefined)} className={`min-w-0 ${isEditing ? 'overflow-visible' : 'overflow-hidden text-ellipsis'} border-b border-e border-line px-2 ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
+                      <div role="cell" key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason ?? (x.text || undefined)} className={`min-w-0 ${isEditing ? 'overflow-visible' : 'overflow-hidden text-ellipsis'} border-b border-e border-line px-2 ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'} ${fzStart(c.key) !== null ? bg : ''}`} style={fzStyle(c, 20)} {...fzAttr(c.key)} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
                         {isEditing && x.edit && editing ? (
                           <span className="flex flex-col gap-0.5">
                           <span className="flex items-center gap-1">

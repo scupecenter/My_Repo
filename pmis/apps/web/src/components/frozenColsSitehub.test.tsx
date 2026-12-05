@@ -23,16 +23,16 @@ describe('WideTable frozenKeys', () => {
   );
   it('freezes the listed columns after # (80) and Site ID (110), each at the sum of the widths before it', () => {
     const { container } = draw(['a', 'b']);
-    const a = container.querySelector('th[data-testid="wide-col-a"]') as HTMLElement, b = container.querySelector('th[data-testid="wide-col-b"]') as HTMLElement;
+    const a = container.querySelector('[role="columnheader"][data-testid="wide-col-a"]') as HTMLElement, b = container.querySelector('[role="columnheader"][data-testid="wide-col-b"]') as HTMLElement;
     expect(a.dataset.frozen).toBe('true');
     expect(a.style.insetInlineStart).toBe('190px');
     expect(b.style.insetInlineStart).toBe('390px');
-    expect(container.querySelector('th[data-testid="wide-col-c"]')?.getAttribute('data-frozen')).toBeNull();
-    const td = container.querySelector('td[data-col="a"]') as HTMLElement;
+    expect(container.querySelector('[role="columnheader"][data-testid="wide-col-c"]')?.getAttribute('data-frozen')).toBeNull();
+    const td = container.querySelector('[role="cell"][data-col="a"]') as HTMLElement;
     expect(td.dataset.frozen).toBe('true');
     expect(td.style.position).toBe('sticky');
     expect(td.className).toContain('bg-card');
-    expect((container.querySelector('td[data-col="c"]') as HTMLElement).dataset.frozen).toBeUndefined();
+    expect((container.querySelector('[role="cell"][data-col="c"]') as HTMLElement).dataset.frozen).toBeUndefined();
   });
   it('freezes nothing extra by default', () => {
     const { container } = draw();
