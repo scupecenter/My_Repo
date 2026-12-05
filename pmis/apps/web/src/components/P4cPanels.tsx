@@ -126,7 +126,7 @@ export function DismantleRnSelect({ siteId, part, value, onChange, editable, inv
 }
 
 /** 0181: the Procurement order of a warehouse receipt (optional); PR No., PO / WO No. and the contractor shown below it come from the order. */
-// C3-03 fill-on-pick: onPicked fires when an order is chosen so the record form can auto-fill from the linked order (same contract as RecordLinkSelect.onPicked in #2987). The RegisterDrawer wiring lands after #2982 + #2987 merge.
+// C3-03 fill-on-pick: onPicked fires when an order is chosen so the record form can auto-fill from the linked order (same contract as RecordLinkSelect.onPicked in #2987).
 export function WarehouseOrderSelect({ siteId, value, onChange, onPicked, editable, invalid, registerKey = 'warehouse', field = 'procurement_order_id' }: {
   registerKey?: 'warehouse' | 'car_dispatcher' | 'financial_advances' | 'issues' | 'quality' | 'change_control' | 'invoices'; field?: string;
   siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean;
@@ -155,7 +155,7 @@ export function WarehouseOrderSelect({ siteId, value, onChange, onPicked, editab
 }
 
 /** D58: the advance an expense or settlement belongs to (`advance_id`), picked from the approved advances of the site. */
-// C3-03 fill-on-pick: onPicked fires when an advance is chosen so the record form can auto-fill from the linked advance (same contract as RecordLinkSelect.onPicked in #2987). The RegisterDrawer wiring lands after #2982 + #2987 merge.
+// C3-03 fill-on-pick: onPicked fires when an advance is chosen so the record form can auto-fill from the linked advance (same contract as RecordLinkSelect.onPicked in #2987).
 export function AdvanceSelect({ siteId, value, onChange, onPicked, editable, invalid }: { siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; onPicked?: (entityId: string) => void; editable: boolean; invalid?: boolean }) {
   const { t } = useTranslation();
   const q = useAdvanceOptions(siteId, editable);

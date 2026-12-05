@@ -5513,6 +5513,8 @@
     "self_blocked": "You raised, found or fixed this snag: another approver must close it.",
     "votes": "Approvals {{done}} of {{needed}} (all members)",
     "pending_evidence": "Pending evidence (future date)",
+    "outside_geofence": "Outside geofence ({{m}} m)",
+    "outside_geofence_hint": "Taken more than {{radius}} m from the registered site point. Accepted; check it on review.",
     "evidence_accept": "Accept as proof",
     "evidence_reject": "Reject",
     "evidence_accept_prompt": "Why is this photo accepted as proof of the fix? (3 characters or more)",
@@ -8532,7 +8534,19 @@
     "partial": "Saving stopped after {{done}} writes. The rest is still waiting here.",
     "bad_row": "Check {{code}}: the English name is empty or the SLA minimum is above the maximum.",
     "save_first": "Save or discard the changes waiting in the lists first.",
-    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents."
+    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents.",
+    "bulk_title": "Change {{count}} selected tasks",
+    "bulk_hint": "The same change is applied to every selected task, one after the other, with one reason. It stops at the first refusal.",
+    "bulk_selected": "{{count}} selected",
+    "bulk_counts": "Counts toward the milestone",
+    "bulk_active": "Active",
+    "bulk_stage": "Move to milestone",
+    "bulk_keep": "No change",
+    "bulk_pending": "Save or discard the edits waiting in the table first.",
+    "bulk_clear": "Clear selection",
+    "bulk_apply": "Apply to selected",
+    "bulk_all": "Select all tasks in the list",
+    "bulk_row": "Select task {{code}}"
   },
   "handoverWarn": {
     "title": "Open items on this site",
@@ -10986,7 +11000,15 @@
     "min_rej": "Minimum returns",
     "min_rej_hint": "Least number of task returns in the window before a company is reported.",
     "factor": "Factor",
-    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise)."
+    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise).",
+    "col_last_fired": "Last fired",
+    "last_run": "Last run {{at}}: {{count}} target(s)",
+    "never_run": "Has not run yet",
+    "log": "Log",
+    "log_hide": "Hide log",
+    "log_loading": "Loading…",
+    "log_empty": "This rule has not fired yet.",
+    "log_failed": "Could not load. Try again."
   },
   "rel": {
     "today": "today",
@@ -11097,6 +11119,14 @@
     "zoom_in": "Zoom in",
     "zoom_out": "Zoom out",
     "reset": "Reset the view"
+  },
+  "photoProof": {
+      "title": "Photo proof",
+      "note": "Rules for the photos that prove a QC fix.",
+      "radius": "Geofence radius (m)",
+      "radius_note": "A snag photo taken farther than this from the registered site point is accepted and flagged outside the geofence for the reviewer. 50 to 5000, default 300.",
+      "radius_invalid": "Enter a whole number from 50 to 5000.",
+      "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
   },
   "mediaGeo": {
     "title": "Photo location and panoramas",

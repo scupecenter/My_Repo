@@ -10,7 +10,7 @@ Both pickers accept the same optional callback as the generic picker: `onPicked?
 
 ## Behavior
 - Choosing an order/advance calls `onPicked(entityId)` after `onChange(value)`. Clearing the picker calls only `onChange(null)`.
-- The `RegisterDrawer` wiring (passing `onPicked` to these two pickers, the same handler #2987 wires to `RecordLinkSelect`) lands after #2982 + #2987 merge — it cannot apply to main before either of them, so it is a follow-up, not part of this PR.
+- The `RegisterDrawer` passes `onPicked` to both pickers, the same handler (`onPicked(field, id)`, the `/registers/{key}/pick-fill/{field}` call that fills only empty fields) as the generic `RecordLinkSelect`. Done in the PR that carries #2982's pickers, #3019's callback and this wiring together.
 - No new permission key, role, table, migration, setting or contract change. Web only.
 
 ## Tests

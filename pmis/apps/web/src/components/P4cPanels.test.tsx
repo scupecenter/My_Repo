@@ -1,8 +1,10 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
 import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { invoices, recId } from '@/mocks/registersData';
-import { LinkedDerivedPreview, resolveLinkedPreview } from './P4cPanels';
+import { LinkedDerivedPreview, WarehouseOrderSelect, resolveLinkedPreview } from './P4cPanels';
 import { RegisterDrawer } from './RegisterDrawer';
 import type { RegisterRecord } from '@/api/types';
 
@@ -44,5 +46,24 @@ describe('C3-02 order picker in the record form', () => {
     renderApp(<RegisterDrawer def={invoices} recordId="new" onClose={() => {}} onOpen={() => {}} />);
     expect(await screen.findByTestId('reg-warehouse-order', undefined, { timeout: 15000 })).toBeInTheDocument();
     expect(screen.queryByTestId('reg-link-select-procurement_record_id')).toBeNull();
+  }, 20_000);
+});
+
+describe('C3-03 fill on pick for the order picker', () => {
+  it('reports the picked order id, and reports nothing when the pick is cleared', async () => {
+    await signIn('pm');
+    const onChange = vi.fn();
+    const onPicked = vi.fn();
+    renderApp(<WarehouseOrderSelect registerKey="warehouse" field="procurement_order_id" siteId={null} value="" onChange={onChange} onPicked={onPicked} editable />);
+    const sel = await screen.findByTestId('reg-field-procurement_order_id');
+    await waitFor(() => expect(sel.querySelectorAll('option').length).toBeGreaterThan(1), { timeout: 5000 });
+    const id = (sel.querySelectorAll('option')[1] as HTMLOptionElement).value;
+    await userEvent.selectOptions(sel, id);
+    expect(onChange).toHaveBeenLastCalledWith(id);
+    expect(onPicked).toHaveBeenCalledWith(id);
+    onPicked.mockClear();
+    await userEvent.selectOptions(sel, '');
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(onPicked).not.toHaveBeenCalled();
   }, 20_000);
 });
