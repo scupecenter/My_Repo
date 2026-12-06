@@ -885,6 +885,25 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/pm-schedules'],
   ['put', '/settings/pm-schedules'],
   ['post', '/pm-schedules/:id/generate'],
+  ['get', '/settings/gap2-ops'], // 9121
+  ['put', '/settings/gap2-ops'], // 9121
+  ['post', '/warehouse/reorder/auto-purchase-requests'], // 9121
+  ['post', '/pm-schedules/auto-generate'], // 9121
+  ['get', '/settings/report-subscriptions'], // 9121
+  ['post', '/settings/report-subscriptions'], // 9121
+  ['post', '/settings/report-subscriptions/:scheduleId/deliver'], // 9121
+  ['post', '/gap2/client-errors'], // 9121
+  ['get', '/settings/client-errors'], // 9121
+  ['post', '/settings/client-errors/:id/ack'], // 9121
+  ['get', '/settings/sandbox'], // 9121
+  ['post', '/settings/sandbox'], // 9121
+  ['post', '/settings/sandbox/:id/test'], // 9121
+  ['post', '/settings/sandbox/:id/promote'], // 9121
+  ['post', '/settings/sandbox/:id/reject'], // 9121
+  ['get', '/settings/retention-legal'], // 9121
+  ['post', '/settings/retention-legal/holds'], // 9121
+  ['post', '/settings/retention-legal/scan'], // 9121
+  ['post', '/settings/retention-legal/queue/:id/delete'], // 9121
   ['get', '/dashboard/extras'],
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
