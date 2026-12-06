@@ -62,6 +62,17 @@ describe('Settings, Scheduled export', () => {
     expect(await screen.findByText('Weekly pack (PDF)')).toBeInTheDocument();
   });
 
+  it('shows the skip-notices switch (off by default) and turns it on with a reason', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('es-skip-notify-state')).toHaveTextContent('Off');
+    const toggle = screen.getByTestId('es-skip-notify-toggle');
+    expect(toggle).toBeDisabled();
+    fireEvent.change(screen.getByTestId('es-switch-reason'), { target: { value: 'Tell us when an export does not run' } });
+    fireEvent.click(screen.getByTestId('es-skip-notify-toggle'));
+    await waitFor(() => expect(screen.getByTestId('es-skip-notify-state')).toHaveTextContent('On'));
+  });
+
   it('is in Arabic too', async () => {
     await signIn('pm');
     page({ locale: 'ar' });
