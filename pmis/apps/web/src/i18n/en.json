@@ -815,7 +815,10 @@
     "no": "No",
     "soon_chip": "Soon",
     "undo": "Undo",
-    "error": "Something went wrong. Try again."
+    "error": "Something went wrong. Try again.",
+    "archive": "Archive",
+    "back": "Back",
+    "next": "Next"
   },
   "sites": {
     "title": "Site Master",
