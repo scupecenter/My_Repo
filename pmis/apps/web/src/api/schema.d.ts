@@ -21675,7 +21675,7 @@ export interface components {
             employee_id: components["schemas"]["EmployeeId"];
         };
         /** @description `employee_id` cannot change; deactivate and add a new row instead. */
-        StaffMemberPatch: components["schemas"]["StaffMemberFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        StaffMemberPatch: components["schemas"]["StaffMemberFields"] & components["schemas"]["WithReason"];
         /** @description Hover-card payload. The server applies field visibility; a hidden field is null and named in `hidden_fields`, and the UI shows "Not visible to you". */
         StaffCard: {
             employee_id: components["schemas"]["EmployeeId"];
@@ -28009,7 +28009,7 @@ export interface components {
         DocumentTypeInput: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"] & {
             code: string;
         };
-        DocumentTypePatch: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        DocumentTypePatch: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"];
         DocumentTypeVersion: {
             version_no: number;
             /** Format: date-time */
@@ -28115,7 +28115,7 @@ export interface components {
             /** Format: uuid */
             site_id: string;
         };
-        GeneratedFormPatch: components["schemas"]["GeneratedFormFields"] & Record<string, never>;
+        GeneratedFormPatch: components["schemas"]["GeneratedFormFields"];
         GeneratedForm: components["schemas"]["GeneratedFormFields"] & {
             /** Format: uuid */
             id: string;
@@ -28352,7 +28352,7 @@ export interface components {
         WarehouseItemInput: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & {
             code: string;
         };
-        WarehouseItemPatch: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        WarehouseItemPatch: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"];
         StockLevel: {
             /** Format: uuid */
             item_id: string;
@@ -28702,7 +28702,7 @@ export interface components {
             /** @enum {string} */
             section: "cw" | "te";
         };
-        AsBuiltItemPatch: components["schemas"]["AsBuiltItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        AsBuiltItemPatch: components["schemas"]["AsBuiltItemFields"] & components["schemas"]["WithReason"];
         SnagType: {
             /** Format: uuid */
             id: string;
@@ -56646,7 +56646,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NumberSequenceFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+                "application/json": components["schemas"]["NumberSequenceFields"] & components["schemas"]["WithReason"];
             };
         };
         responses: {
@@ -58081,7 +58081,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SnagTypeFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+                "application/json": components["schemas"]["SnagTypeFields"] & components["schemas"]["WithReason"];
             };
         };
         responses: {
