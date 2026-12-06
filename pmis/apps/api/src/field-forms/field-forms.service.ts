@@ -42,7 +42,7 @@ export function checkAnswers(form: FieldForm, answers: Record<string, unknown>):
   for (const k of Object.keys(answers)) if (!keys.has(k)) errs.push({ path: `/answers/${k}`, code: 'unknown_field', message: 'Not a field of this form.' });
   for (const f of form.fields) {
     const v = answers[f.key];
-    const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+    const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '') || (f.type === 'check' && f.required && v === false);
     if (empty) { if (f.required) errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' }); continue; }
     const bad = (m: string) => errs.push({ path: `/answers/${f.key}`, code: 'invalid', message: m });
     if (f.type === 'text') { if (typeof v !== 'string' || v.length > 200) bad('Text up to 200 characters.'); }
