@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client as PgClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** When set, the next file move fails as a whole (the store cannot be read): the database part stays committed and the move is retried. */
 const failMove = vi.hoisted(() => ({ once: false }));
@@ -60,8 +60,32 @@ const settle = async () => {
 const backupRow = (ageHours = 0) => db.query(
   `INSERT INTO system_log (at, level, source, message, context) VALUES (now() - make_interval(hours => $1), 'info', 'backup', 'Database backup completed',
      '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"gsdn-pmis"}'::jsonb)`, [ageHours]);
-const post = (who: Actor, path: string, body: unknown, ifMatch?: string) =>
-  who.api.call('post', `/settings/data-reset${path}`, body, ifMatch === undefined ? {} : { 'If-Match': ifMatch });
+const post = async (who: Actor, path: string, body: unknown, ifMatch?: string) => {
+  const res = await who.api.call('post', `/settings/data-reset${path}`, body, ifMatch === undefined ? {} : { 'If-Match': ifMatch });
+  if (path === '/requests' && res.status === 201) createdRequestId = res.body.id as string;
+  return res;
+};
+
+// Test hygiene: only one reset request is open at a time, so a test that throws between making a request and
+// cancelling it would fail every later request-making test with 409 invalid_transition (the one real failure hides
+// behind a cascade). The id is captured right after creation (before any assertion can throw), reset at the start
+// of each test, and after a FAILED test the request is cancelled - but only while its status is still 'requested':
+// an approved, running or files_pending request belongs to the run's wait loop, not to this cleanup. The cleanup is
+// best effort and never masks the original failure. A passing test keeps what it made: the next test may need it.
+let createdRequestId: string | null = null;
+beforeEach(() => {
+  createdRequestId = null;
+});
+afterEach(async ({ task }) => {
+  const rid = createdRequestId;
+  if (!rid || task.result?.state === 'pass') return;
+  try {
+    const r = await admin1.api.call('get', `/settings/data-reset/requests/${rid}`);
+    if (r.body?.status === 'requested') await post(admin1, `/requests/${rid}/cancel`, { reason: 'Test cleanup after a failure' }, etag(r));
+  } catch {
+    // best effort only
+  }
+});
 
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'pmis-drst-'));

@@ -41,6 +41,7 @@
 | [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
+| [assignment-rules.md](assignment-rules.md) | Assignment rules: auto-assign by region, task or register on top of the Responsibility Matrix |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
 | [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
 
