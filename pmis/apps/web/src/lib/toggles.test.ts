@@ -7,21 +7,25 @@ import { getExtra, setExtra } from './uiExtras';
 afterEach(() => { localStorage.clear(); setTogglePush(null); });
 
 describe('UX-13 phase 4: display toggles in the appearance frame', () => {
-  it('is on by default, and the server value (cached appearance) wins over the old browser key', () => {
+  it('is on by default, the server value (cached appearance) decides, and the old browser key is never a fallback', () => {
     expect(toggleOn('swipe')).toBe(true);
     localStorage.setItem('pmis.swipe', 'false');
-    expect(toggleOn('swipe')).toBe(false);
-    localStorage.setItem('pmis.appearance', JSON.stringify({ swipe: 'on' }));
+    expect(toggleOn('swipe')).toBe(true); // the key carries no user id: reading it would expose one account's switch to another
+    localStorage.setItem('pmis.appearance.u1', JSON.stringify({ swipe: 'on' }));
+    localStorage.setItem('pmis.appearance.user', 'u1');
     expect(toggleOn('swipe')).toBe(true);
-    localStorage.setItem('pmis.appearance', JSON.stringify({ swipe: 'off' }));
+    localStorage.setItem('pmis.appearance.u1', JSON.stringify({ swipe: 'off' }));
+    localStorage.setItem('pmis.appearance.user', 'u1');
     expect(toggleOn('swipe')).toBe(false);
   });
-  it('a change applies at once, keeps the old key as fallback (dual-write) and is pushed to the profile', () => {
+  it('a change applies at once and is pushed to the profile, without writing the shared legacy key', () => {
     const push = vi.fn();
     setTogglePush(push);
+    localStorage.setItem('pmis.appearance.user', 'u1'); // the signed-in shell binds the account (Shell applies the server set)
     setToggle('celebrate', false);
     expect(toggleOn('celebrate')).toBe(false);
-    expect(localStorage.getItem('pmis.celebrate')).toBe('false'); // dual-write during the migration window
+    expect(localStorage.getItem('pmis.celebrate')).toBeNull(); // never written: it waits for the explicit migration choice
+    expect(localStorage.getItem('pmis.appearance')).toBeNull(); // the cache lives under the account-scoped key only
     expect(push).toHaveBeenCalledWith('celebrate', 'off');
     setCelebrate(true);
     expect(celebrateOn()).toBe(true);
