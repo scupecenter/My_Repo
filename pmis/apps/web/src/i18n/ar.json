@@ -8879,6 +8879,9 @@
     "confirm": "حفظ إعدادات سلاسل التعليقات؟"
   },
   "tstd": {
+    "group_find": "بحث",
+    "group_view": "العرض",
+    "group_actions": "الإجراءات",
     "empty": "لا يوجد ما يُعرض.",
     "search_table": "ابحث في هذا الجدول",
     "count_all": "{{total}} {{noun}}",
