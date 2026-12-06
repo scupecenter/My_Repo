@@ -30,7 +30,7 @@ describe('My records (FT-26)', () => {
     expect(within(assigned).getByTestId(`my-rec-row-${b.id}`)).toBeInTheDocument();
     expect(screen.getByTestId('my-records-count-assigned')).toHaveTextContent('1');
     const awaiting = await screen.findByTestId('my-records-bucket-awaiting');
-    expect(within(awaiting).getByTestId(`my-rec-row-${c.id}`)).toBeInTheDocument();
+    expect(await within(awaiting).findByTestId(`my-rec-row-${c.id}`)).toBeInTheDocument();
     expect(screen.getByTestId('my-records-count-awaiting')).toHaveTextContent('1');
     expect(within(awaiting).getByTestId(`my-rec-state-${c.id}`)).toHaveTextContent('In approval');
   });

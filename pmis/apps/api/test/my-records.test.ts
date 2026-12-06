@@ -57,6 +57,7 @@ describe('FT-26: GET /me/records — the cross-register personal queue', () => {
       const s = await post(t.entry.api, 'procurement', submitted.id, 'submit', submitted.version);
       expect(s.status).toBe(200);
       expect(s.body.state).toBe('in_approval');
+      return s;
     });
     const all = await queue(t.entry);
     expect(all.status).toBe(200);
