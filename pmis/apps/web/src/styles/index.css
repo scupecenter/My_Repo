@@ -242,3 +242,6 @@ html, body { overflow-x: clip; }
 img, video, canvas, svg { max-width: 100%; }
 button, [role='tab'], [role='button'] { min-height: 24px; min-width: 24px; }
 select, textarea, input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='file']):not([type='range']):not([type='color']) { min-height: 24px; }
+a[href].btn, summary, [role='menuitem'], [role='switch'] { min-height: 24px; min-width: 24px; }
+input::placeholder, textarea::placeholder { color: var(--mute); opacity: 1; }
+p a.text-link, li a.text-link { text-decoration: underline; }
