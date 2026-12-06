@@ -747,3 +747,81 @@ describe("Q107 and D6: need rules, the TE dispatch date and the need status", ()
     );
   });
 });
+
+/**
+ * ENG-20 (migration 2920): the unified numbering switch. Off by default; a System Admin changes it with a reason,
+ * a step-up and If-Match, and the database audits. The widened door creates a unified `site` sequence and the engine
+ * mints and registers its numbers (byte-identical head+suffix arithmetic in numbering_core).
+ */
+describe("the unified numbering module (ENG-20, 2920)", () => {
+  it("is off by default, changes with System Admin + reason + If-Match, audits, and the engine mints", async () => {
+    const g0 = await admin.api.call("get", "/number-sequences/module");
+    expect(g0.status).toBe(200);
+    expect(g0.body).toMatchObject({ enabled: false, version: 0 });
+
+    expect(
+      (await admin.api.call("put", "/number-sequences/module", { enabled: true, reason: "Unify numbering" })).status,
+    ).toBe(428); // no If-Match
+    expect(
+      (
+        await t.entry.api.call(
+          "put",
+          "/number-sequences/module",
+          { enabled: true, reason: "Unify numbering" },
+          { "If-Match": '"0"' },
+        )
+      ).status,
+    ).toBe(403); // not a System Admin
+
+    const on = await admin.api.call(
+      "put",
+      "/number-sequences/module",
+      { enabled: true, reason: "Unify numbering" },
+      { "If-Match": '"0"' },
+    );
+    expect(on.status, JSON.stringify(on.body)).toBe(200);
+    expect(on.body).toMatchObject({ enabled: true, version: 1 });
+    expect(
+      (
+        await admin.api.call(
+          "put",
+          "/number-sequences/module",
+          { enabled: false, reason: "Stale version" },
+          { "If-Match": '"0"' },
+        )
+      ).status,
+    ).toBe(412); // the version moved
+
+    const audit = await db.query(
+      `SELECT action, reason FROM audit_log WHERE entity_type = 'setting' AND entity_id = 'numbering.module' ORDER BY id`,
+    );
+    expect(audit.rows).toEqual([{ action: "numbering_module_update", reason: "Unify numbering" }]);
+
+    // the widened door creates a global `site` sequence; the engine mints and registers its numbers
+    const key = `SITE-${U.slice(0, 3)}`;
+    const mk = await admin.api.call("post", "/number-sequences", {
+      key,
+      record_type: "site",
+      pattern: "SITE-{YYYY}-{SEQ:4}",
+      reason: "Site sequence",
+    });
+    expect(mk.status, JSON.stringify(mk.body)).toBe(201);
+    const n1 = (await db.query(`SELECT public.numbering_issue($1, NULL, 'site_draft', NULL) AS n`, [key])).rows[0].n;
+    expect(n1).toMatch(/^SITE-\d{4}-0001$/);
+    const n2 = (await db.query(`SELECT public.numbering_issue($1, NULL, 'site_draft', NULL) AS n`, [key])).rows[0].n;
+    expect(n2).toMatch(/-0002$/);
+    expect((await db.query(`SELECT count(*)::int AS c FROM doc_number_issues WHERE seq_key = $1`, [key])).rows[0].c).toBe(2);
+    // numbering_core is byte-identical with the register auto_number arithmetic (0955): head || lpad(greatest(max+1, start), pad)
+    expect((await db.query(`SELECT public.numbering_core('TR-', 4, 1, 41) AS c`)).rows[0].c).toBe("TR-0042");
+    expect((await db.query(`SELECT public.numbering_core('TR', 4, 5, 2) AS c`)).rows[0].c).toBe("TR0005");
+
+    const off = await admin.api.call(
+      "put",
+      "/number-sequences/module",
+      { enabled: false, reason: "Back to the default" },
+      { "If-Match": '"1"' },
+    );
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    expect(off.body).toMatchObject({ enabled: false, version: 2 });
+  });
+});

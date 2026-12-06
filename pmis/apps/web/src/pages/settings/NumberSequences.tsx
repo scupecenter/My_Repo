@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNumberSequences, useSaveNumberSequence, type SequencePatch } from '@/api/numberSequences';
+import { useNumberingModule, useNumberSequences, useSaveNumberingModule, useSaveNumberSequence, type SequencePatch } from '@/api/numberSequences';
 import type { NumberSequence } from '@/api/types';
 import { InlinePanel } from '@/components/InlinePanel';
 import { EmptyState, QueryFallback } from '@/components/States';
@@ -17,6 +17,41 @@ const formOf = (s: NumberSequence): Form => ({ pattern: s.pattern, reset: s.rese
  * delegate of settings edit changes the pattern, the reset, the next value, the region code and the active flag, with a reason; the database function checks
  * the pattern, the version and writes the audit. Nothing is deleted, and a new sequence is not made here.
  */
+/** ENG-20 (2920): the unified numbering switch, off by default; while off nothing changes anywhere. System Admin only, a reason and If-Match. */
+function NumberingModuleSection({ admin }: { admin: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const m = useNumberingModule();
+  const save = useSaveNumberingModule();
+  const [open, setOpen] = useState(false);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  if (!m.data) return <QueryFallback queries={[m]} testid="seq-module-loading" />;
+  const on = m.data.enabled;
+  return (
+    <section className="card space-y-3 p-4" data-testid="seq-module">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-bold">{t('seq.module_title')}</h2>
+          <p className="text-sm text-mute">{t('seq.module_note')}</p>
+          <p className="mt-1 text-sm" data-testid="seq-module-state">{t(on ? 'seq.module_on' : 'seq.module_off')}</p>
+        </div>
+        {admin && <button className="btn" data-testid="seq-module-edit" onClick={() => { setEnabled(on); setOpen(true); save.reset(); }}>{t('common.edit')}</button>}
+      </div>
+      {open && enabled !== null && (
+        <InlinePanel testid="seq-module-panel" title={t('seq.module_title')} onClose={() => setOpen(false)} busy={save.isPending} disabled={enabled === on}
+          error={save.isError ? registerErrorMessage(t, save.error) : null}
+          onSubmit={(reason) => save.mutate({ version: m.data.version, enabled, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" data-testid="seq-module-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+            {t('seq.module_enabled')}
+          </label>
+          <p className="text-xs text-mute">{t('seq.module_help')}</p>
+        </InlinePanel>
+      )}
+    </section>
+  );
+}
+
 export function NumberSequences() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -40,6 +75,8 @@ export function NumberSequences() {
   const patch = row && f ? diff(row, f) : {};
   const badNext = !!f && !/^[1-9][0-9]{0,8}$/.test(f.next_value.trim());
   return (
+    <>
+    <NumberingModuleSection admin={admin} />
     <section className="card space-y-3 p-4" data-testid="page-number-sequences">
       <h2 className="font-bold">{t('seq.title')}</h2>
       <p className="text-sm text-mute">{t('seq.note')}</p>
@@ -89,5 +126,6 @@ export function NumberSequences() {
         </InlinePanel>
       )}
     </section>
+    </>
   );
 }
