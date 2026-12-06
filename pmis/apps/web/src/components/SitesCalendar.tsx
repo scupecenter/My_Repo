@@ -46,7 +46,7 @@ export function SitesCalendar({ query }: { query: Record<string, string | undefi
       <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="sites-calendar-team" checked={team} onChange={(e) => setTeam(e.target.checked)} />{t('teamCal.toggle')}</label>
       {team && tq.isError && <p role="alert" className="mb-2 text-sm" data-testid="sites-calendar-team-error">{t('errors.generic')}</p>}
       {team && <p className="mb-2 text-xs text-mute">{t('teamCal.hint')}</p>}
-      <CalendarGrid testid="sites-calendar" items={team ? teamItems : items} onOpen={(id) => navigate(`/sites/${id}`)} />
+      <CalendarGrid testid="sites-calendar" items={team ? teamItems : items} onOpen={(id) => navigate(`/sites/${id}`)} screen="sites" />
     </div>
   );
 }
