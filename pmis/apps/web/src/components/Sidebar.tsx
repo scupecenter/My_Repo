@@ -291,6 +291,13 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
           </>
         )}
       </nav>
+      {!compact && (
+        <div className="px-3 pt-2">
+          <Link to="/profile#sidebar" className="btn btn-sm w-full justify-center" data-testid="nav-edit-mine" onClick={onNavigate}>
+            <Pencil size={14} aria-hidden />{t('nav_side.my_menu')}
+          </Link>
+        </div>
+      )}
       {!compact && navQ.data?.can_edit && (
         <div className="px-3 pt-2">
           <button type="button" className="btn btn-sm w-full justify-center" data-testid="nav-edit" onClick={() => { setQ(''); setEditing(true); }}>
