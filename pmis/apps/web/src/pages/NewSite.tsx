@@ -12,6 +12,7 @@ import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
 import { RequiredMark } from '@/components/RequiredMark';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -42,6 +43,8 @@ const toForm = (d: SiteDraft): Form => {
 };
 
 /** The "New site" screen (contract 0.14.0, Q460): the manual entry way. L1 enters a draft and sends it; L2 approves it (a site is created only then) or returns it with a note. */
+type Draft = NonNullable<ReturnType<typeof useSiteDrafts>['data']>['items'][number];
+
 export function NewSite() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -115,6 +118,27 @@ export function NewSite() {
   );
   const busy = create.isPending || update.isPending;
   const items = drafts.data?.items ?? [];
+  const dcols: StdCol<Draft>[] = [
+    { id: 'code', label: t('newSite.col_code'), w: 120, pinned: true, cell: (d) => <span className="mono font-semibold">{d.site_code}</span>, text: (d) => d.site_code },
+    { id: 'name', label: t('newSite.col_name'), w: 240, multi: true, cell: (d) => { const data = d.data as Record<string, unknown>; return <><div>{String(data.name ?? '')}</div>{!!data.name_ar && <div dir="rtl" lang="ar" className="text-mute" data-testid={`ns-draft-name-ar-${d.site_code}`}>{String(data.name_ar)}</div>}</>; }, text: (d) => { const data = d.data as Record<string, unknown>; return `${String(data.name ?? '')} ${String(data.name_ar ?? '')}`; } },
+    { id: 'region', label: t('newSite.col_region'), w: 160, cell: (d) => rname(d.region_id), text: (d) => rname(d.region_id) },
+    { id: 'status', label: t('newSite.col_status'), w: 180, cell: (d) => <><span className={`chip ${TONE[d.status]}`} data-testid={`ns-draft-status-${d.site_code}`}>{t(`newSite.status_${d.status}`)}</span>{d.self_approval && <span className="chip ms-1 bg-card2 text-mute">{t('newSite.self_approval')}</span>}</>, text: (d) => t(`newSite.status_${d.status}`) },
+    { id: 'note', label: t('newSite.col_note'), w: 240, multi: true, cell: (d) => <span className="text-mute">{d.last_return_note && d.status === 'entry' ? <span data-testid={`ns-draft-note-${d.site_code}`}>{d.last_return_note}</span> : '—'}{!!d.warnings?.length && <div className="text-waitInk">{warnList(d.warnings, `ns-draft-warnings-${d.site_code}`)}</div>}</span>, text: (d) => (d.last_return_note ?? '') },
+    { id: 'actions', label: '', w: 420, multi: true, action: true, text: () => '', cell: (d) => {
+      const may = (a: string) => (d.allowed_actions ?? []).includes(a as never);
+      return (
+        <span className="flex flex-wrap gap-1">
+          {may('edit') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-edit-${d.site_code}`} onClick={() => { setEditing(d); setF(toForm(d)); setErrors({}); }}><Pencil size={12} />{t('newSite.edit')}</button>}
+          {may('submit') && <button className="btn btn-primary px-2 py-0.5 text-xs" data-testid={`ns-submit-${d.site_code}`} disabled={submit.isPending} onClick={() => act(submit, d, t('newSite.sent'))}><Send size={12} />{t('newSite.send')}</button>}
+          {may('discard') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-discard-${d.site_code}`} disabled={discard.isPending} onClick={() => act(discard, d, t('newSite.discarded'))}><Trash2 size={12} />{t('newSite.discard')}</button>}
+          {may('approve') && <button className="btn btn-primary px-2 py-0.5 text-xs" data-testid={`ns-approve-${d.site_code}`} disabled={decide.isPending} onClick={() => act(decide, { draft: d, action: 'approve' }, t('newSite.approved_toast', { code: d.site_code }))}><Check size={12} />{t('newSite.approve')}</button>}
+          {may('reject') && <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`ns-return-${d.site_code}`} onClick={() => setReturning(d)}><Undo2 size={12} />{t('newSite.return')}</button>}
+          {d.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`ns-open-${d.site_code}`} to={`/sites/${d.site_id}`}>{t('newSite.open_site')}</Link>}
+          {d.batch_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`ns-batch-${d.site_code}`} to={`/templates/batches/${d.batch_id}`}>{t('newSite.open_batch')}</Link>}
+        </span>
+      );
+    } },
+  ];
 
   return (
     <div data-testid="page-new-site">
@@ -163,38 +187,9 @@ export function NewSite() {
 
       <section aria-labelledby="ns-drafts-title">
         <h2 id="ns-drafts-title" className="mb-2 text-lg font-bold">{t('newSite.drafts')}</h2>
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm" data-testid="ns-drafts">
-            <thead className="bg-card2 text-mute"><tr>{['code', 'name', 'region', 'status', 'note', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`newSite.col_${c}`) : ''}</th>)}</tr></thead>
-            <tbody>
-              {items.map((d) => {
-                const data = d.data as Record<string, unknown>;
-                const may = (a: string) => (d.allowed_actions ?? []).includes(a as never);
-                return (
-                  <tr key={d.id} className="border-t border-line align-top" data-testid={`ns-draft-${d.site_code}`} data-status={d.status}>
-                    <td className="mono p-2 font-semibold">{d.site_code}</td>
-                    <td className="p-2"><div>{String(data.name ?? '')}</div>{!!data.name_ar && <div dir="rtl" lang="ar" className="text-mute" data-testid={`ns-draft-name-ar-${d.site_code}`}>{String(data.name_ar)}</div>}</td>
-                    <td className="p-2">{rname(d.region_id)}</td>
-                    <td className="p-2"><span className={`chip ${TONE[d.status]}`} data-testid={`ns-draft-status-${d.site_code}`}>{t(`newSite.status_${d.status}`)}</span>{d.self_approval && <span className="chip ms-1 bg-card2 text-mute">{t('newSite.self_approval')}</span>}</td>
-                    <td className="p-2 text-mute">{d.last_return_note && d.status === 'entry' ? <span data-testid={`ns-draft-note-${d.site_code}`}>{d.last_return_note}</span> : '—'}{!!d.warnings?.length && <div className="text-waitInk">{warnList(d.warnings, `ns-draft-warnings-${d.site_code}`)}</div>}</td>
-                    <td className="p-2">
-                      <span className="flex flex-wrap gap-1">
-                        {may('edit') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-edit-${d.site_code}`} onClick={() => { setEditing(d); setF(toForm(d)); setErrors({}); }}><Pencil size={12} />{t('newSite.edit')}</button>}
-                        {may('submit') && <button className="btn btn-primary px-2 py-0.5 text-xs" data-testid={`ns-submit-${d.site_code}`} disabled={submit.isPending} onClick={() => act(submit, d, t('newSite.sent'))}><Send size={12} />{t('newSite.send')}</button>}
-                        {may('discard') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-discard-${d.site_code}`} disabled={discard.isPending} onClick={() => act(discard, d, t('newSite.discarded'))}><Trash2 size={12} />{t('newSite.discard')}</button>}
-                        {may('approve') && <button className="btn btn-primary px-2 py-0.5 text-xs" data-testid={`ns-approve-${d.site_code}`} disabled={decide.isPending} onClick={() => act(decide, { draft: d, action: 'approve' }, t('newSite.approved_toast', { code: d.site_code }))}><Check size={12} />{t('newSite.approve')}</button>}
-                        {may('reject') && <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`ns-return-${d.site_code}`} onClick={() => setReturning(d)}><Undo2 size={12} />{t('newSite.return')}</button>}
-                        {d.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`ns-open-${d.site_code}`} to={`/sites/${d.site_id}`}>{t('newSite.open_site')}</Link>}
-                        {d.batch_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`ns-batch-${d.site_code}`} to={`/templates/batches/${d.batch_id}`}>{t('newSite.open_batch')}</Link>}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {drafts.isSuccess && !items.length && <p className="p-4 text-center text-mute" data-testid="ns-empty">{t('newSite.empty')}</p>}
-        </div>
+        <StandardTable<Draft> screen="new-site-drafts" testid="ns" cols={dcols} rows={items} loading={drafts.isPending}
+          rowId={(d) => d.id} rowTestId={(d) => `ns-draft-${d.site_code}`} rowAttrs={(d) => ({ 'data-status': d.status })}
+          empty={t('newSite.empty')} exportName="new-site-drafts" noun="items" />
       </section>
       <RejectDialog open={!!returning} title={t('newSite.return_title')} onClose={() => setReturning(null)}
         onSend={(note) => { const d = returning; setReturning(null); if (d) act(decide, { draft: d, action: 'reject', note }, t('newSite.returned')); }} />

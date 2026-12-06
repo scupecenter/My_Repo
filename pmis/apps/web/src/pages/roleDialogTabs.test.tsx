@@ -10,7 +10,7 @@ describe('N-042 role dialog in tabs', () => {
     await signIn('pm'); await api.post('/__mock/step-up');
     const u = userEvent.setup();
     renderApp(<Roles />);
-    await screen.findByTestId('roles-list');
+    await screen.findByTestId('roles-body');
     await u.click(screen.getByTestId('role-new'));
     const dlg = await screen.findByTestId('role-dialog');
     expect(within(dlg).getByTestId('role-tabbtn-basics')).toHaveAttribute('aria-selected', 'true');
