@@ -45,6 +45,9 @@ describe('Settings, Limits', () => {
     const u = userEvent.setup();
     page();
     await screen.findByTestId('page-ops-limits');
+    // Idle is 1 h by default, so an absolute of 4 h is not shorter than it: raise the idle sign-out first, then set the absolute below it.
+    await u.clear(screen.getByTestId('oplimits-session_idle_hours'));
+    await u.type(screen.getByTestId('oplimits-session_idle_hours'), '6');
     await u.clear(screen.getByTestId('oplimits-session_absolute_hours'));
     await u.type(screen.getByTestId('oplimits-session_absolute_hours'), '4');
     expect(screen.getByTestId('oplimits-session-error')).toBeInTheDocument();
