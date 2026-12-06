@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { DailyPlanCopyOption } from './DailyPlanCopyOption';
 
 type Tab = 'progress' | 'tomorrow';
 interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean }
@@ -121,6 +122,7 @@ export function DailyPlanSettings() {
         <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <DailyPlanCopyOption />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dps-dialog" title={t('dailyPlanSettings.title')} busy={set.isPending} error={set.isError && !Object.keys(errs).length ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setForm(null); }, onError: () => setOpen(false) })} />
