@@ -507,6 +507,7 @@ info:
     - 0.15.1704 (2026-12-02): m208 changed-since watermark on the BI feed. Additive and read-only. The JSON feed and the OData entity sets and counts take an optional `since` (ISO 8601 datetime with a zone): the read returns rows changed since it, the entity set answers the annotation `@gsdn.watermark` and keeps `since` across `@odata.nextLink`. Same gate, scope and audit; docs `docs/spec/bi-feed-sync.md`.
     - 0.15.1705 (2026-12-02): m208 daily call budget on the BI feed, off by default (migration 1821, mirror `db/sql/1821_bi_feed_daily_budget.sql`; stacked on 1701). Additive. The setting `integrations.bi_feed` gains `daily_calls` (0 to 100000, 0 = no budget, the default): with a budget set, the feed and OData reads count the caller's `bi_feed_read` audit rows of the current UTC day and refuse `rate_limited` once it is spent, and `GET /bi/datasets` answers `daily_budget` and `daily_used`. The count rides the audit rows the feed already writes; no new table, role or permission.
     - 0.15.1706 (2026-12-02): m208 `bi_dataset_changed`, a new outbound event kind on the existing webhook engine (migration 1841, mirror `db/sql/1841_bi_dataset_changed_event.sql`). Additive and off by default. `event_kinds` accepts it; the payload is `{event, dataset, at, link}`. No new endpoint, role or permission.
+    - 0.15.1707 (2026-12-02): m208 metric dictionary of the BI feed. Additive and read-only. New `GET /bi/dictionary` (`getBiDictionary`): one entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit), for building reports without guessing codes. Same gate, token scope (`reports:bi_read`) and per-read audit as the feed. No table, grant or permission change.
     - 0.15.5067 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Gsdn.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
     - 0.15.1704 (2026-12-02): m208 changed-since watermark on the BI feed. Additive and read-only. The JSON feed and the OData entity sets and counts take an optional `since` (ISO 8601 datetime with a zone): the read returns rows changed since it, the entity set answers the annotation `@gsdn.watermark` and keeps `since` across `@odata.nextLink`. Same gate, scope and audit; docs `docs/spec/bi-feed-sync.md`.
     - 0.15.1703 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Gsdn.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
@@ -10605,6 +10606,48 @@ paths:
                         group: {type: string}
                         title_en: {type: string}
                         title_ar: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/dictionary:
+    get:
+      tags: [reports]
+      operationId: getBiDictionary
+      summary: The metric dictionary of the BI feed (0.15.1707)
+      description: >-
+        0.15.1707. One entry per dataset the caller may read: its curated metrics
+        (code, EN/AR description, unit; [] until the dictionary grows one) and whether
+        it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token
+        scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+      responses:
+        '200':
+          description: The dictionary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, group, title_en, title_ar, metrics, deletes]
+                      properties:
+                        key: {type: string}
+                        group: {type: string}
+                        title_en: {type: string}
+                        title_ar: {type: string}
+                        deletes: {type: boolean, description: 'Whether a <key>__deletes companion dataset exists.'}
+                        metrics:
+                          type: array
+                          items:
+                            type: object
+                            required: [code, description_en, description_ar]
+                            properties:
+                              code: {type: string}
+                              description_en: {type: string}
+                              description_ar: {type: string}
+                              unit: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /bi/datasets/{key}:
