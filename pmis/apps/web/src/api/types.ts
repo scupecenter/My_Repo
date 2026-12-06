@@ -144,6 +144,7 @@ export type NavLayoutT = S['NavLayout'];
 export type NavHeadingT = S['NavHeading'];
 export type NavSubHeadingT = S['NavSubHeading'];
 export type Calendar = S['Calendar'];
+export type CalendarEngine = S['CalendarEngine'];
 export type WeekendDaysResult = S['WeekendDaysResult'];
 export type SlaRule = S['SlaRule'];
 export type WeightSet = S['WeightSet'];
@@ -308,3 +309,4 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type SiteCompare = S['SiteCompare'];
