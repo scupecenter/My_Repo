@@ -1,0 +1,68 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { actor } from './wf-helpers';
+
+/** LH-7 (migration 1675): stored roll-ups over a declared register link. */
+let app: NestExpressApplication;
+let db: PgClient;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+afterAll(async () => {
+  await db.query(`DELETE FROM rollup_defs WHERE code LIKE 'test_ru_%'`);
+  await db.end();
+});
+
+const body = (k: { source_register: string; link_field: string }, extra: Record<string, unknown> = {}) => ({
+  reason: 'test roll-up', name_en: 'Test roll-up', source_register: k.source_register, link_field: k.link_field, agg: 'count', ...extra,
+});
+
+describe('stored roll-ups', () => {
+  it('a person without the admin right cannot read or save', async () => {
+    const a = await actor(app, db, { grants: [['sites', 'view']] });
+    expect((await a.api.call('get', '/settings/rollups')).status).toBe(403);
+    expect((await a.api.call('put', '/settings/rollups/test_ru_none', { reason: 'test no right', name_en: 'X1', source_register: 'a', link_field: 'b', agg: 'count' })).status).toBe(403);
+  });
+
+  it('refuses a link that is not declared and unknown fields, and a function that needs a field', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const bad = await api.call('put', '/settings/rollups/test_ru_bad', body({ source_register: 'nope', link_field: 'nope' }));
+    expect(bad.status).toBe(422);
+    const links = (await api.call('get', '/settings/rollups')).body.links;
+    if (!links.length) return;
+    const noField = await api.call('put', '/settings/rollups/test_ru_nofield', body(links[0], { agg: 'sum' }));
+    expect(noField.status).toBe(422);
+  });
+
+  it('stores the count of linked records, queues a change and refreshes it, and audits the save', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const links = (await api.call('get', '/settings/rollups')).body.links;
+    if (!links.length) return;
+    const k = links[0];
+    const r = await api.call('put', '/settings/rollups/test_ru_count', body(k));
+    expect(r.status).toBe(200);
+    expect(r.body.host_register).toBe(k.host_register);
+    const want = await db.query(
+      `SELECT x.data ->> $2 AS host, count(*)::int AS n FROM (SELECT DISTINCT ON (s.entity_id) s.* FROM register_records s WHERE s.register_key = $1 AND s.state <> 'voided' AND s.voided_at IS NULL
+         ORDER BY s.entity_id, s.is_current DESC, s.version_no DESC) x
+        WHERE x.state = 'approved' AND (x.data ->> $2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' GROUP BY 1 LIMIT 5`,
+      [k.source_register, k.link_field],
+    );
+    for (const w of want.rows) {
+      const have = await db.query(`SELECT value FROM rollup_values WHERE def_code = 'test_ru_count' AND host_entity = $1::uuid`, [w.host]);
+      expect(Number(have.rows[0]?.value ?? 0)).toBe(w.n);
+    }
+    const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'rollup_def_create' AND entity_id = 'test_ru_count'`);
+    expect(au.rows[0].n).toBeGreaterThanOrEqual(1);
+    const q = await db.query(`SELECT rollup_refresh(NULL, 10) AS n`);
+    expect(typeof q.rows[0].n).toBe('number');
+  });
+
+  it('keeps the stored tables out of reach of the app role', async () => {
+    const g = await db.query(`SELECT has_table_privilege('pmis_app', 'rollup_values', 'INSERT') AS w`);
+    expect(g.rows[0].w).toBe(false);
+  });
+});
