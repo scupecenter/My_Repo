@@ -248,6 +248,8 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (S-13, no migration, no contract change): CI job `rls-coverage` runs `tools/check-rls.mjs`, which fails when a migration adds a table without row-level security and no reasoned entry in `tools/rls-allowlist.txt` (63 existing internal tables listed: append-only logs, identity internals, global reference rows - all closed by grants instead). Static check over the migrations, no database needed. Source: `check-rls.mjs`, `ci.yml`.
 - 2026-11-29 (N-076, migration 0850, contract 0.15.850): the "My day" strip at the top of My Work (the landing page): late, due today, awaiting my approval and followed sites changed, each a link. On/off and the change window are Settings > Screens > Interface (ui.features section my_day). Source: `my-day.service.ts` `day`, `components/MyDayStrip.tsx`.
 
+
+- 2026-12-04 (PR #990, DS-1 follow-up: guard test for three toolbar groups and one primary; no migration; no contract change; en and ar strings): tests tableStandard.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-01 (N-090, OCR half): the typo-tolerant document-content match also reads OCR text (status `ocr` in `document_texts`, written by the `documents.ocr` job, off by default). No new OCR service, no migration.
 
 - 2026-11-28 (dashboard item 7, migration 0861, contract 0.15.861): executive weekly pack (KPIs, S-curve, risks, delays, warehouse stock summary) as Excel or PDF through the existing scheduled export. Source: `exports/weekly-pack.service.ts`, `export_schedule_save` patch, spec `docs/spec/executive-weekly-pack.md`.
