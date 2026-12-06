@@ -29,8 +29,8 @@ export function BrandPreview({ brand }: { brand: Brand }) {
           {bar('40%', s.mute)}
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="rounded px-2 py-0.5 text-[10px] font-semibold" style={{ background: s.accent, color: s.accentInk }}>Aa</span>
-          <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: s.accentSoft, color: s.accentText }}>Aa</span>
+          <span className="rounded px-2 py-0.5 text-3xs font-semibold" style={{ background: s.accent, color: s.accentInk }}>Aa</span>
+          <span className="rounded-full px-2 py-0.5 text-3xs font-semibold" style={{ background: s.accentSoft, color: s.accentText }}>Aa</span>
         </div>
       </div>
     </div>

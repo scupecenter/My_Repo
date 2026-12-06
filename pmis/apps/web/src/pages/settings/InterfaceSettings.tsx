@@ -78,7 +78,7 @@ export function InterfaceSettings() {
           <span className="block text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 90 })}</span>
           <FieldErr errs={errs} path="/sections/new_badge/days" />
         </label>
-        <p className="flex items-center gap-2 text-sm" data-testid="ui-new-preview"><span className="chip bg-accentSoft px-1.5 py-0 text-[10px] uppercase tracking-wide text-accentText">{t('ui.new')}</span><span className="text-mute">{t('ui.new_preview')}</span></p>
+        <p className="flex items-center gap-2 text-sm" data-testid="ui-new-preview"><span className="chip bg-accentSoft px-1.5 py-0 text-3xs uppercase tracking-wide text-accentText">{t('ui.new')}</span><span className="text-mute">{t('ui.new_preview')}</span></p>
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-inbox">
         <div>
