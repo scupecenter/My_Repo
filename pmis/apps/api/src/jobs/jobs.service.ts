@@ -4,6 +4,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { HandoverService } from '../library/handover.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 
 export const JOB_HOUR = 2;
@@ -91,6 +92,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly handover: HandoverService,
   ) {}
 
   get enabled(): boolean {
@@ -225,6 +227,12 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       return null;
     }
     const result: PolicyTickResult = { ...counts };
+    // 3620 (G-14): the handover packages of tasks closed and movements posted since the switch went on (setting handover.autogen, OFF by default)
+    if (await this.jobEnabled('handover_autogen')) {
+      const made = await this.handover.runAutogen();
+      if (made === null) this.log.warn('handover auto-generation failed');
+      else if (made > 0) result.handoverDocs = made;
+    }
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;

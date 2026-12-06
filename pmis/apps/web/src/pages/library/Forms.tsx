@@ -13,6 +13,7 @@ import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
+import { HandoverPackagePanel } from './HandoverPackage';
 import { LibraryTabs } from './LibraryTabs';
 
 type SiteHit = { id: string; site_code: string; name: string | null };
@@ -177,6 +178,7 @@ export function LibraryForms() {
           </table>
         </div>
       )}
+      <HandoverPackagePanel />
       {open && <GenerateDialog key={open.id} form={open} initialSite={siteParam && siteCode ? { id: siteParam, site_code: siteCode, name: null } : null} onClose={() => setParam({ form: '', site: '', site_code: '' })} />}
     </div>
   );
