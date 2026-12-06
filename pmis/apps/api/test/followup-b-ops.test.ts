@@ -24,7 +24,13 @@ beforeAll(async () => {
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_FB });
   await db.connect();
   api = (await adminApi(app, db)).api;
-});
+  // The app runs the daily job once at start-up (JobsService.onApplicationBootstrap) and runOnce()
+  // returns that same in-flight run while it lasts, so the first test would wait on a dozen
+  // sequential job transactions (this file timed out at the 30 s default on a busy runner).
+  // Drain it here, in setup, so every test's own runOnce is the fast no-op run; the tests
+  // keep the 30 s default. runOnce() never throws (null when locked or failed).
+  await app.get(JobsService).runOnce();
+}, 120_000);
 afterAll(async () => {
   await app.get(IntegrityService).idle();
   await db.end();
@@ -102,9 +108,7 @@ describe('Q245: calendar.official_confirmed resets when the year changes', () =>
       await db.query('ROLLBACK');
     }
   });
-  // The daily job runs a dozen sequential transactions: on a busy runner one runOnce takes longer than the 30 s default
-  // (this file took 32 s against 13 s on a passing run). 120 s per test; what is asserted does not change.
-}, 120_000);
+});
 
 describe('Q253: mail bodies are kept 30 days', () => {
   const migrationSql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '0067_followup_operations', 'migration.sql'), 'utf8');
