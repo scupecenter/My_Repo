@@ -144,3 +144,17 @@ export function useTemplateOps() {
     retire: useMutation<LibraryFormTemplate, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.post(`/library/form-templates/${id}/retire`, { body: { reason } }), onSuccess: done }),
   };
 }
+
+/** FR-14 (contract 0.15.1173): the signatures of a generated document, and signing it by drawing or typing. */
+export type LibrarySignatureList = S['LibrarySignatureList'];
+export type LibrarySignatureInput = S['LibrarySignatureInput'];
+export function useLibrarySignatures(docId: string | undefined) {
+  return useQuery<LibrarySignatureList, ApiError>({ queryKey: ['library-signatures', docId], enabled: !!docId, queryFn: () => api.get(`/library/generated/${docId}/signatures`) });
+}
+export function useSignLibraryDocument(docId: string) {
+  const qc = useQueryClient();
+  return useMutation<LibrarySignatureList, ApiError, LibrarySignatureInput>({
+    mutationFn: (body) => api.post(`/library/generated/${docId}/signatures`, { body }),
+    onSuccess: (d) => { qc.setQueryData(['library-signatures', docId], d); },
+  });
+}
