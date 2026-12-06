@@ -35,7 +35,7 @@ describe('Assigned comments', () => {
   it('the my-assigned card is hidden when there is nothing to show', async () => {
     await signIn('pm');
     renderApp(<AssignedCommentsCard />);
-    await waitFor(async () => expect((await api.get<{ items: unknown[] }>('/assigned-comments?scope=mine&status=open')).items).toHaveLength(0));
+    await waitFor(async () => expect((await api.get<{ items: unknown[] }>('/assigned-comments', { query: { scope: 'mine', status: 'open' } })).items).toHaveLength(0));
     expect(screen.queryByTestId('assigned-comments-card')).toBeNull();
   });
 
