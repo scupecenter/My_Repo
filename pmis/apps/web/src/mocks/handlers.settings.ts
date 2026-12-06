@@ -366,6 +366,17 @@ const locksView = () => ({ ...locks, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { entity_types: [], version: 1, updated_at: null, updated_by: null };
+const identityCensus = { enabled: false, export_enabled: false, dormancy_days: 90, include_guests: true, include_service_identities: true, include_support_grants: true, max_rows: 500, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+const identityCensusView = () => ({ ...identityCensus, can_edit: true });
+const identityCensusRows = [
+  { id: '2b6a6a6c-3d2c-4f0e-9b6c-0d2f0c9b0d11', kind: 'person', name: 'Mona Fathi', email: 'mona@example.com', employee_id: '1001', status: 'active', created_at: '2026-01-01T00:00:00.000Z', last_seen_at: '2026-12-01T00:00:00.000Z', dormant: false, permissions: { system_admin: false, roles: ['project_manager'], groups: [], profiles: ['Site management'], permission_count: 2, modules: ['sites'], actions: ['view', 'edit'], delegations: 0 }, detail: { active_sessions: 1, passkeys: 0, api_tokens: 0 } },
+  { id: '7e7f7c4f-25f2-4c9f-b98a-4cf0f3f1cc7c', kind: 'service_token', name: 'Reporting token', email: 'samir@example.com', employee_id: '1003', status: 'active', created_at: '2026-01-01T00:00:00.000Z', last_seen_at: null, dormant: true, permissions: { system_admin: false, roles: [], groups: [], profiles: [], permission_count: 1, modules: ['reports'], actions: [], delegations: 0 }, detail: { prefix: 'pmis_abc', expires_at: '2027-01-01T00:00:00.000Z', revoked_at: null } },
+];
+const identityCensusResult = (kind: string | null, dormantOnly: boolean) => {
+  const rows = identityCensusRows.filter((r) => (!kind || r.kind === kind) && (!dormantOnly || r.dormant));
+  return { generated_at: new Date().toISOString(), dormancy_days: identityCensus.dormancy_days,
+    totals: { all: identityCensusRows.length, filtered: rows.length, dormant: 1, by_status: { active: 2 }, by_kind: { person: 1, service_token: 1 } }, identities: rows };
+};
 const viewLogView = () => ({ entity_types: viewLog.entity_types, allowed_types: ['staff', 'site', 'audit'], updated_at: viewLog.updated_at, updated_by: viewLog.updated_by, version: viewLog.version, can_edit: true });
 /** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
 const secPages: { allowed: string[]; version: number; updated_at: string | null } = { allowed: [], version: 1, updated_at: null };
@@ -1536,6 +1547,32 @@ export const settingsHandlers = [
       { user: { id: '7e7f7c4f-25f2-4c9f-b98a-4cf0f3f1cc7c', display_name: 'Samir Ali', employee_id: '1003' }, system_admin: true, actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer'] },
       { user: { id: '2b6a6a6c-3d2c-4f0e-9b6c-0d2f0c9b0d11', display_name: 'Mona Fathi', employee_id: '1001' }, system_admin: false, actions: ['view', 'edit'] },
     ] });
+  }),
+  http.get(`${B}/settings/identity-census-settings`, () => { const g = needAdmin(); if (g) return g; const j = identityCensusView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/identity-census-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    if ((String(b.reason ?? '')).trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, identityCensus.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const { reason: _reason, ...cfg } = b; void _reason;
+    Object.assign(identityCensus, cfg, { version: identityCensus.version + 1, updated_at: new Date().toISOString() });
+    const j = identityCensusView(); return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/identity-census`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!identityCensus.enabled) return problem(409, 'invalid_transition', 'The identity census is off in Settings.');
+    const u = new URL(request.url);
+    return HttpResponse.json(identityCensusResult(u.searchParams.get('kind'), u.searchParams.get('dormant_only') === 'true'));
+  }),
+  http.post(`${B}/settings/identity-census/export`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ format?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    if (!identityCensus.enabled || !identityCensus.export_enabled) return problem(409, 'invalid_transition', 'Identity census export is off in Settings.');
+    return HttpResponse.json({ ...identityCensusResult(null, false), export_format: b.format ?? 'json' });
   }),
   http.get(`${B}/settings/view-log-settings`, () => { const g = needAdmin(); if (g) return g; const j = viewLogView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/view-log-settings`, async ({ request }) => {

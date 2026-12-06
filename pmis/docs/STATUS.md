@@ -415,7 +415,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | HOLD-ZAP | In progress |  |
 | I18N-ALL-HEADS | In progress | #2557 #2559 #2560 #2562 #2563 #2572 #2575 |
 | I18N-ERRORS-ALL | In progress | #2708 open |
-| IDENTITY-CENSUS | In progress |  |
+| IDENTITY-CENSUS | In progress | Identity census carrier: unified all-status inventory, dormancy, permission summaries, audited export/settings (migration 8036) |
 | INVITE-EXPIRY-2826 | In progress | #2826 draft |
 | K5-COMPANY-SCORE | In progress | on main |
 | KEYBOARD-ALT-1923 | In progress | #2637 open (draft) |

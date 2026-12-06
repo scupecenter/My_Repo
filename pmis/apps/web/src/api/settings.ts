@@ -3,7 +3,7 @@ import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
-  AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  AccessExplanation, AccessReview, ViewLogSettings, ViewLog, IdentityCensusSettings, IdentityCensus,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
@@ -292,6 +292,22 @@ export const useSetViewLogSettings = () => {
 export const useViewLog = (entityType: string | null) => useQuery({
   queryKey: ['view-log', entityType],
   queryFn: () => api.get<ViewLog>('/settings/view-log', { query: { entity_type: entityType ?? undefined } }),
+});
+export const useIdentityCensusSettings = () => useQuery({ queryKey: ['identity-census-settings'], queryFn: () => api.get<IdentityCensusSettings>('/settings/identity-census-settings') });
+export const useSetIdentityCensusSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<IdentityCensusSettings, ApiError, { version: number; enabled: boolean; export_enabled: boolean; dormancy_days: number; include_guests: boolean; include_service_identities: boolean; include_support_grants: boolean; max_rows: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/identity-census-settings', { version, body }),
+    onSettled: () => refresh(qc, 'identity-census-settings', 'identity-census'),
+  });
+};
+export const useIdentityCensus = (enabled: boolean, kind: string | null, dormantOnly: boolean) => useQuery({
+  queryKey: ['identity-census', kind, dormantOnly],
+  queryFn: () => api.get<IdentityCensus>('/settings/identity-census', { query: { kind: kind ?? undefined, dormant_only: dormantOnly ? 'true' : undefined } }),
+  enabled,
+});
+export const useExportIdentityCensus = () => useMutation<IdentityCensus, ApiError, { format: 'json' | 'csv'; reason: string }>({
+  mutationFn: (body) => api.post('/settings/identity-census/export', { body }),
 });
 export const useSetTrainingMode = () => {
   const qc = useQueryClient();
