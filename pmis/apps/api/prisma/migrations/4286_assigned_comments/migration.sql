@@ -224,7 +224,8 @@ VALUES ('assigned_comments_applied', 'workflow', NULL,
         'FT-38: assigned comments (migration 4286).');
 
 -- 10. Q441: 'assigned' is the in-app kind of comment_assign (a new kind must be added to mail_kind_catalogue, or the
---    Settings catalogue test fails). Re-create it like 0824 did, keeping every kind earlier migrations listed.
+--    Settings catalogue test fails). Re-create it like 0824 did, keeping every kind earlier migrations listed -
+--    including 'alert_rule', which 1070 patched back in place after 0824 redefined the list.
 DO $$
 BEGIN
   EXECUTE $sql$
@@ -243,6 +244,7 @@ BEGIN
         'trip_request', 'trip_assigned', 'trip_vehicle_issued', 'trip_advance_issued', 'trip_letter_issued', 'trip_escalation',
         'expiry_radar', 'approval_digest', 'weekly_digest',
         'structure_proposal', 'structure_decision', 'export_ready', 'daily_digest', 'company_document',
+        'alert_rule',
         'assigned'
       ]) WITH ORDINALITY AS t(k, ord)
     $f$
