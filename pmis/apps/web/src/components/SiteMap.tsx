@@ -1,3 +1,4 @@
+import { useExtra } from '@/lib/uiExtras';
 import * as Popover from '@radix-ui/react-popover';
 import { ChevronDown, CloudSun, ExternalLink, List, Map as MapIcon, Maximize2, Minimize2, Plus, RotateCcw, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -97,6 +98,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const q = useSiteMap(true, outer.filter);
   const regions = useRegions();
   const reduced = useReducedMotion();
+  const dotMarker = useExtra('map_dot');
   const [full, setFull] = useState(false);
   const [layout, setLayout] = useState<'map' | 'list'>('map');
   // the tile layer (Settings > Screens > Map): on when the switch is on and a same-origin tile address is set; a person can switch back to the outline
@@ -152,8 +154,8 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
     ...(s.late ? [t('siteMap.late_tip', { n: s.late_task_count })] : []),
   ].join('\n'), [ar, t, d]); // eslint-disable-line react-hooks/exhaustive-deps -- names come from d
   const build = useMemo(() => (_p: unknown, rtl: boolean) => (d ? buildMapOption(ms, {
-    by: f.by, streams: d.streams, milestones: d.milestones, reducedMotion: reduced, rtl, tip, cityName: (k) => t(`siteMap.city.${k}`),
-  }) : {}), [ms, d, f.by, reduced, tip, t, viewKey]); // eslint-disable-line react-hooks/exhaustive-deps -- viewKey resets the pan and zoom
+    by: f.by, streams: d.streams, milestones: d.milestones, reducedMotion: reduced, rtl, tip, cityName: (k) => t(`siteMap.city.${k}`), marker: dotMarker ? 'dot' : 'tower',
+  }) : {}), [ms, d, f.by, reduced, tip, t, viewKey, dotMarker]); // eslint-disable-line react-hooks/exhaustive-deps -- viewKey resets the pan and zoom
 
   if (q.isError) {
     const status = (q.error as { status?: number } | null)?.status;

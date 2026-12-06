@@ -347,6 +347,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
+**Map dot markers (DB-D).** No table, no endpoint. Personal switch `map_dot` (this device only) read by `components/SiteMap.tsx`, passed to `buildMapOption` as `marker`. Tiles stay under Settings > Screens > Map (`ui.features` section `map`).
 
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.
 

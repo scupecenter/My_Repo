@@ -56,6 +56,13 @@ describe('site map rules (lib/siteMap)', () => {
     expect(marks(ROWS, { ...ctx, by: 'milestone', colour }).find((x) => x.site.site_code === 'MAP-P1')?.colour).toBe('#ms-3');
   });
 
+  it('the dot marker option draws the lights without the tower series and keeps the pulse and the late ring (DB-5)', () => {
+    const o = buildMapOption(marks(ROWS, { ...ctx, colour }), { ...ctx, rtl: false, tip: (s) => s.site_code, cityName: (k) => k, colour, marker: 'dot' }) as { series: { id: string }[] };
+    const ids = o.series.map((x) => x.id);
+    expect(ids).not.toContain('towers');
+    expect(ids).toEqual(expect.arrayContaining(['lights', 'pulse']));
+  });
+
   it('the option: pulsing lights are an effect-scatter ripple, On-Air is a plain dot, a late site has a red ring; reduced motion gives a steady halo; no tile layer', () => {
     const opt = (reducedMotion: boolean) => buildMapOption(marks(ROWS, { ...ctx, reducedMotion, colour }), { ...ctx, reducedMotion, rtl: false, tip: (s) => s.site_code, cityName: (k) => k, colour });
     const o = opt(false) as { series: { id: string; type: string; data: { name: string; itemStyle?: { borderColor?: string; color?: string }; symbolSize?: number }[]; rippleEffect?: unknown }[]; geo: { map: string; roam: boolean } };
