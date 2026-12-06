@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { Fig } from "@/components/AnimatedNumber";
 import type { DashboardOps } from "@/api/dashboard";
 import { useMe } from "@/api/hooks";
 import { hasGrant, isAdmin } from "@/lib/perm";
@@ -114,13 +115,13 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
       <p className="mb-3 text-sm text-mute">{t("dash.ops.procurement_hint")}</p>
       <div className="mb-3 flex flex-wrap gap-2 text-sm">
         <span className="chip border border-line" data-testid="dash-ops-open-orders">
-          {t("dash.ops.open_orders")} <b className="ms-1 tnum">{pr.open_total ?? 0}</b>
+          {t("dash.ops.open_orders")} <b className="ms-1 tnum"><Fig v={pr.open_total ?? 0} k="dash-ops-1" /></b>
         </span>
         <span className="chip border border-line" data-testid="dash-ops-pr-waiting">
-          {t("dash.ops.pr_wait")} <b className="ms-1 tnum">{pr.pr_wait?.total ?? 0}</b>
+          {t("dash.ops.pr_wait")} <b className="ms-1 tnum"><Fig v={pr.pr_wait?.total ?? 0} k="dash-ops-2" /></b>
         </span>
         <span className="chip border border-line" data-testid="dash-ops-po-waiting">
-          {t("dash.ops.po_wait")} <b className="ms-1 tnum">{pr.po_wait?.total ?? 0}</b>
+          {t("dash.ops.po_wait")} <b className="ms-1 tnum"><Fig v={pr.po_wait?.total ?? 0} k="dash-ops-3" /></b>
         </span>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
@@ -161,7 +162,7 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
             <span className="chip border border-line" data-testid="dash-ops-sites-short">
               {t("dash.ops.sites_short")}{" "}
               <b className={`ms-1 tnum ${(m.sites_short ?? 0) > 0 ? "text-lateInk" : ""}`}>
-                {m.sites_short ?? 0}
+                <Fig v={m.sites_short ?? 0} k="dash-ops-101" />
               </b>
             </span>
           </div>

@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Fig } from "@/components/AnimatedNumber";
 import { Link } from "react-router-dom";
 import { useDashboardWarehouseStock } from "@/api/dashboard";
 import { useRegions } from "@/api/sites";
@@ -52,7 +53,7 @@ export function WarehouseStockCard() {
           <div className="mb-3 flex flex-wrap gap-2 text-sm" data-testid="dash-stock-totals">
             {(["received", "issued", "returned", "on_hand", "available"] as const).map((k) => (
               <span key={k} className="chip border border-line" title={t(`dash.stock.hint_${k}`)} data-testid={`dash-stock-total-${k}`}>
-                {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(q.data.totals[k])}</b>
+                {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum"><Fig v={num(q.data.totals[k])} k="dash-stock-1" /></b>
               </span>
             ))}
           </div>

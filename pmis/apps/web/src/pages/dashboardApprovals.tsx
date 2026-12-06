@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { Fig } from "@/components/AnimatedNumber";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
@@ -42,18 +43,18 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
             <span className="chip border border-line" data-testid="dash-approvals-total">
               {t("dash.ops.approvals_total")}{" "}
-              <b className={`ms-1 tnum ${(a.total ?? 0) > 0 ? "text-waitInk" : ""}`}>{a.total ?? 0}</b>
+              <b className={`ms-1 tnum ${(a.total ?? 0) > 0 ? "text-waitInk" : ""}`}><Fig v={a.total ?? 0} k="dash-approvals-101" /></b>
             </span>
             <span className="chip border border-line" data-testid="dash-approvals-review">
-              {t("dash.ops.approvals_review")} <b className="ms-1 tnum">{a.review ?? 0}</b>
+              {t("dash.ops.approvals_review")} <b className="ms-1 tnum"><Fig v={a.review ?? 0} k="dash-approvals-1" /></b>
             </span>
             <span className="chip border border-line" data-testid="dash-approvals-approve">
-              {t("dash.ops.approvals_approve")} <b className="ms-1 tnum">{a.approve ?? 0}</b>
+              {t("dash.ops.approvals_approve")} <b className="ms-1 tnum"><Fig v={a.approve ?? 0} k="dash-approvals-2" /></b>
             </span>
             {(a.unassigned ?? 0) > 0 && (
               <span className="chip border border-line" data-testid="dash-approvals-unassigned">
                 {t("dash.ops.approvals_unassigned")}{" "}
-                <b className="ms-1 tnum">{a.unassigned}</b>
+                <b className="ms-1 tnum"><Fig v={a.unassigned} k="dash-approvals-3" /></b>
               </span>
             )}
           </div>

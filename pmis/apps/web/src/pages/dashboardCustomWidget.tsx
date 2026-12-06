@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useCustomWidgetValue } from "@/api/customWidgets";
+import { Fig } from "@/components/AnimatedNumber";
 import { QueryFallback } from "@/components/States";
 import { Card } from "./dashboardBits";
 
@@ -25,7 +26,7 @@ export function CustomWidgetCard({ code, title }: { code: string; title: string 
         <div className="space-y-3">
           <p title={t(`dash.custom.hint.${v.measure}`)}>
             <b className="tnum text-3xl" data-testid={`dash-custom-${code}-value`}>
-              {v.value === null ? "-" : v.unit === "pct" ? `${v.value}%` : v.value}
+              <Fig v={v.value === null ? "-" : v.unit === "pct" ? `${v.value}%` : v.value} k={`dash-custom-${code}`} />
             </b>
             {v.unit === "days" && v.value !== null && <span className="ms-1 text-sm text-mute">{t("dash.custom.days")}</span>}
           </p>
@@ -40,7 +41,7 @@ export function CustomWidgetCard({ code, title }: { code: string; title: string 
                 <li key={x.state} className="flex items-center gap-2" title={`${x.state}: ${x.count}`}>
                   <span className="w-28 truncate">{x.state}</span>
                   {v.chart === "bar" && <span className="h-2 rounded bg-accent" style={{ width: `${total ? (100 * x.count) / total : 0}%`, minWidth: 2 }} />}
-                  <b className="tnum">{x.count}</b>
+                  <b className="tnum"><Fig v={x.count} k="dash-customwidget-1" /></b>
                 </li>
               ))}
             </ul>

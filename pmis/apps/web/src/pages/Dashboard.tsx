@@ -1,6 +1,7 @@
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
+import { AnimatedText } from "@/components/AnimatedNumber";
 import { NoAccess } from "@/components/NoAccess";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
@@ -424,7 +425,7 @@ function F13Panel({
                   {t("dash.f13.dq_checked")}
                 </dt>
                 <dd className="text-2xl font-bold tnum">
-                  <Link to={sitesLink()}>{dq.sites_checked}</Link>
+                  <Link to={sitesLink()}><AnimatedText text={num(dq.sites_checked)} k="dash-dq-checked" /></Link>
                 </dd>
               </div>
               <div>
@@ -435,7 +436,7 @@ function F13Panel({
                   className="text-2xl font-bold tnum"
                   data-testid="dash-dq-with-gaps"
                 >
-                  {dq.sites_with_gaps}
+                  <AnimatedText text={num(dq.sites_with_gaps)} k="dash-dq-with-gaps" />
                 </dd>
               </div>
               <div>
@@ -444,7 +445,7 @@ function F13Panel({
                   className="text-2xl font-bold tnum"
                   data-testid="dash-dq-gaps"
                 >
-                  {dq.gaps_total}
+                  <AnimatedText text={num(dq.gaps_total)} k="dash-dq-gaps" />
                 </dd>
               </div>
             </dl>

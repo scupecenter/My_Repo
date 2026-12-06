@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { Fig } from "@/components/AnimatedNumber";
 import { EChart, type Palette } from "@/components/EChart";
 import { Card, num } from "./dashboardBits";
 import type { components } from "@/api/schema";
@@ -56,7 +57,7 @@ export function SitesTreemapBody({ d }: { d: Dash }) {
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-mute" data-testid="dash-treemap-list">
             {regions.map((r) => (
               <li key={r.region_id} data-testid={`dash-treemap-row-${r.region_id}`}>
-                {(ar && r.region_name_ar) || r.region_name}: <span className="tnum">{num(r.sites_total)}</span>
+                {(ar && r.region_name_ar) || r.region_name}: <span className="tnum"><Fig v={num(r.sites_total)} k="dash-charts-1" /></span>
               </li>
             ))}
           </ul>
@@ -102,7 +103,7 @@ export function PipelineFunnelBody({ d }: { d: Dash }) {
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-mute" data-testid="dash-funnel-list">
             {ms.map((m) => (
               <li key={m.code} data-testid={`dash-funnel-row-${m.code}`}>
-                {(ar && m.name_ar) || m.name_en}: <span className="tnum">{num(m.done)}</span>
+                {(ar && m.name_ar) || m.name_en}: <span className="tnum"><Fig v={num(m.done)} k="dash-charts-2" /></span>
               </li>
             ))}
           </ul>

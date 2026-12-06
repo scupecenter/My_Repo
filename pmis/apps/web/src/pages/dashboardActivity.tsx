@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Fig } from "@/components/AnimatedNumber";
 import { EChart, type Palette } from "@/components/EChart";
 import { useActivityCalendar } from "@/api/dashboard";
 import { Card, num } from "./dashboardBits";
@@ -35,7 +36,7 @@ export function ActivityCalendarCard() {
           <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={t("dash.activity.title")}>
             {shown.map((k) => (
               <button key={k} type="button" aria-pressed={active === k} data-testid={`dash-activity-${k}`} className={`btn ${active === k ? "btn-primary" : ""}`} onClick={() => setKey(k)}>
-                {t(`dash.activity.${k}`)}: <span className="tnum">{num(data.totals[k])}</span>
+                {t(`dash.activity.${k}`)}: <span className="tnum"><Fig v={num(data.totals[k])} k="dash-activity-1" /></span>
               </button>
             ))}
           </div>

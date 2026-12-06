@@ -17,6 +17,7 @@ import { useToast } from '@/components/Toast';
 import { useRememberedView } from '@/lib/viewPreference';
 import { LibraryTabs } from './LibraryTabs';
 import { MediaCompare } from './MediaCompare';
+import { AnimatedMsg } from '@/components/AnimatedNumber';
 
 /** View modes of the gallery (kept per user through the shared remembered-view store, screen key library-media). */
 const MODES = ['grid', 'list', 'site', 'date', 'map'] as const;
@@ -132,11 +133,10 @@ function mapData(items: MediaItem[], label: (it: MediaItem) => string): { points
 }
 
 function MapMode({ items, ar, onPick }: { items: MediaItem[]; ar: boolean; onPick: (id: string) => void }) {
-  const { t } = useTranslation();
   const { points, sites } = mapData(items, (it) => ((ar && it.type.name_ar) || it.type.name_en));
   return (
     <div className="space-y-2" data-testid="media-by-map">
-      <p className="text-xs text-mute" data-testid="media-map-count">{t('media.map_count', { shown: points.length, total: items.length })}</p>
+      <p className="text-xs text-mute" data-testid="media-map-count"><AnimatedMsg i18nKey="media.map_count" k="media-map-count" values={{ shown: points.length, total: items.length }} /></p>
       <MediaGeoMap points={points} sites={sites} onPick={onPick} />
     </div>
   );
@@ -230,7 +230,7 @@ export function LibraryMedia() {
           <Tip text={t('media.export_hint')}><button type="button" className="btn px-2 py-1 text-xs" data-testid="media-export" disabled={!chosen.length || start.isPending || busy} onClick={runExport}><PackageOpen size={14} aria-hidden />{busy ? t('media.exporting') : t('media.export', { count: chosen.length })}</button></Tip>
         </span>}
         layout={<LayoutPanel testid="media-view" views={{ value: mode, options: viewOptions, onChange: pickView }} />}
-        count={<span className="text-sm text-mute" data-testid="media-count">{t('media.count', { count: items.length })}{active > 0 && <button type="button" className="btn ms-2 px-2 py-0.5 text-xs" data-testid="media-clear" onClick={() => setSp(new URLSearchParams(), { replace: true })}>{t('media.clear')}</button>}</span>} />
+        count={<span className="text-sm text-mute" data-testid="media-count"><AnimatedMsg i18nKey="media.count" k="media-count" values={{ count: items.length }} />{active > 0 && <button type="button" className="btn ms-2 px-2 py-0.5 text-xs" data-testid="media-clear" onClick={() => setSp(new URLSearchParams(), { replace: true })}>{t('media.clear')}</button>}</span>} />
       {!q.data ? <QueryFallback queries={[q]} /> : off ? <EmptyState testid="media-off" title={t('media.off')} /> : !items.length ? <EmptyState testid="media-empty" title={t('media.empty')} /> : (
         <>
           {body}

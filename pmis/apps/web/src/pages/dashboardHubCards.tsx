@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { AnimatedText } from "@/components/AnimatedNumber";
+import { fmtNum, fmtPct } from "@/lib/dashFormat";
 import { Link } from "react-router-dom";
 import { useAlertsStrip, type DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
@@ -16,23 +18,23 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
   const strip = useAlertsStrip(!!ops);
   if (!ops) return null;
   const tiles: Tile[] = [];
-  const n = (v: number | null | undefined) => (v == null ? "–" : String(v));
+  const n = (v: number | null | undefined) => (v == null ? "–" : fmtNum(v));
   if (ops.approvals.available)
     tiles.push({ key: "work", label: t("dash.hub.work"), value: n(ops.approvals.total), sub: t("dash.hub.work_sub"), to: "/inbox", hint: t("dash.hub.work_hint") });
   if (ops.warehouse_pending.available)
     tiles.push({ key: "stock", label: t("dash.hub.stock"), value: n(ops.warehouse_pending.pending), sub: t("dash.hub.stock_sub"), to: "/warehouse", hint: t("dash.hub.stock_hint") });
   if (ops.quality.available) {
     tiles.push({ key: "ncr", label: t("dash.hub.ncr"), value: n(ops.quality.ncrs?.open), sub: t("dash.hub.ncr_sub", { n: n(ops.quality.snags?.open) }), to: "/registers/quality_inspections", hint: t("dash.hub.ncr_hint") });
-    tiles.push({ key: "pass", label: t("dash.hub.pass"), value: ops.quality.first_pass_pct == null ? "–" : `${ops.quality.first_pass_pct}%`, sub: t("dash.hub.pass_sub"), to: "/registers/quality_inspections", hint: t("dash.hub.pass_hint") });
+    tiles.push({ key: "pass", label: t("dash.hub.pass"), value: ops.quality.first_pass_pct == null ? "–" : fmtPct(ops.quality.first_pass_pct), sub: t("dash.hub.pass_sub"), to: "/registers/quality_inspections", hint: t("dash.hub.pass_hint") });
   }
   if (ops.permits_hse.available)
     tiles.push({ key: "safety", label: t("dash.hub.safety"), value: n(ops.permits_hse.stop_work_active), sub: t("dash.hub.safety_sub", { n: n(ops.permits_hse.expired) }), to: "/registers/permits_hse", hint: t("dash.hub.safety_hint") });
   if (ops.compare.available && ops.compare.contractors) {
     const c = ops.compare.contractors;
-    tiles.push({ key: "contractors", label: t("dash.hub.contractors"), value: String(c.filter((x) => x.snags_overdue > 0).length), sub: t("dash.hub.contractors_sub", { n: c.length }), to: "/companies?tab=ranking", hint: t("dash.hub.contractors_hint") });
+    tiles.push({ key: "contractors", label: t("dash.hub.contractors"), value: fmtNum(c.filter((x) => x.snags_overdue > 0).length), sub: t("dash.hub.contractors_sub", { n: c.length }), to: "/companies?tab=ranking", hint: t("dash.hub.contractors_hint") });
   }
   if (ops.finance.available && ops.finance.advances)
-    tiles.push({ key: "finance", label: t("dash.hub.finance"), value: String(ops.finance.advances.open), sub: t("dash.hub.finance_sub", { n: ops.finance.advances.total }), to: "/finance-hub", hint: t("dash.hub.finance_hint") });
+    tiles.push({ key: "finance", label: t("dash.hub.finance"), value: fmtNum(ops.finance.advances.open), sub: t("dash.hub.finance_sub", { n: ops.finance.advances.total }), to: "/finance-hub", hint: t("dash.hub.finance_hint") });
   const w = strip.data?.expiries.find((e) => e.register_key === "warranty_dlp");
   if (w)
     tiles.push({ key: "warranty", label: t("dash.hub.warranty"), value: String(w.expired + w.soon), sub: t("dash.hub.warranty_sub", { expired: w.expired, soon: w.soon, days: w.lead_days }), to: "/registers/warranty_dlp", hint: t("dash.hub.warranty_hint") });
@@ -47,7 +49,7 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
             <li key={x.key}>
               <Link to={x.to} title={x.hint} className="block rounded border border-line p-3 hover:bg-hover" data-testid={`dash-hub-${x.key}`}>
                 <div className="text-sm text-mute">{x.label}</div>
-                <div className="text-2xl font-bold tnum">{x.value}</div>
+                <div className="text-2xl font-bold tnum"><AnimatedText text={String(x.value)} k={`dash-hub-${x.key}`} /></div>
                 {x.sub && <div className="text-xs text-mute">{x.sub}</div>}
               </Link>
             </li>
