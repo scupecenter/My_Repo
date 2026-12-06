@@ -34,6 +34,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@/api/types';
 import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } from '@/i18n';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
+import { Button } from '@/components/ui';
 
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -670,7 +671,7 @@ function SelfEnrol({ enrolment: e, startError, onDone }: { enrolment: TwoFactorE
       <p className="text-sm">{t('twoFactor.enrol_step3')}</p>
       <CodeField id="pf-tf-code" value={code} onChange={setCode} error={err} />
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
+        <Button onClick={onDone}>{t('common.cancel')}</Button>
         <button type="submit" className="btn btn-accent" data-testid="pf-tf-confirm" disabled={!codeComplete(code) || confirm.isPending}>{t('twoFactor.confirm')}</button>
       </div>
     </form>
@@ -714,7 +715,7 @@ function SelfDisable({ onDone }: { onDone: () => void }) {
       <button type="button" className="text-sm text-accent underline" data-testid="pf-tf-toggle" onClick={() => setRecovery(!recovery)}>{recovery ? t('twoFactor.use_code') : t('twoFactor.use_recovery')}</button>
       <Err id="pf-tf-disable-error" msg={err} />
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
+        <Button onClick={onDone}>{t('common.cancel')}</Button>
         <button type="submit" className="btn btn-accent" data-testid="pf-tf-disable-submit" disabled={!ready || off.isPending}>{t('profile.tf_disable')}</button>
       </div>
     </form>

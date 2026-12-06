@@ -4,7 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Download, Eye, FilePlus2, Printer, Upload, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { api, downloadFile, type ApiError } from '@/api/client';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, useLibraryForms, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
 import { useTaskSlots } from '@/api/documents';
@@ -145,8 +145,8 @@ export function LibraryForms() {
     <div data-testid="page-library-forms">
       <PageHeader title={t('lib.forms_title')} subtitle={t('lib.forms_sub')} settings="library_forms" context={forms.data?.can_configure ? (
         <span className="ms-auto flex flex-wrap gap-1" data-testid="lib-settings-links">
-          <Link className="btn px-2 py-1 text-xs" to="/library/templates">{t('lib.link_forms')}</Link>
-          <Link className="btn px-2 py-1 text-xs" to="/admin/settings/documents/types">{t('lib.link_types')}</Link>
+          <Button className="px-2 py-1 text-xs" to="/library/templates">{t('lib.link_forms')}</Button>
+          <Button className="px-2 py-1 text-xs" to="/admin/settings/documents/types">{t('lib.link_types')}</Button>
         </span>) : undefined} />
       <LibraryTabs />
       <div className="mb-3 flex flex-wrap items-center gap-2">
