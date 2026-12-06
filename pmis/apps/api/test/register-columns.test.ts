@@ -446,6 +446,35 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
   });
 });
 
+describe('default width of a list column (3071, registers widening)', () => {
+  const width = (code: string, w: number | null, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/list-width`, { width: w, reason: REASON }, headers);
+  it('sets, serves to the register list, is admin only, range checked, version guarded and audited; no record changes', async () => {
+    expect((await add({ code: 'c_wid_text', label_en: 'Width text', field_type: 'text' })).status).toBe(201);
+    expect((await field('c_wid_text'))?.list_width ?? null).toBeNull();
+    expect((await width('c_wid_text', 200, plain)).status).toBe(403);
+    expect((await width('c_wid_text', 69)).status).toBe(422);
+    expect((await width('c_wid_text', 321)).status).toBe(422);
+    const ok = await width('c_wid_text', 200);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.list_width).toBe(200);
+    expect((await field('c_wid_text'))?.list_width).toBe(200);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; list_width?: number }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_wid_text')?.list_width).toBe(200);
+    expect((await width('c_wid_text', 250, admin, { 'If-Match': '"999"' })).status).toBe(412);
+    const clear = await width('c_wid_text', null);
+    expect(clear.status).toBe(200);
+    expect((await field('c_wid_text'))?.list_width ?? null).toBeNull();
+    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_width' AND entity_id = 'gecol:c_wid_text'`);
+    expect(audit[0]!.n).toBeGreaterThanOrEqual(2);
+    // the table refuses a width outside the range even without the door
+    await expect(q(db, `UPDATE register_fields SET list_width = 5 WHERE register_key = 'gecol' AND code = 'c_wid_text'`)).rejects.toThrow();
+    // a record saved without the column stays without it: the width is a screen setting only
+    const r = await rec({ pr_no: `GW-${Date.now()}`, request_date: '2026-01-05' });
+    expect((r.data as Record<string, unknown>).c_wid_text).toBeUndefined();
+  });
+});
+
 describe('structure by template (0560): the Structure sheet, the proposal, the review and the approval', () => {
   const SP = '/structure-proposals';
   let second: Actor;
