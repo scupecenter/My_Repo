@@ -554,6 +554,11 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
   ['get', '/settings/nav-layout'],
   ['put', '/settings/nav-layout'],
+  // Contract 0.15.5070 (apps/api: settings): the app marketplace catalogue, read only (FT-32, slice 1).
+  ['get', '/settings/marketplace'],
+  // Contract 0.15.5072 (migration 7221; apps/api: settings): the global external kill switch (FT-32 extras).
+  ['get', '/settings/marketplace/external-suspended'],
+  ['put', '/settings/marketplace/external-suspended'],
   // Contract 0.15.41 (migration 0130; apps/api: settings): the organization default UI design (Settings, Identity & themes).
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],

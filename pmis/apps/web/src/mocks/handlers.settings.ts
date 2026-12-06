@@ -17,9 +17,11 @@ import { byId, uid } from './ids';
 import { mapItem, SITE_COUNT } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
+import { customRegistersList } from './handlers.customRegisters';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
+import { ocrEnabledNow, ocrVersionNow } from './handlers.documents';
 
 const B = API_BASE;
 const TODAY = '2026-10-25';
@@ -696,6 +698,10 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 
+let mpReadOnly = false;
+/** FT-32 (slice 5 test knob): a view-only delegate of admin.settings reads every card with can_edit false (rule 3). */
+export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
+let mpExternalSuspended = { suspended: false, version: 0 };
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -2330,6 +2336,59 @@ export const settingsHandlers = [
   }),
   // 0.15.102 (migration 0196): the interface features; read by every signed-in user, saved by an admin with a reason and If-Match
   http.get(`${B}/settings/ui-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(UF(), tag(UF().version)); }),
+  // 0.15.5070 (FT-32, slice 1): the app marketplace catalogue, read only. The mock mirrors the merge of the API over the mock world.
+  http.get(`${B}/settings/marketplace`, () => {
+    const g = needAdmin(); if (g) return g;
+    const op = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit'];
+    const mods: { key: string; name_en: string; screens?: { key: string; name_en: string }[]; actions: string[] }[] = [
+      { key: 'sites', name_en: 'Sites', screens: [{ key: 'sites.documents', name_en: 'Site documents' }], actions: op },
+      { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'view_audit'] },
+      { key: 'my_work', name_en: 'My Work', actions: ['view'] },
+      { key: 'dashboard', name_en: 'Dashboard', actions: ['view', 'export'] },
+      { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: op },
+      { key: 'warehouse', name_en: 'Warehouse', actions: op },
+      { key: 'quality', name_en: 'Quality', actions: op },
+      { key: 'issues', name_en: 'Issue Log', actions: op },
+      { key: 'risks', name_en: 'Risk Register', actions: op },
+      { key: 'reports', name_en: 'Reports', actions: ['view', 'export'] },
+      { key: 'admin', name_en: 'Administration', screens: [{ key: 'admin.users', name_en: 'Users and roles' }, { key: 'admin.roles', name_en: 'Roles and permission profiles' }], actions: ['view', 'create', 'edit', 'delete', 'administer'] },
+    ];
+    type MpCard = { external: boolean; suspended: boolean; permissions_en: string; permissions_ar: string; data_policy_en: string; data_policy_ar: string; depends_on: string[]; approval_en: string; approval_ar: string; security_en: string; security_ar: string; rollback_en: string; rollback_ar: string; release_en: string; release_ar: string; key: string; kind: string; name_en: string; name_ar: string | null; summary_en: string | null; summary_ar: string | null; state: 'on' | 'off' | 'restricted'; gated: boolean; switchable: boolean; settings_link: string | null; can_edit: boolean; owner_right: 'admin.settings:edit' | 'fields:edit' | 'system_admin' | null; audience_en: string | null; audience_ar: string | null; version: number | null; compat_en: string | null; compat_ar: string | null; last_change: { at: string; by: string; action: string } | null; actions: string[] | null };
+    const cards: MpCard[] = [];
+    const mpExtras = (external: boolean, depends_on: string[], suspended = false) => ({ external, suspended, permissions_en: 'Permission needed to change it: its owner right.', permissions_ar: 'الصلاحية اللازمة لتغييره هي حق مالكه.', data_policy_en: 'Uninstall = disable/hide through the owner; all data is kept, never deleted.', data_policy_ar: 'إلغاء التثبيت = تعطيل/إخفاء عبر المالك؛ كل البيانات محفوظة ولا تحذف أبدًا.', depends_on, approval_en: 'Approval: the owner right installs or removes it with reason and audit; a System Admin separately controls the external kill switch.', approval_ar: 'الموافقة: حق المالك يثبت أو يزيل مع السبب والتدقيق؛ ومدير النظام يتحكم منفصلا في مفتاح إيقاف الخارجي.', security_en: 'Built-in part; SAST, secrets and dependency vulnerability scans gate every release. External options are OFF by default.', security_ar: 'جزء مدمج؛ فحوص SAST والأسرار وثغرات الاعتماديات بوابة لكل إصدار. الخيارات الخارجية موقوفة افتراضيًا.', rollback_en: 'Rollback is the reverse switch through the same owning route, with reason, If-Match and audit.', rollback_ar: 'التراجع هو عكس المفتاح عبر المسار المالك نفسه، مع السبب وIf-Match والتدقيق.', release_en: 'Built-in release; changes are recorded in the CHANGELOG.', release_ar: 'إصدار مدمج؛ التغييرات مسجلة في سجل التغييرات.' });
+    const BUILTIN = { compat_en: 'Built into this system; nothing to install.', compat_ar: 'مدمج في هذا النظام؛ لا يحتاج تثبيتًا.' };
+    const modsAr: Record<string, string> = { sites: 'ماستر المواقع', approvals: 'الموافقات', my_work: 'عملي', dashboard: 'لوحة المؤشرات', procurement: 'المشتريات', warehouse: 'المخزن', quality: 'ضبط الجودة', issues: 'سجل المشاكل', risks: 'سجل المخاطر', admin: 'الإدارة' };
+    for (const m of mods) cards.push({ key: `module:${m.key}`, kind: 'module', name_en: m.name_en, name_ar: modsAr[m.key] ?? null, summary_en: m.screens?.length ? `Screens: ${m.screens.map((x) => x.name_en).join(', ')}.` : 'A built-in module.', summary_ar: m.screens?.length ? `الشاشات: ${m.screens.map((x) => x.name_en).join(', ')}.` : 'وحدة مدمجة.', state: 'restricted', gated: true, switchable: false, settings_link: '/admin/roles', can_edit: false, owner_right: null, audience_en: `People with a ${m.name_en} grant.`, audience_ar: `من لديهم صلاحية «${modsAr[m.key] ?? m.name_en}».`, version: null, ...BUILTIN, last_change: null, actions: m.actions, ...mpExtras(false, []) });
+    for (const r of customRegistersList()) {
+      const live = r.enabled && r.is_active;
+      cards.push({ key: `register:${r.module_key}`, kind: 'custom_register', name_en: r.name_en, name_ar: r.name_ar, summary_en: 'A custom register.', summary_ar: 'سجل مخصص.', state: live ? 'restricted' : 'off', gated: true, switchable: true, settings_link: '/admin/settings/registers/custom', can_edit: !mpReadOnly, owner_right: 'fields:edit', audience_en: 'People with a grant on its module.', audience_ar: 'من لديهم صلاحية على وحدته.', version: r.version, ...BUILTIN, last_change: { at: r.created_at, by: 'System Admin', action: r.enabled ? 'register_enable' : 'register_create' }, actions: null, ...mpExtras(false, []) });
+    }
+    const uiNames: Record<string, [string, string]> = { avatars: ['Avatars', 'الصور الرمزية'], new_badge: ['New badge', 'شارة «جديد»'] };
+    for (const [section, v] of Object.entries(UF().sections as unknown as Record<string, Record<string, unknown>>)) {
+      const enabled = typeof v?.enabled === 'boolean' ? v.enabled : true;
+      const known = uiNames[section];
+      cards.push({ key: `ui:${section}`, kind: 'ui_feature', name_en: known?.[0] ?? section.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '), name_ar: known?.[1] ?? null, summary_en: null, summary_ar: null, state: enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: '/admin/settings/screens/interface', can_edit: !mpReadOnly, owner_right: 'admin.settings:edit', audience_en: 'Everyone signed in.', audience_ar: 'كل من سجّل دخوله.', version: UF().version, ...BUILTIN, last_change: UF().version > 0 ? { at: '2026-12-06T06:00:00.000Z', by: 'System Admin', action: 'ui_features_update' } : null, actions: null, ...mpExtras(false, []) });
+    }
+    const switches: [string, string, string, string, string, string, string, string, boolean, number, 'admin.settings:edit' | 'system_admin', string][] = [
+      ['weather', 'Weather overlay', 'تراكب الطقس', 'A weather forecast per site on the map and the site page.', 'توقّع الطقس لكل موقع على الخريطة وصفحة الموقع.', 'Everyone signed in.', 'كل من سجّل دخوله.', '/admin/settings/screens/weather', wxState.enabled, wxState.version, 'admin.settings:edit', 'weather_config_update'],
+      ['ocr', 'Scanned-document text (OCR)', 'قراءة نص المستندات الممسوحة (OCR)', 'Reads the text of scanned documents so search finds them.', 'تقرأ نص المستندات الممسوحة ضوئيًّا ليجدها البحث.', 'Everyone who searches documents.', 'كل من يبحث في المستندات.', '/admin/settings/documents/search', ocrEnabledNow(), ocrVersionNow(), 'system_admin', 'document_ocr_update'],
+      ['outbound', 'Outbound integrations', 'التكاملات الصادرة', 'Sends notices to outside systems (webhooks, Slack or Teams).', 'ترسل التنبيهات إلى الأنظمة الخارجية (webhooks وSlack وTeams).', 'The connected outside systems.', 'الأنظمة الخارجية الموصولة.', '/admin/settings/alerts/outbound', obState.enabled, obState.version, 'admin.settings:edit', 'outbound_enabled_update'],
+    ];
+    for (const [key, name, nameAr, sumEn, sumAr, audEn, audAr, link, onState, ver, right, action] of switches) cards.push({ key: `switch:${key}`, kind: 'module_switch', name_en: name, name_ar: nameAr, summary_en: sumEn, summary_ar: sumAr, state: onState ? 'on' : 'off', gated: false, switchable: true, settings_link: link, can_edit: !mpReadOnly, owner_right: right, audience_en: audEn, audience_ar: audAr, version: ver, ...BUILTIN, last_change: ver > 0 ? { at: '2026-12-06T06:00:00.000Z', by: 'System Admin', action } : null, actions: null, ...mpExtras(key !== 'ocr', key === 'weather' ? ['module:sites'] : key === 'ocr' ? ['module:library'] : [], mpExternalSuspended.suspended) });
+    cards.push({ key: 'switch:external', kind: 'module_switch', name_en: 'External access', name_ar: 'الوصول الخارجي', summary_en: 'Suspends every external-facing part at once (the weather overlay and the outbound integrations).', summary_ar: 'يعلّق كل الأجزاء الخارجية دفعة واحدة (تراكب الطقس والتكاملات الصادرة).', state: mpExternalSuspended.suspended ? 'off' : 'on', gated: false, switchable: false, settings_link: null, can_edit: !mpReadOnly, owner_right: 'system_admin', audience_en: 'System Admin only.', audience_ar: 'مشرف النظام فقط.', version: mpExternalSuspended.version, ...BUILTIN, last_change: null, actions: null, ...mpExtras(false, [], false) });
+    const onCount = cards.filter((c) => c.state === 'on').length;
+    const restrictedCount = cards.filter((c) => c.state === 'restricted').length;
+    return HttpResponse.json({ cards, counts: { total: cards.length, on: onCount, off: cards.length - onCount - restrictedCount, restricted: restrictedCount }, external_suspended: { ...mpExternalSuspended, can_edit: !mpReadOnly } });
+  }),
+  http.get(`${B}/settings/marketplace/external-suspended`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...mpExternalSuspended, can_edit: !mpReadOnly }, tag(mpExternalSuspended.version)); }),
+  http.put(`${B}/settings/marketplace/external-suspended`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = ver(request, mpExternalSuspended.version); if (p) return p;
+    const b = await body<{ suspended?: boolean; reason?: string }>(request);
+    if (typeof b.suspended !== 'boolean' || (b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'suspended and a reason are required');
+    mpExternalSuspended = { suspended: b.suspended, version: mpExternalSuspended.version + 1 };
+    return HttpResponse.json({ ...mpExternalSuspended, can_edit: !mpReadOnly }, tag(mpExternalSuspended.version));
+  }),
   http.put(`${B}/settings/ui-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const p = ver(request, UF().version); if (p) return p;

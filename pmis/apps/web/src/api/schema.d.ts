@@ -8185,6 +8185,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The app marketplace catalogue (FT-32)
+         * @description 0.15.5070 (2026-12-06, FT-32 slice 1; no migration, no table; spec `docs/specs/ft32-app-marketplace.md`). View on `admin.settings` (403
+         *     `action_forbidden` otherwise), like the System values screen. One read-only catalogue of every optional part of the system, merged live from the
+         *     four sources that already exist: the built-in modules of the permission catalogue (`kind` `module`, always on, `gated` - the grants decide who may
+         *     use them, so they have no switch), the custom registers (`kind` `custom_register`, `enabled` is the live switch and a hidden one, `is_active` false, reads off), the interface features of `ui.features`
+         *     (`kind` `ui_feature`, one card per section; a section with an `enabled` flag reads it, every other section is on) and the module switches of the
+         *     settings table (`kind` `module_switch`: the weather overlay `weather.config`, scanned-document text `documents.ocr_enabled` and outbound
+         *     integrations `integrations.outbound_enabled`, all off by default). The marketplace stores no state of its own. Each card names the Settings screen
+         *     that owns the part (`settings_link`) and whether the caller may change it (`can_edit`: a System Admin or a delegate of `admin.settings` edit for all
+         *     regions); a card the caller may not change is shown read only, never hidden. `counts` totals the cards by state.
+         */
+        get: operations["getMarketplace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/external-suspended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The global external kill switch (FT-32)
+         * @description 0.15.5072 (2026-12-06, FT-32 extras; migration 7221; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
+         *     Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
+         */
+        get: operations["getExternalSuspended"];
+        /**
+         * Set the global external kill switch (FT-32)
+         * @description 0.15.5072. System Admin only, If-Match required, a reason is required and the change is audited
+         *     (`external_suspended_update`). All-at-once: one switch suspends outbound and weather together (the OCR pass is local and is not gated).
+         */
+        put: operations["setExternalSuspended"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/nav-layout": {
         parameters: {
             query?: never;
@@ -26474,6 +26528,110 @@ export interface components {
         /** @description 0.15.1. The shared order of the side menu (setting `nav.layout`). */
         NavLayout: {
             headings: components["schemas"]["NavHeading"][];
+        };
+        /** @description 0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms. */
+        MarketplaceCatalogue: {
+            cards: components["schemas"]["MarketplaceCard"][];
+            counts: {
+                total: number;
+                /** @description Live for everyone. */
+                on: number;
+                off: number;
+                /** @description Live, but grants limit who may use it (0.15.5071). */
+                restricted: number;
+            };
+            external_suspended: components["schemas"]["ExternalSuspended"];
+        };
+        /** @description 0.15.5070 (FT-32 slice 1; the review-completion fields from 0.15.5071). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace. */
+        MarketplaceCard: {
+            /** @description Stable identity: `module:<key>`, `register:<module_key>`, `ui:<section>` or `switch:<key>`. */
+            key: string;
+            /** @enum {string} */
+            kind: "module" | "custom_register" | "ui_feature" | "module_switch";
+            name_en: string;
+            /** @description The Arabic name; null only for an interface-feature section the code has not named yet. */
+            name_ar: string | null;
+            /** @description A one-line purpose. */
+            summary_en: string | null;
+            /** @description 0.15.5071. The one-line purpose in Arabic. */
+            summary_ar: string | null;
+            /**
+             * @description restricted (0.15.5071): live, but grants limit who may use the part (built-in modules and live custom registers).
+             * @enum {string}
+             */
+            state: "on" | "off" | "restricted";
+            /** @description true: grants, not a switch, decide who may use the part (built-in modules, custom registers). */
+            gated: boolean;
+            /** @description true: the part has an owning switch; turning it stays with the owning screen and its existing route. */
+            switchable: boolean;
+            /** @description The web route of the Settings screen that owns and configures the part. */
+            settings_link: string | null;
+            /** @description 0.15.5071: the caller holds the right the owning route itself checks (see `owner_right`). A card with false is shown read only, never hidden. */
+            can_edit: boolean;
+            /**
+             * @description 0.15.5071. The right the owning route checks; null where there is nothing to change (built-in modules).
+             * @enum {string|null}
+             */
+            owner_right: "admin.settings:edit" | "fields:edit" | "system_admin" | null;
+            /** @description 0.15.5071. Who may use the part, read from how the owner gates it. */
+            audience_en: string | null;
+            /** @description 0.15.5071. The audience in Arabic. */
+            audience_ar: string | null;
+            /** @description 0.15.5071. The owning setting's live version (its If-Match counter); null where the owner keeps none (built-in modules). */
+            version: number | null;
+            /** @description 0.15.5071. What the part works with; every part here is built into this system. */
+            compat_en: string | null;
+            /** @description 0.15.5071. The compatibility note in Arabic. */
+            compat_ar: string | null;
+            /** @description 0.15.5071. The last change through the owning route, from the audit log; null for built-in modules and parts never changed. */
+            last_change: {
+                /** Format: date-time */
+                at: string;
+                /** @description The display name of who changed it (empty when the actor row is gone). */
+                by: string;
+                /** @description The audit action, for example `weather_config_update` or `register_enable`. */
+                action: string;
+            } | null;
+            /** @description The grants a built-in module offers in the permission grid; null for the other kinds. */
+            actions: string[] | null;
+            /** @description 0.15.5072. Talks to an outside system; external and automatic options are OFF by default. */
+            external: boolean;
+            /** @description 0.15.5072. The global external kill switch currently suspends this card owner gate. */
+            suspended: boolean;
+            /** @description 0.15.5072. Permissions disclosure for this card. */
+            permissions_en: string;
+            /** @description 0.15.5072. Permissions disclosure in Arabic. */
+            permissions_ar: string;
+            /** @description 0.15.5072. Uninstall is disable/hide through the owner; all data is kept. */
+            data_policy_en: string;
+            /** @description 0.15.5072. The data policy in Arabic. */
+            data_policy_ar: string;
+            /** @description 0.15.5072. Informational dependencies as card keys; enforcement stays with the owners. */
+            depends_on: string[];
+            /** @description 0.15.5072. Admin approval and role separation for changing this card. */
+            approval_en: string;
+            /** @description 0.15.5072. Approval in Arabic. */
+            approval_ar: string;
+            /** @description 0.15.5072. Security review and vulnerability-scan posture. */
+            security_en: string;
+            /** @description 0.15.5072. Security posture in Arabic. */
+            security_ar: string;
+            /** @description 0.15.5072. How a change is rolled back. */
+            rollback_en: string;
+            /** @description 0.15.5072. Rollback in Arabic. */
+            rollback_ar: string;
+            /** @description 0.15.5072. Release, compatibility and changelog note. */
+            release_en: string;
+            /** @description 0.15.5072. Release note in Arabic. */
+            release_ar: string;
+        };
+        /** @description 0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only). */
+        ExternalSuspended: {
+            suspended: boolean;
+            /** @description The If-Match counter. */
+            version: number;
+            /** @description The caller is a System Admin. */
+            can_edit: boolean;
         };
         /** @description 0.15.1. The layout of the side menu with who changed it and when. */
         NavLayoutSetting: {
@@ -46392,6 +46550,86 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMarketplace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceCatalogue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getExternalSuspended: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kill-switch state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExternalSuspended: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    suspended: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new kill-switch state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
