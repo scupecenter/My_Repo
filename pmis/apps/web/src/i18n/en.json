@@ -11852,8 +11852,6 @@
     "allow_timer": "Allow a start and stop timer",
     "billable_flag": "Allow a billable mark on entries",
     "require_note": "Require a note with every entry",
-    "edit_days": "Entries may change this many days back",
-    "max_day_minutes": "The most minutes a day can hold",
     "week_start": "The week starts on",
     "day_sat": "Saturday",
     "day_sun": "Sunday",
