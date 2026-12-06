@@ -21,7 +21,7 @@ const draw = (canvas: HTMLElement, from: [number, number], to: [number, number])
 describe('Whiteboard (FT-37, 0.15.8075)', () => {
   it('draw, save under a title, reopen from the list, undo and clear; another person sees nothing', async () => {
     await signIn('pm');
-    renderApp(<Routed />, { route: '/whiteboard' });
+    const r = renderApp(<Routed />, { route: '/whiteboard' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('wb-empty')).toBeInTheDocument();
     const canvas = screen.getByTestId('wb-canvas');
@@ -42,6 +42,7 @@ describe('Whiteboard (FT-37, 0.15.8075)', () => {
     await u.click(screen.getByTestId('wb-save'));
     await waitFor(() => expect(screen.getByTestId('wb-saved')).toBeInTheDocument());
     // a second person sees nothing of it
+    r.unmount();
     await signIn('reviewer');
     renderApp(<Routed />, { route: '/whiteboard' });
     expect(await screen.findByTestId('wb-empty')).toBeInTheDocument();
@@ -50,13 +51,14 @@ describe('Whiteboard (FT-37, 0.15.8075)', () => {
 
   it('the admin switch: off blocks saving with a notice, on restores it; a non-admin cannot change it', async () => {
     await signIn('reviewer');
-    renderApp(<Routed />, { route: '/whiteboard' });
+    const r1 = renderApp(<Routed />, { route: '/whiteboard' });
     await screen.findByTestId('page-whiteboard');
     expect(screen.queryByTestId('wb-admin')).not.toBeInTheDocument();
     const g = await api.get<{ version: number }>('/whiteboards/settings');
     const denied: { status?: number } = await api.put('/whiteboards/settings', { body: { enabled: false, reason: 'try as plain user' }, headers: { 'If-Match': `"${g.version}"` } }).then(() => ({}), (e) => e as { status?: number });
     expect(denied.status ?? 403).toBe(403);
 
+    r1.unmount();
     await signIn('pm');
     renderApp(<Routed />, { route: '/whiteboard' });
     const u = userEvent.setup();
