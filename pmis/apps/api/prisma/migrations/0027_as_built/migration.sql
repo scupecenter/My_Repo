@@ -1,4 +1,4 @@
--- 0027_as_built: the As-Built register with an editable item list (owner decisions 2026-10-29 and 2026-11-01; CLAUDE.md "Items and work fields are data").
+-- 0027_as_built: the As-Built register with an editable item list (owner decisions 2026-10-29 and 2026-11-01; project rules "Items and work fields are data").
 -- Mirror: db/sql/026_as_built.sql (kept identical).
 --
 --   * Register 'as_built': one record per site (Q55 pattern). Its fixed fields are the TE configuration columns AI:BO of the spec (3.14) that are text or lists
@@ -210,7 +210,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 6. Custom fields (CLAUDE.md "Custom fields"): the generic check of 0007 runs on the records of the registers of 0025 and 0027 too, for the entity of each register.
+-- 6. Custom fields (project rules "Custom fields"): the generic check of 0007 runs on the records of the registers of 0025 and 0027 too, for the entity of each register.
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
 DECLARE r record;

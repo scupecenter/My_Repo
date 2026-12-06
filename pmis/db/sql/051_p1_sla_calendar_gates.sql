@@ -91,13 +91,13 @@ CREATE TABLE site_scope_exceptions (
 );
 CREATE UNIQUE INDEX site_scope_exceptions_active ON site_scope_exceptions (site_id, task_code) WHERE revoked_at IS NULL;
 
--- 2a. Seed (docs/spec/task-catalogue.csv scenario_applicability, owner answers Q2, Q3, Q15, CLAUDE.md "Expansion scenario").
+-- 2a. Seed (docs/spec/task-catalogue.csv scenario_applicability, owner answers Q2, Q3, Q15, project rules "Expansion scenario").
 INSERT INTO scenario_task_rules (workflow_id, task_code, scenario, rule, flag_expr, reason, created_by)
 SELECT td.workflow_id, v.code, v.scenario::"DeliveryScenario", v.rule, v.flag, v.reason, NULL
 FROM (VALUES
-  ('A1', 'expansion', 'na', NULL, 'Expansion keeps TSSR and LLD only (CLAUDE.md, agreed)'),
-  ('A3', 'expansion', 'na', NULL, 'Expansion keeps TSSR and LLD only (CLAUDE.md, agreed)'),
-  ('A5', 'expansion', 'na', NULL, 'Expansion keeps TSSR and LLD only (CLAUDE.md, agreed)'),
+  ('A1', 'expansion', 'na', NULL, 'Expansion keeps TSSR and LLD only (project rules, agreed)'),
+  ('A3', 'expansion', 'na', NULL, 'Expansion keeps TSSR and LLD only (project rules, agreed)'),
+  ('A5', 'expansion', 'na', NULL, 'Expansion keeps TSSR and LLD only (project rules, agreed)'),
   ('A1', 'hot_swap', 'na', NULL, 'Q15: same site, no search; enable through a scope exception when a new candidate is needed'),
   ('A1', 'cold_swap', 'na', NULL, 'Q15: same site, no search; enable through a scope exception when a new candidate is needed'),
   ('A3', 'hot_swap', 'na', NULL, 'Q15: same site, no new acquisition; enable through a scope exception when a new contract is needed'),

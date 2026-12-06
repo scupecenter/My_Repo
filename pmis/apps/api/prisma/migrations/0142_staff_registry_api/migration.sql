@@ -18,11 +18,11 @@
 --      and the internal helpers people_staff_json, people_staff_assignee_json, people_staff_visibility_json, people_staff_matches, people_staff_sees,
 --      people_staff_on_behalf and the guard people_staff_no_delete (nothing granted to pmis_app).
 --
--- WHO. Administering the registry (its visibility settings and its rows) is a configuration write (CLAUDE.md "Delegation covers anything"): the System Admin,
+-- WHO. Administering the registry (its visibility settings and its rows) is a configuration write (project rules "Delegation covers anything"): the System Admin,
 -- or a holder of `users.edit` for all regions, as the grid says (app_has_permission) and held for all regions (app_can), since the registry is not region data
 -- (Q610: the same right as the other people data; a dedicated right can be added later). Reading a card is open to every signed-in employee.
 --
--- VISIBILITY (CLAUDE.md "Staff registry"). For the viewer V and a field F (email, phone) of the employee E: a registry administrator sees everything (they read
+-- VISIBILITY (project rules "Staff registry"). For the viewer V and a field F (email, phone) of the employee E: a registry administrator sees everything (they read
 -- the full rows anyway); otherwise F is hidden when E hides it for himself (hidden_fields), or when V matches a deny entry of F (as the person, through an active
 -- role assignment, or as a member of an active group); otherwise F is shown when its default is on, or when V matches an allow entry. A hidden field is never
 -- sent: the card carries null and names it in hidden_fields. Card reads are not audited (spec section 6); no phone or email ever goes to the System Log.

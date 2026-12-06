@@ -7,11 +7,11 @@
 --
 -- Contents: 1 holiday columns (name_ar, kind, tentative, note)  2 regions  3 permission profiles and grid  4 roles
 --           5 default work calendar and holidays  6 workflow definition v1 (10 milestones, 9 gates, tasks, predecessors, SLA rule-set v1).
--- Sources: CLAUDE.md, docs/spec/task-catalogue.csv (50 task rows + 10 milestone rows + 9 gate rows = 69 catalogue rows), db/seed/holidays-2026-2027.csv.
+-- Sources: project rules, docs/spec/task-catalogue.csv (50 task rows + 10 milestone rows + 9 gate rows = 69 catalogue rows), db/seed/holidays-2026-2027.csv.
 -- Arabic texts are PROPOSALS (tentative) until the product owner reviews them in the admin screens.
 
 -- ---------------------------------------------------------------------------------------------------------------------------
--- 1. Holidays: Arabic name, kind, tentative flag, note (CLAUDE.md decision B12; seed-plan 10c "P1 migration").
+-- 1. Holidays: Arabic name, kind, tentative flag, note (project rules decision B12; seed-plan 10c "P1 migration").
 -- ---------------------------------------------------------------------------------------------------------------------------
 ALTER TABLE holidays ADD COLUMN IF NOT EXISTS name_ar   TEXT;
 ALTER TABLE holidays ADD COLUMN IF NOT EXISTS kind      TEXT    NOT NULL DEFAULT 'national';
@@ -500,7 +500,7 @@ DROP TABLE pg_temp._seed_mod;
 DROP TABLE pg_temp._seed_new_profile;
 
 -- ---------------------------------------------------------------------------------------------------------------------------
--- 4. Roles: 6 main roles, 10 sub-roles (CLAUDE.md says 9 but lists 10 names; all 10 are seeded, see report) and the demo role
+-- 4. Roles: 6 main roles, 10 sub-roles (project rules says 9 but lists 10 names; all 10 are seeded, see report) and the demo role
 -- MANAGEMENT (read-only, all regions and modules, cannot hold matrix levels). Sub-roles point at their main role.
 -- Defaults: all regions and all modules (visibility defaults to everything; the profile limits the actions).
 -- ---------------------------------------------------------------------------------------------------------------------------
@@ -539,7 +539,7 @@ ON CONFLICT (code) DO NOTHING;
 
 -- ---------------------------------------------------------------------------------------------------------------------------
 -- 5. Default work calendar (weekend Friday + Saturday = NETWORKDAYS.INTL code 7; weekend_days 5,6 with 0 = Sunday) and holidays
--- from db/seed/holidays-2026-2027.csv. Religious dates are tentative until the admin confirms them (CLAUDE.md B12).
+-- from db/seed/holidays-2026-2027.csv. Religious dates are tentative until the admin confirms them (project rules B12).
 -- ---------------------------------------------------------------------------------------------------------------------------
 INSERT INTO work_calendars (code, name, weekend_days, is_default, is_active)
 SELECT 'std', 'Standard calendar (Friday and Saturday weekend)', ARRAY[5, 6], true, true

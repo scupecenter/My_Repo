@@ -970,7 +970,7 @@ BEGIN
   RETURN jsonb_build_object('id', p_snag, 'self_approval', self);
 END $$;
 
--- Snag types (QC photo rules, CLAUDE.md "Admin overrides ... QC photo rules"): System Admin or a delegate of the Document Library configuration.
+-- Snag types (QC photo rules, project rules "Admin overrides ... QC photo rules"): System Admin or a delegate of the Document Library configuration.
 -- p_patch keys: code (create only), name_en, name_ar, photo_rules {min_count, shot_types, formats, max_size_mb}, blocks_preliminary_acceptance, is_active.
 CREATE OR REPLACE FUNCTION admin_save_snag_type(p_id uuid, p_patch jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$

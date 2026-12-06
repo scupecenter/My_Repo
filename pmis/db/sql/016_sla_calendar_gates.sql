@@ -7,7 +7,7 @@
 -- The approval engine (wf_* functions of 0015/0016) is NOT redefined: SLA and milestones hook in through statement-level AFTER
 -- triggers on task_instances and through functions the API calls.
 --
--- Rules implemented (docs/spec/rules.md section 2 and 3; CLAUDE.md "Business rules"; owner answers Q38, Q48, Q54, Q62, Q63, E3, D2, D4, D5, D36):
+-- Rules implemented (docs/spec/rules.md section 2 and 3; project rules "Business rules"; owner answers Q38, Q48, Q54, Q62, Q63, E3, D2, D4, D5, D36):
 --   * working days: weekend = work_calendars.weekend_days (default Friday + Saturday = NETWORKDAYS.INTL code 7) plus the holidays table;
 --   * SLA: a task takes the rule version in force the day it opens, a start event date, target = start + min, due = start + max
 --     (WORKDAY.INTL); elapsed = working days after the start; green <= min, amber <= max, red > max; closed tasks keep their values;
@@ -372,7 +372,7 @@ BEGIN
 END $$;
 
 -- Opens the clock of a task: the rule version in force today, the start event date, target = start + min, due = start + max.
--- Idempotent: once a start date is set the task keeps its version and start (reassignment never resets it, CLAUDE.md B12b).
+-- Idempotent: once a start date is set the task keeps its version and start (reassignment never resets it, project rules B12b).
 -- A start event that has not happened yet (a gate still closed) leaves only the rule; calc_refresh_site retries.
 CREATE OR REPLACE FUNCTION sla_task_open(p_task uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -429,7 +429,7 @@ END $$;
 
 -- Recomputes target and due date of the OPEN tasks (not locked, approved, N/A or skipped): after a holiday or weekend change, after
 -- an SLA version is applied. The start date and the rule version stay. p_from / p_to bound the dates that moved (NULL = all).
--- Returns the number of tasks whose due date changed. Closed tasks keep their values (CLAUDE.md B12).
+-- Returns the number of tasks whose due date changed. Closed tasks keep their values (project rules B12).
 CREATE OR REPLACE FUNCTION sla_recalc_open(p_cal uuid DEFAULT NULL, p_from date DEFAULT NULL, p_to date DEFAULT NULL) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE n integer;

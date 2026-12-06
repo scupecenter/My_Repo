@@ -572,7 +572,7 @@ BEGIN
     END LOOP;
   END IF;
 
-  -- every use of the break-glass account (CLAUDE.md: logged and mailed)
+  -- every use of the break-glass account (project rules: logged and mailed)
   FOR r IN
     SELECT s.id, s.user_id, s.ip, s.at FROM public.security_log_chain c JOIN public.security_log s ON s.id = c.security_id
     WHERE c.seq > ws AND c.seq <= hs AND s.event = 'break_glass_used'

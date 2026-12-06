@@ -1,17 +1,17 @@
 -- 0145_settings_screens_api: the system-settings routes the web calls that no controller served (contract 0.15.61, CHANGELOG 197).
 -- Mirror: db/sql/144_settings_screens_api.sql (kept byte-identical).
 --
---   1. DLP (CLAUDE.md "Defects Liability Period"): dlp_versions holds the versions of dlp.months.cw (default 3) and dlp.months.te (default 12), each with an
+--   1. DLP (project rules "Defects Liability Period"): dlp_versions holds the versions of dlp.months.cw (default 3) and dlp.months.te (default 12), each with an
 --      effective date, a reason and who published it. Version 1 is seeded from the values in force (the settings rows, else the defaults). dlp_months_at(key, date)
 --      is the value in force on a date. A PAC keeps the value in force when it was issued: sla_resolve_start (latest 0076) is wrapped so that the start event
 --      DLP:<task>:<key> adds the months in force on the PAC date (the date of <task>), not today's. calc_setting (latest 0017) answers the two keys from the versions
 --      (the version in force today), so every reader of the current value (the baseline proposal, the Master DLP end column) follows the versions table.
 --      admin_publish_dlp: System Admin or a delegate of admin.settings edit for all regions, reason, step-up, effective date not in the past and not before the
 --      latest version (a PAC already issued never changes, Q600); one audit row with before and after.
---   2. Idle-task alert (CLAUDE.md B12b, default 2 working days, a setting): the working days ARE the existing dashboard setting stale_idle_days (migration 0113,
+--   2. Idle-task alert (project rules B12b, default 2 working days, a setting): the working days ARE the existing dashboard setting stale_idle_days (migration 0113,
 --      Q523: the same concept, one limit for every task), so they are not duplicated: the door writes that key. Only the on/off switch is new (setting
 --      tasks.idle_alert, guarded). The version (ETag) is the sum of the two settings' versions, so a change made from either screen moves it.
---   3. Notification policy (CLAUDE.md "Administration screens"): the catalogue of the governed types (notif_catalogue, system-defined) and the policy in the setting
+--   3. Notification policy (project rules "Administration screens"): the catalogue of the governed types (notif_catalogue, system-defined) and the policy in the setting
 --      notifications.policy (guarded): on/off, timezone (Africa/Tripoli), digest hour, thresholds with their ranges, the type x role/group matrix with channels.
 --      admin_set_notification_policy validates the whole body in the database: an unknown key anywhere is a field error (unknown_key), the ranges, the cross-field rule
 --      (approval_escalate_days * 24 > approval_remind_hours, must_exceed_remind_hours on both paths), the IANA timezone (invalid_timezone), mandatory types
@@ -56,12 +56,12 @@ BEGIN
   END IF;
 END $$;
 
--- version 1: the values in force before this migration (the settings rows of 0017 when an installer set them, else the defaults of CLAUDE.md)
+-- version 1: the values in force before this migration (the settings rows of 0017 when an installer set them, else the defaults of project rules)
 INSERT INTO dlp_versions (version, cw_months, te_months, effective_from, reason)
 SELECT 1,
   coalesce((SELECT CASE WHEN jsonb_typeof(value) = 'number' THEN (value #>> '{}')::numeric::integer END FROM settings WHERE key = 'dlp.months.cw'), 3),
   coalesce((SELECT CASE WHEN jsonb_typeof(value) = 'number' THEN (value #>> '{}')::numeric::integer END FROM settings WHERE key = 'dlp.months.te'), 12),
-  DATE '2020-01-01', 'seed: the defaults of CLAUDE.md (CW 3 months, TE 12 months), migration 0145'
+  DATE '2020-01-01', 'seed: the defaults of project rules (CW 3 months, TE 12 months), migration 0145'
 ON CONFLICT (version) DO NOTHING;
 
 -- A text that is an ISO date (YYYY-MM-DD, a real day) as a date, else NULL (never an error).

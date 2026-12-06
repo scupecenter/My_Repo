@@ -15,7 +15,7 @@ House rules (unchanged):
 
 ## How to start from another place or account
 
-1. Open Claude Code on the repository scupecenter/My_Repo (main branch).
+1. Open Scope Center on the repository scupecenter/My_Repo (main branch).
 2. Say: "Read pmis/owner-answers-2026-11-04.md and pmis/docs/plans/2026-11-23-next-ui-cleanup.md, then do the first workstream whose Status is not Done, following the Owner decisions section. One PR per workstream; reply to me in Arabic; PR text in English."
 3. After each merge: update the Status table and the Log in this file in the next PR.
 
