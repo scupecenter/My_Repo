@@ -1,3 +1,4 @@
+import { QueryFallback } from '@/components/States';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +25,7 @@ export function ExpiryRadar() {
   const { t } = useTranslation();
   const q = useExpiryRadar();
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="radar-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="radar-loading" />;
   return <ExpiryRadarForm data={q.data} />;
 }
 

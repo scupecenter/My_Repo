@@ -1,3 +1,4 @@
+import { QueryFallback } from '@/components/States';
 import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ export function DashCompareAllSettings() {
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
   const inShell = useSettingsPageBar({ id: 'dca', dirty: f !== null, saveDisabled: false, enabled: can, saveTestId: 'dca-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dca-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="dca-loading" />;
   const saved = q.data.sections as unknown as { dash_compare_all?: Partial<UiDashCompareAll> };
   const v: UiDashCompareAll = f ?? { ...DASH_COMPARE_ALL_SEED, ...saved.dash_compare_all };
   return (

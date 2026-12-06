@@ -1,3 +1,4 @@
+import { QueryFallback } from '@/components/States';
 import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ export function DashNumberFormatSettings() {
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own Save button
   const inShell = useSettingsPageBar({ id: 'dnf', dirty: f !== null, saveDisabled: false, enabled: can, saveTestId: 'dnf-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dnf-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="dnf-loading" />;
   const saved = q.data.sections as unknown as { dash_number_format?: Partial<UiDashNumberFormat> };
   const v: UiDashNumberFormat = f ?? { ...DASH_NUMBER_FORMAT_SEED, ...saved.dash_number_format };
   return (
