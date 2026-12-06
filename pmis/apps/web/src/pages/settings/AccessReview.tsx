@@ -4,12 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { useCatalogue } from '@/api/admin';
 import { useAccessReview } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /**
  * Settings > Security > Access review (N-092, read-only part; migration 0899, contract 0.15.899). Pick a module and see every
  * active user with at least one action in it, with the actions and the System Admin flag. System Admin only. It reports, it
  * changes nothing.
  */
+type AR = NonNullable<ReturnType<typeof useAccessReview>['data']>['users'][number];
+
 export function AccessReviewSettings() {
   const { t } = useTranslation();
   const catalogue = useCatalogue();
@@ -17,6 +20,11 @@ export function AccessReviewSettings() {
   const q = useAccessReview(mod);
   if (!catalogue.data) return <QueryFallback queries={[catalogue]} testid="accreview-loading" />;
   const rows = q.data?.users ?? [];
+  const cols: StdCol<AR>[] = [
+    { id: 'user', label: t('accrev.col_user'), w: 220, cell: (r) => <span className="font-semibold">{r.user?.display_name}</span>, text: (r) => r.user?.display_name ?? '' },
+    { id: 'admin', label: t('accrev.col_admin'), w: 90, cell: (r) => <>{r.system_admin ? t('accrev.yes') : t('accrev.no')}</>, text: (r) => (r.system_admin ? t('accrev.yes') : t('accrev.no')) },
+    { id: 'actions', label: t('accrev.col_actions'), w: 360, multi: true, cell: (r) => <span className="text-mute">{(r.actions ?? []).join(', ')}</span>, text: (r) => (r.actions ?? []).join(', ') },
+  ];
   return (
     <section className="card space-y-4 p-4" data-testid="page-access-review">
       <div>
@@ -32,26 +40,8 @@ export function AccessReviewSettings() {
       </div>
       {mod && !q.data && <QueryFallback queries={[q]} testid="accrev-result-loading" />}
       {q.data && (
-        rows.length === 0
-          ? <p className="text-sm text-mute" data-testid="accrev-empty">{t('accrev.empty')}</p>
-          : <div className="overflow-x-auto">
-              <table className="w-full text-sm" data-testid="accrev-table">
-                <thead><tr className="border-b border-line text-start text-xs text-mute">
-                  <th className="px-2 py-1 text-start font-semibold">{t('accrev.col_user')}</th>
-                  <th className="px-2 py-1 text-start font-semibold">{t('accrev.col_admin')}</th>
-                  <th className="px-2 py-1 text-start font-semibold">{t('accrev.col_actions')}</th>
-                </tr></thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.user?.id ?? '?'} className="border-b border-line" data-testid={`accrev-row-${r.user?.id ?? 'unknown'}`}>
-                      <td className="px-2 py-1 font-semibold">{r.user?.display_name}</td>
-                      <td className="px-2 py-1">{r.system_admin ? t('accrev.yes') : t('accrev.no')}</td>
-                      <td className="px-2 py-1 text-mute">{(r.actions ?? []).join(', ')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        <StandardTable<AR> screen="settings-access-review" testid="accrev" cols={cols} rows={rows} rowId={(r) => r.user?.id ?? '?'} rowTestId={(r) => `accrev-row-${r.user?.id ?? 'unknown'}`}
+          empty={t('accrev.empty')} exportName="access-review" noun="records" />
       )}
     </section>
   );
