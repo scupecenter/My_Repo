@@ -88,7 +88,8 @@ export function isHidden(key: string, code: string, d: Data, def?: RegisterDefin
  * with `not_applicable`); Car Dispatcher and Financial Advances follow the sections of their fields (0076; a settlement also names its advance).
  * Custom fields stay on every type. The other registers show every field whatever the type.
  */
-const TYPE_FIELDS: Record<string, Record<string, { codes?: string[]; sections?: string[] }>> = {
+type TypeRule = { codes?: string[]; sections?: string[]; hide?: { codes?: string[]; sections?: string[] } };
+const TYPE_FIELDS: Record<string, Record<string, TypeRule>> = {
   contractors: {
     company: { codes: ['contractor_name', 'company_type', 'contract_ref', 'contract_start', 'contract_end', 'company_status'] },
     team: { codes: ['team_name', 'team_type', 'contractor', 'specialization', 'team_status', 'more_specializations', 'safety_cert_expiry', 'team_lead_user'] },
@@ -96,16 +97,29 @@ const TYPE_FIELDS: Record<string, Record<string, { codes?: string[]; sections?: 
   },
   car_dispatcher: { vehicle: { sections: ['Vehicle'] }, booking: { sections: ['Booking'] } },
   financial_advances: { advance: { sections: ['Advance'] }, expense: { sections: ['Expense'] }, settlement: { codes: ['advance_id'], sections: ['Settlement'] } },
+  // 0910 (RAID): the type is optional here. A record without a type (every existing risk and issue) shows the register's own fields and none of the type sections;
+  // an assumption shows the Risk and Assumption sections and no scoring; a dependency shows the Issue and Dependency sections.
+  risks: { assumption: { sections: ['Assumption'], hide: { sections: ['Assessment', 'Response'], codes: ['trend', 'status'] } } },
+  issues: { dependency: { sections: ['Dependency'] } },
 };
+/** Registers whose record type is optional: an untyped record is the register's own kind (see the 0910 note above). */
+const OPTIONAL_TYPE = new Set(['risks', 'issues']);
+export const typeOptional = (key: string): boolean => OPTIONAL_TYPE.has(key);
+const claims = (r: TypeRule, f: RegisterField) => !!(r.codes?.includes(f.code) || (f.section && r.sections?.includes(f.section)));
 
 /** A register whose record types have fields of their own needs the type on every new record (the server would keep an untyped one). */
-export const typeRequired = (key: string): boolean => key in TYPE_FIELDS;
+export const typeRequired = (key: string): boolean => key in TYPE_FIELDS && !OPTIONAL_TYPE.has(key);
 
 /** True when the field is not one of the chosen record type's (always false for a register without per-type fields, and for custom fields). */
 export function typeHides(key: string, rtype: string, f: RegisterField): boolean {
   const types = TYPE_FIELDS[key];
   if (!types || f.is_custom) return false;
   const rule = types[rtype];
+  if (OPTIONAL_TYPE.has(key)) {
+    if (rule && (rule.hide?.codes?.includes(f.code) || (f.section && rule.hide?.sections?.includes(f.section)))) return true;
+    if (rule && claims(rule, f)) return false;
+    return Object.values(types).some((r) => claims(r, f));
+  }
   if (!rule) return true;
   return !(rule.codes?.includes(f.code) || (!!f.section && !!rule.sections?.includes(f.section)));
 }
