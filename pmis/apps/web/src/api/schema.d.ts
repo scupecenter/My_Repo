@@ -11431,6 +11431,57 @@ export interface paths {
         patch: operations["updateRegisterColumn"];
         trace?: never;
     };
+    "/registers/{register_key}/fields/{code}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a column with a recorded reason (0.15.8071, DAY1-50 phase 2)
+         * @description System Admin or a delegate of `fields.edit` for all regions (403 otherwise). The column leaves the lists, the filters, the template and the export; every value it holds is kept and nothing is
+         *     rewritten. The reason, the time and the user are stored on the column (`hidden_reason`, `hidden_at`, `hidden_by` of `GET /registers/{register_key}/fields`) and in the audit (`register_field_hide`).
+         *     A natural key of the template stays in the template (`kept_in_template`). A protected column can be hidden. A deactivated column answers 422 `inactive`, a hidden one 422 `already_hidden`.
+         */
+        post: operations["hideRegisterColumn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/fields/{code}/unhide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show a hidden column again (0.15.8071, DAY1-50 phase 2)
+         * @description Same access as the hide. The four visibility switches the column had before the hide are put back (a column that had them all off comes back in the list). A reason is required and audited
+         *     (`register_field_unhide`, with the reason of the hide). A column that is not hidden answers 422 `not_hidden`.
+         */
+        post: operations["unhideRegisterColumn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields/{code}/impact": {
         parameters: {
             query?: never;
@@ -24317,7 +24368,27 @@ export interface components {
             currency?: string | null;
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
+            /** @description 0.15.8071. Why the column was hidden; null while it is shown. */
+            hidden_reason?: string | null;
+            /**
+             * Format: date-time
+             * @description 0.15.8071. When the column was hidden.
+             */
+            hidden_at?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.8071. The user who hid the column.
+             */
+            hidden_by?: string | null;
             version: number;
+        };
+        RegisterColumnHideResult: {
+            code: string;
+            version: number;
+            hidden: boolean;
+            /** @description On a hide: a natural key of the template stays in the template. */
+            kept_in_template?: boolean;
+            detail?: string;
         };
         RegisterSection: {
             /** Format: uuid */
@@ -51957,6 +52028,84 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    hideRegisterColumn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description The column is hidden. */
+            200: {
+                headers: {
+                    /** @description The new version of the column. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterColumnHideResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unhideRegisterColumn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description The column is shown. */
+            200: {
+                headers: {
+                    /** @description The new version of the column. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterColumnHideResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };

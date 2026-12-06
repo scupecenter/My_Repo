@@ -116,9 +116,15 @@ describe('register columns page: the Hide button', () => {
     const code = rows[0]!.getAttribute('data-testid')!.replace('regcols-row-', '');
     const u = userEvent.setup();
     await u.click(screen.getByTestId(`regcols-hide-${code}`));
+    await u.type(await screen.findByTestId('column-hide-reason'), 'Not used on site any more');
+    await u.click(screen.getByTestId('column-hide-submit'));
     expect(await screen.findByTestId(`regcols-hidden-${code}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`regcols-hidden-why-${code}`)).toHaveTextContent('Not used on site any more');
     expect(screen.getByTestId(`regcols-delete-${code}`)).toBeInTheDocument();          // still active: nothing was deleted or deactivated
     await u.click(screen.getByTestId(`regcols-hide-${code}`));
+    expect(await screen.findByTestId('column-unhide-why')).toHaveTextContent('Not used on site any more');
+    await u.type(screen.getByTestId('column-unhide-reason'), 'Needed again for the audit');
+    await u.click(screen.getByTestId('column-unhide-submit'));
     await waitFor(() => expect(screen.queryByTestId(`regcols-hidden-${code}`)).not.toBeInTheDocument());
   });
 });
