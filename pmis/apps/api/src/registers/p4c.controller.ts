@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { P4cService } from './p4c.service';
 
-/** P4c (contract 0.12.11, migration 0063): HLC purchase requests of an HLC record (Q150), the Dismantle order picker (Q114), the legacy HLC migration (Q139). */
+/** P4c (contract 0.12.11, migration 0063): HLC purchase requests of an HLC record (Q150), the Dismantle order picker (Q114), the legacy HLC migration (Q139). Migration 4178 (AH-71 G-B13, contract 0.15.4179) adds the GECOL purchase requests. */
 @Controller('registers')
 export class P4cController {
   constructor(private readonly p4c: P4cService) {}
@@ -15,6 +15,15 @@ export class P4cController {
     @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response,
   ) {
     const r = await this.p4c.setHlcPurchaseRequests(auth, id, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
+
+  @Put('gecol/records/:id/purchase-requests')
+  async setGecolLinks(
+    @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.p4c.setGecolPurchaseRequests(auth, id, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }

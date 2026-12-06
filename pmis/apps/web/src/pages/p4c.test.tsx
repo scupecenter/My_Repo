@@ -33,6 +33,8 @@ describe('form rules of 0063', () => {
     expect(visibleData(def('dismantle'), { rfd_date: '2026-02-01', execution_mode: 'In-House', procurement_order_id: 'x', internal_team: 'Crew 2' })).toEqual({ rfd_date: '2026-02-01', execution_mode: 'In-House', internal_team: 'Crew 2' });
     expect(isHidden('hlc', 'pr_exception_reason', {})).toBe(true);
     expect(isHidden('hlc', 'pr_exception_reason', { pr_exception: true })).toBe(false);
+    // 4178 (AH-71 G-B13): the GECOL record's pointer to its purchase request is hidden like the HLC one
+    expect(isHidden('gecol', 'procurement_record_id', {})).toBe(true);
     expect(validateRecord(def('hlc'), { pr_exception: true }, 'site', '2026-11-04').pr_exception_reason?.code).toBe('required');
     expect(validateRecord(def('hlc'), { pr_exception: true, pr_exception_reason: 'Storm' }, 'site', '2026-11-04')).toEqual({});
   });
@@ -83,6 +85,42 @@ describe('Q150: the HLC purchase requests of an HLC record', () => {
     await u.click(await screen.findByTestId('register-new'));
     expect(await screen.findByTestId('reg-field-pr_exception')).toBeInTheDocument();
     expect(screen.queryByTestId('reg-field-pr_exception_reason')).not.toBeInTheDocument();
+  });
+});
+
+describe('G-B13: the purchase requests of a GECOL record', () => {
+  it('shows the latest approved order of the site as the required request', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, at('gecol', `?record=${recId(5)}`));
+    const box = await screen.findByTestId('reg-gecol-prs', {}, { timeout: 15000 });
+    expect(within(box).getByTestId('reg-gecol-prs-status')).toHaveAttribute('data-complete', 'true');
+    expect(within(box).getByTestId('reg-gecol-prs-mode')).toHaveTextContent(/latest approved order/);
+    expect(within(box).getByTestId('reg-gecol-prs-items')).toHaveTextContent('PR-2026-014');
+    expect(within(box).queryByTestId('reg-gecol-prs-picker')).not.toBeInTheDocument();   // approved: nothing to name
+  });
+
+  it('lets the L1 name the requests a record covers when the site has several', async () => {
+    await signIn('pm');
+    const site_id = siteIdOf(6);
+    const pr = async (no: string) => {
+      const r = await api.post<RegisterRecord>('/registers/procurement/records', { body: { site_id, data: { scope: 'CW', delivery: 'Outsourced', pr_no: no, pr_date: '2026-10-01', order_status: 'Open' } } });
+      return api.post<RegisterRecord>(`/registers/procurement/records/${r.id}/submit`, { version: r.version, body: {} });
+    };
+    const a = await pr('PR-G-1');
+    await pr('PR-G-2');
+    const rec = await api.post<RegisterRecord>('/registers/gecol/records', { body: { site_id, data: { pr_no: 'GP-1', request_date: '2026-10-01' } } });
+    expect(rec.purchase_requests).toMatchObject({ linked_explicitly: false, required: 0 });   // no approved order yet: the fallback is empty
+    renderApp(<Routed />, at('gecol', `?record=${rec.id}`));
+    const u = userEvent.setup();
+    const pick = await screen.findByTestId(`reg-gecol-prs-pick-${a.entity_id}`, {}, { timeout: 15000 });
+    expect(screen.getByTestId('reg-gecol-prs-save')).toBeDisabled();
+    await u.click(pick);
+    await u.click(screen.getByTestId('reg-gecol-prs-save'));
+    await waitFor(() => expect(screen.getByTestId('reg-gecol-prs-mode')).toHaveTextContent(/named below/));
+    const saved = await api.get<RegisterRecord>(`/registers/gecol/records/${rec.id}`);
+    expect(saved.purchase_requests).toMatchObject({ linked_explicitly: true, required: 1 });
+    // a record that is not a Procurement order is not a purchase request
+    expect(await errCode(api.put(`/registers/gecol/records/${rec.id}/purchase-requests`, { version: saved.version, body: { procurement_entity_ids: [rec.entity_id] } }))).toBe('422:validation_failed');
   });
 });
 

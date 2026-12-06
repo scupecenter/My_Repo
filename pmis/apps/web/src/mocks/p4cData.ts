@@ -1,6 +1,6 @@
 // Work package P4c (contract 0.12.11, migration 0063): what the mock computes like the database does. Pure functions over the mock records, shared by
-// handlers.registers.ts (the record view) and handlers.p4c.ts (the new endpoints).
-import type { HlcPurchaseRequests } from '@/api/p4c';
+// handlers.registers.ts (the record view) and handlers.p4c.ts (the new endpoints). Migration 4178 (AH-71 G-B13) adds the GECOL purchase-requests view.
+import type { GecolPurchaseRequests, HlcPurchaseRequests } from '@/api/p4c';
 import { db } from './db';
 import type { MockRecord } from './registersData';
 
@@ -37,6 +37,27 @@ export function hlcPrView(r: MockRecord, all: MockRecord[]): HlcPurchaseRequests
   return {
     linked_explicitly: links.length > 0, complete, required: items.length, approved_by_hlc: dated.length,
     hlc_approval_date: complete ? dated.map((i) => i.hlc_approval_date!).sort().pop()! : null,
+    items,
+    candidates: ents.map((e) => { const l = latest(e); return { entity_id: e, record_id: l.id, pr_no: l.data.pr_no as string | undefined, pr_date: l.data.pr_date as string | undefined, state: l.state, cancelled: cancelled(currentOf(all, e)), linked: links.includes(e) }; }),
+  };
+}
+
+/** 4178: the required Procurement requests of a site (named ones, or the single latest approved order), cancelled ones left out. Any scope (Q56); the mock has no approval timestamp, so the latest approved order is the one with the latest PR date. */
+export function gecolPrView(r: MockRecord, all: MockRecord[]): GecolPurchaseRequests {
+  const ents = [...new Set(all.filter((x) => x.register_key === 'procurement' && x.site_index === r.site_index && x.state !== 'voided').map((x) => x.entity_id))];
+  const links = r.pr_links ?? [];
+  const latest = (e: string) => versions(all, e)[0]!;
+  const byDate = (e: string) => String(currentOf(all, e)?.data.pr_date ?? '');
+  const byNo = (e: string) => String(currentOf(all, e)?.data.pr_no ?? '');
+  const fallback = ents.filter((e) => currentOf(all, e) && !cancelled(currentOf(all, e))).sort((a, b) => byDate(b).localeCompare(byDate(a)) || byNo(b).localeCompare(byNo(a)))[0];
+  const req = ents.filter((e) => !cancelled(currentOf(all, e)) && (links.length ? links.includes(e) : e === fallback));
+  const items = req.map((e) => {
+    const c = currentOf(all, e), l = latest(e), d = (c ?? l).data as Record<string, string | undefined>;
+    return { entity_id: e, record_id: (c ?? l).id, pr_no: d.pr_no, pr_date: d.pr_date, approved: !!c, state: l.state };
+  });
+  const complete = items.length > 0 && items.every((i) => i.approved);
+  return {
+    linked_explicitly: links.length > 0, complete, required: items.length, approved: items.filter((i) => i.approved).length,
     items,
     candidates: ents.map((e) => { const l = latest(e); return { entity_id: e, record_id: l.id, pr_no: l.data.pr_no as string | undefined, pr_date: l.data.pr_date as string | undefined, state: l.state, cancelled: cancelled(currentOf(all, e)), linked: links.includes(e) }; }),
   };
