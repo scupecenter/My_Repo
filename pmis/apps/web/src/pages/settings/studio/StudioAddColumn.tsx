@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useListCatalogues } from '@/api/lists';
 import { COLUMN_TYPES, TASK_INPUT_KEYS, useColumnAdmin, useSiteCustomFields, type ColumnCreate, type ColumnType, type MenuKey } from '@/api/siteMasterColumns';
+import { Combobox } from '@/components/Combobox';
 import { useToast } from '@/components/Toast';
 import type { Ctx } from './studioCtx';
 import { colCb, useColErr } from './colErr';
@@ -95,8 +96,8 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
             <select className={field} data-testid="studio-add-col-type" value={type} onChange={(e) => setType(e.target.value as ColumnType)}>{COLUMN_TYPES.map((x) => <option key={x} value={x}>{t(`studio.columns.type_${x}`)}</option>)}</select></label>
           {type === 'list' && (
             <label className={lbl}>{t('studio.columns.list_for')}
-              <select className={field} data-testid="studio-add-col-list" value={list} onChange={(e) => setList(e.target.value)}>
-                <option value="">{t('studio.columns.pick_list')}</option>{lists.map((l) => <option key={l.code} value={l.code}>{nm(l)} ({l.code})</option>)}</select></label>
+              <Combobox testid="studio-add-col-list" label={t('studio.columns.list_for')} placeholder={t('studio.columns.pick_list')} emptyText={t('picker.none')} value={list}
+                options={lists.map((l) => ({ id: l.code, label: `${nm(l)} (${l.code})` }))} onChange={setList} /></label>
           )}
         </div>
         <p className="text-xs text-mute">{t('studio.columns.type_follows')}</p>
@@ -119,8 +120,8 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
           </div>
         ) : fields.length === 0 ? <p className="text-sm text-mute" data-testid="studio-add-col-nofields">{t('studio.columns.no_fields')}</p> : (
           <label className={lbl}>{t('studio.columns.site_field')}
-            <select className={field} data-testid="studio-add-col-field" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
-              <option value="">{t('studio.columns.pick_field')}</option>{fields.map((f) => <option key={f.id} value={f.id}>{nm({ name_en: f.label_en, name_ar: f.label_ar })} ({f.code})</option>)}</select></label>
+            <Combobox testid="studio-add-col-field" label={t('studio.columns.pick_field')} placeholder={t('studio.columns.pick_field')} emptyText={t('picker.none')} value={fieldId}
+              options={fields.map((f) => ({ id: f.id, label: `${nm({ name_en: f.label_en, name_ar: f.label_ar })} (${f.code})` }))} onChange={setFieldId} /></label>
         )}
       </StudioCard>
 
