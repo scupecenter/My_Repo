@@ -1,3 +1,4 @@
+import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { UserPlus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -38,6 +39,7 @@ export function Assignments() {
         <div className="me-auto"><h2 className="text-lg font-bold">{t('assign.title_page')}</h2><p className="text-mute">{t('assign.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="assignments-assign" disabled={!roleId} onClick={() => setDlg('assign')}><UserPlus size={16} />{t('assign.assign_to_role')}</button>
         <button className="btn" data-testid="assignments-end" disabled={!chosen.length} onClick={() => { end.reset(); setDlg('end'); }}><UserMinus size={16} />{t('assign.end_submit')} ({chosen.length})</button>
+        <ScreenSettingsLink screen="assignments" />
       </div>
       <AccessGuide />
       {strays.length > 0 && (

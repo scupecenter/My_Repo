@@ -185,7 +185,7 @@ export function SystemLog() {
   };
   return (
     <div data-testid="page-system-log">
-      <PageHeader title={t('nav.logs.system')} subtitle={t('syslog.subtitle')} />
+      <PageHeader title={t('nav.logs.system')} subtitle={t('syslog.subtitle')} settings="system_log" />
       <Toolbar
         filters={<SavedViews screen="system-log" value={f} onApply={setF} empty={EMPTY_SYS_FILTER} table={tbl} />}
         count={<span className="text-sm text-mute" data-testid="syslog-count">{t('syslog.shown', { count: q.items.length })}</span>}
