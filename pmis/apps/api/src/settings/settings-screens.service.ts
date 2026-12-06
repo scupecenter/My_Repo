@@ -117,6 +117,19 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
+  // ------------------------------------------------------------------ tech queries policy (migration 8104)
+  /** GET /settings/tech-queries-policy (view on admin.settings) */
+  techQueriesPolicy(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT tech_queries_policy_json() AS j`);
+  }
+
+  /** PUT /settings/tech-queries-policy (If-Match) */
+  setTechQueriesPolicy(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_tech_queries_policy(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ notification policy
   /** GET /settings/notification-policy (view on admin.settings) */
   policy(): Promise<{ version: number }> {
