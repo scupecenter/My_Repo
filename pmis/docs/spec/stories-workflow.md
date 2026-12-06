@@ -6,15 +6,12 @@ Status (checked against main 2026-12-04): a requirements or decisions record (ru
 Sources: owner-answers-2026-11-04.md "Workflow rules" and "Admin overrides"; BP §03 (step states, unlocking) and §04 (batch).
 Task codes and gates are defined in `task-catalogue.csv` and `rules.md`.
 
-## WF-01 Three-level flow per task
-- **Given** a stage configured with 3 levels (the default)
-  **When** the entry holder fills in the task's dates and its mandatory document slots and submits
-  **Then** the task becomes "Awaiting review". After review it becomes "Awaiting approval". After approval it becomes "Approved".
+## WF-01 Two-level flow per task
+- **Given** a task whose L1 (Data Entry) holder fills in the task's dates and its mandatory document slots
+  **When** they submit
+  **Then** the task becomes "Awaiting approval" for L2 (Data Reviewer & Approver). After L2 approves it becomes "Approved".
   **And** each step is audited with its actor and a timestamp.
-- **Given** that an admin sets a stage to 2 levels (or 1 level)
-  **When** a new task in that stage is submitted
-  **Then** only the configured levels apply. Tasks already in flight keep the levels they started with.
-  - ASSUMPTION: in-flight tasks are not changed.
+- The approval model is two fixed levels (owner decision 2026-11-01): L1 Data Entry and L2 Data Reviewer & Approver. There is no separate review level and no per-stage setting for the number of levels.
 
 ## WF-02 Unit of approval is the whole task
 - **Given** a task with dates and documents
@@ -36,12 +33,9 @@ Task codes and gates are defined in `task-catalogue.csv` and `rules.md`.
   **Then** the default start date is today (or the TE MOS date for D6), and Ongoing does not count as done.
 
 ## WF-04 Self-skip
-- **Given** the same person holds Review and Approve for a stage
-  **When** they complete the review
-  **Then** the Approve level is skipped, the task becomes Approved, and the audit log records "level skipped: same holder" with the "self-approval" flag.
-- **Given** the same person holds Entry and Review
+- **Given** the same person holds L1 and L2 for a stage
   **When** they submit
-  **Then** Review is skipped and the task goes to Approve.
+  **Then** L2 is skipped, the task becomes Approved, and the audit log records "level skipped: same holder" with the "self-approval" flag.
 
 ## WF-05 Group claim
 - **Given** a level is assigned to a group with the rule "any one member"
@@ -55,13 +49,10 @@ Task codes and gates are defined in `task-catalogue.csv` and `rules.md`.
   **When** the second action arrives
   **Then** it fails with "already claimed by X". Concurrency is handled with optimistic locking.
 
-## WF-06 Reject one level back with a note
-- **Given** a task at Approve
-  **When** the approver rejects it with a note
-  **Then** it returns to Review, and the reviewer is notified with the note.
-- **Given** a task at Review
-  **When** it is rejected
-  **Then** it returns to Entry.
+## WF-06 Reject back to L1 with a note
+- **Given** a task awaiting L2 approval
+  **When** the L2 holder rejects it with a note
+  **Then** it returns to L1, and the L1 holder is notified with the note.
 - **Given** a reject action with no note
   **When** it is submitted
   **Then** it is refused.
@@ -74,9 +65,9 @@ Task codes and gates are defined in `task-catalogue.csv` and `rules.md`.
 - Comments cannot be edited after 15 minutes and cannot be deleted. (ASSUMPTION)
 
 ## WF-08 Batch approval, row by row or all at once
-- **Given** an upload batch in review
-  **When** the reviewer approves selected rows
-  **Then** only those rows move to approval.
+- **Given** an upload batch awaiting L2
+  **When** the L2 holder approves selected rows
+  **Then** only those rows are approved.
   **And** the rejected rows return to the uploader with a note for each row.
 - **Given** "approve all"
   **When** the batch has rows held "pending previous approval"
@@ -96,7 +87,7 @@ Task codes and gates are defined in `task-catalogue.csv` and `rules.md`.
 ## WF-10 Reopen an approved task
 - **Given** an approved task reopened by an admin
   **When** it is reopened
-  **Then** it returns to Entry with its values kept. Later tasks stay open.
+  **Then** it returns to L1 with its values kept. Later tasks stay open.
   **And** the dependent milestones are recalculated and marked "awaiting confirmation" until the task is approved again (BP §03).
 
 ## WF-11 Site RFI special task
