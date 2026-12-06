@@ -60,6 +60,7 @@ import { SiteMerge } from './SiteMerge';
 import { KanbanWip } from './KanbanWip';
 import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
+import { FieldsSettings } from './FieldsSettings';
 import { SiteMasterColumns } from './SiteMasterColumns';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
@@ -128,7 +129,7 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
-  { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }] },
+  { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'fields', adminOnly: true }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }] },
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
   { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
@@ -355,6 +356,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="editor" replace />} />
           <Route path="editor" element={<Studio />} />
           <Route path="columns" element={<SiteMasterColumns />} />
+          <Route path="fields" element={<FieldsSettings />} />
           <Route path="sequence" element={<SequenceSettings />} />
           <Route path="freeze" element={<Freeze />} />
           <Route path="idle" element={<Idle />} />

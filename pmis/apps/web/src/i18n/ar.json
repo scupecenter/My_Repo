@@ -1688,6 +1688,7 @@
     "section_security_viewlog": "سجل من اطّلع",
     "section_workflow_editor": "محرر سير العمل",
     "section_workflow_columns": "الأعمدة",
+    "section_workflow_fields": "الحقول",
     "section_workflow_sequence": "التسلسل",
     "section_workflow_freeze": "تجميد التغيير الهيكلي",
     "section_workflow_idle": "تنبيه المهام الراكدة",
@@ -12158,6 +12159,7 @@
     "max_hours_per_day": "أقصى عدد ساعات للشخص في اليوم",
     "lock_days": "عدد الأيام بعد الاعتماد حتى لا يُعاد فتح الأسبوع"
   },
+  "fieldsSettings": {"title": "الحقول", "hint": "الحقول المخصصة للمهام والمراحل والبوابات. الحقل لا يُحذف أبدًا بل يُعطَّل، وتبقى قيمه على السجلات.", "doors_note": "تُدار حقول المواقع في أعمدة الماستر، وحقول السجلات في أعمدة السجل:", "site_link": "أعمدة الماستر", "registers_link": "أعمدة السجل", "entity_task": "المهام", "entity_milestone": "المراحل", "entity_gate": "البوابات", "task_code": "رمز المهمة", "task_code_all": "كل المهام", "show_inactive": "إظهار المعطَّلة", "add": "إضافة حقل", "add_title": "إضافة حقل", "edit_title": "تعديل الحقل {{code}}", "edit": "تعديل", "code": "الرمز", "code_error": "أحرف صغيرة وأرقام وشرطات سفلية، ويبدأ بحرف.", "label": "التسمية", "label_en": "التسمية (إنجليزي)", "label_ar": "التسمية (عربي)", "type": "النوع", "type_text": "نص", "type_number": "رقم", "type_date": "تاريخ", "type_list": "قائمة", "type_multi_list": "قائمة متعددة", "type_yes_no": "نعم / لا", "type_user": "مستخدم", "type_external_party": "طرف خارجي", "type_file": "ملف", "required": "إلزامي", "section": "القسم", "sort_order": "الترتيب", "min": "الحد الأدنى", "max": "الحد الأقصى", "min_length": "أقل طول", "max_length": "أكثر طول", "pattern": "النمط (تعبير منتظم)", "default_value": "القيمة الافتراضية", "list_values": "قيم القائمة", "lv_value": "القيمة", "lv_active": "فعّالة", "lv_remove": "إزالة", "lv_add": "إضافة قيمة", "flags": "يُستخدم في", "flag_tpl": "القوالب", "flag_exp": "التصدير", "flag_filter": "المرشحات", "in_templates": "في القوالب", "in_exports": "في التصدير", "in_list_filters": "في مرشحات القوائم", "status": "الحالة", "active": "فعّال", "inactive": "معطَّل", "empty": "لا حقول هنا بعد. أضف أول حقل.", "saved": "حُفظ الحقل", "deactivate": "تعطيل", "reactivate": "إعادة تفعيل", "deactivate_title": "تعطيل الحقل {{code}}", "reactivate_title": "إعادة تفعيل الحقل {{code}}", "deactivate_hint": "الحقل المعطَّل يُخفى من النماذج، وتبقى قيمه على السجلات.", "deactivated": "عُطِّل الحقل", "reactivated": "أُعيد تفعيل الحقل"},
   "noAccess": {
     "line": "لا صلاحية"
   }

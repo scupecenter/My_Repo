@@ -1688,6 +1688,7 @@
     "section_security_viewlog": "Who-viewed log",
     "section_workflow_editor": "Workflow editor",
     "section_workflow_columns": "Columns",
+    "section_workflow_fields": "Fields",
     "section_workflow_sequence": "Sequence",
     "section_workflow_freeze": "Structural freeze",
     "section_workflow_idle": "Idle-task alert",
@@ -12044,6 +12045,7 @@
     "max_hours_per_day": "Most hours per person per day",
     "lock_days": "Days after approval until the week cannot be reopened"
   },
+  "fieldsSettings": {"title": "Fields", "hint": "The custom fields of tasks, milestones and gates. A field is never deleted, only deactivated; its values stay on the records.", "doors_note": "Site fields are managed in the Site Master columns, register fields in the register columns:", "site_link": "Site Master columns", "registers_link": "Register columns", "entity_task": "Tasks", "entity_milestone": "Milestones", "entity_gate": "Gates", "task_code": "Task code", "task_code_all": "All tasks", "show_inactive": "Show inactive", "add": "Add field", "add_title": "Add a field", "edit_title": "Edit field {{code}}", "edit": "Edit", "code": "Code", "code_error": "Small letters, digits and underscores, starting with a letter.", "label": "Label", "label_en": "Label (English)", "label_ar": "Label (Arabic)", "type": "Type", "type_text": "Text", "type_number": "Number", "type_date": "Date", "type_list": "List", "type_multi_list": "Multi-list", "type_yes_no": "Yes / No", "type_user": "User", "type_external_party": "External party", "type_file": "File", "required": "Required", "section": "Section", "sort_order": "Sort order", "min": "Minimum", "max": "Maximum", "min_length": "Minimum length", "max_length": "Maximum length", "pattern": "Pattern (regular expression)", "default_value": "Default value", "list_values": "List values", "lv_value": "Value", "lv_active": "Active", "lv_remove": "Remove", "lv_add": "Add a value", "flags": "Used in", "flag_tpl": "Templates", "flag_exp": "Exports", "flag_filter": "Filters", "in_templates": "In templates", "in_exports": "In exports", "in_list_filters": "In list filters", "status": "Status", "active": "Active", "inactive": "Inactive", "empty": "No fields here yet. Add the first one.", "saved": "Field saved", "deactivate": "Deactivate", "reactivate": "Reactivate", "deactivate_title": "Deactivate field {{code}}", "reactivate_title": "Reactivate field {{code}}", "deactivate_hint": "A deactivated field is hidden from the forms; its values stay on the records.", "deactivated": "Field deactivated", "reactivated": "Field reactivated"},
   "noAccess": {
     "line": "No access"
   }

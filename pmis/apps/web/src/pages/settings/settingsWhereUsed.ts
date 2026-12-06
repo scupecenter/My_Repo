@@ -12,6 +12,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'sla/scope-flags': { en: 'The scope flags a scenario rule reads on a site, the site Scope columns and the scenario resolver.', ar: 'أعلام النطاق التي تقرأها قاعدة السيناريو على الموقع وأعمدة النطاق في الموقع ومحلل السيناريو.' },
   'workflow/editor': { en: 'The stages and tasks every site follows, the site task list, the task board and the approval steps.', ar: 'مراحل ومهام كل موقع وقائمة مهام الموقع ولوحة المهام وخطوات الاعتماد.' },
   'workflow/columns': { en: 'The Master columns of the site list and the menus of the site profile.', ar: 'أعمدة الماستر في قائمة المواقع وقوائم ملف الموقع.', to: '/sites' },
+  'workflow/fields': { en: 'The custom fields of tasks, milestones and gates: the task entry form, the import templates and the exports.', ar: 'الحقول المخصصة للمهام والمراحل والبوابات: نموذج إدخال المهمة وقوالب الاستيراد والتصدير.' },
   'workflow/sequence': { en: 'Which tasks wait for others (strict or open dates), used when dates are entered on a site and as the default for new sites.', ar: 'أي المهام تنتظر غيرها (صارم أو تواريخ مفتوحة)، ويُستخدم عند إدخال تواريخ الموقع وكافتراضي للمواقع الجديدة.' },
   'workflow/freeze': { en: 'Blocks changes to the stages and tasks of sites that are already running.', ar: 'يمنع تغيير مراحل ومهام المواقع الجارية.' },
   'workflow/idle': { en: 'The idle-task alert sent to owners and shown on My Work.', ar: 'تنبيه المهمة الخاملة المرسل للمسؤولين والظاهر في عملي.' },

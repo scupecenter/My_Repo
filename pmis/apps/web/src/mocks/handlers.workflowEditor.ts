@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { API_BASE as B } from '@/api/client';
 import { stepUpValid, viewer } from './db';
 import { guard, problem, stepUp } from './handlers';
+import { resetCustomFieldsMock } from './handlers.customFields';
 import { resetSiteColumnsMock } from './handlers.siteColumns';
 
 /**
@@ -27,7 +28,7 @@ type SlaWeightMock = { counts: boolean; value: number; group: string | null; sla
 const slaW = new Map<string, SlaWeightMock>();
 /** Test hook: set the lock mode of the live (published) version. */
 export const setLiveLockModeMock = (m: 'strict' | 'open') => { for (const v of state) if (v.status === 'published') { v.lock_mode = m; v.etag += 1; } };
-export const resetWorkflowEditorMock = () => { state = seed(); migrations = []; slaW.clear(); resetSiteColumnsMock(); };
+export const resetWorkflowEditorMock = () => { state = seed(); migrations = []; slaW.clear(); resetSiteColumnsMock(); resetCustomFieldsMock(); };
 /** Until someone drafts a version, the reads fall through to the settings mock that the matrix and the rules screens already use. */
 const untouched = () => state.length === 1 && state[0]!.etag === 1;
 

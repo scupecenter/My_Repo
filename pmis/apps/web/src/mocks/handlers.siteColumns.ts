@@ -191,11 +191,5 @@ export const siteColumnHandlers = [
     k.c.is_active = true; k.c.version += 1;
     return one(k.c);
   }),
-  // The site custom fields the Studio offers as a source (one carries a Master column already)
-  http.get(`${B}/custom-fields`, ({ request }) => {
-    const g = guard(); if (g) return g;
-    if (new URL(request.url).searchParams.get('entity_type') !== 'site') return HttpResponse.json({ items: [] });
-    const f = (id: string, code: string, en: string, master: string | null) => ({ id, entity_type: 'site', code, label_en: en, label_ar: null, data_type: 'text', master_export_column: master, is_active: true, version: 1 });
-    return HttpResponse.json({ items: [f(SITE_FIELD_ID, 'tower_owner', 'Tower owner', null), f(SITE_FIELD_USED_ID, 'near_airport', 'Near airport', 'GH')] });
-  }),
+  // The /custom-fields door (the site pair the Studio offers as a source, and the task, milestone and gate fields) lives in handlers.customFields.ts.
 ];
