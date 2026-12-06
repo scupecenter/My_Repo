@@ -17,6 +17,7 @@ import type { Page, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
 import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } from '@/lib/registerDuplicate';
+import { defaultFromOf, defaultsAfter } from '@/lib/showIf';
 import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
@@ -272,7 +273,10 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const warnable = key === 'procurement' || key === 'dismantle';
   const saveWarn = useRegisterSaveWarnings(key, site?.id, typed(data) as Record<string, unknown>, warnable && editable && (!record || record.state === 'entry'));
   const sections = sectionsFor(def, data);
-  const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // 0970: a column that takes its default from another one is filled when that one changes, until the person types in it
+  const typedCodes = useRef<Set<string>>(new Set());
+  const dfRules = record ? {} : defaultFromOf(rawDef?.fields ?? []);
+  const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); typedCodes.current.add(code); setData((d) => { const nx = { ...d, [code]: v }; return { ...nx, ...defaultsAfter(code, dfRules, nx, typedCodes.current) }; }); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
   const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);

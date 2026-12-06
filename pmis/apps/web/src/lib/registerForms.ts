@@ -1,5 +1,5 @@
 import type { PermitEntryType, RegisterDefinition, RegisterField } from '@/api/types';
-import { hiddenByRule, rulesOf } from './showIf';
+import { hiddenByRule, requiredByRule, rulesOf } from './showIf';
 
 /**
  * Form layout and client-side checks of the registers built first (spec registers-and-streams.md §3.3, §3.5, §3.6, §3.7).
@@ -224,6 +224,8 @@ export function validateRecord(def: RegisterDefinition, data: Data, siteId: stri
     const v = data[f.code];
     const empty = v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
     if (f.required && empty) { fail(f.code, 'required'); continue; }
+    // 0970: required only while the admin's rule holds
+    if (empty && requiredByRule(f.code, def.fields, data)) { fail(f.code, 'required_if'); continue; }
     if (empty) continue;
     if (f.type === 'date' && typeof v === 'string') {
       if (v < DATE_MIN || v > DATE_MAX) fail(f.code, 'date_range', { min: DATE_MIN, max: DATE_MAX });
