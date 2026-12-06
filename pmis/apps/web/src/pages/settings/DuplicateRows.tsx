@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';
 import { useRegisterDefs } from '@/api/registers';
@@ -62,8 +63,9 @@ export function DuplicateRowsCard() {
       </details>
       <p className="text-xs text-mute">{t('dupRows.excluded')}</p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="duprows-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button className="btn btn-accent" data-testid="duprows-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="duprows-readonly">{t('importsSettings.readonly')}</p>}
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, default: mode, registers: over, reason }, { onSuccess: () => { setDef(null); setRegs(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="duprows-dialog" title={t('dupRows.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, default: mode, registers: over, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDef(null); setRegs(null); } })}>

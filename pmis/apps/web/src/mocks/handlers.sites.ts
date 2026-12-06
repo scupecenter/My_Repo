@@ -100,6 +100,25 @@ export const siteHandlers = [
     return i >= 0 && i < SITE_COUNT ? HttpResponse.json(withRegisterFields(gridOf(i, stream ?? undefined, view ?? undefined), i)) : problem(404, 'not_found', 'Site not found');
   }),
 
+  // 0.15.825 (B5): the weekly status draft of one site, read only
+  http.get(`${B}/sites/:id/weekly-status-draft`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = siteIndex(params.id as string);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'Site not found');
+    const m = siteMeta(i);
+    return HttpResponse.json({
+      site: { id: m.id, site_code: m.code, name: m.name, name_ar: null, region_id: m.region_id },
+      week_start: '2026-11-22', week_end: '2026-11-28',
+      milestone_current: { code: 'MS2', name_en: 'Civil works', name_ar: 'الأعمال المدنية', stream_code: null },
+      milestone_next: { code: 'MS3', name_en: 'Telecom installation', name_ar: null, stream_code: null },
+      progress: { done_tasks: 5, total_tasks: 10, progress_pct: 50 },
+      open_issues: [{ id: '90000000-0000-4000-8000-000000000099', title: 'Power outage at the site', status: 'open', raised_date: '2026-11-20', age_days: 8, owner: null }],
+      stopped_at: null,
+      text_en: 'Weekly status\nSite: ' + m.code + '\nMilestone: Civil works\nProgress: 50%',
+      text_ar: 'الحالة الأسبوعية\nالموقع: ' + m.code,
+    });
+  }),
+
   http.patch(`${B}/tasks/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const t = find(params.id as string);

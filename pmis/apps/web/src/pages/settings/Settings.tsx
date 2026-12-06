@@ -1,3 +1,5 @@
+import { Fragment, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Calendar } from './Calendar';
@@ -11,6 +13,7 @@ import { CommentThreadsSettings } from './CommentThreadsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
+import { ScopeFlags } from './ScopeFlags';
 import { IssueTaskMap } from './IssueTaskMap';
 import { WeightSets } from './WeightSets';
 import { StaffVisibility } from './StaffVisibility';
@@ -22,6 +25,7 @@ import { MailPolicy } from './MailPolicy';
 import { OutboundSettings } from './OutboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
+import { useSecurityPagesAccess } from '@/api/settings';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { useToast } from '@/components/Toast';
 import { NewBadge } from '@/components/NewBadge';
@@ -44,6 +48,9 @@ import { SequenceSettings } from './SequenceSettings';
 import { DataReset } from './DataReset';
 import { SystemHealth } from './SystemHealth';
 import { TrainingModeSettings } from './TrainingMode';
+import { AccessExplanationSettings } from './AccessExplanation';
+import { AccessReviewSettings } from './AccessReview';
+import { ViewLogSettingsPage } from './ViewLog';
 import { ConfigChanges } from './ConfigChanges';
 import { StructureByTemplate } from './StructureByTemplate';
 import { Imports, TemplateNoticeCard } from './Imports';
@@ -57,16 +64,19 @@ import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
+import { SecurityPages } from './SecurityPages';
 import { OpsLimits } from './OpsLimits';
 import { SupportAccess } from './SupportAccess';
 import { GuestAccess } from './GuestAccess';
 import { NewDeviceCode } from './NewDeviceCode';
+import { ApiTokens } from './ApiTokens';
 import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
 import { PmSchedulesSettings } from './PmSchedulesSettings';
 import { DailyPlanSettings } from './DailyPlanSettings';
 import { MotionSettings } from './MotionSettings';
 import { AlertRules } from './AlertRules';
+import { WarrantyDefaultMonths } from './WarrantyDefaultMonths';
 import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre } from './AutomationCentre';
 import { AlertSettingsPanel } from './AlertSettings';
@@ -79,14 +89,26 @@ import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
 import { MapSettings } from './MapSettings';
+import { FinanceBudgets } from './FinanceBudgets';
 import { StartChecklist } from './StartChecklist';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
 import { DashNumberFormatSettings } from './DashNumberFormatSettings';
 import { DashEmptyStateSettings } from './DashEmptyStateSettings';
 import { DashDefaultFilterSettings } from './DashDefaultFilterSettings';
+import { DashCompareAllSettings } from './DashCompareAllSettings';
+import { DashKeyboardSettings } from './DashKeyboardSettings';
+import { DashPrintSettings } from './DashPrintSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
+import { SettingsSidebar } from './SettingsSidebar';
+import { SettingsSaveBar, SettingsUnsavedBanner } from './SettingsSaveBar';
+import { createRecorder } from '@/lib/controlChanges';
+import { useDirtyKey } from '@/lib/unsavedGuard';
+import { SettingsHome } from './SettingsHome';
+import { SettingsGroupPage } from './SettingsGroupPage';
+import { useSettingsStars } from '@/lib/settingsStars';
+import { Star } from 'lucide-react';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -95,7 +117,7 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 /** The tabs of Administration > Settings (F19, and the dashboard tab of F20). Tabs with sections show a sub-navigation inside the tab. */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
-  { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }] },
+  { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
   { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }] },
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
   { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'lists' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'recycle', adminOnly: true }] },
@@ -105,7 +127,8 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Notification policy + Mail kinds (admin only): both are what is sent to people
   { key: 'alerts', sections: [{ key: 'policy' }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
   // DLP months is a data-protection rule, so it moved here from SLA
-  { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }] },
+  // N-050: the whole tab is hidden from view-only roles (useSecurityVisible); 'pages' is where a System Admin allows a role
+  { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'interface' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'map' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
@@ -129,6 +152,7 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   ddl: 'registers/lists',
   calendar: 'sla/calendar',
   weights: 'sla/weights',
+  'scope-flags': 'sla/scope-flags',
   dashboard: 'screens/dashboard',
   display: 'screens/tables',
   'my-work': 'screens/daily-plan',
@@ -146,6 +170,20 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   'site360-columns': 'workflow/columns',
 };
 
+/** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
+export function useSecurityVisible(): boolean {
+  const acc = useSecurityPagesAccess();
+  return acc.data?.may_view !== false;
+}
+
+/** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
+export function RequireSecurity({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const visible = useSecurityVisible();
+  if (!visible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
+  return <>{children}</>;
+}
+
 /** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
 export function useSettingsMode() {
   const q = useMyProfile();
@@ -162,21 +200,70 @@ export function useSettingsMode() {
 
 function Layout() {
   const { t } = useTranslation();
+  const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
-  const tabs = mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS;
+  const me = useMe(true);
+  const { pathname } = useLocation();
+  const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  const [epoch, setEpoch] = useState(0);
+  const [, setTick] = useState(0);
+  const body = useRef<HTMLDivElement>(null);
+  const rec = useRef<ReturnType<typeof createRecorder> | null>(null);
+  const dirtyKey = useDirtyKey();
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return undefined;
+    const r = createRecorder(el, [t('settings.val_on'), t('settings.val_off')], () => setTick((n) => n + 1));
+    rec.current = r;
+    return () => { r.stop(); rec.current = null; };
+  }, [t]);
+  // nothing dirty any more (saved, discarded or left): the old values start again from the next change
+  useEffect(() => { if (!dirtyKey) rec.current?.clear(); }, [dirtyKey]);
+  const onSecurity = /^\/admin\/settings\/security(\/|$)/.test(pathname);
+  const onHome = /^\/admin\/settings\/?$/.test(pathname);
+  const countOf = (tab: SettingsTab) => tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin).length;
+  // "/" jumps to the search, unless the person is typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      const box = document.getElementById('settings-search-input');
+      if (box) { e.preventDefault(); box.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
-      <SettingsSearch />
-      <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
-        <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
-        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
-        <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
-          {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
-        </button>
-      </nav>
-      <Outlet />
+      <div className="mt-3 flex flex-col gap-4 md:flex-row">
+        <aside className="w-full shrink-0 space-y-3 md:w-56" data-testid="settings-aside">
+          {!onHome && <SettingsSearch />}
+          <SettingsSidebar tabs={tabs} countOf={countOf} />
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
+            {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
+          </button>
+        </aside>
+        <div className="min-w-0 flex-1 space-y-3" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+          {!onSecurity && <SettingsUnsavedBanner />}
+          <Fragment key={epoch}><Outlet /></Fragment>
+          {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
+        </div>
+      </div>
     </div>
+  );
+}
+
+/** Star or unstar the open section: starred sections are listed on the start page. Personal, kept on the server. */
+function StarSection({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const [stars, toggle] = useSettingsStars();
+  const on = stars.includes(id);
+  return (
+    <button type="button" className="btn mb-3 px-2 py-1 text-xs" aria-pressed={on} data-testid="settings-star" onClick={() => toggle(id)}>
+      <Star size={12} aria-hidden className={`me-1 inline ${on ? 'fill-current' : ''}`} />{t(on ? 'settings.unstar' : 'settings.star')}
+    </button>
   );
 }
 
@@ -184,15 +271,18 @@ function Layout() {
 function TabFrame({ tab }: { tab: string }) {
   const { t } = useTranslation();
   const me = useMe(true);
+  const secVisible = useSecurityVisible();
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
   const section = useLocation().pathname.split('/')[4] ?? '';
+  if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return (
     // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
     <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`}>
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
+      {section && <StarSection id={`${tab}/${section}`} />}
       <WhereUsed id={`${tab}/${section}`} />
       <Outlet />
     </div>
@@ -209,10 +299,11 @@ function LegacyRedirect({ to }: { to: string }) {
 function SettingsIndex() {
   const { t } = useTranslation();
   const me = useMe(true);
+  const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   return (
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
-      {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).map((tab) => {
+      {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
         return (
           <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
@@ -259,13 +350,14 @@ export function SettingsRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="sla" replace />} />
+        <Route index element={<SettingsHome />} />
+        <Route path="group/:g" element={<SettingsGroupPage />} />
         <Route path="all" element={<SettingsIndex />} />
         <Route path="access" element={<AccessHub />} />
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /></>} />
+          <Route path="dashboard" element={<><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
           <Route path="tables" element={<DisplaySettings />} />
           <Route path="records" element={<OpenRecordSettings />} />
           <Route path="daily-plan" element={<DailyPlanSettings />} />
@@ -277,7 +369,7 @@ export function SettingsRoutes() {
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="map" element={<MapSettings />} />
-          <Route path="finance-hub" element={<FinanceHubSettings />} />
+          <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
         </Route>
         <Route path="alerts" element={<TabFrame tab="alerts" />}>
           <Route index element={<Navigate to="policy" replace />} />
@@ -307,6 +399,7 @@ export function SettingsRoutes() {
           <Route path="rules" element={<SlaRules />} />
           <Route path="calendar" element={<Calendar />} />
           <Route path="weights" element={<WeightSets />} />
+          <Route path="scope-flags" element={<ScopeFlags />} />
         </Route>
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
@@ -314,7 +407,7 @@ export function SettingsRoutes() {
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="lists" element={<Lists />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
-          <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /></>} />
+          <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
@@ -347,6 +440,16 @@ export function SettingsRoutes() {
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />
+          <Route path="staff" element={<RequireSecurity><StaffVisibility /></RequireSecurity>} />
+          <Route path="retention" element={<RequireSecurity><Retention /></RequireSecurity>} />
+          <Route path="dlp" element={<RequireSecurity><Dlp /></RequireSecurity>} />
+          <Route path="locks" element={<RequireSecurity><SecurityLocks /></RequireSecurity>} />
+          <Route path="limits" element={<RequireSecurity><OpsLimits /></RequireSecurity>} />
+          <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
+          <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
+          <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
+          <Route path="passkeys" element={<RequireSecurity><Passkeys /></RequireSecurity>} />
+          <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
           <Route path="staff" element={<StaffVisibility />} />
           <Route path="retention" element={<Retention />} />
           <Route path="dlp" element={<Dlp />} />
@@ -357,6 +460,10 @@ export function SettingsRoutes() {
           <Route path="guests" element={<GuestAccess />} />
           <Route path="newdevice" element={<NewDeviceCode />} />
           <Route path="passkeys" element={<Passkeys />} />
+          <Route path="explain" element={<AccessExplanationSettings />} />
+          <Route path="review" element={<AccessReviewSettings />} />
+          <Route path="viewlog" element={<ViewLogSettingsPage />} />
+          <Route path="tokens" element={<ApiTokens />} />
         </Route>
         {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}
       </Route>

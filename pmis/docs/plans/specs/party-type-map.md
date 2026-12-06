@@ -1,6 +1,6 @@
 # Party type map (LS-5, Settings fix B4, migration 1092)
 
-Ahmed, 2026-11-29 12:50: both hard-coded lists of the Settings audit become Settings-managed. This slice: the external party types.
+the owner, 2026-11-29 12:50: both hard-coded lists of the Settings audit become Settings-managed. This slice: the external party types.
 
 - The Company Type dropdown of the Contractors register is already the Settings list `CompanyType` (0057, 0102). What still needed a
   migration was the conversion of such a value to the type of the external party (`external_party_type_map`, 0061, Q110): a new list

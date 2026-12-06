@@ -142,7 +142,7 @@ export function ProgressRag() {
       />
       <button
         className="btn btn-accent"
-        data-testid="progress-rag-save"
+        data-testid="progress-rag-save" data-sui-save=""
         disabled={draft === null || !changed || invalid}
         onClick={() => setOpen(true)}
       >

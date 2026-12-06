@@ -98,13 +98,27 @@ const uploadMaster = (api: Api, buf: Buffer): request.Test => {
 };
 const locks = async (siteId: string) => (await q<{ l: boolean }>(db, 'SELECT workflow_locks AS l FROM sites WHERE id = $1', [siteId]))[0]!.l;
 
+/** Another test file (custom-registers) adds a master column to the shared test DB, which bumps the TPL-MASTER version between building the file and the call.
+    The refusal is then outdated_version, not a defect: build the file again from the current columns and go once more (one retry only, so a real refusal still fails). */
+const outdated = (r: { status: number; body: any }) => r.status === 422 && r.body?.code === 'template_rejected' && r.body?.reason === 'outdated_version';
+async function uploadAndApply(admin: Actor, p: string, rows: Record<string, Cell>[]) {
+  let up: request.Response | undefined;
+  let res: { status: number; body: any } | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    up = await uploadMaster(admin.api, await masterFile(rows));
+    if (attempt === 0 && outdated(up)) continue;
+    expect(up.status, JSON.stringify(up.body)).toBe(201);
+    res = await admin.api.call('post', `/master-import/runs/${up.body.id}/apply`, { mode: 'draft', reason: `Apply under ${p}` }, { 'If-Match': `"${up.body.version}"` });
+    if (attempt === 0 && outdated(res)) continue;
+    break;
+  }
+  return res!;
+}
+
 describe('The Master import apply reads the upload policy', () => {
   const applyWith = async (admin: Actor, p: 'enforce' | 'accept_incomplete', code: string) => {
     await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'imports.upload_policy'`, [JSON.stringify(p)]);
-    const file = await masterFile([{ A: 1, B: code, AO: day('2026-02-10') }]);
-    const up = await uploadMaster(admin.api, file);
-    expect(up.status, JSON.stringify(up.body)).toBe(201);
-    return admin.api.call('post', `/master-import/runs/${up.body.id}/apply`, { mode: 'draft', reason: `Apply under ${p}` }, { 'If-Match': `"${up.body.version}"` });
+    return uploadAndApply(admin, p, [{ A: 1, B: code, AO: day('2026-02-10') }]);
   };
 
   it('enforce leaves the site locked; accept_incomplete opens it with an audit row', async () => {

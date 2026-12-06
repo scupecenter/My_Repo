@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { FACTORS, useCompanyScoreSettings, useSetCompanyScoreSettings, type ScoreSettings, type ScoreSettingsInput } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { CustomFactorsSettings } from '@/components/CustomFactorsSettings';
+import { FreezeMonth } from '@/components/ScoreHistory';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -27,6 +30,7 @@ export function CompanyScoreSettings() {
   });
   const ro = !q.data.can_edit;
   return (
+    <>
     <section className="card space-y-3 p-4" data-testid="page-company-score">
       <h2 className="font-bold">{t('companyScore.settings_title')}</h2>
       <p className="text-sm text-mute">{t('companyScore.settings_note')}</p>
@@ -47,12 +51,16 @@ export function CompanyScoreSettings() {
             <input type="number" disabled={ro} className="input mt-1 font-normal" data-testid={`cscore-${k}`} value={v[k]} onChange={(e) => setF({ ...v, [k]: e.target.value })} /></label>
         ))}
       </div>
-      {!ro && <button className="btn btn-accent" data-testid="cscore-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!ro && <button className="btn btn-accent" data-testid="cscore-save" data-sui-save="" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <UnsavedGuard scope="settings" dirty={!!f && !bad && !ro} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { ...body(), reason } }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cscore-dialog" title={t('companyScore.settings_title')} busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: q.data.version, body: { ...body(), reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
+      {!ro && <FreezeMonth />}
     </section>
+    <CustomFactorsSettings />
+    </>
   );
 }

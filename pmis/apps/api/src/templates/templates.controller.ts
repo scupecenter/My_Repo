@@ -124,6 +124,17 @@ export class ImportBatchesController {
     return accepted(res, dto);
   }
 
+  /** FR-9 (migration 1098): undo an applied register batch — the declared door of the contract (0.7.0), with a step-up; the loop of the one import pipeline closes. */
+  @Post(':id/undo')
+  @HttpCode(200)
+  async undo(
+    @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
+    @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response,
+  ) {
+    const dto = await this.idem.run(auth.user.id, `undoImportBatch:${id}`, key, body, () => this.imports.revert(auth, id, ifMatch, body));
+    return accepted(res, dto);
+  }
+
   @Post(':id/decisions')
   @HttpCode(200)
   async decide(
