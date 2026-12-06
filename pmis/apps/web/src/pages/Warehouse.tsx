@@ -433,33 +433,6 @@ function ValuationSwitch({ enabled, version }: { enabled: boolean; version: numb
 }
 
 /** One line of a receipt. Extra per-line fields (for example a lot) are added as keys of the line and one input each here. */
-type RLine = { item_id: string; qty: string; unit_cost: string; serials: string; lot_no: string; lot_expiry: string };
-const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '', lot_no: '', lot_expiry: '' };
-function ReceiptLineFields({ line, items, costOn, lotsOn, onChange, idx }: { line: RLine; items: StockLevel[]; costOn: boolean; lotsOn: boolean; onChange: (p: Partial<RLine>) => void; idx: number }) {
-  const { t } = useTranslation();
-  return (
-    <div className="grid grid-cols-1 gap-2 rounded border border-line p-2 sm:grid-cols-4" data-testid={`wh-rc-line-${idx}`}>
-      <select className="input" aria-label={t('wh.code')} data-testid={`wh-rc-item-${idx}`} value={line.item_id} onChange={(e) => onChange({ item_id: e.target.value })}>
-        <option value="">{t('wh.rc_pick_item')}</option>
-        {items.map((i) => <option key={i.item_id} value={i.item_id}>{i.item_code} {i.item_name}</option>)}
-      </select>
-      <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} data-testid={`wh-rc-qty-${idx}`} value={line.qty} onChange={(e) => onChange({ qty: e.target.value })} />
-      {costOn && <input className="input" type="number" min="0" step="any" aria-label={t('wh.unit_cost')} title={t('wh.unit_cost_hint')} placeholder={t('wh.unit_cost')} data-testid={`wh-rc-cost-${idx}`} value={line.unit_cost} onChange={(e) => onChange({ unit_cost: e.target.value })} />}
-      <textarea className="input min-h-10" dir="ltr" aria-label={t('wh.qx_serials')} placeholder={t('wh.qx_serials')} data-testid={`wh-rc-serials-${idx}`} value={line.serials} onChange={(e) => onChange({ serials: e.target.value })} />
-      {lotsOn && (
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-4" title={t('whlots.rc_hint')} data-testid={`wh-rc-lot-${idx}`}>
-          <input className="input w-48" dir="ltr" aria-label={t('whlots.lot')} placeholder={t('whlots.lot')} data-testid={`wh-rc-lotno-${idx}`} maxLength={60} value={line.lot_no} onChange={(e) => onChange({ lot_no: e.target.value })} />
-          <label className="flex items-center gap-1 text-sm">{t('whlots.expiry')}
-            <input className="input" type="date" data-testid={`wh-rc-lotexp-${idx}`} value={line.lot_expiry} onChange={(e) => onChange({ lot_expiry: e.target.value })} /></label>
-          <span className="text-xs text-mute">{t('whlots.rc_hint')}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** One receipt line (7261): item, quantity and, while the lots option is on, the lots of the line (lot number, optional expiry date, quantity). The lots add up to at most the line quantity; the rest stays unlotted. */
-type RLot = { lot_no: string; expiry_date: string; qty: string };
 type RLine = { item_id: string; qty: string; unit_cost: string; serials: string; lots: RLot[] };
 const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '', lots: [] };
 
