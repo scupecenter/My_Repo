@@ -214,7 +214,7 @@ The pending list (fixed, plan only — 10 items, not current execution):
 | 9 | Penetration test (PLAN-PENETRATION-TEST) | end of the build |
 | 10 | Documents of stages 4 to 10: 39 seeded drafts in the Document Library, awaiting owner review before publishing; not mandatory until published (PLAN-STAGE-DOCS-REVIEW) | owner review |
 
-App Marketplace (سوق الإضافات, FT-32) is under full execution in PR #3345 (open, ready), SiteConnect (FT-33) and Multi Project (HOLD-MULTI-PROJECT, sole carrier #2488, default project code PMIS) are under immediate full execution; none is a plan item above.
+App Marketplace (سوق الإضافات, FT-32) is under full execution in PR #3345 (open, ready, head 91c793eb949a awaiting audit; Part 2 requests/releases design approved and building), SiteConnect (FT-33, slice 1 PR #3360 open ready) and Multi Project (HOLD-MULTI-PROJECT, sole carrier #2488, default project code PMIS) are under immediate full execution; name cleanup PR #3361 is open ready; none is a plan item above. Executed 575, merged 963, plan 10 (2026-12-06 10:08 EET).
 
 Repository documents are updated periodically and are not deferred; that refresh is current work, not a plan item above.
 The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list. It is a generated snapshot: regenerate it from the master list to refresh it; do not hand-edit its rows.
