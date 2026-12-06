@@ -224,6 +224,7 @@
     "tab_tasks": "Tasks",
     "tab_snags": "Snags",
     "tab_queue": "Queue",
+    "tab_forms": "Forms",
     "weather_title": "Weather and access",
     "weather_none": "No forecast for this site yet.",
     "weather_failed": "The forecast could not be read.",
@@ -1261,6 +1262,7 @@
   },
   "comment": {
     "reply_cancel": "Cancel reply",
+    "reply": "Reply",
     "reply_tip": "Answer this comment (one level of replies)",
     "reply_label": "Your reply",
     "about": "About: {{field}}",
@@ -4351,6 +4353,9 @@
     "print_advanced": "Advanced filter",
     "print_yes": "applied",
     "print_compare": "Compared with",
+    "na_short": "n/a",
+    "na_hint": "Not available: there is no data for this figure. This is not 0.",
+    "empty_filtered": "No sites match the filters of this view.",
     "compare": {
       "label": "Compare with",
       "hint": "Reads the same view for an earlier date and shows the change beside the numbers.",
@@ -6857,7 +6862,6 @@
     "review_decision_match": "Match",
     "review_decision_review": "Needs review",
     "review_decision_none": "No match",
-
     "source_learned": "Learned",
     "status_mapped": "Mapped",
     "status_ambiguous": "Ambiguous",
@@ -10912,7 +10916,16 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
-  "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
+  "totals": {
+    "label": "Totals",
+    "sum": "Sum",
+    "avg": "Average",
+    "count": "Count",
+    "min": "Min",
+    "max": "Max",
+    "of_rows": "Total of {{count}} loaded rows",
+    "fn_for": "Function for the total of {{col}}"
+  },
   "ui": {
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
@@ -11497,12 +11510,12 @@
     "reset": "Reset the view"
   },
   "photoProof": {
-      "title": "Photo proof",
-      "note": "Rules for the photos that prove a QC fix.",
-      "radius": "Geofence radius (m)",
-      "radius_note": "A snag photo taken farther than this from the registered site point is accepted and flagged outside the geofence for the reviewer. 50 to 5000, default 300.",
-      "radius_invalid": "Enter a whole number from 50 to 5000.",
-      "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
+    "title": "Photo proof",
+    "note": "Rules for the photos that prove a QC fix.",
+    "radius": "Geofence radius (m)",
+    "radius_note": "A snag photo taken farther than this from the registered site point is accepted and flagged outside the geofence for the reviewer. 50 to 5000, default 300.",
+    "radius_invalid": "Enter a whole number from 50 to 5000.",
+    "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
   },
   "mediaGeo": {
     "title": "Photo location and panoramas",
@@ -12201,7 +12214,7 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-},
+  },
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",
