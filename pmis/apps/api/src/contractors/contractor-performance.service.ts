@@ -24,7 +24,7 @@ export interface Thresholds {
 }
 interface ThresholdsJson { thresholds: Thresholds; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 
-interface Row {
+export interface Row {
   party_id: string; name: string; type: string; is_active: boolean;
   issues_total: number; issues_open: number; delay_days: number;
   snags_total: number; snags_open: number; snags_overdue: number; snags_returned: number;
@@ -53,6 +53,29 @@ export function overall(levels: Level[]): Level {
   const known = levels.filter((l) => l !== 'insufficient');
   if (!known.length) return 'insufficient';
   return known.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
+}
+
+/** The report rows with their levels, worst first. Pure: the live report and the automatic freeze (K7b) build the same rows from the same measures. */
+export function buildReport(rows: Row[], t: Thresholds) {
+  const items = rows.map((r) => {
+    const overdue = pctLevel(r.snags_overdue, r.snags_total, t.snag_overdue_pct, t.min_sample);
+    const returned = pctLevel(r.snags_returned, r.snags_total, t.snag_return_pct, t.min_sample);
+    const fail = pctLevel(r.quality_failed, r.quality_total, t.quality_fail_pct, t.min_sample);
+    const expiry = expiryLevel(r.days_left, t.contract_expiry_days);
+    return {
+      party_id: r.party_id, name: r.name, type: r.type,
+      delay_days: r.delay_days, issues_total: r.issues_total, issues_open: r.issues_open,
+      snags: { total: r.snags_total, open: r.snags_open, overdue: r.snags_overdue, overdue_pct: overdue.pct, overdue_level: overdue.level,
+               returned: r.snags_returned, returned_pct: returned.pct, returned_level: returned.level },
+      quality: { total: r.quality_total, failed: r.quality_failed, fail_pct: fail.pct, fail_level: fail.level },
+      orders: { total: r.orders_total, open: r.orders_open },
+      contract: { active: r.contracts_active, end_date: r.contract_end, days_left: r.days_left, level: expiry },
+      level: overall([overdue.level, returned.level, fail.level, expiry]),
+    };
+  });
+  const worst = (a: { level: Level }, b: { level: Level }) => RANK[b.level] - RANK[a.level];
+  items.sort((a, b) => worst(a, b) || b.delay_days - a.delay_days || a.name.localeCompare(b.name));
+  return { as_of: new Date().toISOString(), thresholds: t, items };
 }
 
 /**
@@ -141,24 +164,6 @@ export class ContractorPerformanceService {
         LEFT JOIN o ON o.party_id = p.id LEFT JOIN c ON c.party_id = p.id
       WHERE p.is_active
       ORDER BY p.name`);
-    const items = rows.map((r) => {
-      const overdue = pctLevel(r.snags_overdue, r.snags_total, t.snag_overdue_pct, t.min_sample);
-      const returned = pctLevel(r.snags_returned, r.snags_total, t.snag_return_pct, t.min_sample);
-      const fail = pctLevel(r.quality_failed, r.quality_total, t.quality_fail_pct, t.min_sample);
-      const expiry = expiryLevel(r.days_left, t.contract_expiry_days);
-      return {
-        party_id: r.party_id, name: r.name, type: r.type,
-        delay_days: r.delay_days, issues_total: r.issues_total, issues_open: r.issues_open,
-        snags: { total: r.snags_total, open: r.snags_open, overdue: r.snags_overdue, overdue_pct: overdue.pct, overdue_level: overdue.level,
-                 returned: r.snags_returned, returned_pct: returned.pct, returned_level: returned.level },
-        quality: { total: r.quality_total, failed: r.quality_failed, fail_pct: fail.pct, fail_level: fail.level },
-        orders: { total: r.orders_total, open: r.orders_open },
-        contract: { active: r.contracts_active, end_date: r.contract_end, days_left: r.days_left, level: expiry },
-        level: overall([overdue.level, returned.level, fail.level, expiry]),
-      };
-    });
-    const worst = (a: { level: Level }, b: { level: Level }) => RANK[b.level] - RANK[a.level];
-    items.sort((a, b) => worst(a, b) || b.delay_days - a.delay_days || a.name.localeCompare(b.name));
-    return { as_of: new Date().toISOString(), thresholds: t, items };
+    return buildReport(rows, t);
   }
 }

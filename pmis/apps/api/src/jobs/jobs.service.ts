@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { freezeLastMonth } from '../contractors/company-score-freeze.job';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
@@ -36,6 +37,8 @@ export interface DailyJobResult {
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
+  /** 1600 (K7b): companies written by the month-end company score freeze of this run */
+  companyScoreFrozen?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
@@ -158,6 +161,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
+        const frozen = await this.companyScoreFreeze();
+        if (frozen > 0) result.companyScoreFrozen = frozen;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
       }
@@ -382,6 +387,18 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 1600 (K7b): freezes the company score of the month that just ended, once; the job registry row company_score_freeze switches it off. */
+  private async companyScoreFreeze(): Promise<number> {
+    if (!(await this.jobEnabled('company_score_freeze'))) return 0;
+    const n = await this.runs.run('company_score_freeze', (tx) => freezeLastMonth(tx));
+    if (n === null) {
+      this.log.warn('company score freeze failed');
+      await this.syslog.write('error', 'company score freeze failed', {});
       return 0;
     }
     return n;
