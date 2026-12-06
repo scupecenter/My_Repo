@@ -14,7 +14,7 @@ What happened on a site today: weather, people and equipment on site, work done,
 
 ## Design note
 
-Benchmarked on industry daily logs and site diaries: one row per site per day (the upload template matches on site code and date), with weather, people, equipment, work done and planned, delay reason and hours and a safety note. A delay or a safety event links to the existing Issues and Incidents registers instead of being retyped. It is a normal register, so it works on phones through the register form, has two approval levels and is searchable and exportable.
+Benchmarked on industry daily logs and ISDP site diaries: one row per site per day (the upload template matches on site code and date), with weather, people, equipment, work done and planned, delay reason and hours and a safety note. A delay or a safety event links to the existing Issues and Incidents registers instead of being retyped. It is a normal register, so it works on phones through the register form, has two approval levels and is searchable and exportable.
 
 ## Rollout
 
