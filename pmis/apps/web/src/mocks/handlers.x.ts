@@ -8,7 +8,7 @@ import { tripoliToday } from '@/lib/today';
 import { weekStartOf } from '@/lib/x';
 import { ballFor, db, save, STAFF, toDetail, viewer, type MockTask } from './db';
 import { find, guard, page, problem } from './handlers';
-import { threadFields } from './commentThreads';
+import { taskOptCfg, threadFields } from './commentThreads';
 import { staffRef, uid } from './ids';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, siteTasks } from './sites';
 
@@ -247,6 +247,21 @@ export const xHandlers = [
       save();
     }
     return new HttpResponse(null, { status: 204 });
+  }),
+  http.patch(`${B}/comments/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const c = everyComment().find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json().catch(() => ({}))) as { body?: unknown };
+    const text = typeof b.body === 'string' ? b.body.trim() : '';
+    if (c.author.id !== me().id) return problem(403, 'action_forbidden', 'Only the author can edit a comment.');
+    if (!taskOptCfg.comment_edit_minutes) return problem(422, 'validation_failed', 'Editing comments is switched off in Settings.');
+    if (c.is_rejection_note || !text) return problem(422, 'validation_failed', 'This comment cannot be edited.');
+    if (Date.now() - new Date(c.created_at).getTime() > taskOptCfg.comment_edit_minutes * 60_000) return problem(422, 'validation_failed', 'The edit window has passed.');
+    c.body = text;
+    c.edited_at = new Date().toISOString();
+    save();
+    return HttpResponse.json(c);
   }),
   http.put(`${B}/comments/:id/resolved`, ({ params }) => {
     const g = guard(); if (g) return g;

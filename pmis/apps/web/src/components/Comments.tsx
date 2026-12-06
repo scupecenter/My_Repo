@@ -1,9 +1,10 @@
-import { Check, CornerDownRight, MessageSquare, ThumbsUp } from 'lucide-react';
+import { Check, CornerDownRight, MessageSquare, Pencil, ThumbsUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
-import { useCommentThreadSettings } from '@/api/x';
+import { useSession } from '@/api/hooks';
+import { useCommentThreadSettings, useTaskOptions } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
@@ -83,15 +84,21 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
  * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
 export type CommentSendOpts = { parent_id?: string; cell_key?: string };
-export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells }: {
+export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, onEdit, error, heading, cells }: {
   items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;
   onReact?: (commentId: string, emoji: string, on: boolean) => void; onToggleResolved?: (commentId: string, resolved: boolean) => void;
+  /** 5157 (AUD-WF-07): offered to the author of a comment while it is inside the edit window of Settings > Workflow > Task options (the server decides). */
+  onEdit?: (commentId: string, body: string) => void;
   error?: ReactNode; heading?: string; cells?: { key: string; label: string }[];
 }) {
   const { t } = useTranslation();
   const threads = useCommentThreadSettings().data?.enabled !== false;
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [cell, setCell] = useState('');
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const editMinutes = useTaskOptions().data?.comment_edit_minutes ?? 0;
+  const meId = useSession().data?.user?.id;
+  const canEdit = (x: Comment) => !!onEdit && editMinutes > 0 && !x.is_rejection_note && !!meId && x.author.id === meId && Date.now() - new Date(x.created_at).getTime() < editMinutes * 60_000;
   const known = new Set((items ?? []).map((x) => x.id));
   // a reply sits under its first comment; a reply whose first comment is not in the list is shown as a comment of its own
   const tops = (items ?? []).filter((x) => !x.parent_id || !known.has(x.parent_id));
@@ -101,9 +108,17 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
     const ack = x.reactions?.find((r) => r.emoji === '👍');
     return (
       <div className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`} data-testid={`comment-${x.id}`}>
-        <b>{x.author.display_name}</b>{x.cell_key && top ? <> <span className="chip bg-openBg text-openInk" data-testid={`comment-cell-${x.id}`} title={t('comment.about_tip')}>{t('comment.about', { field: cellLabel(x.cell_key) })}</span></> : null} · <CommentBody text={x.body} />
+        <b>{x.author.display_name}</b>{x.cell_key && top ? <> <span className="chip bg-openBg text-openInk" data-testid={`comment-cell-${x.id}`} title={t('comment.about_tip')}>{t('comment.about', { field: cellLabel(x.cell_key) })}</span></> : null} · {editing?.id === x.id ? (
+          <span className="mt-1 block space-y-1" data-testid={`comment-edit-box-${x.id}`}>
+            <textarea className="input w-full" rows={3} maxLength={4000} aria-label={t('comment.edit_label')} data-testid={`comment-edit-text-${x.id}`} value={editing.text} onChange={(e) => setEditing({ id: x.id, text: e.target.value })} />
+            <span className="flex gap-2 text-xs">
+              <button type="button" className="btn btn-accent" data-testid={`comment-edit-save-${x.id}`} disabled={pending || !editing.text.trim() || editing.text.trim() === x.body} onClick={() => { onEdit?.(x.id, editing.text.trim()); setEditing(null); }}>{t('common.save')}</button>
+              <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-edit-cancel-${x.id}`} onClick={() => setEditing(null)}>{t('common.cancel')}</button>
+            </span>
+          </span>
+        ) : <CommentBody text={x.body} />}{x.edited_at && <> <span className="chip bg-card text-mute" data-testid={`comment-edited-${x.id}`} title={t('comment.edited_tip', { minutes: editMinutes || undefined })}>{t('comment.edited')}</span></>}
         {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
-        {(onReact || onToggleResolved || (threads && top)) && (
+        {(onReact || onToggleResolved || (threads && top) || canEdit(x)) && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>
             {onReact && (
               <button type="button" aria-pressed={!!ack?.mine} title={ack?.mine ? t('comment.react_ack') : t('comment.react')} data-testid={`comment-react-${x.id}`}
@@ -116,6 +131,11 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
               <button type="button" className="inline-flex items-center gap-1 text-mute underline hover:bg-hover" data-testid={`comment-reply-${x.id}`} title={t('comment.reply_tip')} aria-label={t('comment.reply_tip')}
                 aria-expanded={replyTo === x.id} onClick={() => setReplyTo(replyTo === x.id ? null : x.id)}>
                 <CornerDownRight size={12} aria-hidden />{t('comment.reply')}
+              </button>
+            )}
+            {canEdit(x) && editing?.id !== x.id && (
+              <button type="button" className="inline-flex items-center gap-1 text-mute underline hover:bg-hover" data-testid={`comment-edit-${x.id}`} title={t('comment.edit_tip', { minutes: editMinutes })} onClick={() => setEditing({ id: x.id, text: x.body })}>
+                <Pencil size={12} aria-hidden />{t('comment.edit')}
               </button>
             )}
             {onToggleResolved && top && (x.resolved ? (
