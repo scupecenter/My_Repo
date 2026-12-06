@@ -61,7 +61,7 @@ export function decodeEntities(text: string): string {
   let out = text;
   for (let round = 0; round < 3; round++) {
     const next = out.replace(/&#(x[0-9a-f]+|\d+);?/gi, (_m, body: string) => {
-      const code = body[0].toLowerCase() === 'x' ? parseInt(body.slice(1), 16) : parseInt(body, 10);
+      const code = body[0]!.toLowerCase() === 'x' ? parseInt(body.slice(1), 16) : parseInt(body, 10); // the regex body is x.. or one digit minimum, so [0] always exists
       return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _m;
     }).replace(/&([a-z]+);/gi, (m, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? m);
     if (next === out) break;
