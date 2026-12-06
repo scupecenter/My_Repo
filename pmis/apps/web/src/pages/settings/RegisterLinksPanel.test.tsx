@@ -23,6 +23,27 @@ describe('register link catalogue (0713)', () => {
     expect(screen.getByTestId('link-row-issues-risk_entity_id')).toBeInTheDocument();
   });
 
+  it('edits the picker labels and filters of a link (4102)', async () => {
+    await signIn('pm');
+    page();
+    await userEvent.click(await screen.findByTestId('link-edit-warehouse-procurement_order_id'));
+    const dlg = await screen.findByTestId('link-edit-dialog');
+    await userEvent.type(within(dlg).getByTestId('link-labels'), 'po_wo_no|pr_no, @party');
+    await userEvent.type(within(dlg).getByTestId('link-data-in'), 'order_status = approved, in_review');
+    await userEvent.type(within(dlg).getByTestId('link-data-not-like'), 'order_status = cancel%');
+    await userEvent.type(within(dlg).getByTestId('link-edit-dialog-reason'), 'labels and filters');
+    await userEvent.click(within(dlg).getByTestId('link-edit-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('link-filters-warehouse-procurement_order_id')).toHaveTextContent('po_wo_no|pr_no, @party'));
+    expect(screen.getByTestId('link-filters-warehouse-procurement_order_id')).toHaveTextContent('1');
+    // an invalid filter line keeps the dialog open
+    await userEvent.click(screen.getByTestId('link-edit-warehouse-procurement_order_id'));
+    const dlg2 = await screen.findByTestId('link-edit-dialog');
+    const din = within(dlg2).getByTestId('link-data-in');
+    await userEvent.clear(din);
+    await userEvent.type(din, 'not a filter line!');
+    expect(screen.getByTestId('link-edit-invalid')).toBeInTheDocument();
+  });
+
   it('is read only for a user who is not an admin', async () => {
     await signIn('engineer');
     page();

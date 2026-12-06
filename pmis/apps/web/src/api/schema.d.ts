@@ -18486,6 +18486,16 @@ export interface components {
             enforce?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
+            /** @description 4102: the picker labels (0410 syntax: a field code, a|b first not empty, field>key of the record the field points to, @party). Null: the register title. On write: missing keeps, null clears. */
+            label_fields?: string[] | null;
+            /** @description 4102: pick only records of the target whose field is one of the values (up to 20 active fields of the target, 1-50 values each). On write: missing keeps, null clears. */
+            data_in?: {
+                [key: string]: string[];
+            } | null;
+            /** @description 4102: leave out records whose field matches a pattern (ILIKE). On write: missing keeps, null clears. */
+            data_not_like?: {
+                [key: string]: string[];
+            } | null;
         };
         RegisterLinkCatalogue: {
             links: components["schemas"]["RegisterLinkEntry"][];
