@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, startApp, superDb } from './helpers';
 
-/** Migration 8103: SCIM PATCH deprovision/reactivate (the Entra form) and the M365 preset seeded off. */
+/** Migration 8109: SCIM PATCH deprovision/reactivate (the Entra form) and the M365 preset seeded off. */
 let app: NestExpressApplication;
 let db: Pg;
 beforeAll(async () => {
@@ -19,7 +19,7 @@ afterAll(async () => {
 const SECRET = 'test-scim-patch-secret-0123456789';
 const TAG = `${Date.now()}`;
 
-describe('SCIM PATCH and M365 preset (8103)', () => {
+describe('SCIM PATCH and M365 preset (8109)', () => {
   it('the M365 preset is seeded disabled with no tenant', async () => {
     const row = await db.query("SELECT value FROM settings WHERE key = 'security.m365_sso'");
     expect(row.rows[0].value.enabled).toBe(false);
