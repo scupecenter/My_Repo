@@ -343,6 +343,9 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 
+**Report Center alerts.** `report_schedules.alert` (1634) is read by the schedule job (`report_schedules_due_unattended` row, then the report run as the owner); met: the send path of 0896 as before; not met: `report_schedule_alert_result` and no delivery. Same switch `export.unattended` and lock `disable_export`.
+
+**Report Center calculated columns and colours.** No new relation; `applyLayout` runs on the finished run (after the register read and its grants, regions and row rules) so it only combines figures already shown. `calc` and `colours` are run options, so `/run`, the PDF, Word, Excel and picture routes, `send` and schedule `params` all apply them; export lock and format settings are unchanged.
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
 
