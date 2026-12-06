@@ -148,3 +148,20 @@ describe("unpinned preference", () => {
     expect("unpinned" in reconcile({ ...base, unpinned: false }, defs)).toBe(false);
   });
 });
+
+describe('UX-13 phase 2: server table prefs', () => {
+  it('reads only the legacy browser keys of the given user, keyed by screen', async () => {
+    const { legacyTablePrefs, prefsFromServer } = await import('./tablePrefs');
+    localStorage.clear();
+    localStorage.setItem('pmis.table.sites.u1', JSON.stringify({ order: ['a', 'b'], hidden: [], width: { a: 90 } }));
+    localStorage.setItem('pmis.table.logs.audit.u1', JSON.stringify({ order: ['x'], hidden: ['x'], width: {} }));
+    localStorage.setItem('pmis.table.sites.u2', JSON.stringify({ order: ['z'] }));
+    localStorage.setItem('pmis.table.empty.u1', '{}');
+    localStorage.setItem('pmis.other', '1');
+    expect(Object.keys(legacyTablePrefs('u1')).sort()).toEqual(['logs.audit', 'sites']);
+    expect(legacyTablePrefs('nobody')).toEqual({});
+    const defs = [{ id: 'a', w: 100 }, { id: 'b', w: 100 }, { id: 'c', w: 100 }];
+    expect(prefsFromServer({ order: ['b'], width: { a: 90, gone: 5 } }, defs)).toMatchObject({ order: ['b', 'a', 'c'], width: { a: 90 } });
+    localStorage.clear();
+  });
+});

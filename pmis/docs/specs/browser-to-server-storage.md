@@ -22,3 +22,9 @@ Session scroll positions, the maintenance-notice session flag, the offline outbo
 - The note is still printed under the card on the one-card PDF.
 - Data reset keeps the table (personal display preference, like `dash_user_layouts`).
 - Migration numbering: `db/sql/1400_dash_card_notes.sql` and `apps/api/prisma/migrations/1400_dash_card_notes/migration.sql` are byte-identical and share the number, like recent migrations (for example 1290). `db/README.md` describes an older "mirror is one less" rule; CI only applies the migrations and does not check the number.
+
+## Phase 2 details
+- Table `user_table_prefs` (user, screen, prefs jsonb up to 16 kB), migration 1401, `GET /me/table-prefs`, `PUT /me/table-prefs/{screen}` (an empty object removes it), `POST /me/table-prefs/import`.
+- One place in the web (`useTablePrefs` in `TableKit`) serves every table, so no screen changes. Reads: server prefs of the screen, else the browser copy. Writes: the browser copy (fallback until phase 5) and the server (400 ms after the last change, and on leaving the screen).
+- The import sends only the screens the server does not have yet. The stored columns are always reconciled with the columns the user may see, so a column hidden by permission never appears.
+- Saved views (`SavedViews`) are unchanged: they already live on the server and stamp the screen key.
