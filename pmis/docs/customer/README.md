@@ -47,6 +47,7 @@
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
+| [tab-list-all.md](tab-list-all.md) | One tab strip everywhere, arrow keys between tabs |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
 | [dash_default_filter.md](dash_default_filter.md) | Default filter of the dashboard |

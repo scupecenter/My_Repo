@@ -14,6 +14,7 @@ import type { Prefs } from '@/lib/tablePrefs';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
+import { TabList } from './TabList';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
 export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
@@ -201,7 +202,7 @@ function ViewTabs({ screen, cur, items, onPick }: { screen: string; cur: string;
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="views-tab-${screen}-${id || 'default'}"]`)?.focus());
   };
   return (
-    <div role="tablist" aria-label={t('savedViews.label')} data-testid="views-tabs" className="hidden max-w-full items-center gap-1 overflow-x-auto md:flex" onKeyDown={move}>
+    <TabList pill aria-label={t('savedViews.label')} data-testid="views-tabs" className="hidden max-w-full items-center gap-1 overflow-x-auto md:flex" onKeyDown={move}>
       {tabs.map((x) => (
         <button key={x.id || 'default'} type="button" role="tab" aria-selected={cur === x.id} tabIndex={cur === x.id ? 0 : -1} title={x.title || undefined}
           data-testid={`views-tab-${screen}-${x.id || 'default'}`} onClick={() => onPick(x.id)}
@@ -209,7 +210,7 @@ function ViewTabs({ screen, cur, items, onPick }: { screen: string; cur: string;
           {x.label}
         </button>
       ))}
-    </div>
+    </TabList>
   );
 }
 

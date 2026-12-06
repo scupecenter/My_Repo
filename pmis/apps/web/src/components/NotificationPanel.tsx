@@ -8,6 +8,7 @@ import { notificationTitle } from '@/lib/notificationTitle';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useMe, useNotifications } from '@/api/hooks';
+import { TabList } from './TabList';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { sanitizeAppearance } from '@/lib/appearance';
 import { anchorFromPoint, anchorFromKey, ANCHOR_CLASS, type InboxAnchor } from '@/lib/floatingPanel';
@@ -150,11 +151,11 @@ export function NotificationBell({ count }: { count: number }) {
               <button className="btn" data-testid="bell-close" aria-label={t('common.close')} title={t('common.close')} onClick={closeFloating}><X size={14} /></button>
             </div>
             {ui.panel.show_tabs && (
-              <div role="tablist" className="flex gap-1" data-testid="bell-tabs">
+              <TabList pill className="flex gap-1" data-testid="bell-tabs">
                 {TABS.map((x) => (
                   <button key={x} role="tab" aria-selected={tab === x} data-testid={`bell-tab-${x}`} onClick={() => setTab(x)} className={`btn ${tab === x ? 'btn-accent' : ''}`}>{t(`panel.tab_${x}`)}</button>
                 ))}
-              </div>
+              </TabList>
             )}
             <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
             <Link to="/inbox" data-testid="bell-open-inbox" onClick={() => { if (!isDocked) setOpen(false); }} className="block rounded-md p-2 text-center text-sm font-semibold text-link hover:bg-hover">{t('top.open_inbox')}</Link>
@@ -178,11 +179,11 @@ export function NotificationBell({ count }: { count: number }) {
             <Dialog.Close asChild><button className="btn" data-testid="bell-close" aria-label={t('common.close')}><X size={14} /></button></Dialog.Close>
           </div>
           {ui.panel.show_tabs && (
-            <div role="tablist" className="flex gap-1" data-testid="bell-tabs">
+            <TabList pill className="flex gap-1" data-testid="bell-tabs">
               {TABS.map((x) => (
                 <button key={x} role="tab" aria-selected={tab === x} data-testid={`bell-tab-${x}`} onClick={() => setTab(x)} className={`btn ${tab === x ? 'btn-accent' : ''}`}>{t(`panel.tab_${x}`)}</button>
               ))}
-            </div>
+            </TabList>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
           <Link to="/inbox" data-testid="bell-open-inbox" onClick={() => setOpen(false)} className="block rounded-md p-2 text-center text-sm font-semibold text-link hover:bg-hover">{t('top.open_inbox')}</Link>
