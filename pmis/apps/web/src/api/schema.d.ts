@@ -29697,6 +29697,8 @@ export interface components {
                 select_all_max?: number;
                 rangeedit?: boolean;
             };
+            /** @description 0.15.992: group by, up to 3 levels, outer column first (display only). A column the reader may not see is removed from what that reader gets and counted in `stripped_columns`. */
+            group?: string[];
             /** @description 0.15.590: the conditional formatting rules of the view (display only: a condition on one column and a colour for the cell or the row). A rule on a column the reader may not see is removed from what that reader gets and counted in `stripped_columns`. */
             rules?: {
                 id: string;
