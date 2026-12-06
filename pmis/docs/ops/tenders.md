@@ -13,7 +13,7 @@ The tender or bid package of the project: what is tendered, who was invited, the
 
 ## Design note
 
-Benchmarked on Jira Service Management request types, Monday procurement boards and ISDP sourcing: one row per tender with type, status, dates, bid counts and the award. The winning contractor and the resulting procurement record are picked from the existing Contractors and Procurement registers (declared links, not copies). Bid counts and the lowest bid are typed by the evaluator; per-bidder price sheets are a named follow-up that would sit on Rate Cards (FT2-07).
+Benchmarked on IT service management request types, Monday procurement boards and ISDP sourcing: one row per tender with type, status, dates, bid counts and the award. The winning contractor and the resulting procurement record are picked from the existing Contractors and Procurement registers (declared links, not copies). Bid counts and the lowest bid are typed by the evaluator; per-bidder price sheets are a named follow-up that would sit on Rate Cards (FT2-07).
 
 ## Rollout
 
