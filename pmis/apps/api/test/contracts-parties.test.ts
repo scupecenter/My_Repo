@@ -88,7 +88,7 @@ describe('Q143 and Q147: the specialization catalogue and the match table', () =
     const res = await getMatch();
     expect(res.status).toBe(200);
     expect(res.body.can_edit).toBe(true);
-    expect(res.body.groups).toEqual(['CW', 'TE']);
+    expect(res.body.groups).toEqual(['CW', 'TE', 'AN']);   // AN (analysis) since 4218: seeded on STA and ST, ANALYSIS inactive
     expect(res.body.catalogue.slice(0, 8).map((c: { label_en: string }) => c.label_en)).toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'GECOL', 'Fiber', 'Survey']);
     const row = (s: string) => res.body.scopes.find((x: { scope: string }) => x.scope === s);
     expect(row('CW')).toMatchObject({ allowed: [], allowed_groups: ['CW'] });

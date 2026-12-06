@@ -9,7 +9,7 @@ import { DbService } from '../db/db.service';
 
 const reason = z.string().trim().min(3).max(1000);
 const label = z.string().trim().min(1).max(60);
-const group = z.enum(['CW', 'TE']);
+const group = z.enum(['CW', 'TE', 'AN']);
 const putSchema = z.object({
   reason,
   specializations: z.array(label).max(30),
@@ -23,7 +23,7 @@ const putSchema = z.object({
   }).strict()).max(60).optional(),
 }).strict();
 
-interface CatalogueEntry { code: string; label_en: string; label_ar: string | null; group: 'CW' | 'TE' | null; groups: ('CW' | 'TE')[]; aliases: string[]; is_active: boolean }
+interface CatalogueEntry { code: string; label_en: string; label_ar: string | null; group: 'CW' | 'TE' | 'AN' | null; groups: ('CW' | 'TE' | 'AN')[]; aliases: string[]; is_active: boolean }
 interface MatchJson {
   specializations: string[];
   groups: string[];

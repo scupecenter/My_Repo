@@ -108,14 +108,14 @@ async function makeTeam(codes: string[], legacy: string | null = null): Promise<
 
 type Row = { scope: string; exempt: boolean; allowed: string[]; allowed_groups: string[] };
 const CODES = ['TOWER_RT', 'TOWER_GF', 'ADAPTION', 'TE', 'DISMANTLE', 'GECOL', 'FIBER', 'SURVEY'];
-/** The seed after the 0061 conversion: the old column CW became the group CW, TE the code TE; HLC, GECOL and the dismantle rows gained their codes. */
+/** The seed after the 0061 conversion and 4218 (STA and ST allow the analysis group AN; the ANALYSIS specialization is inactive, so they still match no team): the old column CW became the group CW, TE the code TE; HLC, GECOL and the dismantle rows gained their codes. */
 const SEED: { specializations: string[]; scopes: Row[] } = {
   specializations: CODES,
   scopes: [
     { scope: 'CW', exempt: false, allowed: [], allowed_groups: ['CW'] }, { scope: 'Tower Erection', exempt: false, allowed: [], allowed_groups: ['CW'] },
     { scope: 'Site Adaption', exempt: false, allowed: [], allowed_groups: ['CW'] }, { scope: 'TE Installation', exempt: false, allowed: ['TE'], allowed_groups: [] },
     { scope: 'CW Dismantle', exempt: false, allowed: ['DISMANTLE'], allowed_groups: ['CW'] }, { scope: 'TE Dismantle', exempt: false, allowed: ['TE', 'DISMANTLE'], allowed_groups: ['CW'] },
-    { scope: 'STA', exempt: false, allowed: [], allowed_groups: [] }, { scope: 'ST', exempt: false, allowed: [], allowed_groups: [] },
+    { scope: 'STA', exempt: false, allowed: [], allowed_groups: ['AN'] }, { scope: 'ST', exempt: false, allowed: [], allowed_groups: ['AN'] },
     { scope: 'GECOL', exempt: false, allowed: ['GECOL'], allowed_groups: ['CW'] }, { scope: 'HLC', exempt: true, allowed: ['FIBER'], allowed_groups: [] },
   ],
 };
