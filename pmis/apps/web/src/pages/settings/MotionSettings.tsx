@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { setSwipe, swipeOn } from "@/lib/swipe";
 import { celebrateOn, onAirBoardOn, setCelebrate, setOnAirBoard } from "@/lib/celebrate";
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const CHOICES: MotionPref[] = ["auto", "reduced"];
 
@@ -31,14 +32,7 @@ export function MotionSettings() {
         <legend className="sr-only">{t("motion.title")}</legend>
         {CHOICES.map((c) => (
           <label key={c} className="flex items-start gap-2 text-sm">
-            <input
-              type="radio"
-              name="motion"
-              className="mt-1"
-              checked={pref === c}
-              data-testid={`motion-${c}`}
-              onChange={() => choose(c)}
-            />
+            <PlainInput type="radio" code="field" value={(pref === c) ? 'true' : ''} onChange={() => choose(c)} extra={{ name: "motion", className: "mt-1", testid: `motion-${c}` }} />
             <span>
               <b>{t(`motion.${c}`)}</b>
               <span className="block text-mute">{t(`motion.${c}_note`)}</span>
@@ -47,11 +41,11 @@ export function MotionSettings() {
         ))}
       </fieldset>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={swipe} data-testid="motion-swipe" onChange={(e) => { setSwipe(e.target.checked); setSw(e.target.checked); }} />
+        <PlainInput type="yes_no" code="motion-swipe" value={(swipe) ? 'true' : ''} onChange={(nv) => { setSwipe((nv === 'true')); setSw((nv === 'true')); }} extra={{ className: "mt-1", testid: "motion-swipe" }} />
         <span><b>{t("motion.swipe_label")}</b><span className="block text-mute">{t("motion.swipe_note")}</span></span>
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={celebrate} data-testid="motion-celebrate" onChange={(e) => { setCelebrate(e.target.checked); setCel(e.target.checked); }} />
+        <PlainInput type="yes_no" code="motion-celebrate" value={(celebrate) ? 'true' : ''} onChange={(nv) => { setCelebrate((nv === 'true')); setCel((nv === 'true')); }} extra={{ className: "mt-1", testid: "motion-celebrate" }} />
         <span><b>{t("motion.celebrate_label")}</b><span className="block text-mute">{t("motion.celebrate_note")}</span></span>
       </label>
       <label className="flex items-start gap-2 text-sm">

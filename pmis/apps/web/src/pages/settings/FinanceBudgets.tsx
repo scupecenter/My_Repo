@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Line = FinanceBudgets['lines'][number] & { label?: string };
 
@@ -43,8 +44,7 @@ export function FinanceBudgets() {
           <li key={`${l.scope}:${l.ref}`} className="flex flex-wrap items-center gap-2" data-testid={`fb-line-${l.scope}-${l.ref}`}>
             <span className="chip">{t(`fhub.budget_scope_${l.scope}`)}</span>
             <span className="min-w-0 flex-1 truncate text-sm">{nameOf(l)}</span>
-            <input type="number" min={0} disabled={ro} aria-label={t('fbudget.planned')} className="input w-40" data-testid={`fb-planned-${l.scope}-${l.ref}`} value={l.planned}
-              onChange={(e) => setLines(cur.map((x, k) => (k === i ? { ...x, planned: Number(e.target.value) } : x)))} />
+            <PlainInput type="number" code="field" value={String((l.planned) ?? '')} onChange={(nv) => setLines(cur.map((x, k) => (k === i ? { ...x, planned: Number(nv) } : x)))} disabled={ro} extra={{ min: 0, 'aria-label': t('fbudget.planned'), className: "input w-40", testid: `fb-planned-${l.scope}-${l.ref}` }} />
             {!ro && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`fb-remove-${l.scope}-${l.ref}`} onClick={() => setLines(cur.filter((_, k) => k !== i))}>{t('common.remove')}</button>}
             {errs[`/budgets/lines/${i + 1}/ref`] && <p role="alert" className="w-full text-xs text-lateInk">{t(`fieldError.${errs[`/budgets/lines/${i + 1}/ref`]}`, { defaultValue: errs[`/budgets/lines/${i + 1}/ref`] })}</p>}
           </li>

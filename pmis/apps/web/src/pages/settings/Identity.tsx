@@ -10,6 +10,7 @@ import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/a
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {
@@ -74,8 +75,7 @@ export function Identity() {
                 className={`card flex cursor-pointer flex-col gap-2 p-3 ${on ? 'ring-2 ring-accent' : ''} ${ro ? 'cursor-default' : ''}`}>
                 <BrandPreview brand={b} />
                 <span className="flex items-center gap-2">
-                  <input type="radio" name="identity-default" value={b} checked={on} disabled={ro} data-testid={`identity-default-${b}`}
-                    onChange={() => setDraft({ ...v, brand: b })} />
+                  <PlainInput type="radio" code="field" value={(on) ? 'true' : ''} onChange={() => setDraft({ ...v, brand: b })} disabled={ro} extra={{ name: "identity-default", testid: `identity-default-${b}` }} />
                   <span className="font-semibold">{t(`brand.${b}`)}</span>
                   {b === cur.default_brand && <span className="chip bg-accentSoft text-accentText" data-testid={`identity-current-${b}`}>{t('identity.in_force')}</span>}
                 </span>
@@ -101,7 +101,7 @@ export function Identity() {
         </div>
       </fieldset>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="identity-allow" checked={v.allow} disabled={ro} onChange={(e) => setDraft({ ...v, allow: e.target.checked })} />
+        <PlainInput type="yes_no" code="identity-allow" value={(v.allow) ? 'true' : ''} onChange={(nv) => setDraft({ ...v, allow: (nv === 'true') })} disabled={ro} extra={{ className: "mt-1", testid: "identity-allow" }} />
         <span><span className="font-semibold">{t('identity.allow')}</span><span className="block text-xs text-mute">{t(v.allow ? 'identity.allow_on' : 'identity.allow_off')}</span></span>
       </label>
       <fieldset data-testid="identity-logo">
@@ -118,8 +118,7 @@ export function Identity() {
             <>
               <label className="btn" data-testid="identity-logo-choose">
                 {cur.logo ? t('identity.logo_replace') : t('identity.logo_upload')}
-                <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="hidden" data-testid="identity-logo-file"
-                  onChange={(e) => { const f = e.target.files?.[0] ?? null; if (f) { logoFile.current = f; setLogoDialog('upload'); } e.target.value = ''; }} />
+                <PlainFile onFile={(f, reset) => { if (f) { logoFile.current = f; setLogoDialog('upload'); } reset(); }} extra={{ accept: "image/png,image/jpeg,image/svg+xml,image/webp", className: "hidden", testid: "identity-logo-file" }} />
               </label>
               {cur.logo?.enabled && <button className="btn" data-testid="identity-logo-hide" onClick={() => setLogoDialog('hide')}>{t('identity.logo_hide')}</button>}
               {cur.logo && !cur.logo.enabled && <button className="btn" data-testid="identity-logo-show" onClick={() => setLogoDialog('show')}>{t('identity.logo_show')}</button>}
@@ -130,13 +129,11 @@ export function Identity() {
           <div className="mt-3 space-y-1" data-testid="identity-logo-public">
             <p className="text-xs text-mute">{t('identity.logo_public_note')}</p>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-login" checked={cur.logo.show_on_login} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: e.target.checked, fav: cur.logo!.use_as_favicon })} />
+              <PlainInput type="yes_no" code="identity-logo-login" value={(cur.logo.show_on_login) ? 'true' : ''} onChange={(nv) => setDisplayDraft({ login: (nv === 'true'), fav: cur.logo!.use_as_favicon })} disabled={ro || !cur.logo.enabled} extra={{ testid: "identity-logo-login" }} />
               {t('identity.logo_login')}
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-favicon" checked={cur.logo.use_as_favicon} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: e.target.checked })} />
+              <PlainInput type="yes_no" code="identity-logo-favicon" value={(cur.logo.use_as_favicon) ? 'true' : ''} onChange={(nv) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: (nv === 'true') })} disabled={ro || !cur.logo.enabled} extra={{ testid: "identity-logo-favicon" }} />
               {t('identity.logo_favicon')}
             </label>
             {!cur.logo.enabled && <p className="text-xs text-mute" data-testid="identity-logo-public-off">{t('identity.logo_public_off')}</p>}

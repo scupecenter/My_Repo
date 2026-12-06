@@ -9,6 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { cleanScreen, LoginPreviewDialog, LoginScreenFields, SCREEN_DEFAULTS, screenOf, screenValid, type ScreenDraft } from './LoginScreenSettings';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Draft = ScreenDraft & {
   announcement_en: string;
@@ -81,19 +82,17 @@ export function LoginPageSettings() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold text-mute" htmlFor="lp-ann-en">{t('loginPage.ann_en')}</label>
-            <textarea id="lp-ann-en" dir="ltr" rows={2} maxLength={280} className="input mt-1 w-full" data-testid="lp-ann-en" disabled={ro}
-              value={v.announcement_en} onChange={(e) => patch({ announcement_en: e.target.value })} />
+            <PlainInput type="longtext" code="lp-ann-en" value={v.announcement_en} onChange={(nv) => patch({ announcement_en: nv })} disabled={ro} extra={{ id: "lp-ann-en", dir: "ltr", rows: 2, maxLength: 280, className: "input mt-1 w-full", testid: "lp-ann-en" }} />
           </div>
           <div>
             <label className="block text-xs font-semibold text-mute" htmlFor="lp-ann-ar">{t('loginPage.ann_ar')}</label>
-            <textarea id="lp-ann-ar" dir="rtl" rows={2} maxLength={280} className="input mt-1 w-full" data-testid="lp-ann-ar" disabled={ro}
-              value={v.announcement_ar} onChange={(e) => patch({ announcement_ar: e.target.value })} />
+            <PlainInput type="longtext" code="lp-ann-ar" value={v.announcement_ar} onChange={(nv) => patch({ announcement_ar: nv })} disabled={ro} extra={{ id: "lp-ann-ar", dir: "rtl", rows: 2, maxLength: 280, className: "input mt-1 w-full", testid: "lp-ann-ar" }} />
           </div>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t('loginPage.ann_kind')}>
           {(['info', 'maintenance'] as const).map((k) => (
             <label key={k} className={`chip cursor-pointer gap-1 border ${v.announcement_kind === k ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-kind-${k}`}>
-              <input type="radio" name="lp-kind" className="sr-only" checked={v.announcement_kind === k} disabled={ro} onChange={() => patch({ announcement_kind: k })} />
+              <PlainInput type="radio" code="field" value={(v.announcement_kind === k) ? 'true' : ''} onChange={() => patch({ announcement_kind: k })} disabled={ro} extra={{ name: "lp-kind", className: "sr-only" }} />
               {k === 'info' ? <Info size={13} aria-hidden /> : <Wrench size={13} aria-hidden />}{t(`loginPage.kind_${k}`)}
             </label>
           ))}
@@ -105,13 +104,13 @@ export function LoginPageSettings() {
         <legend className="mb-1 text-sm font-semibold">{t('loginPage.card')}</legend>
         <p className="text-xs text-mute">{t('loginPage.card_note')}</p>
         {([['show_remember', 'card_remember'], ['show_language_switch', 'card_lang'], ['show_theme_switch', 'card_theme'], ['show_help', 'card_help']] as const).map(([k, label]) => (
-          <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`lp-${k}`} checked={v[k]} disabled={ro} onChange={(e) => patch({ [k]: e.target.checked })} />{t(`loginPage.${label}`)}</label>
+          <label key={k} className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="field" value={(v[k]) ? 'true' : ''} onChange={(nv) => patch({ [k]: (nv === 'true') })} disabled={ro} extra={{ testid: `lp-${k}` }} />{t(`loginPage.${label}`)}</label>
         ))}
         <div className="grid gap-2 sm:grid-cols-2">
-          <div><label className="block text-sm font-semibold" htmlFor="lp-title-en">{t('loginPage.title_en')}</label><input id="lp-title-en" dir="ltr" maxLength={80} className="input mt-1 w-full" data-testid="lp-welcome-title-en" value={v.welcome_title_en} disabled={ro} placeholder={t('login.title')} onChange={(e) => patch({ welcome_title_en: e.target.value })} /></div>
-          <div><label className="block text-sm font-semibold" htmlFor="lp-title-ar">{t('loginPage.title_ar')}</label><input id="lp-title-ar" dir="rtl" maxLength={80} className="input mt-1 w-full" data-testid="lp-welcome-title-ar" value={v.welcome_title_ar} disabled={ro} onChange={(e) => patch({ welcome_title_ar: e.target.value })} /></div>
-          <div><label className="block text-sm font-semibold" htmlFor="lp-sub-en">{t('loginPage.sub_en')}</label><input id="lp-sub-en" dir="ltr" maxLength={160} className="input mt-1 w-full" data-testid="lp-welcome-sub-en" value={v.welcome_subtitle_en} disabled={ro} onChange={(e) => patch({ welcome_subtitle_en: e.target.value })} /></div>
-          <div><label className="block text-sm font-semibold" htmlFor="lp-sub-ar">{t('loginPage.sub_ar')}</label><input id="lp-sub-ar" dir="rtl" maxLength={160} className="input mt-1 w-full" data-testid="lp-welcome-sub-ar" value={v.welcome_subtitle_ar} disabled={ro} onChange={(e) => patch({ welcome_subtitle_ar: e.target.value })} /></div>
+          <div><label className="block text-sm font-semibold" htmlFor="lp-title-en">{t('loginPage.title_en')}</label><PlainInput type="text" code="lp-welcome-title-en" value={v.welcome_title_en} onChange={(nv) => patch({ welcome_title_en: nv })} disabled={ro} extra={{ id: "lp-title-en", dir: "ltr", maxLength: 80, className: "input mt-1 w-full", testid: "lp-welcome-title-en", placeholder: t('login.title') }} /></div>
+          <div><label className="block text-sm font-semibold" htmlFor="lp-title-ar">{t('loginPage.title_ar')}</label><PlainInput type="text" code="lp-welcome-title-ar" value={v.welcome_title_ar} onChange={(nv) => patch({ welcome_title_ar: nv })} disabled={ro} extra={{ id: "lp-title-ar", dir: "rtl", maxLength: 80, className: "input mt-1 w-full", testid: "lp-welcome-title-ar" }} /></div>
+          <div><label className="block text-sm font-semibold" htmlFor="lp-sub-en">{t('loginPage.sub_en')}</label><PlainInput type="text" code="lp-welcome-sub-en" value={v.welcome_subtitle_en} onChange={(nv) => patch({ welcome_subtitle_en: nv })} disabled={ro} extra={{ id: "lp-sub-en", dir: "ltr", maxLength: 160, className: "input mt-1 w-full", testid: "lp-welcome-sub-en" }} /></div>
+          <div><label className="block text-sm font-semibold" htmlFor="lp-sub-ar">{t('loginPage.sub_ar')}</label><PlainInput type="text" code="lp-welcome-sub-ar" value={v.welcome_subtitle_ar} onChange={(nv) => patch({ welcome_subtitle_ar: nv })} disabled={ro} extra={{ id: "lp-sub-ar", dir: "rtl", maxLength: 160, className: "input mt-1 w-full", testid: "lp-welcome-sub-ar" }} /></div>
         </div>
         <p className="text-xs text-mute">{t('loginPage.card_empty')}</p>
       </fieldset>
@@ -119,7 +118,7 @@ export function LoginPageSettings() {
       <LoginScreenFields v={v} patch={patch} ro={ro} cur={cur} />
 
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="lp-animation" checked={v.animation} disabled={ro} onChange={(e) => patch({ animation: e.target.checked })} />
+        <PlainInput type="yes_no" code="lp-animation" value={(v.animation) ? 'true' : ''} onChange={(nv) => patch({ animation: (nv === 'true') })} disabled={ro} extra={{ className: "mt-1", testid: "lp-animation" }} />
         <span><span className="font-semibold">{t('loginPage.animation')}</span><span className="block text-xs text-mute">{t('loginPage.animation_note')}</span></span>
       </label>
 
@@ -128,7 +127,7 @@ export function LoginPageSettings() {
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('loginPage.locale')}>
           {([null, 'en', 'ar'] as const).map((l) => (
             <label key={String(l)} className={`chip cursor-pointer border ${v.default_locale === l ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-locale-${l ?? 'browser'}`}>
-              <input type="radio" name="lp-locale" className="sr-only" checked={v.default_locale === l} disabled={ro} onChange={() => patch({ default_locale: l })} />
+              <PlainInput type="radio" code="field" value={(v.default_locale === l) ? 'true' : ''} onChange={() => patch({ default_locale: l })} disabled={ro} extra={{ name: "lp-locale", className: "sr-only" }} />
               {t(`loginPage.locale_${l ?? 'browser'}`)}
             </label>
           ))}
@@ -142,9 +141,9 @@ export function LoginPageSettings() {
         <div className="space-y-2">
           {v.support_links.map((l, i) => (
             <div key={i} className="grid gap-2 rounded-md border border-line p-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]" data-testid={`lp-link-${i}`}>
-              <input className="input" dir="ltr" maxLength={60} placeholder={t('loginPage.link_label_en')} data-testid={`lp-link-${i}-en`} disabled={ro} value={l.label_en} onChange={(e) => patchLink(i, { label_en: e.target.value })} />
-              <input className="input" dir="rtl" maxLength={60} placeholder={t('loginPage.link_label_ar')} data-testid={`lp-link-${i}-ar`} disabled={ro} value={l.label_ar} onChange={(e) => patchLink(i, { label_ar: e.target.value })} />
-              <input className="input" dir="ltr" maxLength={300} placeholder={t('loginPage.link_url')} data-testid={`lp-link-${i}-url`} disabled={ro} value={l.url} onChange={(e) => patchLink(i, { url: e.target.value })} />
+              <PlainInput type="text" code="field" value={l.label_en} onChange={(nv) => patchLink(i, { label_en: nv })} disabled={ro} extra={{ className: "input", dir: "ltr", maxLength: 60, placeholder: t('loginPage.link_label_en'), testid: `lp-link-${i}-en` }} />
+              <PlainInput type="text" code="field" value={l.label_ar} onChange={(nv) => patchLink(i, { label_ar: nv })} disabled={ro} extra={{ className: "input", dir: "rtl", maxLength: 60, placeholder: t('loginPage.link_label_ar'), testid: `lp-link-${i}-ar` }} />
+              <PlainInput type="text" code="field" value={l.url} onChange={(nv) => patchLink(i, { url: nv })} disabled={ro} extra={{ className: "input", dir: "ltr", maxLength: 300, placeholder: t('loginPage.link_url'), testid: `lp-link-${i}-url` }} />
               <button type="button" className="btn btn-danger" data-testid={`lp-link-${i}-remove`} disabled={ro} aria-label={t('loginPage.link_remove')} onClick={() => patch({ support_links: v.support_links.filter((_, j) => j !== i) })}>
                 <Trash2 size={15} aria-hidden />
               </button>
