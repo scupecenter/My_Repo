@@ -82,6 +82,25 @@ interface Row {
  * records themselves). Inactive fields and the role lists (who sees and who edits a field) are for a System Admin or a delegate of the custom fields for all
  * regions (site_master_col_can_admin, the rule of the Master column doors). Writes stay with admin_save_field, which is not built yet (the contract lists them).
  */
+const showIfRule = z
+  .object({
+    when: z
+      .array(
+        z
+          .object({
+            field: z.string().min(1).max(100),
+            op: z.enum(["eq", "ne", "in", "filled", "empty"]),
+            value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.union([z.string().max(200), z.number()])).max(50)]).optional(),
+          })
+          .strict(),
+      )
+      .max(10)
+      .optional(),
+    roles: z.array(z.string().min(1).max(100)).min(1).max(30).optional(),
+  })
+  .strict();
+const showIfBody = z.object({ rule: showIfRule.nullable(), reason: z.string().trim().min(3).max(2000) }).strict();
+
 @Injectable()
 export class CustomFieldsService {
   constructor(
@@ -271,5 +290,29 @@ export class CustomFieldsService {
     await this.one(auth, id); // 404 when it does not exist
     await this.door(id, body, reason, version);
     return this.one(auth, id);
+  }
+  /**
+   * PUT /custom-fields/{id}/show-if (4842, UX-4): the display-only show-if rule of a site custom field (rule null clears it; If-Match optional). The server never reads it for
+   * validation, rights, saving or export. Same admin check as the other custom-field writes; no step-up, because nothing but the form's layout changes.
+   */
+  async setShowIf(id: string, ifMatch: string | undefined, raw: unknown) {
+    await this.requireAdmin();
+    if (!UUID.test(id)) throw problems.notFound();
+    const b = parse(showIfBody, raw);
+    const version = ifMatch === undefined || ifMatch.trim() === "" ? null : parseIfMatch(ifMatch);
+    await this.db.tx.$executeRaw`SAVEPOINT cf_showif`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_field_show_if_set(${id}::uuid, ${JSON.stringify(b.rule)}::jsonb, ${b.reason}::text, ${version}::integer) AS r`,
+      );
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT cf_showif`;
+      return rows[0]!.r;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT cf_showif`;
+      throw p;
+    }
   }
 }
