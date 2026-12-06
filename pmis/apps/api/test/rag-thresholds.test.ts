@@ -35,8 +35,11 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
     const cur = await admin.api.call("get", "/settings/rag-thresholds");
     expect(cur.status).toBe(200);
     expect(cur.body.items.length).toBe(26);
-    for (const it of cur.body.items as { enabled: boolean }[]) {
-      expect(it.enabled).toBe(false);
+    // 2860 carries the previously enabled contractor performance thresholds over unchanged (nothing resets on deploy):
+    // the four contractor_* items stay enabled, every new context starts off.
+    const carried = new Set(["contractor_snag_return_pct", "contractor_quality_fail_pct", "contractor_snag_overdue_pct", "contractor_contract_expiry_days"]);
+    for (const it of cur.body.items as { code: string; enabled: boolean }[]) {
+      expect(it.enabled, it.code).toBe(carried.has(it.code));
     }
     const byCode = new Map(
       (cur.body.items as { code: string; green: number; amber: number; direction: string }[]).map((x) => [x.code, x]),
@@ -59,8 +62,9 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
     ).toBe(403);
     // If-Match is required; a stale version is refused
     expect((await admin.api.call("put", "/settings/rag-thresholds", body({}))).status).toBe(428);
+    // a stale version is refused before the new values are applied; the body must be valid, the database validates first
     expect(
-      (await admin.api.call("put", "/settings/rag-thresholds", body({}), { "If-Match": '"999"' })).status,
+      (await admin.api.call("put", "/settings/rag-thresholds", body({ site_open_snags: { enabled: true, green: 1, amber: 4 } }), { "If-Match": '"999"' })).status,
     ).toBe(412);
 
     // the database validates: an unknown context, the order per direction, the range
@@ -97,7 +101,7 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
         { "If-Match": etag },
       );
       expect(ok.status).toBe(200);
-      expect(ok.body.version).toBe(cur.body.version + 1);
+      expect(ok.body.version).toBeGreaterThanOrEqual(cur.body.version + 1); // the version is the settings etag (epoch seconds), not a counter
       const snags = (ok.body.items as { code: string }[]).find((x) => x.code === "site_open_snags");
       expect(snags).toMatchObject({ enabled: true, green: 1, amber: 4 });
       // a partial write leaves the other contexts as they were
