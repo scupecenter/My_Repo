@@ -95,6 +95,31 @@ describe('Settings, alert rules', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('rule_locked');
   });
 
+  it('saves the actions of a rule (email and webhook) and shows them again on edit (GAP2-01)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.type(screen.getByTestId('ar-code'), 'acted-rule');
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'kpi_threshold');
+    await u.selectOptions(screen.getByTestId('ar-kpi'), 'sla_breach');
+    await u.type(screen.getByTestId('ar-value'), '5');
+    await u.type(screen.getByTestId('ar-title_en'), 'Title');
+    await u.type(screen.getByTestId('ar-title_ar'), 'عنوان');
+    await u.type(screen.getByTestId('ar-body_en'), 'Body');
+    await u.type(screen.getByTestId('ar-body_ar'), 'نص');
+    expect(screen.getByTestId('ar-act-email')).not.toBeChecked();
+    await u.click(screen.getByTestId('ar-act-email'));
+    await u.click(screen.getByTestId('ar-act-webhook'));
+    await u.click(screen.getByTestId('ar-save'));
+    await u.type(await screen.findByTestId('ar-dialog-reason'), 'Email and webhook');
+    await u.click(screen.getByTestId('ar-dialog-submit'));
+    await screen.findByTestId('ar-row-acted-rule');
+    await u.click(screen.getByTestId('ar-edit-acted-rule'));
+    expect(screen.getByTestId('ar-act-email')).toBeChecked();
+    expect(screen.getByTestId('ar-act-webhook')).toBeChecked();
+  });
+
   it('offers the two financial kinds with an optional days value', async () => {
     const u = userEvent.setup();
     await signIn('pm');
