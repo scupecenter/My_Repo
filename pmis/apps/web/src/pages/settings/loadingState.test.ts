@@ -9,7 +9,7 @@ const FILES = ['DashNumberFormatSettings', 'DashboardScreenSettings', 'DashCompa
 describe('Settings loading state', () => {
   it.each(FILES)('%s uses QueryFallback', (f) => {
     const s = readFileSync(join(__dirname, `${f}.tsx`), 'utf8');
-    expect(s).toContain('<QueryFallback queries={[');
+    expect(s).toContain('<QueryFallback queries={[q]}');
     expect(s).not.toContain("<p className=\"text-mute\">{t('common.loading')}</p>");
   });
 });
