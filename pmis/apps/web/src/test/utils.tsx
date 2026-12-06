@@ -10,7 +10,7 @@ import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
 import { ToastProvider } from '@/components/Toast';
 import { api, setCsrfToken } from '@/api/client';
 
-export async function signIn(account: 'pm' | 'engineer' | 'reviewer' | 'auditor' | 'newbie' | 'pending' = 'pm') {
+export async function signIn(account: 'pm' | 'engineer' | 'reviewer' | 'auditor' | 'newbie' | 'pending' | 'guest' = 'pm') {
   await api.post('/__mock/signin', { body: { account } });
   const s = await api.get<{ csrf_token: string }>('/auth/session');
   setCsrfToken(s.csrf_token);

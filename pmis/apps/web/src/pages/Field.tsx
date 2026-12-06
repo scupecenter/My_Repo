@@ -1,17 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Image as ImageIcon, Navigation, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
 import { useMe } from '@/api/hooks';
+import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
 import type { TaskSummary } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
-import { enqueue, indexedDbStore, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
-import { apiSender, syncOutbox } from '@/lib/fieldSync';
+import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
+import { useWeatherForecast } from '@/api/weather';
+import { WeatherCredit } from '@/components/WeatherBadge';
+import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
 /**
@@ -20,6 +24,8 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
+type FieldTab = 'tasks' | 'snags' | 'queue';
+
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
 
@@ -47,15 +53,17 @@ const geo = (): Promise<{ lat: number; lon: number } | null> => new Promise((res
 });
 
 export function Field() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
   const me = useMe(true).data;
   const cfg = useFieldPwaSettings();
+  const mapCfg = useMapSettings();
   const online = useOnline();
   useFieldWorker(cfg.enabled);
   const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
   const [queue, setQueue] = useState<FieldAction[]>([]);
+  const [tab, setTab] = useState<FieldTab>('tasks');
   // auto-fill: the site last worked on (only its id, kept on this device)
   const siteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
   const [siteChoice, setSiteChoice] = useState<string | null | undefined>(undefined);
@@ -124,7 +132,10 @@ export function Field() {
     if (first && first.km !== null) setSiteId(first.id);
   };
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
-
+  // N-078: the weather and access note of the chosen site (Settings > Screens > Map). The forecast is the server cache of the weather overlay
+  // (setting weather.config); the browser never calls a weather host. Nothing shows while that overlay is off.
+  const fc = useWeatherForecast(cfg.enabled && mapCfg.weather_mode === 'forecast');
+  const wxDays = siteId && fc.data ? daysOf(fc.data, siteId) : [];
   async function add(snag: Snag, kind: 'photo' | 'submit', file?: File, inApp = false) {
     if (!store) return;
     const pos = file ? await geo() : null;
@@ -137,6 +148,8 @@ export function Field() {
     if (online) void sync();
   }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
+  /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
+  async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
 
   if (!cfg.enabled) {
     return (
@@ -147,13 +160,19 @@ export function Field() {
     );
   }
   const pendingOf = (id: string) => queue.filter((a) => a.snagId === id && a.state !== 'done');
+  const attention = queue.filter((a) => a.state === 'attention').length;
+  const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
+    { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
+    { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
+    { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
+  ];
   return (
-    <div className="space-y-4" data-testid="page-field">
+    <div className="space-y-4 pb-20" data-testid="page-field">
       <PageHeader title={t('field.title')} subtitle={t('field.subtitle')} settings="field_pwa" />
       {!online && <p role="status" className="card flex items-center gap-2 p-3 text-waitInk" data-testid="field-offline"><CloudOff size={16} aria-hidden />{t('field.offline')}</p>}
       {(tasks.data?.offline || snags.data?.offline) && <p className="text-sm text-mute" data-testid="field-stale">{t('field.stale', { at: new Date((tasks.data?.at ?? snags.data?.at) as string).toLocaleString() })}</p>}
 
-      <section className="card space-y-2 p-4" data-testid="field-queue">
+      {tab === 'queue' && <section className="card space-y-2 p-4" data-testid="field-queue">
         <div className="flex items-center gap-2">
           <h2 className="font-bold">{t('field.queue_title')}</h2>
           <span className="chip bg-card text-ink" data-testid="field-waiting">{waiting}</span>
@@ -162,16 +181,17 @@ export function Field() {
         {queue.filter((a) => a.state !== 'done').length === 0 && <p className="text-sm text-mute">{t('field.queue_empty')}</p>}
         {queue.filter((a) => a.state !== 'done').map((a) => (
           <div key={a.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" data-testid={`field-action-${a.state}`}>
-            <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : 'field.k_submit')}</span>
-            <span className="text-mute">{a.snagLabel}</span>
+            <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : a.kind === 'snag_submit' ? 'field.k_submit' : `field.k_${a.kind}`, { defaultValue: a.kind })}</span>
+            <span className="text-mute">{labelOf(a)}</span>
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}
-            {a.state === 'attention' && <button type="button" className="btn ms-auto" onClick={() => void discard(a)} data-testid="field-discard"><Trash2 size={14} aria-hidden />{t('field.discard')}</button>}
+            {a.state === 'attention' && <button type="button" className="btn ms-auto" onClick={() => void retryAction(a)} data-testid="field-retry"><RotateCcw size={14} aria-hidden />{t('field.retry')}</button>}
+            {a.state === 'attention' && <button type="button" className="btn" onClick={() => void discard(a)} data-testid="field-discard"><Trash2 size={14} aria-hidden />{t('field.discard')}</button>}
           </div>
         ))}
-      </section>
+      </section>}
 
-      <section className="card space-y-2 p-4" data-testid="field-tasks">
+      {tab === 'tasks' && <section className="card space-y-2 p-4" data-testid="field-tasks">
         <h2 className="font-bold">{t('field.tasks_title')}</h2>
         {tasks.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {tasks.data && (tasks.data.data.length === 0 ? <p className="text-sm text-mute">{t('field.tasks_none')}</p> : (
@@ -185,9 +205,9 @@ export function Field() {
             ))}
           </ul>
         ))}
-      </section>
+      </section>}
 
-      <section className="card space-y-3 p-4" data-testid="field-snags">
+      {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-bold">{t('field.snags_title')}</h2>
           <select className="input" aria-label={t('field.pick_site')} data-testid="field-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
@@ -196,6 +216,32 @@ export function Field() {
           </select>
           {showDistance && <button type="button" className="btn text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</button>}
         </div>
+        {mapCfg.weather_mode === 'manual' && siteId && (i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar) && (
+          <div className="space-y-1 border-t border-line pt-2" data-testid="field-weather">
+            <h3 className="text-sm font-semibold">{t('field.weather_title')}</h3>
+            <p className="text-sm" data-testid="field-weather-manual">{i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar}</p>
+          </div>
+        )}
+        {mapCfg.weather_mode === 'forecast' && siteId && fc.data?.enabled && (
+          <div className="space-y-1 border-t border-line pt-2" data-testid="field-weather">
+            <h3 className="text-sm font-semibold">{t('field.weather_title')}</h3>
+            {fc.isError && <p role="alert" className="text-sm text-lateInk" data-testid="field-weather-failed">{t('field.weather_failed')}</p>}
+            {!fc.isError && wxDays.length === 0 && <p className="text-sm text-mute" data-testid="field-weather-none">{t('field.weather_none')}</p>}
+            {wxDays.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {wxDays.map((d) => { const a = accessOf(d, fc.data!.thresholds); return (
+                  <li key={d.date} className="chip bg-card text-ink" data-testid={`field-weather-day-${a}`}>
+                    <span className="font-semibold">{new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span>{' '}
+                    <span dir="ltr">{d.tmin !== null ? Math.round(d.tmin) : '—'}–{d.tmax !== null ? Math.round(d.tmax) : '—'}°</span>
+                    {(d.rain_mm ?? 0) > 0 && <span dir="ltr"> {d.rain_mm} mm</span>}
+                    {' '}<span className={a === 'poor' ? 'text-lateInk' : 'text-ok'}>{t(`field.w_${a}`)}</span>
+                  </li>
+                ); })}
+              </ul>
+            )}
+            {fc.data.provider && <WeatherCredit provider={fc.data.provider} />}
+          </div>
+        )}
         {snags.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').map((s) => {
           const can = (s.allowed_actions ?? []).includes('upload') || (s.allowed_actions ?? []).includes('submit');
@@ -204,6 +250,7 @@ export function Field() {
             <article key={s.id} className="space-y-2 border-t border-line pt-2" data-testid="field-snag">
               <div className="flex flex-wrap items-center gap-2"><b>{s.title ?? s.snag_type.code}</b><span className="chip bg-card text-ink">{s.state}</span>{mine.length > 0 && <span className="chip bg-waitBg text-waitInk">{t('field.pending', { count: mine.length })}</span>}</div>
               {(s.photos_missing ?? []).length > 0 && <p className="text-sm text-mute">{t('field.photos_missing', { count: (s.photos_required ?? 0) - (s.photos?.length ?? 0) })}</p>}
+              {can && <p className="text-xs text-mute" data-testid="field-photo-limits">{t('field.photo_limits', { mb: cfg.max_photo_mb })}</p>}
               {can ? (
                 <div className="flex flex-wrap gap-2">
                   <label className="btn cursor-pointer" data-testid="field-take"><Camera size={14} aria-hidden />{t('field.take_photo')}
@@ -217,7 +264,22 @@ export function Field() {
           );
         })}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length === 0 && <p className="text-sm text-mute">{t('field.snags_none')}</p>}
-      </section>
+      </section>}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
+        <div className="mx-auto flex max-w-lg">
+          {tabs.map((x) => (
+            <button key={x.key} type="button" onClick={() => setTab(x.key)} aria-current={tab === x.key ? 'page' : undefined}
+              className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-xs ${tab === x.key ? 'font-bold text-accent' : 'text-mute'}`} data-testid={`field-tab-${x.key}`}>
+              <span className="relative">
+                <x.icon size={18} aria-hidden />
+                {x.badge > 0 && <span className="absolute -end-2 -top-1 rounded-full bg-accent px-1 text-[10px] leading-3 text-white" data-testid={`field-tab-badge-${x.key}`}>{x.badge}</span>}
+              </span>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

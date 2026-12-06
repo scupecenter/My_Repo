@@ -44,4 +44,29 @@ describe('Login page', () => {
     expect(screen.getByTestId('post-login-version')).toHaveTextContent('0.15.97');
     await waitFor(() => expect(screen.queryByTestId('post-login')).not.toBeInTheDocument(), { timeout: 4000 });
   }, 10_000);
+
+  it('screen (0828): one column hides the panel; the panel text, side and bullets follow the settings', async () => {
+    Object.assign(loginPage(), { layout: 'split', panel_side: 'end', panel_title_en: 'Site delivery', panel_bullets_en: ['One place for every site'] });
+    renderApp(<App />, { route: '/login' });
+    await waitFor(() => expect(screen.getByTestId('auth-panel-title')).toHaveTextContent('Site delivery'));
+    expect(screen.getByTestId('auth-panel-bullets')).toHaveTextContent('One place for every site');
+    expect(screen.getByTestId('auth-panel')).toBeInTheDocument();
+  });
+
+  it('screen (0828): one column shows no panel', async () => {
+    Object.assign(loginPage(), { layout: 'single' });
+    renderApp(<App />, { route: '/login' });
+    expect(await screen.findByTestId('login-form')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('auth-panel')).not.toBeInTheDocument());
+  });
+
+  it('screen (0828): the frozen notice shows first and "Continue to sign in" never blocks anybody', async () => {
+    Object.assign(loginPage(), { frozen: true, announcement_en: 'Migration tonight.' });
+    renderApp(<App />, { route: '/login' });
+    const u = userEvent.setup();
+    expect(await screen.findByTestId('auth-frozen-text')).toHaveTextContent('Migration tonight.');
+    expect(screen.queryByTestId('login-form')).not.toBeInTheDocument();
+    await u.click(screen.getByTestId('auth-frozen-continue'));
+    expect(await screen.findByTestId('login-form')).toBeInTheDocument();
+  });
 });

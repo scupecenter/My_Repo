@@ -26,11 +26,15 @@ interface Draft {
 }
 
 const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, photo_min: '', photo_formats: [], camera_only: false, blocking: false });
+  photo_min: string; photo_formats: string[]; camera_only: boolean; blocks_send: boolean;
+
+const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, photo_min: '', photo_formats: [], camera_only: false, blocks_send: false });
 const fromDoc = (d: DocumentType): Draft => ({
   code: d.code, kind: (d.kind ?? 'scanned_document') as Draft['kind'], form_kind: d.form_kind ?? '', name_en: d.name_en ?? '', name_ar: d.name_ar ?? '', placements: (d.placements ?? []).map((p) => ({ target: p.target, ref: p.ref })),
   mandatory: d.mandatory ?? true, rule: d.condition_rule ? JSON.stringify(d.condition_rule) : '', formats: (d.formats ?? []).join(', '), max_size_mb: String(d.max_size_mb ?? 20), min_files: String(d.min_files ?? 1),
   max_files: d.max_files == null ? '' : String(d.max_files), expiry: !!d.expiry_tracked, active: d.is_active ?? true,
   photo_min: d.photo_rules?.min_count == null ? '' : String(d.photo_rules.min_count), photo_formats: d.photo_rules?.formats ?? [], camera_only: !!(d.photo_rules as { camera_only?: boolean } | null)?.camera_only, blocking: d.photo_rules?.blocking === true,
+  photo_min: d.photo_rules?.min_count == null ? '' : String(d.photo_rules.min_count), photo_formats: d.photo_rules?.formats ?? [], camera_only: !!(d.photo_rules as { camera_only?: boolean } | null)?.camera_only, blocks_send: !!(d.photo_rules as { blocks_send?: boolean } | null)?.blocks_send,
 });
 
 /** The body the contract wants, or the field that is wrong. */
@@ -45,6 +49,7 @@ function toBody(d: Draft): { ok: true; body: Omit<DocumentTypeInput, 'reason' | 
   const placements = d.placements.filter((p) => p.ref.trim()).map((p) => ({ target: p.target, ref: p.ref.trim() }));
   if (placements.length === 0) return { ok: false, path: '/placements' };
   const photo = d.kind === 'photo' ? { ...(d.photo_min.trim() ? { min_count: Number(d.photo_min) } : {}), ...(d.photo_formats.length ? { formats: d.photo_formats as ('JPG' | 'PNG' | 'HEIC')[] } : {}), ...(d.camera_only ? { camera_only: true } : {}), ...(d.blocking ? { blocking: true } : {}) } : null;
+  const photo = d.kind === 'photo' ? { ...(d.photo_min.trim() ? { min_count: Number(d.photo_min) } : {}), ...(d.photo_formats.length ? { formats: d.photo_formats as ('JPG' | 'PNG' | 'HEIC')[] } : {}), ...(d.camera_only ? { camera_only: true } : {}), ...(d.blocks_send && d.photo_min.trim() ? { blocks_send: true } : {}) } : null;
   return {
     ok: true,
     body: {
@@ -124,6 +129,8 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
             {PHOTO_FORMATS.map((f) => <label key={f} className="flex items-center gap-1"><input type="checkbox" data-testid={`doc-photo-fmt-${f}`} checked={d.photo_formats.includes(f)} onChange={(e) => up('photo_formats', e.target.checked ? [...d.photo_formats, f] : d.photo_formats.filter((x) => x !== f))} />{f}</label>)}
             <label className="flex items-center gap-1"><input type="checkbox" data-testid="doc-camera-only" checked={d.camera_only} onChange={(e) => up('camera_only', e.target.checked)} />{t('docs.lib.camera_only')}</label>
             <label className="flex items-center gap-1"><input type="checkbox" data-testid="doc-photo-blocking" checked={d.blocking} onChange={(e) => up('blocking', e.target.checked)} />{t('docs.lib.photo_blocking')}</label>
+            <label className="flex items-center gap-1"><input type="checkbox" data-testid="doc-blocks-send" checked={d.blocks_send} onChange={(e) => up('blocks_send', e.target.checked)} />{t('docs.lib.blocks_send')}</label>
+            <p className="basis-full text-xs text-mute">{t('docs.lib.blocks_send_note')}</p>
           </div>
         </fieldset>
       )}
@@ -208,7 +215,7 @@ function Versions({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-/** Settings → Document Library (CLAUDE.md "Document Library (admin)"): every document defined as data, saved as a draft, published with its scope. */
+/** Settings → Document Library (owner-answers-2026-11-04.md "Document Library (admin)"): every document defined as data, saved as a draft, published with its scope. */
 export function DocumentLibrary() {
   const { t, i18n } = useTranslation();
   const [f, setF] = useState({ kind: '', placement_ref: '', include_inactive: false });
