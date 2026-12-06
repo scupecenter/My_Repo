@@ -81,6 +81,8 @@ info:
 
     - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
+    - 0.15.5092 (2026-11-29): UX-6 step 1, the checklist of #812 inside any record (migration 1678, mirror `db/sql/1678_record_checklists.sql`). Additive: `GET`/`POST /checklists/{kind}/{entity_id}` and `PATCH`/`DELETE /checklists/{kind}/{entity_id}/{item_id}` for kind task, snag or register_record, with a derived roll-up (`pct`: done / total, or by item weights for the kinds listed in the new ui.features section `checklists.weighted_kinds`). No permission of its own: the right that reads and edits the parent record. The task routes of 0887 are unchanged.
+    - 0.15.5093 (2026-11-29): UX-6 step 2, the sub-items of a record's checklist from the record links of FR-2 (migration 1679, mirror `db/sql/1679_checklist_sub_items.sql`). Additive: `GET /checklists/{kind}/{entity_id}` gains `sub_items` (the records linked by the link types listed in the ui.features section `checklists.sub_item_link_types`, each with its state and `done`); they count in `done`, `total` and `pct`. A linked record is done when its state is in `checklists.done_states`. A linked record the caller may not see is neither counted nor listed. No permission of its own, no lock, no new route.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
     - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (migration 0824, mirror `db/sql/824_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots: `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate`: the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
     - 0.15.805 (2026-11-28): the Site Requests register and the Create-plan door (migrations 0825-0826, mirrors `db/sql/825_site_requests_register.sql` and `db/sql/826_create_plan.sql`; spec `docs/specs/site-requests-register.md`). Additive. (1) Permits & HSE is relabelled Site Requests (طلبات الموقع; the register_key `permits_hse` stays): every record carries `request_kind` (new catalogue `SiteRequestKind`: access_permit, assignment_letter, exploratory_visit; existing permits backfilled), the approval path is per kind (`rules.levels_by_kind`, read by `fa_new_draft`), and the assignment letter of 0824 moves to a Site Requests draft (one level by the rule, its `assignment_letter` slot opened by the register slot sync; the door's response gains `site_requests`; a letter alone no longer opens a booking). The expiry radar and the field-trip access gate count access permits only. (2) `GET /daily-plans/needs-action` (`dailyPlanNeedsAction`): the Create-plan candidates of a region - every site that needs action, where closed = `overall_status` `completed` (the workflow's final milestone, derived by the system) AND no open problem (a snag in open / fix_uploaded / in_review), computed live so a completed site with a new problem is listed again; each candidate carries WHY (open_work, open_problem), its scope views and the count of open problems, and the answer carries the caller's discipline default view (CW/TE by the Matrix roles SITE_ENG_CW/SITE_ENG_TE - a view default, never a permission - from the new `daily_plan.settings` `discipline_view` toggle of Settings > My Work > Daily Plan). (3) The plan type (catalogue `PlanItemType` with `allow_other`): `DailyPlanRowInput` gains `plan_type`, `plan_type_other`, `assignee_user_id` and `company_party_id`; the row and its audit carry them. (4) The known plan columns gain `plan_type`, `assignee`, `company`, `overall_status` and `delivery_scenario` (the existing ColumnMenu and the Settings columns editor pick them up).
@@ -156,6 +158,7 @@ info:
     - 0.15.4939 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
     - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
+    - 0.15.923 (FR-4 stored files, migration 1680): `file_sources` is the one catalogue of the tables that own stored files (document files, snag photos, company documents), each with its owner kind and module; `GET /file-sources` lists it and `PATCH /settings/file-sources/{source}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /files?kind&id` returns the live files of one record from every active source with the scan state, never the storage key. Additive: no upload or download path, policy, grant or stored object changes.
 
     - 0.15.247 (2026-11-27): reactions on comments and a resolved flag (item 18 of the 2026-11-27 batch; migration 0346, mirror `db/sql/345_comment_reactions_resolve.sql`). Additive. New paths: `PUT`/`DELETE /comments/{comment_id}/reactions` (the emoji in the body, `👍` only, 422 `validation_failed` otherwise; a reaction of the caller on any comment they can read, a task comment or a register-record comment; idempotent both ways, 404 for a comment the caller cannot read) and `PUT`/`DELETE /comments/{comment_id}/resolved` (marks the point resolved or opens it again; records `resolved_at`/`resolved_by`). `Comment` gains `reactions` (`emoji`, `count`, `mine`) and `resolved` (`at`, `by`). The bar to react or resolve is the same as to comment: reading the thread. Not audited. No existing field or behaviour changes.
     - 0.15.245 (2026-11-27): pin a saved view as a personal card on the home dashboard (owner request 2026-11-27, item 16 of the 2026-11-27 batch; migration 0344; CHANGELOG HomeViewPins). Additive. `POST /saved-views/{view_id}/pin` and `POST /saved-views/{view_id}/unpin` manage the caller's pins (at most 12, position kept; a view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`) and `GET /me/home-pins` (`HomeViewPin`) lists them in order (inactive views drop out). The card shows each pin with a counter the screen's own list endpoint computes for the caller, so the counts stay inside the caller's permissions; the dashboard settings catalogue gains the card `pinned_views` (Settings > Dashboard, shown by default). Personal display preference: no grant, role, permission, visibility or audit change.
@@ -15612,6 +15615,74 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /file-sources:
+    get:
+      tags: [settings]
+      operationId: listFileSources
+      summary: The owner tables of stored files (0.15.923)
+      description: |
+        0.15.923 (FR-4). One catalogue of where files are owned: per source the names, the kind of record that owns the files, the permission module that governs reading them, the active flag and the order. Holds no files. Anyone signed in reads it.
+      responses:
+        '200':
+          description: The sources, in order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileSourceList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/file-sources/{source}:
+    patch:
+      tags: [settings]
+      operationId: patchFileSource
+      summary: Edit the name, active flag or order of a file source (reason, If-Match, audited)
+      description: |
+        0.15.923 (FR-4). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, columns and module are code. A source is hidden with `is_active` false, never deleted. 404 for an unknown source. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+      x-db-path: admin_save_file_source
+      parameters:
+      - {name: source, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/FileSourcePatch'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /files:
+    get:
+      tags: [documents]
+      operationId: listRecordFiles
+      summary: The live files of one record from every file source (0.15.923)
+      description: |
+        0.15.923 (FR-4). The live (not withdrawn, not rejected, current) stored files owned by the record `kind`/`id`, read from the active file sources of that kind: name, type, size, SHA-256, upload time and scan state (`clean`, `pending_rescan`, `infected`, `legacy`). The storage key is never returned and no download path changes. The owner record must be readable (404 otherwise); files whose source module the caller lacks for the owner's region are counted in `hidden`, never described. 422 for an unknown kind or a bad id.
+      parameters:
+      - {name: kind, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The files.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordFileList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /entities/{kind}/{id}/related:
     get:
       tags: [registers]
@@ -24379,6 +24450,92 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /checklists/{kind}/{entity_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    get:
+      tags: [tasks]
+      operationId: listRecordChecklist
+      summary: The checklist of a record with its roll-up percent (0.15.5092, UX-6)
+      description: No right of its own. Reading needs the right that reads the parent (task and snag `sites.view`, register record the view right of the register's module, in the record's region; otherwise 404). `can_edit` says whether the caller holds the matching edit right. `pct` is done / total, or by the item weights when the kind is listed in the Settings section `checklists.weighted_kinds`; null with no items.
+      responses:
+        '200':
+          description: The items in order, with the count done and the roll-up.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklist'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [tasks]
+      operationId: addRecordChecklistItem
+      summary: Add an item to the checklist of a record (0.15.5092, UX-6)
+      description: Needs the edit right of the parent (403 `action_forbidden`). At most 50 items per record. `weight` (1 to 100, default 1) counts only where the kind is weighted in Settings. Not audited, like 0887.
+      x-db-path: checklist_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label]
+              properties:
+                label: {type: string, minLength: 1, maxLength: 200}
+                weight: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '201':
+          description: The new item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /checklists/{kind}/{entity_id}/{item_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: setRecordChecklistItem
+      summary: Tick or untick an item (0.15.5092, UX-6)
+      description: Needs the edit right of the parent. Records who ticked and when; unticking clears both. Idempotent.
+      x-db-path: checklist_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [done]
+              properties:
+                done: {type: boolean}
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [tasks]
+      operationId: removeRecordChecklistItem
+      summary: Remove an item from the checklist (0.15.5092, UX-6)
+      description: Needs the edit right of the parent. The later items move up one place.
+      x-db-path: checklist_remove
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /tasks/{task_id}/checklist:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -27760,6 +27917,22 @@ components:
         equipment_next_due: { type: boolean }
         equipment_interval_months: { type: integer, minimum: 1, maximum: 120 }
         template_tokens: { type: boolean }
+    UiChecklists:
+      type: object
+      description: '0.15.5092 (UX-6): the checklist roll-up of a record (Settings > Screens).'
+      properties:
+        weighted_kinds:
+          type: array
+          description: The record kinds whose roll-up counts the item weights; the others count each item once.
+          items: { type: string, enum: [task, snag, register_record] }
+        sub_item_link_types:
+          type: array
+          description: '0.15.5093. The codes of the link types (FR-2) whose linked records count as sub-items of a record checklist. Empty means none.'
+          items: { type: string }
+        done_states:
+          type: array
+          description: '0.15.5093. The states of a linked record that count as done (default approved, closed, completed, done).'
+          items: { type: string }
     UiFieldFirst:
       type: object
       description: '0.15.946 (UX-5): the phone layout (Settings > Screens > Interface).'
@@ -29355,6 +29528,46 @@ components:
               id: {type: string, format: uuid}
               display_name: {type: string}
         done_at: {type: [string, 'null'], format: date-time}
+    RecordChecklistItem:
+      allOf:
+      - $ref: '#/components/schemas/TaskChecklistItem'
+      - type: object
+        required: [weight]
+        properties:
+          weight: {type: integer, minimum: 1, maximum: 100}
+    RecordChecklist:
+      type: object
+      description: 0.15.5092 (UX-6). The checklist of a task, a snag or a register record with its roll-up.
+      required: [kind, entity_id, can_edit, done, total, pct, weighted, items]
+      properties:
+        kind: {type: string, enum: [task, snag, register_record]}
+        entity_id: {type: string, format: uuid}
+        can_edit: {type: boolean}
+        done: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+        pct: {type: [number, 'null'], description: 'done / total in percent, or by weights when the kind is weighted in Settings; null with no items.'}
+        weighted: {type: boolean}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RecordChecklistItem'}
+        sub_items:
+          type: array
+          description: '0.15.5093 (UX-6 step 2). The linked records that count as sub-items (empty unless Settings > Screens lists link types). They are included in done, total and pct.'
+          items: {$ref: '#/components/schemas/RecordChecklistSubItem'}
+    RecordChecklistSubItem:
+      type: object
+      description: 0.15.5093 (UX-6 step 2). A record linked to this one (FR-2) that counts as a sub-item of its checklist.
+      required: [link_type, link_name_en, link_name_ar, kind, id, label, state, href, done]
+      properties:
+        link_type: {type: string}
+        link_name_en: {type: string}
+        link_name_ar: {type: string}
+        kind: {type: string}
+        id: {type: string}
+        label: {type: string}
+        state: {type: [string, 'null']}
+        href: {type: [string, 'null']}
+        done: {type: boolean, description: The state of the linked record is listed in Settings checklists.done_states.}
     TaskChecklist:
       type: object
       required: [task_id, can_edit, done, total, items]
@@ -32679,7 +32892,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, checklists, field_first]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -32703,6 +32916,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        checklists: { $ref: '#/components/schemas/UiChecklists' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesPatch:
       type: object
@@ -32730,6 +32944,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        checklists: { $ref: '#/components/schemas/UiChecklists' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesSetting:
       type: object
@@ -36760,6 +36975,51 @@ components:
         kind: {type: string}
         id: {type: string, format: uuid}
         items: {type: array, items: {$ref: '#/components/schemas/RecordLink'}}
+        hidden: {type: integer}
+    FileSource:
+      type: object
+      required: [source, name_en, name_ar, owner_kind, module_key, is_active, sort_order, version]
+      properties:
+        source: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        owner_kind: {type: string}
+        module_key: {type: string}
+        is_active: {type: boolean}
+        sort_order: {type: integer}
+        version: {type: integer}
+    FileSourceList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/FileSource'}}
+    FileSourcePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name_en: {type: string, minLength: 2, maxLength: 100}
+        name_ar: {type: [string, 'null'], maxLength: 100}
+        is_active: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 99999}
+    RecordFile:
+      type: object
+      required: [source, id, name, mime_type, size_bytes, sha256, uploaded_at, scan_status]
+      properties:
+        source: {type: string}
+        id: {type: string, format: uuid}
+        name: {type: string}
+        mime_type: {type: string}
+        size_bytes: {type: integer}
+        sha256: {type: string}
+        uploaded_at: {type: string, format: date-time}
+        scan_status: {type: string, enum: [clean, pending_rescan, infected, legacy]}
+    RecordFileList:
+      type: object
+      required: [kind, id, items, hidden]
+      properties:
+        kind: {type: string}
+        id: {type: string, format: uuid}
+        items: {type: array, items: {$ref: '#/components/schemas/RecordFile'}}
         hidden: {type: integer}
     SnapshotSchedule:
       description: '0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday).'
