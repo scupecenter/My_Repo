@@ -190,7 +190,7 @@ export const pin = (
   const at = cols && c.id !== undefined ? pinOffsets(cols, base)[c.id] : undefined;
   const last = !frozen.length || frozen[frozen.length - 1].id === c.id;
   return {
-    className: `sticky z-10 bg-inherit${last ? " gx-frozen-end" : ""}`,
+    className: `sticky z-sticky bg-inherit${last ? " gx-frozen-end" : ""}`,
     style: { insetInlineStart: at ?? base },
   };
 };
@@ -298,7 +298,7 @@ function HeaderMenu({ col, name, items }: { col: string; name: string; items: He
           align="end"
           sideOffset={4}
           role="menu"
-          className="card z-50 min-w-48 p-1 shadow-lg"
+          className="card z-overlay min-w-48 p-1 shadow-lg"
           data-testid={`col-menu-panel-${col}`}
         >
           {items.map((i) => (
@@ -365,7 +365,7 @@ export function HeaderRow({
     <div
       role="row"
       data-testid={testid}
-      className="gx-head sticky top-0 z-20 grid items-center border-b border-line text-sm font-semibold"
+      className="gx-head sticky top-0 z-sticky-hi grid items-center border-b border-line text-sm font-semibold"
       style={{
         gridTemplateColumns: tracks(api.cols, sel),
         minWidth: totalWidth(api.cols, sel),
@@ -375,7 +375,7 @@ export function HeaderRow({
       {select && (
         <div
           role="columnheader"
-          className="sticky start-0 z-10 flex justify-center bg-inherit"
+          className="sticky start-0 z-sticky flex justify-center bg-inherit"
         >
           <SelectBox {...select} />
         </div>
@@ -480,7 +480,7 @@ export function ColumnMenu({
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="card z-50 w-80 p-3 text-sm shadow-lg"
+          className="card z-overlay w-80 p-3 text-sm shadow-lg"
           data-testid="cols-panel"
         >
           <ul className="max-h-72 space-y-1 overflow-y-auto">
@@ -648,7 +648,7 @@ export function BulkBar({
       aria-live="polite"
       aria-label={t("table.bulk")}
       data-testid={testid}
-      className="card sticky bottom-2 z-30 mt-2 flex flex-wrap items-center gap-2 border-accent px-3 py-2 text-sm shadow-lg"
+      className="card sticky bottom-2 z-dropdown mt-2 flex flex-wrap items-center gap-2 border-accent px-3 py-2 text-sm shadow-lg"
     >
       <b data-testid={`${testid}-count`}>{t("table.selected", { count })}</b>
       <span className="text-mute" data-testid={`${testid}-scope`}>

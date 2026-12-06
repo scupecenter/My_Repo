@@ -154,7 +154,7 @@ export function RowActions() {
     <>
       {menu && (
         <div ref={box} role="menu" aria-label={t('rowActions.label')} data-testid="row-menu" onKeyDown={onMenuKey}
-          style={{ position: 'fixed', left, top, width: W }} className="card motion-pop z-50 p-1 shadow-lg">
+          style={{ position: 'fixed', left, top, width: W }} className="card motion-pop z-overlay p-1 shadow-lg">
           {items.map((it) => (
             <button key={it.key} type="button" role="menuitem" data-testid={`row-menu-${it.key}`}
               className={`block w-full rounded px-3 py-2 text-start text-sm hover:bg-accentSoft ${it.key === 'delete' ? 'text-lateInk' : ''}  focus:bg-accentSoft focus:outline-none`}
@@ -165,7 +165,7 @@ export function RowActions() {
         </div>
       )}
       {peek && peek.items.length > 0 && (
-        <div role="tooltip" data-testid="row-peek" className="card pointer-events-none fixed z-40 w-72 space-y-1 p-3 text-xs shadow-lg"
+        <div role="tooltip" data-testid="row-peek" className="card pointer-events-none fixed z-overlay-lo w-72 space-y-1 p-3 text-xs shadow-lg"
           style={{ insetInlineStart: Math.max(8, Math.min(peek.x, window.innerWidth - 296)), top: Math.min(peek.y + 4, window.innerHeight - 200) }}>
           {peek.items.map((i) => <p key={i.label + i.value}><span className="text-mute">{i.label}</span> {i.value}</p>)}
         </div>

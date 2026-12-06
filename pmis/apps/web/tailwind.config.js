@@ -21,6 +21,8 @@ export default {
       // N-015: Cairo ships 400 and 700 only. font-medium and font-semibold therefore name the weights the browser really draws (the nearest face), so no weight is faked and no 500/600 file is loaded.
       fontWeight: { medium: '400', semibold: '700' },
       borderRadius: { DEFAULT: v('radius-3'), md: v('radius-4'), lg: v('radius-6') },
+      // N-013: the 14 stacking layers, by name (z-cell ... z-top); a new layer is added here, not typed as a number in a component
+      zIndex: { 'cell': '3', 'cell-top': '5', 'sticky': '10', 'sticky-hi': '20', 'dropdown': '30', 'overlay-lo': '40', 'overlay': '50', 'overlay-hi': '55', 'popover': '60', 'dialog': '70', 'dialog-hi': '75', 'toast': '80', 'tour': '90', 'top': '100' },
       boxShadow: { sm: v('shadow-sm'), md: v('shadow-md'), lg: v('shadow-lg') },
     },
   },

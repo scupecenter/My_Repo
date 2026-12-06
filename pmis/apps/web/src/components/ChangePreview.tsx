@@ -24,8 +24,8 @@ export function ChangePreviewProvider({ children }: { children: ReactNode }) {
       {children}
       <Dialog.Root open={!!view} onOpenChange={(o) => { if (!o) finish(false); }}>
         <Dialog.Portal>
-          <Dialog.Overlay className="motion-overlay fixed inset-0 z-[80] bg-scrim/60" />
-          <Dialog.Content data-testid="change-preview" className="motion-panel card fixed inset-x-0 top-[8vh] z-[80] mx-auto max-h-[84vh] w-[min(720px,94vw)] space-y-3 overflow-y-auto p-5">
+          <Dialog.Overlay className="motion-overlay fixed inset-0 z-toast bg-scrim/60" />
+          <Dialog.Content data-testid="change-preview" className="motion-panel card fixed inset-x-0 top-[8vh] z-toast mx-auto max-h-[84vh] w-[min(720px,94vw)] space-y-3 overflow-y-auto p-5">
             <Dialog.Title className="text-lg font-bold">{t('changePreview.title')}</Dialog.Title>
             <Dialog.Description className="text-sm text-mute">{t('changePreview.note', { count: view?.changes.length ?? 0 })}</Dialog.Description>
             <table className="w-full text-sm" data-testid="change-preview-table">

@@ -77,8 +77,8 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { if (!o) close(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="template-upload-dialog" data-kind={kind} className="card fixed inset-x-0 top-[10vh] z-[70] mx-auto max-h-[80vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
+        <Dialog.Overlay className="fixed inset-0 z-dialog bg-scrim/60" />
+        <Dialog.Content data-testid="template-upload-dialog" data-kind={kind} className="card fixed inset-x-0 top-[10vh] z-dialog mx-auto max-h-[80vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
           <Dialog.Title className="text-lg font-bold">{t('tpl.upload_title', { name: templateName })}</Dialog.Title>
           <Dialog.Description className="text-mute">{t('tpl.upload_hint')}</Dialog.Description>
           <UploadSteps step={result ? 3 : upload.isPending ? 2 : 1} />

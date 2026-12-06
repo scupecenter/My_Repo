@@ -11,7 +11,7 @@ export function TaskRow({ stages, onOpen, selected, onVisible }: { stages: SiteT
   useEffect(() => { onVisible?.(ids ? ids.split(',') : []); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = (x: (typeof tasks)[number]) => (i18n.language === 'ar' && x.name_ar) || x.name_en || x.task_code;
   // the look of the Site Master and register tables (shared .gx classes): tinted sticky header band, opaque frozen first column, zebra rows, hover, framed card
-  const head = 'sticky start-0 z-20 gx-frozen-end px-3 py-2 text-start text-xs font-semibold text-mute bg-inherit';
+  const head = 'sticky start-0 z-sticky-hi gx-frozen-end px-3 py-2 text-start text-xs font-semibold text-mute bg-inherit';
   const cell = (x: (typeof tasks)[number], body: ReactNode) => (
     <td key={x.id} data-col={x.id} className={`border-s border-line px-3 py-2 ${selected === x.id ? 'bg-sideOn' : ''}`}>
       <button type="button" className="w-full rounded text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" onClick={() => onOpen(x.id)}>{body}</button>
@@ -23,7 +23,7 @@ export function TaskRow({ stages, onOpen, selected, onVisible }: { stages: SiteT
   return (
     <div className="card gx relative max-h-[70vh] overflow-auto" data-testid="task-row">
       <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
-        <thead className="sticky top-0 z-30">
+        <thead className="sticky top-0 z-dropdown">
           <tr className="gx-head">
             <th className={`${head} bg-[var(--gx-head)]`} />
             {stages.filter((s) => s.tasks.length).map((s) => (

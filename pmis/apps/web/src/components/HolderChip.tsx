@@ -20,7 +20,7 @@ export function HolderChip({ a, onRemove }: { a: MatrixAssignee; onRemove?: () =
         <HoverCard.Root openDelay={150}>
           <HoverCard.Trigger asChild><button type="button" className="font-semibold">{a.label}</button></HoverCard.Trigger>
           <HoverCard.Portal>
-            <HoverCard.Content sideOffset={6} className="card z-50 w-56 p-3 text-sm" data-testid="holder-card">
+            <HoverCard.Content sideOffset={6} className="card z-overlay w-56 p-3 text-sm" data-testid="holder-card">
               <b>{a.label}</b><div className="text-mute">{t(`holder.${a.kind}`)}</div>
             </HoverCard.Content>
           </HoverCard.Portal>

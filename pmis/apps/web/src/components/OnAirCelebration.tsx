@@ -24,7 +24,7 @@ export function OnAirCelebration({ onAir, code }: { onAir: boolean | undefined; 
   }, [show]);
   if (!show) return null;
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden" data-testid="onair-celebration" role="status" aria-live="polite">
+    <div className="pointer-events-none fixed inset-0 z-overlay overflow-hidden" data-testid="onair-celebration" role="status" aria-live="polite">
       <div className="celebrate-msg card motion-pop absolute start-1/2 top-16 -translate-x-1/2 px-5 py-3 text-center font-bold rtl:translate-x-1/2">{t('celebrate.message', { code })}</div>
       {PIECES.map((i) => (
         <i key={i} className="celebrate-piece" aria-hidden style={{ insetInlineStart: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 90}ms`, background: `var(--${['accent', 'doneInk', 'waitInk', 'openInk'][i % 4]})` }} />

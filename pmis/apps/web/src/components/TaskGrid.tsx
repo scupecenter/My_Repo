@@ -57,7 +57,7 @@ function WhyLocked({ task }: { task: TaskSummary }) {
     <Popover.Root>
       <Popover.Trigger asChild><button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`why-locked-${task.id}`}><Lock size={12} />{t('grid.why_locked')}</button></Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content sideOffset={6} className="card z-50 w-72 p-3 text-sm" data-testid="why-locked-card">
+        <Popover.Content sideOffset={6} className="card z-overlay w-72 p-3 text-sm" data-testid="why-locked-card">
           <b>{t('grid.locked_title')}</b>
           {task.lock_reasons?.length ? <ul className="mt-1 list-disc ps-4">{task.lock_reasons.map((r, i) => <li key={i}>{r.message}</li>)}</ul> : <p className="text-mute">{t('grid.locked_none')}</p>}
         </Popover.Content>
@@ -306,7 +306,9 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
               return (
                 <div key={task.id} role="row" aria-rowindex={ix + 1} aria-selected={on || cur} data-testid={`grid-row-${task.id}`} data-task={task.task_code} data-state={task.state} data-current={cur || undefined}
                   data-zebra={(rowNo.get(task.id) ?? 0) % 2 === 0 ? '1' : '0'} className={`absolute inset-x-0 grid items-center border-b border-line text-sm ${on ? 'bg-accentSoft' : active.row === ix ? 'bg-hover' : api2.display.zebra && (rowNo.get(task.id) ?? 0) % 2 === 0 ? 'bg-card2' : 'bg-card'} ${cur ? 'ring-2 ring-inset ring-accent' : ''}`} style={{ ...pos, gridTemplateColumns: tracks(cols, hasSel) }}>
-                  <div role="gridcell" className="sticky start-0 z-10 flex justify-center bg-inherit"><SelectBox checked={on} onChange={() => flipPick(task.id)} label={t('table.select_row', { code: task.task_code })} testid={`grid-select-${task.id}`} /></div>
+                  <div className="sticky start-0 z-sticky flex justify-center bg-inherit"><SelectBox checked={on} onChange={() => flipPick(task.id)} label={t('table.select_row', { code: task.task_code })} testid={`grid-select-${task.id}`} /></div>
+                  {cols.map((c) => { const p = pin(c, hasSel, cols); return <div key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}</div>; })}
+                  <div role="gridcell" className="sticky start-0 z-sticky flex justify-center bg-inherit"><SelectBox checked={on} onChange={() => flipPick(task.id)} label={t('table.select_row', { code: task.task_code })} testid={`grid-select-${task.id}`} /></div>
                   {cols.map((c) => { const p = pin(c, hasSel, cols); return <div key={c.id} role="gridcell" data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}</div>; })}
                 </div>
               );

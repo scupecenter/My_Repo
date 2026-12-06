@@ -13,7 +13,7 @@ export function DashViewMenu() {
         <button type="button" className="btn print:hidden" data-testid="dash-view" aria-label={t('dashView.title')}><SlidersHorizontal size={16} />{t('dashView.title')}</button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="dash-view-panel" className="card z-50 w-72 space-y-3 p-3 text-sm">
+        <Popover.Content align="end" sideOffset={6} data-testid="dash-view-panel" className="card z-overlay w-72 space-y-3 p-3 text-sm">
           <label className="block" htmlFor="dash-view-density">
             <span className="font-semibold">{t('dashView.density')}</span>
             <select id="dash-view-density" className="input mt-1 w-full" data-testid="dash-view-density" value={prefs.density} onChange={(e) => set({ density: e.target.value as typeof prefs.density })}>

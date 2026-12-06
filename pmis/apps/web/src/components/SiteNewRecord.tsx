@@ -22,7 +22,7 @@ export function SiteNewRecord({ siteId, siteCode, testid = 'site-new-record' }: 
         <button type="button" className="btn" data-testid={testid}><FilePlus2 size={16} aria-hidden />{t('site.new_record')}<ChevronDown size={14} aria-hidden /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={4} className="card z-50 w-72 space-y-1 p-1" data-testid={`${testid}-menu`}>
+        <Popover.Content align="end" sideOffset={4} className="card z-overlay w-72 space-y-1 p-1" data-testid={`${testid}-menu`}>
           {defs.map((d) => (
             <Link key={d.register_key} to={`/registers/${d.register_key}?${q}`} data-testid={`${testid}-reg-${d.register_key}`} onClick={() => setOpen(false)}
               className="flex w-full items-center gap-2 rounded px-2 py-2 text-start text-sm hover:bg-hover">

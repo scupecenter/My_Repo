@@ -283,7 +283,7 @@ export function TwoFactorCard({ session }: { session: Session | undefined }) {
       )}
       {open && <RegenerateDialog onClose={() => setOpen(false)} onDone={(c) => { setOpen(false); setFresh(c); toast(t('twoFactor.regen_title')); }} />}
       {fresh && (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-scrim/60 p-4" role="dialog" aria-modal="true" data-testid="recovery-codes-dialog">
+        <div className="fixed inset-0 z-toast grid place-items-center bg-scrim/60 p-4" role="dialog" aria-modal="true" data-testid="recovery-codes-dialog">
           <div className="card w-[min(520px,100%)] p-6"><RecoveryCodesView codes={fresh} onDone={() => setFresh(null)} /></div>
         </div>
       )}

@@ -63,7 +63,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
         {on && <button type="button" aria-label={t('table.remove_filter', { label })} data-testid={`map-filter-${id}-clear`} onClick={() => onChange([])}><X size={12} /></button>}
       </span>
       <Popover.Portal>
-        <Popover.Content sideOffset={6} align="start" className="card z-[70] max-h-80 w-64 overflow-auto p-2 text-sm" data-testid={`map-filter-${id}-menu`}>
+        <Popover.Content sideOffset={6} align="start" className="card z-dialog max-h-80 w-64 overflow-auto p-2 text-sm" data-testid={`map-filter-${id}-menu`}>
           {shown.length === 0 && <p className="p-2 text-mute">{t('siteMap.no_options')}</p>}
           {shown.map((o) => (
             <label key={o.v} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-hover">
@@ -182,7 +182,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   });
 
   return (
-    <section className={full ? 'fixed inset-0 z-[55] overflow-auto bg-bg p-4' : 'card p-4'} data-testid={testid} data-full={full} aria-label={t('siteMap.title')}
+    <section className={full ? 'fixed inset-0 z-overlay-hi overflow-auto bg-bg p-4' : 'card p-4'} data-testid={testid} data-full={full} aria-label={t('siteMap.title')}
       role={full ? 'dialog' : undefined} aria-modal={full || undefined}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h2 className="font-bold">{t('siteMap.title')}</h2>

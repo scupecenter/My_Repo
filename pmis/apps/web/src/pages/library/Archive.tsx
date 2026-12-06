@@ -88,8 +88,8 @@ function FilePreview({ row, onClose }: { row: LibraryArchiveRow; onClose: () => 
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) { if (url) URL.revokeObjectURL(url); onClose(); } }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content className="card fixed inset-x-0 top-[4vh] z-[70] mx-auto max-h-[92vh] w-[min(980px,96vw)] space-y-2 overflow-y-auto p-4" data-testid="lib-file-preview">
+        <Dialog.Overlay className="fixed inset-0 z-dialog bg-scrim/60" />
+        <Dialog.Content className="card fixed inset-x-0 top-[4vh] z-dialog mx-auto max-h-[92vh] w-[min(980px,96vw)] space-y-2 overflow-y-auto p-4" data-testid="lib-file-preview">
           <div className="flex items-center gap-2"><Dialog.Title className="flex-1 font-bold">{row.site_code} · {row.doc_code} · {row.file_name}</Dialog.Title><Dialog.Close className="btn px-2 py-1" aria-label={t('common.close')}><X size={16} /></Dialog.Close></div>
           <Dialog.Description className="sr-only">{t('lib.preview_file')}</Dialog.Description>
           {!ok ? <p className="text-sm text-mute">{t('lib.no_preview')}</p> : err ? <p className="text-sm text-lateInk">{err}</p> : url
@@ -110,8 +110,8 @@ function VersionHistory({ row, onClose }: { row: LibraryArchiveRow; onClose: () 
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content className="card fixed inset-x-0 top-[10vh] z-[70] mx-auto w-[min(640px,94vw)] space-y-2 p-4" data-testid="lib-history">
+        <Dialog.Overlay className="fixed inset-0 z-dialog bg-scrim/60" />
+        <Dialog.Content className="card fixed inset-x-0 top-[10vh] z-dialog mx-auto w-[min(640px,94vw)] space-y-2 p-4" data-testid="lib-history">
           <div className="flex items-center gap-2"><Dialog.Title className="flex-1 font-bold">{t('lib.history_title', { name: `${row.site_code} ${row.doc_code}` })}</Dialog.Title><Dialog.Close className="btn px-2 py-1" aria-label={t('common.close')}><X size={16} /></Dialog.Close></div>
           <Dialog.Description className="sr-only">{t('lib.history')}</Dialog.Description>
           {!q.data ? <QueryFallback queries={[q]} /> : (
@@ -249,7 +249,7 @@ export function ArchiveList() {
         layout={<LayoutPanel testid="lib-archive-layout" table={tbl} />}
         exporter={<Tip text={t('tstd.export_view')}><button type="button" className="btn" data-testid="lib-archive-export" aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void exportView()}><Download size={16} /></button></Tip>} />
       <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
-        <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="lib-archive-head" /></div>
+        <div className="sticky top-0 z-sticky-hi"><HeaderRow api={tbl} label={label} testid="lib-archive-head" /></div>
         <div role="rowgroup" style={{ minWidth: totalWidth(tbl.cols, false) }}>
           {items.map((r) => <Row key={r.key} r={r} n={++n} tbl={tbl} onPreview={setPreview} onHistory={setHistory} />)}
         </div>

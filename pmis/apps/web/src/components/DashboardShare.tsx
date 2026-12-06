@@ -43,7 +43,7 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
         {t('dashshare.share')}
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t('dashshare.share')} data-testid="dashshare-dialog">
+        <div className="fixed inset-0 z-overlay grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t('dashshare.share')} data-testid="dashshare-dialog">
           <div className="card w-full max-w-md space-y-3 p-4">
             <h2 className="text-lg font-semibold">{t('dashshare.title')}</h2>
             <p className="text-sm text-mute">{t('dashshare.hint')}</p>
@@ -172,7 +172,7 @@ export function ShareLinksCard() {
         </table>
       )}
       {ask && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" data-testid="dashshare-revoke-dialog">
+        <div className="fixed inset-0 z-overlay grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" data-testid="dashshare-revoke-dialog">
           <div className="card w-full max-w-sm space-y-3 p-4">
             <h3 className="font-semibold">{t('dashshare.revoke_title', { label: ask.label || t('dashshare.untitled') })}</h3>
             <label className="block text-sm font-semibold" htmlFor="dsh-rev-reason">{t('dashshare.reason')}
