@@ -57,7 +57,8 @@ export const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
 const PUBLIC_LIMIT_PER_IP = 120;
 const PUBLIC_WINDOW_MS = 60_000;
 
-export const UI_LOGO_MAX_BYTES = 262144;
+/** 1633 (SET-DEEP-7): the upload ceiling is the catalogue maximum of branding.image_max_kb; the setting (KiB) governs inside the range, checked by the door. */
+export const UI_LOGO_MAX_BYTES = 2097152;
 
 export interface UiIdentityDto {
   default_brand: UiBrand;
