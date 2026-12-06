@@ -124,3 +124,15 @@ export function templateLayouts(
   }
   return out;
 }
+
+/** DB-P4: the card order and hidden cards of the current tab, as a saved view keeps them (undefined when the tab has no layout of its own yet). */
+export const viewLayout = (l: TabLayout | undefined): TabLayout | undefined => (l ? { order: [...l.order], hidden: [...l.hidden] } : undefined);
+
+/** The layout a saved view carries, checked: two lists of card codes, or nothing (an older view, or a damaged value). */
+export function parseViewLayout(raw: unknown): TabLayout | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const list = (v: unknown) => (Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : undefined);
+  const order = list(r.order), hidden = list(r.hidden);
+  return order && hidden ? { order, hidden } : undefined;
+}
