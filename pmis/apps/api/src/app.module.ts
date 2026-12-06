@@ -363,7 +363,7 @@ export function appModuleFor(config: AppConfig) {
 TrainingModeController, CapacityController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, StartChecklistController, OpsLimitsController, GuestAccessController, ApiTokensController, AccessTransparencyController, JobRegistryController, LinkFillsController, WeeklyDraftController, LinkTriggersController,
       AssignmentRulesController, // 0.15.1495 assignment rules (own line)
 TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController,
-OpsLimitsController, 
+OpsLimitsController, AssignmentRulesController, AssignSuggestController, 
 StartChecklistController,
       JobRegistryController, LinkFillsController,
       WeeklyDraftController, 
@@ -439,6 +439,7 @@ OpsLimitsService,
 StartChecklistService,
       JobRegistryService, LinkFillsService,
       WeeklyDraftService, 
+LinkTriggersService, AssignmentRulesService, 
 LinkTriggersService, 
 
       AssignmentRulesService, // 0.15.1495 assignment rules (own line)
