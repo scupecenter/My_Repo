@@ -91,7 +91,7 @@ const trip = (c: Ctx, over: Record<string, unknown> = {}) =>
 
 const notes = (userId: string) => db.query(`SELECT kind, title, link FROM notifications WHERE user_id = $1 ORDER BY created_at`, [userId]);
 
-describe('the field trip request (0824)', () => {
+describe('the field trip request (8015)', () => {
   it('opens the booking and the advance drafts, the letter slot and the request notifications', async () => {
     const c = await setup();
     const res = await trip(c);
