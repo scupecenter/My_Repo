@@ -18316,6 +18316,16 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
+        /** @description 0.15.943 (V-3): the list and detail split view (Settings > Screens > Interface). */
+        UiListDetail: {
+            /**
+             * @description Width of the detail pane.
+             * @enum {string}
+             */
+            width?: "narrow" | "medium" | "wide";
+            /** @description Open the first row by itself. */
+            open_first?: boolean;
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -23425,6 +23435,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            list_detail: components["schemas"]["UiListDetail"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23450,6 +23461,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            list_detail?: components["schemas"]["UiListDetail"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {

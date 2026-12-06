@@ -136,6 +136,19 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-list-detail">
+        <div>
+          <h2 className="font-bold">{t('ui.list_detail_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.list_detail_note')}</p>
+        </div>
+        <label className="block text-sm font-semibold">{t('ui.list_detail_width')}
+          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-list-detail-width" value={v.list_detail?.width ?? 'medium'} onChange={(e) => set('list_detail', { ...v.list_detail, width: e.target.value as 'narrow' | 'medium' | 'wide' })}>
+            {(['narrow', 'medium', 'wide'] as const).map((w) => <option key={w} value={w}>{t(`ui.list_detail_w_${w}`)}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-list-detail-first" checked={v.list_detail?.open_first === true} onChange={(e) => set('list_detail', { ...v.list_detail, open_first: e.target.checked })} />{t('ui.list_detail_first')}</label>
+        <FieldErr errs={errs} path="/sections/list_detail" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
         <div>
           <h2 className="font-bold">{t('ui.dd_title')}</h2>
