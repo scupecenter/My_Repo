@@ -1,6 +1,9 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/api/client';
+import type { Page } from '@/api/types';
 import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -308,8 +311,7 @@ export function HlcLegacyDialog({ open, onClose }: { open: boolean; onClose: () 
 /** D60: the generic picker of a declared link (table register_links): any field that names a record of another register, without a hand-coded picker. */
 export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, editable, invalid, targetLabel, hint: typedHint }: {
   registerKey: string; field: string; siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean; targetLabel?: string; hint?: string;
-}) {
-  const { t } = useTranslation();
+}) {  const { t } = useTranslation();
   const hint = t(`p4c.link_hint_${field}`, { defaultValue: '' });
   const q = useRegisterLinkOptions(registerKey, field, siteId, editable);
   const items = q.data ?? [];
@@ -338,6 +340,57 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
         </div>
       )}
       {hint !== '' && <p className="text-sm text-mute">{hint}</p>}
+    </div>
+  );
+}
+
+/**
+ * C3-03 + F11: what a picked link will read into this record, shown read-only in the form before anything is saved.
+ * The derive rules (migration 0363, setting derive.rules) read from Procurement through the link field; the two seeded
+ * outputs are the contractor (the order's external party) and the PR No. The read of /settings/derive-rules needs the
+ * Settings view, which a record editor may not hold, so the preview resolves the seeded outputs from the linked order
+ * itself instead of the rules endpoint; the server save stays the source of truth — the values the saved record shows
+ * come from derive_values() on read, and an admin-edited rule set is reflected there, never from this preview.
+ */
+export type DerivedPreviewRow = { output: string; value: string };
+const PROCUREMENT_DERIVE_TARGETS: Readonly<Record<string, readonly string[]>> = {
+  warehouse: ['procurement_order_id'],
+  issues: ['procurement_order_id'],
+  quality: ['procurement_order_id'],
+  change_control: [],
+  car_dispatcher: ['procurement_record_id'],
+  financial_advances: ['procurement_record_id'],
+  hlc: ['procurement_record_id'],
+};
+export function resolveLinkedPreview(registerKey: string, linkField: string, targetRegister: string, linked: RegisterRecord | null | undefined): DerivedPreviewRow[] {
+  if (targetRegister !== 'procurement' || !linked) return [];
+  if (!(PROCUREMENT_DERIVE_TARGETS[registerKey] ?? []).includes(linkField)) return [];
+  const rows: DerivedPreviewRow[] = [];
+  const contractor = linked.external_party?.name?.trim();
+  if (contractor) rows.push({ output: 'procurement_contractor', value: contractor });
+  const pr = typeof linked.data?.pr_no === 'string' ? linked.data.pr_no.trim() : '';
+  if (pr) rows.push({ output: 'procurement_pr_no', value: pr });
+  return rows;
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function LinkedDerivedPreview({ registerKey, linkField, targetRegister, value }: {
+  registerKey: string; linkField: string; targetRegister: string; value: unknown;
+}) {
+  const { t } = useTranslation();
+  const id = typeof value === 'string' && UUID_RE.test(value) ? value : null;
+  const q = useQuery({
+    queryKey: ['linked-record-preview', targetRegister, id], enabled: id !== null,
+    queryFn: () => api.get<Page<RegisterRecord>>(`/registers/${targetRegister}/records`, { query: { entity_id: id, limit: 1 } }).then((r) => r.items[0] ?? null),
+  });
+  const rows = resolveLinkedPreview(registerKey, linkField, targetRegister, q.data ?? null);
+  if (!id || q.isError || rows.length === 0) return null;
+  return (
+    <div className="mt-1 rounded-md bg-card2 p-2 text-sm" data-testid={`reg-derived-preview-${linkField}`}>
+      <p className="font-semibold">{t('p4c.derived_preview_title')}</p>
+      <ul className="list-disc ps-5">
+        {rows.map((r) => <li key={r.output} data-testid={`reg-derived-preview-${r.output}`}><span className="text-mute">{t(`p4c.derived_${r.output}`, { defaultValue: r.output })}: </span><span className="font-semibold">{r.value}</span></li>)}
+      </ul>
+      <p className="text-xs text-mute">{t('p4c.derived_preview_note')}</p>
     </div>
   );
 }
