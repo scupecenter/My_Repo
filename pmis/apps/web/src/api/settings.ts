@@ -806,6 +806,9 @@ export const useSetExpiryDocuments = () => {
   const qc = useQueryClient();
   return useMutation<ExpiryDocumentsDoc, ApiError, { version: number; reason: string } & ExpiryDocumentsInput>({
     mutationFn: ({ version, ...body }) => api.put('/settings/expiry/documents', { version, body }), onSettled: () => refresh(qc, 'expiry-documents'),
+  });
+};
+
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
 export const useSetCalendarEngine = () => {
