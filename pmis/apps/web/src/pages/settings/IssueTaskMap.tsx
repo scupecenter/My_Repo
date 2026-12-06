@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useTranslation } from 'react-i18next';
 import { useListCatalogues } from '@/api/lists';
 import { useIssueTaskMap, useSaveIssueTaskMap } from '@/api/settings';
@@ -40,6 +41,28 @@ export function IssueTaskMap() {
       onError: (e) => toast(err(e)),
     });
   };
+  const imCols: StdCol<(typeof d.items)[number]>[] = [
+    { id: 'task', label: t('issueMap.col_task'), w: 240, pinned: true, card: 'title', text: (r) => `${r.task_code} ${r.name_en}`, cell: (r) => (
+<>
+<span className="font-mono">{r.task_code}</span> {r.name_en}
+</>) },
+    { id: 'stage', label: t('issueMap.col_stage'), w: 110, card: 'line', text: (r) => r.stage_code, cell: (r) => (
+<>
+{r.stage_code}
+</>) },
+    { id: 'category', label: t('issueMap.col_category'), w: 180, card: 'line', text: (r) => r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified'), cell: (r) => (
+<>
+{r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified')}
+</>) },
+    { id: 'reason', label: t('issueMap.col_reason'), w: 200, card: 'line', text: (r) => r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : '', cell: (r) => (
+<>
+{r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : ''}
+</>) },
+    { id: 'actions', label: t('issueMap.col_actions'), w: 110, card: 'line', action: true, text: () => '', cell: (r) => (
+<>
+<button className="btn" data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</button>
+</>) },
+  ];
   return (
     <section className="card space-y-3 p-4" data-testid="issue-map">
       <h2 className="font-bold">{t('issueMap.title')}</h2>
@@ -48,20 +71,7 @@ export function IssueTaskMap() {
         {d.counts.not_classified > 0 ? t('issueMap.banner_unclassified', { n: d.counts.not_classified }) : t('issueMap.banner_ok')}
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-mute"><tr>{['task', 'stage', 'category', 'reason', 'actions'].map((k) => <th key={k} className="p-2 text-start">{t(`issueMap.col_${k}`)}</th>)}</tr></thead>
-          <tbody data-testid="issue-map-rows">
-            {d.items.map((r) => (
-              <tr key={r.task_code} className="border-t border-line" data-testid={`issue-map-${r.task_code}`} data-active={r.is_active}>
-                <td className="p-2"><span className="font-mono">{r.task_code}</span> {r.name_en}</td>
-                <td className="p-2">{r.stage_code}</td>
-                <td className="p-2">{r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified')}</td>
-                <td className="p-2">{r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : ''}</td>
-                <td className="p-2"><button className="btn" data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<(typeof d.items)[number]> screen="issue-task-map" testid="issue-map-table" cols={imCols} rows={d.items} rowId={(r) => r.task_code} rowTestId={(r) => `issue-map-${r.task_code}`} rowAttrs={(r) => ({ 'data-active': String(r.is_active) })} noun="items" exportName="issue-task-map" />
       </div>
       {dlg && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="issue-map-dialog">
