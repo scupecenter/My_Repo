@@ -21,7 +21,7 @@ for (const line of readFileSync(allowFile, 'utf8').split('\n')) {
   allow.set(name.trim(), (why.join(' # ') || '').trim());
 }
 
-const ident = '(?:public\\.)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?';
+const ident = '(?:(?:"public"|public)\\.)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?';
 const createRe = new RegExp(`CREATE TABLE (?:IF NOT EXISTS )?${ident}`, 'gi');
 const dropRe = new RegExp(`DROP TABLE (?:IF EXISTS )?${ident}`, 'gi');
 const enableRe = new RegExp(`ALTER TABLE (?:ONLY )?${ident} ENABLE ROW LEVEL SECURITY`, 'gi');
@@ -96,17 +96,18 @@ for (const [name, t] of [...tables.entries()].sort()) {
   else if (!t.force) offenders.push(`${name} (added by migration ${t.migration}): RLS enabled but not forced, so the table owner bypasses its policies`);
 }
 
+const stale = [...allow.keys()].filter((n) => !tables.has(n));
+
 if (offenders.length) {
   console.error(`RLS coverage: ${offenders.length} table(s) without enabled and forced row-level security and not in tools/rls-allowlist.txt:`);
   for (const o of offenders) console.error(`  - ${o}`);
   console.error('Enable and force RLS on the table (ALTER TABLE ... ENABLE ROW LEVEL SECURITY; ALTER TABLE ... FORCE ROW LEVEL SECURITY,');
   console.error('a policy when it is read through the app) or add it to tools/rls-allowlist.txt with the reason it needs none.');
-  process.exit(1);
 }
 
-const stale = [...allow.keys()].filter((n) => !tables.has(n));
 if (stale.length) {
   console.error(`RLS coverage: ${stale.length} allowlist entr(ies) name a table that no longer exists: ${stale.join(', ')}`);
-  process.exit(1);
 }
+
+if (offenders.length || stale.length) process.exit(1);
 console.log(`RLS coverage: ${tables.size} tables checked, ${allow.size} allow-listed, every other table has row-level security enabled and forced.`);
