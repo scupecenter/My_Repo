@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS public.slack_created_records (
   UNIQUE (team_id, channel_id, message_ts)
 );
 
+REVOKE ALL ON public.slack_workspaces, public.slack_user_links, public.slack_created_records FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.slack_workspaces, public.slack_user_links, public.slack_created_records TO pmis_definer;
 
 -- The workspaces a System Admin manages (secrets never returned).
