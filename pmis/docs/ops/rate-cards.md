@@ -14,7 +14,7 @@ The agreed unit rates of a contractor or supplier for an item, with the period t
 
 ## Design note
 
-Benchmarked on ISDP rate tables and Jira/Monday price lists: one row per item rate with unit, rate, basis and validity window, linked to the Contractors register, the Contract BOQ line it prices and the Tender it came from. Reuses the BOQ package and unit lists (Settings > Dropdown lists). Money stays a plain number in the project currency; multi-currency conversion is the existing manual exchange-rate setting and is not duplicated here.
+Benchmarked on industry rate tables and common price lists: one row per item rate with unit, rate, basis and validity window, linked to the Contractors register, the Contract BOQ line it prices and the Tender it came from. Reuses the BOQ package and unit lists (Settings > Dropdown lists). Money stays a plain number in the project currency; multi-currency conversion is the existing manual exchange-rate setting and is not duplicated here.
 
 ## Rollout
 
