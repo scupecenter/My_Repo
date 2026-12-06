@@ -10667,8 +10667,6 @@ paths:
       operationId: getBiDatasets
       summary: The datasets of the BI feed (0.15.5070)
       description: 0.15.5070. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
-      summary: The datasets of the BI feed (0.15.5065)
-      description: 0.15.5065. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
       responses:
         '200':
           description: The datasets.
@@ -10741,8 +10739,6 @@ paths:
       operationId: getBiDatasetRows
       summary: One page of a BI dataset (0.15.5066)
       description: 0.15.5066. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
-      summary: One page of a BI dataset (0.15.5065)
-      description: 0.15.5065. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
@@ -10790,8 +10786,6 @@ paths:
       operationId: getBiODataServiceDocument
       summary: The OData v4 service document of the BI feed (0.15.5068)
       description: 0.15.5068. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
-      summary: The OData v4 service document of the BI feed (0.15.5067)
-      description: 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
       responses:
         '200':
           description: The service document.
@@ -10820,8 +10814,6 @@ paths:
       operationId: getBiODataMetadata
       summary: The OData v4 CSDL metadata of the BI feed (0.15.5068)
       description: 0.15.5068. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
-      summary: The OData v4 CSDL metadata of the BI feed (0.15.5067)
-      description: 0.15.5067. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
       responses:
         '200':
           description: The CSDL document.
@@ -10836,8 +10828,6 @@ paths:
       operationId: getBiODataEntitySet
       summary: One page of a BI OData entity set (0.15.5068)
       description: 0.15.5068. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
-      summary: One page of a BI OData entity set (0.15.5067)
-      description: 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
       parameters:
       - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: $top, in: query, required: false, schema: {type: integer, minimum: 0}}
@@ -10877,8 +10867,6 @@ paths:
       operationId: getBiODataCount
       summary: The count of a BI OData entity set after $filter (0.15.5068)
       description: 0.15.5069. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
-      summary: The count of a BI OData entity set after $filter (0.15.5067)
-      description: 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
       parameters:
       - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: $filter, in: query, required: false, schema: {type: string}}
@@ -10902,8 +10890,6 @@ paths:
       operationId: getBiFeedSetting
       summary: The BI feed setting (0.15.5066)
       description: 0.15.5070. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
-      summary: The BI feed setting (0.15.5065)
-      description: 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
       responses:
         '200':
           description: The setting.
@@ -10917,8 +10903,6 @@ paths:
       operationId: putBiFeedSetting
       summary: Change the BI feed setting (0.15.5066)
       description: 0.15.5066. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
-      summary: Change the BI feed setting (0.15.5065)
-      description: 0.15.5065. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -11930,6 +11914,7 @@ paths:
   /settings/masked-fields:
     get:
       tags: [Settings]
+      operationId: getMaskedFields
       summary: The masking list (migration 1843)
       description: >-
         The one masking list the AI context and the BI feed share: a field whose scope
@@ -11947,6 +11932,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [Settings]
+      operationId: putMaskedFields
       summary: Replace the masking list (audited, ETag + step-up)
       description: >-
         System Admin only; a fresh step-up and a reason apply; the change rides the
@@ -13329,6 +13315,7 @@ paths:
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/ai:
     get:
+      operationId: getAiSettings
       summary: The AI configuration (0.15.5060)
       description: Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
       tags: [Settings]
@@ -13336,6 +13323,7 @@ paths:
         '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
     put:
+      operationId: putAiSettings
       summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.5060)
       description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
       tags: [Settings]
@@ -13350,6 +13338,7 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/ai/key:
     put:
+      operationId: putAiProviderKey
       summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.5060)
       description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
       tags: [Settings]
@@ -13361,6 +13350,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/calls:
     get:
+      operationId: getAiCalls
       summary: The per-use audit of AI calls of one day (admin) (0.15.5060)
       description: Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
       tags: [Settings]
@@ -13375,6 +13365,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /ai/draft-text:
     post:
+      operationId: postAiDraftText
       summary: Draft text for one site (0.15.5060+, citations spec)
       description: The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
       tags: [AI]
@@ -13387,6 +13378,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/summarize:
     post:
+      operationId: postAiSummarize
       summary: Summarize the task status of one site (0.15.5060+, citations spec)
       description: Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
       tags: [AI]
@@ -13399,17 +13391,19 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/search:
     post:
+      operationId: postAiSearch
       summary: Natural-language site search (0.15.5060+, citations spec)
       description: Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 500 } } } } } }
       responses:
-        '200': { description: The answer with the filter, the total and the sources., content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiAnswer' }, { type: object, required: [filter, total], properties: { filter: { type: object, properties: { overall_status: { type: [string, 'null'], enum: [not_started, in_progress, on_hold, completed, cancelled, null] }, region_id: { type: [integer, 'null'] }, overdue: { type: [boolean, 'null'] }, q: { type: [string, 'null'] } } }, total: { type: integer } } }] } } } }
+        '200': { description: 'The answer with the filter, the total and the sources.', content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiAnswer' }, { type: object, required: [filter, total], properties: { filter: { type: object, properties: { overall_status: { type: [string, 'null'], enum: [not_started, in_progress, on_hold, completed, cancelled, null] }, region_id: { type: [integer, 'null'] }, overdue: { type: [boolean, 'null'] }, q: { type: [string, 'null'] } } }, total: { type: integer } } }] } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/data-quality:
     post:
+      operationId: postAiDataQuality
       summary: Data-quality suggestions for the visible sites (0.15.5060+, citations spec)
       description: Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
       tags: [AI]
@@ -13421,6 +13415,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/doc-reading:
     post:
+      operationId: postAiDocReading
       summary: Read one photo of a document with the vision model (0.15.5060+, citations spec)
       description: Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
       tags: [AI]
