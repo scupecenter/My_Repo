@@ -386,6 +386,8 @@ describe('hybrid mode list', () => {
       'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       // contract 0.15.1: the shared layout of the side menu
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
+      // contract 0.15.5073: the App Marketplace approval workflow and release records (FT-32 PART 2)
+      'GET /settings/marketplace/approvals', 'PUT /settings/marketplace/approvals', 'GET /settings/marketplace/requests', 'POST /settings/marketplace/requests', 'POST /settings/marketplace/requests/:id/withdraw', 'PUT /settings/marketplace/requests/:id/decision', 'POST /settings/marketplace/requests/:id/apply', 'GET /settings/marketplace/releases', 'POST /settings/marketplace/releases', 'PUT /settings/marketplace/releases/:id/enabled',
       // contract 0.15.41: Settings, Identity & themes
       'GET /settings/identity', 'PUT /settings/identity',
       // contract 0.15.97: Settings, Screens, Login page and its public read

@@ -354,6 +354,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
+| marketplace_releases | KEEP | FT-32 PART 2 (7222): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
+| marketplace_requests | KEEP | FT-32 PART 2 (7223): request, decision and apply history is audit evidence. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
