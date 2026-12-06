@@ -492,6 +492,7 @@
     "contract_boq": "كميات العقد (BOQ)",
     "warranty_dlp": "متابعة الضمان وفترة العيوب",
     "tenders": "العطاءات والمناقصات",
+    "corrective_work_orders": "أوامر العمل التصحيحية",
     "acceptance_tests": "اختبارات القبول والتشغيل",
     "incidents": "الحوادث والأمن"
   },

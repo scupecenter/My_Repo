@@ -492,6 +492,7 @@
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
     "tenders": "Bids & Tenders",
+    "corrective_work_orders": "Corrective Work Orders",
     "acceptance_tests": "Acceptance Tests & Commissioning",
     "incidents": "Incidents & Security"
   },
