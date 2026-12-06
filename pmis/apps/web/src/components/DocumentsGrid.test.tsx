@@ -4,6 +4,20 @@ import { DocumentsGrid } from './DocumentsGrid';
 import { renderApp, signIn } from '@/test/utils';
 
 describe('documents grid', () => {
+  it('is laid out in TableKit tracks: one track per column, the site column pinned, a row per site', async () => {
+    await signIn('pm');
+    renderApp(<DocumentsGrid />);
+    const table = await screen.findByTestId('docs-grid-table');
+    expect(table).toHaveAttribute('role', 'table');
+    const head = table.querySelector('[role="row"]') as HTMLElement;
+    const heads = head.querySelectorAll('[role="columnheader"]');
+    expect(heads.length).toBeGreaterThan(1);
+    expect(head.style.gridTemplateColumns.split(' ')).toHaveLength(heads.length);
+    expect(head.style.gridTemplateColumns).toBe((screen.getByTestId('docs-grid-row-GRD-001').style.gridTemplateColumns));
+    expect((heads[0] as HTMLElement).className).toContain('sticky');
+    expect(screen.getByTestId('docs-grid-row-GRD-001').querySelector('[role="rowheader"]')).toHaveTextContent('GRD-001');
+  });
+
   it('shows one status per cell from the contract set', async () => {
     await signIn('pm');
     renderApp(<DocumentsGrid />);
