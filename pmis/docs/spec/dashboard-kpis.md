@@ -265,7 +265,7 @@ The config is at LD L917–L930.
 | PX-04 | No holder | Tasks with no eligible holder (CLAUDE.md B10) | `RegionKpi.no_holder` | |
 | PX-05 | Overrides flagged | Admin-override tasks are flagged in, or excluded from, every KPI (CLAUDE.md) | `KpiMeta.override_flagged_count`, `exclude_overrides` | |
 | PX-06 | Exceptions & Alerts | Area · Indicator · Base · Count · % of Base, exceptions only (D66, D67; DB-05) | **none** | G-D18 |
-| PX-07 | WH Complete Units | Need, Dispatched, Remaining Need, Available, Shortfall; Cambium and Intracom separate; project-wide, ignores the filters (D58, D72; rules.md §7; DB-06) | `/warehouse/stock` (Available only) | Need and Shortfall missing (G-D19) |
+| PX-07 | WH Complete Units | Need, Dispatched, Remaining Need, Available, Shortfall; Cambium and Intracom separate; project-wide, ignores the filters (D58, D72; rules.md §7; DB-06) | `/warehouse/stock` (Available only) | **Built: `GET /dashboard/wh-units` (migration 7211), card `whunits`.** Shortfall is the rules.md §7 assumption (G-D19 closed) |
 | PX-08 | Weekly snapshots and trends | Frozen weekly and month-end values, with trend arrows (BP §06; DB-12) | `/project-status/snapshots` (Project Status only) | Other KPIs have no snapshot read (G-D03) |
 | PX-09 | Cluster progress | "6 of 9 sites at TE PAC", shown as information (CLAUDE.md; DB-13) | `SiteDetail` | |
 
@@ -342,7 +342,7 @@ They are listed so that the P3 backlog is complete (BP §06 dict rows 540–570)
 | G-D16 | `FinalClosureKpi` lacks the Scope / Done / Pending / Not Due counts (rules.md §6.1, D67 pattern) |
 | G-D17 | `DelayAttribution` lacks % unattributed, the overlapping-periods count, and the per step, region and contractor breakdown |
 | G-D18 | No Exceptions & Alerts endpoint |
-| G-D19 | No WH Complete Units endpoint (Need, Dispatched, Remaining Need, Shortfall per need unit) |
+| G-D19 | Closed: `GET /dashboard/wh-units` (migration 7211) gives Need, Dispatched, Remaining Need, Shortfall per need unit |
 | G-D20 | `HealthIndex.band` exists, but its thresholds are not defined (Q35) |
 
 ## 10. Built in contract 0.7.2 (main dashboard, migration 0039)

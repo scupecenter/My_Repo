@@ -23221,6 +23221,39 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/wh-units:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardWhUnits
+      summary: WH Complete Units (migration 7211)
+      description: 'Per need unit and need group (Cambium Sector and Intracom Sector separate): Need, Dispatched (posted TE DN minus TE RN), Remaining Need, Available (on hand minus reserved) and Shortfall = max(0, Remaining Need - Available). Project-wide (D72): the dashboard filters are not accepted. Needs the dashboard and warehouse view grants; the caller regions still apply. Read-only.'
+      responses:
+        '200':
+          description: One row per need unit and group.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [project_wide, items]
+                properties:
+                  project_wide: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [need_unit, need_group, sites, need, dispatched, remaining, available, shortfall, pending_sites]
+                      properties:
+                        need_unit: {type: string}
+                        need_group: {type: string}
+                        sites: {type: integer}
+                        need: {type: number}
+                        dispatched: {type: number}
+                        remaining: {type: number}
+                        available: {type: number}
+                        shortfall: {type: number}
+                        pending_sites: {type: integer, description: 'Sites whose rule is not confirmed yet; their need is not counted.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/dashboard/flow:
     get:
       tags: [settings]

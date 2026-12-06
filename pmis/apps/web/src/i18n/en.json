@@ -4064,6 +4064,24 @@
     "reset": "Reset view"
   },
   "dash": {
+    "whunits": {
+          "title": "WH complete units",
+          "empty": "No need unit has a confirmed rule yet.",
+          "project_wide": "Project-wide: the dashboard filters do not apply.",
+          "unit": "Need unit",
+          "need": "Need",
+          "dispatched": "Dispatched",
+          "remaining": "Remaining",
+          "available": "Available",
+          "shortfall": "Shortfall",
+          "pending": "{{n}} site(s) have a rule that is not confirmed yet and are not counted.",
+          "hint": "One row per need unit and group. Cambium Sector and Intracom Sector are kept separate.",
+          "hint_need": "Units needed by the active sites, from the confirmed need rules.",
+          "hint_dispatched": "Units delivered to the sites (posted delivery notes minus returns).",
+          "hint_remaining": "Need minus dispatched, never below zero per site.",
+          "hint_available": "Stock on hand minus reserved, for the items of this unit.",
+          "hint_shortfall": "Remaining need minus available stock, never below zero."
+    },
     "waiting": {
       "title": "Where sites wait",
       "empty": "No site has an open milestone in this scope.",

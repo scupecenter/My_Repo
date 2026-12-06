@@ -30,3 +30,7 @@ Registry code `throughput`, rendered by `pages/dashboardThroughput.tsx` from `GE
 ## Card `waiting` (where sites wait, SC-21)
 
 Registry code `waiting`, rendered by `pages/dashboardWaiting.tsx` from `GET /dashboard/waiting` (migration 7209, function `dash_waiting`). One row per next milestone (the first open milestone of each site, counted once): Sites, Waiting (gate not open), In work (gate open, not blocked), Blocked, Older than 30 d (calendar days since the site's previous milestone was achieved; a site with none has no age), Behind baseline, Open issues (null and shown "n/a" without `issues.view`, inside the issues scope). The gate name is the hover hint on the milestone (GATE_HINT). Catalogue entry in migration 7210, OFF by default. No new setting, role or grant.
+
+## Card `whunits` (WH complete units, PX-07)
+
+Registry code `whunits`, rendered by `pages/dashboardWhUnits.tsx` from `GET /dashboard/wh-units` (migration 7211, function `dash_wh_units`; catalogue entry in 7212). One row per need unit and group (Cambium Sector and Intracom Sector separate): Need, Dispatched, Remaining, Available, Shortfall. Project-wide: no filter is read. Needs the dashboard and warehouse view grants; the caller's regions still apply inside the database. Off by default. Shortfall is the rules.md section 7 assumption (Remaining minus Available, never below zero).
