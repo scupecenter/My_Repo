@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-06 (09:55 EET export). One row per item: current status and the pull requests carrying it. 4166 items.
+Generated from the master list on 2026-12-06 (09:55 EET export). One row per item: current status and the pull requests carrying it. 4167 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -436,7 +436,7 @@ Generated from the master list on 2026-12-06 (09:55 EET export). One row per ite
 | FT-30 | In progress | #3326 |
 | FT-31 | In progress | #3317 |
 | FT-32 | In progress | #3345 open (ready) |
-| FT-33 | In progress |  |
+| FT-33 | In progress | #3360 open (ready) |
 | FT-34 | In progress | #3325; #3336 |
 | FT-35 | In progress | #3320, #3332 |
 | FT-36 | In progress | #3320, #3331 |
@@ -2344,7 +2344,7 @@ Generated from the master list on 2026-12-06 (09:55 EET export). One row per ite
 | PR-2686 | In progress | #2686 open |
 | PR-2687 | In progress | #2687 open |
 | PR-2688 | In progress | #2688 open |
-| PR-2689 | In progress | #2689 (closed, Muse reopening) |
+| PR-2689 | In progress | #2689 (closed, reopening) |
 | PR-2690 | In progress | #2690 open |
 | PR-2691 | In progress | #2691, #3210 |
 | PR-2692 | In progress | #2692 open |
@@ -4170,3 +4170,4 @@ Generated from the master list on 2026-12-06 (09:55 EET export). One row per ite
 | PLAN-STAGE-DOCS-REVIEW | Plan |  |
 | PR-3330 | In progress | #3330 |
 | PR-3342 | Done | #3342 |
+| PR-3361 | In progress | #3361 open (ready) |
