@@ -1779,6 +1779,7 @@
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
+    "section_data_installation": "Installation",
     "section_data_file-limits": "Files and exports limits"
   },
   "scopeMatch": {
@@ -11228,6 +11229,26 @@
     "domains": "Internal domains (comma separated)",
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
+  },
+  "installation": {
+    "title": "Installation",
+    "note": "What this installation is made of. Read only: nothing here can be changed, and no setting value, path or secret is shown.",
+    "app_version": "Application version",
+    "app_build": "Build",
+    "node": "Node version",
+    "environment": "Environment",
+    "started": "Started",
+    "uptime": "Running for",
+    "d": "{{n}} d",
+    "h": "{{n}} h",
+    "m": "{{n}} min",
+    "db_version": "Database version",
+    "db_timezone": "Database time zone",
+    "mig_count": "Migrations applied",
+    "mig_last": "Last migration",
+    "mig_first_at": "First migration applied",
+    "mig_last_at": "Last migration applied",
+    "unknown": "Not available"
   },
   "systemValues": {
     "group_timing": "Timing",

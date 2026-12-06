@@ -10695,6 +10695,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/installation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the installation is made of (0.15.2794)
+         * @description 0.15.2794. Read only. The application version and build label (null when the deployment sets none), the runtime (Node version, environment, start time, uptime), the database version and time zone, and the migration level (count applied, last name, first and last date; null when the history table is not readable). Needs `admin.settings` view (403 `action_forbidden`). Returns no setting value, path or secret.
+         */
+        get: operations["getInstallation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/system-values/{group}": {
         parameters: {
             query?: never;
@@ -27380,6 +27400,32 @@ export interface components {
         SystemValuesInput: {
             values: {
                 [key: string]: number | boolean | string | (number | string)[];
+            };
+        };
+        /** @description 0.15.2794. What the installation is made of (read only). */
+        Installation: {
+            app: {
+                version: string;
+                build: string | null;
+            };
+            runtime: {
+                node: string;
+                environment: string;
+                /** Format: date-time */
+                started_at: string;
+                uptime_seconds: number;
+            };
+            database: {
+                version: string | null;
+                timezone: string | null;
+            };
+            migrations: {
+                applied: number | null;
+                last: string | null;
+                /** Format: date-time */
+                first_at: string | null;
+                /** Format: date-time */
+                last_at: string | null;
             };
         };
         SystemValueItem: {
@@ -50605,6 +50651,28 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getSystemValues: {

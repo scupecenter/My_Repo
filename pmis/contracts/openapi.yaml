@@ -10,6 +10,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
+    - 0.15.2794 (2026-12-04, SET-PROP-6): the read only Installation panel of Settings > Data (migration 2794, mirror `db/sql/2794_installation_info.sql`). Additive. `GET /settings/installation` returns the application version and build label, the runtime (Node version, environment, start time, uptime), the database version and time zone, and the migration level. Needs `admin.settings` view. No setting value, path or secret is returned. One STABLE function; no table, permission key or role.
     - 0.15.2793 (2026-12-04, SETTINGS-GAP F): four more keys in group `dash` of the System values screen (migration 2793, mirror `db/sql/2793_system_values_dash2.sql`). Additive. Same paths as 2785. `dashboard.curve_default_weeks` (2 to 52, default 12) and `dashboard.curve_max_weeks` (2 to 52, default 26) set the weeks of `GET /dashboard/progress-curve` (default and limit; the 422 message names the limit in force); `exports.weekly_pack_scurve_weeks` (4 to 104, default 26) and `exports.weekly_pack_top_risks` (1 to 50, default 10) set the snapshots and the risks of the executive weekly pack. Defaults equal the former constants. No table, permission key or role.
     - 0.15.2792 (2026-12-03, SETTINGS-GAP E): group `dash` of the System values screen (migration 2792, mirror `db/sql/2792_system_values_dash.sql`). Additive. Same paths as 2785. Keys `dashboard.ops_stale_days` (1 to 365, default 30) and `dashboard.ops_due_soon_days` (1 to 90, default 7): the two numbers of the Operations dashboard that sat in the code. `GET /dashboard/ops` reads them (`stale.stale_days` already reports the one in force); defaults equal the former constants. No table, permission key or role.
     - 0.15.2789 (2026-12-03, SETTINGS-GAP D): group `misc` of the System values screen (migration 2789, mirror `db/sql/2789_system_values_misc.sql`). Additive. Same paths as 2785; the item kind `text` (a trimmed text of `min_len` to `max_len` characters, no control characters) is new, and items may carry `pattern`. Keys `dashboard.health_approved_factors` (factor codes D, I, P, B, S, F) and `warehouse.central_name` (the warehouse name on the CW DN and RN forms). No table, permission key or role.
@@ -16578,6 +16579,22 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/installation:
+    get:
+      tags: [settings]
+      operationId: getInstallation
+      summary: What the installation is made of (0.15.2794)
+      description: |
+        0.15.2794. Read only. The application version and build label (null when the deployment sets none), the runtime (Node version, environment, start time, uptime), the database version and time zone, and the migration level (count applied, last name, first and last date; null when the history table is not readable). Needs `admin.settings` view (403 `action_forbidden`). Returns no setting value, path or secret.
+      x-db-path: installation_info
+      responses:
+        '200':
+          description: The installation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Installation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
@@ -36620,6 +36637,39 @@ components:
             - {type: boolean}
             - {type: string, maxLength: 200}
             - {type: array, maxItems: 200, items: {oneOf: [{type: number}, {type: string, maxLength: 200}]}}
+    Installation:
+      description: '0.15.2794. What the installation is made of (read only).'
+      type: object
+      required: [app, runtime, database, migrations]
+      properties:
+        app:
+          type: object
+          required: [version, build]
+          properties:
+            version: {type: string}
+            build: {type: [string, 'null']}
+        runtime:
+          type: object
+          required: [node, environment, started_at, uptime_seconds]
+          properties:
+            node: {type: string}
+            environment: {type: string}
+            started_at: {type: string, format: date-time}
+            uptime_seconds: {type: integer, minimum: 0}
+        database:
+          type: object
+          required: [version, timezone]
+          properties:
+            version: {type: [string, 'null']}
+            timezone: {type: [string, 'null']}
+        migrations:
+          type: object
+          required: [applied, last, first_at, last_at]
+          properties:
+            applied: {type: [integer, 'null']}
+            last: {type: [string, 'null']}
+            first_at: {type: [string, 'null'], format: date-time}
+            last_at: {type: [string, 'null'], format: date-time}
     SystemValueItem:
       type: object
       required: [key, kind, value, default, is_set]
