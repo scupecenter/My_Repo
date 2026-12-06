@@ -5892,6 +5892,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/absences/assignment-warning": {
+        parameters: {
+            query: {
+                user_id: string;
+                from_date?: string;
+                to_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Advisory absence warnings of a proposed assignment (TRG-PROP-5, 0.15.4120)
+         * @description Warns when the chosen person is absent on the day or in the range of a proposed assignment (a task, a daily plan row or a booking). Advisory only: nothing is blocked and nothing is saved. Off by default; when the Settings > Interface switch `assignment_warnings.absence` is off the answer is `{enabled: false, warnings: []}`. An absence is named only when the caller may already read it (own, or the people the caller leads); otherwise the list is empty.
+         */
+        get: operations["absenceAssignmentWarning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/absences/{absence_id}": {
         parameters: {
             query?: never;
@@ -23339,6 +23363,11 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.4120 (TRG-PROP-5): the advisory warnings shown when a person is assigned (Settings > Interface). All off by default. */
+        UiAssignmentWarnings: {
+            /** @description Warn when a task, a daily plan row or a booking is assigned to a person who is absent on those days. Advisory only. */
+            absence?: boolean;
+        };
         /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
         UiCalendarFeed: {
             dlp_end?: boolean;
@@ -23415,6 +23444,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
+            assignment_warnings?: components["schemas"]["UiAssignmentWarnings"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
@@ -23440,6 +23470,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
+            assignment_warnings?: components["schemas"]["UiAssignmentWarnings"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
@@ -29857,6 +29888,23 @@ export interface components {
                 [key: string]: unknown;
             };
             position: number;
+        };
+        AbsenceAssignmentWarnings: {
+            /** @description The assignment_warnings.absence switch of Settings > Interface (0.15.4120). */
+            enabled: boolean;
+            warnings: {
+                /** @enum {string} */
+                kind: "absent";
+                /** Format: date */
+                from_date: string;
+                /** Format: date */
+                to_date: string;
+                /** Format: date */
+                overlap_from: string;
+                /** Format: date */
+                overlap_to: string;
+                message: string;
+            }[];
         };
         LinkTriggerInput: {
             register_key: string;
@@ -42087,6 +42135,32 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    absenceAssignmentWarning: {
+        parameters: {
+            query: {
+                user_id: string;
+                from_date?: string;
+                to_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AbsenceAssignmentWarnings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getAbsence: {

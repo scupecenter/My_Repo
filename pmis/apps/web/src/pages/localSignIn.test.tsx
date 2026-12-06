@@ -415,6 +415,8 @@ describe('hybrid mode list', () => {
       // contract 0.15.803 (0824): the field trip request
 
       'POST /field-trips', 'GET /field-trips/open', 'GET /field-trips/status', 'POST /field-trips/escalate',
+      // contract 0.15.4120 (migration 4120): the absence warning at assignment
+      'GET /absences/assignment-warning',
       'GET /registers/procurement/records/:id/readiness', 'POST /list-catalogues/:code/values/import', 'GET /entity-locks',
       'POST /entity-locks/columns/:x/:x', 'DELETE /entity-locks/columns/:x/:x', 'POST /entity-locks/:x/:x', 'DELETE /entity-locks/:x/:x',
       'GET /warehouse/item-columns', 'POST /warehouse/item-columns', 'PATCH /warehouse/item-columns/:code', 'GET /warehouse/items',

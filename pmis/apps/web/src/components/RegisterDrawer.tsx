@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
+import { AbsenceAssignWarning } from '@/components/AbsenceAssignWarning';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useUiFeatures } from '@/api/uiFeatures';
@@ -379,6 +380,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <p className="text-mute">{t('p4c.save_warn_note')}</p>
           </div>
         )}
+        {key === 'car_dispatcher' && <AbsenceAssignWarning userId={(data.engineer_user_id as string | undefined) || null} from={(data.from_date as string | undefined) || null} to={(data.to_date as string | undefined) || null} testid="reg-absence-warning" />}
         {OWNER_NOTE[key] && <p className="rounded-md bg-card2 p-3 text-sm" data-testid="reg-owner-note">{t(OWNER_NOTE[key])}</p>}
         {src && record?.site_id && (
           <p className="flex items-center gap-2 rounded-md bg-openBg p-3 text-sm text-openInk" data-testid="reg-source">

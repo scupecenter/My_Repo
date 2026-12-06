@@ -896,6 +896,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/field-trips/open'],
   ['get', '/field-trips/status'],
   ['post', '/field-trips/escalate'],
+  // Contract 0.15.4120 (migration 4120): the advisory absence warnings of a proposed assignment (TRG-PROP-5).
+  ['get', '/absences/assignment-warning'],
   ['get', '/registers/procurement/records/:id/readiness'],
   ['post', '/list-catalogues/:code/values/import'],
   ['get', '/entity-locks'],
