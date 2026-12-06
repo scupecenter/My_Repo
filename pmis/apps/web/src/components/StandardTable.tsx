@@ -5,6 +5,8 @@ import type { ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
+import { useLabelLinks, useLabels, type LabelKind } from '@/api/labels';
+import { LabelPicker } from '@/components/LabelPicker';
 
 /**
  * The table standard for the small tables of a detail page (the tabs of the site page, and any table with a few dozen rows that is read from one
@@ -31,7 +33,7 @@ export type StdCol<T> = {
   multi?: boolean;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, labelsKind, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -70,17 +72,41 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   total?: number;
   /** content under the toolbar (summaries) */
   children?: ReactNode;
+  /** WH-26: the table gains the caller's own labels: a chips + picker column and a "filter by my label" select. Personal: only the caller's labels show. */
+  labelsKind?: LabelKind;
 }) {
   const { t } = useTranslation();
   const [own, setOwn] = useState('');
   const server = onQuery !== undefined;
   const q = server ? query ?? '' : own;
   const setQ = server ? onQuery : setOwn;
-  const defs: ColDef[] = useMemo(() => cols.map((c) => ({ id: c.id, w: c.w, min: c.min, max: c.max, pinned: c.pinned, off: c.off })), [cols]);
+  const labelsQ = useLabels(!!labelsKind);
+  const linksQ = useLabelLinks(labelsKind ?? null);
+  const [labelFilter, setLabelFilter] = useState('');
+  const linksByRef = useMemo(() => new Map((linksQ.data ?? []).map((x) => [x.ref_id, x.label_ids])), [linksQ.data]);
+  const labelCol: StdCol<T> | null = useMemo(() => !labelsKind ? null : {
+    id: 'labels',
+    label: t('labels.column'),
+    w: 170,
+    multi: true,
+    cell: (r: T) => <LabelPicker kind={labelsKind} refId={rowId(r)} />,
+    text: (r: T) => (linksByRef.get(rowId(r)) ?? []).map((id) => labelsQ.data?.find((l) => l.id === id)?.name ?? '').filter(Boolean).join(', '),
+  }, [labelsKind, rowId, linksByRef, labelsQ.data, t]);
+  const allCols = useMemo(() => (labelCol ? [...cols, labelCol] : cols), [cols, labelCol]);
+  const defs: ColDef[] = useMemo(() => allCols.map((c) => ({ id: c.id, w: c.w, min: c.min, max: c.max, pinned: c.pinned, off: c.off })), [allCols]);
   const tbl = useTablePrefs(screen, defs);
-  const byId = useMemo(() => new Map(cols.map((c) => [c.id, c])), [cols]);
+  const byId = useMemo(() => new Map(allCols.map((c) => [c.id, c])), [allCols]);
   const needle = server ? '' : q.trim().toLowerCase();
-  const shown = useMemo(() => (needle ? rows.filter((r) => cols.some((c) => !c.action && c.text(r).toLowerCase().includes(needle))) : rows), [rows, cols, needle]);
+  const shown = useMemo(() => {
+    const out = needle ? rows.filter((r) => allCols.some((c) => !c.action && c.text(r).toLowerCase().includes(needle))) : rows;
+    return labelsKind && labelFilter ? out.filter((r) => (linksByRef.get(rowId(r)) ?? []).includes(labelFilter)) : out;
+  }, [rows, allCols, needle, labelsKind, labelFilter, linksByRef, rowId]);
+  const labelFilterEl = labelsKind ? (
+    <select className="input w-auto py-1 text-xs" value={labelFilter} aria-label={t('labels.filter_kind')} title={t('labels.filter_kind')} data-testid={`${testid}-label-filter`} onChange={(e) => setLabelFilter(e.target.value)}>
+      <option value="">{t('labels.filter_all')}</option>
+      {(labelsQ.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+    </select>
+  ) : null;
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
@@ -88,8 +114,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       views={views}
       filter={filter}
       search={<SearchBox value={q} onChange={setQ} testid={searchTestId ?? `${testid}-search`} placeholder={t('tstd.search_table')} />}
-      extra={extra}
-      count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle ? shown.length : total ?? rows.length} active={!!q.trim()} onClear={() => setQ('')} />}
+      extra={<>{extra}{labelFilterEl}</>}
+      count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle || labelFilter ? shown.length : total ?? rows.length} active={!!q.trim() || !!labelFilter} onClear={() => { setQ(''); setLabelFilter(''); }} />}
       primary={primary}
       layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
       columns={<ColumnMenu density={false} api={tbl} label={label} />}

@@ -44,6 +44,27 @@ describe('personal labels', () => {
     await api.post(`/labels/${a.id}/archive`);
   });
 
+  it('WH-26: snags, companies and warehouse items take labels and My labels links back to them', async () => {
+    await signIn('pm');
+    const a = await api.post<{ id: string }>('/labels', { body: { name: 'Field', colour: 'teal' } });
+    const types = await api.get<{ items: { id: string; stream: string | null }[] }>('/snag-types');
+    const ty = types.items[0]!;
+    const site = siteIdOf(0);
+    const snag = await api.post<{ id: string; site_id: string }>(`/sites/${site}/snags`, { body: { snag_type_id: ty.id, scope: ty.stream ?? 'CW', title: 'Cracked feeder', severity: 'MINOR' } });
+    const company = crypto.randomUUID();
+    const item = crypto.randomUUID();
+    await api.post(`/labels/${a.id}/assign`, { body: { kind: 'snag', ref_id: snag.id } });
+    await api.post(`/labels/${a.id}/assign`, { body: { kind: 'company', ref_id: company } });
+    await api.post(`/labels/${a.id}/assign`, { body: { kind: 'warehouse_item', ref_id: item } });
+    expect((await api.get<{ items: { ref_id: string }[] }>('/labels/links', { query: { kind: 'snag' } })).items.map((x) => x.ref_id)).toEqual([snag.id]);
+    expect(await code(api.post(`/labels/${a.id}/assign`, { body: { kind: 'warehouse_move', ref_id: item } }))).toBe('422:validation_failed');
+    renderApp(<MyLabels />, { route: '/my-labels' });
+    expect(await screen.findByTestId('labels-group-Field')).toBeInTheDocument();
+    expect(await screen.findByTestId(`labels-company-${company}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`labels-item-${item}`)).toBeInTheDocument();
+    await api.post(`/labels/${a.id}/archive`);
+  });
+
   it('ENG-9a: a task and a document slot take a personal label', async () => {
     await signIn('pm');
     const a = await api.post<{ id: string }>('/labels', { body: { name: 'Gamma', colour: 'blue' } });
