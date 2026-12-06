@@ -1,7 +1,7 @@
 import { fileLimit } from '../file-limits/file-limits';
 import { problems } from '../common/problem';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { orgCurrency } from '../org-currency/org-currency';
