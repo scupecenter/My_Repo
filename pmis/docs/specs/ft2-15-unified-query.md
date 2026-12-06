@@ -20,7 +20,7 @@ Nothing about visibility changes. Each kind is checked by the server with the sa
 `unified_query.page_size` (10 to 50, default 25) and `unified_query.show_snippets` (default on), through the existing catalogue.
 
 ## Data
-No table. Migration 8602 only adds two rows to `system_values_catalogue()`, patched in place. No grant, role, policy or permission key.
+No table. Migration 8602 adds two rows to `system_values_catalogue()` and the `unified-query` -> `my_work` line of `sv_screen_module()`, both patched in place. No grant, role, policy or permission key; saved queries reuse the saved_views tables.
 
-## Not in this slice
-Saved queries on the server (the saved views list is tied to a fixed set of list screens and its access function, which this work must not touch) and a menu entry (reached from Ctrl+K and by address).
+## Saved queries and menu entry
+The screen carries the server saved-views bar (screen `unified-query`, filters q/region_id/types): save, list (mine and shared with me), run, update, deactivate (the saved-views delete), share by audience (everyone/roles/groups/people/regions within the caller's views.share scope), default and pin. Permissions and audit are the existing saved-views ones: a private query is owner-only, a shared one needs the audience plus `my_work` view (migration 8602 maps the screen to that module), a shared region filter must stay inside the sharer's regions, and every change is versioned and audited. Running a shared query never widens search visibility, which stays per kind. The side menu has a Unified query entry (home group, shown with `my_work`, like the Field entry); Ctrl+K and the address keep working.
