@@ -41,7 +41,6 @@ const INBOX_SEED = { tabs_enabled: true, default_tab: 'all', priority_kinds: ['m
 const DASH_NUMBER_FORMAT_SEED = { grouping: true, arabic_digits: false };
 const DASH_EMPTY_STATE_SEED = { na_label: false, empty_actions: false };
 const DASH_DEFAULT_FILTER_SEED = { enabled: false, banner: true };
-const DASH_DEFAULT_FILTER_SEED = { enabled: false, banner: true };
 const DASH_COMPARE_ALL_SEED = { all_cards: false, remember: false };
 const DASH_KEYBOARD_SEED = { card_keys: false, still: false };
 const DASH_PRINT_SEED = { filter_header: false, card_csv: false };
