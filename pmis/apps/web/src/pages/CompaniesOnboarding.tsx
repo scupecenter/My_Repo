@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
@@ -34,6 +35,7 @@ export function CompaniesOnboarding() {
   });
   return (
     <section className="space-y-4" data-testid="page-company-onboarding">
+      <PrintViewButton title={t('companyOnb.page_title')} />
       <h2 className="text-lg font-bold">{t('companyOnb.page_title')}</h2>
       <div className="card flex flex-wrap items-end gap-2 p-3" data-testid="companies-bulk" role="group" aria-label={t('companyOnb.bulk_title')}>
         <span className="text-sm font-semibold" data-testid="companies-picked">{t('companyOnb.picked', { count: picked.length })}</span>

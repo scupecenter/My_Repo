@@ -21,7 +21,7 @@ export function OnlineSessions() {
   if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
   return (
     <div data-testid="page-online-sessions" className="space-y-3">
-      <PageHeader title={t('nav.logs.online')} subtitle={t('logs.online_subtitle', { seconds: ONLINE_POLL_MS / 1000 })} />
+      <PageHeader print title={t('nav.logs.online')} subtitle={t('logs.online_subtitle', { seconds: ONLINE_POLL_MS / 1000 })} />
       {q.isLoading ? <LoadingSkeleton /> : (
         <div className="card overflow-x-auto"><table className="w-full text-sm">
           <thead className="border-b border-line bg-card2 text-mute"><tr>{['user', 'started', 'last', 'screen', 'device', 'ip', 'auth'].map((k) => <th key={k} className="p-2 text-start">{t(`logs.o_${k}`)}</th>)}<th className="p-2" /></tr></thead>

@@ -1,4 +1,5 @@
 import { Check, Eraser, Mail, RotateCcw, ShieldOff, Trash2, UserPlus, UserRoundPlus, UserX, X } from 'lucide-react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -220,6 +221,7 @@ export function Users() {
   return (
     <div data-testid="page-users">
       {online ? <OnlineNow embedded /> : listView === 'invitations' ? <InvitationsTab /> : listView === 'email_changes' ? <EmailChangesTab /> : listView === 'phone_changes' ? <PhoneChangesTab /> : listView === 'departments' ? <Departments /> : <>
+      <PrintViewButton title={t('users.title')} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className="input max-w-64" data-testid="users-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         <select className="input w-auto" data-testid="users-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>

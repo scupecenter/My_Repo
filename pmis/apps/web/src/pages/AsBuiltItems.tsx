@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react';
+import { PrintViewButton } from '@/components/PrintAction';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -67,6 +68,7 @@ export function AsBuiltItems() {
     <div data-testid="page-asbuilt-items">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="me-3 text-2xl font-bold">{t('asb.title')}</h1>
+        <PrintViewButton title={t('asb.title')} />
         <select className="input w-auto" aria-label={t('asb.section')} data-testid="asb-filter-section" value={section} onChange={(e) => setSection(e.target.value)}>
           <option value="">{t('asb.all_sections')}</option><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option>
         </select>
