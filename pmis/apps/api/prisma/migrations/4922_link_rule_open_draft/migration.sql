@@ -289,7 +289,12 @@ BEGIN
                  (SELECT x.module_key FROM public.register_definitions x WHERE x.register_key = t.register_key)
             FROM public.reg_entry_holders(t.register_key, n.region_id) h;
         ELSE
+          -- the draft is opened by the rule, not typed by the approver: the approver need not hold the entry level of the draft's register, so the actor is paused
+          -- for this one call (app_ctx_pause, 0069; the same way the legacy HLC migration opens its drafts) and the entry guard of the scope rows is not asked.
+          -- The guard and every grant are unchanged; the draft goes to the entry holders as before.
+          PERFORM public.app_ctx_pause(true);
           draft := public.fa_new_draft(t.register_key, nullif(t.params ->> 'record_type', ''), n.site_id, n.region_id, public.link_rule_draft_data(t.id, n.id));
+          PERFORM public.app_ctx_pause(false);
           INSERT INTO public.link_trigger_proposals (trigger_id, source_record, target_entity, target_record, target_register, target_field, before_value, after_value, status, new_record, closed_at)
           VALUES (t.id, n.id, (SELECT r.entity_id FROM public.register_records r WHERE r.id = draft), draft, t.register_key, t.field_code, NULL, n.entity_id::text, 'applied', draft, now());
         END IF;
