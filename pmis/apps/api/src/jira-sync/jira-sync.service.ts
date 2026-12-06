@@ -52,7 +52,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** The `jira` system-values group as flat config, with the catalogue defaults when nothing is set. */
-  private async config(): Promise<JiraConfig> {
+  private async jiraConfig(): Promise<JiraConfig> {
     const r = await this.db.tx.$queryRaw<{ j: { items: { key: string; value: unknown }[] }[] }[]>`SELECT system_values_json('jira'::text) AS j`;
     const items = r[0]!.j.items;
     const val = (k: string) => items.find((i) => i.key === k)?.value;
@@ -66,7 +66,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   /** GET /integrations/jira/status */
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
-    const cfg = await this.config();
+    const cfg = await this.jiraConfig();
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT jira_sync_info_json() AS j`;
     return {
       ...cfg,
@@ -95,7 +95,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   private async tick(): Promise<void> {
     let cfg: JiraConfig;
     try {
-      cfg = await this.config();
+      cfg = await this.jiraConfig();
     } catch {
       return;
     }
@@ -108,7 +108,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async fetchIssues(): Promise<JiraIssue[] | null> {
     const j = this.config.jira;
     if (!j?.baseUrl || !j.email || !j.token || !j.projectKey) return null;
-    const cfg = await this.config().catch(() => null);
+    const cfg = await this.jiraConfig().catch(() => null);
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);
     if (!url) return null;
     try {
