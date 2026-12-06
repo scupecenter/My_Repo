@@ -5,8 +5,8 @@ import { beginAs, makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, taskDef } from './wf-helpers';
 
 /**
- * Migration 1561 (S3): sla_missing_attachment_alerts() tells the holder of a started step that a mandatory attachment is still missing after a share of its SLA.
- * Migration 1560 (S1): sla_start_alerts() tells the holder of a step that nobody has started it once the step has been open for a share of its SLA.
+ * Migration 2797 (S3): sla_missing_attachment_alerts() tells the holder of a started step that a mandatory attachment is still missing after a share of its SLA.
+ * Migration 2796 (S1): sla_start_alerts() tells the holder of a step that nobody has started it once the step has been open for a share of its SLA.
  * Off by default; once per opening; only the holder when to_leads is off; a step inside the share is left alone.
  */
 const REGION = 7;
@@ -58,7 +58,7 @@ async function setSection(section: Record<string, unknown>): Promise<void> {
   );
 }
 
-describe('sla_start_alerts (1560, S1)', () => {
+describe('sla_start_alerts (2796, S1)', () => {
   it('is off by default, alerts the holder once per opening after the share of the SLA, and leaves a young step alone', async () => {
     const holder = await makeUser(db, { status: 'active' });
     await addAssignment(db, holder.id, { regions: [REGION], modules: ['sites'] });
@@ -89,7 +89,7 @@ describe('sla_start_alerts (1560, S1)', () => {
   });
 });
 
-describe('sla_missing_attachment_alerts (1561, S3)', () => {
+describe('sla_missing_attachment_alerts (2797, S3)', () => {
   it('is off by default and alerts the holder once, only while a mandatory attachment is missing and the share of the SLA has passed', async () => {
     const holder = await makeUser(db, { status: 'active' });
     await addAssignment(db, holder.id, { regions: [REGION], modules: ['sites'] });
@@ -126,11 +126,11 @@ describe('sla_missing_attachment_alerts (1561, S3)', () => {
 });
 
 /**
- * Migration 1562 (S2, R10): sla_clock_alerts() writes the clock and warning notices. Off by default (no clock, no warning, no escalation). A register clock tells the holder once when it
+ * Migration 2798 (S2, R10): sla_clock_alerts() writes the clock and warning notices. Off by default (no clock, no warning, no escalation). A register clock tells the holder once when it
  * is past its end (sla_record_breach) and once when warn_at_pct of its days have passed (sla_record_warning); the Team Leads (else the admins) get sla_record_overdue once the clock is
  * overdue_after_days past its end. A step with an SLA rule gets sla_task_warning (holder) and sla_task_overdue (Team Leads). Every notice is once per clock run.
  */
-describe('sla_clock_alerts (1562, S2 and R10)', () => {
+describe('sla_clock_alerts (2798, S2 and R10)', () => {
   const REG = 'meetings';
   const FROM = `sla_from_${randomBytes(3).toString('hex')}`;
   const TO = `sla_to_${randomBytes(3).toString('hex')}`;
