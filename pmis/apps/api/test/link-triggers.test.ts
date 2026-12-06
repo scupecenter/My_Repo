@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, makeAdmin, superDb } from './helpers';
+import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 
 /**
@@ -82,12 +82,16 @@ describe('link rule that opens a draft (migration 3905, Q7)', () => {
     await beginAs(db, adminId);
     const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
     const site = await makeSite(db, REGION, { prefix: 'LDR' });
+    // The entry guard (reg_scope_entry_guard) refuses a person who is not an L1 holder of the row of the Matrix. The test records are made and approved as a
+    // job would (no acting person), the same way a batch or a job writes them; the rest of the test runs as the admin again.
     const approve = async (code: string) => {
+      await beginAs(db, null);
       const r = (await db.query(
         `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
          VALUES (gen_random_uuid(), $1, $2, $3, false, false, 'entry', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
         [k.target_register, site.id, REGION, adminId, JSON.stringify({ code })])).rows[0];
       await db.query(`UPDATE register_records SET is_current = true, state = 'approved' WHERE id = $1`, [r.id]);
+      await beginAs(db, adminId);
       return r as { id: string; entity_id: string };
     };
     const drafts = async (entity: string) => (await db.query(`SELECT id, state, data FROM register_records WHERE register_key = $1 AND data ->> $2 = $3`, [k.register_key, k.field_code, entity])).rows;
@@ -123,6 +127,47 @@ describe('link rule that opens a draft (migration 3905, Q7)', () => {
     // a rule that would close a loop of registers is refused
     const back = (await db.query(`SELECT k2.register_key, k2.field_code FROM register_links k2 WHERE k2.is_active AND k2.register_key = $1 AND k2.target_register = $2 LIMIT 1`, [k.target_register, k.register_key])).rows[0];
     if (back) await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{}'::jsonb, false, 'Would close a loop') AS j`, [back.register_key, back.field_code]), /./);
+    await db.query('ROLLBACK');
+  });
+
+  it('opens the draft when the approver holds no entry level of the draft register (job-style, the entry guard is unchanged)', async () => {
+    const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
+        JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
+       WHERE k.is_active AND k.register_key <> k.target_register ORDER BY k.sort_order, k.register_key, k.field_code LIMIT 1`)).rows[0] as { register_key: string; field_code: string; target_register: string } | undefined;
+    expect(pick, 'a declared link between two registers').toBeTruthy();
+    const k = pick!;
+    await db.query('BEGIN');
+    const plain = await makeUser(db);                              // no role, no assignment: holds no entry level anywhere
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: 'LNH' });
+    const id = (await db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"daily_cap":5}'::jsonb, false, 'Add the test rule') AS j`, [k.register_key, k.field_code])).rows[0].j.id as string;
+    await beginAs(db, null);                                       // the record under test is written like a job writes it
+    const rec = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), $1, $2, $3, false, false, 'entry', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
+      [k.target_register, site.id, REGION, adminId, JSON.stringify({ code: 'LNH-A' })])).rows[0] as { id: string; entity_id: string };
+    await db.query(`UPDATE register_records SET is_current = true, state = 'approved' WHERE id = $1`, [rec.id]);
+    await beginAs(db, adminId);
+    await db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"daily_cap":5}'::jsonb, true, 'Switch the test rule on') AS j`, [id]);
+    const drafts = async () => (await db.query(`SELECT id, state FROM register_records WHERE register_key = $1 AND data ->> $2 = $3`, [k.register_key, k.field_code, rec.entity_id])).rows;
+    expect(await drafts()).toHaveLength(0);
+
+    await beginAs(db, plain.id);                                   // the approver: a person who is not an entry holder of the draft register
+    const held = (await db.query(`SELECT count(*)::int AS n FROM reg_entry_holders($1, $2) h WHERE h.user_id = $3`, [k.register_key, REGION, plain.id])).rows[0].n;
+    expect(held).toBe(0);
+    await db.query('SELECT link_rule_open_drafts($1::uuid) AS n', [rec.id]);
+    const opened = await drafts();
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject({ state: 'entry' });
+    // no real failure was written for this rule
+    expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'link_rule_failed' AND entity_id = $1`, [id])).rows[0].n).toBe(0);
+    // the guard itself is unchanged: the same person typing an entry record into that register is still refused
+    await db.query('SAVEPOINT g');
+    await expect(db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), $1, $2, $3, false, 'entry', 1, 3, 0, $4, $5::jsonb)`,
+      [k.register_key, site.id, REGION, plain.id, JSON.stringify({ code: 'LNH-X' })])).rejects.toThrow(/not_eligible_holder|not an entry holder/);
+    await db.query('ROLLBACK TO g');
     await db.query('ROLLBACK');
   });
 });
