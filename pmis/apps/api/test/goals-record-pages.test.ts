@@ -41,10 +41,11 @@ describe('goals and record pages (4245)', () => {
         `INSERT INTO public.register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
          VALUES (gen_random_uuid(), 'procurement', $1, $2, false, true, 'approved', 1, 3, 0, $3, $4::jsonb) RETURNING entity_id`,
         [site.id, REGION, adminId, JSON.stringify({ scope: 'CW', delivery: 'Outsourced', pr_no: pr, pr_date: '2026-01-05', order_status: 'Open' })]);
+      const base = Number(((await db.query(`SELECT public.goal_key_result_refresh($1::uuid) AS r`, [kr.id])).rows[0].r).current);
       const r1 = (await ins('PR-G1')).rows[0].entity_id;
       await ins('PR-G2');
       const ref = (await db.query(`SELECT public.goal_key_result_refresh($1::uuid) AS r`, [kr.id])).rows[0].r;
-      expect(Number(ref.current)).toBe(2);
+      expect(Number(ref.current) - base).toBe(2);
       const health = (await db.query(`SELECT public.goal_health($1::uuid) AS r`, [goal.id])).rows[0].r;
       expect(Number(health.progress_pct)).toBe(100);
       expect(health.status).toBe('on_track');
