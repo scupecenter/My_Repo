@@ -197,6 +197,7 @@ ALTER TABLE public.report_delivery_contacts OWNER TO pmis_definer;
 REVOKE ALL ON public.report_delivery_contacts FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.report_delivery_contacts TO pmis_definer;
 GRANT SELECT ON public.company_contacts, public.external_parties TO pmis_definer;
+GRANT SELECT, UPDATE ON public.report_delivery_contacts TO pmis_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN
