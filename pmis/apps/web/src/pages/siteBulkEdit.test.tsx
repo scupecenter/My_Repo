@@ -106,17 +106,17 @@ describe('Site Master wide table: dependent lists', () => {
   ].map(([code, parent], i) => ({ site_id: `a0000000-0000-4000-8000-00000000000${i + 1}`, site_code: code, row_no: i + 1, values: { '4': 'Name', '24': parent, '33': null }, cells: {
     '24': { task_id: `p${i}`, version: 1, editable: true, values: 'region', input_type: 'list', options: [{ value: 'WEST', label_en: 'West', label_ar: null }, { value: 'EAST', label_en: 'East', label_ar: null }] },
     '33': { task_id: `c${i}`, version: 1, editable: true, values: 'city', input_type: 'list', parent_ord: 24, options: [
-      { value: 'TIP', label_en: 'Tripoli', label_ar: null, parent: 'WEST' }, { value: 'MSR', label_en: 'Misrata', label_ar: null, parent: 'WEST' }, { value: 'BNG', label_en: 'Benghazi', label_ar: null, parent: 'EAST' }] },
+      { value: 'TIP', label_en: 'City One', label_ar: null, parent: 'WEST' }, { value: 'MSR', label_en: 'City Two', label_ar: null, parent: 'WEST' }, { value: 'BNG', label_en: 'City Three', label_ar: null, parent: 'EAST' }] },
   } })) })));
 
   it('the editor offers only the children of the parent value of the same row, and asks for the parent first when there is none', async () => {
     await signIn('pm'); rows();
     renderApp(<App />, { route: '/sites?layout=wide' });
     await userEvent.click(await screen.findByTestId('wide-edit-S360-001-33'));
-    expect(within(screen.getByTestId('wide-input-S360-001-33')).getAllByRole('option').map((o) => o.textContent)).toEqual(['None', 'Tripoli', 'Misrata']);
+    expect(within(screen.getByTestId('wide-input-S360-001-33')).getAllByRole('option').map((o) => o.textContent)).toEqual(['None', 'City One', 'City Two']);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByTestId('wide-edit-S360-002-33'));
-    expect(within(screen.getByTestId('wide-input-S360-002-33')).getAllByRole('option').map((o) => o.textContent)).toEqual(['None', 'Benghazi']);
+    expect(within(screen.getByTestId('wide-input-S360-002-33')).getAllByRole('option').map((o) => o.textContent)).toEqual(['None', 'City Three']);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByTestId('wide-edit-S360-003-33'));
     expect(within(screen.getByTestId('wide-input-S360-003-33')).getAllByRole('option').map((o) => o.textContent)).toEqual(['None']);
