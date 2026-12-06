@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Tabs } from '@/components/ui';
 import { useSearchParams } from 'react-router-dom';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { ContractorsReports, type CompanySection } from './ContractorsReports';
@@ -26,14 +27,8 @@ export function Companies() {
         <h1 className="text-2xl font-bold">{t('companies.title')}</h1>
         <span className="ms-auto"><ScreenSettingsLink screen="register_contractors" /></span>
       </div>
-      <div role="tablist" aria-label={t('companies.tabs')} className="flex flex-wrap gap-1 border-b border-line" data-testid="companies-tabs">
-        {TABS.map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} title={t(`companies.tab_${k}_hint`)} data-testid={`companies-tab-${k}`}
-            className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-accent' : 'text-mute'}`} onClick={() => go(k)}>
-            {t(`companies.tab_${k}`)}
-          </button>
-        ))}
-      </div>
+      <Tabs label={t('companies.tabs')} testid="companies-tabs" value={tab} onChange={go}
+        tabs={TABS.map((k) => ({ key: k, label: t(`companies.tab_${k}`), title: t(`companies.tab_${k}_hint`), testid: `companies-tab-${k}` }))} />
       {tab === 'list' ? <RegisterPage registerKey="contractors" /> : tab === 'onboarding' ? <CompaniesOnboarding /> : <ContractorsReports section={SECTION[tab]} />}
     </div>
   );
