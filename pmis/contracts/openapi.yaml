@@ -1,6 +1,8 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
+  version: 0.15.5064
+  version: 0.15.1702
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
@@ -504,6 +506,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.5064 (2026-12-01): m208 steps 1-2, the BI feed core (migration 1701, mirror `db/sql/1701_bi_feed.sql`). Additive and off by default. New `GET /bi/datasets` and `GET /bi/datasets/{key}`: a read-only JSON feed of the report datasets for BI tools, behind the `integrations.bi_feed` setting (switch, row cap 100..5000, owner accounts), a personal token with the standalone scope `reports:bi_read`, a gate that reads as the caller (rights and region RLS apply) and one `bi_feed_read` audit row per read. `GET`/`PUT /settings/bi-feed` for the System Admin through the audited door. No new role or permission key.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
@@ -10575,8 +10578,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiDatasets
-      summary: The datasets of the BI feed (0.15.1702)
-      description: 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+      summary: The datasets of the BI feed (0.15.5064)
+      description: 0.15.5064. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
       responses:
         '200':
           description: The datasets.
@@ -10603,8 +10606,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiDatasetRows
-      summary: One page of a BI dataset (0.15.1702)
-      description: 0.15.1702. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
+      summary: One page of a BI dataset (0.15.5064)
+      description: 0.15.5064. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
@@ -10648,8 +10651,8 @@ paths:
     get:
       tags: [settings]
       operationId: getBiFeedSetting
-      summary: The BI feed setting (0.15.1702)
-      description: 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+      summary: The BI feed setting (0.15.5064)
+      description: 0.15.5064. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
       responses:
         '200':
           description: The setting.
@@ -10661,8 +10664,8 @@ paths:
     put:
       tags: [settings]
       operationId: putBiFeedSetting
-      summary: Change the BI feed setting (0.15.1702)
-      description: 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+      summary: Change the BI feed setting (0.15.5064)
+      description: 0.15.5064. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
