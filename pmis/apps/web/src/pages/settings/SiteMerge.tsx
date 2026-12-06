@@ -4,6 +4,7 @@ import { lookupSiteCodes, useSiteMerge, useSiteMergePreview, type SiteMergeChoic
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { ImpactNotice } from '@/components/ImpactNotice';
 
 /**
  * Settings > Data > Merge duplicate sites (extra item 6, migration 0823). Pick the Site ID that stays and the duplicate; the preview shows what moves, what stays on the hidden
@@ -78,7 +79,9 @@ export function SiteMerge() {
         <FormDialog open onClose={() => setOpen(false)} testid="sm-dialog" title={t('siteMerge.title')} busy={merge.isPending} error={merge.isError ? errText(merge.error, t) : null}
           onSubmit={(reason) => merge.mutate({ keep: sites.keep!.id, duplicate: sites.duplicate!.id, reason, resolutions: list }, {
             onSuccess: (r) => { toast(t('settings.audited')); setOpen(false); setDone(t('siteMerge.done', { dup: r.duplicate.site_code, keep: r.keep.site_code })); setSites(null); },
-          })} />
+          })}>
+          <ImpactNotice kind="site" id={sites.duplicate.id} />
+        </FormDialog>
       )}
     </section>
   );
