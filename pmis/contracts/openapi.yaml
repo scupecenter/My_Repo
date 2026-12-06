@@ -27815,6 +27815,7 @@ components:
         - file_too_large
         - file_rejected
         - template_rejected
+        - template_too_large
         - duplicate
         - rate_limited
         - account_locked
