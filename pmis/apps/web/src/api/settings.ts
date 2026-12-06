@@ -821,6 +821,9 @@ export const useConfigVersionAct = () => {
       return api.post(`${p}/${a.op}`, { version: a.head, body: { reason: a.reason } });
     },
     onSettled: () => refresh(qc, 'configVersions'),
+  });
+};
+
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
 export const useSetCalendarEngine = () => {
