@@ -1,8 +1,9 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScoreRanking, type CompanyScore } from '@/api/companyScore';
 import { useContractorPerformance } from '@/api/settings';
+import { DataTable } from '@/components/DataTable';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
 import { bestFirst, scoreTone, typeSummary } from '@/lib/companyScoreGroups';
 import { MonthRanking } from '@/components/ScoreHistory';
@@ -60,22 +61,21 @@ export function CompanyScoreRanking() {
       )}
       {q.data && !shown.length && <p className="text-sm">{t('companyScore.none')}</p>}
       {!!shown.length && view === 'table' && (
-        <table className="w-full text-sm">
-          <thead className="text-mute"><tr><th className="p-2 text-start">#</th><th className="p-2 text-start">{t('companyScore.company')}</th><th className="p-2 text-start">{t('companyScore.total')}</th><th className="p-2" /></tr></thead>
-          <tbody>
-            {shown.map((s, i) => (
-              <Fragment key={s.party_id}>
-                <tr className="border-t border-line align-top" data-testid={`rank-${s.name}`}>
-                  <td className="p-2">{i + 1}</td>
-                  <td className="p-2 font-semibold">{s.name}</td>
-                  <td className="p-2">{total(s)}</td>
-                  <td className="p-2"><button className="btn" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button></td>
-                </tr>
-                {open === s.party_id && <tr><td colSpan={4} className="p-2"><CompanyScoreBody s={s} bound={bound} /></td></tr>}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          headClass="text-mute"
+          rows={shown}
+          rowKey={(s) => s.party_id}
+          rowClass="border-t border-line align-top"
+          rowTestId={(s) => `rank-${s.name}`}
+          detail={(s) => open === s.party_id ? <tr><td colSpan={4} className="p-2"><CompanyScoreBody s={s} bound={bound} /></td></tr> : null}
+          cols={[
+            { id: 'n', head: '#', th: 'text-start', cell: (s) => shown.indexOf(s) + 1 },
+            { id: 'company', head: t('companyScore.company'), th: 'text-start', td: 'font-semibold', cell: (s) => s.name },
+            { id: 'total', head: t('companyScore.total'), th: 'text-start', cell: (s) => total(s) },
+            { id: 'open', head: null, cell: (s) => <button className="btn" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button> },
+          ]}
+          thClass="p-2"
+        />
       )}
       {!!shown.length && view === 'cards' && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="rank-cards">
