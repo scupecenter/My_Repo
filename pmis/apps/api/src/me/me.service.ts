@@ -12,7 +12,7 @@ import { AssignmentDto, GroupRef, UserDto, UsersRepo } from '../users/users.repo
 export const NAV_KEYS = [
   'my_work', 'approvals', 'sites', 'dashboard', 'templates', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation',
   'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'admin.online', 'audit', 'messages', 'announcements',
-  'inbox', 'workload', 'status_updates',
+  'inbox', 'workload', 'status_updates', 'ask',
   // Registers & Logs and the Dismantle sub-menu of Site Master: a System Admin (or a full delegate) sees every register.
   'procurement', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness',
   'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'financial_advances', 'dismantle',
@@ -157,6 +157,8 @@ export class MeService {
     nav.add('messages');
     // Phase 4b: the inbox is for every active user; the status updates follow Sites; the workload and time-in-state view needs Reports as well as Sites.
     nav.add('inbox');
+    // N-140 (migration 3210): Ask is for every active user too; the menu entry itself appears only while ask.features is on (the web shell reads the public flags).
+    nav.add('ask');
     if (nav.has('sites')) nav.add('status_updates');
     // 0149 (W7): the Daily Plan lists sites; the Site Register right opens it as well as its own module (the region scope applies in the database)
     if (nav.has('sites')) nav.add('daily_plan');
