@@ -1,5 +1,6 @@
 import { MENU_W } from '@/lib/popoverWidth';
 import { useExtra } from '@/lib/uiExtras';
+import { useSyncCurrencies } from '@/api/currencies';
 import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
@@ -75,6 +76,7 @@ function ShellFrame() {
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true);
+  useSyncCurrencies(!!me.data);
   useSyncOrgCurrency(!!me.data);
   const notes = useNotifications(true);
   const session = useSession();
