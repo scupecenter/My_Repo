@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRecordVersions, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
@@ -141,6 +141,31 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+type VersionRow = RegisterRecord & { version_no?: number; is_current?: boolean };
+/** C3-05: every version of the logical record, newest first; the one in force is marked, the open one is the shown record. */
+function RecordVersions({ registerKey, record, onOpen }: { registerKey: string; record: RegisterRecord; onOpen: (id: string) => void }) {
+  const { t } = useTranslation();
+  const q = useRecordVersions(registerKey, record.id);
+  const items = (q.data ?? []) as VersionRow[];
+  return (
+    <section aria-labelledby="rg-versions" className="mb-3" data-testid="reg-versions">
+      <h3 id="rg-versions" className="mb-1 flex items-center gap-1 font-semibold"><FilePlus2 size={14} />{t('drawer.versions')}</h3>
+      <ol className="space-y-1 text-sm">
+        {items.map((v) => (
+          <li key={v.id} className="flex items-center gap-2" data-testid={`reg-version-${v.version_no ?? 1}`}>
+            <b>v{v.version_no ?? 1}</b>
+            <span className={`chip ${STATE_TONE[v.state]}`}>{t(`regState.${v.state}`)}</span>
+            {v.is_current && <span className="chip bg-card2">{t('drawer.version_in_force')}</span>}
+            {v.id === record.id ? <span className="text-mute">{t('drawer.version_shown')}</span> : <button type="button" className="btn" data-testid={`reg-version-open-${v.version_no ?? 1}`} onClick={() => onOpen(v.id)}>{t('drawer.version_open')}</button>}
+          </li>
+        ))}
+        {q.isSuccess && !items.length && <li className="text-mute">{t('drawer.no_versions')}</li>}
+        {q.isError && <li className="text-mute">{t('registers.history_soon')}</li>}
+      </ol>
+    </section>
   );
 }
 
@@ -557,6 +582,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
         {record && (
           <section {...panelProps('history', tab)}>
+            <RecordVersions registerKey={key} record={record} onOpen={onCreated} />
             <h3 id="rg-history" className="mb-1 flex items-center gap-1 font-semibold"><Clock size={14} />{t('drawer.history')}</h3>
             <ol data-testid="reg-history" className="space-y-1 text-sm">
               {hist.data?.items.map((x) => <li key={x.id} data-previous-path={x.previous_path ? 'true' : undefined}>{t(`step.${x.action}`, { defaultValue: x.action })} · L{x.level} · {x.acted_by?.display_name}{x.self_approval ? ` · ${t('drawer.self_approval')}` : ''}{x.note ? ` — ${x.note}` : ''}{x.previous_path && <span className="chip ms-2 bg-lockBg text-lockInk" data-testid="history-previous-path">{t('drawer.previous_path')}</span>}</li>)}
