@@ -15041,6 +15041,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SLA statistics (0.15.7216)
+         * @description DB-10 and G-D11. Per step, contractor and region: Count of completed SLA clocks, Avg, median, P85, P90 and max working days, Within Max %, Over Max, and the open tasks already past their due date, with a green, amber or red colour by the share within the maximum (`rules`). The caller's own regions apply; the contractor split needs the contractors view. Read only.
+         */
+        get: operations["getDashboardSla"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/wh-units": {
         parameters: {
             query?: never;
@@ -58497,6 +58517,83 @@ export interface operations {
                             count: number;
                             pct: number | null;
                             link: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getDashboardSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SLA statistics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rules: {
+                            green_from_pct: number;
+                            amber_from_pct: number;
+                        };
+                        steps: {
+                            key: string;
+                            name_en: string;
+                            name_ar: string | null;
+                            count: number;
+                            avg: number | null;
+                            median: number | null;
+                            p85: number | null;
+                            p90: number | null;
+                            max: number | null;
+                            within: number;
+                            within_pct: number | null;
+                            over: number;
+                            open_over: number;
+                            /** @enum {string|null} */
+                            colour: "green" | "amber" | "red" | null;
+                        }[];
+                        contractors: {
+                            key: string;
+                            name_en: string;
+                            name_ar: string | null;
+                            count: number;
+                            avg: number | null;
+                            median: number | null;
+                            p85: number | null;
+                            p90: number | null;
+                            max: number | null;
+                            within: number;
+                            within_pct: number | null;
+                            over: number;
+                            open_over: number;
+                            /** @enum {string|null} */
+                            colour: "green" | "amber" | "red" | null;
+                        }[];
+                        regions: {
+                            key: string;
+                            name_en: string;
+                            name_ar: string | null;
+                            count: number;
+                            avg: number | null;
+                            median: number | null;
+                            p85: number | null;
+                            p90: number | null;
+                            max: number | null;
+                            within: number;
+                            within_pct: number | null;
+                            over: number;
+                            open_over: number;
+                            /** @enum {string|null} */
+                            colour: "green" | "amber" | "red" | null;
                         }[];
                     };
                 };
