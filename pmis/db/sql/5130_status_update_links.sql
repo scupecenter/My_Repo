@@ -78,7 +78,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION x_status_edit(p_id uuid, p_version int, p_health text, p_summary text, p_set_links boolean DEFAULT false, p_site uuid DEFAULT NULL, p_task uuid DEFAULT NULL, p_issue uuid DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE actor uuid := public.app_actor(); u public.status_updates%ROWTYPE; seen int[]; b jsonb; errs jsonb := '[]'::jsonb;
+DECLARE actor uuid := public.app_actor(); u public.status_updates%ROWTYPE; seen int[]; lead int[]; b jsonb; errs jsonb := '[]'::jsonb;
   v_ref_site uuid; v_ref_region int;
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -88,6 +88,11 @@ BEGIN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The status update does not exist or is not visible to you.'));
   END IF;
   IF u.author_id <> actor THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the author edits a status update.')); END IF;
+  -- 0040 (X7): the lead right is asked again at the edit; an author who is no longer a lead of the region cannot edit
+  lead := public.wf_actor_regions('overrides.reassign', 'administer');
+  IF lead IS NOT NULL AND (cardinality(lead) = 0 OR u.region_id IS NULL OR NOT (u.region_id = ANY (lead))) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a lead (the reassign grant) of this region, or a System Admin, edits its status update.'));
+  END IF;
   IF p_version IS NOT NULL AND p_version <> u.version THEN PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The status update changed since you read it.')); END IF;
   IF public.cal_today() > u.week_start + 6 THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The week of this update has ended; it can no longer be edited.')); END IF;
   -- 5130 (A1-18): p_set_links replaces the whole link set (a null clears a link); the same rules as x_status_post
