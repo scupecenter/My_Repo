@@ -1,3 +1,4 @@
+import { useSettingsPageBar } from './SettingsShell';
 import { AlertTriangle, CalendarCheck, CheckCircle2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -136,6 +137,8 @@ export function Calendar() {
   const sum = list.data?.summary;
   const wk = days ?? cal.data?.weekend_days ?? [5, 6];
   const bad = !wk.length || wk.length > 6;
+  // SL-2: the weekend card is the one draft-then-save card of this page; its Save and Discard sit in the shell bar (holiday and confirmation actions stay audited one-step dialogs)
+  const inShell = useSettingsPageBar({ id: 'weekend', dirty: !!days, saveDisabled: bad, enabled: true, saveTestId: 'weekend-save', onSave: () => setDlg({ kind: 'weekend' }), onDiscard: () => setDays(null) });
   // Settings, edit in place: the form of a holiday (add, edit, confirm, delete) opens in the table, at its row (the add form above the table)
   const dlgPanel = (
     <>
@@ -164,7 +167,7 @@ export function Calendar() {
         <h2 className="mb-2 font-bold">{t('cal.weekend')}</h2>
         <div className="flex flex-wrap gap-3 text-sm">
           {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" data-testid={`weekend-${d}`} checked={wk.includes(d)} onChange={(e) => setDays(e.target.checked ? [...wk, d] : wk.filter((x) => x !== d))} />{t(`weekday.${d}`)}</label>)}
-          <button className="btn btn-accent" data-testid="weekend-save" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>
+          {inShell ? null : <button className="btn btn-accent" data-testid="weekend-save" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>}
         </div>
         {bad && <p role="alert" className="mt-1 text-xs text-lateInk">{t('cal.weekend_invalid')}</p>}
       </section>
