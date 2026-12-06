@@ -1,5 +1,6 @@
 # Tables allowed without row-level security (tools/check-rls.mjs), one per line, reason after " # ".
-# Every other table must have RLS enabled (a table with RLS and no policy is closed to every non-owner role).
+# Every other table must have RLS enabled and forced (FORCE ROW LEVEL SECURITY, migration 9101; a table with RLS
+# and no policy is closed to every role except a superuser). Tables named here are exempt from both.
 # These tables are instead closed by grants: pmis_app has no direct access, or read-only access to global reference
 # rows; writes go through SECURITY DEFINER functions owned by pmis_definer / pmis_identity_owner / pmis_reset_owner.
 
