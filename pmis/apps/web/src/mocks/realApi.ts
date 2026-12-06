@@ -400,6 +400,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/sla-master-columns'],
   // Contract 0.12.1: work package P7 (apps/api: warehouse; migration 0053). The TE dispatch of the sites (D6), the region WL vendors (D58), the owner data still
   // missing (Q107) and the numbering service (Q106).
+  ['get', '/warehouse/serials/:serial'],
+  ['get', '/warehouse/valuation'],
+  ['put', '/warehouse/valuation'],
   ['get', '/warehouse/dispatch-status'],
   ['get', '/warehouse/materials-flow'],
   ['get', '/warehouse/dispatch-status/:id'],
