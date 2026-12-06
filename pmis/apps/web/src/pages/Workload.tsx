@@ -12,6 +12,7 @@ import { useDurationUnits } from '@/components/InsightPanels';
 import { PlanBaselines } from '@/components/PlanBaselines';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { PersonTag } from '@/components/PersonTag';
+import { PersonFilter } from '@/components/PersonFilter';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
 import { ApiError } from '@/api/client';
 import { heatLevel } from '@/lib/heat';
@@ -32,14 +33,15 @@ function RegionSelect({ value, onChange }: { value: string; onChange: (v: string
 }
 
 /** X5: open and late tasks per holder. A lead (the reassign right) opens the existing B12b reassign decision for one person from here. */
-function WorkloadTable({ region, lead }: { region: string; lead: boolean }) {
+function WorkloadTable({ region, lead, person }: { region: string; lead: boolean; person: string }) {
   const { t } = useTranslation();
   const q = useWorkload({ region_id: region, stage_code: '' });
   const [act, setAct] = useState<UserRef | null>(null);
   if (q.isLoading) return <LoadingSkeleton testid="workload-loading" />;
   if (q.error instanceof ApiError && q.error.status === 403) return <NoPermission testid="workload-forbidden" />;
   if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} testid="workload-error" />;
-  const { items, no_holder } = q.data;
+  const { items: all, no_holder } = q.data;
+  const items = person ? all.filter((r) => r.holder.id === person) : all;
   const maxOpen = Math.max(0, ...items.map((r) => r.open));
   return (
     <>
@@ -150,12 +152,15 @@ export function Workload() {
   const me = useMe(true);
   const [sp, setSp] = useSearchParams();
   const region = sp.get('region_id') ?? '';
-  const setRegion = (v: string) => setSp((p) => { const n = new URLSearchParams(p); if (v) n.set('region_id', v); else n.delete('region_id'); return n; }, { replace: true });
+  const person = sp.get('person') ?? '';
+  const setParam = (k: string, v: string) => setSp((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
+  const setRegion = (v: string) => setParam('region_id', v);
+  const people = useWorkload({ region_id: region, stage_code: '' }).data?.items.map((r) => r.holder) ?? [];
   return (
     <div data-testid="page-workload" className="space-y-4">
       <PageHeader title={t('workload.title')} subtitle={t('workload.subtitle')} />
-      <Toolbar filters={<RegionSelect value={region} onChange={setRegion} />} />
-      <WorkloadTable region={region} lead={canReassign(me.data)} />
+      <Toolbar filters={<><RegionSelect value={region} onChange={setRegion} /><PersonFilter people={people} value={person} onChange={(v) => setParam('person', v)} /></>} />
+      <WorkloadTable region={region} lead={canReassign(me.data)} person={person} />
       <TimeReport region={region} />
       <StageTimesRanking region={region} />
       <StateDurations region={region} />
