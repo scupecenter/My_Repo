@@ -6867,6 +6867,8 @@
     "chat_hint": "Paste the incoming-webhook URL of the channel. It is stored encrypted and cannot be read back. The message is the notice title only.",
     "chat_keep": "The saved URL is kept. Paste a new URL only to replace it.",
     "event_approval_due": "Approval due",
+    "event_record_rejected": "Record rejected",
+    "event_gate_passed": "Gate passed",
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
