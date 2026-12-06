@@ -11,6 +11,7 @@ const ROUTES: [string, string][] = [
   ['/approvals', 'nav.approvals'],
   ['/inbox', 'nav.inbox'],
   ['/workload', 'nav.workload'],
+  ['/query', 'nav.unified_query'],
   ['/reports/contractors', 'nav.contractor_reports'],
   ['/status-updates', 'nav.status_updates'],
   ['/dashboard', 'nav.dashboard'],

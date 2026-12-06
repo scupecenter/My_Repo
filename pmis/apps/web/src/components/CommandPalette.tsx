@@ -29,7 +29,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /** The title with the matched ranges marked (ranges come from the server, offsets into the raw title). */
-function Highlighted({ text, ranges }: { text: string; ranges: [number, number][] }) {
+export function Highlighted({ text, ranges }: { text: string; ranges: [number, number][] }) {
   const parts: ReactNode[] = [];
   let pos = 0;
   ranges.forEach(([start, end], i) => {
@@ -183,6 +183,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
               <span className="mono">{lookup.data.not_found.join(', ')}</span>
             </p>
           )}
+          {!ids && term.length >= 2 && <button type="button" className="btn mt-2 w-full text-sm" data-testid="palette-open-query" onClick={() => go(`/query?q=${encodeURIComponent(term)}`)}>{t('palette.open_query')}</button>}
           {!loading && flat.length === 0 && term.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
         </Dialog.Content>
       </Dialog.Portal>

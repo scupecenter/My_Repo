@@ -18590,6 +18590,8 @@ export interface components {
             filtered: number;
             search?: components["schemas"]["PastedSearch"];
             offset: number;
+            /** @description Settings > Data > System values > Unified query: show the text found inside a document under its hit (0.15.8602). */
+            show_snippets?: boolean;
             limit: number;
             rows: {
                 /** Format: uuid */
@@ -18698,6 +18700,9 @@ export interface components {
         SearchResponse: {
             q: string;
             groups: components["schemas"]["SearchGroup"][];
+            /** @description Settings > Data > System values > Unified query (0.15.8602). */
+            page_size?: number;
+            offset?: number;
         };
         SiteIdLookupInput: {
             ids: string[];
@@ -36787,8 +36792,12 @@ export interface operations {
                 q: string;
                 /** @description Groups to search (default: all eight). */
                 types?: components["schemas"]["SearchType"][];
-                /** @description Items per group (1 to 10). */
+                /** @description Items per group (1 to 10; 1 to 50 when exactly one group is asked, 0.15.8602). */
                 limit?: number;
+                /** @description Rows to skip in the one group asked (0 to 5000). Needs exactly one group in `types` (0.15.8602). */
+                offset?: number;
+                /** @description Only records of this region (0.15.8602). Groups without a region (people, contractors, warehouse items) are left out; global register records stay. */
+                region_id?: number;
             };
             header?: never;
             path?: never;

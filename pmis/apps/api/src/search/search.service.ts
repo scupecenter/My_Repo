@@ -41,6 +41,9 @@ const siteIdsSchema = z.object({ ids: z.array(z.string().max(40)).min(1).max(500
 /** LIKE pattern for a normalised term: the wildcards of the term are escaped, the search is a substring match. */
 const likeAll = (norm: string): string => `%${norm.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 
+/** FT2-15: paging and the optional region filter of one search call. */
+interface Scope { offset: number; region: number | null }
+
 /** A row of one group's query: `total` is the count of every visible match (window count), the rest is the hit. */
 interface Row {
   id: string;
@@ -60,7 +63,7 @@ interface Row {
 export class SearchService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly limiter: RateLimiter, private readonly syslog: SyslogService) {}
 
-  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[] }> {
+  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[]; page_size: number; offset: number; show_snippets: boolean }> {
     const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
       const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
@@ -73,29 +76,45 @@ export class SearchService {
     if (text.length < 2 || text.length > 100) {
       throw problems.validation([{ path: '/q', code: 'invalid', message: 'q is 2 to 100 characters.' }]);
     }
-    const limit = Number(oneParam(q, 'limit') ?? '5');
-    if (!Number.isInteger(limit) || limit < 1 || limit > 10) {
-      throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is 1 to 10.' }]);
-    }
     const types = this.typeList(q);
+    // FT2-15: one group may be read in pages of up to 50 (the unified query screen); several groups keep the 10 of the palette.
+    const maxLimit = types.length === 1 ? 50 : 10;
+    const limit = Number(oneParam(q, 'limit') ?? '5');
+    if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) {
+      throw problems.validation([{ path: '/limit', code: 'invalid', message: `limit is 1 to ${maxLimit}.` }]);
+    }
+    const offset = Number(oneParam(q, 'offset') ?? '0');
+    if (!Number.isInteger(offset) || offset < 0 || offset > 5000 || (offset > 0 && types.length !== 1)) {
+      throw problems.validation([{ path: '/offset', code: 'invalid', message: 'offset is 0 to 5000 and needs exactly one group in types.' }]);
+    }
+    const regionRaw = oneParam(q, 'region_id');
+    if (regionRaw !== undefined && regionRaw !== '' && !/^[0-9]{1,6}$/.test(regionRaw)) {
+      throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'A region id.' }]);
+    }
+    const sc: Scope = { offset, region: regionRaw ? Number(regionRaw) : null };
+    const pageRows = await this.db.tx.$queryRaw<{ j: { items: { key: string; value: unknown }[] } }[]>(Prisma.sql`SELECT system_values_json('unified_query') AS j`);
+    const pv = pageRows[0]?.j?.items?.find((i) => i.key === 'unified_query.page_size')?.value;
+    const pageSize = typeof pv === 'number' && pv >= 10 && pv <= 50 ? pv : 25;
+    const sv = pageRows[0]?.j?.items?.find((i) => i.key === 'unified_query.show_snippets')?.value;
+    const showSnippets = sv !== false;
     const [norm] = await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`;
     const groups: SearchGroup[] = [];
-    if (!norm?.n) return { q: text, groups };
+    if (!norm?.n) return { q: text, groups, page_size: pageSize, offset, show_snippets: showSnippets };
     const pattern = likeAll(norm.n);
     for (const type of types) {
-      let rows = await this.rowsFor(auth, type, pattern, limit);
+      let rows = await this.rowsFor(auth, type, pattern, limit, sc);
       if (rows === null) continue; // the caller cannot read this group
       // 0.15.865 (N-090): no exact hit -> the typo-tolerant trigram match (the GIN indexes of 0099/0255), marked fuzzy
       let fuzzy = false;
-      if (rows.length === 0) {
-        rows = await this.fuzzyRowsFor(auth, type, norm.n, limit);
+      if (rows.length === 0 && offset === 0) {
+        rows = await this.fuzzyRowsFor(auth, type, norm.n, limit, sc);
         fuzzy = rows.length > 0;
       }
       const total = rows[0]?.total ?? 0;
       groups.push({
         type,
         total,
-        truncated: total > rows.length,
+        truncated: total > offset + rows.length,
         fuzzy,
         items: rows.map((r) => {
           const title = r.title ?? '';
@@ -111,7 +130,7 @@ export class SearchService {
         }),
       });
     }
-    return { q: text, groups };
+    return { q: text, groups, page_size: pageSize, offset, show_snippets: showSnippets };
   }
 
   /** Many Site IDs at once: the sites found (in the caller's reach) and the IDs not found, in input order. */
@@ -132,7 +151,7 @@ export class SearchService {
       if (t && !tokens.some((x) => x.toUpperCase() === t.toUpperCase())) tokens.push(t);
     }
     const keys = tokens.map((t) => t.toUpperCase());
-    const regions = await this.access.regions('sites', 'view');
+    const regions = await this.regs(sc, 'sites', 'view');
     const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
     const rows = regions !== null && regions.length === 0 ? [] : await this.db.tx.$queryRaw<
       { id: string; site_code: string; name: string; region_id: number }[]
@@ -145,6 +164,14 @@ export class SearchService {
     });
     const not_found = tokens.filter((t) => !bySite.has(t.toUpperCase()));
     return { found, not_found };
+  }
+
+  /** The regions a module may be read in, narrowed to the one region of a filtered call (empty list when the caller may not read that region). */
+  private async regs(sc: Scope, module: string, action: Parameters<AccessService['regions']>[1]): Promise<number[] | null> {
+    const own = await this.access.regions(module, action);
+    if (sc.region === null) return own;
+    if (own === null) return [sc.region];
+    return own.includes(sc.region) ? [sc.region] : [];
   }
 
   private typeList(q: Query): SearchType[] {
@@ -164,23 +191,23 @@ export class SearchService {
    * rules as rowsFor; the trigram GIN indexes of 0099 (names) and 0255 (document contents) serve the match, so only the indexed
    * groups take part (tasks, warehouse items and snags keep the exact search only).
    */
-  private async fuzzyRowsFor(auth: AuthContext, type: SearchType, norm: string, limit: number): Promise<Row[]> {
+  private async fuzzyRowsFor(auth: AuthContext, type: SearchType, norm: string, limit: number, sc: Scope): Promise<Row[]> {
     const tx = this.db.tx;
     if (type === 'sites') {
-      const regions = await this.access.regions('sites', 'view');
+      const regions = await this.regs(sc, 'sites', 'view');
       if (regions !== null && regions.length === 0) return [];
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT s.id::text AS id, s.site_code || ' - ' || s.name || coalesce(' - ' || nullif(s.name_ar, ''), '') AS title, NULL::text AS subtitle, s.region_id,
           concat('/sites/', s.id::text) AS href, (COUNT(*) OVER())::int AS total
         FROM sites s WHERE s.is_active AND search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar) % ${norm} ${reach}
-        ORDER BY similarity(search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar), ${norm}) DESC, s.site_code LIMIT ${limit}`);
+        ORDER BY similarity(search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar), ${norm}) DESC, s.site_code LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'registers') {
       const defs = await tx.$queryRaw<{ register_key: string; module_key: string }[]>(
         Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active`);
       const clauses: Prisma.Sql[] = [];
       for (const d of defs) {
-        const regions = await this.access.regions(d.module_key, 'view');
+        const regions = await this.regs(sc, d.module_key, 'view');
         if (regions !== null && regions.length === 0) continue;
         clauses.push(regions === null
           ? Prisma.sql`r.register_key = ${d.register_key}`
@@ -193,13 +220,13 @@ export class SearchService {
         FROM register_records r JOIN register_definitions rd ON rd.register_key = r.register_key
         WHERE r.is_current AND r.voided_at IS NULL AND search_register_text(r.register_key, r.record_type, r.data) % ${norm} AND (${Prisma.join(clauses, ' OR ')})
           AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])
-        ORDER BY similarity(search_register_text(r.register_key, r.record_type, r.data), ${norm}) DESC, title LIMIT ${limit}`);
+        ORDER BY similarity(search_register_text(r.register_key, r.record_type, r.data), ${norm}) DESC, title LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'documents') {
-      const regions = await this.access.regions('sites', 'view');
+      const regions = await this.regs(sc, 'sites', 'view');
       if (regions !== null && regions.length === 0) return [];
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
-      const docRegions = await this.access.regions('sites.documents', 'view');
+      const docRegions = await this.regs(sc, 'sites.documents', 'view');
       const contentOk = docRegions === null || docRegions.length > 0;
       const contentReach = docRegions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${docRegions}::int[])`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT f.id::text AS id, f.original_name AS title, s.site_code AS subtitle, s.region_id,
@@ -209,42 +236,42 @@ export class SearchService {
         FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id JOIN sites s ON s.id = sl.site_id
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status IN ('done', 'ocr') AND sl.register_key IS NULL ${contentReach} AND dt.text_norm % ${norm}
         WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) % ${norm} OR dt.file_id IS NOT NULL) ${reach}
-        ORDER BY greatest(similarity(search_document_text(f.original_name), ${norm}), coalesce(similarity(dt.text_norm, ${norm}), 0)) DESC, f.original_name LIMIT ${limit}`);
+        ORDER BY greatest(similarity(search_document_text(f.original_name), ${norm}), coalesce(similarity(dt.text_norm, ${norm}), 0)) DESC, f.original_name LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'meetings') {
-      const regions = await this.access.regions('meetings', 'view');
+      const regions = await this.regs(sc, 'meetings', 'view');
       if (regions !== null && regions.length === 0) return [];
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
         FROM meetings m WHERE search_meeting_text(m.title) % ${norm} ${reach}
-        ORDER BY similarity(search_meeting_text(m.title), ${norm}) DESC, m.meeting_date DESC LIMIT ${limit}`);
+        ORDER BY similarity(search_meeting_text(m.title), ${norm}) DESC, m.meeting_date DESC LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'people') {
-      if (!(await this.access.hasGrant(auth, 'admin.users', 'view'))) return [];
+      if (sc.region !== null || !(await this.access.hasGrant(auth, 'admin.users', 'view'))) return [];
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT u.id::text AS id, u.display_name AS title, u.email AS subtitle, NULL::int AS region_id,
           concat('/admin/users/', u.id::text) AS href, (COUNT(*) OVER())::int AS total
         FROM users u WHERE u.deleted_at IS NULL AND u.purged_at IS NULL AND search_user_text(u.display_name, u.email, u.employee_id) % ${norm}
-        ORDER BY similarity(search_user_text(u.display_name, u.email, u.employee_id), ${norm}) DESC, u.display_name LIMIT ${limit}`);
+        ORDER BY similarity(search_user_text(u.display_name, u.email, u.employee_id), ${norm}) DESC, u.display_name LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'contractors') {
-      if (!(await this.access.hasGrant(auth, 'contractors', 'view'))) return [];
+      if (sc.region !== null || !(await this.access.hasGrant(auth, 'contractors', 'view'))) return [];
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT e.id::text AS id, e.name AS title, e.type::text AS subtitle, NULL::int AS region_id,
           '/registers/contractors' AS href, (COUNT(*) OVER())::int AS total
         FROM external_parties e WHERE e.is_active AND search_party_text(e.name, e.contract_ref) % ${norm}
-        ORDER BY similarity(search_party_text(e.name, e.contract_ref), ${norm}) DESC, e.name LIMIT ${limit}`);
+        ORDER BY similarity(search_party_text(e.name, e.contract_ref), ${norm}) DESC, e.name LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     return []; // tasks, warehouse_items, snags: no trigram index, exact search only
   }
   /** The OR-clauses that say which register records the caller may read (module right and region, per register), or null when none; `alias` is the table alias. */
-  private async registerReach(only: string | null, alias = 'r'): Promise<Prisma.Sql[] | null> {
+  private async registerReach(only: string | null, alias = 'r', sc: Scope = { offset: 0, region: null }): Promise<Prisma.Sql[] | null> {
     const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(
       Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active`);
     const col = (c: string) => Prisma.raw(`${alias}.${c}`);
     const clauses: Prisma.Sql[] = [];
     for (const d of defs) {
       if (only && d.register_key !== only) continue;
-      const regions = await this.access.regions(d.module_key, 'view');
+      const regions = await this.regs(sc, d.module_key, 'view');
       if (regions !== null && regions.length === 0) continue;
       clauses.push(regions === null
         ? Prisma.sql`${col('register_key')} = ${d.register_key}`
@@ -254,20 +281,20 @@ export class SearchService {
   }
 
   /** The rows of one group, or null when the caller may not read it. */
-  private async rowsFor(auth: AuthContext, type: SearchType, pattern: string, limit: number): Promise<Row[] | null> {
+  private async rowsFor(auth: AuthContext, type: SearchType, pattern: string, limit: number, sc: Scope): Promise<Row[] | null> {
     const tx = this.db.tx;
     if (type === 'sites') {
-      const regions = await this.access.regions('sites', 'view');
+      const regions = await this.regs(sc, 'sites', 'view');
       if (regions !== null && regions.length === 0) return null;
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT s.id::text AS id, s.site_code || ' - ' || s.name || coalesce(' - ' || nullif(s.name_ar, ''), '') AS title, NULL::text AS subtitle, s.region_id,
           concat('/sites/', s.id::text) AS href, (COUNT(*) OVER())::int AS total
         FROM sites s WHERE s.is_active AND search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar) LIKE ${pattern} ${reach}
-        ORDER BY s.site_code LIMIT ${limit}`);
+        ORDER BY s.site_code LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'registers' || (OWN_GROUP_REGISTERS as readonly string[]).includes(type)) {
       const only = type === 'registers' ? null : type;
-      const clauses = await this.registerReach(only);
+      const clauses = await this.registerReach(only, 'r', sc);
       if (clauses === null) return null;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT r.id::text AS id,
           coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'name', ''), r.record_type, rd.name_en) AS title,
@@ -275,14 +302,14 @@ export class SearchService {
         FROM register_records r JOIN register_definitions rd ON rd.register_key = r.register_key
         WHERE r.is_current AND r.voided_at IS NULL AND search_register_text(r.register_key, r.record_type, r.data) LIKE ${pattern} AND (${Prisma.join(clauses, ' OR ')})
           ${only ? Prisma.empty : Prisma.sql`AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])`}
-        ORDER BY title LIMIT ${limit}`);
+        ORDER BY title LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'linked') {
       // Link-aware search: records that point (through a Settings > Register links field, D60) at a record whose own text matches. Both ends must be readable
       // by the caller (module right and region), so a hidden record never shows up through its neighbour.
-      const clauses = await this.registerReach(null);
+      const clauses = await this.registerReach(null, 'r', sc);
       if (clauses === null) return null;
-      const targetClauses = await this.registerReach(null, 'tg');
+      const targetClauses = await this.registerReach(null, 'tg', sc);
       if (targetClauses === null) return null;
       const match = Prisma.sql`SELECT tg.id, tg.register_key, tg.record_type, tg.data, td.name_en AS target_name
           FROM register_links l
@@ -299,14 +326,14 @@ export class SearchService {
         WHERE r.is_current AND r.voided_at IS NULL
           AND search_register_text(r.register_key, r.record_type, r.data) NOT LIKE ${pattern}
           AND (${Prisma.join(clauses, ' OR ')}) AND EXISTS (${match})
-        ORDER BY title LIMIT ${limit}`);
+        ORDER BY title LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'documents') {
-      const regions = await this.access.regions('sites', 'view');
+      const regions = await this.regs(sc, 'sites', 'view');
       if (regions !== null && regions.length === 0) return null;
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
       // Content is more sensitive than a file name: it needs the documents view right (sites.documents) in the file's region, and only site documents (no register slot) are searched.
-      const docRegions = await this.access.regions('sites.documents', 'view');
+      const docRegions = await this.regs(sc, 'sites.documents', 'view');
       const contentOk = docRegions === null || docRegions.length > 0;
       const contentReach = docRegions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${docRegions}::int[])`;
       const norm = pattern.slice(1, -1).replace(/\\([\\%_])/g, '$1');
@@ -318,27 +345,27 @@ export class SearchService {
         FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id JOIN sites s ON s.id = sl.site_id
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status = 'done' AND sl.register_key IS NULL ${contentReach} AND dt.text_norm LIKE ${pattern}
         WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NOT NULL) ${reach}
-        ORDER BY f.original_name LIMIT ${limit}`);
+        ORDER BY f.original_name LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'meetings') {
-      const regions = await this.access.regions('meetings', 'view');
+      const regions = await this.regs(sc, 'meetings', 'view');
       if (regions !== null && regions.length === 0) return null;
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
         FROM meetings m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
-        ORDER BY m.meeting_date DESC LIMIT ${limit}`);
+        ORDER BY m.meeting_date DESC LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'people') {
-      if (!(await this.access.hasGrant(auth, 'admin.users', 'view'))) return null;
+      if (sc.region !== null || !(await this.access.hasGrant(auth, 'admin.users', 'view'))) return null;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT u.id::text AS id, u.display_name AS title, u.email AS subtitle, NULL::int AS region_id,
           concat('/admin/users/', u.id::text) AS href, (COUNT(*) OVER())::int AS total
         FROM users u WHERE u.deleted_at IS NULL AND u.purged_at IS NULL AND search_user_text(u.display_name, u.email, u.employee_id) LIKE ${pattern}
-        ORDER BY u.display_name LIMIT ${limit}`);
+        ORDER BY u.display_name LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'tasks') {
       // Tasks of the sites the caller may view (the Site Register right and region, as the task grid); row-level security applies beneath.
-      const regions = await this.access.regions('sites', 'view');
+      const regions = await this.regs(sc, 'sites', 'view');
       if (regions !== null && regions.length === 0) return null;
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
       // The text is normalised once per task definition and once per site (search_norm works character by character, so the parts joined by a space
@@ -351,22 +378,22 @@ export class SearchService {
           concat('/sites/', s.id::text, '?task=', t.id::text) AS href, (COUNT(*) OVER())::int AS total
         FROM task_instances t JOIN d ON d.id = t.task_def_id JOIN s ON s.id = t.site_id
         WHERE d.nt || ' ' || s.nc LIKE ${pattern}
-        ORDER BY s.site_code, d.sort_order LIMIT ${limit}`);
+        ORDER BY s.site_code, d.sort_order LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'warehouse_items') {
       // Read only; the Warehouse module view is the same right as GET /warehouse/items. Items are global (no region).
-      if (!(await this.access.hasGrant(auth, 'warehouse', 'view'))) return null;
+      if (sc.region !== null || !(await this.access.hasGrant(auth, 'warehouse', 'view'))) return null;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT i.id::text AS id, i.item_code || ' - ' || i.name AS title, i.item_group AS subtitle, NULL::int AS region_id,
           '/warehouse' AS href, (COUNT(*) OVER())::int AS total
         FROM warehouse_items i
         WHERE i.is_active AND search_norm(i.item_code || ' ' || i.name || ' ' || coalesce(i.name_ar, '') || ' ' || i.item_group) LIKE ${pattern}
-        ORDER BY i.item_code COLLATE "C" LIMIT ${limit}`);
+        ORDER BY i.item_code COLLATE "C" LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'snags') {
       // QC snags: the Quality module in the snag's region and the Site Register right of the site's region (the same two checks as the snag list and photo download).
       // The hit opens the Snags section of the site page. Text: type code and names, description, severity, scope, status and the site.
-      const sitesR = await this.access.regions('sites', 'view');
-      const qualityR = await this.access.regions('quality', 'view');
+      const sitesR = await this.regs(sc, 'sites', 'view');
+      const qualityR = await this.regs(sc, 'quality', 'view');
       if ((sitesR !== null && sitesR.length === 0) || (qualityR !== null && qualityR.length === 0)) return null;
       const reach = [sitesR, qualityR].filter((r): r is number[] => r !== null).map((r) => Prisma.sql`AND sg.region_id = ANY(${r}::int[])`);
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT sg.id::text AS id, st.code || ' - ' || st.name_en || ' - ' || left(sg.description, 80) AS title,
@@ -374,13 +401,13 @@ export class SearchService {
         FROM snags sg JOIN snag_types st ON st.id = sg.snag_type_id JOIN sites si ON si.id = sg.site_id
         WHERE si.is_active AND search_norm(st.code || ' ' || st.name_en || ' ' || coalesce(st.name_ar, '') || ' ' || sg.description || ' ' || coalesce(sg.severity, '') || ' ' || sg.scope || ' ' || sg.status::text || ' ' || si.site_code) LIKE ${pattern}
           ${reach.length ? Prisma.join(reach, ' ') : Prisma.empty}
-        ORDER BY sg.raised_at DESC, sg.id LIMIT ${limit}`);
+        ORDER BY sg.raised_at DESC, sg.id LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     // contractors
-    if (!(await this.access.hasGrant(auth, 'contractors', 'view'))) return null;
+    if (sc.region !== null || !(await this.access.hasGrant(auth, 'contractors', 'view'))) return null;
     return tx.$queryRaw<Row[]>(Prisma.sql`SELECT e.id::text AS id, e.name AS title, e.type::text AS subtitle, NULL::int AS region_id,
         '/registers/contractors' AS href, (COUNT(*) OVER())::int AS total
       FROM external_parties e WHERE e.is_active AND search_party_text(e.name, e.contract_ref) LIKE ${pattern}
-      ORDER BY e.name LIMIT ${limit}`);
+      ORDER BY e.name LIMIT ${limit} OFFSET ${sc.offset}`);
   }
 }
