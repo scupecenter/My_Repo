@@ -488,7 +488,9 @@ describe('holidays import from the approved template', () => {
     const old = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (r.getCell(1).text === 'version') r.getCell(2).value = '99'; }); });
     expect((await upload(admin, old)).body).toMatchObject({ code: 'template_rejected', reason: 'outdated_version' });
     const head = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(2).value = 'Holiday'; });
-    expect((await upload(admin, head)).body).toMatchObject({ code: 'template_rejected', reason: 'checksum_mismatch' });
+    const headRes = await upload(admin, head);
+    expect(headRes.body).toMatchObject({ code: 'template_rejected', reason: 'checksum_mismatch' });
+    expect(String(headRes.body.detail)).toContain('column 2 reads "Holiday" but the template has "');   // G3: names the changed column
     const logged = await q<{ message: string }>(db, `SELECT message FROM system_log WHERE source = 'holidays-import' AND message LIKE 'holidays import rejected:%'`);
     expect(logged.map((l) => l.message)).toEqual(expect.arrayContaining(['holidays import rejected: not_xlsx', 'holidays import rejected: wrong_template',
       'holidays import rejected: outdated_version', 'holidays import rejected: checksum_mismatch']));
