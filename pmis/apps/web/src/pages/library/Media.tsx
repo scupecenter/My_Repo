@@ -1,5 +1,5 @@
 import { CalendarDays, Columns2, Download, Expand, ExternalLink, FileImage, FileText, Grid3x3, List, Map as MapIcon, MapPin, PackageOpen, Plane, RotateCw, Settings2, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, downloadFile } from '@/api/client';
@@ -11,6 +11,7 @@ import { fmtDistance, MediaViewer } from '@/components/MediaViewer';
 import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
+import { SideTree, type SideTreeNode } from '@/components/SideTree';
 import { SearchBox, TableToolbar } from '@/components/TableStandard';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
@@ -189,6 +190,47 @@ export function LibraryMedia() {
     // the download starts once per finished job
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.status, jobId]);
+  // L-Tree batch 1b (spec docs/plans/specs/library-tree-view.md): the side tree site > year > month, from the items already
+  // listed; a site filters through the site_id parameter (contract 0.15.292), a year/month through uploaded_from/uploaded_to.
+  const treeNodes = useMemo<SideTreeNode[]>(() => {
+    const sites = new Map<string, { label: string; years: Map<string, Map<string, number>> }>();
+    for (const it of items) {
+      const site = it.site as MediaSite | null;
+      const sk = site?.id ?? '';
+      if (!sites.has(sk)) sites.set(sk, { label: site?.code ?? t('media.group_none'), years: new Map() });
+      const g = sites.get(sk)!;
+      const y = it.uploaded_at.slice(0, 4), m = it.uploaded_at.slice(0, 7);
+      if (!g.years.has(y)) g.years.set(y, new Map());
+      const months = g.years.get(y)!;
+      months.set(m, (months.get(m) ?? 0) + 1);
+    }
+    return [...sites.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([sk, g]) => ({
+      id: `s:${sk}`, label: g.label, mono: sk !== '', count: [...g.years.values()].reduce((n, months) => n + [...months.values()].reduce((x, y) => x + y, 0), 0),
+      children: [...g.years.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([y, months]) => ({
+        id: `y:${sk}:${y}`, label: y, count: [...months.values()].reduce((x, n) => x + n, 0),
+        children: [...months.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([m, n]) => ({
+          id: `m:${sk}:${m}`, count: n,
+          label: new Date(`${m}-02T00:00:00Z`).toLocaleDateString(ar ? 'ar-LY' : 'en-GB', { month: 'long', timeZone: 'UTC' }),
+        })),
+      })),
+    }));
+  }, [items, ar, t]);
+  const monthOf = (from: string, to: string): string | null => {
+    const m = /^(\d{4}-\d{2})-01$/.exec(from);
+    if (!m) return null;
+    const end = new Date(`${m[1]}-01T00:00:00Z`); end.setUTCMonth(end.getUTCMonth() + 1); end.setUTCDate(0);
+    return to === end.toISOString().slice(0, 10) ? m[1]! : null;
+  };
+  const treeMonth = monthOf(f.uploaded_from, f.uploaded_to);
+  const treeYear = !treeMonth && /^(\d{4})-01-01$/.exec(f.uploaded_from) && f.uploaded_to === `${f.uploaded_from.slice(0, 4)}-12-31` ? f.uploaded_from.slice(0, 4) : null;
+  const treeSelected = treeMonth ? `m:${f.site_id}:${treeMonth}` : treeYear ? `y:${f.site_id}:${treeYear}` : f.site_id ? `s:${f.site_id}` : null;
+  const onTreeSelect = (id: string | null) => {
+    if (id === null) { set({ site_id: '', uploaded_from: '', uploaded_to: '' }); return; }
+    const [kind, site, val] = id.split(':');
+    if (kind === 's') set({ site_id: site!, uploaded_from: '', uploaded_to: '' });
+    else if (kind === 'y') set({ site_id: site!, uploaded_from: `${val}-01-01`, uploaded_to: `${val}-12-31` });
+    else if (kind === 'm') { const end = new Date(`${val}-01T00:00:00Z`); end.setUTCMonth(end.getUTCMonth() + 1); end.setUTCDate(0); set({ site_id: site!, uploaded_from: `${val}-01`, uploaded_to: end.toISOString().slice(0, 10) }); }
+  };
   const gridCls = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
   const body: ReactNode = mode === 'list'
     ? <ul className="space-y-2" data-testid="media-list">{items.map((it) => <Row key={`${it.kind}-${it.id}`} it={it} ar={ar} pick={pick} onOpen={setViewing} />)}</ul>
@@ -232,12 +274,16 @@ export function LibraryMedia() {
         layout={<LayoutPanel testid="media-view" views={{ value: mode, options: viewOptions, onChange: pickView }} />}
         count={<span className="text-sm text-mute" data-testid="media-count">{t('media.count', { count: items.length })}{active > 0 && <button type="button" className="btn ms-2 px-2 py-0.5 text-xs" data-testid="media-clear" onClick={() => setSp(new URLSearchParams(), { replace: true })}>{t('media.clear')}</button>}</span>} />
       {!q.data ? <QueryFallback queries={[q]} /> : off ? <EmptyState testid="media-off" title={t('media.off')} /> : !items.length ? <EmptyState testid="media-empty" title={t('media.empty')} /> : (
-        <>
-          {body}
+        <div className="md:flex md:items-start">
+          {/* the map mode stays map-only: a geographic view, not a list (spec) */}
+          {mode !== 'map' && <SideTree testid="media-tree" storageKey="library-media" nodes={treeNodes} selected={treeSelected} onSelect={onTreeSelect} defaultExpanded={f.site_id ? [`s:${f.site_id}`] : []} />}
+          <div className="min-w-0 flex-1">
+            {body}
+            {q.hasNextPage && <div className="mt-3 text-center"><button type="button" className="btn" data-testid="media-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('media.more')}</button></div>}
+          </div>
           {viewing && <MediaViewer it={viewing} ar={ar} onClose={() => setViewing(null)} />}
           {comparing && canCompare && <MediaCompare items={[chosen[0]!, chosen[1]!]} ar={ar} onClose={() => setComparing(false)} />}
-          {q.hasNextPage && <div className="mt-3 text-center"><button type="button" className="btn" data-testid="media-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('media.more')}</button></div>}
-        </>
+        </div>
       )}
     </div>
   );
