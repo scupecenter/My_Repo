@@ -29,6 +29,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (9, 'TEST9', 'Test 9') ON CONFLICT (id) DO NOTHING`);
   admin = await plainAdmin(app, db);
   noStep = await plainAdmin(app, db, false);
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
