@@ -1,7 +1,5 @@
 {
-  "no_links": [
-    "readiness_handover"
-  ],
+  "no_links": [],
   "inline_options": [
     "change_control.approval"
   ],
@@ -38,6 +36,9 @@
   "untyped_name_ref": [
     "gecol.contractor",
     "invoices.supplier",
-    "warehouse.order_contractor"
+    "warehouse.order_contractor",
+    "Regions",
+    "StaffStatus",
+    "StatusUpdateTeam"
   ]
 }
