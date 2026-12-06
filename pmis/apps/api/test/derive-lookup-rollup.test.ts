@@ -55,14 +55,14 @@ describe('derive lookups and rollups (4149)', () => {
     await mkRecord('invoices', 'invoice', { procurement_record_id: pr.entity_id, amount: '100' });
     await mkRecord('invoices', 'invoice', { procurement_record_id: pr.entity_id, amount: '250.5' });
     const v = await derive([pr.id]);
-    expect(v[pr.id].invoice_count).toBe(2);
-    expect(Number(v[pr.id].invoiced_total)).toBeCloseTo(350.5);
+    expect(v[pr.id]?.invoice_count).toBe(2);
+    expect(Number(v[pr.id]?.invoiced_total)).toBeCloseTo(350.5);
   });
   it('derives the contractor on dismantle through its order link (G-B18)', async () => {
     const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [`DRV party ${Date.now()}`])).rows[0];
     const pr = await mkRecord('procurement', 'order', {}, 'approved', party.id);
     const dis = await mkRecord('dismantle', 'dismantle', { procurement_order_id: pr.entity_id });
     const v = await derive([dis.id]);
-    expect((v[dis.id].procurement_contractor as { name: string }).name).toContain('DRV party');
+    expect((v[dis.id]?.procurement_contractor as { name: string }).name).toContain('DRV party');
   });
 });
