@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import type { DashboardOps } from "@/api/dashboard";
+import { useAlertsStrip, type DashboardOps } from "@/api/dashboard";
 import { useFinanceOrders } from "@/api/financeHub";
 import { Card } from "./dashboardBits";
 
@@ -10,11 +10,12 @@ type Tile = { key: string; label: string; value: string; sub?: string; to: strin
 /**
  * FINAL-D1: hub tiles. One tile per hub, read from the numbers GET /dashboard/ops already returns (no new endpoint, no new query): a tile shows only
  * when that part of the answer is available to the caller, so the card never invents a number and never widens what a person sees. Each tile opens its hub.
- * A hub that has no register yet (warranty and DLP) adds its tile here when its register ships.
+ * The warranty and DLP tile reads the expiry radar (the same alerts strip answer); it shows when that register has dates to watch.
  */
 export function HubCardsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   const orders = useFinanceOrders(!!ops);
+  const strip = useAlertsStrip(!!ops);
   if (!ops) return null;
   const tiles: Tile[] = [];
   const n = (v: number | null | undefined) => (v == null ? "–" : String(v));
@@ -37,6 +38,9 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
   const fo = orders.data;
   if (fo)
     tiles.push({ key: "orders", label: t("dash.hub.orders"), value: String(fo.flagged), sub: t("dash.hub.orders_sub", { n: fo.orders }), to: "/finance-hub", hint: t("dash.hub.orders_hint") });
+  const w = strip.data?.expiries.find((e) => e.register_key === "warranty_dlp");
+  if (w)
+    tiles.push({ key: "warranty", label: t("dash.hub.warranty"), value: String(w.expired + w.soon), sub: t("dash.hub.warranty_sub", { expired: w.expired, soon: w.soon, days: w.lead_days }), to: "/registers/warranty_dlp", hint: t("dash.hub.warranty_hint") });
   return (
     <Card title={t("dash.hub.title")} testid="dash-hub-cards" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute" title={t("dash.hub.hint")}>{t("dash.hub.hint")}</p>
