@@ -59,7 +59,7 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
                     <td className="py-1.5">
                       <div className="flex items-center gap-2">
                         <div className="h-2 w-24 rounded bg-card2" aria-hidden="true">
-                          <div className="h-2 rounded bg-teal-700" style={{ width: `${Math.min(100, Math.max(0, r.progress_pct))}%` }} />
+                          <div className="h-2 rounded bg-accent" style={{ width: `${Math.min(100, Math.max(0, r.progress_pct))}%` }} />
                         </div>
                         <span className="tnum">{r.progress_pct}%</span>
                       </div>
