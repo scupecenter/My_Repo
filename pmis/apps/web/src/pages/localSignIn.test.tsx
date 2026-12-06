@@ -324,8 +324,8 @@ describe('hybrid mode list', () => {
       // contract 0.12.1: P7 warehouse (TE dispatch, region WL vendors, missing configuration, numbering)
       'GET /warehouse/dispatch-status', 'GET /warehouse/materials-flow', 'GET /warehouse/dispatch-status/:id', 'GET /warehouse/serials/:serial', 'GET /warehouse/valuation', 'PUT /warehouse/valuation',
       'GET /warehouse/pac-settings', 'PUT /warehouse/pac-settings', 'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id', 'GET /warehouse/stores', 'GET /warehouse/stock/stores',
-      'GET /warehouse/movements/:id/pick-list', 'POST /warehouse/stores', 'PUT /warehouse/stores/:id', 'GET /warehouse/pac-settings', 'PUT /warehouse/pac-settings', 'GET /warehouse/region-vendors',
-      'PUT /warehouse/region-vendors/:id', 'GET /warehouse/items/:id/suppliers', 'PUT /warehouse/items/:id/suppliers/:pid', 'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma',
+      'GET /warehouse/movements/:id/pick-list', 'POST /warehouse/stores', 'PUT /warehouse/stores/:id', 
+      'GET /warehouse/items/:id/suppliers', 'PUT /warehouse/items/:id/suppliers/:pid', 'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma',
       'GET /warehouse/rma/suppliers', 'GET /warehouse/rma/prefill', 'POST /warehouse/rma', 'POST /warehouse/rma/:id/status', 'GET /warehouse/config-gaps', 'POST /warehouse/quarantine-exits',
       'GET /settings/job-registry', 'PUT /settings/job-registry', 'GET /settings/registry', 'GET /number-sequences', 'POST /number-sequences', 'PATCH /number-sequences/:id',
       'POST /snags/:id/photos/:photoId/evidence', 'GET /snag-severities', 'PUT /snag-severities', 'GET /settings/documents-qc', 'PUT /settings/documents-qc',
@@ -388,7 +388,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.539: the media geotag
       'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan', 'POST /media/exports', 'GET /media/exports/:id',
       'GET /media/exports/:id/download', 'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/warehouse-lots', 'PUT /settings/warehouse-lots', 'GET /warehouse/stock/lots',
-      'GET /warehouse/serials/:serial', 'GET /warehouse/valuation', 'PUT /warehouse/valuation', 'GET /warehouse/lots/suggest', 'GET /settings/security-locks', 'PUT /settings/security-locks',
+      'GET /warehouse/lots/suggest', 'GET /settings/security-locks', 'PUT /settings/security-locks',
       'GET /settings/access-explanation', 'GET /settings/access-review', 'GET /settings/view-log-settings', 'PUT /settings/view-log-settings', 'GET /settings/view-log', 'GET /settings/security-pages-access',
       'GET /settings/security-role-access', 'PUT /settings/security-role-access', 'GET /settings/download-locks', 'PUT /settings/download-locks', 'GET /settings/api-tokens', 'PUT /settings/api-tokens',
       'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke', 'GET /settings/support-access', 'PUT /settings/support-access', 'GET /support-access',
