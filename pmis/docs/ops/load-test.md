@@ -48,6 +48,32 @@ tree, so one scope never receives another scope's figures and a rights change ap
 the dashboard. A write to settings, goals, weights, workflow, matrix, roles, delegations, regions, imports, data hub, templates, custom fields, list catalogues, delay
 periods or a data reset clears the cache at once. `DASHBOARD_CACHE_TTL_MS` changes the time; 0 turns it off. A second API process has its own cache.
 
+## Save run (writes to registers)
+
+The run above reads only. A save of a register record also runs the row triggers of `register_records` (the cap and the measure are in [`trigger-load.md`](trigger-load.md)), so
+the "pages under 2 seconds" target needs a second run with saves. Do it after the read run, on the same host, and record both here.
+
+Today `npm run test:load` has no save step: its mix is the read screens listed above. Until a save step is added to the harness (a code change, to be agreed before the run), run the
+saves with a script against the same API and database, and keep the shape below so the results stay comparable.
+
+1. Seed the same 1000-site database as the read run (`dash-seed.sql`, same `LOAD_SITES` and `LOAD_LATE_PCT`) and create the same 100 users.
+2. Pick the busiest registers (by rows and by rules attached: links, derived fields, roll-ups, state rules).
+3. Each user runs saves of three kinds, with the same think time as the read run: an insert, an update of data, and a state change. Mix them with the read screens (for example one save in four requests).
+4. Time each save from the request to the answer, per kind. Read the per-trigger time of one save of each kind from `EXPLAIN (ANALYZE)` on the same host.
+5. Pass when the p95 of a save is under 2 seconds, no request fails, and the time spent in triggers is under the cap in `docs/ops/trigger-budget.json`.
+
+Run it with the same care as the read run: a throw-away database, never production, and the repository checked out on the host.
+
+### Result table to fill in
+
+| Date | Host (vCPU, RAM, PostgreSQL) | Users | Think ms | Kind of save | p50 ms | p95 ms | p99 ms | Failed | Trigger time ms (p95) | Cap ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| not run yet | | | | insert | | | | | | |
+| not run yet | | | | update of data | | | | | | |
+| not run yet | | | | state change | | | | | | |
+
+The date of the run on the real host is the owner's call. It is the last test of the build, after the link work is merged.
+
 ## Result of the first run (2026-11-27)
 
 Host: a 2 vCPU, 2 GB developer box that also runs PostgreSQL 16 and the test client. This is below the sizing tool's recommendation, so it is a floor.
