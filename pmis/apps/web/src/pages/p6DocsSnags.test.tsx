@@ -85,6 +85,7 @@ describe('P6: QC snags', () => {
     renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags`, locale: 'ar' });
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('snag-raise'));
+    await u.click(await screen.findByTestId('snag-raise-severity'));
     expect(await screen.findByRole('option', { name: 'رئيسية' })).toBeInTheDocument();
     expect(screen.getByText('الخطورة')).toBeInTheDocument();
   });
