@@ -1,5 +1,6 @@
 import { badgeCount } from '@/lib/badgeCount';
-import { ChevronDown, ChevronRight, ChevronUp, ChevronsDownUp, ChevronsUpDown, Pencil, Star, X } from 'lucide-react';
+import { resolveSettingsPin } from '@/lib/settingsPins';
+import { ChevronDown, ChevronRight, ChevronUp, ChevronsDownUp, ChevronsUpDown, PanelLeft, Pencil, Star, X } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as KE, type PointerEvent as PE } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -171,6 +172,9 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   const needle = q.trim().toLowerCase();
   const matches = needle ? items.filter((i) => !hiddenSet.has(i.key) && label(i).toLowerCase().includes(needle)) : [];
   const favItems = favs.map(byKey).filter((x): x is NavItem => !!x);
+  // pin item 5: set.<slug> pins resolve to Settings pages and sit in Favourites under the menu favourites, with their own remove; the shared order
+  // buttons move the menu favourites only. A key that names no Settings page any more (renamed or removed) drops out.
+  const favSettings = favs.flatMap((k) => { const x = resolveSettingsPin(k); return x ? [x] : []; });
   // dedupe by path: a screen reachable under two keys (or a stale doubled key in storage) shows once
   const recentItems = recent.filter((k) => k !== activeKey).map(byKey).filter((x): x is NavItem => !!x).filter((x, i, a) => a.findIndex((y) => y.to === x.to) === i);
 
@@ -265,7 +269,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
         ) : (
           <>
             {byKey('dashboard') && <div className="mb-2 border-b border-line pb-2" data-testid="nav-first">{row(byKey('dashboard')!, { testid: 'nav-dashboard' })}</div>}
-            {!compact && favItems.length > 0 && (
+            {!compact && (favItems.length > 0 || favSettings.length > 0) && (
               <div className="mb-3" data-testid="nav-favourites">
                 <div className="px-2 py-1 text-xs font-semibold text-mute">{t('nav.favourites')}</div>
                 {favItems.map((n, i) => row(n, {
@@ -278,6 +282,15 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
                     </span>
                   ),
                 }))}
+                {favSettings.map((s) => (
+                  <div key={s.key} className="group flex items-center">
+                    <Link to={s.path} onClick={onNavigate} data-testid={`nav-fav-${s.key}`} aria-current={loc.pathname === s.path ? 'page' : undefined} className={linkCls(loc.pathname === s.path)}>
+                      <PanelLeft {...ICON_PROPS} size={18} className="shrink-0" />
+                      <span className="flex-1 truncate">{t(`settings.tab_${s.tab}`)}{s.section ? ` · ${t(`settings.section_${s.tab}_${s.section}`)}` : ''}</span>
+                    </Link>
+                    <button type="button" data-testid={`fav-remove-${s.key}`} aria-label={`${t('nav.unpin')}: ${t(`settings.tab_${s.tab}`)}`} onClick={() => togglePin(s.key)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink"><X size={14} aria-hidden /></button>
+                  </div>
+                ))}
               </div>
             )}
             {!compact && recentItems.length > 0 && (
