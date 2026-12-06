@@ -71,6 +71,9 @@ const commentSchema = z
     /** N-062 (0833): the top level comment this one answers, and the field it is about */
     parent_id: z.guid().optional(),
     cell_key: z.string().trim().min(1).max(80).optional(),
+    /** FT-38 (4286): assign the new comment as an action item */
+    assignee_id: z.guid().optional(),
+    assignment_due_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   })
   .strict();
 const threadSettingsBody = z.object({ enabled: z.boolean(), notify_parent_author: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
@@ -101,6 +104,8 @@ export interface CommentDto {
   /** N-062 (0833): the first comment of the thread this one answers, or null; and the field it is about, or null */
   parent_id: string | null;
   cell_key: string | null;
+  /** FT-38 (4286): the action-item assignment of the comment, or null */
+  assignment: { assignee: UserRefDto; assigned_by: UserRefDto | null; due_on: string | null; done_at: Date | null } | null;
   created_at: Date;
 }
 
@@ -320,7 +325,7 @@ export class WorkflowService {
   }
 
   async commentDtos(
-    rows: { id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at?: Date | null; resolved_by?: string | null; parent_id?: string | null; cell_key?: string | null }[],
+    rows: { id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at?: Date | null; resolved_by?: string | null; parent_id?: string | null; cell_key?: string | null; assignee_id?: string | null; assigned_by?: string | null; assignment_due_on?: string | null; assignment_done_at?: Date | null }[],
     actorId?: string | null,
   ): Promise<CommentDto[]> {
     if (rows.length === 0) return [];
@@ -332,7 +337,7 @@ export class WorkflowService {
         Prisma.sql`SELECT comment_id::text AS comment_id, emoji, user_id::text AS user_id FROM comment_reactions WHERE comment_id = ANY(${ids}::uuid[])`),
     ]);
     const refs = await this.view.userRefs([
-      ...new Set([...rows.map((r) => r.author_id), ...mentions.map((m) => m.user_id), ...rows.map((r) => r.resolved_by).filter((x): x is string => !!x)]),
+      ...new Set([...rows.map((r) => r.author_id), ...mentions.map((m) => m.user_id), ...rows.map((r) => r.resolved_by).filter((x): x is string => !!x), ...rows.flatMap((r) => [r.assignee_id, r.assigned_by]).filter((x): x is string => !!x)]),
     ]);
     const unknown: UserRefDto = { id: '00000000-0000-0000-0000-000000000000', display_name: 'Unknown', employee_id: null };
     const me = actorId ?? null;
@@ -355,6 +360,7 @@ export class WorkflowService {
         resolved: r.resolved_at ? { at: r.resolved_at, by: (r.resolved_by && refs.get(r.resolved_by)) || unknown } : null,
         parent_id: r.parent_id ?? null,
         cell_key: r.cell_key ?? null,
+        assignment: r.assignee_id ? { assignee: refs.get(r.assignee_id) ?? unknown, assigned_by: (r.assigned_by && refs.get(r.assigned_by)) || null, due_on: r.assignment_due_on ?? null, done_at: r.assignment_done_at ?? null } : null,
         created_at: r.created_at,
       };
     });
@@ -391,7 +397,7 @@ export class WorkflowService {
     const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
     const after = cursor ? Prisma.sql`AND (c.created_at, c.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null; ts: string }[]>(Prisma.sql`
-      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, c.parent_id::text, c.cell_key, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
+      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, c.parent_id::text, c.cell_key, c.assignee_id::text, c.assigned_by::text, c.assignment_due_on::text, c.assignment_done_at, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
       FROM comments c WHERE c.task_id = ${taskId}::uuid ${after} ORDER BY c.created_at, c.id LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
@@ -411,13 +417,17 @@ export class WorkflowService {
       if (body.parent_id || body.cell_key) {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT comment_thread_attach(${id}::uuid, ${body.parent_id ?? null}::uuid, ${body.cell_key ?? null}::text)`);
       }
+      // FT-38: assign the new comment as an action item; a refusal writes no comment
+      if (body.assignee_id) {
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT comment_assign(${id}::uuid, ${body.assignee_id}::uuid, ${body.assignment_due_on ?? null}::date, 'Assigned on creation'::text)`);
+      }
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
       throw e;
     }
-    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null }[]>(
-      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key FROM comments WHERE id = ${id}::uuid`);
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null; assignee_id: string | null; assigned_by: string | null; assignment_due_on: string | null; assignment_done_at: Date | null }[]>(
+      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key, assignee_id::text, assigned_by::text, assignment_due_on::text, assignment_done_at FROM comments WHERE id = ${id}::uuid`);
     const [dto] = await this.commentDtos(rows, auth.user.id);
     if (!dto) throw new ProblemException(500, 'internal_error', {});
     return dto;

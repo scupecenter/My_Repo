@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { BlockedBy, Comment, CommentThreadSettings, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
+import type { AssignedComment, AssignedCommentList, AssignedCommentSettings, BlockedBy, Comment, CommentThreadSettings, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
 
 /** Hooks of the phase 4b features X1 to X7 (contract 0.4.10 and 0.7.1). The server decides what a caller may see; nothing here widens it. */
 
@@ -43,7 +43,7 @@ export const useRegisterComments = (key: string, id: string, enabled = true) =>
   useQuery({ queryKey: ['register-comments', key, id], enabled, queryFn: () => api.get<Page<Comment>>(`/registers/${key}/records/${id}/comments`) });
 export function useAddRegisterComment(key: string, id: string) {
   const qc = useQueryClient();
-  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string }>({
+  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string; assignee_id?: string; assignment_due_on?: string }>({
     mutationFn: (b) => api.post<Comment>(`/registers/${key}/records/${id}/comments`, { body: b }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['register-comments', key, id] }),
   });
@@ -67,6 +67,33 @@ export function useSetCommentThreadSettings() {
   return useMutation<CommentThreadSettings, ApiError, { version: number; enabled: boolean; notify_parent_author: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/comment-threads', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['comment-thread-settings'] }),
+  });
+}
+/** 0.15.4286 (migration 4286, FT-38): assigned comments. The switch (Settings > Alerts > Assigned comments), assign/unassign, done/reopen and the my-assigned list. */
+export const useAssignedCommentSettings = () => useQuery({ queryKey: ['assigned-comment-settings'], queryFn: () => api.get<AssignedCommentSettings>('/settings/comments/assigned'), staleTime: 60_000 });
+export function useSetAssignedCommentSettings() {
+  const qc = useQueryClient();
+  return useMutation<AssignedCommentSettings, ApiError, { version: number; enabled: boolean; notify_assignee: boolean; require_due_date: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/comments/assigned', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['assigned-comment-settings'] }),
+  });
+}
+export const useAssignedComments = (scope: 'mine' | 'by_me', status: 'open' | 'done' | 'all') =>
+  useQuery({ queryKey: ['assigned-comments', scope, status], queryFn: () => api.get<AssignedCommentList>(`/assigned-comments?scope=${scope}&status=${status}`) });
+/** Both doors refresh every comment list on screen and the assigned list. */
+const refreshComments = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ predicate: (q) => /comments/.test(String(q.queryKey[0])) });
+export function useAssignComment() {
+  const qc = useQueryClient();
+  return useMutation<AssignedComment, ApiError, { commentId: string; assignee_id: string | null; due_on?: string | null; reason: string }>({
+    mutationFn: ({ commentId, ...body }) => api.put<AssignedComment>(`/comments/${commentId}/assignment`, { body }),
+    onSuccess: () => void refreshComments(qc),
+  });
+}
+export function useAssignmentDone() {
+  const qc = useQueryClient();
+  return useMutation<AssignedComment, ApiError, { commentId: string; done: boolean; reason: string }>({
+    mutationFn: ({ commentId, ...body }) => api.post<AssignedComment>(`/comments/${commentId}/assignment/done`, { body }),
+    onSuccess: () => void refreshComments(qc),
   });
 }
 export function useCommentResolved(queryKey: unknown[]) {
