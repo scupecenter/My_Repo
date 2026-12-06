@@ -5,7 +5,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { startApp, superDb } from './helpers';
-import { GECOL, G, Team, approveAll, createRec, post, recPath } from './reg-helpers';
+import { GECOL, G, Team, approveAll, createRec, recPath } from './reg-helpers';
 import { CellMap, day, downloadTemplate, fillTemplate, getBinary, load, tplTeam, uploadFile } from './tpl-helpers';
 import { actor, addAssignment, makeSite, plainAdmin } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
@@ -369,7 +369,7 @@ describe('upload: staging, classification and the preview', () => {
     expect(upd.record_id).toBeNull();                                          // nothing is created before the uploader sends the batch
     expect(by(s3.code)[0]).toMatchObject({ action: 'unchanged', diff: {} });
     const created = by(s2.code).find((r) => r.action === 'create')!;
-    expect(created.diff).toMatchObject({ pr_no: { old: null, new: 'GP-2' }, contractor: { old: null, new: 'Contractor Z' }, request_date: { old: null, new: '2026-01-06' } });
+    expect(created.diff).toMatchObject({ pr_no: { old: null, new: 'GP-2' }, request_date: { old: null, new: '2026-01-06' } });
     // the second row of the same site in the file is a duplicate
     const dup = by(s2.code).find((r) => r.action === 'error')!;
     expect(dup.errors[0]).toMatchObject({ code: 'duplicate_in_file' });
@@ -485,6 +485,8 @@ describe('batch: into the normal flow, row by row and all at once', () => {
       db, `SELECT id, state, source, batch_row_id, version_no, entity_id, data FROM register_records WHERE batch_row_id = ANY($1::uuid[]) ORDER BY created_at`, [rows.map((r) => r.id)]);
     expect(recs).toHaveLength(3);
     expect(recs.every((r) => r.state === 'in_approval' && r.source === 'template')).toBe(true);
+    // the GECOL contractor column is grey (derived, never read, 1090): the party an approval needs is chosen by id, as an approver does
+    await db.query(`UPDATE register_records SET external_party_id = $1 WHERE id = ANY($2::uuid[])`, [gecolParty, recs.map((r) => r.id)]);
     const upd = recs.find((r) => r.entity_id === base.entity_id)!;
     expect(upd.version_no).toBe(2);
     expect(upd.data).toMatchObject({ remark: 'changed by file', pr_no: 'GP-1' });
@@ -634,16 +636,16 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(rec[0]).toMatchObject({ state: 'entry', return_count: 1 });                 // back at L1: the uploader fixes it in the register and sends it again
   });
 
-  it('applies a self-approval through the same rules: the uploader who also holds L2 needs a step-up and is flagged', async () => {
-    // one person holds L1 and L2 of the register row
-    const both = await actor(app, db, { level: 'approve', grants: [...G('gecol', 'view', 'create', 'edit', 'approve'), ...TPL()], regions: [R], modules: null, stepUp: false });
+  // One person holds L1 and L2 of the register row; `key` is the register, `tpl` its template, `row` one filled row of a file for the site.
+  async function selfApproval(key: string, tpl: string, row: (siteCode: string) => CellMap) {
+    const both = await actor(app, db, { level: 'approve', grants: [...G(key, 'view', 'create', 'edit', 'approve'), ...TPL()], regions: [R], modules: null, stepUp: false });
     const { regCell } = await import('./reg-helpers');
-    await regCell(db, 'gecol', R, 'entry', { user: [both.user.id] });
-    await regCell(db, 'gecol', R, 'approve', { user: [both.user.id] });
+    await regCell(db, key, R, 'entry', { user: [both.user.id] });
+    await regCell(db, key, R, 'approve', { user: [both.user.id] });
     const s2 = await makeSite(db, R, { prefix: 'TPL' });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s2.id]);
-    const dl = await downloadTemplate(both.api, 'TPL-GECOL');
-    const up = await uploadFile(both.api, await fillTemplate(dl.buffer, [{ [H.site]: s2.code, [H.pr]: 'GP-S', [H.req]: day('2026-01-06'), [H.contractor]: GECOL_UNIT }]));
+    await db.query(`UPDATE sites SET scope_gecol_power = 'yes', scope_hlc_fiber = 'yes' WHERE id = $1`, [s2.id]);
+    const dl = await downloadTemplate(both.api, tpl);
+    const up = await uploadFile(both.api, await fillTemplate(dl.buffer, [row(s2.code)]));
     expect(up.status).toBe(202);
     const no = await both.api.call('post', `/import-batches/${up.body.id}/submit`, undefined, { 'If-Match': '"1"' });
     expect(no.status).toBe(401);
@@ -652,12 +654,24 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     await both.api.stepUp(both.user.password);
     const ok = await both.api.call('post', `/import-batches/${up.body.id}/submit`, undefined, { 'If-Match': '"1"' });
     expect(ok.status).toBe(200);
-    expect(ok.body.status).toBe('approved');
     const rec = await q<{ state: string; self_approval: boolean }>(db, `SELECT state, self_approval FROM register_records WHERE site_id = $1`, [s2.id]);
-    expect(rec[0]).toMatchObject({ state: 'approved', self_approval: true });
     // restore the team's cells for the following suites
-    await db.query('DELETE FROM matrix_cells WHERE register_key = $1 AND region_id = $2', ['gecol', R]);
-    void post;
+    await db.query('DELETE FROM matrix_cells WHERE register_key = $1 AND region_id = $2', [key, R]);
+    return { ok, rec };
+  }
+
+  it('applies a self-approval through the same rules: the uploader who also holds L2 needs a step-up and is flagged', async () => {
+    // a register with no party gate (HLC): the same person uploads and approves
+    const { ok, rec } = await selfApproval('hlc', 'TPL-HLC', (site) => ({ [H.site]: site, 'Fiber Status': 'Exchange' }));
+    expect(ok.body.status).toBe('approved');
+    expect(rec[0]).toMatchObject({ state: 'approved', self_approval: true });
+  });
+
+  it('a GECOL file row is not approved by the file alone: the approval needs the party, chosen by id (the contractor column is derived, 1090)', async () => {
+    const { ok, rec } = await selfApproval('gecol', 'TPL-GECOL', (site) => ({ [H.site]: site, [H.pr]: 'GP-S', [H.req]: day('2026-01-06') }));
+    expect(ok.body.status).not.toBe('approved');
+    // the row may be refused outright (no record) or kept for a person to approve; what must not happen is an approved record
+    expect(rec.every((r) => r.state !== 'approved')).toBe(true);
   });
 });
 

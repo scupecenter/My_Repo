@@ -238,7 +238,7 @@ describe('the background job and the workbook', () => {
 
   it('"export current view" of a register writes its sheet in the Master layout with the list filters, limited to the export regions', async () => {
     const t = await team(app, db, 'gecol', 'gecol', 7);
-    const rec = await createRec(t, { ...GECOL, contractor: `Synthetic Power ${TAG}` });
+    const rec = await createRec(t, { ...GECOL });   // the GECOL contractor is derived from the order (1090): it is never typed
     expect(rec.state).toBeDefined();
     const a = await actor(app, db, { regions: [7], grants: [...G('gecol', 'view', 'export')] });
     const start = await a.api.call('post', '/exports/master', { view: { source: 'gecol', filters: { site_id: t.site.id }, columns: ['site_code', 'pr_no', 'contractor', 'state'] } });
@@ -247,7 +247,7 @@ describe('the background job and the workbook', () => {
     expect(e).toMatchObject({ status: 'done', row_count: 1 });
     const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('GECOL')!;
     expect(rowValues(ws, 1, 4)).toEqual(['Site ID', 'GECOL PR No.', 'GECOL Contractor', 'State']);
-    expect(rowValues(ws, 3, 3)).toEqual([t.site.code, 'GP-1', `Synthetic Power ${TAG}`]);
+    expect(rowValues(ws, 3, 2)).toEqual([t.site.code, 'GP-1']);   // the contractor column stays in the sheet; with no linked order it is empty
     // a Tripoli-only exporter of GECOL sees nothing of Sebha
     const tri = await actor(app, db, { regions: [1], grants: [...G('gecol', 'view', 'export')] });
     const s2 = await tri.api.call('post', '/exports/master', { parts: ['gecol'] });
