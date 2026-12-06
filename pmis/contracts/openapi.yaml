@@ -54,6 +54,7 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.4980 (2026-12-01): WH-18, retention per document type and the due-for-disposal list (migration 1515, mirror `db/sql/1515_library_retention.sql`). Additive, empty by default. Setting `library.retention` {rows: [{doc_type_id, years}]}; `GET`/`PUT /settings/library-retention` (`getLibraryRetention`, `setLibraryRetention`, db function `admin_set_library_retention`; guarded key). An approved document older than its type's retention is hidden from the Archive cards and list (`include_due` shows it) and appears on the read-only `GET /library/disposal` (`listLibraryDisposal`, Library > Disposal); nothing is deleted and no approved record is rewritten. No new table.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
 
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
@@ -20374,6 +20375,7 @@ paths:
       - {name: site_id, in: query, schema: {type: string, format: uuid}}
       - {name: status, in: query, schema: {$ref: '#/components/schemas/LibraryDocStatus'}}
       - {name: include_superseded, in: query, schema: {type: boolean}}
+      - {name: include_due, in: query, schema: {type: boolean}, description: '0.15.4980 (WH-18): also list the rows past their document type''s retention, hidden by default.'}
       - {$ref: '#/components/parameters/SiteSearch'}
       - {name: filter, in: query, schema: {type: string}, description: 'JSON of the filter tree (`FilterTree`).'}
       - {$ref: '#/components/parameters/Limit'}
@@ -20394,6 +20396,40 @@ paths:
                       items: {$ref: '#/components/schemas/LibraryArchiveRow'}
                     counts: {$ref: '#/components/schemas/ListCounts'}
                     search: {$ref: '#/components/schemas/PastedSearch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /library/disposal:
+    get:
+      tags: [library]
+      operationId: listLibraryDisposal
+      summary: The due-for-disposal list (approved documents past their document type's retention; read-only)
+      description: '0.15.4980 (WH-18, migration 1515). `sites.documents` view; the caller''s regions and register modules apply, as in `GET /library/archive/rows`. One row per approved document (current or superseded) whose `approved_at` is more than the `years` of `library.retention` for its document type ago; `q` searches the Site ID, the Site Owner ID, the site name, the document number and the file name. Sorted by the most overdue. Read-only: these rows are hidden from the Archive and are never deleted.'
+      parameters:
+      - {name: doc_code, in: query, schema: {type: string, maxLength: 40}}
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/SiteSearch'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Rows.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  required: [counts]
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/LibraryDisposalRow'}
+                    counts:
+                      type: object
+                      required: [total]
+                      properties:
+                        total: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -20597,6 +20633,51 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/library-retention:
+    get:
+      tags: [settings]
+      operationId: getLibraryRetention
+      summary: Settings > Documents > Retention (retention years per document type)
+      description: '0.15.4980 (WH-18, migration 1515). Every signed-in user. Without a saved value: no rows, nothing is hidden.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibraryRetention'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setLibraryRetention
+      summary: Set the retention years per document type
+      description: '0.15.4980: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body, `rows` required: one row per document type (`duplicate`), each `{doc_type_id, years}` with a known document type (`unknown_document`, `invalid`) and a whole number of years 1..100 (`out_of_range`); `unknown_key` at its path. Audited (`library_retention_update`, before and after).'
+      x-db-path: admin_set_library_retention
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/LibraryRetentionConfig'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibraryRetention'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+
   /settings/document-marks:
     get:
       tags: [settings]
@@ -27007,6 +27088,58 @@ components:
           version: {type: integer}
           updated_at: {type: string, format: date-time}
           updated_by: {$ref: '#/components/schemas/UserRef'}
+    LibraryRetentionConfig:
+      type: object
+      additionalProperties: false
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [doc_type_id, years]
+            properties:
+              doc_type_id: {type: string, format: uuid}
+              years: {type: integer, minimum: 1, maximum: 100}
+    LibraryRetention:
+      allOf:
+      - {$ref: '#/components/schemas/LibraryRetentionConfig'}
+      - type: object
+        required: [version]
+        properties:
+          version: {type: integer}
+          updated_at: {type: string, format: date-time}
+          updated_by: {$ref: '#/components/schemas/UserRef'}
+    LibraryDisposalRow:
+      type: object
+      required: [key, slot_id, status, site_id, site_code, doc_code, years, days_overdue]
+      properties:
+        key: {type: string, description: 'Stable row key (the slot, or the file of a superseded row).'}
+        slot_id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/LibraryDocStatus'}
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        site_name: {type: [string, 'null']}
+        region_id: {$ref: '#/components/schemas/RegionId'}
+        region_name: {type: [string, 'null']}
+        region_name_ar: {type: [string, 'null']}
+        cluster: {type: [string, 'null']}
+        doc_type_id: {type: string, format: uuid}
+        doc_code: {type: string}
+        doc_name_en: {type: string}
+        doc_name_ar: {type: [string, 'null']}
+        candidate_label: {type: [string, 'null']}
+        doc_number: {type: [string, 'null'], description: 'The number of the latest generated copy.'}
+        file_id: {type: [string, 'null'], format: uuid}
+        file_name: {type: [string, 'null']}
+        file_count: {type: integer}
+        uploaded_at: {type: [string, 'null'], format: date-time}
+        approved_at: {type: [string, 'null'], format: date, description: 'The approval date the retention clock runs from.'}
+        years: {type: integer, description: 'The retention of the document type.'}
+        due_since: {type: [string, 'null'], format: date, description: 'approved_at + years.'}
+        days_overdue: {type: integer, description: 'The days since due_since.'}
     SiteMasterSection:
       type: string
       description: The section of a Master column. `status` columns are in every menu.

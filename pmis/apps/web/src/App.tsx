@@ -44,6 +44,7 @@ import { TemplatesPage } from '@/pages/Templates';
 import { LibraryForms } from '@/pages/library/Forms';
 import { LibraryTemplates } from '@/pages/library/Templates';
 import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
+import { LibraryDisposal } from '@/pages/library/Disposal';
 import { LibraryMedia } from '@/pages/library/Media';
 import { ReconciliationPage } from '@/pages/Reconciliation';
 import { AsBuiltItems } from '@/pages/AsBuiltItems';
@@ -184,6 +185,7 @@ function staffRoutes() {
         <Route path="library/forms" element={<LibraryForms />} />
         <Route path="library/templates" element={<LibraryTemplates />} />
         <Route path="library/archive" element={<LibraryArchive />} />
+        <Route path="library/disposal" element={<LibraryDisposal />} />
         <Route path="library/media" element={<LibraryMedia />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
