@@ -468,6 +468,7 @@
     "expand_all_hint": "Open every heading of the menu.",
     "no_match": "No menu item matches",
     "inbox": "Inbox",
+    "unified_query": "Unified query",
     "workload": "Workload",
     "capacity": "Capacity planning",
     "status_updates": "Status updates",
@@ -522,6 +523,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "open_query": "Open in Unified query",
     "fuzzy": "similar",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
@@ -11458,7 +11460,32 @@
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
   },
+  "unifiedQuery": {
+    "title": "Unified query",
+    "note": "One search over sites, tasks, registers, documents, meetings, people and more. You only see what the lists would show you.",
+    "text": "Text to find",
+    "placeholder": "A site code, a name, a word in a document",
+    "region": "Region",
+    "all_regions": "All regions",
+    "region_note": "With a region chosen, kinds that have no region (people, contractors, warehouse items) are left out. Global register records stay.",
+    "run": "Search",
+    "kinds": "Kinds of record",
+    "recent": "Recent:",
+    "hint": "Type at least 2 characters. Pick kinds to narrow the search; none picked means all.",
+    "total": "{{count}} matches",
+    "back": "Back to all kinds",
+    "export": "Export CSV ({{count}})",
+    "show_all": "Show all {{count}}",
+    "more": "Load more",
+    "empty": "No match. Try fewer words or another region."
+  },
   "systemValues": {
+    "group_unified_query": "Unified query",
+    "group_unified_query_note": "The Unified query screen (/query). Nothing changes until you save.",
+    "key_unified_query_page_size": "Results per page",
+    "hint_unified_query_page_size": "From {{min}} to {{max}}. Hits shown at one time for one kind of record. Default {{def}}.",
+    "key_unified_query_show_snippets": "Show text found inside documents",
+    "hint_unified_query_show_snippets": "On by default. Shows the passage of a document that matched under its hit.",
     "group_timing": "Timing",
     "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
     "key_invitations_expiry_hours": "Invitation link validity (hours)",
