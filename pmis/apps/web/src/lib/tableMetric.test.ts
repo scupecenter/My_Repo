@@ -1,0 +1,18 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// E14 (table consolidation), the tracked metric: how many hand-written <table> elements the screens still have. The number may only go down: a screen that needs a table
+// uses DataTable (plain), StandardTable (a detail-page table with search, export and column prefs) or the wide tables (TableKit). When you move one, lower RAW_TABLE_BASELINE.
+export const RAW_TABLE_BASELINE = 147; // re-measured after main-in: main grew 131 -> 149 since E14 started; merged tree measures 147 (Timesheet screen came in on main, DocumentsGrid conversion adopted)
+const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.tsx') && !p.endsWith('.test.tsx') ? [p] : []; });
+const ALLOWED = ['components/DataTable.tsx', 'components/TableKit.tsx', 'components/StandardTable.tsx', 'components/WideTable.tsx', 'components/TableStandard.tsx'];
+
+describe('E14: raw tables in screens (the number only goes down)', () => {
+  it('has no more hand-written <table> than the baseline, and the table components are the allowed place', () => {
+    const files = walk('src').filter((p) => !ALLOWED.some((a) => p.endsWith(a)));
+    const count = files.reduce((n, p) => n + (readFileSync(p, 'utf8').match(/<table[\s>]/g)?.length ?? 0), 0);
+    expect(count).toBeLessThanOrEqual(RAW_TABLE_BASELINE);
+    expect(readFileSync('src/components/DataTable.tsx', 'utf8')).toContain('<table');
+  });
+});
