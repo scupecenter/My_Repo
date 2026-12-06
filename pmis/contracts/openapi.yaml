@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.156
+  version: 0.15.1708
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -10582,6 +10582,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiDatasets
+      summary: The datasets of the BI feed (0.15.5070)
+      description: 0.15.5070. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
       summary: The datasets of the BI feed (0.15.5065)
       description: 0.15.5065. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
       responses:
@@ -10612,9 +10614,9 @@ paths:
     get:
       tags: [reports]
       operationId: getBiDictionary
-      summary: The metric dictionary of the BI feed (0.15.1707)
+      summary: The metric dictionary of the BI feed (0.15.5072)
       description: >-
-        0.15.1707. One entry per dataset the caller may read: its curated metrics
+        0.15.5072. One entry per dataset the caller may read: its curated metrics
         (code, EN/AR description, unit; [] until the dictionary grows one) and whether
         it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token
         scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
@@ -10654,6 +10656,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiDatasetRows
+      summary: One page of a BI dataset (0.15.5066)
+      description: 0.15.5066. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
       summary: One page of a BI dataset (0.15.5065)
       description: 0.15.5065. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
       parameters:
@@ -10663,7 +10667,7 @@ paths:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The page.
@@ -10701,6 +10705,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiODataServiceDocument
+      summary: The OData v4 service document of the BI feed (0.15.5068)
+      description: 0.15.5068. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
       summary: The OData v4 service document of the BI feed (0.15.5067)
       description: 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
       responses:
@@ -10729,6 +10735,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiODataMetadata
+      summary: The OData v4 CSDL metadata of the BI feed (0.15.5068)
+      description: 0.15.5068. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
       summary: The OData v4 CSDL metadata of the BI feed (0.15.5067)
       description: 0.15.5067. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
       responses:
@@ -10743,6 +10751,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiODataEntitySet
+      summary: One page of a BI OData entity set (0.15.5068)
+      description: 0.15.5068. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
       summary: One page of a BI OData entity set (0.15.5067)
       description: 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
       parameters:
@@ -10757,7 +10767,7 @@ paths:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The page.
@@ -10782,6 +10792,8 @@ paths:
     get:
       tags: [reports]
       operationId: getBiODataCount
+      summary: The count of a BI OData entity set after $filter (0.15.5068)
+      description: 0.15.5069. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
       summary: The count of a BI OData entity set after $filter (0.15.5067)
       description: 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
       parameters:
@@ -10790,7 +10802,7 @@ paths:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The count.
@@ -10805,6 +10817,8 @@ paths:
     get:
       tags: [settings]
       operationId: getBiFeedSetting
+      summary: The BI feed setting (0.15.5066)
+      description: 0.15.5070. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
       summary: The BI feed setting (0.15.5065)
       description: 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
       responses:
@@ -10818,6 +10832,8 @@ paths:
     put:
       tags: [settings]
       operationId: putBiFeedSetting
+      summary: Change the BI feed setting (0.15.5066)
+      description: 0.15.5066. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
       summary: Change the BI feed setting (0.15.5065)
       description: 0.15.5065. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
       parameters:
@@ -10833,7 +10849,7 @@ paths:
               properties:
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
-                daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
+                daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.5070. Daily call budget per owner over the UTC day; 0 = no budget.'}
                 owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
@@ -11828,6 +11844,72 @@ paths:
                   items: {type: array, items: {$ref: '#/components/schemas/NotificationTypeDef'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/masked-fields:
+    get:
+      tags: [Settings]
+      summary: The masking list (migration 1843)
+      description: >-
+        The one masking list the AI context and the BI feed share: a field whose scope
+        covers a consumer is omitted from everything that consumer receives - never
+        replaced by a placeholder. The known sensitive fields ship on this list.
+        System Admin only.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The masking list.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaskedFieldsSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Settings]
+      summary: Replace the masking list (audited, ETag + step-up)
+      description: >-
+        System Admin only; a fresh step-up and a reason apply; the change rides the
+        append-only audit log (action masked_fields_update) and an ETag refuses a stale
+        write. Replaying the list already in force is refused.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [reason]
+                  properties:
+                    reason: { $ref: '#/components/schemas/Reason' }
+                - type: object
+                  required: [fields]
+                  properties:
+                    fields:
+                      type: array
+                      maxItems: 200
+                      items:
+                        type: object
+                        required: [field, scope]
+                        properties:
+                          field: { $ref: '#/components/schemas/MaskedFieldCode' }
+                          scope: { $ref: '#/components/schemas/MaskedFieldScope' }
+                          note_en: { type: string, maxLength: 200 }
+                          note_ar: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: The masking list as saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaskedFieldsSetting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/log-retention:
     get:
       tags: [settings]
@@ -32131,6 +32213,36 @@ components:
     PerfLevel:
       type: string
       enum: [ok, amber, red, insufficient]
+    MaskedFieldCode:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,59}$'
+      description: A field or column code such as national_id or salary.
+    MaskedFieldScope:
+      type: string
+      enum: [ai, feed, both]
+      description: >-
+        Which consumers the field is withheld from: ai (the AI context), feed (the BI
+        feed) or both. Masked means omitted, never a placeholder.
+    MaskedFieldItem:
+      type: object
+      required: [field, scope, note_en, note_ar]
+      properties:
+        field: { $ref: '#/components/schemas/MaskedFieldCode' }
+        scope: { $ref: '#/components/schemas/MaskedFieldScope' }
+        note_en: { type: string, maxLength: 200, description: Why the field is masked (English). }
+        note_ar: { type: string, maxLength: 200, description: Why the field is masked (Arabic). }
+    MaskedFieldsSetting:
+      type: object
+      required: [fields, updated_at, updated_by, version, can_edit]
+      properties:
+        fields:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/MaskedFieldItem' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { $ref: '#/components/schemas/UserRef' }
+        version: { type: integer }
+        can_edit: { type: boolean, description: Whether the caller may write (a System Admin). }
     BiFeedSetting:
       type: object
       required: [enabled, row_cap, daily_calls, owner_ids, owners, updated_at, updated_by, version, can_edit]
@@ -36586,7 +36698,7 @@ components:
         locked: {type: boolean}
         version: {type: integer, minimum: 0}
         updated_at: {type: [string, 'null'], format: date-time}
-        event_kinds: {type: array, items: {type: string}, description: 'The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.1706 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}).'}
+        event_kinds: {type: array, items: {type: string}, description: 'The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.5071 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}).'}
         register_keys: {type: array, items: {type: string}, description: '0.15.860. Active register keys a destination may be limited to.'}
         destinations: {type: array, items: {$ref: '#/components/schemas/OutboundDestination'}}
     OutboundDestination:

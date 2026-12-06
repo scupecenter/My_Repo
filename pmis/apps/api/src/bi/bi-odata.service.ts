@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetRead, type BiDatasetSource } from './bi-dataset-source';
+import { MaskedFieldsService, maskRun } from '../common/masked-fields.service';
 import { applyQuery, metadataXml, ODataError, parseQuery, serviceDocument as serviceDocJson } from './odata';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -65,7 +66,7 @@ function nextLink(base: string, setName: string, raw: Record<string, unknown>, s
  */
 @Injectable()
 export class BiODataService {
-  constructor(private readonly db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource) {}
+  constructor(private readonly db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource, private readonly masked: MaskedFieldsService) {}
 
   private async gate(): Promise<number> {
     const rows = await this.db.tx.$queryRaw<{ cap: number }[]>(Prisma.sql`SELECT bi_feed_gate() AS cap`);
@@ -115,7 +116,7 @@ export class BiODataService {
     const sets = await this.sets(auth);
     const shaped: { key: string; columns: BiColumn[] }[] = [];
     for (const s of sets) {
-      const run = await this.source.read(auth, s.key, {});
+      const run = maskRun(await this.source.read(auth, s.key, {}), await this.masked.forScope('feed'));
       if (run) shaped.push({ key: s.set, columns: this.shape(run).columns });
     }
     await this.audit('datasets', shaped.length, 1);
@@ -128,7 +129,7 @@ export class BiODataService {
     const params = readParams(raw);
     checkFormat(raw);
     const found = await this.find(auth, setName);
-    const run = await this.source.read(auth, found.key, params);
+    const run = maskRun(await this.source.read(auth, found.key, params), await this.masked.forScope('feed'));
     if (!run) throw problems.notFound('Entity set');
     const { columns, rows } = this.shape(run);
     const q = parseQuery(raw, columns, cap);
@@ -150,7 +151,7 @@ export class BiODataService {
     checkFormat(raw);
     for (const k of Object.keys(raw)) if (k.startsWith('$') && k !== '$filter' && k !== '$format') throw new ODataError(k, `The query option ${k} does not apply to $count.`);
     const found = await this.find(auth, setName);
-    const run = await this.source.read(auth, found.key, params);
+    const run = maskRun(await this.source.read(auth, found.key, params), await this.masked.forScope('feed'));
     if (!run) throw problems.notFound('Entity set');
     const { columns, rows } = this.shape(run);
     const q = parseQuery(raw, columns, cap);
