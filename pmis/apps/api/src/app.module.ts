@@ -224,6 +224,8 @@ import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
 import { DataQualityController } from './data-quality/data-quality.controller';
 import { DataQualityService } from './data-quality/data-quality.service';
+import { ContractBaselineController } from './warehouse/contract-baseline.controller';
+import { ContractBaselineService } from './warehouse/contract-baseline.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
 import { MediaGeoController } from './media/geo.controller';
@@ -373,6 +375,7 @@ GuestAccessController,
       TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
       OnAirBoardController, // 0.15.896 (own line)
+      ContractBaselineController,
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
@@ -441,6 +444,7 @@ GuestAccessService,
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
+      ContractBaselineService, // 0.15.3270 (own line)
       MediaService, // 0.15.292
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
