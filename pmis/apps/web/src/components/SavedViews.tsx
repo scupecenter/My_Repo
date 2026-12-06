@@ -15,6 +15,7 @@ import type { Prefs } from '@/lib/tablePrefs';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
 export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
@@ -173,7 +174,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
         ? <>{foldersOn && <input className="input w-32" data-testid="views-folder-name" aria-label={t('savedViews.folder')} placeholder={t('savedViews.folder')} maxLength={60} list={`views-folders-${screen}`} value={newFolder} onChange={(e) => setNewFolder(e.target.value)} />}
           {foldersOn && <datalist id={`views-folders-${screen}`}>{foldersOf(items).map((f) => <option key={f} value={f} />)}</datalist>}
           <input className="input w-40" data-testid="views-name" aria-label={t('savedViews.name')} placeholder={t('savedViews.name')} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
-          <button type="button" className="btn btn-accent" data-testid="views-name-ok" disabled={ops.create.isPending} onClick={save}>{t('common.save')}</button></>
+          <Button priority="accent" data-testid="views-name-ok" disabled={ops.create.isPending} onClick={save}>{t('common.save')}</Button></>
         : <button type="button" className="btn" data-testid="views-save" onClick={() => setNaming(true)}>{t('savedViews.save')}</button>}
       {sharing && <ShareDialog view={sharing} scope={q.data?.can_share ?? 'none'} manager={!!q.data?.can_manage} onClose={() => setSharing(null)}
         onSave={(audience, reason) => ops.update.mutate({ view: sharing, patch: { audience, ...(reason ? { reason } : {}) } }, { onSuccess: () => { setSharing(null); toast(t('savedViews.share_saved')); }, onError: fail })} busy={ops.update.isPending} />}

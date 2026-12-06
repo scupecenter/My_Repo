@@ -5,6 +5,7 @@ import { saveSiteMasterCell, type SiteMasterMenuItem } from '@/api/siteMaster';
 import { errText } from '@/components/FormDialog';
 import { anyMissingParent, columnKind, columnOptions, editableOrds, planBulk, runBulk, SKIP_REASONS, toValue, type BulkOutcome, type BulkPlan, type BulkRow } from '@/lib/siteBulkEdit';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 type Phase = 'form' | 'running' | 'done';
 
@@ -97,7 +98,7 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
               )}
               <div className="flex justify-end gap-2">
                 <button type="button" className="btn" data-testid="bulk-edit-cancel" onClick={() => onClose()}>{t('common.cancel')}</button>
-                <button type="button" className="btn btn-accent" data-testid="bulk-edit-confirm" disabled={!plan || !plan.change.length} onClick={() => void confirm()}>{t('sites.wide_bulk_confirm')}</button>
+                <Button priority="accent" data-testid="bulk-edit-confirm" disabled={!plan || !plan.change.length} onClick={() => void confirm()}>{t('sites.wide_bulk_confirm')}</Button>
               </div>
             </>
           )}
@@ -116,7 +117,7 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
                   </ul>
                 )}
               </div>
-              <div className="flex justify-end"><button type="button" className="btn btn-accent" data-testid="bulk-edit-close" onClick={() => onClose(failed.map((f) => f.code))}>{t('common.close')}</button></div>
+              <div className="flex justify-end"><Button priority="accent" data-testid="bulk-edit-close" onClick={() => onClose(failed.map((f) => f.code))}>{t('common.close')}</Button></div>
             </>
           )}
         </Dialog.Content>

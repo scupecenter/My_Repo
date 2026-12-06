@@ -11,6 +11,7 @@ import { errText } from './FormDialog';
 import { ScopePicker } from './ScopePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 const TONE: Record<string, string> = { queued: 'bg-lockBg text-lockInk', running: 'bg-openBg text-openInk', done: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', expired: 'bg-lockBg text-lockInk' };
 const TODAY = '2026-10-25';
@@ -61,7 +62,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
           {start.isError && <p role="alert" data-testid="export-error" className="text-lateInk">{exportError(start.error, t, label)}</p>}
           <div className="flex justify-end gap-2">
             <button className="btn" onClick={onClose}>{t('common.close')}</button>
-            <button className="btn btn-accent" data-testid="export-start" disabled={bad || start.isPending} onClick={go}>{t('export.start')}</button>
+            <Button priority="accent" data-testid="export-start" disabled={bad || start.isPending} onClick={go}>{t('export.start')}</Button>
           </div>
           <h3 className="font-bold">{t('export.mine')}</h3>
           <ul className="divide-y divide-line" data-testid="export-list">

@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 // 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
 const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
@@ -119,7 +120,7 @@ export function Absence() {
           </div>
           <label className="block text-sm font-semibold">{t('absence.note')}<input className="input mt-1 font-normal" data-testid="absence-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           {create.isError && <p role="alert" className="text-lateInk" data-testid="absence-error">{errText(create.error, t)}</p>}
-          <button className="btn btn-accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>
+          <Button priority="accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</Button>
         </section>
         <section className="card p-4">
           <h2 className="mb-2 font-bold">{t('absence.list')}</h2>

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useRespond, usePendingAnnouncements } from '@/api/msg';
 import { errorCodes, fmtDateTime } from '@/lib/time';
 import { errText } from './FormDialog';
+import { Button } from '@/components/ui';
 
 type Draft = { mode: 'ask' | 'disagree'; note: string };
 
@@ -63,12 +64,12 @@ export function AnnouncementPopup() {
             {draft.mode === 'ask' ? (
               <>
                 <button className="btn" data-testid="ann-popup-disagree" onClick={() => set({ mode: 'disagree' })}>{t('annPopup.disagree')}</button>
-                <button className="btn btn-accent" data-testid="ann-popup-agree" onClick={() => send('agree')}>{t('annPopup.agree')}</button>
+                <Button priority="accent" data-testid="ann-popup-agree" onClick={() => send('agree')}>{t('annPopup.agree')}</Button>
               </>
             ) : (
               <>
                 <button className="btn" data-testid="ann-popup-back" onClick={() => set({ mode: 'ask' })}>{t('annPopup.back')}</button>
-                <button className="btn btn-accent" data-testid="ann-popup-submit" disabled={short} onClick={() => send('disagree')}>{t('annPopup.send_disagree')}</button>
+                <Button priority="accent" data-testid="ann-popup-submit" disabled={short} onClick={() => send('disagree')}>{t('annPopup.send_disagree')}</Button>
               </>
             )}
           </div>

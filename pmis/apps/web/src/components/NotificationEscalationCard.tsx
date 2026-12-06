@@ -62,7 +62,7 @@ function Card({ s }: { s: NotificationEscalation }) {
       ))}
       <div className="flex gap-2">
         <Button data-testid="esc-add" disabled={rows.length >= 20} onClick={() => setRows([...rows, { kind: 'approval_due', hours: '24', target: 'manager', role: '', steps: '1' }])}>{t('npp.esc_add')}</Button>
-        <button type="button" className="btn btn-accent" data-testid="esc-save" disabled={!dirty || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        <Button priority="accent" data-testid="esc-save" disabled={!dirty || bad} onClick={() => setOpen(true)}>{t('common.save')}</Button>
       </div>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="esc-dialog" title={t('npp.esc_title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}

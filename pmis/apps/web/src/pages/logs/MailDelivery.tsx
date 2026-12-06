@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { QuickFilter } from '@/components/TableKit';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 const STATE_TONE: Record<MailStatus['state'], string> = {
   disabled: 'bg-lockBg text-lockInk', unverified: 'bg-waitBg text-waitInk', verified: 'bg-doneBg text-doneInk', failing: 'bg-lateBg text-lateInk',
@@ -41,10 +42,10 @@ export function MailDelivery() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="mail-state-h" className="font-bold">{t('mail.channel')}</h2>
             <span className={`chip ${STATE_TONE[s.state]}`} data-testid="mail-state" data-state={s.state}>{t(`mail.state_${s.state}`)}</span>
-            <button className="btn btn-accent ms-auto" data-testid="mail-test" disabled={!s.enabled || test.isPending}
+            <Button className="ms-auto" priority="accent" data-testid="mail-test" disabled={!s.enabled || test.isPending}
               onClick={() => test.mutate(undefined, {
                 onSuccess: (r) => toast(r.outcome === 'sent' ? t('mail.test_sent', { to: r.to }) : t('mail.test_failed')),
-              })}><Send size={14} />{t('mail.test')}</button>
+              })}><Send size={14} />{t('mail.test')}</Button>
           </div>
           <p className="text-sm text-mute" data-testid="mail-state-hint">{t(`mail.hint_${s.state}`)}</p>
           {test.isError && <p role="alert" className="text-sm text-lateInk" data-testid="mail-test-error">{errText(test.error, t)}</p>}

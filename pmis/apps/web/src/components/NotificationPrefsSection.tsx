@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Button } from '@/components/ui';
 
 const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const minutes = (v: string): number => { const [h, m] = v.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
@@ -130,7 +131,7 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
       {(save.isError || snooze.isError || test.isError) && <p role="alert" className="text-sm text-danger" data-testid="npp-error">{errText((save.error ?? snooze.error ?? test.error)!, t)}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" data-testid="npp-revert" disabled={!dirty || save.isPending} onClick={() => setDraft(saved)}>{t('appearance.revert')}</button>
-        <button type="button" className="btn btn-accent" data-testid="npp-save" disabled={!dirty || off || save.isPending} onClick={() => doSave()}>{t('appearance.apply')}</button>
+        <Button priority="accent" data-testid="npp-save" disabled={!dirty || off || save.isPending} onClick={() => doSave()}>{t('appearance.apply')}</Button>
         <Tip text={t('npp.test_tip')}>
           <button type="button" className="btn" data-testid="npp-test" disabled={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: (r) => toast(r.quiet_now ? t('npp.test_sent_quiet') : t('npp.test_sent')) })}>{t('npp.test')}</button>
         </Tip>

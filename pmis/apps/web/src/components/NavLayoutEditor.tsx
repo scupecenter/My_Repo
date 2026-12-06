@@ -18,6 +18,7 @@ import {
 } from '@/lib/navLayout';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 type HeadingForm = { mode: 'main' } | { mode: 'sub'; main: string } | { mode: 'rename'; id: string };
 
@@ -175,7 +176,7 @@ export function NavLayoutEditor({ setting, onDone }: { setting: NavLayoutSetting
         {dirty && <span className="text-xs text-mute" data-testid="nav-edit-dirty">{t('navEdit.unsaved')}</span>}
         <span className="flex-1" />
         <button type="button" className="btn btn-sm" data-testid="nav-edit-cancel" onClick={onDone}>{t('navEdit.cancel')}</button>
-        <button type="button" className="btn btn-accent btn-sm" data-testid="nav-edit-save" disabled={!dirty || !setting} onClick={() => setConfirm('save')}>{t('navEdit.save')}</button>
+        <Button className="btn-sm" priority="accent" data-testid="nav-edit-save" disabled={!dirty || !setting} onClick={() => setConfirm('save')}>{t('navEdit.save')}</Button>
       </div>
 
       {form && (

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type Label, type LabelColour, type LabelKind } from '@/api/labels';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 export const LABEL_TONE: Record<LabelColour, string> = {
   red: 'bg-lateBg text-lateInk', orange: 'bg-waitBg text-waitInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', teal: 'bg-openBg text-openInk',
@@ -63,7 +64,7 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
             <select className="input w-auto py-1 text-xs" value={colour} aria-label={t('labels.colour')} data-testid="label-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
               {LABEL_COLOURS.map((c) => <option key={c} value={c}>{t(`labels.c_${c}`)}</option>)}
             </select>
-            <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="label-new-add" disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</button>
+            <Button className="px-2 py-1 text-xs" priority="accent" data-testid="label-new-add" disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</Button>
           </div>
         </div>
       </details>
