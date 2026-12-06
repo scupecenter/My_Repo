@@ -27,3 +27,6 @@ export function copyData(def: RegisterDefinition, rec: RegisterRecord): Record<s
   }
   return out;
 }
+
+/** m124: the window event the row menu raises ({ id }) to open Copy to sites for that row. */
+export const COPY_SITES_EVENT = 'register:copy-sites';

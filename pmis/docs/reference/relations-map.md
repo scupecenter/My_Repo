@@ -152,6 +152,9 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 **Role dialog tabs (N-042).** No new table and no new link. Layout only: the same role fields and the same `PATCH /roles/{id}` body, in three sections.
 **Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
 
+### Copy of a register record to other sites (m124, migrations 1415 and 1416)
+A copy is a new `register_records` row at another site, made by `reg_save_record` as the caller, in state `entry`. The link to its source is `register_records.data.copied_from` (`source_id`, `source_entity_id`, `source_site_id`, `request_id`, `copied_at`): a key in the JSON data, not a foreign key and not a new table, so it has no referential integrity and is not followed by the delete or reset plans. The source is never changed and nothing is kept in sync. The audit rows are `register_record_create` and `register_record_copy` per copy and `register_record_copy_request` per request. The limit per request is the setting `registers.copy_max_sites`.
+
 ## 4. Gaps and proposals
 
 1. **Warehouse receipt to Procurement order.** A PL / OPEN receipt (stock coming in) names no order, so what arrived against a PO is not visible in
