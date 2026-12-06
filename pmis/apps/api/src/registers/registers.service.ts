@@ -659,6 +659,79 @@ export class RegistersService {
         }
       }
     }
+    // I1 (migration 3280): the receipt match of an invoice, three derived read-only fields of the Invoices record
+    // (receipt_total_qty, receipt_total_value, match_state), computed on read and never stored. The receipts are the posted
+    // PL / OPEN documents of the invoice's order (the 0320 order-documents set, narrowed to receipts), read under the caller's
+    // Warehouse view; the value prices the received lines at the order's Contract Quantities unit prices under the caller's
+    // contract_boq view; the state compares the order's invoiced total with the received value within the finance-hub
+    // tolerance, the same comparison the invoice match panel shows. A part the caller may not view leaves its field absent;
+    // an invoice without an order carries none of them.
+    const matchRows = rows.filter((r) => r.register_key === 'invoices');
+    const matchBy = new Map<string, Record<string, unknown>>();
+    if (matchRows.length) {
+      const round3 = (n: number) => Math.round(n * 1000) / 1000;
+      const orders = [...new Set(matchRows.map((r) => String((r.data as Record<string, unknown> | null)?.procurement_record_id ?? '').trim()).filter((x) => x !== ''))];
+      const wRegs = await this.access.regions('warehouse', 'view');
+      const bRegs = await this.access.regions('contract_boq', 'view');
+      const canQty = wRegs === null || wRegs.length > 0;
+      const canPrice = bRegs === null || bRegs.length > 0;
+      if (orders.length && canQty) {
+        const s = (await this.db.tx.$queryRaw<{ s: { match_tolerance_pct?: number } | null }[]>(Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
+        const tol = typeof s?.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
+        const k = 1 + tol / 100;
+        const rec = await this.db.tx.$queryRaw<{ po: string; item: string; qty: string }[]>(Prisma.sql`
+          SELECT r.data ->> 'procurement_order_id' AS po, wl.item_id::text AS item, sum(wl.qty)::text AS qty
+          FROM register_records r JOIN wh_movements m ON m.entity_id = r.entity_id AND m.status = 'posted' AND m.kind = 'receipt'
+            JOIN wh_movement_lines wl ON wl.movement_id = m.id
+          WHERE r.register_key = 'warehouse' AND r.is_current AND r.state <> 'voided' AND r.record_type IN ('pl', 'open')
+            AND r.data ->> 'procurement_order_id' = ANY(${orders}::text[]) AND ${this.visibility(wRegs)}
+          GROUP BY 1, 2`);
+        const prices = new Map<string, Map<string, number>>();
+        if (canPrice) {
+          const pl = await this.db.tx.$queryRaw<{ po: string; item: string | null; price: string | null }[]>(Prisma.sql`
+            SELECT r.data ->> 'procurement_record_id' AS po, nullif(r.data ->> 'warehouse_item_id', '') AS item, nullif(r.data ->> 'unit_price', '') AS price
+            FROM register_records r
+            WHERE r.register_key = 'contract_boq' AND ${this.visibility(bRegs)} AND r.data ->> 'procurement_record_id' = ANY(${orders}::text[])
+              AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`);
+          for (const l of pl) {
+            if (!l.item || l.price === null) continue;
+            const m = prices.get(l.po) ?? new Map<string, number>();
+            m.set(l.item, Number(l.price));
+            prices.set(l.po, m);
+          }
+        }
+        const iRegs2 = await this.access.regions('invoices', 'view');
+        const invTotals = new Map<string, number>();
+        if (iRegs2 === null || iRegs2.length > 0) {
+          const inv = await this.db.tx.$queryRaw<{ po: string; total: string }[]>(Prisma.sql`
+            SELECT r.data ->> 'procurement_record_id' AS po, sum(coalesce(nullif(r.data ->> 'amount', '')::numeric, 0))::text AS total
+            FROM register_records r
+            WHERE r.register_key = 'invoices' AND ${this.visibility(iRegs2)} AND r.data ->> 'procurement_record_id' = ANY(${orders}::text[])
+              AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+              AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
+            GROUP BY 1`);
+          for (const x of inv) invTotals.set(x.po, Number(x.total));
+        }
+        const byOrder = new Map<string, { qty: number; value: number | null }>();
+        for (const x of rec) {
+          const o = byOrder.get(x.po) ?? { qty: 0, value: canPrice ? 0 : null };
+          o.qty += Number(x.qty);
+          if (o.value !== null) o.value += Number(x.qty) * (prices.get(x.po)?.get(x.item) ?? 0);
+          byOrder.set(x.po, o);
+        }
+        for (const r of matchRows) {
+          const po = String((r.data as Record<string, unknown> | null)?.procurement_record_id ?? '').trim();
+          if (po === '') continue;
+          const o = byOrder.get(po) ?? { qty: 0, value: canPrice ? 0 : null };
+          const fields: Record<string, unknown> = { receipt_total_qty: round3(o.qty) };
+          if (o.value !== null) fields.receipt_total_value = round3(o.value);
+          const it = invTotals.get(po);
+          if (o.value !== null && it !== undefined)
+            fields.match_state = it > o.value * k && it > 0 ? 'over_billed' : o.value > it * k ? 'under_received' : 'matched';
+          matchBy.set(r.id, fields);
+        }
+      }
+    }
     const out: Record<string, unknown>[] = [];
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
@@ -679,7 +752,9 @@ export class RegistersService {
         state: r.state,
         current_level: r.current_level,
         levels_required: r.n_levels,
-        data: r.register_key === 'risks' ? withRiskScore(r.data) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
+        data: r.register_key === 'risks' ? withRiskScore(r.data)
+          : invoiced.has(r.id) || matchBy.has(r.id) ? { ...r.data, ...(invoiced.has(r.id) ? { invoiced_total: invoiced.get(r.id) } : {}), ...(matchBy.get(r.id) ?? {}) }
+          : r.data,
         custom: r.custom,
         return_count: r.return_count,
         last_return_note: r.last_return_note,

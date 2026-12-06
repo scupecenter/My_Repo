@@ -4969,6 +4969,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/invoice-match/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The invoice-receipt (3-way) match of one invoice (0.15.3280)
+         * @description Order value, received value, invoiced before and this invoice, and the verdict, derived on read. Each figure is null when the caller cannot view its register. Nothing is stored or refused here.
+         */
+        get: operations["getInvoiceMatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance-hub/summary": {
         parameters: {
             query?: never;
@@ -23198,6 +23218,24 @@ export interface components {
             /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
             block_payment?: boolean;
         };
+        /** @description 0.15.3280 (I1). The invoice-receipt match of one invoice; derived, read only. */
+        InvoiceMatch: {
+            /** @enum {string} */
+            state: "matched" | "over_billed" | "under_billed" | "no_order" | "no_baseline" | "received_not_visible" | "not_visible";
+            /**
+             * @description block when finance_hub.block_payment is on.
+             * @enum {string}
+             */
+            mode: "warn" | "block";
+            tolerance_pct: number;
+            order_id: string | null;
+            po_wo_no: string | null;
+            ordered_value: number | null;
+            received_value: number | null;
+            invoiced_before: number | null;
+            this_invoice: number | null;
+            over_billed_by: number | null;
+        };
         /** @description 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register. */
         FinanceControls: {
             tolerance_pct: number;
@@ -40423,6 +40461,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceControls"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getInvoiceMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceMatch"];
                 };
             };
             401: components["responses"]["Unauthorized"];
