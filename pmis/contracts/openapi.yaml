@@ -28075,6 +28075,8 @@ components:
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
+        - unauthorized
+        - mail_inbound_failed
     PageEnvelope:
       type: object
       required: [items, page]

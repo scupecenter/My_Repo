@@ -27,7 +27,9 @@ export type ErrorCode =
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
-  | 'archive_required' | 'archive_expired' | 'cooloff_active';
+  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // FT-15: the inbound mail endpoint (public per-address token)
+  | 'unauthorized' | 'mail_inbound_failed';
 
 export interface FieldError {
   path: string;
@@ -95,6 +97,8 @@ const TITLES: Record<string, string> = {
   too_many_rows: 'Too many rows for one file',
   integrity_too_large: 'The check is too large for one request',
   mail_not_configured: 'Mail is not configured',
+  unauthorized: 'Not authorized',
+  mail_inbound_failed: 'The inbound mail could not be processed',
   email_not_verified: 'The new email address is not confirmed',
   batch_processing: 'The batch is being processed',
   upload_processing: 'The file is being checked',
