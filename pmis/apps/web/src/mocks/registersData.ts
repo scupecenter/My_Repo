@@ -239,6 +239,26 @@ export const contractBoq: RegisterDefinition = {
   ],
 };
 
+// FT2-07 (migration 8261): Rate Cards.
+export const rateCards: RegisterDefinition = {
+  register_key: 'rate_cards', name_en: 'Rate Cards', name_ar: 'قوائم الأسعار', module_key: 'rate_cards', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('rate_no', 'Rate No.', 'رقم السعر', 'text', 'Rate', { required: true, in_list: true }),
+    F('item_desc', 'Item', 'البند', 'text', 'Rate', { required: true, in_list: true }),
+    F('package', 'Package', 'الحزمة', 'list', 'Rate', { in_list: true }),
+    F('unit', 'Unit', 'الوحدة', 'list', 'Rate', { required: true, in_list: true }),
+    F('rate', 'Unit Rate', 'سعر الوحدة', 'number', 'Rate', { required: true, in_list: true }),
+    F('rate_basis', 'Rate Basis', 'أساس السعر', 'list', 'Rate', { in_list: true, options: ['Contract', 'Tender', 'Quote', 'Daywork'] }),
+    F('status', 'Status', 'الحالة', 'list', 'Validity', { in_list: true, options: ['Active', 'Expired', 'Superseded'] }),
+    F('valid_from', 'Valid From', 'ساري من', 'date', 'Validity', { required: true, in_list: true }),
+    F('valid_to', 'Valid To', 'ساري حتى', 'date', 'Validity', { in_list: true }),
+    F('contractor_record_id', 'Contractor / Supplier', 'المقاول / المورد', 'text', 'Links', { in_list: true }),
+    F('boq_record_id', 'Contract BOQ Line', 'بند كميات العقد', 'text', 'Links'),
+    F('tender_record_id', 'Tender', 'العطاء', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 // GR-4 (migration 1137): Warranty / DLP Tracker.
 export const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -339,7 +359,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, rateCards, invoices, deliverables, toolsEquipment,
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
@@ -358,6 +378,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+  rate_cards: 'TPL-RATE-CARDS',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
 
