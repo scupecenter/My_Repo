@@ -7,8 +7,9 @@ import { errText } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
+const ANN_DECISION_KIND: Record<string, StateKind> = { agree: 'done', disagree: 'rejected', pending: 'waiting' };
 
 export function AnnouncementResults() {
   const { t, i18n } = useTranslation();
@@ -66,7 +67,7 @@ export function AnnouncementResults() {
               <tr key={r.user.id} className="border-b border-line" data-testid={`ann-resp-${r.user.employee_id ?? r.user.id}`}>
                 <td className="p-2"><PersonTag name={r.user.display_name} employeeId={r.user.employee_id} /></td>
                 <td className="p-2 text-mute">{r.department ? (ar && r.department.name_ar) || r.department.name_en : '—'}</td>
-                <td className="p-2"><span className={`chip ${TONE[r.decision]}`} data-testid={`ann-resp-decision-${r.user.employee_id ?? r.user.id}`}>{t(`ann.dec_${r.decision}`)}</span></td>
+                <td className="p-2"><span className={`chip ${toneFor(ANN_DECISION_KIND, r.decision)}`} data-testid={`ann-resp-decision-${r.user.employee_id ?? r.user.id}`}>{t(`ann.dec_${r.decision}`)}</span></td>
                 <td className="p-2" dir="auto"><span className="whitespace-pre-wrap break-words" data-testid={`ann-resp-note-${r.user.employee_id ?? r.user.id}`}>{r.note ?? ''}</span></td>
                 <td className="p-2 text-mute">{fmtDateTime(r.responded_at, i18n.language)}</td>
               </tr>

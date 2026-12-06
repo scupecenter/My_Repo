@@ -7,7 +7,8 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { IdBadge } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
-import { STATUS_TONE } from './Users';
+import { USER_STATUS_KIND } from './Users';
+import { toneFor } from '@/lib/stateKinds';
 
 export function Groups() {
   const { t } = useTranslation();
@@ -42,7 +43,7 @@ export function Groups() {
               {(g.data.members ?? []).map((m) => (
                 <li key={m.user.id} className="flex items-center gap-2 py-2 text-sm" data-testid={`member-${m.user.employee_id}`}>
                   <span className="inline-flex items-baseline gap-1">{m.user.display_name}{m.user.employee_id && <IdBadge employeeId={m.user.employee_id} />}</span>
-                  {m.status && <span className={`chip ${STATUS_TONE[m.status]}`}>{t(`userStatus.${m.status}`)}</span>}
+                  {m.status && <span className={`chip ${toneFor(USER_STATUS_KIND, m.status)}`}>{t(`userStatus.${m.status}`)}</span>}
                   <span className="flex-1" />
                   <button className="btn" data-testid={`member-remove-${m.user.employee_id}`} onClick={() => setDlg({ id: m.user.id, name: m.user.display_name })}><UserMinus size={14} />{t('common.remove')}</button>
                 </li>

@@ -8,13 +8,14 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { QuickFilter } from '@/components/TableKit';
 import { useToast } from '@/components/Toast';
+import { KIND_TONE, toneFor, type StateKind } from '@/lib/stateKinds';
 
-const STATE_TONE: Record<MailStatus['state'], string> = {
-  disabled: 'bg-lockBg text-lockInk', unverified: 'bg-waitBg text-waitInk', verified: 'bg-doneBg text-doneInk', failing: 'bg-lateBg text-lateInk',
+const MAIL_STATE_KIND: Record<MailStatus['state'], StateKind> = {
+  disabled: 'neutral', unverified: 'waiting', verified: 'done', failing: 'late',
 };
-const ROW_TONE: Record<string, string> = {
-  sent: 'bg-doneBg text-doneInk', dead: 'bg-lateBg text-lateInk', retrying: 'bg-waitBg text-waitInk', queued: 'bg-openBg text-openInk', sending: 'bg-openBg text-openInk',
-  logged: 'bg-card2', suppressed: 'bg-lockBg text-lockInk',
+const MAIL_ROW_KIND: Record<string, StateKind> = {
+  sent: 'done', dead: 'late', retrying: 'waiting', queued: 'open', sending: 'open',
+  logged: 'neutral', suppressed: 'neutral',
 };
 const FILTERS = ['', 'queued', 'retrying', 'sent', 'dead', 'logged', 'suppressed'] as const;
 const COUNTS = ['queued', 'retrying', 'dead_24h', 'sent_24h', 'logged_24h', 'suppressed_24h'] as const;
@@ -40,7 +41,7 @@ export function MailDelivery() {
         <section className="card space-y-2 p-4" aria-labelledby="mail-state-h" data-testid="mail-status">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="mail-state-h" className="font-bold">{t('mail.channel')}</h2>
-            <span className={`chip ${STATE_TONE[s.state]}`} data-testid="mail-state" data-state={s.state}>{t(`mail.state_${s.state}`)}</span>
+            <span className={`chip ${KIND_TONE[MAIL_STATE_KIND[s.state]]}`} data-testid="mail-state" data-state={s.state}>{t(`mail.state_${s.state}`)}</span>
             <button className="btn btn-accent ms-auto" data-testid="mail-test" disabled={!s.enabled || test.isPending}
               onClick={() => test.mutate(undefined, {
                 onSuccess: (r) => toast(r.outcome === 'sent' ? t('mail.test_sent', { to: r.to }) : t('mail.test_failed')),
@@ -76,7 +77,7 @@ export function MailDelivery() {
                 <td className="mono p-2 text-xs" dir="ltr">{m.kind}</td>
                 <td className="mono p-2 text-xs" dir="ltr">{m.to}</td>
                 <td className="p-2" dir="auto">{m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject}</td>
-                <td className="p-2"><span className={`chip ${ROW_TONE[m.status] ?? 'bg-card2'}`} data-testid={`mail-status-${m.id}`}>{t(`mail.s_${m.status}`)}</span></td>
+                <td className="p-2"><span className={`chip ${toneFor(MAIL_ROW_KIND, m.status) ?? 'bg-card2'}`} data-testid={`mail-status-${m.id}`}>{t(`mail.s_${m.status}`)}</span></td>
                 <td className="mono p-2 text-xs">{m.attempts}</td>
                 <td className="p-2 text-xs text-lateInk" dir="ltr">{m.last_error ?? ''}</td>
                 <td className="p-2 text-end">{m.status === 'dead' && <button className="btn" data-testid={`mail-retry-${m.id}`} onClick={() => setTarget(m)}><RotateCcw size={14} />{t('mail.retry')}</button>}</td>

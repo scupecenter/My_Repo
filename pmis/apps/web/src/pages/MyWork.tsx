@@ -23,8 +23,9 @@ import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, Tabl
 import { ExportMenu } from '@/components/RecordTools';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import type { ColDef } from '@/lib/tablePrefs';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const SLA_CHIP: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk', none: 'bg-lockBg text-lockInk' };
+const SLA_CHIP_KIND: Record<string, StateKind> = { green: 'done', amber: 'waiting', red: 'late', none: 'neutral' };
 
 /** The card is a button: Enter or click opens the task drawer straight away (plan E1); the drawer returns focus to the card. */
 export function TaskCard({ task, onOpen }: { task: TaskSummary; onOpen?: (id: string) => void }) {
@@ -35,7 +36,7 @@ export function TaskCard({ task, onOpen }: { task: TaskSummary; onOpen?: (id: st
     <li className="cursor-pointer rounded-md border border-line bg-card p-3 hover:bg-hover" data-testid={`task-card-${task.id}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a')) onOpen?.(task.id); }}>
       <div><button type="button" className="sr-only" data-testid={`task-card-open-${task.id}`} onClick={() => onOpen?.(task.id)}>{task.site_code} {task.task_code}</button><b className="mono">{task.site_code}</b> {task.task_code} · {name}</div>
       <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute">
-        {task.sla?.colour && <span className={`chip ${SLA_CHIP[task.sla.colour]}`}>{t('approvals.sla')} {task.sla.elapsed_wd ?? '–'}/{task.sla.max_wd ?? '–'} {t('approvals.wd')}</span>}
+        {task.sla?.colour && <span className={`chip ${toneFor(SLA_CHIP_KIND, task.sla.colour)}`}>{t('approvals.sla')} {task.sla.elapsed_wd ?? '–'}/{task.sla.max_wd ?? '–'} {t('approvals.wd')}</span>}
         <SlaOverrun task={task} />
         {claimed ? <PersonTag name={claimed.display_name} employeeId={claimed.employee_id} />
           : <Holders holders={task.ball_in_court?.holders ?? []} />}
@@ -64,7 +65,7 @@ function Row({ task, n, tbl, onOpen }: { task: TaskSummary; n: number; tbl: Tabl
       case 'site': return <b className="mono">{task.site_code}</b>;
       case 'task': return <span className="block min-w-0"><button type="button" className="flex w-full min-w-0 items-center gap-1 text-start" data-testid={`task-card-open-${task.id}`} onClick={() => onOpen(task.id)}><span className="mono shrink-0 font-semibold">{task.task_code}</span><Trunc text={name} /></button>
         {task.last_return_note && <span className="block truncate text-xs text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</span>}</span>;
-      case 'sla': return <span className="flex flex-wrap items-center gap-1">{task.sla?.colour ? <span className={`chip ${SLA_CHIP[task.sla.colour]}`}>{task.sla.elapsed_wd ?? '–'}/{task.sla.max_wd ?? '–'} {t('approvals.wd')}</span> : <Empty />}<SlaOverrun task={task} /></span>;
+      case 'sla': return <span className="flex flex-wrap items-center gap-1">{task.sla?.colour ? <span className={`chip ${toneFor(SLA_CHIP_KIND, task.sla.colour)}`}>{task.sla.elapsed_wd ?? '–'}/{task.sla.max_wd ?? '–'} {t('approvals.wd')}</span> : <Empty />}<SlaOverrun task={task} /></span>;
       case 'ball': return <span className="flex flex-wrap items-center gap-1">{claimed ? <PersonTag name={claimed.display_name} employeeId={claimed.employee_id} /> : <Holders holders={task.ball_in_court?.holders ?? []} />}<ExternalParty task={task} /></span>;
       default: return <span className="flex flex-wrap items-center gap-1"><BallSince task={task} /><StaleBadge task={task} /></span>;
     }

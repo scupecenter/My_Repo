@@ -11,9 +11,10 @@ import { PacQtySource } from './PacQtySource';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
-const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
+const FT_STATUS_KIND: Record<string, StateKind> = { draft: 'waiting', approved: 'done', retired: 'neutral' };
 
 /** "owner = site.tower_owner" lines to an object; null when a line does not read. */
 export function parseBindings(text: string): Record<string, string> | null {
@@ -159,7 +160,7 @@ export function FormTemplates() {
                   <td className="mono p-2">{x.code}</td>
                   <td className="p-2">{(i18n.language === 'ar' && x.name_ar) || x.name_en}<span className="ms-1 text-xs text-mute">{t('ft.placeholders', { count: x.placeholders?.length ?? 0 })}</span>
                     {unknownPlaceholders(x.placeholders, x.bindings).length > 0 && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`ft-unknown-${x.code}-v${x.version}`} title={unknownPlaceholders(x.placeholders, x.bindings).join(', ')}>{t('ft.unknown', { list: unknownPlaceholders(x.placeholders, x.bindings).slice(0, 3).join(', ') })}</span>}</td>
-                  <td className="p-2">v{x.version} <span className={`chip ${TONE[x.status] ?? ''}`}>{t(`ft.status.${x.status}`)}</span></td>
+                  <td className="p-2">v{x.version} <span className={`chip ${toneFor(FT_STATUS_KIND, x.status) ?? ''}`}>{t(`ft.status.${x.status}`)}</span></td>
                   <td className="mono p-2">{x.doc_code}</td>
                   <td className="mono p-2">{x.trigger_task_code}</td>
                   <td className="mono p-2 text-xs">{x.numbering_pattern}</td>

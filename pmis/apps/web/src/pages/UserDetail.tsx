@@ -19,7 +19,8 @@ import { RevokePasskeysDialog } from '@/components/Passkeys';
 import { EnforceTwoFactorDialog, LocalBadges, ResetPasswordDialog, SystemAdminDialog, TwoFactorBadge, TwoFactorDialog } from '@/components/UserDialogs';
 import { isAdmin } from '@/lib/perm';
 import { fmtDateTime } from '@/lib/time';
-import { MfaBadge, STATUS_TONE } from './Users';
+import { MfaBadge, USER_STATUS_KIND } from './Users';
+import { toneFor } from '@/lib/stateKinds';
 import { DateInput } from '@/components/DateInput';
 
 function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignment[]; onClose: () => void }) {
@@ -165,7 +166,7 @@ export function UserDetailPage() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold" data-testid="user-name">{u.display_name}</h1>
         {u.employee_id && <span className="mono rounded bg-card2 px-1 text-sm">{u.employee_id}</span>}
-        <span className={`chip ${STATUS_TONE[u.status]}`} data-testid="user-status">{t(`userStatus.${u.status}`)}</span>
+        <span className={`chip ${toneFor(USER_STATUS_KIND, u.status)}`} data-testid="user-status">{t(`userStatus.${u.status}`)}</span>
         <LocalBadges user={u} />
         <TwoFactorBadge user={u} />
         <MfaBadge user={u} />

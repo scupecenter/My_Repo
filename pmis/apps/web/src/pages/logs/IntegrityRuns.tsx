@@ -6,8 +6,9 @@ import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { KIND_TONE, type StateKind } from '@/lib/stateKinds';
 
-const TONE: Record<LogIntegrityRun['status'], string> = { running: 'bg-openBg text-openInk', ok: 'bg-doneBg text-doneInk', broken: 'bg-lateBg text-lateInk', failed: 'bg-lateBg text-lateInk' };
+const INTEG_STATUS_KIND: Record<LogIntegrityRun['status'], StateKind> = { running: 'open', ok: 'done', broken: 'late', failed: 'rejected' };
 
 /**
  * Integrity checks (owner answer Q171, contract 0.12.3): a whole chain is checked as a job with progress, nightly and on demand; the result stays,
@@ -32,7 +33,7 @@ export function IntegrityRuns() {
           {(q.data ?? []).map((r) => (
             <li key={r.id} className="card space-y-1 p-3 text-sm" data-testid={`integ-run-${r.id}`} data-status={r.status}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`chip ${TONE[r.status]}`} data-testid={`integ-status-${r.id}`}>{t(`integ.s_${r.status}`)}</span>
+                <span className={`chip ${KIND_TONE[INTEG_STATUS_KIND[r.status]]}`} data-testid={`integ-status-${r.id}`}>{t(`integ.s_${r.status}`)}</span>
                 <span className="font-semibold">{t(`integ.log_${r.log}`)}</span>
                 <span className="text-mute">{t(`integ.t_${r.trigger}`)}</span>
                 <span className="mono ms-auto text-xs text-mute" dir="ltr">{stamp(r.started_at)}</span>

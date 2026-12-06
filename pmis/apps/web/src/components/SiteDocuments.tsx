@@ -9,8 +9,9 @@ import { DocumentsGrid } from './DocumentsGrid';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
 import { SiteLifecycle } from '@/pages/library/Archive';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
+const DOC_SLOT_KIND: Record<string, StateKind> = { approved: 'done', uploaded: 'open', in_review: 'waiting', rejected: 'rejected', missing: 'neutral', not_required: 'neutral' };
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const STATUSES = ['uploaded', 'in_review', 'approved', 'rejected'] as const;
 
@@ -56,7 +57,7 @@ export function SiteDocuments({ siteId, stages, highlightId }: { siteId: string;
     { id: 'doc', label: t('docs.c_doc'), w: 240, text: (r) => `${name(r)}${r.candidate_label ? ` (${r.candidate_label})` : ''}`, cell: (r) => <>{name(r)}{r.candidate_label ? ` (${r.candidate_label})` : ''}</> },
     { id: 'file', label: t('docs.c_file'), w: 260, text: (r) => r.file.download_name ?? r.file.original_name, cell: (r) => <button type="button" className="mono text-link hover:underline" title={r.file.download_name} data-testid={`doc-dl-${r.file.id}`} onClick={() => void downloadDocument(r.file.id).catch(() => toast(t('errors.generic'), 'err'))}><Download size={12} className="me-1 inline" />{r.file.download_name}</button> },
     { id: 'version', label: t('docs.c_version'), w: 150, text: (r) => `v${r.file.version}`, cell: (r) => <><span className="chip bg-card2">v{r.file.version}</span>{!r.file.is_current && <span className="ms-1 text-xs text-mute" data-testid={`doc-superseded-${r.file.id}`}>{t('docs.superseded')}</span>}</> },
-    { id: 'status', label: t('docs.c_status'), w: 140, text: (r) => t(`slotStatus.${r.slot_status}`), cell: (r) => <span className={`chip ${TONE[r.slot_status]}`}>{t(`slotStatus.${r.slot_status}`)}</span> },
+    { id: 'status', label: t('docs.c_status'), w: 140, text: (r) => t(`slotStatus.${r.slot_status}`), cell: (r) => <span className={`chip ${toneFor(DOC_SLOT_KIND, r.slot_status)}`}>{t(`slotStatus.${r.slot_status}`)}</span> },
     { id: 'uploaded', label: t('docs.c_uploaded'), w: 230, text: (r) => `${r.file.uploaded_by?.display_name ?? ''} ${r.file.uploaded_at.slice(0, 10)}`, cell: (r) => <>{r.file.uploaded_by?.display_name} · {r.file.uploaded_at.slice(0, 10)}</> },
     { id: 'related', label: t('related.title'), w: 110, action: true, text: () => '', cell: (r) => <EntityRelatedButton kind="document" id={r.slot_id} testid={`doc-related-${r.slot_id}`} /> },
     { id: 'approved', label: t('docs.c_approved'), w: 130, text: (r) => r.file.approved_date ?? '', cell: (r) => <span className="mono">{r.file.approved_date ?? ''}</span> },
