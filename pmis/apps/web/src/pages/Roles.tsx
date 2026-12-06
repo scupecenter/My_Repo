@@ -138,7 +138,7 @@ export function Roles() {
     <div data-testid="page-roles">
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('roles.title')}</h2><p className="text-mute">{t('roles.subtitle')}</p></div>
-        <button className="btn btn-accent" data-testid="role-new" onClick={() => setDlg('new')}><Plus size={16} />{t('roles.new')}</button>
+        <button type="button" className="btn btn-accent" data-testid="role-new" onClick={() => setDlg('new')}><Plus size={16} />{t('roles.new')}</button>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.name')}</th><th className="p-2 text-start">{t('roles.code')}</th>{meaning && <th className="p-2 text-start">{t('roles.meaning')}</th>}<th className="p-2 text-start">{t('roles.matrix')}</th><th className="p-2 text-start">{t('roles.people')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
@@ -151,7 +151,7 @@ export function Roles() {
               <td className="p-2"><span className={`chip ${r.can_hold_matrix_levels ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')}</span></td>
               <td className="p-2">{r.active_assignment_count ?? 0}</td>
               <td className="p-2"><span className={`chip ${r.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.is_active ? t('roles.active') : t('roles.inactive')}</span></td>
-              <td className="p-2 text-end"><button className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></td>
+              <td className="p-2 text-end"><button type="button" className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></td>
             </tr>
           ))}
         </tbody>

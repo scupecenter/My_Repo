@@ -79,7 +79,7 @@ export function MigrationLog() {
         <tbody>{items.map((m) => (
           <tr key={m.id} data-testid={`wfe-migration-${m.id}`}>
             <td className="mono">{m.site_code}</td><td>v{m.from_version}</td><td>v{m.to_version}</td><td>{m.reason}</td>
-            <td>{m.reverted_at ? t('wfe.reverted') : m.revertible && <button className="btn" data-testid={`wfe-revert-${m.id}`} onClick={() => { revert.reset(); setTarget(m.id); }}>{t('wfe.revert')}</button>}</td>
+            <td>{m.reverted_at ? t('wfe.reverted') : m.revertible && <button type="button" className="btn" data-testid={`wfe-revert-${m.id}`} onClick={() => { revert.reset(); setTarget(m.id); }}>{t('wfe.revert')}</button>}</td>
           </tr>))}</tbody>
       </table>
       {target && <FormDialog inline open onClose={() => setTarget(null)} testid="wfe-revert-dialog" title={t('wfe.revert')} busy={revert.isPending} error={revert.isError ? err(revert.error) : null}

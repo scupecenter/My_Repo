@@ -126,8 +126,8 @@ export function ConfirmDialog({ rows, catalogue, everything, onClose, onConfirm,
           <p className="text-sm text-mute" data-testid="dr-confirm-kept">{t('dr.confirm_kept')}</p>
           {error && <p role="alert" className="text-sm text-lateInk" data-testid="dr-confirm-error">{error}</p>}
           <div className="flex justify-end gap-2">
-            <button className="btn" data-testid="dr-confirm-back" disabled={busy} onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-danger" data-testid="dr-confirm-go" disabled={busy} onClick={onConfirm}>{t('dr.confirm_go')}</button>
+            <button type="button" className="btn" data-testid="dr-confirm-back" disabled={busy} onClick={onClose}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-danger" data-testid="dr-confirm-go" disabled={busy} onClick={onConfirm}>{t('dr.confirm_go')}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -160,7 +160,7 @@ export function ResultDialog({ r, catalogue, onClose }: { r: DataResetRequest; c
           <Dialog.Description className="text-sm text-mute" data-testid="dr-result-total">{t('dr.result_done_total', { count: total })}</Dialog.Description>
           <div className="text-start"><CatList rows={rows} catalogue={catalogue} /></div>
           <p className="text-sm text-mute">{t('dr.result_done_kept')}</p>
-          <button className="btn btn-accent" data-testid="dr-result-close" onClick={close}>{t('common.close')}</button>
+          <button type="button" className="btn btn-accent" data-testid="dr-result-close" onClick={close}>{t('common.close')}</button>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

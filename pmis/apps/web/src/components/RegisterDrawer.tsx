@@ -135,8 +135,8 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
           </div>
           {err && <p role="alert" data-testid="triage-error" className="text-lateInk">{err === 'note' ? t('approvals.note_required') : t('regErrors.required', { field: t('registers.triage_merge_pick') })}</p>}
           <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className={`btn ${op === 'reject' ? 'btn-danger' : 'btn-primary'}`} data-testid="triage-send" onClick={send}>{t('registers.triage_send')}</button>
+            <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
+            <button type="button" className={`btn ${op === 'reject' ? 'btn-danger' : 'btn-primary'}`} data-testid="triage-send" onClick={send}>{t('registers.triage_send')}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -363,7 +363,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </Dialog.Description>
         </div>
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
-        <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="reg-close"><X size={16} /></button></Dialog.Close>
+        <Dialog.Close asChild><button type="button" className="btn px-2" aria-label={t('common.close')} data-testid="reg-close"><X size={16} /></button></Dialog.Close>
       </header>
       {record && <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: t('docs.tab') }, { id: 'comments', label: t('drawer.comments') }, { id: 'activity', label: t('activity.title') }, { id: 'history', label: t('drawer.history') }]} />}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
@@ -401,10 +401,10 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             {record.triage?.duplicate_of && <Link className="mt-1 inline-block font-semibold underline" data-testid="reg-triage-dup" to={`/registers/${key}?record=${record.triage.duplicate_of}`}>{t('registers.triage_duplicate_of')}</Link>}
             {triageWaiting && act('triage') && (
               <div className="mt-2 flex flex-wrap gap-2">
-                <button className="btn btn-primary" data-testid="triage-accept" disabled={busy} onClick={() => triageRun('accept')}><Check size={16} />{t('registers.triage_accept')}</button>
-                <button className="btn" data-testid="triage-defer" disabled={busy} onClick={() => setTriaging('defer')}><Clock size={16} />{t('registers.triage_defer')}</button>
-                <button className="btn" data-testid="triage-merge" disabled={busy} onClick={() => setTriaging('merge')}><GitMerge size={16} />{t('registers.triage_merge')}</button>
-                <button className="btn btn-danger" data-testid="triage-reject" disabled={busy} onClick={() => setTriaging('reject')}><Ban size={16} />{t('registers.triage_reject')}</button>
+                <button type="button" className="btn btn-primary" data-testid="triage-accept" disabled={busy} onClick={() => triageRun('accept')}><Check size={16} />{t('registers.triage_accept')}</button>
+                <button type="button" className="btn" data-testid="triage-defer" disabled={busy} onClick={() => setTriaging('defer')}><Clock size={16} />{t('registers.triage_defer')}</button>
+                <button type="button" className="btn" data-testid="triage-merge" disabled={busy} onClick={() => setTriaging('merge')}><GitMerge size={16} />{t('registers.triage_merge')}</button>
+                <button type="button" className="btn btn-danger" data-testid="triage-reject" disabled={busy} onClick={() => setTriaging('reject')}><Ban size={16} />{t('registers.triage_reject')}</button>
               </div>
             )}
           </section>
@@ -583,18 +583,18 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          {record && <button className="btn" data-testid="reg-duplicate" title={t('registers.duplicate_hint')} disabled={busy} onClick={duplicate}><Copy size={16} />{t('registers.duplicate')}</button>}
-          {record && act('new_version') && <button className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
-          {record && act('transfer') && <button className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}
-          {record && act('void') && <button className="btn" data-testid="reg-void" disabled={busy} onClick={() => setVoiding(true)}><Ban size={16} />{t('registers.void')}</button>}
-          {record && act('cancel_snag') && <button className="btn btn-danger" data-testid="reg-cancel-snag" disabled={busy} onClick={() => setCancelling(true)}><Ban size={16} />{t('registers.cancel_snag')}</button>}
-          {record && canClaim && <button className="btn" data-testid="reg-claim" disabled={busy} onClick={() => claim.mutate({ record, op: 'claim' }, { onError: fail })}><HandMetal size={16} />{t('drawer.claim')}</button>}
-          {record && mine && <button className="btn" data-testid="reg-release" disabled={busy} onClick={() => claim.mutate({ record, op: 'release' }, { onError: fail })}><UserMinus size={16} />{t('drawer.release')}</button>}
-          {record && act('reject') && <button className="btn btn-danger" data-testid="reg-reject" disabled={busy} onClick={() => setRejecting(true)}><Undo2 size={16} />{t('approvals.reject')}</button>}
-          {editable && <button className="btn" data-testid="reg-save" disabled={busy || (!!record && !dirty)} onClick={save}><Save size={16} />{t('registers.save_draft')}</button>}
-          {editable && (!record || act('submit')) && <button className="btn btn-primary ms-auto" data-testid="reg-submit" disabled={busy || (tried && issueList.length > 0) || docsMissing.length > 0} onClick={submit}><Check size={16} />{finalSelf ? t('drawer.submit_final') : t('drawer.submit')}</button>}
-          {record && act('review') && <button className="btn btn-primary ms-auto" data-testid="reg-review" disabled={busy} onClick={() => run('review', record)}><Check size={16} />{t('approvals.pass')}</button>}
-          {record && act('approve') && <button className="btn btn-primary ms-auto" data-testid="reg-approve" disabled={busy} onClick={() => run('approve', record)}><Check size={16} />{t('approvals.approve')}</button>}
+          {record && <button type="button" className="btn" data-testid="reg-duplicate" title={t('registers.duplicate_hint')} disabled={busy} onClick={duplicate}><Copy size={16} />{t('registers.duplicate')}</button>}
+          {record && act('new_version') && <button type="button" className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
+          {record && act('transfer') && <button type="button" className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}
+          {record && act('void') && <button type="button" className="btn" data-testid="reg-void" disabled={busy} onClick={() => setVoiding(true)}><Ban size={16} />{t('registers.void')}</button>}
+          {record && act('cancel_snag') && <button type="button" className="btn btn-danger" data-testid="reg-cancel-snag" disabled={busy} onClick={() => setCancelling(true)}><Ban size={16} />{t('registers.cancel_snag')}</button>}
+          {record && canClaim && <button type="button" className="btn" data-testid="reg-claim" disabled={busy} onClick={() => claim.mutate({ record, op: 'claim' }, { onError: fail })}><HandMetal size={16} />{t('drawer.claim')}</button>}
+          {record && mine && <button type="button" className="btn" data-testid="reg-release" disabled={busy} onClick={() => claim.mutate({ record, op: 'release' }, { onError: fail })}><UserMinus size={16} />{t('drawer.release')}</button>}
+          {record && act('reject') && <button type="button" className="btn btn-danger" data-testid="reg-reject" disabled={busy} onClick={() => setRejecting(true)}><Undo2 size={16} />{t('approvals.reject')}</button>}
+          {editable && <button type="button" className="btn" data-testid="reg-save" disabled={busy || (!!record && !dirty)} onClick={save}><Save size={16} />{t('registers.save_draft')}</button>}
+          {editable && (!record || act('submit')) && <button type="button" className="btn btn-primary ms-auto" data-testid="reg-submit" disabled={busy || (tried && issueList.length > 0) || docsMissing.length > 0} onClick={submit}><Check size={16} />{finalSelf ? t('drawer.submit_final') : t('drawer.submit')}</button>}
+          {record && act('review') && <button type="button" className="btn btn-primary ms-auto" data-testid="reg-review" disabled={busy} onClick={() => run('review', record)}><Check size={16} />{t('approvals.pass')}</button>}
+          {record && act('approve') && <button type="button" className="btn btn-primary ms-auto" data-testid="reg-approve" disabled={busy} onClick={() => run('approve', record)}><Check size={16} />{t('approvals.approve')}</button>}
         </div>
       </footer>
       {record && <RejectDialog open={rejecting} title={t('approvals.reject_title', { site: record.site_code ?? name })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', record, note)} />}

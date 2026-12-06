@@ -40,7 +40,7 @@ export function UploadStaging({ batch: b, routeId }: { batch: UploadedBatch; rou
           <BatchProgress batch={b} />
           <div className="flex flex-wrap items-center gap-3 rounded-md bg-card2 p-3 text-sm">
             <span className="flex-1">{t('upload.hint')}</span>
-            <button className="btn" data-testid="upload-stop" disabled={decide.isPending} onClick={stop}><CircleStop size={16} />{t('upload.stop')}</button>
+            <button type="button" className="btn" data-testid="upload-stop" disabled={decide.isPending} onClick={stop}><CircleStop size={16} />{t('upload.stop')}</button>
           </div>
         </>
       )}

@@ -82,7 +82,7 @@ export function OutboundSettings() {
             {t("outbound.locked")}
           </p>
         )}
-        <button
+        <button type="button"
           className="btn btn-accent"
           data-testid="outbound-toggle"
           aria-label={s.enabled ? t("outbound.turn_off") : t("outbound.turn_on")}
@@ -95,7 +95,7 @@ export function OutboundSettings() {
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.destinations")}</legend>
         <p className="text-xs text-mute">{t("outbound.destinations_note")}</p>
-        <button className="btn" data-testid="outbound-add" aria-label={t("outbound.add")} onClick={() => openDest(null)}>
+        <button type="button" className="btn" data-testid="outbound-add" aria-label={t("outbound.add")} onClick={() => openDest(null)}>
           {t("outbound.add")}
         </button>
         {s.destinations.length === 0 && <p className="text-sm text-mute">{t("outbound.none")}</p>}
@@ -114,10 +114,10 @@ export function OutboundSettings() {
               </div>
               {!d.archived_at && (
                 <div className="mt-1 flex gap-2">
-                  <button className="btn" aria-label={t("outbound.edit")} data-testid={`outbound-edit-${d.id}`} onClick={() => openDest(d)}>
+                  <button type="button" className="btn" aria-label={t("outbound.edit")} data-testid={`outbound-edit-${d.id}`} onClick={() => openDest(d)}>
                     {t("outbound.edit")}
                   </button>
-                  <button className="btn" aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
+                  <button type="button" className="btn" aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
                     {t("outbound.archive")}
                   </button>
                 </div>

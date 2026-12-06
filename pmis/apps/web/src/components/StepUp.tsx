@@ -94,8 +94,8 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
               <>
                 <Dialog.Description className="mt-1 text-mute">{t('stepUp.body')}</Dialog.Description>
                 <div className="mt-4 flex justify-end gap-2">
-                  <button className="btn" data-testid="stepup-cancel" onClick={() => finish(false)}>{t('stepUp.cancel')}</button>
-                  <button className="btn btn-accent" data-testid="stepup-continue" onClick={start}>{t('stepUp.continue')}</button>
+                  <button type="button" className="btn" data-testid="stepup-cancel" onClick={() => finish(false)}>{t('stepUp.cancel')}</button>
+                  <button type="button" className="btn btn-accent" data-testid="stepup-continue" onClick={start}>{t('stepUp.continue')}</button>
                 </div>
               </>
             )}

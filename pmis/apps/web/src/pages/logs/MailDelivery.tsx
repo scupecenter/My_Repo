@@ -57,7 +57,7 @@ export function MailDelivery() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="mail-state-h" className="font-bold">{t('mail.channel')}</h2>
             <span className={`chip ${STATE_TONE[s.state]}`} data-testid="mail-state" data-state={s.state}>{t(`mail.state_${s.state}`)}</span>
-            <button className="btn btn-accent ms-auto" data-testid="mail-test" disabled={!s.enabled || test.isPending}
+            <button type="button" className="btn btn-accent ms-auto" data-testid="mail-test" disabled={!s.enabled || test.isPending}
               onClick={() => test.mutate(undefined, {
                 onSuccess: (r) => toast(r.outcome === 'sent' ? t('mail.test_sent', { to: r.to }) : t('mail.test_failed')),
               })}><Send size={14} />{t('mail.test')}</button>
@@ -90,12 +90,12 @@ export function MailDelivery() {
             {box.items.map((m) => (
               <tr key={m.id} className="border-b border-line" data-testid={`mail-row-${m.id}`}>
                 {table.cols.map((c) => mailCell(c.id as MailCol, m))}
-                <td className="p-2 text-end">{m.status === 'dead' && <button className="btn" data-testid={`mail-retry-${m.id}`} onClick={() => setTarget(m)}><RotateCcw size={14} />{t('mail.retry')}</button>}</td>
+                <td className="p-2 text-end">{m.status === 'dead' && <button type="button" className="btn" data-testid={`mail-retry-${m.id}`} onClick={() => setTarget(m)}><RotateCcw size={14} />{t('mail.retry')}</button>}</td>
               </tr>))}
           </tbody>
         </table>{!box.items.length && <EmptyState title={t('logs.empty')} testid="mail-empty" />}</div>
       )}
-      {box.hasNextPage && <div className="text-center"><button className="btn" data-testid="mail-more" onClick={() => void box.fetchNextPage()}>{t('logs.load_more')}</button></div>}
+      {box.hasNextPage && <div className="text-center"><button type="button" className="btn" data-testid="mail-more" onClick={() => void box.fetchNextPage()}>{t('logs.load_more')}</button></div>}
       {target && (
         <FormDialog open onClose={() => setTarget(null)} testid="mail-retry-dialog" title={t('mail.retry')} busy={retry.isPending} error={retry.isError ? errText(retry.error, t) : null}
           submitLabel={t('mail.retry')} onSubmit={(reason) => retry.mutate({ id: target.id, reason }, { onSuccess: () => { toast(t('mail.retried')); setTarget(null); } })}>
