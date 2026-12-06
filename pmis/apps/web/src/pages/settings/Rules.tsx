@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { DateInput } from '@/components/DateInput';
+import { useSettingsPageBar } from './SettingsShell';
 
 export { FREEZE_CONFIRM } from '@/components/FreezePanel';
 
@@ -59,6 +60,8 @@ export function Idle() {
   const q = useIdle(), set = useSetIdle();
   const [f, setF] = useState<{ enabled: boolean; days: string } | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ dirty: !!f, saving: set.isPending, saveDisabled: !!f && (!Number.isInteger(Number(f.days)) || Number(f.days) < 1 || Number(f.days) > 30), saveTestId: 'idle-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   const v = f ?? { enabled: q.data?.enabled ?? true, days: String(q.data?.working_days ?? 2) };
   const errs = fieldErrors(set.error);
   const n = Number(v.days), bad = !Number.isInteger(n) || n < 1 || n > 30;
@@ -70,7 +73,7 @@ export function Idle() {
       <label className="block max-w-48 text-sm font-semibold">{t('rules.idle_days')}<input type="number" min={1} max={30} className="input mt-1 font-normal" aria-invalid={bad} data-testid="idle-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} />
         <span className="text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 30 })}</span><FieldErr errs={errs} path="/working_days" /></label>
       {bad && <p role="alert" className="text-xs text-lateInk" data-testid="idle-invalid">{t('rules.range', { min: 1, max: 30 })}</p>}
-      <button className="btn btn-accent" data-testid="idle-save" disabled={bad || !q.data} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {inShell ? null : <button className="btn btn-accent" data-testid="idle-save" disabled={bad || !q.data} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && q.data && (
         <FormDialog open onClose={() => setOpen(false)} testid="idle-dialog" title={t('rules.idle')} busy={set.isPending} error={set.isError && !Object.keys(errs).length ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: q.data.version, enabled: v.enabled, working_days: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
