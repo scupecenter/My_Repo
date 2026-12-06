@@ -145,6 +145,7 @@ describe('Warehouse movements and stock', () => {
     expect(row).toHaveTextContent('1,200');
     expect(row.getAttribute('title')).toContain('received more than the BOQ');
     expect(screen.getByTestId('wh-flow-ODF-02').getAttribute('title')).toBeNull();
+    expect(screen.getByTestId('cols-menu')).toBeInTheDocument();
   });
 
   it('shows the stock balance', async () => {
