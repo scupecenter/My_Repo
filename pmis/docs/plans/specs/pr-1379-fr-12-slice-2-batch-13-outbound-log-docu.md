@@ -1,0 +1,173 @@
+# FR-12 slice 2 batch 13: outbound log, document library and dashboard thresholds on the shared table
+
+Spec note for PR #1379, extracted from the diff against its base branch (`feat/fr12-tablekit-12`). It states what the PR contains and adds no scope.
+
+## Covering spec
+No separate spec document covers this slice; this note is its spec.
+
+## Summary
+- Title: FR-12 slice 2 batch 13: outbound log, document library and dashboard thresholds on the shared table
+- Base branch: `feat/fr12-tablekit-12`
+- Size: 64 files changed, 1074 insertions(+), 922 deletions(-)
+- Class: Behavior-changing: touches apps/web
+- Migration: none
+- Contract (`contracts/openapi.yaml`): unchanged
+- Strings: unchanged
+
+## API routes added or changed
+- none
+
+## Contract paths added
+- none
+
+## Schema models added
+- none
+
+## Settings keys referenced
+- common.yes
+- common.no
+- common.edit
+- cal.date
+- cal.name
+- cal.name_ar
+- cal.name_en
+- cal.inline_need_name
+- cal.kind
+- users.status
+- cal.tentative
+- cal.confirmed
+- cal.confirm
+- common.remove
+- cal.empty
+- custreg.col_name
+- custreg.col_key
+- custreg.col_status
+- custreg.s_hidden
+- custreg.s_enabled
+- custreg.s_draft
+- custreg.col_columns
+- custreg.col_records
+- custreg.col_actions
+- custreg.columns
+- custreg.rename
+- custreg.enable_needs
+- custreg.enable
+- custreg.hide
+- custreg.show
+- and 123 more
+
+## Strings added (key names)
+- en (0): none
+- ar (0): none
+
+## Tests added
+- As-built items on the shared table (`apps/web/src/pages/AsBuiltItems.table.test.tsx`)
+- lists the items as table rows (`apps/web/src/pages/AsBuiltItems.table.test.tsx`)
+- Log screens on the shared table (`apps/web/src/pages/logs/logsTable.test.tsx`)
+- lists job runs as table rows (`apps/web/src/pages/logs/logsTable.test.tsx`)
+- lists deployments as table rows (`apps/web/src/pages/logs/logsTable.test.tsx`)
+- lists the mail outbox as table rows (`apps/web/src/pages/logs/logsTable.test.tsx`)
+- lists the activity report users as table rows (`apps/web/src/pages/logs/logsTable.test.tsx`)
+- Settings screens on the shared table (`apps/web/src/pages/settings/settingsTable.test.tsx`)
+- lists alert rules as table rows (`apps/web/src/pages/settings/settingsTable.test.tsx`)
+- lists number sequences as table rows (`apps/web/src/pages/settings/settingsTable.test.tsx`)
+- lists holidays as table rows (`apps/web/src/pages/settings/settingsTable.test.tsx`)
+- Shared table, batch 11 (`apps/web/src/pages/settings/settingsTable11.test.tsx`)
+- lists the Site Master columns as table rows (`apps/web/src/pages/settings/settingsTable11.test.tsx`)
+- lists the stream columns as table rows (`apps/web/src/pages/settings/settingsTable11.test.tsx`)
+- Shared table, batch 12 (`apps/web/src/pages/settings/settingsTable12.test.tsx`)
+- shows the GECOL/HLC procurement counts as table rows (`apps/web/src/pages/settings/settingsTable12.test.tsx`)
+- shows the Kanban WIP limits as table rows keeping the inputs (`apps/web/src/pages/settings/settingsTable12.test.tsx`)
+- lists the form templates as table rows (`apps/web/src/pages/settings/settingsTable12.test.tsx`)
+- Shared table, batch 13 (`apps/web/src/pages/settings/settingsTable13.test.tsx`)
+- lists the document library as table rows (`apps/web/src/pages/settings/settingsTable13.test.tsx`)
+- shows the dashboard thresholds as table rows keeping the inputs (`apps/web/src/pages/settings/settingsTable13.test.tsx`)
+- shows the outbound log on the shared table (`apps/web/src/pages/settings/settingsTable13.test.tsx`)
+- Settings screens on the shared table, batch 6 (`apps/web/src/pages/settings/settingsTable6.test.tsx`)
+- lists the workflow versions as table rows (`apps/web/src/pages/settings/settingsTable6.test.tsx`)
+- lists the matrix coverage gaps as table rows (`apps/web/src/pages/settings/settingsTable6.test.tsx`)
+- lists the register states as table rows (`apps/web/src/pages/settings/settingsTable6.test.tsx`)
+- lists the job health as table rows (`apps/web/src/pages/settings/settingsTable6.test.tsx`)
+- Settings screens on the shared table, batch 7 (`apps/web/src/pages/settings/settingsTable7.test.tsx`)
+- lists the DLP versions as table rows (`apps/web/src/pages/settings/settingsTable7.test.tsx`)
+- lists the recycle bin as table rows (`apps/web/src/pages/settings/settingsTable7.test.tsx`)
+- lists the register links as table rows (`apps/web/src/pages/settings/settingsTable7.test.tsx`)
+- Settings screens on the shared table, batch 8 (`apps/web/src/pages/settings/settingsTable8.test.tsx`)
+- lists the issue task map as table rows (`apps/web/src/pages/settings/settingsTable8.test.tsx`)
+- lists the SLA tasks as table rows (`apps/web/src/pages/settings/settingsTable8.test.tsx`)
+- lists the warehouse item columns as table rows (`apps/web/src/pages/settings/settingsTable8.test.tsx`)
+- Settings screens on the shared table, batch 9 (`apps/web/src/pages/settings/settingsTable9.test.tsx`)
+- lists the export schedules as table rows (`apps/web/src/pages/settings/settingsTable9.test.tsx`)
+- lists the task source rules as table rows (`apps/web/src/pages/settings/settingsTable9.test.tsx`)
+- shows the custom registers empty state on the shared table (`apps/web/src/pages/settings/settingsTable9.test.tsx`)
+- Shared table, batch 10 (`apps/web/src/pages/settingsTable10.test.tsx`)
+- and 4 more
+
+## Files
+Code:
+- `HANDOVER.md`
+- `apps/web/src/components/ExportLog.tsx`
+- `apps/web/src/components/StandardTable.tsx`
+- `apps/web/src/pages/AnnouncementResults.tsx`
+- `apps/web/src/pages/AsBuiltItems.tsx`
+- `apps/web/src/pages/CompaniesOnboarding.tsx`
+- `apps/web/src/pages/CompanyScoreRanking.tsx`
+- `apps/web/src/pages/ContractorPerformance.tsx`
+- `apps/web/src/pages/ContractorsReports.tsx`
+- `apps/web/src/pages/Departments.tsx`
+- `apps/web/src/pages/OnlineNow.tsx`
+- `apps/web/src/pages/logs/ActivityReport.tsx`
+- `apps/web/src/pages/logs/JobRuns.tsx`
+- `apps/web/src/pages/logs/MailDelivery.tsx`
+- `apps/web/src/pages/logs/OnlineSessions.tsx`
+- `apps/web/src/pages/settings/AlertRules.tsx`
+- `apps/web/src/pages/settings/Calendar.tsx`
+- `apps/web/src/pages/settings/CustomRegisters.tsx`
+- `apps/web/src/pages/settings/DashboardSettings.tsx`
+- `apps/web/src/pages/settings/DocumentLibrary.tsx`
+- `apps/web/src/pages/settings/ExportSchedules.tsx`
+- `apps/web/src/pages/settings/FormTemplates.tsx`
+- `apps/web/src/pages/settings/GecolHlcCounts.tsx`
+- `apps/web/src/pages/settings/IssueTaskMap.tsx`
+- `apps/web/src/pages/settings/ItemColumns.tsx`
+- `apps/web/src/pages/settings/KanbanWip.tsx`
+- `apps/web/src/pages/settings/MatrixCoverage.tsx`
+- `apps/web/src/pages/settings/Notifications.tsx`
+- `apps/web/src/pages/settings/NumberSequences.tsx`
+- `apps/web/src/pages/settings/OutboundSettings.tsx`
+- `apps/web/src/pages/settings/RecycleBin.tsx`
+- `apps/web/src/pages/settings/RegisterLinksPanel.tsx`
+- `apps/web/src/pages/settings/RegisterStatePanel.tsx`
+- `apps/web/src/pages/settings/Rules.tsx`
+- `apps/web/src/pages/settings/SequenceSettings.tsx`
+- `apps/web/src/pages/settings/SiteMasterColumns.tsx`
+- `apps/web/src/pages/settings/SlaTasksPanel.tsx`
+- `apps/web/src/pages/settings/StreamColumns.tsx`
+- `apps/web/src/pages/settings/SystemHealth.tsx`
+- `apps/web/src/pages/settings/TaskSourceRules.tsx`
+- `apps/web/src/pages/settings/studio/StudioColumns.tsx`
+Tests:
+- `apps/web/src/pages/AsBuiltItems.table.test.tsx`
+- `apps/web/src/pages/contractorPerformance.test.tsx`
+- `apps/web/src/pages/exportSchedules.test.tsx`
+- `apps/web/src/pages/gecolHlcCounts.test.tsx`
+- `apps/web/src/pages/logs/logsTable.test.tsx`
+- `apps/web/src/pages/logs/p9.test.tsx`
+- `apps/web/src/pages/matrixCoverage.test.tsx`
+- `apps/web/src/pages/phase3b.test.tsx`
+- `apps/web/src/pages/settings/settingsTable.test.tsx`
+- `apps/web/src/pages/settings/settingsTable11.test.tsx`
+- `apps/web/src/pages/settings/settingsTable12.test.tsx`
+- `apps/web/src/pages/settings/settingsTable13.test.tsx`
+- `apps/web/src/pages/settings/settingsTable6.test.tsx`
+- `apps/web/src/pages/settings/settingsTable7.test.tsx`
+- `apps/web/src/pages/settings/settingsTable8.test.tsx`
+- `apps/web/src/pages/settings/settingsTable9.test.tsx`
+- `apps/web/src/pages/settingsTable10.test.tsx`
+- `apps/web/src/pages/studioColumns.test.tsx`
+- `apps/web/src/pages/templates.test.tsx`
+Docs:
+- `docs/changelog-fragments/2026-11-30-settings-table-11.md`
+- `docs/changelog-fragments/2026-11-30-settings-table-6.md`
+- `docs/changelog-fragments/2026-12-02-fr12-tablekit-13.md`
+- `docs/spec/fr12-tablekit-batch-13.md`
