@@ -2838,6 +2838,34 @@ export const settingsHandlers = [
     p.status = 'dismissed';
     return HttpResponse.json({ id: p.id, status: 'dismissed' });
   }),
+  // ------------------------------------------------------------------ relationships (Report2, migration 9111)
+  http.get(`${B}/settings/relationships`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      settings: { enforce_gecol_contractor: false, cancel_notify: true, lifecycle_sync: false, lifecycle_sync_contractor: false, lifecycle_sync_user: false, lifecycle_sync_task: false, reciprocal_proposals: true },
+      orphans: { hlc_pr_links_bad_entity: 0, site_weather_bad_site: 0, gecol_bad_contractor: 0, declared_links: [] },
+      reciprocity: { one_way: [], two_way: 0 },
+      fk: { site_weather_site_fk: false, hlc_pr_links_site_fk: false },
+      contractors: [{ id: '00000000-0000-4000-8000-00000000e001', name: 'Mock Contractor', is_active: true, open_records: 1 }],
+    });
+  }),
+  http.put(`${B}/settings/relationships`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ settings: { enforce_gecol_contractor: false, cancel_notify: true, lifecycle_sync: false, lifecycle_sync_contractor: false, lifecycle_sync_user: false, lifecycle_sync_task: false, reciprocal_proposals: true, ...(b.values as object) }, orphans: { hlc_pr_links_bad_entity: 0, site_weather_bad_site: 0, gecol_bad_contractor: 0, declared_links: [] }, reciprocity: { one_way: [], two_way: 0 }, fk: { site_weather_site_fk: false, hlc_pr_links_site_fk: false }, contractors: [] });
+  }),
+  http.post(`${B}/settings/relationships/validate-fks`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ validated: [], blocked: {}, orphans: {} }); }),
+  http.post(`${B}/settings/relationships/contractors/:id/active`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    return HttpResponse.json({ id: String(params.id), is_active: b.active === true, open_records: 1, reassigned: b.reassign_to ? 1 : 0 });
+  }),
+  http.post(`${B}/settings/relationships/users/:id/reassign`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    return HttpResponse.json({ from: String(params.id), to: String(b.to), tasks: 0, records: 0, approval_votes: 0 });
+  }),
   // ------------------------------------------------------------------ alert rules (0.15.242, migration 0342): notifications only
   http.get(`${B}/settings/alert-rules/link-orphans`, () => {
     const g = needAdmin(); if (g) return g;
