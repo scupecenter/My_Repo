@@ -209,6 +209,24 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// FT2-13 (migration 8613): Competencies.
+export const staffCompetencies: RegisterDefinition = {
+  register_key: 'staff_competencies', name_en: 'Competencies', name_ar: 'الكفاءات', module_key: 'contractors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('employee_no', 'Employee No.', 'الرقم الوظيفي', 'text', 'Holder', { required: true, in_list: true }),
+    F('holder_name', 'Holder Name', 'اسم الحامل', 'text', 'Holder', { required: true, in_list: true }),
+    F('holder_user', 'User Account', 'حساب المستخدم', 'user', 'Holder'),
+    F('contractor_name', 'Contractor or Team', 'المقاول أو الفريق', 'text', 'Holder', { in_list: true }),
+    F('competency', 'Competency', 'الكفاءة', 'list', 'Competency', { required: true, in_list: true, options: ['TowerClimbing', 'WorkAtHeight', 'ElectricalSafety', 'FirstAid', 'FiberSplicing', 'RfSurvey', 'Driving', 'Other'] }),
+    F('competency_level', 'Level', 'المستوى', 'list', 'Competency', { in_list: true, options: ['Awareness', 'Practitioner', 'Advanced', 'Trainer'] }),
+    F('assessed_date', 'Assessed On', 'تاريخ التقييم', 'date', 'Competency'),
+    F('assessor', 'Assessor', 'المقيّم', 'user', 'Competency'),
+    F('training_provider', 'Training Provider', 'جهة التدريب', 'text', 'Validity'),
+    F('certificate_no', 'Certificate No.', 'رقم الشهادة', 'text', 'Validity'),
+    F('expiry_date', 'Valid Until', 'صالحة حتى', 'date', 'Validity', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // G-1 (migration 1130): Contract Quantities (BOQ).
 export const contractBoq: RegisterDefinition = {
   register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
@@ -339,7 +357,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, staffCompetencies, invoices, deliverables, toolsEquipment,
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
@@ -358,6 +376,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+  staff_competencies: 'TPL-STAFF-COMPETENCIES',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
 
