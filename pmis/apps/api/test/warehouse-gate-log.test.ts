@@ -76,6 +76,7 @@ describe("Demand of the plan", () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.days).toBe(90);
     expect(typeof res.body.planned_sites).toBe("number");
+    expect(res.body.truncated).toBe(false);
     expect(Array.isArray(res.body.items)).toBe(true);
     for (const g of res.body.items) {
       expect(g).toMatchObject({ need_unit: expect.any(String), need_group: expect.any(String), needed: expect.any(Number), short: expect.any(Number), sites: expect.any(Number), pending: expect.any(Boolean) });
