@@ -17,7 +17,7 @@ is provided and an admin turns it on. Local sign-in stays the fallback.
   stored encrypted and never returned. Provisioned accounts land as
   `pending_assignment`; SCIM never grants access by itself.
 
-## Preset (migration 8103)
+## Preset (migration 8109)
 
 The `security.m365_sso` setting holds the Entra preset: `enabled`,
 `tenant_id`, the issuer template
@@ -29,7 +29,7 @@ nothing can be activated from the seed.
 SCIM deprovisioning covers the forms Entra ID sends: `PATCH
 /scim/v2/Users/:id` with `active=false` (and reactivation with
 `active=true`), `PUT` replace and `DELETE`. Disabling an account
-revokes its live sessions (migration 8103).
+revokes its live sessions (migration 8109).
 
 ## Activation checklist (admin, later)
 
