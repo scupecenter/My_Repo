@@ -68,7 +68,7 @@ export function FieldHistory({ entityType, entityId, field, label, onRestore }: 
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} className="card z-[75] w-[min(24rem,92vw)] p-3 shadow-lg" data-testid="field-history-popover">
+        <Popover.Content align="start" sideOffset={6} className="mo-popover card z-[75] w-[min(24rem,92vw)] p-3 shadow-lg" data-testid="field-history-popover">
           <h4 className="mb-2 text-sm font-bold">{t('logs.fh_title', { field: label ?? field })}</h4>
           {open && <Body entityType={entityType} entityId={entityId} field={field} onRestore={onRestore ? (v) => { onRestore(v); setOpen(false); } : undefined} />}
         </Popover.Content>
