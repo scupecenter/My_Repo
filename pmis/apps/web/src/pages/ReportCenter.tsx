@@ -112,7 +112,7 @@ export function ReportCenter() {
 
       <ReportDesignsPanel reportKey={key}
         current={() => ({ view, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp })}
-        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setLayout({ calc: o.calc ?? [], colours: o.colours ?? [] }); }} />
+        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setLayout({ calc: o.calc ?? [], colours: o.colours ?? [], ...(o.join ? { join: o.join } : {}) }); }} />
       {result && (
         <PrintSheet title={title} filters={filters} orientation="landscape" testId="rc-sheet">
           <div className="flex flex-wrap items-center gap-2 print:hidden" data-testid="rc-actions">
@@ -142,7 +142,7 @@ export function ReportCenter() {
           {pdfErr && <p className="text-lateInk" role="alert" data-testid="rc-pdf-error">{t('reportCenter.pdf_failed')}</p>}
           <p className="text-sm text-mute" data-testid="rc-asof">{t('reportCenter.as_of', { when: new Date(result.as_of).toLocaleString(ar ? 'ar' : 'en-GB') })} · {t('reportCenter.freshness_live')}{result.truncated ? ` · ${t('reportCenter.truncated')}` : ''}</p>
 
-          <ReportLayoutPanel layout={layout} onChange={setLayout} numbers={numeric.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} columns={result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
+          <ReportLayoutPanel layout={layout} onChange={setLayout} sources={items.filter((i) => i.key !== key && i.key !== 'contractor_ranking').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))} numbers={numeric.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} columns={result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
           {view === 'table' && (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-table">
               <thead className="text-mute"><tr>{result.columns.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>

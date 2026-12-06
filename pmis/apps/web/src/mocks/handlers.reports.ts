@@ -32,9 +32,9 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { region_id?: number; group_by?: ReportRun['params']['group_by']; calc?: unknown[]; colours?: { colour: 'red' | 'amber' | 'green' }[] };
+    const b = (await request.json().catch(() => ({}))) as { region_id?: number; group_by?: ReportRun['params']['group_by']; calc?: unknown[]; join?: { source: string }; colours?: { colour: 'red' | 'amber' | 'green' }[] };
     const by = (b.group_by ?? def.group_by) as ReportRun['params']['group_by'];
-    const rows = SAMPLE.filter((s) => b.region_id === undefined || s[2] === b.region_id).map((s) => ({ site_code: s[1], region: s[2], state: s[0], created_at: '2026-11-20T08:00:00.000Z', record_type: null, id: s[1], qty: 4, done: 2, calc_1: 50 }));
+    const rows = SAMPLE.filter((s) => b.region_id === undefined || s[2] === b.region_id).map((s) => ({ site_code: s[1], region: s[2], state: s[0], created_at: '2026-11-20T08:00:00.000Z', record_type: null, id: s[1], r_state: 'open', qty: 4, done: 2, calc_1: 50 }));
     const groups = new Map<string, number>();
     for (const r of rows) groups.set(String(r[by as 'state' | 'region' | 'site_code'] ?? ''), (groups.get(String(r[by as 'state' | 'region' | 'site_code'] ?? '')) ?? 0) + 1);
     const list = [...groups].map(([key, count]) => ({ key, label: key || '-', count, sums: {} }));
@@ -45,6 +45,7 @@ export const reportsHandlers = [
         { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }, { code: 'region', label_en: 'Region', label_ar: 'المنطقة', kind: 'text' },
         { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' }, { code: 'created_at', label_en: 'Created', label_ar: 'تاريخ الإنشاء', kind: 'date' },
         { code: 'qty', label_en: 'Quantity', label_ar: 'الكمية', kind: 'number' }, { code: 'done', label_en: 'Done', label_ar: 'المنجز', kind: 'number' },
+        ...(b.join ? [{ code: 'r_state', label_en: 'Joined: State', label_ar: 'المرتبط: الحالة', kind: 'text' as const }] : []),
         ...(b.calc?.length ? [{ code: 'calc_1', label_en: 'Done %', label_ar: 'المنجز %', kind: 'number' as const }] : []),
       ],
       cell_colours: b.colours?.length ? rows.map((_, i) => ({ row: i, column: 'qty', colour: b.colours![0]!.colour })) : undefined,

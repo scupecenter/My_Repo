@@ -348,6 +348,8 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Report Center data sources.** `register_definitions` (enabled, active, kind register) is read to build a source report `src_<register_key>` (the same list columns as a ready report); the run reads through `RegistersService.listRecords`, so the module view grant, regions and row rules apply as on the register screen. Registers that already have a ready report are not repeated.
+
+**Report Center join.** `ReportsService.joinRun` runs the right source with `runBase` (its own `RegistersService.listRecords` read: module grant, regions, row rules of the caller) and `joinRuns` matches rows in memory; no database join, no new read path. The result then takes the layout (calculated columns, colours) like any run.
 **Report Center saved designs.** `report_designs` (1670, owner users.id) holds options only; its three functions are the only way in. A shared design is listed to every signed-in user, but opening one only fills the page's options in: the run (`/reports/{key}/run`) reads the register under the reader's own grants, regions and row rules. Data reset: KEEP.
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 

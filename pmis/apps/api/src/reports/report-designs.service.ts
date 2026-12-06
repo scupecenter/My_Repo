@@ -5,6 +5,7 @@ import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { joinSchema } from './report-join';
 import { layoutShape } from './report-layout';
 import { ReportsService } from './reports.service';
 
@@ -14,6 +15,7 @@ const optionsSchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+  join: joinSchema.optional(),
   ...layoutShape,
 }).strict();
 const itemSchema = z.object({
