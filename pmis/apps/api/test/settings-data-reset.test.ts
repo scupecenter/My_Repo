@@ -339,6 +339,50 @@ describe('the scope of a request (0.15.71)', () => {
     expect(c.status).toBe(200);
   });
 
+  it('test data (migration 4037): a System Admin marks an import batch with a step-up and a reason, the filter then finds only its records, and nothing else changes', async () => {
+    const plan = (qs: string) => admin1.api.call('get', `/settings/data-reset/plan?${qs}`);
+    const proc = (r: { body: { tables?: { table: string; delete: number }[] } }) => (r.body.tables ?? []).find((x) => x.table === 'procurement_records')?.delete ?? 0;
+    const tv = await q(db, `SELECT id FROM template_versions ORDER BY published_at LIMIT 1`);
+    expect(tv.length).toBeGreaterThan(0);
+    const b = await q(db, `INSERT INTO import_batches (template_version_id, file_name, file_sha256, uploaded_by, rows_total) VALUES ($1, 'demo-4037.xlsx', 'synthetic-4037', $2, 0) RETURNING id, is_test`, [tv[0]!.id, admin1.user.id]);
+    const bid = b[0]!.id as string;
+    expect(b[0]!.is_test).toBe(false);                                       // the default: nothing is test data
+    const rec = await q(db, `SELECT id FROM register_records WHERE register_key = 'procurement' ORDER BY created_at LIMIT 1`);
+    expect(rec).toHaveLength(1);
+    try {
+      await q(db, `UPDATE register_records SET historical_direct_batch_id = $1 WHERE id = $2`, [bid, rec[0]!.id]);
+      const whole = await plan('parts=procurement');
+      expect(proc(await plan('parts=procurement&test_data=true'))).toBe(0);  // not marked yet
+      expect((await plan('parts=procurement&test_data=maybe')).status).toBe(422);
+      const url = `/import-batches/${bid}/test`;
+      expect((await post(plain, url, { is_test: true, reason: 'Synthetic demo upload' })).status).toBe(403);
+      expect((await post(adminNoStep, url, { is_test: true, reason: 'Synthetic demo upload' })).status).toBe(401);
+      expect((await post(admin1, url, { is_test: true, reason: 'x' })).status).toBe(422);
+      expect((await post(admin1, url, { is_test: true, reason: 'Synthetic demo upload', extra: 1 })).status).toBe(422);
+      expect((await q(db, `SELECT is_test FROM import_batches WHERE id = $1`, [bid]))[0]!.is_test).toBe(false);
+      const ok = await post(admin1, url, { is_test: true, reason: 'Synthetic demo upload' });
+      expect(ok.status).toBe(200);
+      expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'import_batch_mark_test' AND entity_id = $1 AND actor_id = $2`, [bid, admin1.user.id])).toHaveLength(1);
+      const marked = await plan('parts=procurement&test_data=true');
+      expect(marked.status).toBe(200);
+      expect(proc(marked)).toBe(1);
+      expect(marked.body.scope.narrow).toMatchObject({ test_data: true });
+      expect(marked.body.scope.hash).not.toBe(whole.body.scope.hash);
+      expect(proc(await plan('parts=procurement&test_data=true&regions=2'))).toBe(0);   // the filters combine with AND
+      const opts = await admin1.api.call('get', '/settings/data-reset/narrow-options?part=procurement');
+      expect(opts.body.batches.find((x: { id: string }) => x.id === bid)).toMatchObject({ is_test: true });
+      const r = await post(admin1, '/requests', { reason: 'Test data synthetic request', confirm_text: phrase, parts: ['procurement'], narrow: { test_data: true } });
+      expect(r.status).toBe(201);
+      expect(r.body.scope.narrow).toMatchObject({ test_data: true });
+      expect((await post(admin1, `/requests/${r.body.id}/cancel`, { reason: 'Test data test only' }, etag(r))).status).toBe(200);
+      expect((await post(admin1, url, { is_test: false, reason: 'Synthetic: not demo after all' })).status).toBe(200);
+      expect(proc(await plan('parts=procurement&test_data=true'))).toBe(0);   // reversible
+    } finally {
+      await q(db, `UPDATE register_records SET historical_direct_batch_id = NULL WHERE id = $1`, [rec[0]!.id]);
+      await q(db, `DELETE FROM import_batches WHERE id = $1`, [bid]);
+    }
+  });
+
   it('archive before delete (migration 0371): the run is refused until the archive is made and (mode download) downloaded once; the download is System Admin only and logged', async () => {
     // no backup row is written here: a later test of this file relies on there being none (the request says it needs none)
     const r = await post(admin1, '/requests', { reason: 'Archive synthetic test', confirm_text: phrase, parts: ['procurement'], archive: 'download', require_backup: false, no_backup_confirm: 'NO BACKUP' });
