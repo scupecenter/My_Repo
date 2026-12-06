@@ -1,4 +1,5 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
@@ -148,7 +149,7 @@ function Items() {
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-items" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
-        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
+        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><div className="flex items-center gap-2 text-sm"><Switch data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} label={t('wh.show_inactive')} /></div></>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
@@ -179,7 +180,7 @@ function Items() {
             {Fld({ k: 'name_ar', label: t('wh.name_ar'), dir: 'rtl' })}
             {Fld({ k: 'uom', label: t('wh.uom') })}
             {Fld({ k: 'category', label: t('wh.category') })}
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-f-serial" checked={f.serial_tracked} onChange={(e) => set('serial_tracked')(e.target.checked)} />{t('wh.serial')}</label>
+            <div className="flex items-center gap-2 text-sm"><Switch data-testid="wh-f-serial" checked={f.serial_tracked} onChange={(e) => set('serial_tracked')(e.target.checked)} label={t('wh.serial')} /></div>
             {fe.serial_tracked && <p role="alert" data-testid="wh-error-serial_tracked" className="text-lateInk">{fe.serial_tracked}</p>}
             <label className="block text-sm font-semibold">{t('wh.code_source')}
               <select className="input mt-1 font-normal" data-testid="wh-f-code_source" value={f.code_source} onChange={(e) => set('code_source')(e.target.value)}>

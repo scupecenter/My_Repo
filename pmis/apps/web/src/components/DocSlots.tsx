@@ -1,4 +1,5 @@
 import { FormDialog } from './FormDialog';
+import { Switch } from '@/components/ui/Switch';
 import { RequiredMark } from './RequiredMark';
 import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
@@ -167,8 +168,8 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       )}
       {canUpload && needsMarks && (
         <div className="mt-2 flex flex-wrap gap-3 text-xs" data-testid={`slot-marks-${slot.id}`}>
-          {slot.needs_signature && <label className="flex items-center gap-1"><input type="checkbox" data-testid={`slot-mark-signed-${slot.id}`} checked={signed} onChange={(e) => setSigned(e.target.checked)} />{t('docs.mark_signed')}</label>}
-          {slot.needs_stamp && <label className="flex items-center gap-1"><input type="checkbox" data-testid={`slot-mark-stamped-${slot.id}`} checked={stamped} onChange={(e) => setStamped(e.target.checked)} />{t('docs.mark_stamped')}</label>}
+          {slot.needs_signature && <div className="flex items-center gap-1"><Switch data-testid={`slot-mark-signed-${slot.id}`} checked={signed} onChange={(e) => setSigned(e.target.checked)} label={t('docs.mark_signed')} /></div>}
+          {slot.needs_stamp && <div className="flex items-center gap-1"><Switch data-testid={`slot-mark-stamped-${slot.id}`} checked={stamped} onChange={(e) => setStamped(e.target.checked)} label={t('docs.mark_stamped')} /></div>}
         </div>
       )}
       {canUpload && (

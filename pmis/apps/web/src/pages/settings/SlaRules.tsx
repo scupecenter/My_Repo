@@ -28,6 +28,7 @@ import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Switch } from '@/components/ui';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -177,15 +178,7 @@ function PublishDialog({
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <input
-          type="checkbox"
-          data-testid="sla-publish-apply"
-          checked={apply}
-          onChange={(e) => setApply(e.target.checked)}
-        />
-        {t("slaSet.apply")}
-      </label>
+      <Switch label={t("slaSet.apply")} data-testid="sla-publish-apply" checked={apply} onChange={(e) => setApply(e.target.checked)} />
       <p
         className="rounded-md bg-waitBg p-2 text-xs text-waitInk"
         data-testid="sla-publish-warning"
@@ -457,17 +450,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     </select>
                   </td>
                   <td className="p-2">
-                    <label className="flex items-center gap-1 text-xs">
-                      <input
-                        type="checkbox"
-                        data-testid={`sla-pending-${r.task_code}`}
-                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
-                        disabled={!draft}
-                        checked={!!r.pending_confirmation}
-                        onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
-                      />
-                      {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
-                    </label>
+                    <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
                   </td>
                 </tr>,
                 (draft || (r.overrides ?? []).length > 0) && (

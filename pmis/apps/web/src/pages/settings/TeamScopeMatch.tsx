@@ -6,6 +6,7 @@ import { useSetTeamScopeMatch, useTeamScopeMatch } from '@/api/settings';
 import type { SpecializationGroup, TeamScopeMatchInput, TeamSpecialization } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui/Switch';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 
@@ -98,7 +99,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
                   {errs[`/scopes/${i}/scope`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/scopes/${i}/scope`]}`)}</p>}
                 </td>
                 <td className="p-2 text-center">
-                  <input type="checkbox" data-testid={`tsm-exempt-${s.scope}`} aria-label={`${s.scope}: ${t('scopeMatch.exempt')}`} checked={s.exempt} disabled={!editable}
+                  <Switch data-testid={`tsm-exempt-${s.scope}`} aria-label={`${s.scope}: ${t('scopeMatch.exempt')}`} checked={s.exempt} disabled={!editable}
                     onChange={(e) => setDraft({ ...cur, scopes: cur.scopes.map((x) => (x.scope === s.scope ? { ...x, exempt: e.target.checked } : x)) })} />
                 </td>
                 {GROUPS.map((g) => (

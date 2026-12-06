@@ -1,4 +1,5 @@
 import { Archive, Download } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { EntityRelatedButton } from './EntityRelated';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -82,8 +83,8 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
           <select className="input mt-1" data-testid="docs-filter-status" value={f.slot_status} onChange={(e) => set('slot_status', e.target.value)}>
             <option value="">{t('common.all')}</option>{STATUSES.map((k) => <option key={k} value={k}>{t(`slotStatus.${k}`)}</option>)}
           </select></label>
-        <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="docs-filter-history" checked={f.history} onChange={(e) => set('history', e.target.checked)} />{t('docs.f_history')}</label>
-        <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="docs-filter-all-sites" checked={f.all} onChange={(e) => set('all', e.target.checked)} />{t('docs.f_all_sites')}</label>
+        <div className="flex items-center gap-1 text-sm"><Switch data-testid="docs-filter-history" checked={f.history} onChange={(e) => set('history', e.target.checked)} label={t('docs.f_history')} /></div>
+        <div className="flex items-center gap-1 text-sm"><Switch data-testid="docs-filter-all-sites" checked={f.all} onChange={(e) => set('all', e.target.checked)} label={t('docs.f_all_sites')} /></div>
         <div className="ms-auto flex flex-wrap gap-2">
           <button className="btn" data-testid="docs-zip-picked" disabled={busy || picked.size === 0} onClick={() => zip({ file_ids: [...picked], include_superseded: true })}><Archive size={14} />{t('docs.zip_picked', { count: picked.size })}</button>
           {!f.all && <button className="btn" data-testid="docs-zip-acceptance" disabled={busy} title={t('docs.zip_acceptance_hint')} onClick={() => zip({ site_id: siteId, pack: 'acceptance', include_superseded: false })}><Archive size={14} />{t('docs.zip_acceptance')}</button>}

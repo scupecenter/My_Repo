@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useRequestTrip, useTripOpen, type TripReason } from '@/api/fleet';
@@ -89,9 +90,9 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
           <PeoplePicker id="trip-engineers" value={engineers} onChange={setEngineers} />
           {engineers.map((e) => <OpenItems key={e.id} siteId={siteId} engineer={e} />)}
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid="trip-vehicle" checked={vehicle} onChange={(e) => setVehicle(e.target.checked)} />{t('trip.vehicle')}</label>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid="trip-advance" checked={advance} onChange={(e) => setAdvance(e.target.checked)} />{t('trip.advance')}</label>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid="trip-letter-check" checked={letter} onChange={(e) => setLetter(e.target.checked)} />{t('trip.letter')}</label>
+            <div className="flex items-center gap-1"><Switch data-testid="trip-vehicle" checked={vehicle} onChange={(e) => setVehicle(e.target.checked)} label={t('trip.vehicle')} /></div>
+            <div className="flex items-center gap-1"><Switch data-testid="trip-advance" checked={advance} onChange={(e) => setAdvance(e.target.checked)} label={t('trip.advance')} /></div>
+            <div className="flex items-center gap-1"><Switch data-testid="trip-letter-check" checked={letter} onChange={(e) => setLetter(e.target.checked)} label={t('trip.letter')} /></div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <DateInput value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('trip.from')} />

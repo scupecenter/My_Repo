@@ -4,6 +4,7 @@ import { useScopeFlags, useSaveScopeFlags, type ScopeFlag } from '@/api/scenario
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui/Switch';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
 
@@ -40,7 +41,7 @@ export function ScopeFlags() {
                 <td><input className="input" disabled={!can} data-testid={`sf-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
                 <td><input className="input" dir="rtl" disabled={!can} data-testid={`sf-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
                 <td className="text-xs">{x.is_system ? t(`scopeFlags.sysdef.${x.code}`, { defaultValue: x.expr_cols.join(', ') || '-' }) : x.expr_cols.map((c) => t(`scopeFlags.cols.${c}`, { defaultValue: c })).join(', ')}</td>
-                <td>{x.is_system ? null : <input type="checkbox" disabled={!can} data-testid={`sf-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} />}</td>
+                <td>{x.is_system ? null : <Switch disabled={!can} data-testid={`sf-active-${x.code}`} aria-label={t('companyDocs.shown')} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} />}</td>
               </tr>
             ))}
           </tbody>

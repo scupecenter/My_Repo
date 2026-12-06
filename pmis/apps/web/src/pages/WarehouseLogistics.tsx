@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
@@ -38,7 +39,7 @@ export function ReorderLimits() {
     <div data-testid="wh-reorder">
       <p className="mb-2 text-sm text-mute">{t('wh.rl_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} />{t('wh.rl_only_below')}</label>
+        <div className="flex items-center gap-2 text-sm"><Switch data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} label={t('wh.rl_only_below')} /></div>
         {admin && (
           <select className="input ms-auto w-auto" aria-label={t('wh.rl_add')} data-testid="wh-rl-add" value="" onChange={(e) => { const i = free.find((x) => x.id === e.target.value); if (i) open(i.id, `${i.code}`); }}>
             <option value="">{t('wh.rl_add')}</option>

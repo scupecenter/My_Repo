@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -109,8 +110,8 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
                 <option value="">—</option><option value="earliest">{t('tmap.proj_earliest')}</option><option value="latest">{t('tmap.proj_latest')}</option>
               </select>
             </label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="tmap-readonly" checked={v.read_only} onChange={(e) => setV({ ...v, read_only: e.target.checked })} />{t('tmap.grey')}</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="tmap-active" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />{t('tmap.active')}</label>
+            <div className="flex items-center gap-2 text-sm"><Switch data-testid="tmap-readonly" checked={v.read_only} onChange={(e) => setV({ ...v, read_only: e.target.checked })} label={t('tmap.grey')} /></div>
+            <div className="flex items-center gap-2 text-sm"><Switch data-testid="tmap-active" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} label={t('tmap.active')} /></div>
           </div>
           <label className="block text-sm font-semibold">{t('mi.reason')}<textarea className="input mt-1 w-full" data-testid="tmap-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           {errs.length > 0 && <ul role="alert" className="list-disc ps-5 text-sm text-lateInk" data-testid="tmap-errors">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useExtendBooking, useFleetAvailability, useReadiness, useTopUp } from '@/api/fleet';
@@ -27,7 +28,7 @@ export function MembersEditor({ value, onChange, disabled, names }: { value: unk
           <select className="input w-auto" aria-label={t('procAssign.role')} disabled={disabled} value={r.member_role} onChange={(e) => patch(i, { member_role: e.target.value as Member['member_role'] })}>
             <option value="supervisor">{t('procAssign.supervisor')}</option><option value="executor">{t('procAssign.executor')}</option>
           </select>
-          <label className="flex items-center gap-1 text-sm"><input type="checkbox" disabled={disabled} checked={!!r.is_lead} onChange={(e) => patch(i, { is_lead: e.target.checked })} />{t('procAssign.lead')}</label>
+          <div className="flex items-center gap-1 text-sm"><Switch disabled={disabled} checked={!!r.is_lead} onChange={(e) => patch(i, { is_lead: e.target.checked })} label={t('procAssign.lead')} /></div>
           {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(rows.filter((_, j) => j !== i))}>{t('common.remove')}</button>}
         </div>
       ))}

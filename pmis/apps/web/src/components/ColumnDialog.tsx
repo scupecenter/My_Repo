@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useColumnImpact, useCreateColumn, useReorderColumns, useUpdateColumn } from '@/api/registerColumns';
 import { useListCatalogues } from '@/api/lists';
@@ -145,7 +146,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           </select></div>
         {canLink && (
           <div className="sm:col-span-2" data-testid="col-link-box">
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-link-on" checked={linkOn} disabled={type !== 'text'} onChange={(e) => { setLinkOn(e.target.checked); if (!e.target.checked) setLinkTo(''); }} />{t('regcols.link_on')}</label>
+            <div className="flex items-center gap-2 text-sm"><Switch data-testid="col-link-on" checked={linkOn} disabled={type !== 'text'} onChange={(e) => { setLinkOn(e.target.checked); if (!e.target.checked) setLinkTo(''); }} label={t('regcols.link_on')} /></div>
             {linkOn && (
               <select className="input mt-1" data-testid="col-link-to" aria-label={t('regcols.link_target')} value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
                 <option value="">{t('regcols.link_target')}</option>
@@ -160,7 +161,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             <option value="">{t('regcols.no_section')}</option>{sections.map((s) => <option key={s.id} value={s.name_en}>{secName(s)}</option>)}
           </select></div>
       </div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'auto_number' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} />{t('regcols.required')}</label>
+      <div className="flex items-center gap-2 text-sm"><Switch data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'auto_number' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} label={t('regcols.required')} /></div>
       <p className="-mt-2 text-xs text-mute">{t('regcols.required_note')}</p>
 
       {isList && (
@@ -185,7 +186,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {type === 'computed' && (
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-3" data-testid="col-formula-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.formula')}</legend>
-          <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" data-testid="col-formula-expr-switch" checked={exprMode} onChange={(e) => setExprMode(e.target.checked)} />{t('regcols.formula_expr_switch')}</label>
+          <div className="flex items-center gap-2 text-sm sm:col-span-3"><Switch data-testid="col-formula-expr-switch" checked={exprMode} onChange={(e) => setExprMode(e.target.checked)} label={t('regcols.formula_expr_switch')} /></div>
           {exprMode && <>
             <input className="input mono sm:col-span-3" dir="ltr" data-testid="col-formula-expr" aria-label={t('regcols.formula_expr')} placeholder="(price*qty)-discount" value={exprText} onChange={(e) => setExprText(e.target.value)} />
             <p className={`text-xs sm:col-span-3 ${parsed && !parsed.ok && parsed.error !== 'empty' ? 'text-lateInk' : 'text-mute'}`} role={parsed && !parsed.ok && parsed.error !== 'empty' ? 'alert' : undefined} data-testid="col-formula-expr-note">
@@ -217,7 +218,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <label className="text-sm">{t('regcols.autonum_prefix')}<input className="input mt-1 mono" dir="ltr" maxLength={12} data-testid="col-autonum-prefix" value={an.prefix} onChange={(e) => setAn({ ...an, prefix: e.target.value })} /></label>
           <label className="text-sm">{t('regcols.autonum_pad')}<input className="input mt-1" type="number" min={1} max={10} data-testid="col-autonum-pad" value={an.pad} onChange={(e) => setAn({ ...an, pad: Number(e.target.value) })} /></label>
           <label className="text-sm">{t('regcols.autonum_start')}<input className="input mt-1" type="number" min={1} data-testid="col-autonum-start" value={an.start} onChange={(e) => setAn({ ...an, start: Number(e.target.value) })} /></label>
-          <label className="flex items-center gap-2 pt-6 text-sm"><input type="checkbox" data-testid="col-autonum-yearly" checked={an.yearly} onChange={(e) => setAn({ ...an, yearly: e.target.checked })} />{t('regcols.autonum_yearly')}</label>
+          <div className="flex items-center gap-2 pt-6 text-sm"><Switch data-testid="col-autonum-yearly" checked={an.yearly} onChange={(e) => setAn({ ...an, yearly: e.target.checked })} label={t('regcols.autonum_yearly')} /></div>
           <p className="text-xs text-mute sm:col-span-4" data-testid="col-autonum-preview">{t('regcols.autonum_preview', { example: `${an.prefix}${an.yearly ? `${new Date().getFullYear()}-` : ''}${String(an.start).padStart(an.pad, '0')}` })}</p>
         </fieldset>
       )}
@@ -226,7 +227,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       <fieldset className="rounded border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t('regcols.visibility')}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {(['in_list', 'in_filter', 'in_template', 'in_export'] as const).map((k) => <label key={k} className="flex items-center gap-1"><input type="checkbox" data-testid={`col-${k}`} checked={vis[k]} onChange={() => flip(k)} />{t(`regcols.${k}`)}</label>)}
+          {(['in_list', 'in_filter', 'in_template', 'in_export'] as const).map((k) => <div key={k} className="flex items-center gap-1"><Switch data-testid={`col-${k}`} checked={vis[k]} onChange={() => flip(k)} label={<>{t(`regcols.${k}`)}</>} /></div>)}
         </div>
       </fieldset>
 
@@ -236,7 +237,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           {impact.isLoading && <p className="text-mute">{t('common.loading')}</p>}
           {conv && (conv.failed ?? 0) === 0 && <>
             <p data-testid="col-conv-ok">{t('regcols.conv_ok', { count: conv.convertible ?? 0 })}</p>
-            {(conv.rewritten ?? 0) > 0 && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-conv-confirm" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{t('regcols.conv_confirm', { count: conv.rewritten ?? 0 })}</label>}
+            {(conv.rewritten ?? 0) > 0 && <div className="flex items-center gap-2 text-sm"><Switch data-testid="col-conv-confirm" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} label={<>{t('regcols.conv_confirm', { count: conv.rewritten ?? 0 })}</>} /></div>}
           </>}
           {conv && (conv.failed ?? 0) > 0 && <>
             <p role="alert" className="text-lateInk" data-testid="col-conv-failed">{t('regcols.conv_failed', { count: conv.failed ?? 0 })}</p>

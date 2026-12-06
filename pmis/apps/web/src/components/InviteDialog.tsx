@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGroups, useProfiles, useRoles } from '@/api/admin';
@@ -103,7 +104,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
           {(groups.data ?? []).map((g) => <label key={g.id} className="flex items-center gap-1"><input type="checkbox" data-testid={`invite-group-${g.id}`} checked={gids.includes(g.id)} onChange={(e) => setGids(e.target.checked ? [...gids, g.id] : gids.filter((x) => x !== g.id))} />{g.name}</label>)}
         </div></fieldset>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="invite-two-factor" checked={tf} onChange={(e) => setTf(e.target.checked)} />{t('invite.two_factor')}</label>
+      <div className="flex items-center gap-2 text-sm"><Switch data-testid="invite-two-factor" checked={tf} onChange={(e) => setTf(e.target.checked)} label={t('invite.two_factor')} /></div>
       {tf && <p className="text-xs text-mute">{t('invite.two_factor_hint')}</p>}
     </FormDialog>
   );

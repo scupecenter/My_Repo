@@ -11,6 +11,7 @@ import {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Switch } from '@/components/ui';
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -244,10 +245,7 @@ export function OutboundSettings() {
                 </div>
               </div>
             )}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
-              {t("outbound.active")}
-            </label>
+            <Switch label={t("outbound.active")} data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
           </div>
         </FormDialog>
       )}
