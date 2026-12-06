@@ -58,6 +58,18 @@ describe('system values, misc group (migration 2789)', () => {
   });
 });
 
+describe('system values, dash group (migration 2792)', () => {
+  it('mirror is identical, the catalogue keeps the earlier rows and adds the two ops windows with the former constants as defaults', () => {
+    const f = readFileSync(join(root, 'db', 'sql', '2792_system_values_dash.sql'), 'utf8');
+    expect(readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2792_system_values_dash', 'migration.sql'), 'utf8')).toBe(f);
+    const cat = JSON.parse(/SELECT '(\[[\s\S]*?\])'::jsonb/.exec(f)![1]!) as { group: string; key: string; min: number; max: number; default: number }[];
+    expect(cat).toHaveLength(15);
+    const d = Object.fromEntries(cat.filter((c) => c.group === 'dash').map((c) => [c.key, [c.min, c.max, c.default]]));
+    expect(d).toEqual({ 'dashboard.ops_stale_days': [1, 365, 30], 'dashboard.ops_due_soon_days': [1, 90, 7] });
+    expect(f).not.toMatch(/CREATE TABLE/i);
+  });
+});
+
 describe('system values', () => {
   it('the migration and its mirror are identical', () => {
     expect(mig).toBe(mirror);

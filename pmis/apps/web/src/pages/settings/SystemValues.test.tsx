@@ -124,6 +124,26 @@ describe('System values, timing (Settings > Data)', () => {
     expect(cfg.items.find((i) => i.key === 'warehouse.central_name')!.value).toBe('Tripoli Central Store');
   }, T);
 
+  it('dash windows: defaults and a save', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const f = await screen.findByTestId('sv-dashboard_ops_stale_days');
+    expect(f).toHaveValue(30);
+    expect(screen.getByTestId('sv-dashboard_ops_due_soon_days')).toHaveValue(7);
+    await u.clear(f);
+    await u.type(f, '400');
+    expect(screen.getByTestId('sv-dash-invalid')).toBeInTheDocument();
+    await u.clear(f);
+    await u.type(f, '45');
+    await u.click(screen.getByTestId('sv-dash-save'));
+    await u.type(await screen.findByTestId('sv-dash-dialog-reason'), 'Slower register rhythm');
+    await u.click(screen.getByTestId('sv-dash-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('sv-dash-save')).toBeDisabled());
+    const cfg = await api.get<{ items: { key: string; value: unknown }[] }>('/settings/system-values/dash');
+    expect(cfg.items.find((i) => i.key === 'dashboard.ops_stale_days')!.value).toBe(45);
+  }, T);
+
   it('checks values against the limits of the key', () => {
     const it = { key: 'x', kind: 'int', min: 1, max: 5, default: 2, value: 2, is_set: false } as const;
     expect(itemInvalid(it, 5)).toBe(false);
