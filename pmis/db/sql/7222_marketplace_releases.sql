@@ -58,7 +58,10 @@ BEGIN
   IF cur IS NULL AND (lo IS NOT NULL OR hi IS NOT NULL) THEN reasons := reasons || 'The system contract version is not recorded; the range is unverified.'; END IF;
   IF cur IS NOT NULL AND lo IS NOT NULL AND cur < lo THEN reasons := reasons || format('The system contract is below the minimum %s.', r.compat_min); END IF;
   IF cur IS NOT NULL AND hi IS NOT NULL AND cur > hi THEN reasons := reasons || format('The system contract is above the maximum %s.', r.compat_max); END IF;
-  IF r.scan_status = 'scan_fail' THEN reasons := reasons || 'The security scan of this release failed.'; END IF;
+  IF r.scan_status <> 'scan_pass' THEN reasons := reasons || 'The security scan of this release has not passed.'; END IF;
+  IF r.scan_status = 'scan_pass' AND (r.fingerprint IS NULL OR r.scan_result IS NULL OR r.scanned_at IS NULL) THEN
+    reasons := reasons || 'The security scan record has no evidence (fingerprint, result, date).';
+  END IF;
   SELECT count(*) INTO n FROM public.marketplace_releases x WHERE x.enabled AND x.card_key = ANY (r.conflicts);
   IF n > 0 THEN reasons := reasons || 'A conflicting part has an enabled release.'; END IF;
   FOREACH d IN ARRAY r.depends_on LOOP
@@ -91,7 +94,7 @@ $$;
 -- activation keys, integrations.external_suspended, SMTP, jobs, auth, ...) can never be written by a snapshot.
 CREATE OR REPLACE FUNCTION public.marketplace_snapshot_key_allowed(p_key text) RETURNS boolean
 LANGUAGE sql IMMUTABLE STRICT AS $$
-  SELECT p_key IN ('weather.config', 'documents.ocr_enabled', 'integrations.outbound_enabled', 'ui.features', 'marketplace.approvals')
+  SELECT p_key IN ('weather.config', 'documents.ocr_enabled')
 $$;
 
 -- Records a release (System Admin only, reason, audited). The scan record carries the fingerprint, the result and the date.
@@ -112,6 +115,10 @@ BEGIN
   END IF;
   IF p_scan_status NOT IN ('scan_pending', 'scan_pass', 'scan_fail') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scan_status', 'code', 'invalid', 'message', 'scan_pending, scan_pass or scan_fail.'))));
+  END IF;
+  IF p_scan_status = 'scan_pass' AND (nullif(btrim(coalesce(p_fingerprint, '')), '') IS NULL
+      OR nullif(btrim(coalesce(p_scan_result, '')), '') IS NULL OR p_scanned_at IS NULL OR p_scanned_at > now()) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scan_status', 'code', 'invalid', 'message', 'scan_pass needs fingerprint, scan result and a past scan date as evidence.'))));
   END IF;
   INSERT INTO public.marketplace_releases (card_key, version, fingerprint, compat_min, compat_max, changelog_en, changelog_ar,
                                            scan_status, scan_result, scanned_at, depends_on, conflicts, settings_snapshot, released_by)

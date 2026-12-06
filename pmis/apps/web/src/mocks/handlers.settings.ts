@@ -719,7 +719,8 @@ const mpaCompat = (r: MpaRel): string[] => {
   const lo = num(r.compat_min); const hi = num(r.compat_max);
   if (lo !== null && MPA_SYSTEM_CONTRACT < lo) why.push(`The system contract is below the minimum ${r.compat_min}.`);
   if (hi !== null && MPA_SYSTEM_CONTRACT > hi) why.push(`The system contract is above the maximum ${r.compat_max}.`);
-  if (r.scan_status === 'scan_fail') why.push('The security scan of this release failed.');
+  if (r.scan_status !== 'scan_pass') why.push('The security scan of this release has not passed.');
+  if (r.scan_status === 'scan_pass' && (!r.fingerprint || !r.scan_result || !r.scanned_at)) why.push('The security scan record has no evidence (fingerprint, result, date).');
   for (const d of r.depends_on) if (!mpaRels.some((x) => x.card_key === d && x.enabled && x.scan_status === 'scan_pass')) why.push(`Dependency ${d} has no enabled, scanned release.`);
   return why;
 };
@@ -2435,6 +2436,7 @@ export const settingsHandlers = [
     if (!/^[a-z]+:[a-z0-9_.-]{1,79}$/.test(b.card_key ?? '')) errs.push({ path: '/card_key', code: 'invalid' });
     if (!(b.version ?? '').trim()) errs.push({ path: '/version', code: 'required' });
     if (!['scan_pending', 'scan_pass', 'scan_fail'].includes(b.scan_status ?? '')) errs.push({ path: '/scan_status', code: 'invalid' });
+    if (b.scan_status === 'scan_pass' && (!(b.fingerprint ?? '').trim() || !(b.scan_result ?? '').trim() || !b.scanned_at || Date.parse(b.scanned_at) > Date.now())) errs.push({ path: '/scan_status', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (mpaRels.some((x) => x.card_key === b.card_key && x.version === b.version)) return problem(409, 'duplicate', 'That version is already recorded.');
