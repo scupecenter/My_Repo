@@ -1,4 +1,4 @@
-# Procurement order lines (RULE-59), migration 1630, contract 0.15.1630
+# Procurement order lines (RULE-59), migration 1630, contract 0.15.4985
 
 Source: the owner answer of Dec 3 2026 (RULE-59): the Receive dialog takes an optional approved Procurement order, and the unit cost of a receipt line is prefilled from the price of the same item on that order (editable).
 
