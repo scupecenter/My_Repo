@@ -131,6 +131,7 @@ export type UiIdentity = S['UiIdentity'];
 export type UiAsset = S['UiAsset'];
 export type UiPublicIdentity = S['UiPublicIdentity'];
 export type DashboardFinanceReaders = S['DashboardFinanceReaders'];
+export type DashboardEvm = S['DashboardEvm'];
 export type UiBrand = S['UiBrand'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
