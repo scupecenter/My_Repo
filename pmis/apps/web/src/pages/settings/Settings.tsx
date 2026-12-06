@@ -269,7 +269,7 @@ function Layout() {
         <div className="min-w-0 flex-1 space-y-3" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
           {!onSecurity && <SettingsUnsavedBanner />}
           <Fragment key={epoch}><Outlet /></Fragment>
-          {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
+          {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} onSaved={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
         </div>
       </div>
     </div>
