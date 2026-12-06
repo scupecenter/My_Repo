@@ -21,7 +21,7 @@ export function KanbanWip() {
   const q = useKanbanWip(), set = useSetKanbanWip();
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <QueryFallback queries={[q]} testid="wip-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="wip-loading" variant="table" />;
   const cur = q.data;
   const values: Record<string, string> = draft ?? Object.fromEntries(cur.columns.map((c) => [c.code, cur.limits[c.code] ? String(cur.limits[c.code]) : '']));
   const bad = (v: string) => v.trim() !== '' && (!/^[0-9]+$/.test(v.trim()) || Number(v) < MIN || Number(v) > MAX);

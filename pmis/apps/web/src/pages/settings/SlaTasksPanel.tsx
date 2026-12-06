@@ -25,12 +25,12 @@ export function SlaTasksPanel() {
   const [dlg, setDlg] = useState<null | { task: SlaTaskItem; no_sla: boolean }>(null);
   const [why, setWhy] = useState('');
   const d = q.data;
-  if (!d) return <section className="card p-4" data-testid="sla-tasks"><QueryFallback queries={[q]} testid="sla-tasks-loading" /></section>;
+  if (!d) return <section className="card p-4" data-testid="sla-tasks"><QueryFallback queries={[q]} testid="sla-tasks-loading" variant="table" /></section>;
   const rows = d.items.filter((i) => filter === 'all' || (filter === 'draft' ? i.in_draft : i.mode === filter));
   const chip = (m: string) => (m === 'set' ? 'bg-doneBg text-doneInk' : m === 'none' ? 'bg-waitBg text-waitInk' : 'bg-lateBg text-lateInk');
   const cols: StdCol<SlaTaskItem>[] = [
     { id: 'task', label: t('slaTasks.col_task'), w: 280, pinned: true, card: 'title', text: (r) => `${r.task_code} ${r.name_en}`, cell: (r) => <><span className="font-mono">{r.task_code}</span> {r.name_en}</> },
-    { id: 'stage', label: t('slaTasks.col_stage'), w: 100, card: 'line', text: (r) => r.stage_code, cell: (r) => r.stage_code },
+    { id: 'stage', label: t('slaTasks.col_stage'), w: 100, card: 'line', text: (r) => r.stage_code ?? '', cell: (r) => r.stage_code },
     { id: 'where', label: t('slaTasks.col_where'), w: 150, card: 'line', text: (r) => (r.in_draft ? t('slaTasks.draft', { v: r.workflow_version }) : t('slaTasks.live')), cell: (r) => (r.in_draft ? t('slaTasks.draft', { v: r.workflow_version }) : t('slaTasks.live')) },
     { id: 'status', label: t('slaTasks.col_status'), w: 130, card: 'status', text: (r) => t(`slaTasks.s_${r.mode}`), cell: (r) => <span className={`chip ${chip(r.mode)}`} title={r.none_reason ?? undefined}>{t(`slaTasks.s_${r.mode}`)}</span> },
     { id: 'sla', label: t('slaTasks.col_sla'), w: 100, text: (r) => (r.mode === 'set' ? `${r.min_working_days}-${r.max_working_days}` : ''), cell: (r) => <span className="tabular-nums">{r.mode === 'set' ? `${r.min_working_days}-${r.max_working_days}` : ''}</span> },
@@ -38,7 +38,7 @@ export function SlaTasksPanel() {
       <span className="flex flex-wrap gap-2">
         {r.mode !== 'none' && r.mode !== 'set' && <button className="btn" data-testid={`sla-task-none-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: true }); }}>{t('slaTasks.mark_none')}</button>}
         {r.mode === 'none' && <button className="btn" data-testid={`sla-task-clear-${r.task_code}`} onClick={() => { setWhy(''); setDlg({ task: r, no_sla: false }); }}>{t('slaTasks.clear_none')}</button>}
-        {r.in_draft ? <Link className="btn" to="/admin/workflow" data-testid={`sla-task-edit-${r.task_code}`}>{t('slaTasks.edit_draft')}</Link> : r.mode === 'undecided' && <span className="text-xs text-mute">{t('slaTasks.set_below')}</span>}
+        {r.in_draft ? <Link className="btn" to="/admin/settings/workflow" data-testid={`sla-task-edit-${r.task_code}`}>{t('slaTasks.edit_draft')}</Link> : r.mode === 'undecided' && <span className="text-xs text-mute">{t('slaTasks.set_below')}</span>}
       </span>) },
   ];
   const submit = () => {
@@ -62,7 +62,7 @@ export function SlaTasksPanel() {
       <p role="status" className={`chip ${d.counts.undecided > 0 ? 'bg-openBg text-openInk' : 'bg-doneBg text-doneInk'}`} data-testid="sla-tasks-banner" data-undecided={d.counts.undecided}>
         {d.counts.undecided > 0 ? t('slaTasks.banner_undecided', { n: d.counts.undecided }) : t('slaTasks.banner_ok')}
       </p>
-      <div data-testid="sla-tasks-rows" tabIndex={0} aria-label={t('slaTasks.title')}>
+      <div data-testid="sla-tasks-rows">
         <StandardTable<SlaTaskItem> screen="sla-tasks" testid="sla-tasks-table" cols={cols} rows={rows} rowId={(r) => `${r.workflow_version}-${r.task_code}`}
           rowTestId={(r) => `sla-task-${r.task_code}`} rowAttrs={(r) => ({ 'data-mode': r.mode, 'data-draft': String(r.in_draft) })}
           empty={t('slaTasks.empty')} exportName="sla-tasks" noun="items" />
