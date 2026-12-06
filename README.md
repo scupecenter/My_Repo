@@ -57,6 +57,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
 - **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
+- **Who is working**: every register list shows the colleagues who have one of its records open for editing right now, as an avatar stack beside the title; hover shows the record and since when (Away when idle), a click opens that record, and the record's editing notice marks idle editors Away. Advisory only, never a lock, and it lists only records the reader may already open. Switch per surface in Settings > Screens > Interface (default on, EN/AR). Plan `pmis/docs/plans/2026-12-01-who-is-working-b2.md`.
 
 ## Modules and Records
 
