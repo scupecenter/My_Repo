@@ -4166,6 +4166,10 @@
     "print_advanced": "Advanced filter",
     "print_yes": "applied",
     "print_compare": "Compared with",
+    "na_short": "n/a",
+    "na_hint": "Not available: there is no data for this figure. This is not 0.",
+    "empty_filtered": "No sites match the filters of this view.",
+    "card_tools": {"csv": "Export this card as CSV", "note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {
       "label": "Compare with",
       "hint": "Reads the same view for an earlier date and shows the change beside the numbers.",
