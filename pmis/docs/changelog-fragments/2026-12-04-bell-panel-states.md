@@ -1,0 +1,1 @@
+- Notifications bell panel: a failed load shows an error card with a retry; while loading, a skeleton. Before, a failed load read as "no notifications". No contract change, no new table, grant or permission.
