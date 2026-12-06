@@ -354,6 +354,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
+| goals | KEEP | Goals (I-7, migration 4245): company configuration. |
+| goal_key_results | KEEP | Key results of the goals. |
+| goal_links | KEEP | Links of the goals. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -496,6 +499,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_slots | slots of kept records | Company and team documents stay; slots of tasks and project records go. |
 | document_files | files of kept slots | Same; the files of project data are quarantined. |
 | document_record_snapshots | of kept records | Snapshot of a record's documents. |
+| record_pages | pages of kept records | A record's page (migration 4245) is kept when its record is kept. |
 | comments | comments on kept records | Task comments and comments on project records go. |
 | comment_mentions | mentions of kept comments | Follow their comment. |
 | comment_reactions | MIXED | Reactions on a comment; they follow the comment’s parts (0346). |

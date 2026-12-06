@@ -14,6 +14,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **N-136 (2026-12-02):** the weather overlay is built behind an off switch (Settings > Screens > Weather, migration 2770, contract 0.15.2770, spec `docs/specs/n136-weather-overlay.md`). It adds one cache table, `site_weather`, and a job that calls a free weather source (Open-Meteo for non-commercial use, or MET Norway). The owner decides which source fits the organisation's licence before turning it on.
 
+> **Goals + record pages (2026-12-05, migration 4245; I-7):** company OKR layer (`goals`, `goal_key_results` recomputed from a source register, `goal_links`, `goal_health()` on_track/at_risk/off_track, `goal_tree()`) above the settings-based dashboard targets, and a free-form rich page per record (`record_pages`, 200 blocks, versioned). Not the FT-08 wiki, not FT-09 rich docs. Goals web UI is a follow-up slice. Plan: `docs/plans/2026-12-05-goals-record-pages.md`.
+
 > **Outbound links (2026-12-05, migration 4146):** `permits_hse`, `procurement` and `contractors` gained outbound link fields (`register_links`, enforce off), and the five site-scoped procurement links are now same-site (G-B08, G-B22, G-B23, G-B24). Plan: `docs/plans/2026-12-05-p1-outbound-links.md`.
 
 ## 1. Read in this order
