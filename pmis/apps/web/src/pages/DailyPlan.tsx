@@ -239,7 +239,7 @@ export function DailyPlan() {
                   {requestsFor === r.site_id && (
                     <tr data-testid={`daily-plan-requests-${r.site_code}`}>
                       <td colSpan={table.cols.length + 1} className="bg-openBg/30 p-2">
-                        <FieldTripSection siteId={r.site_id} fromDate={shownDate} toDate={shownDate} defaultOpen />
+                        <FieldTripSection siteId={r.site_id} siteCode={r.site_code} fromDate={shownDate} toDate={shownDate} defaultOpen />
                       </td>
                     </tr>
                   )}

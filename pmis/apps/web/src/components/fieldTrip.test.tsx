@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
@@ -21,12 +22,15 @@ vi.mock('./PeoplePicker', () => ({
 
 afterEach(() => { vi.unstubAllGlobals(); mutate.mockClear(); });
 
+// The section links into the Site Requests register (1078), so every render sits in a router.
+const renderTrip = (ui: Parameters<typeof render>[0]) => render(<MemoryRouter>{ui}</MemoryRouter>);
+
 const ENG = { id: 'u1', display_name: 'Eng One', employee_id: 'E1' };
 
 describe('the field trip section (0.15.803)', () => {
   it('offers the assignment letter with the vehicle and the advance, and sends it', async () => {
     const u = userEvent.setup();
-    render(<FieldTripSection siteId="site1" defaultOpen engineer={ENG} fromDate="2026-12-01" toDate="2026-12-03" reason="installation" />);
+    renderTrip(<FieldTripSection siteId="site1" defaultOpen engineer={ENG} fromDate="2026-12-01" toDate="2026-12-03" reason="installation" />);
     expect(screen.getByTestId('trip-vehicle')).toBeChecked();
     await u.click(screen.getByTestId('trip-letter-check'));
     await u.click(screen.getByTestId('trip-send'));
@@ -40,7 +44,7 @@ describe('the field trip section (0.15.803)', () => {
     const u = userEvent.setup();
     const print = vi.fn();
     vi.stubGlobal('print', print);
-    render(<FieldTripSection siteId="site1" defaultOpen engineer={ENG} fromDate="2026-12-01" toDate="2026-12-03" reason="inspection" />);
+    renderTrip(<FieldTripSection siteId="site1" defaultOpen engineer={ENG} fromDate="2026-12-01" toDate="2026-12-03" reason="inspection" />);
     expect(screen.queryByTestId('trip-letter')).not.toBeInTheDocument();
     await u.click(screen.getByTestId('trip-letter-check'));
     const sheet = await screen.findByTestId('trip-letter');
@@ -59,11 +63,21 @@ describe('the field trip section (0.15.803)', () => {
 
   it('the letter alone is a complete request (the booking carries it)', async () => {
     const u = userEvent.setup();
-    render(<FieldTripSection siteId="site1" defaultOpen engineer={ENG} fromDate="2026-12-01" toDate="2026-12-03" reason="other" />);
+    renderTrip(<FieldTripSection siteId="site1" defaultOpen engineer={ENG} fromDate="2026-12-01" toDate="2026-12-03" reason="other" />);
     await u.click(screen.getByTestId('trip-vehicle'));
     await u.click(screen.getByTestId('trip-letter-check'));
     expect(screen.getByTestId('trip-send')).toBeEnabled();
     await u.click(screen.getByTestId('trip-send'));
     expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vehicle: false, advance: false, letter: true }), expect.anything());
+  });
+
+  it('opens an access-permit or exploratory-visit draft of the Site Requests register, prefilled with the site and the kind (1078)', () => {
+    renderTrip(<FieldTripSection siteId="site1" siteCode="TR-001" defaultOpen />);
+    const access = screen.getByTestId('trip-open-access');
+    expect(access.getAttribute('href')).toContain('/registers/permits_hse?record=new&from=trip&site=site1');
+    expect(access.getAttribute('href')).toContain('site_code=TR-001');
+    expect(access.getAttribute('href')).toContain('kind=access_permit');
+    const visit = screen.getByTestId('trip-open-visit');
+    expect(visit.getAttribute('href')).toContain('kind=exploratory_visit');
   });
 });
