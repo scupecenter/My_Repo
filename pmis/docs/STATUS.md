@@ -124,7 +124,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DAY1-47 | In progress | #684 merged; #686 spec+built on main per main 03:23; #2144 open draft |
 | DAY1-48 | In progress | #1628 open draft (carrier), follow-ups #1629 #1635 |
 | DAY1-49 | In progress | #1621 open draft; #2146 open draft |
-| DAY1-50 | In progress | #2178 open (phase 1); phase 2 (hide with a reason) stacked on it |
+| DAY1-50 | In progress | #2178 open (phase 1); phase 2 (hide with a reason) and phase 3 (staged removal) stacked on it |
 | DAY1-6 | In progress |  |
 | DAY1-7 | In progress |  |
 | DAY1-8 | In progress | #2820 open |

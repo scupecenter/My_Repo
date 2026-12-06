@@ -11482,6 +11482,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/fields/{code}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Schedule the removal of a deactivated column with a grace period (0.15.8072, DAY1-50 phase 3)
+         * @description System Admin or a delegate of `fields.edit` for all regions, with a step-up. Only a deactivated, unprotected column can be scheduled (422 `still_active`; 409 `system_field`).
+         *     The reason, the time, the user and the end of the grace period (`grace_days`, 1 to 90, 14 by default) are stored on the column and audited (`register_field_removal_schedule`).
+         *     Nothing is deleted. A removal that is pending or finished answers 422 `removal_pending` or `already_removed`.
+         */
+        post: operations["scheduleRegisterColumnRemoval"];
+        /**
+         * Cancel a pending removal (0.15.8072, DAY1-50 phase 3)
+         * @description Same access as the schedule, no step-up. A reason is required and audited (`register_field_removal_cancel`). 422 `no_pending_removal` when none is pending.
+         */
+        delete: operations["cancelRegisterColumnRemoval"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/fields/{code}/removal/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a scheduled removal after the grace period; the column is retired and every value is kept (0.15.8072, DAY1-50 phase 3)
+         * @description System Admin or a delegate of `fields.edit` for all regions, with a step-up. 422 `grace_not_over` before the end of the grace period; 409 `conflict` while a computed column, a derive rule or a link trigger
+         *     still uses the column (the detail names them). The column is retired: `removal_state` is `retired`, every visibility switch is off, and no value or record is changed. Reactivating the column brings it back
+         *     and clears the removal record. Audited (`register_field_removal_finish`).
+         */
+        post: operations["finishRegisterColumnRemoval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields/{code}/impact": {
         parameters: {
             query?: never;
@@ -24380,7 +24436,37 @@ export interface components {
              * @description 0.15.8071. The user who hid the column.
              */
             hidden_by?: string | null;
+            /**
+             * @description 0.15.8072. Staged removal: none, pending (grace period running) or retired (values kept).
+             * @enum {string}
+             */
+            removal_state?: "none" | "pending" | "retired";
+            removal_reason?: string | null;
+            /** Format: date-time */
+            removal_requested_at?: string | null;
+            /** Format: uuid */
+            removal_requested_by?: string | null;
+            /**
+             * Format: date-time
+             * @description 0.15.8072. End of the grace period.
+             */
+            removal_due_at?: string | null;
+            /** Format: date-time */
+            removed_at?: string | null;
+            /** Format: uuid */
+            removed_by?: string | null;
             version: number;
+        };
+        RegisterColumnRemovalResult: {
+            code: string;
+            version: number;
+            /** @enum {string} */
+            state: "none" | "pending" | "retired";
+            /** Format: date-time */
+            removal_due_at?: string | null;
+            /** Format: date-time */
+            removed_at?: string | null;
+            detail?: string;
         };
         RegisterColumnHideResult: {
             code: string;
@@ -52106,6 +52192,128 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scheduleRegisterColumnRemoval: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                    /** @default 14 */
+                    grace_days?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    /** @description The new version of the column. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterColumnRemovalResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    cancelRegisterColumnRemoval: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    /** @description The new version of the column. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterColumnRemovalResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    finishRegisterColumnRemoval: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    /** @description The new version of the column. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterColumnRemovalResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
