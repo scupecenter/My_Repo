@@ -14939,6 +14939,108 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/coverage:
+    get:
+      tags: [settings]
+      operationId: getSettingsCoverage
+      summary: Feature switch badges, settings page coverage and backend doors without UI (Report2 F5/F6/F7)
+      description: |
+        Report2 F5/F6/F7 (SQL doors in migration 9112). `switches.items` lists every boolean/enabled setting with its effective on/off state and EN/AR badge labels (documented default off). `settings` lists every settings key with its Settings page route, or `sql_only: true` when no page edits it. `backend` lists every registered backend door with its UI route, or null when it has no UI yet. Reads need `admin.settings` view, checked in the database doors.
+      responses:
+        '200':
+          description: The coverage report.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [switches, settings, backend]
+                properties:
+                  switches:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [key, on, badge_en, badge_ar, default]
+                          properties:
+                            key: {type: string}
+                            description: {type: [string, 'null']}
+                            on: {type: boolean}
+                            badge_en: {type: string}
+                            badge_ar: {type: string}
+                            default: {type: string, enum: [off]}
+                  settings:
+                    type: object
+                    required: [total, sql_only, items]
+                    properties:
+                      total: {type: integer}
+                      sql_only: {type: integer}
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [key, page_route, sql_only]
+                          properties:
+                            key: {type: string}
+                            description: {type: [string, 'null']}
+                            page_route: {type: [string, 'null']}
+                            sql_only: {type: boolean}
+                  backend:
+                    type: object
+                    required: [total, without_ui, items]
+                    properties:
+                      total: {type: integer}
+                      without_ui: {type: integer}
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [door, kind, ui_route, label_en, label_ar]
+                          properties:
+                            door: {type: string}
+                            kind: {type: string, enum: [api, sql, job]}
+                            ui_route: {type: [string, 'null']}
+                            label_en: {type: string}
+                            label_ar: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/coverage/backend-doors:
+    post:
+      tags: [settings]
+      operationId: registerBackendDoor
+      summary: Register or update a backend door in the coverage registry (reason, audited)
+      description: |
+        Report2 F5. Needs `admin.settings` edit, checked in the database door `admin_register_backend_door`. `ui_route` is an in-app path starting with `/`, or empty/null when the door has no UI yet. One audit row with the reason.
+      x-db-path: admin_register_backend_door
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [door, kind, label_en, label_ar, reason]
+              properties:
+                door: {type: string, maxLength: 160}
+                kind: {type: string, enum: [api, sql, job]}
+                ui_route: {type: [string, 'null'], maxLength: 300}
+                label_en: {type: string, maxLength: 200}
+                label_ar: {type: string, maxLength: 200}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: The updated backend registry.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [backend]
+                properties:
+                  backend: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dlp:
     get:
       tags: [settings]
