@@ -28,6 +28,8 @@ export function DashViewMenu() {
             </select>
             <span className="mt-1 block text-xs text-mute">{t('dashView.number_size_hint')}</span>
           </label>
+          <label className="flex items-center gap-2"><input type="checkbox" data-testid="dash-view-lazy" checked={prefs.lazy} onChange={(e) => set({ lazy: e.target.checked })} />{t('dashView.lazy')}</label>
+          <span className="block text-xs text-mute">{t('dashView.lazy_hint')}</span>
           <fieldset className="space-y-2 rounded-md border border-line p-2" data-testid="dash-view-tv">
             <legend className="px-1 font-semibold">{t('dashView.tv')}</legend>
             <label className="block" htmlFor="dash-view-tvzoom">{t('dashView.tv_zoom')}

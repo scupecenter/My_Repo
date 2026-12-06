@@ -95,6 +95,7 @@ import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { GoalsPanel } from "@/components/GoalsPanel";
+import { LazyBlock } from "@/components/LazyBlock";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
@@ -3021,6 +3022,7 @@ export function Dashboard() {
 
               region_health: <RegionHealthCard d={d} />,
             },
+            dashPrefs.lazy && !tvOn,
             (code, node) => {
               const closed = isCollapsed(code);
               return (
@@ -3139,28 +3141,33 @@ function RegionHealthCard({ d }: { d: Dash }) {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  lazy = false,
   wrap?: (code: string, node: ReactNode) => ReactNode,
   pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
+  // DB-P6: the first two cards load at once; the others when they come near the viewport (when the reader keeps the option on)
+  const block = (code: string, i: number) => {
+    const inner = wrap ? wrap(code, blocks[code]) : blocks[code];
+    return lazy && i >= 2 ? <LazyBlock testid={`dash-lazy-${code}`}>{inner}</LazyBlock> : inner;
+  };
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
-  const renderBlock = (code: string) => (wrap ? wrap(code, blocks[code]) : blocks[code]);
   // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
   if (!codes.some((c) => half.has(c) || sections[c]))
-    return codes.map((code) =>
+    return codes.map((code, i) =>
       pinFor ? (
         <div key={code} className="relative">
           {pinFor(code)}
-          {renderBlock(code)}
+          {block(code, i)}
         </div>
       ) : (
-        <Fragment key={code}>{renderBlock(code)}</Fragment>
+        <Fragment key={code}>{block(code, i)}</Fragment>
       ),
     );
   return [
     <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
-      {codes.map((code) => (
+      {codes.map((code, i) => (
         <Fragment key={code}>
           {sections[code] && (
             <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
@@ -3169,7 +3176,7 @@ function orderBlocks(
           )}
           <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
             {pinFor?.(code)}
-            {renderBlock(code)}
+            {block(code, i)}
           </div>
         </Fragment>
       ))}
