@@ -60,26 +60,14 @@ describe('the seed library', () => {
     expect([...by.values()].some((i) => (i.placements as { ref: string }[]).some((p) => p.ref === 'B11'))).toBe(false);
   });
 
-  it('seeds stages 4 to 10 as drafts to review, on no task until published', async () => {
+  it('publishes stages 4 to 10 documents for new tasks only', async () => {
+    const codes = ['B13_PAC','B13_SNAGLIST','B13_SNAGCLOSE','B13_ASBUILT','C1_REQ','C2_PROOF','C3_REQ','C4_TXTEST','D1_ACCESS','D2_SURVEY','D3_DN','D4_APPROVAL','D5_MOS','D7_COMM','D8_RSL','D9_INTEG','D10A_MOP','D10B_WINDOW','D10_ONAIR','D11_SSV','D12_HWID','D13_EIR','D14_PAT','D15_ASBUILT','D16_PAC','D16_SNAGLIST','F1_REPORT','F2_KPI','D17_LAUNCH','D17_RECON','D17_HOTO','D17_OMCHK','B15_FAC','B15_SNAGCLOSE','D18_FAC','Z1_CLOSURE','E2_RECORD','E3_CWRN','E3_TERN'];
     const r = await admin.call('get', '/document-library?limit=200');
-    const drafts = (r.body.items as { code: string; needs_review: boolean; published_version: number; has_unpublished_changes: boolean }[]).filter((i) => i.needs_review);
-    expect(drafts.length).toBeGreaterThanOrEqual(35);
-    expect(drafts.every((d) => d.published_version === 0 && d.has_unpublished_changes)).toBe(true);
-    expect(drafts.map((d) => d.code)).toEqual(expect.arrayContaining(['B13_PAC', 'D16_PAC', 'D17_HOTO', 'B15_FAC', 'Z1_CLOSURE']));
-    // a D16 task opens with no document slot
+    const items = (r.body.items as { code: string; needs_review: boolean; published_version: number; has_unpublished_changes: boolean; is_active: boolean }[]).filter((i) => codes.includes(i.code));
+    expect(items).toHaveLength(39);
+    expect(items.every((i) => i.published_version === 1 && !i.needs_review && !i.has_unpublished_changes && i.is_active)).toBe(true);
     const f = await docFlow(app, db, 'D16', { region: 6 });
-    expect(await slots(f.e.api, f.taskId)).toEqual([]);
-    // publishing a reviewed draft puts it on the tasks that open from then on and clears the review flag
-    const d = await admin.call('get', `/document-library?placement_ref=D16&limit=200`);
-    const pac = (d.body.items as { id: string; code: string }[]).find((i) => i.code === 'D16_PAC')!;
-    const g = await get(pac.id);
-    const p = await publish(admin, pac.id, ifm(g), 'new_only', 'reviewed by the product owner');
-    expect(p.status).toBe(200);
-    expect(p.body).toMatchObject({ published_version: 1, affected_open_tasks: 0 });
-    expect(await slots(f.e.api, f.taskId)).toEqual([]); // the open task keeps its set
-    const f2 = await docFlow(app, db, 'D16', { region: 6, entry: f.e, approve: f.a });
-    expect((await slots(f.e.api, f2.taskId)).map((s) => s.doc_code)).toEqual(['D16_PAC']);
-    expect((await get(pac.id)).body).toMatchObject({ needs_review: false, published_version: 1, has_unpublished_changes: false });
+    expect((await slots(f.e.api, f.taskId)).map((s) => s.doc_code)).toEqual(['D16_PAC']);
   });
 });
 
