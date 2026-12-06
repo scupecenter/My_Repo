@@ -35,17 +35,17 @@ export function CompanyOnboardingItems() {
           <tbody>
             {list.map((x) => (
               <tr key={x.code} data-testid={`coi-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
-                <td><input className="input" disabled={!can} data-testid={`coi-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
-                <td><input className="input" dir="rtl" disabled={!can} data-testid={`coi-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
+                <td><input className="input" disabled={!can} aria-label={`${x.code} ${t('companyDocs.label_en')}`} data-testid={`coi-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
+                <td><input className="input" dir="rtl" disabled={!can} aria-label={`${x.code} ${t('companyDocs.label_ar')}`} data-testid={`coi-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
                 <td>
                   <div className="flex flex-wrap gap-2">
                     {q.data.party_types.map((pt) => (
-                      <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`coi-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
+                      <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} aria-label={`${x.code} ${pt}`} data-testid={`coi-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
                         onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
                     ))}
                   </div>
                 </td>
-                <td><input type="checkbox" disabled={!can} data-testid={`coi-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
+                <td><input type="checkbox" disabled={!can} aria-label={`${x.code} ${t('companyDocs.shown')}`} data-testid={`coi-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
               </tr>
             ))}
           </tbody>

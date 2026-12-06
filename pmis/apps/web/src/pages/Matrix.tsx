@@ -40,7 +40,7 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
                   <span className="chip bg-card2">{t(`holder.${o.kind}`)}</span>{o.label}{o.employee_id && <span className="mono text-xs text-mute">{o.employee_id}</span>}
                 </button>
                 {/* the explicit option of owner-answers-2026-11-04.md: grant L1 and L2 together to one holder (a submission is then the final approval, B5) */}
-                <button type="button" className="btn px-1.5 py-0.5 text-xs" title={t('matrix.grant_both_hint')} aria-label={t('matrix.grant_both_for', { name: o.label })}
+                <button type="button" className="btn px-1.5 py-0.5 text-xs" title={t('matrix.grant_both_hint')} aria-label={`${t('matrix.grant_both', { other: otherLevel })} — ${t('matrix.grant_both_for', { name: o.label })}`}
                   data-testid={`matrix-both-${o.kind}-${o.employee_id ?? o.ref_id}`} onClick={() => onAddBoth(o)}>{t('matrix.grant_both', { other: otherLevel })}</button>
               </li>
             ))}

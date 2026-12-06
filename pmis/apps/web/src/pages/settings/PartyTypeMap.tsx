@@ -38,7 +38,7 @@ export function PartyTypeMap() {
               <tr key={x.source} data-testid={`ptm-row-${x.source}`}>
                 <td>{label(x.source)}</td>
                 <td>
-                  <select className="input" disabled={!can} data-testid={`ptm-type-${x.source}`} value={x.party_type} onChange={(e) => set(x.source, e.target.value)}>
+                  <select className="input" disabled={!can} aria-label={`${label(x.source)} ${t('partyTypeMap.party_type')}`} data-testid={`ptm-type-${x.source}`} value={x.party_type} onChange={(e) => set(x.source, e.target.value)}>
                     {q.data.party_types.map((pt) => <option key={pt} value={pt}>{t(`partyTypeMap.types.${pt}`, { defaultValue: pt })}</option>)}
                   </select>
                 </td>

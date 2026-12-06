@@ -81,22 +81,22 @@ export function PeopleAdminLayout() {
   return (
     <div data-testid="page-people-admin">
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('nav.admin.users')}</h1>{page && PEOPLE_GEAR[page.key] && <span className="ms-auto"><ScreenSettingsLink screen={PEOPLE_GEAR[page.key]} /></span>}</div>
-      <nav role="tablist" aria-label={t('nav.admin.users')} className="mb-4 mt-3 flex flex-wrap gap-1 border-b border-line" data-testid="people-tabs">
+      <nav aria-label={t('nav.admin.users')} className="mb-4 mt-3 flex flex-wrap gap-1 border-b border-line" data-testid="people-tabs">
         {tabs.map((p) => (
-          <NavLink key={p.key} to={p.to} role="tab" aria-selected={p.key === 'admin.users' ? usersOn : here?.key === p.key} data-testid={`people-tab-${p.key.slice(6)}`}
+          <NavLink key={p.key} to={p.to} aria-current={(p.key === 'admin.users' ? usersOn : here?.key === p.key) ? 'page' : false} data-testid={`people-tab-${p.key.slice(6)}`}
             className={() => tabCls(p.key === 'admin.users' ? usersOn : here?.key === p.key)}>
             {t(p.label)}
           </NavLink>
         ))}
         {assign && peopleTabAllowed(me.data, assign) && (
-          <NavLink to={assign.to} role="tab" aria-selected={page?.key === 'admin.assignments'} data-testid="people-tab-assignments" className={() => tabCls(page?.key === 'admin.assignments')}>{t(assign.label)}</NavLink>
+          <NavLink to={assign.to} aria-current={(page?.key === 'admin.assignments') ? 'page' : false} data-testid="people-tab-assignments" className={() => tabCls(page?.key === 'admin.assignments')}>{t(assign.label)}</NavLink>
         )}
         {canList && (
-          <NavLink to="/admin/users?view=departments" role="tab" aria-selected={view === 'departments'} data-testid="users-tab-departments" className={() => tabCls(view === 'departments')}>{t('dept.tab')}</NavLink>
+          <NavLink to="/admin/users?view=departments" aria-current={(view === 'departments') ? 'page' : false} data-testid="users-tab-departments" className={() => tabCls(view === 'departments')}>{t('dept.tab')}</NavLink>
         )}
         {canList && (
           <span className="relative inline-flex">
-            <NavLink to="/admin/users?view=invitations" role="tab" aria-selected={view === 'invitations' || view === 'email_changes' || view === 'phone_changes'} data-testid="users-tab-invitations"
+            <NavLink to="/admin/users?view=invitations" aria-current={(view === 'invitations' || view === 'email_changes' || view === 'phone_changes') ? 'page' : false} data-testid="users-tab-invitations"
               className={() => `${tabCls(view === 'invitations' || view === 'email_changes' || view === 'phone_changes')} pe-1`}>{t('users.tab_invitations')}</NavLink>
             {decide && (
               <>
@@ -114,13 +114,13 @@ export function PeopleAdminLayout() {
           </span>
         )}
         {online && peopleTabAllowed(me.data, online) && (
-          <NavLink to={online.to} role="tab" aria-selected={page?.key === 'admin.online'} data-testid="users-tab-online" className={() => tabCls(page?.key === 'admin.online')}>{t(online.label)}</NavLink>
+          <NavLink to={online.to} aria-current={(page?.key === 'admin.online') ? 'page' : false} data-testid="users-tab-online" className={() => tabCls(page?.key === 'admin.online')}>{t(online.label)}</NavLink>
         )}
       </nav>
       {subs.length > 1 && (
-        <nav role="tablist" aria-label={t(here?.label ?? 'nav.admin.users')} className="mb-3 flex flex-wrap gap-1" data-testid="people-subtabs">
+        <nav aria-label={t(here?.label ?? 'nav.admin.users')} className="mb-3 flex flex-wrap gap-1" data-testid="people-subtabs">
           {subs.map((p) => (
-            <NavLink key={p.key} to={p.to} role="tab" aria-selected={page?.key === p.key} data-testid={`people-sub-${p.key.slice(6)}`} className={() => `btn ${page?.key === p.key ? 'btn-accent' : ''}`}>
+            <NavLink key={p.key} to={p.to} aria-current={(page?.key === p.key) ? 'page' : false} data-testid={`people-sub-${p.key.slice(6)}`} className={() => `btn ${page?.key === p.key ? 'btn-accent' : ''}`}>
               {t(p.key === here?.key && p.key === 'admin.roles' ? 'nav.admin.roles' : p.label)}
             </NavLink>
           ))}
