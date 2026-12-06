@@ -44,6 +44,7 @@ export const timeTrackingHandlers = [
     const b = (await request.json()) as { task_id: string; day: string; minutes: number; note?: string; billable?: boolean };
     if (!TASKS.some((t) => t.id === b.task_id)) return problem(404, 'not_found', 'Unknown task');
     if (!Number.isInteger(b.minutes) || b.minutes < 0) return problem(422, 'validation_failed', 'Minutes must be a whole number', { errors: [{ path: '/minutes', code: 'invalid' }] });
+    if (b.day < new Date(Date.now() - c.lock_days * 86_400_000).toISOString().slice(0, 10)) return problem(422, 'validation_failed', `Time can be added for the last ${c.lock_days} days only`, { errors: [{ path: '/day', code: 'edit_window' }] });
     const sum = Object.values(entries()).filter((e) => e.day === b.day && e.task_id !== b.task_id).reduce((a, e) => a + e.minutes, 0) + b.minutes;
     if (sum > c.max_hours_per_day * 60) return problem(422, 'validation_failed', 'More than the daily maximum', { errors: [{ path: '/minutes', code: 'max_per_day' }] });
     if (c.require_note && b.minutes > 0 && !(b.note ?? '').trim()) return problem(422, 'validation_failed', 'A note is required', { errors: [{ path: '/note', code: 'required' }] });

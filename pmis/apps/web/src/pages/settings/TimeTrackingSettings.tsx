@@ -55,7 +55,7 @@ export function TimeTrackingSettings() {
         </select>
       </label>
       {num('max_hours_per_day', 1, 24)}
-      {num('lock_days', 0, 30)}
+      {num('lock_days', 0, 90)}
       {can ? (
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="tts-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
