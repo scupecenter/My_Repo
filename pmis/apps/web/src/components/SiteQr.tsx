@@ -32,8 +32,8 @@ export function SiteQrButton({ site }: { site: SiteQrSite }) {
         </Dialog.Trigger>
       </Tip>
       <Dialog.Portal>
-        <Dialog.Overlay data-qr-overlay="" className="fixed inset-0 z-[80] bg-scrim/60" />
-        <Dialog.Content data-testid="site-qr-dialog" aria-describedby={undefined} className="card fixed inset-x-0 top-[6vh] z-[80] mx-auto w-[min(640px,94vw)] space-y-3 p-5">
+        <Dialog.Overlay data-qr-overlay="" className="mo-overlay fixed inset-0 z-[80] bg-scrim/60" />
+        <Dialog.Content data-testid="site-qr-dialog" aria-describedby={undefined} className="mo-dialog card fixed inset-x-0 top-[6vh] z-[80] mx-auto w-[min(640px,94vw)] space-y-3 p-5">
           <div className="flex items-start gap-2">
             <Dialog.Title className="flex-1 text-lg font-bold">{t('siteqr.title', { code: site.site_code })}</Dialog.Title>
             <Tip text={t('siteqr.close')}><Dialog.Close asChild><button type="button" className="btn px-2" aria-label={t('siteqr.close')} data-testid="site-qr-close"><X size={16} /></button></Dialog.Close></Tip>
