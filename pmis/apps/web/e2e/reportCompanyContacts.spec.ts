@@ -7,6 +7,9 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/reports/center');
+    // the actions bar (with rc-send-open) renders only after a report has run
+    await expect(page.getByTestId('rc-report')).not.toHaveValue('');
+    await page.getByTestId('rc-view').click();
     await page.getByTestId('rc-send-open').click();
     await expect(page.getByTestId('rc-send-contacts-off')).toBeVisible();
     await page.goto('/admin/settings/data/reports');
