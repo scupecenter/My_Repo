@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { CalendarRange, Check, Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -26,10 +27,7 @@ function Decide({ taskId, p, parties }: { taskId: string; p: DelayPeriod; partie
     <div className="mt-2 grid gap-2 rounded-md border border-line bg-card2 p-2 sm:grid-cols-2" data-testid={`delayp-decide-${p.id}`}>
       {needsParty && (
         <label className="sm:col-span-2">{t('delayp.external_party')}
-          <select className="input" data-testid="delayp-decide-party" value={ext} onChange={(e) => setExt(e.target.value)}>
-            <option value="" />
-            {parties.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
+          <ChooserSelect testid="delayp-decide-party" label={t('delayp.external_party')} value={ext} options={[{ value: '', label: '' }, ...parties.map((x) => ({ value: x.id, label: x.name }))]} onChange={setExt} />
           <span className="text-xs text-mute">{t('delayp.external_required')}</span>
         </label>
       )}

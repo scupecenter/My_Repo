@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
+import { pickChoice } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/App';
@@ -13,7 +14,8 @@ describe('Daily Plan locks (0566)', () => {
     await signIn('pm');
     renderApp(<App />, { route: '/my-work/daily-plan?date=2026-11-22' });
     const u = userEvent.setup();
-    await u.selectOptions(await screen.findByTestId('daily-plan-column-locks-select'), 'remark');
+    await screen.findByTestId('daily-plan-column-locks-select');
+    await pickChoice('daily-plan-column-locks-select', 'remark');
     await u.click(screen.getByTestId('daily-plan-column-locks-lock'));
     await u.type(screen.getByTestId('daily-plan-column-locks-dialog-reason'), 'Remarks are closed');
     await u.click(screen.getByTestId('daily-plan-column-locks-dialog-submit'));

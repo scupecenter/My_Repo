@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { pickChoice } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -27,7 +28,7 @@ describe('Site Master wide table: bulk edit', () => {
     expect(await screen.findByTestId('sites-bulk-count')).toHaveTextContent('3');
     await userEvent.click(screen.getByTestId('sites-bulk-edit'));
     const dlg = await screen.findByTestId('bulk-edit');
-    await userEvent.selectOptions(within(dlg).getByTestId('bulk-edit-field'), '78');
+    await pickChoice('bulk-edit-field', '78', dlg);
     const input = within(dlg).getByTestId('bulk-edit-value');
     expect(input).toHaveAttribute('placeholder', 'YYYY-MM-DD'); // the shared date field
     await userEvent.type(input, '2026-05-01');
@@ -56,14 +57,13 @@ describe('Site Master wide table: bulk edit', () => {
     await pick('S360-001', 'S360-002');
     await userEvent.click(screen.getByTestId('sites-bulk-edit'));
     const dlg = await screen.findByTestId('bulk-edit');
-    await userEvent.selectOptions(within(dlg).getByTestId('bulk-edit-field'), '33');
-    const sel = within(dlg).getByTestId('bulk-edit-value');
-    expect(sel.tagName).toBe('SELECT');
+    await pickChoice('bulk-edit-field', '33', dlg);
+    expect(within(dlg).getByTestId('bulk-edit-value')).toHaveAttribute('role', 'combobox'); // a list field is a chooser
     // S360-001 is outsourced and S360-002 internal: choosing "internal" changes only the first
-    await userEvent.selectOptions(sel, 'internal');
+    await pickChoice('bulk-edit-value', 'internal', dlg);
     expect(within(dlg).getByTestId('bulk-edit-preview')).toHaveTextContent('1 sites will change, 1 skipped');
     expect(within(dlg).getByTestId('bulk-edit-skip-unchanged')).toBeTruthy();
-    await userEvent.selectOptions(sel, 'outsourced');
+    await pickChoice('bulk-edit-value', 'outsourced', dlg);
     expect(within(dlg).getByTestId('bulk-edit-preview')).toHaveTextContent('1 sites will change, 1 skipped'); // now S360-002
     await userEvent.click(within(dlg).getByTestId('bulk-edit-confirm'));
     const failures = await within(dlg).findByTestId('bulk-edit-failures');
@@ -131,9 +131,9 @@ describe('Site Master wide table: dependent lists', () => {
     await userEvent.click(await screen.findByTestId('wide-select-all'));
     await userEvent.click(screen.getByTestId('sites-bulk-edit'));
     const dlg = await screen.findByTestId('bulk-edit');
-    await userEvent.selectOptions(within(dlg).getByTestId('bulk-edit-field'), '33');
+    await pickChoice('bulk-edit-field', '33', dlg);
     expect(within(dlg).getByTestId('bulk-edit-parent-hint')).toBeTruthy();
-    await userEvent.selectOptions(within(dlg).getByTestId('bulk-edit-value'), 'TIP');
+    await pickChoice('bulk-edit-value', 'TIP', dlg);
     expect(within(dlg).getByTestId('bulk-edit-preview')).toHaveTextContent('1 sites will change, 2 skipped');
     expect(within(dlg).getByTestId('bulk-edit-skip-not_allowed')).toHaveTextContent('2');
     expect(seen).toHaveLength(0);

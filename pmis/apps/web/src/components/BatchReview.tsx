@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { Check, CircleAlert, Copy, Download, Search, TriangleAlert, Undo2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -123,9 +124,7 @@ export function BatchToolbar({ show, onShow, counts, query, onQuery, sort, onSor
       </div>
       <label className="flex items-center gap-1 text-xs text-mute">
         {t('batchReview.sort')}
-        <select className="input py-1 text-sm" data-testid="batch-sort" value={sort} onChange={(e) => onSort(e.target.value as BatchSort)}>
-          {(['row', 'result', 'key'] as const).map((s) => <option key={s} value={s}>{t(`batchReview.sort_${s}`)}</option>)}
-        </select>
+        <ChooserSelect testid="batch-sort" label={t('batchReview.sort')} width="w-40" value={sort} options={(['row', 'result', 'key'] as const).map((s) => ({ value: s, label: t(`batchReview.sort_${s}`) }))} onChange={(v) => onSort(v as BatchSort)} />
       </label>
       <Tip text={reportable ? t('batchReview.report_hint') : t('batchReview.report_none')}>
         <button type="button" className="btn" data-testid="batch-error-report" disabled={!reportable || reportBusy} aria-label={t('batchReview.report')} onClick={onReport}><Download size={16} aria-hidden />{t('batchReview.report')}</button>

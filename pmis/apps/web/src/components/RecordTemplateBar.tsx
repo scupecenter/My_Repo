@@ -4,6 +4,7 @@ import { useRecordTemplateOps, useRecordTemplates } from '@/api/recordTemplates'
 import { useRegisterRecords } from '@/api/registers';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { copyableData, recordName } from '@/lib/recordTemplate';
+import { ChooserSelect } from '@/components/ui';
 import { useToast } from './Toast';
 
 /**
@@ -27,18 +28,18 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
     return (
       <label className="flex flex-wrap items-center gap-2 text-sm" data-testid="start-from">
         <span className="text-mute">{t('recTpl.start_from')}</span>
-        <select className="input w-auto py-1" value="" data-testid="start-from-select" aria-label={t('recTpl.start_from')}
-          onChange={(e) => {
-            const v = e.target.value; if (!v) return;
+        <ChooserSelect testid="start-from-select" label={t('recTpl.start_from')} width="w-56" value="" placeholder="—"
+          options={[
+            ...(tpls.data ?? []).map((x) => ({ value: `t:${x.id}`, label: x.name, group: t('recTpl.mine') })),
+            ...recs.map((r) => ({ value: `r:${r.id}`, label: recordName(def, r), group: t('recTpl.previous') })),
+          ]}
+          onChange={(v) => {
+            if (!v) return;
             const tp = tpls.data?.find((x) => `t:${x.id}` === v);
             if (tp) { onApply(tp.data, tp.record_type); return; }
             const r = recs.find((x) => `r:${x.id}` === v);
             if (r) onApply(copyableData(def, r.data), r.record_type ?? null);
-          }}>
-          <option value="">—</option>
-          {!!tpls.data?.length && <optgroup label={t('recTpl.mine')}>{tpls.data.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.name}</option>)}</optgroup>}
-          {!!recs.length && <optgroup label={t('recTpl.previous')}>{recs.map((r) => <option key={r.id} value={`r:${r.id}`}>{recordName(def, r)}</option>)}</optgroup>}
-        </select>
+          }} />
       </label>
     );
   }
