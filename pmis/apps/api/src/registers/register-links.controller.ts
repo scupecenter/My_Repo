@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { RegisterLinksService } from './register-links.service';
@@ -22,5 +22,28 @@ export class RegisterLinksController {
     const r = await this.links.save(ifMatch, body);
     if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  /** Migration 1662 (R3-18): dry run of the re-pointing of links that name a merged duplicate. Writes nothing. */
+  @Get('repoint/preview')
+  repointPreview(@Query('register') register: unknown, @Query('duplicate') duplicate: unknown): Promise<Json> {
+    return this.links.repointPreview(register, duplicate);
+  }
+
+  @Post('repoint/apply')
+  @HttpCode(200)
+  repointApply(@Body() body: unknown): Promise<Json> {
+    return this.links.repointApply(body);
+  }
+
+  @Post('repoint/restore')
+  @HttpCode(200)
+  repointRestore(@Body() body: unknown): Promise<Json> {
+    return this.links.repointRestore(body);
+  }
+
+  @Get('repoint/log')
+  repointLog(@Query('limit') limit: unknown): Promise<Json> {
+    return this.links.repointLog(limit);
   }
 }

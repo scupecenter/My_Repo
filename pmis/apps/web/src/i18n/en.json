@@ -11475,5 +11475,23 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-}
+},
+  "repoint": {
+    "title": "Re-point merged links",
+    "note": "Rewrites the links that still point at a merged duplicate so they point at the record it was merged into. Preview first; applying needs the previewed count and a reason. Only the current version of a record is changed, older versions stay as they were. Every change is logged and can be restored.",
+    "register": "Register key",
+    "duplicate": "Duplicate record id",
+    "preview": "Preview",
+    "would_change": "{{count}} links would change.",
+    "refused": "Nothing to re-point ({{code}}).",
+    "apply": "Apply",
+    "apply_title": "Re-point the links",
+    "applied": "{{count}} links re-pointed",
+    "log": "Re-pointing log",
+    "empty": "Nothing has been re-pointed yet.",
+    "batch_counts": "{{changed}} changed, {{restored}} restored",
+    "restore": "Restore",
+    "restore_title": "Restore this batch",
+    "restored": "{{count}} restored, {{skipped}} left as they were (changed since)"
+  }
 }

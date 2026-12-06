@@ -21,6 +21,10 @@ const saveBody = z.object({
   version: z.number().int().min(0).optional(), can_edit: z.boolean().optional(),
 }).strict();
 
+const repointQuery = z.object({ register: key, duplicate: z.string().uuid() }).strict();
+const repointApplyBody = z.object({ register: key, duplicate: z.string().uuid(), expected: z.number().int().min(0).max(100000), reason: z.string().trim().min(3).max(1000) }).strict();
+const repointRestoreBody = z.object({ batch_id: z.string().uuid(), reason: z.string().trim().min(3).max(1000) }).strict();
+
 /**
  * Migration 0713: Settings > Register links, on the D60 table `register_links`. Every signed-in user reads it (the record form needs it to draw
  * the pickers); only the System Admin or an all-regions delegate of `settings` edits it, with a reason, the ETag and the audit (the database decides).
@@ -42,6 +46,31 @@ export class RegisterLinksService {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT reg_links`;
       throw p;
     }
+  }
+
+  /** Migration 1662 (R3-18): physical re-pointing of links that name a merged duplicate. Dry run, apply (needs the previewed count) and restore are admin doors (settings, all regions, reason, audited). */
+  async repointPreview(rawRegister: unknown, rawDuplicate: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    const q = parse(repointQuery, { register: rawRegister, duplicate: rawDuplicate });
+    return this.door(Prisma.sql`SELECT admin_link_repoint_preview(${q.register}::text, ${q.duplicate}::uuid) AS r`);
+  }
+
+  async repointApply(raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(repointApplyBody, raw);
+    return this.door(Prisma.sql`SELECT admin_link_repoint_apply(${b.register}::text, ${b.duplicate}::uuid, ${b.expected}::int, ${b.reason}::text) AS r`);
+  }
+
+  async repointRestore(raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(repointRestoreBody, raw);
+    return this.door(Prisma.sql`SELECT admin_link_repoint_restore(${b.batch_id}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  async repointLog(rawLimit: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    const limit = parse(z.coerce.number().int().min(1).max(200).default(50), rawLimit);
+    return this.door(Prisma.sql`SELECT admin_link_repoint_log(${limit}::int) AS r`);
   }
 
   list(): Promise<Json> {
