@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { API, startApp, superDb } from './helpers';
+import { API, makeUser, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor } from './wf-helpers';
 
@@ -19,7 +19,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   await db.query('SET session_replication_role = replica');
-  await db.query(`DELETE FROM issues WHERE site_id IN (SELECT id FROM sites WHERE site_code = 'WD-1')`);
+  await db.query(`DELETE FROM register_records WHERE register_key = 'issues' AND site_id IN (SELECT id FROM sites WHERE site_code = 'WD-1')`);
   await db.query(`DELETE FROM task_instances WHERE site_id IN (SELECT id FROM sites WHERE site_code = 'WD-1')`);
   await db.query(`DELETE FROM sites WHERE site_code = 'WD-1'`);
   const wf = (await db.query(`SELECT id::text AS id FROM workflow_definitions WHERE version = 1`)).rows[0]!.id as string;
@@ -36,16 +36,19 @@ beforeAll(async () => {
      FROM task_definitions td WHERE td.workflow_id = $3`,
     [siteId, A, wf],
   );
+  const landlord = await makeUser(db, { name: 'Landlord' });
   await db.query(
-    `INSERT INTO issues (site_id, region_id, title, owner_text, raised_date, status, closed_date)
-     VALUES ($1, $2, 'Access blocked', 'Landlord', cal_today() - 5, 'open', NULL),
-            ($1, $2, 'Old fixed issue', NULL, cal_today() - 40, 'closed', cal_today() - 30)`,
-    [siteId, A],
+    `INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, data) VALUES
+       (gen_random_uuid(), 'issues', $1, $2, 'approved', true,
+        jsonb_build_object('pending_issue', 'Access blocked', 'owner_user', $3::text, 'raised_date', (cal_today() - 5)::text, 'issue_status', 'Open')),
+       (gen_random_uuid(), 'issues', $1, $2, 'approved', true,
+        jsonb_build_object('pending_issue', 'Old fixed issue', 'raised_date', (cal_today() - 40)::text, 'issue_status', 'Closed', 'resolution_date', (cal_today() - 30)::text))`,
+    [siteId, A, landlord.id],
   );
 });
 
 afterAll(async () => {
-  await db.query(`DELETE FROM issues WHERE site_id = $1`, [siteId]);
+  await db.query(`DELETE FROM register_records WHERE register_key = 'issues' AND site_id = $1`, [siteId]);
   await db.query(`DELETE FROM task_instances WHERE site_id = $1`, [siteId]);
   await db.query(`DELETE FROM sites WHERE id = $1`, [siteId]);
   await db.end();

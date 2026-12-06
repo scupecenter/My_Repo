@@ -58,12 +58,15 @@ export class WeeklyDraftService {
     const progress = { done_tasks: done, total_tasks: total, progress_pct: total ? Math.round((done * 1000) / total) / 10 : null };
 
     const issues = await this.db.tx.$queryRaw<IssueDto[]>(Prisma.sql`
-      SELECT i.id::text, i.title, i.status::text, i.raised_date::text,
-             (public.cal_today() - i.raised_date)::int AS age_days,
-             coalesce(u.display_name, i.owner_text) AS owner
-      FROM issues i LEFT JOIN users u ON u.id = i.owner_id
-      WHERE i.site_id = ${siteId}::uuid AND i.status IN ('open', 'in_progress')
-      ORDER BY i.raised_date, i.id`);
+      SELECT i.entity_id::text AS id, coalesce(i.data ->> 'pending_issue', '?') AS title,
+             public.p4a_status(i.data ->> 'issue_status')::text AS status,
+             public.p4a_date(i.data ->> 'raised_date')::text AS raised_date,
+             (public.cal_today() - public.p4a_date(i.data ->> 'raised_date'))::int AS age_days,
+             u.display_name AS owner
+      FROM register_records i LEFT JOIN users u ON (i.data ->> 'owner_user') ~* '^[0-9a-f-]{36}$' AND u.id = (i.data ->> 'owner_user')::uuid
+      WHERE i.register_key = 'issues' AND i.site_id = ${siteId}::uuid AND i.state = 'approved' AND i.is_current AND i.voided_at IS NULL
+        AND public.p4a_status(i.data ->> 'issue_status') IN ('open', 'in_progress')
+      ORDER BY public.p4a_date(i.data ->> 'raised_date'), i.entity_id`);
 
     // the stopped-at row of 0.15.87 for this one site (computed, never stored): the latest late or blocked open task in workflow order
     const stoppedRows = await this.db.tx.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`

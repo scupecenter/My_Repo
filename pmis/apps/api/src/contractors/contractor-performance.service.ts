@@ -114,8 +114,10 @@ export class ContractorPerformanceService {
         : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`
       WITH cfg AS (SELECT closed_order_statuses AS cl FROM contractor_rules LIMIT 1),
-      iss AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE status::text <> 'closed'))::int AS open, coalesce(sum(delay_days), 0)::int AS delay
-              FROM issues WHERE party_id IS NOT NULL ${inPhase('site_id')} GROUP BY party_id),
+      iss AS (SELECT external_party_id AS party_id, count(*)::int AS total,
+                    (count(*) FILTER (WHERE public.p4a_status(data ->> 'issue_status')::text <> 'closed'))::int AS open, 0::int AS delay
+              FROM register_records WHERE register_key = 'issues' AND external_party_id IS NOT NULL AND state = 'approved' AND is_current AND voided_at IS NULL
+              ${inPhase('site_id')} GROUP BY external_party_id),
       sn AS (SELECT responsible_party_id AS party_id, count(*)::int AS total,
                     (count(*) FILTER (WHERE status::text NOT IN ('closed', 'cancelled')))::int AS open,
                     (count(*) FILTER (WHERE target_date IS NOT NULL AND ((status::text NOT IN ('closed', 'cancelled') AND target_date < CURRENT_DATE)

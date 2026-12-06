@@ -50,8 +50,9 @@ export class DashboardActivityService {
     }
     if (show.issues) {
       const rows = await this.db.tx.$queryRaw<R[]>(Prisma.sql`
-        SELECT to_char(i.raised_date, 'YYYY-MM-DD') AS d, count(*)::int AS n FROM issues i
-        WHERE i.raised_date BETWEEN ${from}::date AND ${today}::date ${reg(Prisma.sql`i.region_id`, iss)}
+        SELECT to_char(public.p4a_date(i.data ->> 'raised_date'), 'YYYY-MM-DD') AS d, count(*)::int AS n FROM register_records i
+        WHERE i.register_key = 'issues' AND i.state = 'approved' AND i.is_current AND i.voided_at IS NULL
+          AND public.p4a_date(i.data ->> 'raised_date') BETWEEN ${from}::date AND ${today}::date ${reg(Prisma.sql`i.region_id`, iss)}
         GROUP BY 1`);
       for (const r of rows) bump(r.d, 'issues', r.n);
     }
