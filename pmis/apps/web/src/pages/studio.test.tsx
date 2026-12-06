@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { pickChooser } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -112,9 +113,9 @@ describe('Workflow Studio', () => {
     await expand(u, 'MS1');
     await u.click(await waitForEnabled('studio-add-task-MS1'));
     expect(await screen.findByTestId('studio-add-task')).toBeInTheDocument();
-    expect(screen.getByTestId('studio-add-stage')).toHaveValue('MS1');
-    await u.selectOptions(screen.getByTestId('studio-add-after'), 'A1');
-    await u.selectOptions(screen.getByTestId('studio-add-before'), 'A2');
+    expect((screen.getByTestId('studio-add-stage') as HTMLInputElement).value).toMatch(/^MS1\b/);
+    await pickChooser(u, 'studio-add-after', 'A1');
+    await pickChooser(u, 'studio-add-before', 'A2');
     await u.click(screen.getByTestId('studio-add-rewire'));
     expect(await screen.findByTestId('studio-add-rewire-A2')).toHaveTextContent('A1 → ? → A2');
     await u.type(screen.getByTestId('studio-add-code'), 'NEW1');
@@ -190,8 +191,8 @@ describe('Workflow Studio', () => {
     await open({ lift: true });
     await u.click(screen.getByTestId('studio-gate-G1'));
     expect(await screen.findByTestId('studio-gate-move-save')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('studio-gate-from'), 'MS2');
-    await u.selectOptions(screen.getByTestId('studio-gate-to'), 'MS1');
+    await pickChooser(u, 'studio-gate-from', 'MS2');
+    await pickChooser(u, 'studio-gate-to', 'MS1');
     await u.click(await waitForEnabled('studio-gate-move-save'));
     await reasonAndSave(u);
     await waitFor(async () => {
