@@ -1,6 +1,8 @@
 # STATUS
 
-Generated from the master list on 2026-12-06 (11:05 EET export). One row per item: current status and the pull requests carrying it. 4168 items.
+Generated from the master list on 2026-12-06 (14:02 EET export). One row per item: current status and the pull requests carrying it. 4169 items.
+
+**Zero-missing proof (2026-12-06):** 170 closed-unmerged PRs accounted 170/170 — 20 in main, 64 carried by open PR, 84 partial resolved (24 artifact, 41 superseded, 19 substantive), 2 rejected artifacts; unverified 0 and substantive missing 0. Carriers still merge pending; merge only one of #2306/#3265.
 
 ## Remaining six plan items — executor detail
 
@@ -3828,6 +3830,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | REVIEW-LEFT-6 | In progress | #837 closed, #2086 open |
 | REVIEW-LEFT-7 | In progress | #484 closed, #2086 open |
 | REVIEW-LEFT-8 | In progress | #534 closed, #2086 open |
+| REVIEW-ZERO-MISSING-170 | Closed carried, awaiting merge | open carriers pending merge |
 | RN-1 | In progress | #933 merged, #1148 open |
 | RPT-1 | Done |  |
 | RPT-10 | Done |  |
