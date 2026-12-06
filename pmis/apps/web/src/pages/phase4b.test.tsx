@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, API_BASE, ApiError } from '@/api/client';
 import type { Comment, Page, SiteTasks } from '@/api/types';
 import type { UiFeaturesSetting } from '@/api/uiFeatures';
@@ -18,6 +18,16 @@ import { Inbox } from './Inbox';
 import { RegisterPage } from './Register';
 import { StatusUpdates } from './StatusUpdates';
 import { Workload } from './Workload';
+
+// The task drawer, the status update cards and the register record page each ask for panels this file does not exercise. An empty answer keeps
+// every request handled (no MSW "unhandled request" noise) without changing what a test asserts.
+beforeEach(() => {
+  server.use(
+    http.get(`${API_BASE}/entities/:kind/:id/related`, () => HttpResponse.json({ groups: [] })),
+    http.get(`${API_BASE}/registers/:key/:id/related`, () => HttpResponse.json({ groups: [] })),
+    http.get(`${API_BASE}/photo-slots/status-update`, () => HttpResponse.json({ enabled: false, can_upload: false, items: [] })),
+  );
+});
 
 /** Phase 4b (X1 to X7) on the mock layer, which answers like the real API (contract 0.4.10 and 0.7.1). */
 const MENTION_TASK = '10000000-0000-4000-8000-000000000001'; // WM105 D14 (the seeded mention points at it)
