@@ -10,9 +10,7 @@ import {
   type PointerEvent as RPointerEvent,
   type ReactNode,
 } from "react";
-import { useAskLeave, useGuardApi, useUnsavedGuard, type GuardSource } from "@/lib/unsavedGuard";
-import { clearDraft, loadDraft, restoreDraft, saveDraft } from "@/lib/formDraft";
-import { DraftNotice } from "./DraftNotice";
+import { useAskLeave, useUnsavedGuard, type GuardSource } from "@/lib/unsavedGuard";
 import { useTranslation } from "react-i18next";
 import { loadPref, savePref } from "@/lib/localPref";
 import { copyText, useExtra } from "@/lib/uiExtras";
@@ -92,18 +90,10 @@ export function DrawerFrame({
     savePref(key, s);
   };
   // Decision 11: the shared guard (three choices, the setting ui.features.unsaved_guard); the body reports its dirty state through useReportDirty
-  // E6: what was typed in the drawer is kept in this browser per drawer and record, and offered back when it is opened again
-  const draftId = `drawer.${testid}.${nav?.current ?? "new"}`;
-  const keepDrafts = useGuardApi().enabledFor("drawers");
-  const box = useRef<HTMLDivElement>(null);
-  const [kept, setKept] = useState<Record<string, string> | null>(() => (open && keepDrafts ? loadDraft(draftId) : null));
-  const [typed, setTyped] = useState(false);
-  const [shownFor, setShownFor] = useState(draftId);
-  if (shownFor !== draftId) { setShownFor(draftId); setTyped(false); setKept(open && keepDrafts ? loadDraft(draftId) : null); } // moved to another record (adjusted while rendering)
-  const src: GuardSource = { scope: 'drawers', dirty: () => dirty.current, label: name, onLeave: () => { clearDraft(draftId); setKept(null); } }; // read at the moment of the ask, so settle() takes effect at once
+  const src: GuardSource = { scope: 'drawers', dirty: () => dirty.current, label: name }; // read at the moment of the ask, so settle() takes effect at once
   useUnsavedGuard(src);
   const ask = useAskLeave(src);
-  const guard = (go: () => void) => ask(() => { if (!dirty.current) clearDraft(draftId); go(); }); // a clean close leaves no draft; only a refresh or a closed tab keeps one
+  const guard = (go: () => void) => ask(go);
 
   const i = nav?.current ? nav.ids.indexOf(nav.current) : -1;
   const step = (d: -1 | 1) => {
@@ -150,13 +140,8 @@ export function DrawerFrame({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-scrim/50" />
         <Dialog.Content
-          ref={box}
           data-testid={testid}
           data-full={size.full}
-          onInput={() => {
-            setTyped(true);
-            if (keepDrafts && box.current) saveDraft(draftId, box.current);
-          }}
           aria-describedby={undefined}
           onOpenAutoFocus={() => {
             opener.current =
@@ -192,24 +177,10 @@ export function DrawerFrame({
               },
               settle: () => {
                 dirty.current = false;
-                clearDraft(draftId);
               },
             }}
           >
             <div className="flex h-full flex-col">
-              {kept && !typed && (
-                <DraftNotice
-                  testid={testid}
-                  onRestore={() => {
-                    if (box.current) restoreDraft(box.current, kept);
-                    setKept(null);
-                  }}
-                  onDiscard={() => {
-                    clearDraft(draftId);
-                    setKept(null);
-                  }}
-                />
-              )}
               <div
                 className="flex items-center gap-1 border-b border-line px-3 py-1 text-sm"
                 data-testid="drawer-bar"

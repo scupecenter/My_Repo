@@ -1,8 +1,9 @@
-# Plan: local drafts for drawers, Settings pages and composers (E6 follow-up)
+# Plan: server drafts for the comment and reply boxes (E6 follow-up)
 
-1. `DrawerFrame` keeps what was typed in the drawer, one draft per drawer and record (test id and the current record), and shows `DraftNotice` (Restore, Discard) when it opens with a kept draft.
-2. `UnsavedGuard` with scope settings or composers keeps what was typed in the page content (`#main-content`, fields with a test id, name or id) and shows the same notice. A guard that should not keep drafts passes `draft={false}`.
-3. The guard's leave dialog calls the new `onLeave` of each source when the person leaves for good (Discard, or Save and leave); a save, or a clean close, clears the draft as well.
-4. Same rules as the dialog drafts (#1003): local only, 24 hours, never password or file fields, Restore only fills the fields, the area switches of the guard decide (no new setting).
-5. Test: `lib/formDraftEverywhere.test.tsx` (page restore and discard, drawer restore, no notice without a draft).
-6. Not in this change: a server side draft, or any change to what a save sends.
+Main (#1805) already keeps server drafts for dialogs, inline panels, the Settings pages (DraftRegion in Settings.tsx), the typed pages and the task and register drawers (DraftBar). Owner answer Q115: drafts live on the server only, nothing in the browser. This change closes the one remaining gap, the composers.
+
+1. `MentionBox` (the comment and reply boxes of the task and register drawers) takes `draftId` (via `CommentsPanel`): with it the typed comment is kept with `useFormDraft` as a server draft per record (and per reply), offered back with `DraftNote` (Restore, Discard), and dropped on send.
+2. The thread reply box of Messages does the same, one draft per thread.
+3. The area switch is the guard's `composers` switch (no new setting, no new key, no migration, no contract change).
+4. Not in this change: any browser storage, DrawerFrame drafts (the drawers that need them have their own), changes to the unsaved guard.
+5. Test: `lib/formDraftEverywhere.test.tsx` (kept per record, offered after a reload, restored, dropped on send, nothing in localStorage).
