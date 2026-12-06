@@ -23,9 +23,9 @@ describe('staff_competencies register', () => {
     const def = (res.body.items as { register_key: string; approval_levels: number; site_scoped: boolean; module_key: string; fields: { code: string }[] }[]).find((r) => r.register_key === 'staff_competencies');
     expect(def?.approval_levels).toBe(2);
     expect(def?.site_scoped).toBe(false);
-    expect(def?.module_key).toBe('contractors');
+    expect(def?.module_key).toBe('competencies');
     expect(def?.fields.map((f) => f.code)).toEqual(expect.arrayContaining(['employee_no', 'holder_name', 'competency', 'competency_level', 'expiry_date']));
-    const tpl = await db.query(`SELECT 1 FROM template_definitions WHERE template_id = 'TPL-STAFF-COMPETENCIES' AND register_key = 'staff_competencies'`);
+    const tpl = await db.query(`SELECT 1 FROM template_definitions WHERE template_id = 'TPL-STAFF-COMPETENCIES' AND register_key = 'staff_competencies' AND module_key = 'competencies'`);
     expect(tpl.rowCount).toBe(1);
   });
 
