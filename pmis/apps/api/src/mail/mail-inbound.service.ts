@@ -148,7 +148,7 @@ export class MailInboundService {
       await this.mark(mid, 'created', recordId, null);
       return { status: 'created', message_id: messageId, record_id: recordId, attachments: files };
     } catch (e) {
-      const msg = e instanceof Error ? e.message.split('\n')[0] : 'failed';
+      const msg = (e instanceof Error ? e.message.split('\n')[0] : undefined) ?? 'failed';
       await this.mark(mid, 'failed', null, msg.slice(0, 500)).catch(() => undefined);
       if (e instanceof ProblemException) throw e;
       this.log.warn(`mail-inbound ${localPart}: ${msg}`);
