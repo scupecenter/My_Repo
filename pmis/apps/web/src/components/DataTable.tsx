@@ -75,7 +75,7 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
         {rows.map((r, i) => (
           <Fragment key={rowKey(r)}>
             {before?.(r, i)}
-            <tr className={typeof rowClass === 'function' ? rowClass(r) : rowClass} data-testid={rowTestId?.(r)} {...rowAttrs?.(r)} {...rowProps?.(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} tabIndex={rowActivate ? 0 : undefined} onKeyDown={rowActivate && onRowClick ? (e) => { if (e.key === 'Enter') onRowClick(r); } : undefined}>
+            <tr className={typeof rowClass === 'function' ? rowClass(r) : rowClass} data-testid={rowTestId?.(r)} {...rowAttrs?.(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} tabIndex={rowActivate ? 0 : undefined} onKeyDown={rowActivate && onRowClick ? (e) => { if (e.key === 'Enter') onRowClick(r); } : undefined} {...rowProps?.(r)}>
               {cols.map((c) => (c.rowHeader ? <th key={c.id} scope="row" className={j(tdClass, typeof c.td === 'function' ? c.td(r) : c.td)} style={c.tdStyle?.(r)} {...c.tdAttrs?.(r)}>{c.cell(r)}</th> : <td key={c.id} className={j(tdClass, typeof c.td === 'function' ? c.td(r) : c.td)} style={c.tdStyle?.(r)} {...c.tdAttrs?.(r)}>{c.cell(r)}</td>))}
             </tr>
             {detail?.(r)}
