@@ -233,6 +233,28 @@ BEGIN
   END IF;
 END $$;
 
+-- Data reset coverage (0152): the addresses are configuration (KEEP) and the received mail with its files is
+-- append-only evidence with the logs (KEEP). data_reset_plan() is patched in place, once for each anchor, and raises when the anchor is gone.
+DO $$
+DECLARE def text; marker text := '''ui_assets'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('mail_inbound_addresses' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no ui_assets row to patch'; END IF;
+    EXECUTE replace(def, marker, marker || '''mail_inbound_addresses'', ');
+  END IF;
+END $$;
+DO $$
+DECLARE def text; marker text := '''mail_outbox'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('mail_inbound_messages' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no mail_outbox row to patch'; END IF;
+    EXECUTE replace(def, marker, marker || '''mail_inbound_messages'', ''mail_inbound_attachments'', ');
+  END IF;
+END $$;
+GRANT SELECT, DELETE ON public.mail_inbound_addresses, public.mail_inbound_messages, public.mail_inbound_attachments TO pmis_reset_owner;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('mail_inbound_applied', 'workflow', NULL,
         jsonb_build_object('migration', 4267, 'tables', jsonb_build_array('mail_inbound_addresses', 'mail_inbound_messages', 'mail_inbound_attachments')),

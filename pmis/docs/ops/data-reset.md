@@ -434,6 +434,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| mail_inbound_addresses | KEEP | The inbound mail addresses of the registers (migration 4267): local part, token hash, target register, site and owner. Configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -482,6 +483,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| mail_inbound_messages | KEEP | The mail received on the inbound addresses (migration 4267): sender, subject, status and the record it made. Evidence, kept by a reset. |
+| mail_inbound_attachments | KEEP | The files of the received inbound mail (migration 4267): name, type, size and hash. Evidence, kept by a reset. |
 
 ### MIXED
 
