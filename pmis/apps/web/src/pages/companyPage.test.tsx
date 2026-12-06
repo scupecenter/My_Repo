@@ -29,6 +29,13 @@ describe('Company page', () => {
     expect(await screen.findByTestId('company-records-body')).toBeInTheDocument();
     expect(screen.getByTestId('company-tab-records')).toHaveAttribute('aria-selected', 'true');
   });
+  it('shows the evaluation score as a tab', async () => {
+    await signIn('pm');
+    view(`/companies/${ID}?tab=score`);
+    expect(await screen.findByTestId('score-total')).toBeInTheDocument();
+    expect(screen.getByTestId('company-tab-score')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('company-score')).toBeInTheDocument();
+  });
   it('says so when the company does not exist', async () => {
     await signIn('pm');
     view('/companies/5b0c1d4e-0000-4000-8000-0000000000ff');
