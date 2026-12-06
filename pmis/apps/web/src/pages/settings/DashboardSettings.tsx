@@ -18,6 +18,7 @@ import { useToast } from "@/components/Toast";
 import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
+import { PortfolioSettings } from "./PortfolioSettings";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { CurveSource } from "./CurveSource";
@@ -165,6 +166,7 @@ export function DashboardSettings() {
 
       <SnapshotSchedule />
       <TabActivities />
+      <PortfolioSettings />
       <ProgressRag />
       <CurveSource />
       <ForecastMethod />
