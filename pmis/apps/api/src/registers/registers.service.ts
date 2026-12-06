@@ -596,6 +596,12 @@ export class RegistersService {
     if (rows.length) {
       const dv = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT derive_values(${rows.map((r) => r.id)}::uuid[]) AS j`);
       for (const [id, o] of Object.entries(dv[0]?.j ?? {})) derivedBy.set(id, o);
+      // 5134 (D30): Uplink Site and LOS Result of RF & Design and the MW Uplink Site of As-Built, calculated from the far-end site and the Selected Acquisition candidate (never stored).
+      const rfIds = rows.filter((r) => r.register_key === 'rf_design' || r.register_key === 'as_built').map((r) => r.id);
+      if (rfIds.length) {
+        const rc = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT rf_design_calc(${rfIds}::uuid[]) AS j`);
+        for (const [id, o] of Object.entries(rc[0]?.j ?? {})) derivedBy.set(id, { ...(derivedBy.get(id) ?? {}), ...o });
+      }
     }
     const byCell = new Map<string, MatrixAssigneeDto[]>();
     for (const a of assignees) {
