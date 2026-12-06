@@ -84,7 +84,7 @@ describe('Dashboard P2 (owner answers of 2026-11-04)', () => {
     await signIn('pm');
     page();
     const chart = await screen.findByTestId('dash-delay-chart');
-    expect(chart).toHaveAccessibleName(/GECOL 30/);
+    expect(chart).toHaveAccessibleName(/Grid power 30/);
     expect(chart).toHaveAccessibleName(/Unattributed \(suggested: A&T Global\) 190/);
     expect(chart).toHaveAccessibleName(/Unattributed \(suggested: CW contractor\) 98/);
     expect(screen.getByTestId('dash-delay-total')).toHaveTextContent('412 overdue working days in total: 7.28% attributed by approved periods, 92.72% unattributed.');
@@ -186,11 +186,11 @@ describe('Delay periods P2 (Q182, Q184)', () => {
     renderApp(<DelayPeriodsPanel taskId="00000000-0000-4000-8000-0000000000b3" />, { locale: 'en' });
     const box = await screen.findByTestId('delayp-suggestion');
     expect(box).toHaveTextContent('The planned date has passed. Suggested delay period: 2026-09-21 to 2026-10-02.');
-    expect(box).toHaveTextContent('GECOL');
+    expect(box).toHaveTextContent('Grid power');
     expect(screen.getByTestId('delayp-none')).toBeInTheDocument();
     await u.click(screen.getByTestId('delayp-suggest-use'));
     expect(screen.getByTestId('delayp-from')).toHaveValue('2026-09-21');
-    expect(screen.getByTestId('delayp-party')).toHaveValue('gecol');
+    expect(screen.getByTestId('delayp-party')).toHaveValue('grid_power');
     expect(screen.getByTestId('delayp-none')).toBeInTheDocument();
   });
 
@@ -228,12 +228,12 @@ describe('Delay periods P2 (Q182, Q184)', () => {
   it('the decider rejects with a note; their own proposal says someone else decides; read-only in Arabic for a viewer', async () => {
     await signIn('pm');
     const u = userEvent.setup();
-    const own = await api.post<{ id: string }>(`/tasks/${TASK}/delay-periods`, { body: { from_date: '2026-10-10', to_date: '2026-10-12', party: 'gecol', reason: 'no power' } });
+    const own = await api.post<{ id: string }>(`/tasks/${TASK}/delay-periods`, { body: { from_date: '2026-10-10', to_date: '2026-10-12', party: 'grid_power', reason: 'no power' } });
     const r = panel();
     expect(await screen.findByTestId(`delayp-own-${own.id}`)).toHaveTextContent('You proposed it: someone else decides.');
     r.unmount();
     await signIn('engineer');
-    const other = await api.post<{ id: string }>(`/tasks/${TASK}/delay-periods`, { body: { from_date: '2026-10-14', to_date: '2026-10-15', party: 'hlc', reason: 'no fiber' } });
+    const other = await api.post<{ id: string }>(`/tasks/${TASK}/delay-periods`, { body: { from_date: '2026-10-14', to_date: '2026-10-15', party: 'optical_fiber', reason: 'no fiber' } });
     await signIn('pm');
     const r2 = panel();
     const box = await screen.findByTestId(`delayp-decide-${other.id}`);

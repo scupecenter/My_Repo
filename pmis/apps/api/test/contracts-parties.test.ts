@@ -4,14 +4,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { q } from './calc-helpers';
 import { startApp, superDb } from './helpers';
 import { addContract, partyWithContract, teamOf } from './p4b-helpers';
-import { G, GECOL, PROC, approveAll, createRec, patch, post, recPath, regCell, team } from './reg-helpers';
+import { G, GRID_POWER, PROC, approveAll, createRec, patch, post, recPath, regCell, team } from './reg-helpers';
 import type { Team } from './reg-helpers';
 import { actor, addAssignment, makeSite, plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
 
 /**
  * Work package P4b (migration 0061): owner answers Q110 and Q142 to Q147 of 2026-11-04 and the owner decision D145b.
- * The match table, the Contractors cells and the Procurement / GECOL cells of region 3 are shared with the other register suites: every test holds
+ * The match table, the Contractors cells and the Procurement / Grid power cells of region 3 are shared with the other register suites: every test holds
  * the register lock (770101). The match table and the contractor rules are changed only inside this file and always put back.
  */
 let app: NestExpressApplication;
@@ -84,21 +84,21 @@ const codes = (rows: { code: string }[]) => rows.map((r) => r.code);
 
 // ------------------------------------------------------------------------------------------------------------------- Q143 / Q147
 describe('Q143 and Q147: the specialization catalogue and the match table', () => {
-  it('holds the 8 agreed codes, the CW / TE groups and the converted rows (CW keeps its meaning as the group CW, HLC needs a Fiber team)', async () => {
+  it('holds the 8 agreed codes, the CW / TE groups and the converted rows (CW keeps its meaning as the group CW, Optical fiber needs a Fiber team)', async () => {
     const res = await getMatch();
     expect(res.status).toBe(200);
     expect(res.body.can_edit).toBe(true);
     expect(res.body.groups).toEqual(['CW', 'TE']);
-    expect(res.body.catalogue.slice(0, 8).map((c: { label_en: string }) => c.label_en)).toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'GECOL', 'Fiber', 'Survey']);
+    expect(res.body.catalogue.slice(0, 8).map((c: { label_en: string }) => c.label_en)).toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'Grid power', 'Fiber', 'Survey']);
     const row = (s: string) => res.body.scopes.find((x: { scope: string }) => x.scope === s);
     expect(row('CW')).toMatchObject({ allowed: [], allowed_groups: ['CW'] });
     expect(row('TE Installation')).toMatchObject({ allowed: ['TE'] });
-    expect(row('HLC')).toMatchObject({ exempt: true, allowed: ['FIBER'] });
-    expect(row('GECOL').allowed).toContain('GECOL');
+    expect(row('OPTICAL_FIBER')).toMatchObject({ exempt: true, allowed: ['FIBER'] });
+    expect(row('GRID_POWER').allowed).toContain('GRID_POWER');
     expect(row('TE Dismantle')).toMatchObject({ allowed: expect.arrayContaining(['TE', 'DISMANTLE']), allowed_groups: ['CW'] });
     // the Contractors team field offers the catalogue labels
     const f = await q<{ options: string[] }>(db, `SELECT options FROM register_fields WHERE register_key = 'contractors' AND code = 'specialization'`);
-    expect(f[0]!.options).toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'GECOL', 'Fiber', 'Survey']);
+    expect(f[0]!.options).toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'GRID_POWER', 'Fiber', 'Survey']);
   });
 
   it('Q147: Procurement and Contractors read the table read-only; others are refused; only admin.settings edit for all regions saves', async () => {
@@ -107,7 +107,7 @@ describe('Q143 and Q147: the specialization catalogue and the match table', () =
     expect(read.status).toBe(200);
     expect(read.body.can_edit).toBe(false);
     expect((await getMatch(await actor(app, db, { grants: G('contractors', 'view'), regions: [R], modules: null }))).status).toBe(200);
-    const other = await getMatch(await actor(app, db, { grants: G('gecol', 'view'), regions: [R], modules: null }));
+    const other = await getMatch(await actor(app, db, { grants: G('grid_power', 'view'), regions: [R], modules: null }));
     expect(other.status).toBe(403);
     expect(other.body.code).toBe('module_forbidden');
     const w = await putMatch(proc, read.body.version, { reason: 'Procurement may not change it', ...bodyOf(read.body) });
@@ -165,10 +165,10 @@ describe('Q143 and Q147: the specialization catalogue and the match table', () =
 describe('Q292: team_specializations is the single source; the list TeamSpecialization mirrors it', () => {
   const listValues = async () => (await admin.api.call('get', '/list-catalogues/TeamSpecialization')).body.values as { id: string; code: string; label_en: string; label_ar: string | null; groups: string[]; is_active: boolean; sort_order: number; version: number }[];
 
-  it('the groups are as decided: Tower RT, Tower GF and Adaption CW; TE TE; Dismantle CW and TE; GECOL, Fiber and Survey none; group is the first group', async () => {
+  it('the groups are as decided: Tower RT, Tower GF and Adaption CW; TE TE; Dismantle CW and TE; Grid power, Fiber and Survey none; group is the first group', async () => {
     const m = (await getMatch()).body as Match;
     const g = (code: string) => m.catalogue.find((c) => c.code === code)!;
-    for (const [code, groups] of [['TOWER_RT', ['CW']], ['TOWER_GF', ['CW']], ['ADAPTION', ['CW']], ['TE', ['TE']], ['DISMANTLE', ['CW', 'TE']], ['GECOL', []], ['FIBER', []], ['SURVEY', []]] as const) {
+    for (const [code, groups] of [['TOWER_RT', ['CW']], ['TOWER_GF', ['CW']], ['ADAPTION', ['CW']], ['TE', ['TE']], ['DISMANTLE', ['CW', 'TE']], ['GRID_POWER', []], ['FIBER', []], ['SURVEY', []]] as const) {
       expect(g(code).groups, code).toEqual(groups);
       expect(g(code).group, code).toBe(groups[0] ?? null);
     }
@@ -187,7 +187,7 @@ describe('Q292: team_specializations is the single source; the list TeamSpeciali
     await withMatch(async (m) => {
       const party = await partyWithContract(db);
       const dis = await teamOf(db, party, { codes: ['DISMANTLE'] });
-      const gec = await teamOf(db, party, { codes: ['GECOL'] });
+      const gec = await teamOf(db, party, { codes: ['GRID_POWER'] });
       const problem = async (scope: string, team: string) => (await q<{ p: unknown }>(db, `SELECT team_scope_problem($1, $2) AS p`, [scope, team]))[0]!.p;
       expect(await problem('CW', dis)).toBeNull();                 // the group CW
       expect(await problem('CW', gec)).not.toBeNull();
@@ -205,15 +205,15 @@ describe('Q292: team_specializations is the single source; the list TeamSpeciali
       await admin.api.stepUp(admin.user.password);
       const before = (await listValues()).find((x) => x.code === 'Dismantle')!;
       const res = await putMatch(admin, m.version, { reason: 'Dismantle is CW only for now', ...bodyOf(m),
-        catalogue: [{ code: 'DISMANTLE', label_en: 'Dismantle works', groups: ['CW'] }, { code: 'GECOL', label_en: 'GECOL', group: 'TE' }] });
+        catalogue: [{ code: 'DISMANTLE', label_en: 'Dismantle works', groups: ['CW'] }, { code: 'GRID_POWER', label_en: 'Grid power', group: 'TE' }] });
       expect(res.status).toBe(200);
       const cat = (code: string) => res.body.catalogue.find((c: { code: string }) => c.code === code);
       expect(cat('DISMANTLE')).toMatchObject({ group: 'CW', groups: ['CW'], label_en: 'Dismantle works' });
-      expect(cat('GECOL')).toMatchObject({ group: 'TE', groups: ['TE'] });
+      expect(cat('GRID_POWER')).toMatchObject({ group: 'TE', groups: ['TE'] });
       const after = (await listValues()).find((x) => x.code === 'Dismantle')!;   // the code it was first given
       expect(after).toMatchObject({ id: before.id, label_en: 'Dismantle works', groups: ['CW'], is_active: true });
       expect(after.version).toBeGreaterThan(before.version);
-      expect((await listValues()).find((x) => x.code === 'GECOL')!.groups).toEqual(['TE']);
+      expect((await listValues()).find((x) => x.code === 'GRID_POWER')!.groups).toEqual(['TE']);
       const bad = await putMatch(admin, res.body.version, { reason: 'bad group', ...bodyOf(m), catalogue: [{ code: 'DISMANTLE', label_en: 'Dismantle', groups: ['CW', 'XX'] }] });
       expect(bad.status).toBe(422);
       expect(bad.body.errors[0]).toMatchObject({ path: expect.stringContaining('groups') });
@@ -221,7 +221,7 @@ describe('Q292: team_specializations is the single source; the list TeamSpeciali
     // withMatch has put the groups and labels back: the list follows again
     const back = (await listValues()).find((x) => x.code === 'Dismantle')!;
     expect(back).toMatchObject({ label_en: 'Dismantle', groups: ['CW', 'TE'] });
-    expect((await listValues()).find((x) => x.code === 'GECOL')!.groups).toEqual([]);
+    expect((await listValues()).find((x) => x.code === 'GRID_POWER')!.groups).toEqual([]);
   });
 
   it('a new specialization appears in the list; one that is left out becomes inactive there, never deleted', async () => {
@@ -483,22 +483,22 @@ describe('Q110, Q144, Q147 and D145b: Procurement checks the contract, the deliv
     expect(chk[0]!.match_version).toBe((await getMatch()).body.version);   // Q145: the version the order was checked under
   });
 
-  it('Q144: HLC needs no team, but a named team must be a Fiber team with a contract for HLC', async () => {
-    // the HLC request is entered by the holders of the procurement_hlc row (0042)
-    await regCell(db, 'procurement_hlc', R, 'entry', { user: [t.entry.user.id] });
-    await regCell(db, 'procurement_hlc', R, 'approve', { user: [t.approve.user.id] });
-    const hlcPr = { scope: 'HLC', delivery: 'Outsourced', pr_no: 'HPR-9', pr_date: '2026-01-05', hlc_approval_date: '2026-01-12', order_status: 'Open' };
-    expect((await submitErr(hlcPr)).res.status).toBe(200);
+  it('Q144: Optical fiber needs no team, but a named team must be a Fiber team with a contract for Optical fiber', async () => {
+    // the Optical fiber request is entered by the holders of the procurement_optical_fiber row (0042)
+    await regCell(db, 'procurement_optical_fiber', R, 'entry', { user: [t.entry.user.id] });
+    await regCell(db, 'procurement_optical_fiber', R, 'approve', { user: [t.approve.user.id] });
+    const opticalFiberPr = { scope: 'OPTICAL_FIBER', delivery: 'Outsourced', pr_no: 'HPR-9', pr_date: '2026-01-05', optical_fiber_approval_date: '2026-01-12', order_status: 'Open' };
+    expect((await submitErr(opticalFiberPr)).res.status).toBe(200);
     const party = await partyWithContract(db, { scopes: ['CW'] });
     const tower = await teamOf(db, party, { codes: ['TOWER_RT'] });
-    const r1 = await t.entry.api.call('post', recPath('procurement'), { site_id: t.site.id, external_party_id: party, data: { ...hlcPr, team_id: tower } });
+    const r1 = await t.entry.api.call('post', recPath('procurement'), { site_id: t.site.id, external_party_id: party, data: { ...opticalFiberPr, team_id: tower } });
     expect(r1.status).toBe(422);
     expect(r1.body.code).toBe('team_scope_mismatch');
     const fiber = await teamOf(db, party, { codes: ['FIBER'] });
-    const noContract = await submitErr({ ...hlcPr, team_id: fiber }, { external_party_id: party });
+    const noContract = await submitErr({ ...opticalFiberPr, team_id: fiber }, { external_party_id: party });
     expect(noContract.res.body.errors[0]).toMatchObject({ code: 'no_active_contract' });
-    await addContract(db, party, { scopes: ['HLC'] });
-    expect((await submitErr({ ...hlcPr, team_id: fiber }, { external_party_id: party })).res.status).toBe(200);
+    await addContract(db, party, { scopes: ['OPTICAL_FIBER'] });
+    expect((await submitErr({ ...opticalFiberPr, team_id: fiber }, { external_party_id: party })).res.status).toBe(200);
     // a scope missing from the table accepts no team
     expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('Painting', $1) AS p`, [fiber]))[0]!.p.message).toMatch(/not in the team \/ scope match table/);
   });
@@ -536,36 +536,36 @@ describe('Q110, Q144, Q147 and D145b: Procurement checks the contract, the deliv
 });
 
 // ------------------------------------------------------------------------------------------------------------------- Q146
-describe('Q146: a GECOL record is approved only with its party, an active contract and the scope GECOL', () => {
+describe('Q146: a Grid power record is approved only with its party, an active contract and the scope Grid power', () => {
   let g: Team;
   beforeEach(async () => {
-    g ??= await team(app, db, 'gecol', 'gecol', R);
+    g ??= await team(app, db, 'grid_power', 'grid_power', R);
   });
   const newSite = async () => {
     const s = await makeSite(db, R, { prefix: 'P4BG' });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [s.id]);
     return s;
   };
   async function toApproval(data: Record<string, unknown>, extra: Record<string, unknown> = {}) {
     const s = await newSite();
-    const res = await g.entry.api.call('post', recPath('gecol'), { site_id: s.id, data, ...extra });
+    const res = await g.entry.api.call('post', recPath('grid_power'), { site_id: s.id, data, ...extra });
     expect(res.status).toBe(201);
-    const sub = await post(g.entry.api, 'gecol', res.body.id, 'submit', res.body.version);
+    const sub = await post(g.entry.api, 'grid_power', res.body.id, 'submit', res.body.version);
     expect(sub.status).toBe(200);   // submit is not refused: the check is at approval
     await g.approve.api.stepUp(g.approve.user.password);
-    return { id: res.body.id as string, approve: await post(g.approve.api, 'gecol', res.body.id, 'approve', sub.body.version) };
+    return { id: res.body.id as string, approve: await post(g.approve.api, 'grid_power', res.body.id, 'approve', sub.body.version) };
   }
 
-  it('refuses the approval without a party, and with a party that has no contract for GECOL; accepts with one, found by its unique name', async () => {
-    const a = await toApproval(GECOL);
+  it('refuses the approval without a party, and with a party that has no contract for Grid power; accepts with one, found by its unique name', async () => {
+    const a = await toApproval(GRID_POWER);
     expect(a.approve.status).toBe(422);
-    expect(a.approve.body.errors[0]).toMatchObject({ path: '/external_party_id', code: 'gecol_party_required' });
+    expect(a.approve.body.errors[0]).toMatchObject({ path: '/external_party_id', code: 'grid_power_party_required' });
     expect((await q<{ state: string }>(db, 'SELECT state FROM register_records WHERE id = $1', [a.id]))[0]!.state).not.toBe('approved');
-    const cwOnly = await partyWithContract(db, { type: 'gecol', scopes: ['CW'] });
-    expect((await toApproval(GECOL, { external_party_id: cwOnly })).approve.body.errors[0]).toMatchObject({ code: 'no_active_contract' });
-    const name = `GECOL Unit ${Date.now()}`;
-    const gp = await partyWithContract(db, { name, type: 'gecol', scopes: ['GECOL'] });
-    const ok = await toApproval({ ...GECOL, contractor: name });
+    const cwOnly = await partyWithContract(db, { type: 'grid_power', scopes: ['CW'] });
+    expect((await toApproval(GRID_POWER, { external_party_id: cwOnly })).approve.body.errors[0]).toMatchObject({ code: 'no_active_contract' });
+    const name = `Grid power Unit ${Date.now()}`;
+    const gp = await partyWithContract(db, { name, type: 'grid_power', scopes: ['GRID_POWER'] });
+    const ok = await toApproval({ ...GRID_POWER, contractor: name });
     expect(ok.approve.status).toBe(200);
     expect(ok.approve.body.state).toBe('approved');
     expect((await q<{ p: string }>(db, 'SELECT external_party_id AS p FROM register_records WHERE id = $1', [ok.id]))[0]!.p).toBe(gp);   // linked by id from now on
@@ -641,7 +641,7 @@ describe('Q145 and D145b: the mismatch report and the daily alerts', () => {
     // another region's Procurement does not see it
     const away = await actor(app, db, { grants: G('procurement', 'view'), regions: [R + 1], modules: null });
     expect((await away.api.call('get', '/reports/team-scope-mismatch')).body.items.some((x: { entity_id: string }) => x.entity_id === done.entity_id)).toBe(false);
-    expect((await (await actor(app, db, { grants: G('gecol', 'view'), regions: [R], modules: null })).api.call('get', '/reports/team-scope-mismatch')).status).toBe(403);
+    expect((await (await actor(app, db, { grants: G('grid_power', 'view'), regions: [R], modules: null })).api.call('get', '/reports/team-scope-mismatch')).status).toBe(403);
 
     // the daily alert: once per order and problem, to the holders of the recipient roles in the order's region
     const proc = await actor(app, db, { grants: G('procurement', 'view'), regions: [R], modules: null });

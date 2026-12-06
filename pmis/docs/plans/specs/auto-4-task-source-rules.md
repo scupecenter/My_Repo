@@ -3,7 +3,7 @@
 Status: built (migration 0770, contract 0.15.646).
 
 ## What already exists
-Migration 0019 (Q43) has the table `register_task_sources`: which register record is the source of which task. At the submission of a record, `reg_link_task` links it to the first matching task that is still open. At the final approval, `reg_complete_task` gives the task the date of the chosen field and approves it. A row can carry conditions: `data_eq` (a field equals a value) and `data_in` (a field is one of several values). Today the six seeded rows say: Procurement PR date closes B1, Procurement PO/WO date closes B2, Access permits close B3 and D1, GECOL power-on closes C2, HLC TX link tested closes C4.
+Migration 0019 (Q43) has the table `register_task_sources`: which register record is the source of which task. At the submission of a record, `reg_link_task` links it to the first matching task that is still open. At the final approval, `reg_complete_task` gives the task the date of the chosen field and approves it. A row can carry conditions: `data_eq` (a field equals a value) and `data_in` (a field is one of several values). Today the six seeded rows say: Procurement PR date closes B1, Procurement PO/WO date closes B2, Access permits close B3 and D1, Grid power-on closes C2, Optical fiber TX link tested closes C4.
 
 ## The gap
 The rows could only be changed by a migration, so a later order status (for example Delivered) could not move a linked task.

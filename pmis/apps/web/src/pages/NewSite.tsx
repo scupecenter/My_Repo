@@ -15,7 +15,7 @@ import { RequiredMark } from '@/components/RequiredMark';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
-const FLAGS = ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber', 'scope_te_full', 'scope_te_ip_router_only'] as const;
+const FLAGS = ['scope_tower_erection', 'scope_site_adaption', 'scope_grid_power', 'scope_optical_fiber', 'scope_te_full', 'scope_te_ip_router_only'] as const;
 const TEXT = ['site_code', 'name', 'name_ar', 'owner_site_id', 'cluster_code', 'site_type', 'project_phase', 'delivery_batch', 'cw_delivery_model', 'sub_region', 'latitude', 'longitude', 'address', 'rf_survey_date'] as const;
 type Form = Record<string, string>;
 const EMPTY: Form = { region_id: '', delivery_scenario: 'new_build', site_scenario: '', overall_status: '', workflow_locks: '', ...Object.fromEntries(TEXT.map((k) => [k, ''])), ...Object.fromEntries(FLAGS.map((k) => [k, ''])) };

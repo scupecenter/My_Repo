@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 
 /** B2: the number fields that are warned about (the same list as the server, `duplicate-numbers.ts`). */
-export const DUPLICATE_WARNED_FIELDS: Record<string, string[]> = { procurement: ['pr_no', 'po_wo_no'], gecol: ['pr_no'] };
+export const DUPLICATE_WARNED_FIELDS: Record<string, string[]> = { procurement: ['pr_no', 'po_wo_no'], grid_power: ['pr_no'] };
 
 /**
  * B2: while a PR No. or PO / WO No. is typed, a soft note when another record of the register already holds it. It never blocks the save (warn only);

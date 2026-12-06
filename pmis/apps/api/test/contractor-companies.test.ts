@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** Contract 0.15.88: GET /registers/contractor-companies (the pick list of the Contractor of a Procurement, GECOL or HLC record). */
+/** Contract 0.15.88: GET /registers/contractor-companies (the pick list of the Contractor of a Procurement, Grid power or Optical fiber record). */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 describe('contractor companies', () => {
-  it('a caller without view on Procurement, GECOL or HLC is refused', async () => {
+  it('a caller without view on Procurement, Grid power or Optical fiber is refused', async () => {
     const a = await actor(app, db, { grants: [['sites', 'view']] });
     expect((await a.api.call('get', '/registers/contractor-companies')).status).toBe(403);
   });

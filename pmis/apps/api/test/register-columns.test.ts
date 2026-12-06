@@ -9,7 +9,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
 import { day, downloadTemplate, fillTemplate, uploadFile } from './tpl-helpers';
 
 /**
- * Migration 0095: the admin manages the columns, sections and name of a register (GECOL power as the example). Its own database (TEST_DATABASE_URL_RCOLS):
+ * Migration 0095: the admin manages the columns, sections and name of a register (Grid power as the example). Its own database (TEST_DATABASE_URL_RCOLS):
  * the suite adds, converts and deletes columns, which issues new register template versions. The tests build on one another, in order.
  */
 let app: NestExpressApplication;
@@ -25,18 +25,18 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db, true);
   noStep = await plainAdmin(app, db, false);
   plain = await actor(app, db, { level: 'entry' });
-  t = await team(app, db, 'gecol', 'gecol', 5);
+  t = await team(app, db, 'grid_power', 'grid_power', 5);
 });
 afterAll(async () => {
   await db.end();
   await app.close();
 });
 
-/** One GECOL record per site: the previous one is voided (which frees the slot) before the next is created. */
-const clear = () => db.query(`UPDATE register_records SET state = 'voided' WHERE register_key = 'gecol' AND site_id = $1 AND state <> 'voided'`, [t.site.id]);
+/** One Grid power record per site: the previous one is voided (which frees the slot) before the next is created. */
+const clear = () => db.query(`UPDATE register_records SET state = 'voided' WHERE register_key = 'grid_power' AND site_id = $1 AND state <> 'voided'`, [t.site.id]);
 const rec = async (data: Record<string, unknown>) => { await clear(); return createRec(t, data); };
 const REASON = 'The owner asked for a new column';
-const F = '/registers/gecol/fields';
+const F = '/registers/grid_power/fields';
 const add = (body: Record<string, unknown>, who: Actor = admin) => who.api.call('post', F, { reason: REASON, ...body });
 const screen = async (): Promise<{ register: Record<string, any>; sections: Record<string, any>[]; fields: Record<string, any>[] }> => (await admin.api.call('get', F)).body;
 const field = async (code: string): Promise<Record<string, any> | undefined> => (await screen()).fields.find((f) => f.code === code);
@@ -47,7 +47,7 @@ describe('access', () => {
     expect((await add({ code: 'x_probe', label_en: 'Probe', field_type: 'text' }, plain)).status).toBe(403);
     const s = await admin.api.call('get', F);
     expect(s.status).toBe(200);
-    expect(s.body.register).toMatchObject({ register_key: 'gecol' });
+    expect(s.body.register).toMatchObject({ register_key: 'grid_power' });
     expect(s.body.fields.length).toBeGreaterThan(10);
   });
   it('a reason is required', async () => {
@@ -78,7 +78,7 @@ describe('the data types of a new column', () => {
 
   it('checks the format of an entry: e-mail, phone, link, percentage, datetime and one site', async () => {
     const bad = async (data: Record<string, unknown>, path: string) => {
-      const res = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GF-${Date.now()}`, request_date: '2026-01-05', ...data } });
+      const res = await t.entry.api.call('post', recPath('grid_power'), { site_id: t.site.id, data: { pr_no: `GF-${Date.now()}`, request_date: '2026-01-05', ...data } });
       expect(res.status, JSON.stringify(data)).toBe(422);
       expect(JSON.stringify(res.body.errors)).toContain(path);
     };
@@ -103,7 +103,7 @@ describe('a computed column', () => {
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(await field('q_sum')).toMatchObject({ type: 'computed' });
     await clear();
-    const typed = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GC-${Date.now()}`, request_date: '2026-01-05', q_sum: 5 } });
+    const typed = await t.entry.api.call('post', recPath('grid_power'), { site_id: t.site.id, data: { pr_no: `GC-${Date.now()}`, request_date: '2026-01-05', q_sum: 5 } });
     expect(typed.status).toBe(422);
     const made = await rec( { pr_no: `GC-OK-${Date.now()}`, request_date: '2026-01-05', q_a: 4, q_b: 6.5 });
     expect(made.data.q_sum).toBe(10.5);
@@ -123,7 +123,7 @@ describe('an auto-number column', () => {
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(await field('an_no')).toMatchObject({ type: 'auto_number', auto_number: { prefix: 'T-', pad: 3, start: 7 } });
     await clear();
-    const typed = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GC-AN0-${Date.now()}`, request_date: '2026-01-05', an_no: 'X-1' } });
+    const typed = await t.entry.api.call('post', recPath('grid_power'), { site_id: t.site.id, data: { pr_no: `GC-AN0-${Date.now()}`, request_date: '2026-01-05', an_no: 'X-1' } });
     expect(typed.status).toBe(422);
     const one = await rec({ pr_no: `GC-AN1-${Date.now()}`, request_date: '2026-01-05' });
     expect(one.data.an_no).toBe('T-007');
@@ -188,10 +188,10 @@ describe('a list column', () => {
     expect(await field('l_existing')).toMatchObject({ type: 'list', list_catalogue: cat[0]!.code });
   });
   it('creates a new catalogue with its values in the same step, single and multi', async () => {
-    const r = await add({ code: 'l_new', label_en: 'Priority', field_type: 'list', new_list: { name_en: 'Gecol priority', name_ar: 'أولوية', values: [{ label_en: 'High', label_ar: 'عالية' }, { label_en: 'Low' }] } });
+    const r = await add({ code: 'l_new', label_en: 'Priority', field_type: 'list', new_list: { name_en: 'Grid power priority', name_ar: 'أولوية', values: [{ label_en: 'High', label_ar: 'عالية' }, { label_en: 'Low' }] } });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     const f = await field('l_new');
-    expect(f).toMatchObject({ type: 'list', list_catalogue_name: 'Gecol priority' });
+    expect(f).toMatchObject({ type: 'list', list_catalogue_name: 'Grid power priority' });
     const vals = await q<{ code: string }>(db, `SELECT code FROM list_values WHERE catalogue_code = $1 ORDER BY sort_order`, [f!.list_catalogue]);
     expect(vals.map((v) => v.code)).toEqual(['High', 'Low']);
     const m = await add({ code: 'l_multi', label_en: 'Tags', field_type: 'multi_list', list_catalogue: f!.list_catalogue });
@@ -200,7 +200,7 @@ describe('a list column', () => {
     const made = await rec( { pr_no: `GL-${Date.now()}`, request_date: '2026-01-05', l_new: 'High', l_multi: ['High', 'Low'] });
     expect(made.data).toMatchObject({ l_new: 'High', l_multi: ['High', 'Low'] });
     await clear();
-    expect((await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GL2-${Date.now()}`, request_date: '2026-01-05', l_new: 'Nope' } })).status).toBe(422);
+    expect((await t.entry.api.call('post', recPath('grid_power'), { site_id: t.site.id, data: { pr_no: `GL2-${Date.now()}`, request_date: '2026-01-05', l_new: 'Nope' } })).status).toBe(422);
   });
   it('a list column needs a list', async () => {
     expect((await add({ code: 'l_none', label_en: 'No list', field_type: 'list' })).status).toBe(422);
@@ -212,12 +212,12 @@ describe('a document column', () => {
     const r = await add({ code: 'd_report', label_en: 'Inspection report', label_ar: 'تقرير', field_type: 'document' });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(await field('d_report')).toMatchObject({ type: 'document' });
-    const o = await q<{ options: { doc_type_code: string } }>(db, `SELECT options FROM register_fields WHERE register_key = 'gecol' AND code = 'd_report'`);
+    const o = await q<{ options: { doc_type_code: string } }>(db, `SELECT options FROM register_fields WHERE register_key = 'grid_power' AND code = 'd_report'`);
     const dt = await q<{ name_en: string; is_active: boolean; lib_managed: boolean; published_version: number; mandatory: boolean }>(db,
       `SELECT d.name_en, d.is_active, d.lib_managed, d.published_version, v.is_mandatory AS mandatory FROM document_types d LEFT JOIN document_type_versions v ON v.doc_type_id = d.id AND v.version_no = d.published_version WHERE d.code = $1`, [o[0]!.options.doc_type_code]);
     expect(dt[0]).toMatchObject({ name_en: 'Inspection report', is_active: true, lib_managed: true });
     expect(dt[0]!.published_version).toBeGreaterThan(0);
-    const pl = await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM document_type_placements p JOIN document_types d ON d.id = p.doc_type_id WHERE d.code = $1 AND p.kind = 'register' AND p.register_key = 'gecol'`, [o[0]!.options.doc_type_code]);
+    const pl = await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM document_type_placements p JOIN document_types d ON d.id = p.doc_type_id WHERE d.code = $1 AND p.kind = 'register' AND p.register_key = 'grid_power'`, [o[0]!.options.doc_type_code]);
     expect(pl[0]!.n).toBe('1');
   });
 });
@@ -232,35 +232,35 @@ describe('edit: rename, required, section, order, visibility', () => {
     expect(await field('c_text')).toMatchObject({ label_en: 'Renamed text', label_ar: 'نص جديد', required: true, in_filter: true, in_template: false, in_export: false });
     expect((await admin.api.call('patch', `${F}/c_text`, { reason: REASON, label_en: 'Stale' }, { 'If-Match': `"${before!.version}"` })).status).toBe(412);
     // the template no longer carries the hidden column
-    const cols = (await q<{ c: { code: string }[] }>(db, `SELECT tpl_columns('gecol') AS c`))[0]!.c.map((c) => c.code);
+    const cols = (await q<{ c: { code: string }[] }>(db, `SELECT tpl_columns('grid_power') AS c`))[0]!.c.map((c) => c.code);
     expect(cols).not.toContain('c_text');
     expect(cols).toContain('c_email');
   });
   it('reorders the columns', async () => {
     const codes = (await screen()).fields.map((f) => f.code as string);
     const moved = ['c_link', ...codes.filter((c) => c !== 'c_link')];
-    const r = await admin.api.call('put', '/registers/gecol/fields-order', { reason: REASON, codes: moved });
+    const r = await admin.api.call('put', '/registers/grid_power/fields-order', { reason: REASON, codes: moved });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect((await screen()).fields[0]!.code).toBe('c_link');
-    expect((await admin.api.call('put', '/registers/gecol/fields-order', { reason: REASON, codes: ['nothing_here'] })).status).toBe(422);
+    expect((await admin.api.call('put', '/registers/grid_power/fields-order', { reason: REASON, codes: ['nothing_here'] })).status).toBe(422);
   });
 });
 
 describe('sections', () => {
   let id = '';
   it('adds, renames (the columns follow), moves a column in and deletes only when empty', async () => {
-    const a = await admin.api.call('post', '/registers/gecol/sections', { reason: REASON, name_en: 'Inspection', name_ar: 'التفتيش' });
+    const a = await admin.api.call('post', '/registers/grid_power/sections', { reason: REASON, name_en: 'Inspection', name_ar: 'التفتيش' });
     expect(a.status, JSON.stringify(a.body)).toBe(201);
     id = a.body.id;
-    expect((await admin.api.call('post', '/registers/gecol/sections', { reason: REASON, name_en: 'inspection' })).status).toBe(409);
+    expect((await admin.api.call('post', '/registers/grid_power/sections', { reason: REASON, name_en: 'inspection' })).status).toBe(409);
     expect((await admin.api.call('patch', `${F}/c_email`, { reason: REASON, section: 'Nowhere' })).status).toBe(422);
     expect((await admin.api.call('patch', `${F}/c_email`, { reason: REASON, section: 'Inspection' })).status).toBe(200);
-    expect((await admin.api.call('delete', `/registers/gecol/sections/${id}`, { reason: REASON })).status).toBe(409);
-    const re = await admin.api.call('patch', `/registers/gecol/sections/${id}`, { reason: REASON, name_en: 'Site inspection' });
+    expect((await admin.api.call('delete', `/registers/grid_power/sections/${id}`, { reason: REASON })).status).toBe(409);
+    const re = await admin.api.call('patch', `/registers/grid_power/sections/${id}`, { reason: REASON, name_en: 'Site inspection' });
     expect(re.status).toBe(200);
     expect(await field('c_email')).toMatchObject({ section: 'Site inspection' });
     expect((await admin.api.call('patch', `${F}/c_email`, { reason: REASON, section: null })).status).toBe(200);
-    const del = await admin.api.call('delete', `/registers/gecol/sections/${id}`, { reason: REASON });
+    const del = await admin.api.call('delete', `/registers/grid_power/sections/${id}`, { reason: REASON });
     expect(del.status, JSON.stringify(del.body)).toBe(200);
     expect((await screen()).sections.some((s) => s.id === id)).toBe(false);
   });
@@ -268,11 +268,11 @@ describe('sections', () => {
 
 describe('the register name', () => {
   it('renames the register in English and Arabic; the template follows', async () => {
-    const r = await admin.api.call('patch', '/registers/gecol', { reason: REASON, name_en: 'GECOL power supply', name_ar: 'كهرباء جيكول' });
+    const r = await admin.api.call('patch', '/registers/grid_power', { reason: REASON, name_en: 'Grid power supply', name_ar: 'كهرباء الشبكة الكهربائية' });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect((await screen()).register).toMatchObject({ name_en: 'GECOL power supply', name_ar: 'كهرباء جيكول' });
+    expect((await screen()).register).toMatchObject({ name_en: 'Grid power supply', name_ar: 'كهرباء الشبكة الكهربائية' });
     const list = (await admin.api.call('get', '/registers')).body.items as { key?: string; register_key?: string; name_en?: string; name?: string }[];
-    expect(JSON.stringify(list)).toContain('GECOL power supply');
+    expect(JSON.stringify(list)).toContain('Grid power supply');
   });
 });
 
@@ -303,7 +303,7 @@ describe('type change with a conversion preview', () => {
     expect(await field('v_amount')).toMatchObject({ type: 'number' });
     const vals = await q<{ v: unknown }>(db, `SELECT data -> 'v_amount' AS v FROM register_records WHERE id IN ($1, $2) ORDER BY data ->> 'pr_no'`, [a.id, b.id]);
     expect(vals.map((x) => x.v)).toEqual([12.5, 13]);
-    const au = await q<{ before: Record<string, unknown>; after: Record<string, unknown> }>(db, `SELECT before, after FROM audit_log WHERE action = 'register_field_type_change' AND entity_id = 'gecol:v_amount'`);
+    const au = await q<{ before: Record<string, unknown>; after: Record<string, unknown> }>(db, `SELECT before, after FROM audit_log WHERE action = 'register_field_type_change' AND entity_id = 'grid_power:v_amount'`);
     expect(au[0]!.before).toMatchObject({ type: 'text' });
     expect(au[0]!.after).toMatchObject({ type: 'number' });
   });
@@ -320,7 +320,7 @@ describe('delete: hard when no record ever held a value, otherwise deactivate; r
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(r.body).toMatchObject({ mode: 'deleted' });
     expect(await field('u_unused')).toBeUndefined();
-    expect((await q(db, `SELECT 1 FROM audit_log WHERE action = 'register_field_delete' AND entity_id = 'gecol:u_unused' AND reason = $1`, [REASON])).length).toBe(1);
+    expect((await q(db, `SELECT 1 FROM audit_log WHERE action = 'register_field_delete' AND entity_id = 'grid_power:u_unused' AND reason = $1`, [REASON])).length).toBe(1);
   });
   it('deactivates a column that held a value, keeps the value, and reactivates it', async () => {
     const r = await admin.api.call('delete', `${F}/v_amount`, { reason: 'Not needed any more' });
@@ -355,16 +355,16 @@ describe('protected columns', () => {
 });
 
 describe('templates regenerate and an older file is read by its column codes', () => {
-  const version = async (): Promise<number> => (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-GECOL'`))[0]!.v;
+  const version = async (): Promise<number> => (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-GRID-POWER'`))[0]!.v;
   it('adding a column issues a new template version; the old file is accepted with a summary; a type change refuses it', async () => {
     const v0 = await version();
-    const dl = await downloadTemplate(admin.api, 'TPL-GECOL');
+    const dl = await downloadTemplate(admin.api, 'TPL-GRID-POWER');
     expect((await add({ code: 't_extra', label_en: 'Extra after template', field_type: 'text' })).status).toBe(201);
     expect((await add({ code: 't_gone', label_en: 'Gone soon', field_type: 'text' })).status).toBe(201);
     const v1 = await version();
     expect(v1).toBeGreaterThan(v0);
     // a file made from v1 (with t_gone), then the column is removed and another is added
-    const dl1 = await downloadTemplate(admin.api, 'TPL-GECOL');
+    const dl1 = await downloadTemplate(admin.api, 'TPL-GRID-POWER');
     expect((await admin.api.call('delete', `${F}/t_gone`, { reason: REASON })).status).toBe(200);
     expect((await add({ code: 't_new', label_en: 'Brand new column', field_type: 'text' })).status).toBe(201);
     expect(await version()).toBeGreaterThan(v1);
@@ -376,16 +376,16 @@ describe('templates regenerate and an older file is read by its column codes', (
       expect(res.body.older_template.removed_columns.map((c: { key: string }) => c.key)).toContain('t_gone');
       expect(res.body.older_template.added_columns.map((c: { key: string }) => c.key)).toContain('t_new');
     }
-    const compat = (await q<{ c: Record<string, any> }>(db, `SELECT tpl_version_compat('TPL-GECOL', $1) AS c`, [v1]))[0]!.c;
+    const compat = (await q<{ c: Record<string, any> }>(db, `SELECT tpl_version_compat('TPL-GRID-POWER', $1) AS c`, [v1]))[0]!.c;
     expect(compat).toMatchObject({ compatible: true, input_changes: [] });
     // the oldest file (before t_extra): still readable
-    expect((await q<{ c: Record<string, any> }>(db, `SELECT tpl_version_compat('TPL-GECOL', $1) AS c`, [v0]))[0]!.c).toMatchObject({ compatible: true });
+    expect((await q<{ c: Record<string, any> }>(db, `SELECT tpl_version_compat('TPL-GRID-POWER', $1) AS c`, [v0]))[0]!.c).toMatchObject({ compatible: true });
     void dl;
     // a change of meaning refuses the file
     const v2 = await version();
     expect((await admin.api.call('patch', `${F}/t_new`, { reason: REASON, field_type: 'email' })).status).toBe(200);
     expect(await version()).toBeGreaterThan(v2);
-    const c2 = (await q<{ c: Record<string, any> }>(db, `SELECT tpl_version_compat('TPL-GECOL', $1) AS c`, [v2]))[0]!.c;
+    const c2 = (await q<{ c: Record<string, any> }>(db, `SELECT tpl_version_compat('TPL-GRID-POWER', $1) AS c`, [v2]))[0]!.c;
     expect(c2).toMatchObject({ compatible: false });
     expect(c2.input_changes).toEqual([expect.objectContaining({ key: 't_new', change: 'type_changed' })]);
   });
@@ -403,8 +403,8 @@ describe('default value of a column (0254)', () => {
     expect((await field('c_dflt_text'))?.default_value).toBe('Tripoli');
     const defs = await admin.api.call('get', '/registers');
     expect(defs.status).toBe(200);
-    const gecol = (defs.body.items as { register_key: string; fields: { code: string; default_value?: unknown }[] }[]).find((d) => d.register_key === 'gecol');
-    expect(gecol?.fields.find((f) => f.code === 'c_dflt_text')?.default_value).toBe('Tripoli');
+    const grid_power = (defs.body.items as { register_key: string; fields: { code: string; default_value?: unknown }[] }[]).find((d) => d.register_key === 'grid_power');
+    expect(grid_power?.fields.find((f) => f.code === 'c_dflt_text')?.default_value).toBe('Tripoli');
     expect((await dflt('c_dflt_num', 'not a number')).status).toBe(422);
     expect((await dflt('c_dflt_num', 12)).status).toBe(200);
     expect((await dflt('c_dflt_text', 'x', admin, { 'If-Match': '"999"' })).status).toBe(412);
@@ -428,8 +428,8 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
     expect(ok.body.prefill_from_last).toBe(true);
     expect((await field('c_pfl_text'))?.prefill_from_last).toBe(true);
     const defs = await admin.api.call('get', '/registers');
-    const gecol = (defs.body.items as { register_key: string; fields: { code: string; prefill_from_last?: boolean; type: string }[] }[]).find((d) => d.register_key === 'gecol');
-    expect(gecol?.fields.find((f) => f.code === 'c_pfl_text')?.prefill_from_last).toBe(true);
+    const grid_power = (defs.body.items as { register_key: string; fields: { code: string; prefill_from_last?: boolean; type: string }[] }[]).find((d) => d.register_key === 'grid_power');
+    expect(grid_power?.fields.find((f) => f.code === 'c_pfl_text')?.prefill_from_last).toBe(true);
     // the team columns (external_team) are seeded on by the migration (procurement.team_id is one)
     const seeded = await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE register_key = 'procurement' AND code = 'team_id'`);
     expect(seeded[0]?.ok).toBe(true);
@@ -438,7 +438,7 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
     expect((await prefill('c_pfl_text', false)).status).toBe(200);
     expect((await field('c_pfl_text'))?.prefill_from_last ?? false).toBe(false);
     // audited
-    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_prefill' AND entity_id = 'gecol:c_pfl_text'`);
+    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_prefill' AND entity_id = 'grid_power:c_pfl_text'`);
     expect(audit[0]!.n).toBeGreaterThanOrEqual(2);
     // a record saved without the column stays without it: the server never applies the prefill
     const r = await rec({ pr_no: `GP-${Date.now()}`, request_date: '2026-01-05' });
@@ -451,7 +451,7 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
   let second: Actor;
   const sheetOf = async (): Promise<{ wb: Awaited<ReturnType<typeof import('./tpl-helpers').load>>; ws: import('exceljs').Worksheet }> => {
     const { load } = await import('./tpl-helpers');
-    const dl = await downloadTemplate(admin.api, 'TPL-GECOL');
+    const dl = await downloadTemplate(admin.api, 'TPL-GRID-POWER');
     expect(dl.status).toBe(200);
     const wb = await load(dl.buffer);
     return { wb, ws: wb.getWorksheet('Structure') as import('exceljs').Worksheet };
@@ -467,7 +467,7 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     if (who.api.csrf) t2.set('X-CSRF-Token', who.api.csrf);
     return t2.field('reason', reasonText).attach('file', buffer, { filename: 'edited.xlsx', contentType: 'application/octet-stream' });
   };
-  const version = async (): Promise<number> => Number((await q(db, `SELECT current_version FROM template_definitions WHERE template_id = 'TPL-GECOL'`))[0]!.current_version);
+  const version = async (): Promise<number> => Number((await q(db, `SELECT current_version FROM template_definitions WHERE template_id = 'TPL-GRID-POWER'`))[0]!.current_version);
 
   beforeAll(async () => { second = await plainAdmin(app, db, true); });
 
@@ -479,7 +479,7 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     expect(ws.actualRowCount - 1).toBeGreaterThanOrEqual(fields.length);
     expect(rowOf(ws, 'c_text')).toBeGreaterThan(1);
     const { load } = await import('./tpl-helpers');
-    const other = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+    const other = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER');
     if (other.status === 200) expect((await load(other.buffer)).getWorksheet('Structure')).toBeUndefined();
   });
 
@@ -593,9 +593,9 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     expect((await admin.api.call('put', PO, { reason: 'same again', max_items: 1 }, ifm(one.body.version))).status).toBe(409);
     expect((await q(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'structure_policy_update'`))[0]!.n).toBeGreaterThan(0);
     try {
-      const two = await admin.api.call('post', SP, { register_key: 'gecol', reason: 'two items', rows: [{ code: 'x_pol_a', label_en: 'Pol A', type: 'text' }, { code: 'x_pol_b', label_en: 'Pol B', type: 'text' }] });
+      const two = await admin.api.call('post', SP, { register_key: 'grid_power', reason: 'two items', rows: [{ code: 'x_pol_a', label_en: 'Pol A', type: 'text' }, { code: 'x_pol_b', label_en: 'Pol B', type: 'text' }] });
       expect(two.status).toBe(422);
-      const mk = await admin.api.call('post', SP, { register_key: 'gecol', reason: 'one item', rows: [{ code: 'x_pol_a', label_en: 'Pol A', type: 'text' }] });
+      const mk = await admin.api.call('post', SP, { register_key: 'grid_power', reason: 'one item', rows: [{ code: 'x_pol_a', label_en: 'Pol A', type: 'text' }] });
       expect(mk.status, JSON.stringify(mk.body)).toBe(201);
       expect(mk.body.needs_two_people).toBe(true);
       expect((await admin.api.call('post', `${SP}/${mk.body.id}/decision`, { action: 'approve', note: 'my own proposal' })).status).toBe(403);
@@ -636,7 +636,7 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
       const buffer = Buffer.from((await again.wb.xlsx.writeBuffer()) as ArrayBuffer);
       const t2 = admin.api.raw('post', '/import-batches');
       if (admin.api.csrf) t2.set('X-CSRF-Token', admin.api.csrf);
-      return t2.field('template_id', 'TPL-GECOL').attach('file', buffer, { filename: 'alias.xlsx', contentType: 'application/octet-stream' });
+      return t2.field('template_id', 'TPL-GRID-POWER').attach('file', buffer, { filename: 'alias.xlsx', contentType: 'application/octet-stream' });
     };
     data.getCell(1, col).value = ' remarks ';
     const viaAlias = await send();

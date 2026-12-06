@@ -8,7 +8,7 @@ await p.goto(URL);
 // login via UI
 await p.click('[data-act=m365]');await p.fill('#empid','12');await p.click('form button.pri');ok('bad ID rejected',(await p.innerText('#iderr')).length>0);
 await p.fill('#empid','1001');await p.click('form button.pri');await p.waitForSelector('.shell');ok('login via M365 + 4-digit ID',/my-work/.test(p.url()));
-const routes=['my-work','approvals','sites','site/TR101','dashboard','templates','upload','users','groups','matrix','delegation','library','audit','system','settings','register/gecol','register/issues','register/hlc'];
+const routes=['my-work','approvals','sites','site/TR101','dashboard','templates','upload','users','groups','matrix','delegation','library','audit','system','settings','register/grid_power','register/issues','register/optical_fiber'];
 async function sweep(tag){for(const r of routes){await p.evaluate(r=>PMIS.go(r),r);await p.waitForTimeout(60);const n=(await p.locator('#page').innerText()).trim().length;ok(`route ${r} renders (${tag})`,n>40,n+' chars')}}
 await sweep('admin EN');
 // sim states

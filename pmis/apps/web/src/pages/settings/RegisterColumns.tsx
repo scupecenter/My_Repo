@@ -30,7 +30,7 @@ const DEFAULTABLE = ['text', 'long_text', 'email', 'phone', 'link', 'number', 'c
 /** Settings, register columns (contract 0.15.13): the admin adds, edits, orders, hides and removes the columns, sections and name of a register. */
 export function RegisterColumns() {
   const [sp] = useSearchParams();
-  const k = sp.get('register') || 'gecol';
+  const k = sp.get('register') || 'grid_power';
   if (k === ITEMS_KEY) return <ItemsPage />;
   if (isStreamKey(k)) return <StreamPage menu={k.slice(STREAM_PREFIX.length) as StreamMenu} />;
   return <RegisterColumnsTabs register={k} />;
@@ -117,7 +117,7 @@ function RegisterColumnsOf() {
   const lang = i18n.language;
   const toast = useToast();
   const [sp, setSp] = useSearchParams();
-  const key = sp.get('register') || 'gecol';
+  const key = sp.get('register') || 'grid_power';
   const setKey = (k: string) => setSp({ register: k }, { replace: true });
   const scr = useRegisterColumns(key);
   const regDefs = useRegisterDefs();

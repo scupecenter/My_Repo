@@ -44,7 +44,7 @@ const CELL_CARDS = 25;
 
 /**
  * The status fields of a register (owner decision W2: the board's columns use the register's status field): its own single-value fields named
- * `status`, `..._status` or `stage` (Procurement Order Status, Permit Status, Issue Status, HLC Fiber Status, Quality Stage and so on), in the order
+ * `status`, `..._status` or `stage` (Procurement Order Status, Permit Status, Issue Status, Optical fiber Fiber Status, Quality Stage and so on), in the order
  * of the register's fields. The catalogue lists only the fields the caller may see, so a hidden field is never a board column.
  */
 export function statusFields(def: RegisterDefinition): RegisterField[] {

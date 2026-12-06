@@ -106,7 +106,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:10px}
   <h2><span class="n">1</span>الفكرة العامة في دقيقة</h2>
   <p class="lede">كل موقع له <b>سطر واحد</b> في ورقة <span class="en">Master</span>. التفاصيل تُسجَّل في <b>سجلات</b> متخصصة (أوامر الشراء، التصاريح، الكهرباء، الفايبر، المخازن…)، والماستر يسحبها ويحسب منها المعالم والحالة والمدد. الداشبورد يقرأ ملف الماستر ويعرضه، ولا يُدخل أي بيانات.</p>
   <div class="flow">
-    <div class="box"><h4>① السجلات (Registers)</h4><small>RF & Design · Acquisition · PR-PO · Permits · GECOL · HLC · WH · Quality · Change Control · Readiness</small></div>
+    <div class="box"><h4>① السجلات (Registers)</h4><small>RF & Design · Acquisition · PR-PO · Permits · الشبكة الكهربائية · الألياف الضوئية · WH · Quality · Change Control · Readiness</small></div>
     <div class="arr">←</div>
     <div class="box"><h4>② ورقة Master</h4><small>سطر لكل موقع: النطاق والتواريخ الفعلية. يسحب من السجلات تلقائياً، ويحسب البوابات والمعالم والحالة</small></div>
     <div class="arr">←</div>
@@ -151,8 +151,8 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:10px}
     <tr><td><span class="pill p-reg">سجل</span></td><td class="en">Acquisition</td><td>المواقع المرشحة، والاختيار، والعقد، والإيجار</td><td>سطر لكل مرشح</td><td>Master T و V</td></tr>
     <tr><td><span class="pill p-reg">سجل</span></td><td class="en">PR-PO</td><td>أوامر الشراء والتكليف، والمقاولون، والفرق</td><td>سطر لكل أمر، وجدولا المقاولين والفرق</td><td>Master AH:AK و CE</td></tr>
     <tr><td><span class="pill p-reg">سجل</span></td><td class="en">Permits & HSE</td><td>التصاريح وأذونات الدخول وتصاريح العمل (PTW) مع فحوص السلامة</td><td>سطر لكل تصريح</td><td>Master AL و CB والبوابات</td></tr>
-    <tr><td><span class="pill p-reg">سجل</span></td><td class="en">GECOL</td><td>خطوات توصيل الكهرباء</td><td>سطر لكل موقع عليه GECOL = Yes</td><td>Master BW و RFI</td></tr>
-    <tr><td><span class="pill p-reg">سجل</span></td><td class="en">HLC</td><td>طلب الفايبر وتركيبه</td><td>سطر لكل موقع عليه HLC = Yes</td><td>Master BX و RFI</td></tr>
+    <tr><td><span class="pill p-reg">سجل</span></td><td class="en">الشبكة الكهربائية</td><td>خطوات توصيل الكهرباء</td><td>سطر لكل موقع عليه الشبكة الكهربائية = Yes</td><td>Master BW و RFI</td></tr>
+    <tr><td><span class="pill p-reg">سجل</span></td><td class="en">الألياف الضوئية</td><td>طلب الفايبر وتركيبه</td><td>سطر لكل موقع عليه الألياف الضوئية = Yes</td><td>Master BX و RFI</td></tr>
     <tr><td><span class="pill p-reg">سجل</span></td><td class="en">As-Built</td><td>الكميات المركبة والتهيئة النهائية</td><td>سطر لكل موقع</td><td>Master R و CZ</td></tr>
     <tr><td><span class="pill p-reg">سجل</span></td><td class="en">WH · WH Serials</td><td>تعريف المواد، والرصيد، وكل الحركات، والأرقام التسلسلية</td><td>سطر لكل مستند، وسطر لكل رقم تسلسلي</td><td>Site Calc · Dashboard (5)</td></tr>
     <tr><td><span class="pill p-reg">سجل</span></td><td class="en">Risk Register</td><td>مخاطر المشروع</td><td>سطر لكل خطر</td><td>Dashboard (4)</td></tr>
@@ -190,7 +190,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:10px}
     <tr><td>1</td><td>RF & Acquisition</td><td>بداية المشروع (Search Ring)</td><td>—</td><td>التصميم، والمسح، والمرشحون، والعقد، و TSSR، و LOS، و LLD</td><td><b>Site Release</b> <span class="en">V</span></td><td>مرشح واحد مختار بعقد موقّع، و TSSR و LLD معتمدان، وتصريح الطيران المدني إن طُلب، و LOS Pass للمواقع HUB / Terminal</td><td class="who">RF & Design / Acquisition Team Lead</td></tr>
     <tr><td>2</td><td>PRE-CW</td><td><b>Pre-CW Readiness</b> <span class="en">W</span> من Site Release</td><td>لا إيقاف قائم</td><td>حسم النطاق، و PR و PO / WO، والدخول، والمسح والتحليل، والمخطط، و CW DN</td><td><b>PRE-CW Completion</b> <span class="en">AW</span></td><td>النطاق محسوم (AA:AF)، وأوامر الشراء صادرة، والمسح والتحليل منجزان، والمخطط و CW DN معتمدان</td><td class="who">CW Team Lead · Project Support</td></tr>
     <tr><td>3</td><td>CW</td><td><b>CW Readiness</b> <span class="en">AX</span> من PRE-CW Completion</td><td>تصريحا Access - CW و PTW - CW معتمدان وساريان، ولا Stop Work ولا إيقاف</td><td>توريد المواد (MOS)، وأعمال البرج، وبنود تهيئة الموقع، والتنفيذ</td><td><b>CW Completion</b> <span class="en">BP</span></td><td>كل البنود المطلوبة Done أو N/A، وتاريخ انتهاء فعلي</td><td class="who">CW Team Lead</td></tr>
-    <tr><td>4</td><td>RFI</td><td><b>RFI Readiness</b> <span class="en">BQ</span> من CW Completion (أو من PRE-CW Completion إن لم يكن على الموقع أعمال مدنية)</td><td>لا إيقاف قائم</td><td>الاستلام الابتدائي CW PAC ومعالجة الملاحظات، وتوصيل الكهرباء، وتوصيل الفايبر</td><td><b>Site RFI</b> <span class="en">BZ</span></td><td>CW PAC بعد معالجة الملاحظات، مع تشغيل كهرباء GECOL واختبار فايبر HLC حيث يكونان مطلوبين</td><td class="who">CW Team Lead</td></tr>
+    <tr><td>4</td><td>RFI</td><td><b>RFI Readiness</b> <span class="en">BQ</span> من CW Completion (أو من PRE-CW Completion إن لم يكن على الموقع أعمال مدنية)</td><td>لا إيقاف قائم</td><td>الاستلام الابتدائي CW PAC ومعالجة الملاحظات، وتوصيل الكهرباء، وتوصيل الفايبر</td><td><b>Site RFI</b> <span class="en">BZ</span></td><td>CW PAC بعد معالجة الملاحظات، مع تشغيل كهرباء الشبكة الكهربائية واختبار فايبر الألياف الضوئية حيث يكونان مطلوبين</td><td class="who">CW Team Lead</td></tr>
     <tr><td>5</td><td>TE Installation</td><td><b>TE Installation Readiness</b> <span class="en">CA</span> من Site RFI (أو من Site Release إن لم تنطبق RFI)</td><td>تصريحا Access - TE و PTW - TE معتمدان وساريان، ولا إيقاف</td><td>المسح، و TE DN، وصرف المعدات من المخزن، والتوريد، والتركيب</td><td><b>TE Completion</b> <span class="en">CU</span></td><td>بنود التركيب Done أو N/A، وتاريخ انتهاء فعلي</td><td class="who">TE Team Lead · Inventory Supervisor</td></tr>
     <tr><td>6</td><td>On-Air</td><td><b>On-Air Readiness</b> <span class="en">CV</span> من TE Completion</td><td>تسجيل Commissioning Power Safe في Readiness & Handover (والبوابة تأخذ التاريخ الأحدث)</td><td>التشغيل التجريبي، وضبط الميكروويف، والربط، والقطع (Cutover) للمواقع المستبدلة</td><td><b>On-Air</b> <span class="en">DP</span></td><td>التشغيل التجريبي والربط منجزان، والميكروويف مضبوط ورخصته موجودة، والموقع الأم (Uplink) جاهز، وللمواقع المستبدلة MOP ونافذة قطع معتمدان</td><td class="who">TE Team Lead</td></tr>
     <tr><td>7</td><td>TE PAC</td><td><b>TE PAC Readiness</b> <span class="en">DQ</span> من On-Air</td><td>لا Stop Work على PTW - TE، ولا إيقاف</td><td>SSV، و HWID، و EIR، و PAT، والتحقق من NOC، و As-Built، والملاحظات</td><td><b>TE PAC</b> <span class="en">EL</span></td><td>SSV Pass، والاختبارات منجزة، والملاحظات معالجة، وتاريخ TE PAC فعلي</td><td class="who">TE Team Lead</td></tr>
@@ -223,7 +223,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:10px}
 
   <details><summary>الجاهزية RFI (مدني + كهرباء + فايبر) <span class="cols en">BQ:BZ</span> <span class="pill p-cw">CW Team Lead</span></summary><div class="body"><ul>
     <li><b>إدخال:</b> CW PAC مخطط، والملاحظات، و As-Built، و CW PAC فعلي (BR:BV).</li>
-    <li><b>محسوب:</b> حالة GECOL (BW) من ورقة GECOL، وحالة الفايبر (BX) من ورقة HLC.</li>
+    <li><b>محسوب:</b> حالة الشبكة الكهربائية (BW) من ورقة الشبكة الكهربائية، وحالة الفايبر (BX) من ورقة الألياف الضوئية.</li>
     <li><b>المعلم:</b> Site RFI (BZ): CW PAC بعد معالجة الملاحظات، مع تشغيل الكهرباء واختبار الفايبر حيث يكونان مطلوبين.</li></ul></div></details>
 
   <details><summary>تركيب الاتصالات <span class="cols en">CA:CU</span> <span class="pill p-te">TE Team Lead</span></summary><div class="body"><ul>
@@ -262,8 +262,8 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:10px}
     <tr><td class="en">Acquisition</td><td>مرشح</td><td>المرشح، والإحداثيات، و SAR، والاختيار (Selected = Yes لمرشح واحد فقط)، والعقد وتاريخ توقيعه، وانتهاء الإيجار</td><td>Acquisition Date و Site Release</td><td class="who">RF & Design / Acquisition Team Lead</td></tr>
     <tr><td class="en">PR-PO</td><td>أمر شراء</td><td>Scope، ورقم PR وتاريخه، ورقم PO / WO وتاريخه، والمقاول، والفريق، و Order Status. ويُسجَّل المقاولون والفرق في جدوليهما</td><td>حالة PR و PO، والمقاول، والفريق، والمورد</td><td class="who">Project Support</td></tr>
     <tr><td class="en">Permits & HSE</td><td>تصريح</td><td>النوع (Access أو PTW لكل من CW و TE)، والحالة، وتاريخا السريان، وفحوص السلامة (JSA، Work at Height، LOTO…)، و Stop Work</td><td>تواريخ الدخول وبوابات الجاهزية</td><td class="who">CW Team Lead · TE Team Lead</td></tr>
-    <tr><td class="en">GECOL</td><td>موقع</td><td>المسح، والمخطط، والإشعار، و MOS، وانتهاء التركيب، والقبول، ورقم العداد، و Power-On</td><td>حالة GECOL و RFI</td><td class="who">CW Team Lead</td></tr>
-    <tr><td class="en">HLC</td><td>موقع</td><td>رقم الطلب وتاريخه، و Fiber Status، وتاريخ التركيب، واختبار وصلة TX</td><td>حالة الفايبر و RFI</td><td class="who">CW Team Lead</td></tr>
+    <tr><td class="en">الشبكة الكهربائية</td><td>موقع</td><td>المسح، والمخطط، والإشعار، و MOS، وانتهاء التركيب، والقبول، ورقم العداد، و Power-On</td><td>حالة الشبكة الكهربائية و RFI</td><td class="who">CW Team Lead</td></tr>
+    <tr><td class="en">الألياف الضوئية</td><td>موقع</td><td>رقم الطلب وتاريخه، و Fiber Status، وتاريخ التركيب، واختبار وصلة TX</td><td>حالة الفايبر و RFI</td><td class="who">CW Team Lead</td></tr>
     <tr><td class="en">As-Built</td><td>موقع</td><td>الكميات، و Configuration (WL / MW / IP / PWR)، و RSL، وبيانات الطاقة والبطاريات</td><td>Configuration وانحراف RSL</td><td class="who">CW Team Lead · TE Team Lead</td></tr>
     <tr><td class="en">WH · WH Serials</td><td>مستند / رقم تسلسلي</td><td>النوع (PL، و CW DN و TE DN، و RN…)، ورقم المستند، والتاريخ، والموقع، والكميات لكل صنف، والرقم التسلسلي وأرقام DN و RN</td><td>اكتمال الصرف والوحدات الكاملة</td><td class="who">Inventory Supervisor</td></tr>
     <tr><td class="en">Quality Inspections</td><td>سجل</td><td>النوع (QC، Snag، ITP، NCR)، والمرحلة، والنشاط، والخطورة، والتواريخ، والنتيجة، والسبب والإجراء</td><td>بوابات PAC والإغلاق (السجلات المعيقة)</td><td class="who">CW Team Lead · TE Team Lead</td></tr>
@@ -325,7 +325,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:10px}
     <tr><td>PR-PO (أوامر الشراء والمقاولون)</td><td>R</td><td>—</td><td>V</td><td>V</td><td>—</td><td>E</td></tr>
     <tr><td>Permits & HSE</td><td>V</td><td>—</td><td>E</td><td>E</td><td>—</td><td>—</td></tr>
     <tr><td>Master · CW و RFI (AM:BV)</td><td>V</td><td>—</td><td>E / R</td><td>V</td><td>—</td><td>—</td></tr>
-    <tr><td>GECOL · HLC</td><td>V</td><td>—</td><td>E / R</td><td>V</td><td>—</td><td>—</td></tr>
+    <tr><td>Grid power · Optical fiber</td><td>V</td><td>—</td><td>E / R</td><td>V</td><td>—</td><td>—</td></tr>
     <tr><td>Master · TE و On-Air و TE PAC (CC:EL)</td><td>V</td><td>V</td><td>—</td><td>E / R</td><td>—</td><td>—</td></tr>
     <tr><td>Optimization و KPI (EO:EQ)</td><td>V</td><td>E / R</td><td>—</td><td>V</td><td>—</td><td>—</td></tr>
     <tr><td>WH · WH Serials</td><td>V</td><td>—</td><td>V</td><td>V</td><td>E / R</td><td>—</td></tr>
@@ -343,7 +343,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:10px}
     <tr><th>الدور الرئيسي</th><th>الأدوار الفرعية التابعة له</th><th>نطاقه في الماستر</th></tr>
     <tr><td><b>Project Manager</b></td><td>—</td><td>اعتماد النطاق والخطة والتغييرات والمخاطر والإغلاق النهائي</td></tr>
     <tr><td><b>RF & Design / Acquisition Team Lead</b></td><td>RF Engineer · Acquisition Team</td><td>RF & Design، و Acquisition، و Site Release، و Optimization و KPI</td></tr>
-    <tr><td><b>CW Team Lead</b></td><td>Site Engineers · Power Engineer · GECOL Power Team · HLC Fiber Team</td><td>PRE-CW، و CW، و RFI، و GECOL، و HLC، وتصاريح CW، و FAC المدني</td></tr>
+    <tr><td><b>CW Team Lead</b></td><td>Site Engineers · Power Engineer · Grid power Power Team · Optical fiber Fiber Team</td><td>PRE-CW، و CW، و RFI، و الشبكة الكهربائية، و الألياف الضوئية، وتصاريح CW، و FAC المدني</td></tr>
     <tr><td><b>TE Team Lead</b></td><td>MW Engineer · Site Engineers · HOTO Engineer</td><td>TE Installation، و On-Air، و TE PAC، و HOTO، وتصاريح TE، و FAC الاتصالات</td></tr>
     <tr><td><b>Inventory Supervisor</b></td><td>—</td><td>WH، و WH Serials، وصرف المعدات، ومطابقة المواد</td></tr>
     <tr><td><b>Project Support</b></td><td>Project Procurement Team</td><td>PR-PO، و Change Control، و Baseline، و Setting، و Report Date، وفحوص Data Quality</td></tr>

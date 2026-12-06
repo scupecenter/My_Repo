@@ -211,17 +211,17 @@ const RG={
   f:[['type','Type','sel',1,['PR','PO','WO']],['site','Site','site',1],['party','Contractor / supplier','text',1],['desc','Description','text',1],['value','Value (LYD)','num',1],['date','Requested date','date',1],['ref','External reference','text',0]]},
  risks:{idx:18,pre:'RSK',newOK:1,sub:'Risks with probability, impact and a mitigation owner.',cols:['id','title','cat','score','owner','due'],
   f:[['title','Risk','text',1],['site','Site','site',0],['cat','Category','sel',1,['Schedule','Cost','Safety','Quality','Permits','Supply']],['prob','Probability (1 to 5)','num',1],['imp','Impact (1 to 5)','num',1],['owner','Owner','user',1],['mit','Mitigation','text',1],['due','Review date','date',0]]},
- gecol:{idx:12,pre:'GEC',cols:[],f:[['pr','PR date','date',0],['survey','Survey','date',0],['install','Installation','date',0],['powerOn','Power-On','date',0]]}};
-RG.risks.idx=10+MXROWS.findIndex(r=>r[0]==='risks');RG.procurement.idx=10+MXROWS.findIndex(r=>r[0]==='procurement');RG.gecol.idx=10+MXROWS.findIndex(r=>r[0]==='gecol');
+ grid_power:{idx:12,pre:'GEC',cols:[],f:[['pr','PR date','date',0],['survey','Survey','date',0],['install','Installation','date',0],['powerOn','Power-On','date',0]]}};
+RG.risks.idx=10+MXROWS.findIndex(r=>r[0]==='risks');RG.procurement.idx=10+MXROWS.findIndex(r=>r[0]==='procurement');RG.grid_power.idx=10+MXROWS.findIndex(r=>r[0]==='grid_power');
 const RGD={procurement:[],risks:[]};
 (()=>{const ss=SITES.slice(0,40),st=['done','done','open','review','approve','done','open','review','done','approve','done','open','done','review'];
  for(let k=0;k<14;k++){const s=ss[(k*3)%ss.length];RGD.procurement.push({id:'PRC-'+String(k+1).padStart(4,'0'),type:['PR','PO','WO'][k%3],site:s.id,party:s.contractor,desc:['Cable tray set','Grounding kit','Tower painting','Anchor bolts','Civil works package'][k%5],value:String(4000+k*1350),date:addDays(TODAY,-40+k*2),ref:k%3?'PO-26-'+(400+k):'',wf:{state:st[k],hist:[],notes:[],by:'1103'}})}
- const rk=[['Permit delay at airport-adjacent sites','Permits',4,4],['Power-On delay (GECOL)','Schedule',4,3],['Cable theft at Sebha sites','Supply',3,4],['Contractor capacity in Zawia','Schedule',3,3],['Tower painting quality','Quality',2,3],['Lifting incidents','Safety',2,5],['Currency rate on imported items','Cost',3,3],['Access road flooding','Schedule',2,2]];
+ const rk=[['Permit delay at airport-adjacent sites','Permits',4,4],['Power-On delay (Grid power)','Schedule',4,3],['Cable theft at Sebha sites','Supply',3,4],['Contractor capacity in Zawia','Schedule',3,3],['Tower painting quality','Quality',2,3],['Lifting incidents','Safety',2,5],['Currency rate on imported items','Cost',3,3],['Access road flooding','Schedule',2,2]];
  rk.forEach((r,k)=>RGD.risks.push({id:'RSK-'+String(k+1).padStart(4,'0'),title:r[0],site:'',cat:r[1],prob:String(r[2]),imp:String(r[3]),owner:['1102','1203','1305','1204'][k%4],mit:'Weekly follow-up with the owner',due:addDays(TODAY,7+k*5),wf:{state:['done','open','review','approve','done','done','open','done'][k],hist:[],notes:[],by:'1103'}}));
- GECOL.forEach((g,k)=>{g.wf={state:k%11===3?'open':k%13===5?'review':k%17===7?'approve':'done',hist:[],notes:[],by:'1103'}})})();
-const rgRecs=k=>k==='gecol'?GECOL.filter(g=>mySites().some(s=>s.id===g.site)):RGD[k].filter(r=>!r.site||mySites().some(s=>s.id===r.site));
-const rgId=(k,r)=>k==='gecol'?'GEC-'+r.site:r.id;
-const rgFind=(k,id)=>(k==='gecol'?GECOL:RGD[k]||[]).find(r=>rgId(k,r)===id);
+ GRID_POWER.forEach((g,k)=>{g.wf={state:k%11===3?'open':k%13===5?'review':k%17===7?'approve':'done',hist:[],notes:[],by:'1103'}})})();
+const rgRecs=k=>k==='grid_power'?GRID_POWER.filter(g=>mySites().some(s=>s.id===g.site)):RGD[k].filter(r=>!r.site||mySites().some(s=>s.id===r.site));
+const rgId=(k,r)=>k==='grid_power'?'GEC-'+r.site:r.id;
+const rgFind=(k,id)=>(k==='grid_power'?GRID_POWER:RGD[k]||[]).find(r=>rgId(k,r)===id);
 const rgHold=(k,lv)=>expand(MX[RG[k].idx][lv],null);
 const rgMine=(k,lv)=>{const u=me();return !!u&&rgHold(k,lv).some(h=>h.id===u.id)&&permOK(u,lv)};
 const rgLv=k=>lvlsOf(RG[k].idx);
@@ -251,7 +251,7 @@ function renderRg(){let d=$('#rdrawer');if(!S.rg||!me()){d&&d.remove();$('#rscri
  const wf=lv.map(L=>{const done=st==='done'||(L==='entry'&&st!=='open')||(L==='review'&&st==='approve');const now=!done&&rgLvOf(r)===L&&st!=='done';const sk=(r.wf.skipped||[]).includes(L);const hs=rgHold(k,L);
   return`<span class="stp ${sk?'skip done':done?'done':now?'now'+(L==='entry'?' ent':''):''}">${done&&!sk?ic('check'):now?ic('clock'):''}${lvName(L)}${hs.length&&!done?`: ${esc(hs.slice(0,2).map(h=>h.name.split(' ')[0]).join(', '))}${hs.length>2?'…':''}`:''}${sk?' ('+t('skipped')+')':''}</span>`}).join(ic('chev','flip'));
  const meta=REGS.find(x=>x[0]===k);
- d.innerHTML=`<div class="dh"><div style="flex:1;min-width:0"><div class="hint">${t(meta[1])}</div><h3 style="font-size:var(--text-2xl)"><span class="mono">${esc(id)}</span> ${k==='gecol'?esc(r.contractor):esc(r.title||r.desc||'')}</h3><div class="row wrap" style="margin-top:6px">${rgPill(k,r)}${k==='risks'?`<span class="chip" id="rgscore">${t('Score')} ${rgScore(r)}</span>`:''}${k==='gecol'?`<a class="chip" href="#/site/${esc(r.site)}">${esc(r.site)}</a>`:''}</div></div><button class="ibtn" data-act="rgclose" aria-label="${t('Close')}">${ic('x')}</button></div>
+ d.innerHTML=`<div class="dh"><div style="flex:1;min-width:0"><div class="hint">${t(meta[1])}</div><h3 style="font-size:var(--text-2xl)"><span class="mono">${esc(id)}</span> ${k==='grid_power'?esc(r.contractor):esc(r.title||r.desc||'')}</h3><div class="row wrap" style="margin-top:6px">${rgPill(k,r)}${k==='risks'?`<span class="chip" id="rgscore">${t('Score')} ${rgScore(r)}</span>`:''}${k==='grid_power'?`<a class="chip" href="#/site/${esc(r.site)}">${esc(r.site)}</a>`:''}</div></div><button class="ibtn" data-act="rgclose" aria-label="${t('Close')}">${ic('x')}</button></div>
  <div class="db">${r.wf.rejected&&st!=='done'?`<div class="banner late">${ic('undo')}<div><b>${t('Returned by')} ${esc((U2[r.wf.rejected.by]||{}).name||'')}:</b> ${esc(r.wf.rejected.note)}</div></div>`:''}
  <div class="sect"><h4>${ic('user')} ${t('Ball in court')}</h4>${st==='done'?'<span class="mute">—</span>':`<div class="row wrap">${rgHold(k,rgLvOf(r)).slice(0,6).map(h=>`<span class="chip">${av(h)} ${emp(h)}</span>`).join('')||`<span class="err">${t('Nobody assigned')}</span>`}<span class="hint">${lvName(rgLvOf(r))}</span></div>`}</div>
  <div class="sect"><h4>${ic('list')} ${t('Approval path')}</h4><div class="wf">${wf}</div></div>

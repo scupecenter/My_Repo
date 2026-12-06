@@ -209,7 +209,7 @@ function PublishDialog({
   );
 }
 
-const SLA_END_EVENTS = ["gecol.installation_finish", "hlc.installation_date", "hlc.in_service_date", "task.layout_submitted_date"] as const;
+const SLA_END_EVENTS = ["grid_power.installation_finish", "optical_fiber.installation_date", "optical_fiber.in_service_date", "task.layout_submitted_date"] as const;
 
 function Editor({ id, pin }: { id: string; pin: () => void }) {
   const { t, i18n } = useTranslation();

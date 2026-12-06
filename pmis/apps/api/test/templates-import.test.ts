@@ -5,27 +5,27 @@ import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { startApp, superDb } from './helpers';
-import { GECOL, G, Team, approveAll, createRec, post, recPath } from './reg-helpers';
+import { GRID_POWER, G, Team, approveAll, createRec, post, recPath } from './reg-helpers';
 import { CellMap, day, downloadTemplate, fillTemplate, getBinary, load, tplTeam, uploadFile } from './tpl-helpers';
 import { actor, addAssignment, makeSite, plainAdmin } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
 /**
- * Migration 0037: approved-template entry. Registers: GECOL (one record per site, key = Site ID), Procurement and Meetings for the version rule.
+ * Migration 0037: approved-template entry. Registers: Grid power (one record per site, key = Site ID), Procurement and Meetings for the version rule.
  * The suites that rewrite register cells and fields share one advisory lock (770101), so a field added here is seen by nobody else.
  * Dates are fixed past dates; nothing depends on the weekday or the collation.
  */
 let app: NestExpressApplication;
 let db: PgClient;
 
-/** 0061 (Q146): a GECOL record is approved with its party and an active contract for GECOL; rows of a file name it by its unique name. */
-let gecolParty = '';
-const GECOL_UNIT = `TPL GECOL Unit ${process.pid}-${Date.now()}`;
+/** 0061 (Q146): a Grid power record is approved with its party and an active contract for Grid power; rows of a file name it by its unique name. */
+let gridPowerParty = '';
+const GRID_POWER_UNIT = `TPL Grid power Unit ${process.pid}-${Date.now()}`;
 
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  gecolParty = await partyWithContract(db, { name: GECOL_UNIT, type: 'gecol', scopes: ['GECOL'] });
+  gridPowerParty = await partyWithContract(db, { name: GRID_POWER_UNIT, type: 'grid_power', scopes: ['GRID_POWER'] });
 });
 beforeEach(async () => {
   await db.query('SELECT pg_advisory_lock(770101)');
@@ -41,7 +41,7 @@ afterAll(async () => {
 const R = 5;
 const OUT = 3; // a region none of the callers holds
 const colOf = (ws: { getRow: (n: number) => { cellCount: number; getCell: (c: number) => { value: unknown } } }, header: string): number => { for (let c = 1; c <= ws.getRow(1).cellCount; c++) if (String(ws.getRow(1).getCell(c).value) === header) return c; throw new Error('no column ' + header); };
-const H = { site: 'Site ID', pr: 'GECOL PR No.', req: 'GECOL Request Date', remark: 'Remark', recordId: 'Record ID', survey: 'Survey Date', contractor: 'GECOL Contractor' } as const;
+const H = { site: 'Site ID', pr: 'Grid power PR No.', req: 'Grid power Request Date', remark: 'Remark', recordId: 'Record ID', survey: 'Survey Date', contractor: 'Grid power Contractor' } as const;
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 const rowsOf = async (api: Team['entry']['api'], id: string, query = ''): Promise<Record<string, any>[]> => {
@@ -53,34 +53,34 @@ const logRows = (reason: string): Promise<{ message: string; source: string; con
   q(db, `SELECT message, source, context, user_id FROM system_log WHERE source = 'template-check' AND context ->> 'reason' = $1 ORDER BY id DESC LIMIT 5`, [reason]);
 
 async function approved(t: Team, site: { id: string }, extra: Record<string, unknown> = {}): Promise<Record<string, any>> {
-  const c = await createRec(t, { ...GECOL, ...extra }, { site_id: site.id, external_party_id: gecolParty });
+  const c = await createRec(t, { ...GRID_POWER, ...extra }, { site_id: site.id, external_party_id: gridPowerParty });
   return approveAll(t, c.id, c.version);
 }
 
 describe('catalogue and download', () => {
   it('lists the templates of the registers the caller may use and downloads the current version with a hidden _tpl sheet', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const list = await t.entry.api.call('get', '/templates');
     expect(list.status).toBe(200);
     const ids = list.body.items.map((i: { template_id: string }) => i.template_id);
-    expect(ids).toEqual(['TPL-GECOL']);                                    // only the register this person holds
-    const gecol = list.body.items[0];
-    expect(gecol).toMatchObject({ kind: 'data_import', register_key: 'gecol', is_active: true });
-    expect(gecol.current_version).toBeGreaterThanOrEqual(1);
-    expect(gecol.versions[0]).toMatchObject({ version: gecol.current_version });
+    expect(ids).toEqual(['TPL-GRID-POWER']);                                    // only the register this person holds
+    const grid_power = list.body.items[0];
+    expect(grid_power).toMatchObject({ kind: 'data_import', register_key: 'grid_power', is_active: true });
+    expect(grid_power.current_version).toBeGreaterThanOrEqual(1);
+    expect(grid_power.versions[0]).toMatchObject({ version: grid_power.current_version });
 
-    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER');
     expect(dl.status).toBe(200);
     expect(dl.headers['content-type']).toContain('spreadsheetml.sheet');
-    expect(dl.headers['content-disposition']).toMatch(/^attachment; filename="TPL-GECOL_v\d+_\d{4}-\d{2}-\d{2}\.xlsx"$/);
+    expect(dl.headers['content-disposition']).toMatch(/^attachment; filename="TPL-GRID-POWER_v\d+_\d{4}-\d{2}-\d{2}\.xlsx"$/);
     const wb = await load(dl.buffer);
     const tpl = wb.getWorksheet('_tpl')!;
     expect(tpl.state).toBe('veryHidden');
     const kv = new Map<string, unknown>();
     tpl.eachRow((r) => kv.set(String(r.getCell(1).value), r.getCell(2).value));
-    expect(kv.get('template_id')).toBe('TPL-GECOL');
-    expect(Number(kv.get('version'))).toBe(gecol.current_version);
-    expect(kv.get('register_key')).toBe('gecol');
+    expect(kv.get('template_id')).toBe('TPL-GRID-POWER');
+    expect(Number(kv.get('version'))).toBe(grid_power.current_version);
+    expect(kv.get('register_key')).toBe('grid_power');
     expect(kv.get('prefilled')).toBe('no');
     // the checksum of the header row is the one of the issued version
     const data = wb.getWorksheet('Data')!;
@@ -89,7 +89,7 @@ describe('catalogue and download', () => {
     expect(sha(headers.join('\u001f'))).toBe(kv.get('header_checksum'));
     expect(headers[0]).toBe('Site ID');
     expect(headers.at(-1)).toBe('Record ID');
-    expect(headers).toContain('GECOL PR No.');
+    expect(headers).toContain('Grid power PR No.');
     // locked headers (the sheet is protected), a hidden list sheet, validation for dates, an instructions sheet
     expect((data as unknown as { sheetProtection: unknown }).sheetProtection).toBeTruthy();
     expect(wb.getWorksheet('_lists')!.state).toBe('veryHidden');
@@ -97,27 +97,27 @@ describe('catalogue and download', () => {
     const model = (data as unknown as { dataValidations: { model: Record<string, { type: string }> } }).dataValidations.model;
     expect(Object.values(model).some((v) => v.type === 'date')).toBe(true);
     // every download is audited
-    const au = await q<{ after: { version: number; prefill: boolean } }>(db, `SELECT after FROM audit_log WHERE action = 'template_download' AND entity_id = 'TPL-GECOL' AND actor_id = $1`, [t.entry.user.id]);
+    const au = await q<{ after: { version: number; prefill: boolean } }>(db, `SELECT after FROM audit_log WHERE action = 'template_download' AND entity_id = 'TPL-GRID-POWER' AND actor_id = $1`, [t.entry.user.id]);
     expect(au).toHaveLength(1);
-    expect(au[0]!.after).toMatchObject({ version: gecol.current_version, prefill: false });
+    expect(au[0]!.after).toMatchObject({ version: grid_power.current_version, prefill: false });
   });
 
   it('P3: says what changed between two versions of a template (added, removed, renamed columns by code), read only and in scope only', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const cur = (await t.entry.api.call('get', '/templates')).body.items[0].current_version as number;
-    const now = await t.entry.api.call('get', '/templates/TPL-GECOL/changes');
+    const now = await t.entry.api.call('get', '/templates/TPL-GRID-POWER/changes');
     expect(now.status).toBe(200);
-    expect(now.body).toMatchObject({ template_id: 'TPL-GECOL', to: cur });
+    expect(now.body).toMatchObject({ template_id: 'TPL-GRID-POWER', to: cur });
     for (const k of ['added', 'removed', 'renamed']) expect(Array.isArray(now.body[k])).toBe(true);
     expect(now.body.from).toBe(cur > 1 ? cur - 1 : null);
     if (cur === 1) expect([now.body.added, now.body.removed, now.body.renamed]).toEqual([[], [], []]);
     // a version that was never issued, a malformed id and a malformed version
-    expect((await t.entry.api.call('get', `/templates/TPL-GECOL/changes?to=${cur + 50}`)).status).toBe(404);
+    expect((await t.entry.api.call('get', `/templates/TPL-GRID-POWER/changes?to=${cur + 50}`)).status).toBe(404);
     expect((await t.entry.api.call('get', '/templates/nope/changes')).status).toBe(404);
-    expect((await t.entry.api.call('get', '/templates/TPL-GECOL/changes?from=abc')).status).toBe(422);
+    expect((await t.entry.api.call('get', '/templates/TPL-GRID-POWER/changes?from=abc')).status).toBe(422);
     // somebody who holds no register module does not see the template
     const nobody = await actor(app, db, { grants: G('templates', 'view'), regions: [R], modules: null });
-    expect((await nobody.api.call('get', '/templates/TPL-GECOL/changes')).status).toBe(404);
+    expect((await nobody.api.call('get', '/templates/TPL-GRID-POWER/changes')).status).toBe(404);
   });
 
   it('keeps the list fields as drop-downs and refuses a caller without the right (permission denied)', async () => {
@@ -147,18 +147,18 @@ describe('catalogue and download', () => {
   });
 
   it('pre-fills the records in force, only inside the caller regions, and for one task site', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const s1 = t.site;
     const s2 = await makeSite(db, R, { prefix: 'TPL' });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s2.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [s2.id]);
     await approved(t, s1, { remark: 'first' });
     await approved({ ...t, site: s2 }, s2, { pr_no: 'GP-2' });
     // a record of a region the caller does not hold (written as the superuser)
     const far = await makeSite(db, OUT, { prefix: 'FAR' });
-    await db.query(`INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, levels_required, data) VALUES (gen_random_uuid(), 'gecol', $1, $2, 'approved', true, 2, $3)`,
+    await db.query(`INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, levels_required, data) VALUES (gen_random_uuid(), 'grid_power', $1, $2, 'approved', true, 2, $3)`,
       [far.id, OUT, JSON.stringify({ pr_no: 'GP-FAR', request_date: '2026-01-05' })]);
 
-    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL', '?prefill=true');
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER', '?prefill=true');
     expect(dl.status).toBe(200);
     const ws = (await load(dl.buffer)).getWorksheet('Data')!;
     const codes: string[] = [];
@@ -171,7 +171,7 @@ describe('catalogue and download', () => {
     expect(ws.getRow(row).getCell(3).value).toEqual(day('2026-01-05'));
     expect(String(ws.getRow(row).getCell(colOf(ws, H.recordId)).value)).toMatch(/^[0-9a-f-]{36}$/);        // Record ID
 
-    const one = await downloadTemplate(t.entry.api, 'TPL-GECOL', `?site_ids=${s2.id}`);
+    const one = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER', `?site_ids=${s2.id}`);
     const ws1 = (await load(one.buffer)).getWorksheet('Data')!;
     const only: string[] = [];
     ws1.eachRow((r, n) => { if (n > 1 && r.getCell(1).value) only.push(String(r.getCell(1).value)); });
@@ -185,9 +185,9 @@ describe('catalogue and download', () => {
 
 describe('upload: rejections are logged and make no batch', () => {
   it('rejects a file without a _tpl sheet, with the reason in the System Log, and creates no batch', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const wb = new ExcelJS.Workbook();
-    wb.addWorksheet('Data').addRow(['Site ID', 'GECOL PR No.']);
+    wb.addWorksheet('Data').addRow(['Site ID', 'Grid power PR No.']);
     const before = await q<{ n: string }>(db, 'SELECT count(*)::text AS n FROM import_batches WHERE uploaded_by = $1', [t.entry.user.id]);
     const res = await uploadFile(t.entry.api, Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), 'plain.xlsx');
     expect(res.status).toBe(422);
@@ -201,14 +201,14 @@ describe('upload: rejections are logged and make no batch', () => {
   });
 
   it('rejects a changed header row and a forged _tpl (checksum), and a file of another template than the selected one', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
-    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER');
     // tampered header
-    const renamed = await fillTemplate(dl.buffer, [], { edit: (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(2).value = 'GECOL PR Number'; } });
+    const renamed = await fillTemplate(dl.buffer, [], { edit: (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(2).value = 'Grid power PR Number'; } });
     let res = await uploadFile(t.entry.api, renamed);
     expect(res.status).toBe(422);
     expect(res.body).toMatchObject({ code: 'template_rejected', reason: 'checksum_mismatch' });
-    expect((await logRows('checksum_mismatch'))[0]!.context).toMatchObject({ template_id: 'TPL-GECOL' });
+    expect((await logRows('checksum_mismatch'))[0]!.context).toMatchObject({ template_id: 'TPL-GRID-POWER' });
     // an extra column to the right
     const wider = await fillTemplate(dl.buffer, [], { edit: (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(40).value = 'Extra'; } });
     expect((await uploadFile(t.entry.api, wider)).body).toMatchObject({ reason: 'checksum_mismatch' });
@@ -216,14 +216,14 @@ describe('upload: rejections are logged and make no batch', () => {
     const forged = await fillTemplate(dl.buffer, [], { edit: (wb) => { wb.getWorksheet('_tpl')!.getRow(6).getCell(2).value = 'f'.repeat(64); } });
     expect((await uploadFile(t.entry.api, forged)).body).toMatchObject({ reason: 'checksum_mismatch' });
     // a _tpl that names another template (with that template's current version): the headers do not match it, and the selected template is checked first
-    const hlcVersion = (await t.entry.api.call('get', '/templates')).body.items.find((i: { template_id: string }) => i.template_id === 'TPL-HLC')?.current_version
-      ?? (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-HLC'`))[0]!.v;
+    const opticalFiberVersion = (await t.entry.api.call('get', '/templates')).body.items.find((i: { template_id: string }) => i.template_id === 'TPL-OPTICAL-FIBER')?.current_version
+      ?? (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-OPTICAL-FIBER'`))[0]!.v;
     const other = await fillTemplate(dl.buffer, [], { edit: (wb) => {
       const s = wb.getWorksheet('_tpl')!;
-      s.getRow(1).getCell(2).value = 'TPL-HLC';
-      s.eachRow((r) => { if (String(r.getCell(1).value) === 'version') r.getCell(2).value = hlcVersion; });
+      s.getRow(1).getCell(2).value = 'TPL-OPTICAL-FIBER';
+      s.eachRow((r) => { if (String(r.getCell(1).value) === 'version') r.getCell(2).value = opticalFiberVersion; });
     } });
-    res = await uploadFile(t.entry.api, other, 'x.xlsx', { template_id: 'TPL-GECOL' });
+    res = await uploadFile(t.entry.api, other, 'x.xlsx', { template_id: 'TPL-GRID-POWER' });
     expect(res.body).toMatchObject({ code: 'template_rejected', reason: 'wrong_template' });
     res = await uploadFile(t.entry.api, other);
     expect(res.body).toMatchObject({ reason: 'checksum_mismatch' });
@@ -232,19 +232,19 @@ describe('upload: rejections are logged and make no batch', () => {
     expect((await uploadFile(t.entry.api, unknown)).body).toMatchObject({ reason: 'template_unknown_or_inactive' });
     const junk = await fillTemplate(dl.buffer, [], { edit: (wb) => { wb.getWorksheet('_tpl')!.getRow(2).getCell(2).value = 'two'; } });
     expect((await uploadFile(t.entry.api, junk)).body).toMatchObject({ reason: 'tpl_invalid' });
-    const inactive = await db.query(`UPDATE template_definitions SET is_active = false WHERE template_id = 'TPL-GECOL'`);
+    const inactive = await db.query(`UPDATE template_definitions SET is_active = false WHERE template_id = 'TPL-GRID-POWER'`);
     expect(inactive.rowCount).toBe(1);
     try {
       expect((await uploadFile(t.entry.api, dl.buffer)).body).toMatchObject({ reason: 'template_unknown_or_inactive' });
-      expect((await downloadTemplate(t.entry.api, 'TPL-GECOL')).status).toBe(404);
+      expect((await downloadTemplate(t.entry.api, 'TPL-GRID-POWER')).status).toBe(404);
     } finally {
-      await db.query(`UPDATE template_definitions SET is_active = true WHERE template_id = 'TPL-GECOL'`);
+      await db.query(`UPDATE template_definitions SET is_active = true WHERE template_id = 'TPL-GRID-POWER'`);
     }
   });
 
   it('rejects macros, other formats, text files, oversize files and formulas', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
-    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER');
     expect((await uploadFile(t.entry.api, dl.buffer, 'filled.xlsm')).body).toMatchObject({ code: 'template_rejected', reason: 'macros_not_allowed' });
     expect((await uploadFile(t.entry.api, dl.buffer, 'filled.xlsb')).body).toMatchObject({ reason: 'macros_not_allowed' });
     expect((await uploadFile(t.entry.api, dl.buffer, 'filled.csv')).body).toMatchObject({ reason: 'not_xlsx' });
@@ -276,7 +276,7 @@ describe('upload: rejections are logged and make no batch', () => {
     }
     // a formula is a cell error of its row; the rest of the file goes on
     const site = await makeSite(db, R, { prefix: 'TPL' });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [site.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [site.id]);
     const f = await fillTemplate(dl.buffer, [{ [H.site]: site.code, [H.pr]: { formula: '1+1', result: 2 } as unknown as ExcelJS.CellValue, [H.req]: day('2026-01-05') }]);
     const res = await uploadFile(t.entry.api, f);
     expect(res.status).toBe(202);
@@ -331,18 +331,18 @@ describe('upload: rejections are logged and make no batch', () => {
 
 describe('upload: staging, classification and the preview', () => {
   it('classifies create, update, unchanged and invalid rows, with the reasons per cell and the diff per field', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const s1 = t.site;
     const s2 = await makeSite(db, R, { prefix: 'TPL' });
     const s3 = await makeSite(db, R, { prefix: 'TPL' });
     const s4 = await makeSite(db, R, { prefix: 'TPL' });
-    for (const s of [s2, s3, s4]) await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s.id]);
+    for (const s of [s2, s3, s4]) await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [s.id]);
     const far = await makeSite(db, OUT, { prefix: 'FAR' });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [far.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [far.id]);
     const r1 = await approved(t, s1, { remark: 'old remark' });
     await approved({ ...t, site: s3 }, s3, { pr_no: 'GP-3' });
 
-    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL', `?site_ids=${s1.id},${s3.id}`);
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER', `?site_ids=${s1.id},${s3.id}`);
     // update the remark of s1 (matched by Record ID), leave s3 as it is, add s2 (new, matched by Site ID), and four bad rows
     const filled = await fillTemplate(dl.buffer, [
       { [H.site]: s2.code, [H.pr]: 'GP-2', [H.req]: day('2026-01-06'), [H.contractor]: 'Contractor Z' },
@@ -354,10 +354,10 @@ describe('upload: staging, classification and the preview', () => {
       const ws = wb.getWorksheet('Data')!;
       ws.eachRow((row, n) => { if (n > 1 && row.getCell(1).value === s1.code) row.getCell(colOf(ws, H.remark)).value = 'new remark'; });
     } });
-    const up = await uploadFile(t.entry.api, filled, 'gecol.xlsx');
+    const up = await uploadFile(t.entry.api, filled, 'grid_power.xlsx');
     expect(up.status).toBe(202);
     expect(up.headers.etag).toBe('"1"');
-    expect(up.body).toMatchObject({ template_id: 'TPL-GECOL', status: 'validated', register_key: 'gecol', file_name: 'gecol.xlsx', current_level: 1, levels_required: 2, version: 1 });
+    expect(up.body).toMatchObject({ template_id: 'TPL-GRID-POWER', status: 'validated', register_key: 'grid_power', file_name: 'grid_power.xlsx', current_level: 1, levels_required: 2, version: 1 });
     expect(up.body.counts).toMatchObject({ create: 1, update: 1, unchanged: 1, error: 4, pending: 2, approved: 0, rejected: 0 });
     expect(up.body.uploaded_by.id).toBe(t.entry.user.id);
 
@@ -391,7 +391,7 @@ describe('upload: staging, classification and the preview', () => {
     expect((await rowsOf(t.entry.api, up.body.id, '?action=error')).length).toBe(4);
     expect((await rowsOf(t.entry.api, up.body.id, '?action=update')).map((r) => r.id)).toEqual([upd.id]);
     expect((await rowsOf(t.entry.api, up.body.id, '?decision=pending')).length).toBe(2);
-    const list = await t.entry.api.call('get', '/import-batches?status=validated&template_id=TPL-GECOL');
+    const list = await t.entry.api.call('get', '/import-batches?status=validated&template_id=TPL-GRID-POWER');
     expect(list.status).toBe(200);
     expect(list.body.items.map((b: { id: string }) => b.id)).toContain(up.body.id);
     expect((await t.entry.api.call('get', '/import-batches?status=nope')).status).toBe(422);
@@ -405,7 +405,7 @@ describe('upload: staging, classification and the preview', () => {
     const nobody = await actor(app, db, { grants: G('templates', 'view'), regions: [R], modules: null });
     expect((await nobody.api.call('get', `/import-batches/${up.body.id}`)).status).toBe(404);
     expect((await nobody.api.call('get', '/import-batches')).body.items.map((b: { id: string }) => b.id)).not.toContain(up.body.id);
-    const noGrant = await actor(app, db, { grants: G('gecol', 'view'), regions: [R], modules: null });
+    const noGrant = await actor(app, db, { grants: G('grid_power', 'view'), regions: [R], modules: null });
     expect((await noGrant.api.call('get', `/import-batches/${up.body.id}`)).status).toBe(403);
     // P4 (0365): the in-file duplicate has its own count, and the error report brings the refused rows back in the template layout plus an Errors sheet
     expect(up.body.counts.duplicate).toBe(1);
@@ -421,10 +421,10 @@ describe('upload: staging, classification and the preview', () => {
   });
 
   it('refuses rows an uploader may not enter: a record of a register they hold no L1 on, and update rights', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     // somebody who may import and sees the register, but is not an entry holder of its Matrix row
-    const viewer = await actor(app, db, { level: 'entry', grants: [...G('gecol', 'view', 'create', 'edit'), ...TPL(), ], regions: [R], modules: null });
-    const dl = await downloadTemplate(viewer.api, 'TPL-GECOL');
+    const viewer = await actor(app, db, { level: 'entry', grants: [...G('grid_power', 'view', 'create', 'edit'), ...TPL(), ], regions: [R], modules: null });
+    const dl = await downloadTemplate(viewer.api, 'TPL-GRID-POWER');
     const filled = await fillTemplate(dl.buffer, [{ [H.site]: t.site.code, [H.pr]: 'GP-9', [H.req]: day('2026-01-06') }]);
     const up = await uploadFile(viewer.api, filled);
     expect(up.status).toBe(202);
@@ -432,12 +432,12 @@ describe('upload: staging, classification and the preview', () => {
     expect(rows[0]).toMatchObject({ action: 'error' });
     expect(rows[0]!.errors[0]).toMatchObject({ code: 'not_entry_holder' });
     // the caller may edit but not create: a new record is an error row (rights per row)
-    const noCreate = await actor(app, db, { level: 'entry', grants: [...G('gecol', 'view', 'edit'), ...TPL()], regions: [R], modules: null });
-    const up2 = await uploadFile(noCreate.api, (await fillTemplate((await downloadTemplate(noCreate.api, 'TPL-GECOL')).buffer, [{ [H.site]: t.site.code, [H.pr]: 'GP-9', [H.req]: day('2026-01-06') }])));
+    const noCreate = await actor(app, db, { level: 'entry', grants: [...G('grid_power', 'view', 'edit'), ...TPL()], regions: [R], modules: null });
+    const up2 = await uploadFile(noCreate.api, (await fillTemplate((await downloadTemplate(noCreate.api, 'TPL-GRID-POWER')).buffer, [{ [H.site]: t.site.code, [H.pr]: 'GP-9', [H.req]: day('2026-01-06') }])));
     expect((await rowsOf(noCreate.api, up2.body.id))[0]!.errors[0]).toMatchObject({ code: 'action_forbidden' });
     // the caller may neither create nor edit: the whole file is refused (and the refusal is logged)
-    const viewOnly = await actor(app, db, { level: 'entry', grants: [...G('gecol', 'view'), ...TPL()], regions: [R], modules: null });
-    const none = await uploadFile(viewOnly.api, (await fillTemplate((await downloadTemplate(viewOnly.api, 'TPL-GECOL')).buffer, [{ [H.site]: t.site.code, [H.pr]: 'GP-9', [H.req]: day('2026-01-06') }])));
+    const viewOnly = await actor(app, db, { level: 'entry', grants: [...G('grid_power', 'view'), ...TPL()], regions: [R], modules: null });
+    const none = await uploadFile(viewOnly.api, (await fillTemplate((await downloadTemplate(viewOnly.api, 'TPL-GRID-POWER')).buffer, [{ [H.site]: t.site.code, [H.pr]: 'GP-9', [H.req]: day('2026-01-06') }])));
     expect(none.status).toBe(422);
     expect(none.body).toMatchObject({ code: 'template_rejected', reason: 'import_not_allowed' });
     expect((await logRows('import_not_allowed'))[0]).toMatchObject({ user_id: viewOnly.user.id });
@@ -448,16 +448,16 @@ const TPL = (): [string, string][] => G('templates', 'view', 'import', 'download
 
 describe('batch: into the normal flow, row by row and all at once', () => {
   it('sends the valid rows as records into Entry then L2, approves row by row, and shows "via batch" in the audit and the history', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const s1 = t.site;
     const s2 = await makeSite(db, R, { prefix: 'TPL' });
     const s3 = await makeSite(db, R, { prefix: 'TPL' });
-    for (const s of [s2, s3]) await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s.id]);
+    for (const s of [s2, s3]) await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [s.id]);
     const base = await approved(t, s1, { remark: 'old' });
-    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL', `?site_ids=${s1.id}`);
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER', `?site_ids=${s1.id}`);
     const filled = await fillTemplate(dl.buffer, [
-      { [H.site]: s2.code, [H.pr]: 'GP-2', [H.req]: day('2026-01-06'), [H.contractor]: GECOL_UNIT },
-      { [H.site]: s3.code, [H.pr]: 'GP-3', [H.req]: day('2026-01-07'), [H.contractor]: GECOL_UNIT },
+      { [H.site]: s2.code, [H.pr]: 'GP-2', [H.req]: day('2026-01-06'), [H.contractor]: GRID_POWER_UNIT },
+      { [H.site]: s3.code, [H.pr]: 'GP-3', [H.req]: day('2026-01-07'), [H.contractor]: GRID_POWER_UNIT },
     ], { edit: (wb) => { (() => { const w = wb.getWorksheet('Data')!; return w.getRow(2).getCell(colOf(w, H.remark)); })().value = 'changed by file'; } });
     const up = await uploadFile(t.entry.api, filled, 'flow.xlsx');
     expect(up.body.counts).toMatchObject({ create: 2, update: 1, error: 0 });
@@ -495,9 +495,9 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(aud.map((a) => a.action)).toEqual(['register_record_new_version', 'register_record_update', 'register_record_submit']);
     expect(aud.every((a) => a.after.via === 'batch' && a.after.batch_id === id)).toBe(true);
     // the typed (approved) table keeps the approved value until the approval
-    expect((await q<{ remark: string }>(db, `SELECT remark FROM gecol_records WHERE id = $1`, [base.entity_id]))[0]!.remark).toBe('old');
+    expect((await q<{ remark: string }>(db, `SELECT remark FROM grid_power_records WHERE id = $1`, [base.entity_id]))[0]!.remark).toBe('old');
     // the record history of the API shows the batch row
-    const hist = await t.entry.api.call('get', recPath('gecol', upd.id, '/history'));
+    const hist = await t.entry.api.call('get', recPath('grid_power', upd.id, '/history'));
     expect(hist.body.items.map((s: { batch_row_id: string | null }) => s.batch_row_id).filter(Boolean)).toHaveLength(3);
 
     // the uploader holds only L1: approving is refused (not the holder)
@@ -517,7 +517,7 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(one.body).toMatchObject({ status: 'partially_approved', version: 3 });
     expect(one.body.counts).toMatchObject({ approved: 1, pending: 2 });
     expect(one.body.outcome).toMatchObject({ decided: 1, approved: 1, rejected: 0 });
-    expect((await q<{ remark: string; record_version: number }>(db, `SELECT remark, record_version FROM gecol_records WHERE id = $1`, [base.entity_id]))[0]).toMatchObject({ remark: 'changed by file', record_version: 2 });
+    expect((await q<{ remark: string; record_version: number }>(db, `SELECT remark, record_version FROM grid_power_records WHERE id = $1`, [base.entity_id]))[0]).toMatchObject({ remark: 'changed by file', record_version: 2 });
     const after = await q<{ state: string; is_current: boolean; approved_by: string }>(db, `SELECT state, is_current, approved_by FROM register_records WHERE id = $1`, [upd.id]);
     expect(after[0]).toMatchObject({ state: 'approved', is_current: true, approved_by: t.approve.user.id });
     expect((await rowsOf(t.entry.api, id, '?decision=approved')).map((r) => r.id)).toEqual([updRow.id]);
@@ -538,8 +538,8 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(all.status).toBe(200);
     expect(all.body).toMatchObject({ status: 'approved' });
     expect(all.body.counts).toMatchObject({ approved: 2, rejected: 1, pending: 0 });
-    expect((await q<{ pr_no: string }>(db, `SELECT pr_no FROM gecol_records WHERE site_id = $1`, [s2.id]))[0]!.pr_no).toBe('GP-2');
-    expect((await q(db, `SELECT 1 FROM gecol_records WHERE site_id = $1`, [s3.id])).length).toBe(0);          // the returned row is not in force
+    expect((await q<{ pr_no: string }>(db, `SELECT pr_no FROM grid_power_records WHERE site_id = $1`, [s2.id]))[0]!.pr_no).toBe('GP-2');
+    expect((await q(db, `SELECT 1 FROM grid_power_records WHERE site_id = $1`, [s3.id])).length).toBe(0);          // the returned row is not in force
     // decisions on a finished batch
     expect((await t.approve.api.call('post', `/import-batches/${id}/decisions`, { action: 'approve', scope: 'all' }, { 'If-Match': `"${all.body.version}"` })).status).toBe(409);
     // the audit of the decision
@@ -548,17 +548,17 @@ describe('batch: into the normal flow, row by row and all at once', () => {
   });
 
   it('holds a row whose record still has an open version: "approve all" lists it and leaves it, and a later send releases it', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const s1 = t.site;
     const s2 = await makeSite(db, R, { prefix: 'TPL' });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s2.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [s2.id]);
     const base1 = await approved(t, s1, { remark: 'v1' });
     await approved({ ...t, site: s2 }, s2, { pr_no: 'GP-2' });
     // a manual new version of the first record is open (a draft in Entry)
-    const nv = await t.entry.api.call('post', recPath('gecol', base1.id, '/versions'), undefined, { 'If-Match': `"${base1.version}"` });
+    const nv = await t.entry.api.call('post', recPath('grid_power', base1.id, '/versions'), undefined, { 'If-Match': `"${base1.version}"` });
     expect(nv.status).toBe(201);
 
-    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL', `?site_ids=${s1.id},${s2.id}`);
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER', `?site_ids=${s1.id},${s2.id}`);
     const filled = await fillTemplate(dl.buffer, [], { edit: (wb) => {
       const ws = wb.getWorksheet('Data')!;
       ws.eachRow((row, n) => {
@@ -587,11 +587,11 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(all.body.outcome.held).toEqual([expect.objectContaining({ row_id: held.id, key: s1.code, reason: 'open_version' })]);
     expect(all.body.status).toBe('partially_approved');                          // the held row keeps the batch open
     expect(all.body.counts).toMatchObject({ approved: 1, held: 1, pending: 0 });
-    expect((await q<{ remark: string }>(db, `SELECT remark FROM gecol_records WHERE site_id = $1`, [s1.id]))[0]!.remark).toBe('v1');   // untouched
-    expect((await q<{ remark: string }>(db, `SELECT remark FROM gecol_records WHERE site_id = $1`, [s2.id]))[0]!.remark).toBe('second');
+    expect((await q<{ remark: string }>(db, `SELECT remark FROM grid_power_records WHERE site_id = $1`, [s1.id]))[0]!.remark).toBe('v1');   // untouched
+    expect((await q<{ remark: string }>(db, `SELECT remark FROM grid_power_records WHERE site_id = $1`, [s2.id]))[0]!.remark).toBe('second');
 
     // a held row is returned only by the uploader or an L2 holder: a stranger with the module rights is refused and nothing changes
-    const stranger = await actor(app, db, { level: 'approve', regions: [R], modules: null, grants: G('gecol', 'view', 'approve') });
+    const stranger = await actor(app, db, { level: 'approve', regions: [R], modules: null, grants: G('grid_power', 'view', 'approve') });
     await addAssignment(db, stranger.user.id, { level: 'approve', regions: [R], modules: null, grants: G('templates', 'view') });
     await stranger.api.stepUp(stranger.user.password);
     const sx = await stranger.api.call('post', `/import-batches/${id}/decisions`, { action: 'reject', scope: 'rows', rows: [{ row_id: held.id, decision: 'rejected', note: 'no' }] }, { 'If-Match': `"${all.body.version}"` });
@@ -605,14 +605,14 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(again.body.outcome).toMatchObject({ submitted: 1, held: [] });
     const fin = await t.approve.api.call('post', `/import-batches/${id}/decisions`, { action: 'approve', scope: 'all' }, { 'If-Match': `"${again.body.version}"` });
     expect(fin.body.status).toBe('approved');
-    expect((await q<{ remark: string }>(db, `SELECT remark FROM gecol_records WHERE site_id = $1`, [s1.id]))[0]!.remark).toBe('from file');
+    expect((await q<{ remark: string }>(db, `SELECT remark FROM grid_power_records WHERE site_id = $1`, [s1.id]))[0]!.remark).toBe('from file');
   });
 
   it('returns every open row with one note, discards an unsent batch, and refuses to discard a sent one', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const s2 = await makeSite(db, R, { prefix: 'TPL' });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s2.id]);
-    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [s2.id]);
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER');
     const mk = async (code: string, pr: string): Promise<Record<string, any>> => (await uploadFile(t.entry.api, await fillTemplate(dl.buffer, [{ [H.site]: code, [H.pr]: pr, [H.req]: day('2026-01-06') }]))).body;
     // discard before sending: nothing was ever created
     const a = await mk(t.site.code, 'GP-D1');
@@ -636,14 +636,14 @@ describe('batch: into the normal flow, row by row and all at once', () => {
 
   it('applies a self-approval through the same rules: the uploader who also holds L2 needs a step-up and is flagged', async () => {
     // one person holds L1 and L2 of the register row
-    const both = await actor(app, db, { level: 'approve', grants: [...G('gecol', 'view', 'create', 'edit', 'approve'), ...TPL()], regions: [R], modules: null, stepUp: false });
+    const both = await actor(app, db, { level: 'approve', grants: [...G('grid_power', 'view', 'create', 'edit', 'approve'), ...TPL()], regions: [R], modules: null, stepUp: false });
     const { regCell } = await import('./reg-helpers');
-    await regCell(db, 'gecol', R, 'entry', { user: [both.user.id] });
-    await regCell(db, 'gecol', R, 'approve', { user: [both.user.id] });
+    await regCell(db, 'grid_power', R, 'entry', { user: [both.user.id] });
+    await regCell(db, 'grid_power', R, 'approve', { user: [both.user.id] });
     const s2 = await makeSite(db, R, { prefix: 'TPL' });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s2.id]);
-    const dl = await downloadTemplate(both.api, 'TPL-GECOL');
-    const up = await uploadFile(both.api, await fillTemplate(dl.buffer, [{ [H.site]: s2.code, [H.pr]: 'GP-S', [H.req]: day('2026-01-06'), [H.contractor]: GECOL_UNIT }]));
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [s2.id]);
+    const dl = await downloadTemplate(both.api, 'TPL-GRID-POWER');
+    const up = await uploadFile(both.api, await fillTemplate(dl.buffer, [{ [H.site]: s2.code, [H.pr]: 'GP-S', [H.req]: day('2026-01-06'), [H.contractor]: GRID_POWER_UNIT }]));
     expect(up.status).toBe(202);
     const no = await both.api.call('post', `/import-batches/${up.body.id}/submit`, undefined, { 'If-Match': '"1"' });
     expect(no.status).toBe(401);
@@ -656,7 +656,7 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     const rec = await q<{ state: string; self_approval: boolean }>(db, `SELECT state, self_approval FROM register_records WHERE site_id = $1`, [s2.id]);
     expect(rec[0]).toMatchObject({ state: 'approved', self_approval: true });
     // restore the team's cells for the following suites
-    await db.query('DELETE FROM matrix_cells WHERE register_key = $1 AND region_id = $2', ['gecol', R]);
+    await db.query('DELETE FROM matrix_cells WHERE register_key = $1 AND region_id = $2', ['grid_power', R]);
     void post;
   });
 });
@@ -718,7 +718,7 @@ describe('the database', () => {
         `UPDATE template_versions SET is_current = false`,
         `UPDATE template_definitions SET is_active = false`,
         `INSERT INTO template_versions (template_def_id, version, header_checksum, columns) SELECT id, 99, 'x', '[]' FROM template_definitions LIMIT 1`,
-        `SELECT reg_save_record('gecol', NULL, NULL, NULL, NULL, '{}', NULL, NULL, false, gen_random_uuid())`,
+        `SELECT reg_save_record('grid_power', NULL, NULL, NULL, NULL, '{}', NULL, NULL, false, gen_random_uuid())`,
         `SELECT reg_transition_record(gen_random_uuid(), 1, 'approve', NULL, true, gen_random_uuid())`,
         `SELECT tpl_sync_all()`,
       ]) {
@@ -806,7 +806,7 @@ describe('Procurement template carries the assignment members (Q519)', () => {
 /** 0432: "last row wins" for a record that is in a file twice (setting imports.duplicate_rows, off by default). */
 describe('duplicate rows in one file: last row wins', () => {
   it('is off by default, is set through the door with a reason, and then the later row is staged and the earlier one is listed as overridden, never lost', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const admin = await plainAdmin(app, db);
     const get = await admin.api.call('get', '/settings/duplicate-rows');
     expect(get.status).toBe(200);
@@ -824,12 +824,12 @@ describe('duplicate rows in one file: last row wins', () => {
     expect((await t.entry.api.call('put', '/settings/duplicate-rows', { reason: 'no right', default: 'last', registers: {} }, { 'If-Match': `"${v0}"` })).status).toBe(403);
     try {
       const s2 = await makeSite(db, R, { prefix: 'TPL' });
-      const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+      const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER');
       const filled = await fillTemplate(dl.buffer, [
         { [H.site]: s2.code, [H.pr]: 'GP-2', [H.req]: day('2026-01-06') },
         { [H.site]: s2.code, [H.pr]: 'GP-2B', [H.req]: day('2026-01-07') },
       ]);
-      await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s2.id]);
+      await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [s2.id]);
       const first = await uploadFile(t.entry.api, filled, 'dup-first.xlsx');
       expect(first.status).toBe(202);
       expect(first.body.counts).toMatchObject({ create: 1, error: 1, duplicate: 1 });

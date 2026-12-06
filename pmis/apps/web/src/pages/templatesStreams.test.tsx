@@ -37,12 +37,12 @@ describe('Templates page: Site Register templates', () => {
     }));
     renderApp(<Routed />, { route: '/templates' });
     const u = userEvent.setup();
-    for (const id of ['TPL-MASTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE', 'TPL-PROCUREMENT', 'TPL-GECOL']) expect(await screen.findByTestId(`tpl-row-${id}`)).toBeInTheDocument();
+    for (const id of ['TPL-MASTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE', 'TPL-PROCUREMENT', 'TPL-GRID-POWER']) expect(await screen.findByTestId(`tpl-row-${id}`)).toBeInTheDocument();
     expect(screen.getByTestId('tpl-row-TPL-CIVIL')).toHaveAttribute('data-kind', 'stream');
     expect(screen.getByTestId('tpl-row-TPL-CIVIL')).toHaveAttribute('data-stream', 'CW');
     expect(screen.getByTestId('tpl-kind-TPL-CIVIL')).toHaveTextContent('Site Master stream');
     expect(screen.getByTestId('tpl-kind-TPL-MASTER')).toHaveTextContent('Whole Master');
-    expect(screen.queryByTestId('tpl-kind-TPL-GECOL')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('tpl-kind-TPL-GRID-POWER')).not.toBeInTheDocument();
     expect(screen.getByTestId('tpl-version-TPL-CIVIL')).toHaveTextContent('v1');
     const order = within(screen.getByTestId('tpl-table')).getAllByTestId(/^tpl-row-/).map((r) => r.getAttribute('data-testid'));
     expect(order.indexOf('tpl-row-TPL-INSTALL')).toBeLessThan(order.indexOf('tpl-row-TPL-PROCUREMENT'));
@@ -159,7 +159,7 @@ describe('TPL-MASTER upload', () => {
     expect(within(parts).getAllByRole('listitem')).toHaveLength(3);
     expect(parts).toHaveTextContent('Civil Works');
     expect(parts).toHaveTextContent('Installation (TE)');
-    expect(parts).toHaveTextContent('GECOL');
+    expect(parts).toHaveTextContent('Grid power');
     expect(screen.getByTestId('upload-warning-column_not_owned')).toHaveTextContent('3 values ignored');
     expect(screen.getByTestId('upload-warning-extra_column')).toHaveTextContent('My own notes');
     await u.click(screen.getByTestId('template-upload-open'));
@@ -169,14 +169,14 @@ describe('TPL-MASTER upload', () => {
     // the rows say where they came from (sheet and file row), the comparison report
     expect(await screen.findByTestId('batch-row-2-B4')).toHaveAttribute('data-source', 'Master!2');
     // the sibling opens its own review: a register batch
-    const link = within(group).getByText(/GECOL/);
+    const link = within(group).getByText(/Grid power/);
     await u.click(link);
     await waitFor(() => expect(screen.getByTestId('page-register-batch')).toHaveAttribute('data-status'));
     const first = (await api.get<{ items: ImportBatch[] }>('/import-batches', { query: { status: 'validated' } })).items.filter((b) => b.group_id);
     expect(first).toHaveLength(3);
     expect(new Set(first.map((b) => b.group_id)).size).toBe(1);
     expect(first.map((b) => b.source)).toEqual(['master_template', 'master_template', 'master_template']);
-    expect(first.map((b) => b.stream ?? b.register_key).sort()).toEqual(['CW', 'TE', 'gecol']);
+    expect(first.map((b) => b.stream ?? b.register_key).sort()).toEqual(['CW', 'TE', 'grid_power']);
   });
 
   it('shows the server reason for a file of another stream, an old version, a missing _tpl and a changed header', async () => {

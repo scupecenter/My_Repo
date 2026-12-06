@@ -262,12 +262,12 @@ describe('validation (field errors in the usual problem format)', () => {
 
   it('checks every field: scenario, lists, flags, dates, coordinates, names, unknown (personal data) fields, cluster of another region', async () => {
     const bad = await l1.api.call('post', '/sites', input({
-      delivery_scenario: 'Teleport', site_scenario: 'Underwater', scope_gecol_power: 'Maybe', rf_survey_date: '2999-01-01', latitude: 95, longitude: 'x',
+      delivery_scenario: 'Teleport', site_scenario: 'Underwater', scope_grid_power: 'Maybe', rf_survey_date: '2999-01-01', latitude: 95, longitude: 'x',
       name: '', overall_status: 'Completed',
     }));
     expect(bad.status).toBe(422);
     const paths = Object.fromEntries((bad.body.errors as { path: string; code: string }[]).map((e) => [e.path, e.code]));
-    expect(paths).toMatchObject({ '/delivery_scenario': 'not_in_list', '/site_scenario': 'not_in_list', '/scope_gecol_power': 'invalid', '/rf_survey_date': 'future_date',
+    expect(paths).toMatchObject({ '/delivery_scenario': 'not_in_list', '/site_scenario': 'not_in_list', '/scope_grid_power': 'invalid', '/rf_survey_date': 'future_date',
       '/latitude': 'invalid', '/longitude': 'invalid', '/name': 'required', '/overall_status': 'invalid' });
     // the Site Type list allows another value (a warning, not an error), as the catalogue says
     const other = await l1.api.call('post', '/sites', input({ site_type: 'Castle' }));
@@ -300,7 +300,7 @@ describe('validation (field errors in the usual problem format)', () => {
   });
 
   it('refuses a Hot Swap with a scope flag Yes at entry (the scenario rules of P1), and accepts it without the flag', async () => {
-    const conflict = await l1.api.call('post', '/sites', input({ delivery_scenario: 'Hot Swap', scope_gecol_power: 'Yes' }));
+    const conflict = await l1.api.call('post', '/sites', input({ delivery_scenario: 'Hot Swap', scope_grid_power: 'Yes' }));
     expect(conflict.status).toBe(422);
     expect(conflict.body.errors).toEqual([expect.objectContaining({ path: '/delivery_scenario', code: 'scope_scenario_conflict' })]);
   });
@@ -351,7 +351,7 @@ describe('on approval: the scenario applicability of P1 is applied, a cancelled 
     const hook = await q<{ r: unknown }>(db, `SELECT p4a_hook('wf_apply_applicability', $1) AS r`, [site.id]);
     expect(hook[0]!.r).not.toBeNull();
     // a conflict (changed behind the validation): nothing is touched and it says so
-    await db.query(`UPDATE sites SET delivery_scenario = 'hot_swap', scope_gecol_power = 'yes' WHERE id = $1`, [site.id]);
+    await db.query(`UPDATE sites SET delivery_scenario = 'hot_swap', scope_grid_power = 'yes' WHERE id = $1`, [site.id]);
     const skipped = await q<{ r: { skipped?: string } }>(db, 'SELECT wf_apply_applicability($1) AS r', [site.id]);
     expect(skipped[0]!.r.skipped).toBe('scope_scenario_conflict');
     expect((await q<{ r: unknown }>(db, 'SELECT wf_apply_applicability($1) AS r', ['00000000-0000-4000-8000-000000000999']))[0]!.r).toBeNull();
@@ -568,7 +568,7 @@ describe('the bulk way: the approved template "New sites"', () => {
     const r3 = await uploadFile(l1.api, foreign, 'refused.xlsx');
     expect(r3.body).toMatchObject({ code: 'template_rejected', reason: 'tpl_missing' });
     // another template's file selected as the New sites template
-    const r4 = await uploadFile(l1.api, fresh, 'refused.xlsx', { template_id: 'TPL-GECOL' });
+    const r4 = await uploadFile(l1.api, fresh, 'refused.xlsx', { template_id: 'TPL-GRID-POWER' });
     expect(r4.body).toMatchObject({ code: 'template_rejected', reason: 'wrong_template' });
     // the first version of a template whose typed columns changed: an old file is refused with the list of changes
     const v = await q<{ id: string }>(db, `SELECT v.id FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-NEW-SITES' AND v.is_current`);

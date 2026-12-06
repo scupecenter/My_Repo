@@ -2,6 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/mocks/server';
+import { API_BASE } from '@/api/client';
 import { api } from '@/api/client';
 import type { RegisterRecord } from '@/api/types';
 import { recId } from '@/mocks/registersData';
@@ -33,9 +36,20 @@ describe('Register list', () => {
     expect(screen.getByTestId(`reg-state-${recId(1)}`)).toHaveTextContent('Approved');
     expect(screen.getByTestId(`reg-state-${recId(2)}`)).toHaveTextContent('In review');
     expect(screen.getByTestId('register-tools')).toBeInTheDocument();
-    expect(screen.getByTestId('register-owner-note')).toHaveTextContent(/HLC Fiber Team enters the HLC purchase requests here/);
+    expect(screen.getByTestId('register-owner-note')).toHaveTextContent(/Optical fiber Fiber Team enters the Optical fiber purchase requests here/);
     expect(await screen.findByTestId('filter-add')).toBeInTheDocument(); // the unified filter replaced the separate selects
     expect(screen.queryByTestId('register-filter-state')).toBeNull();
+  });
+
+  it('Grid power and Optical fiber lists send the has_procurement_request filter from the URL', async () => {
+    await signIn('pm');
+    const seen: string[] = [];
+    server.use(http.get(`${API_BASE}/registers/:key/records`, ({ params, request }) => {
+      seen.push(`${params.key}?${new URL(request.url).searchParams.get('has_procurement_request') ?? ''}`);
+      return HttpResponse.json({ items: [], page: { limit: 100, next_cursor: null }, counts: { total: 0, filtered: 0 } });
+    }));
+    renderApp(<Routed />, at('grid_power', '?has_procurement_request=false'));
+    await waitFor(() => expect(seen).toContain('grid_power?false'));
   });
 
   it('keeps the older state parameter as a chip that narrows the list', async () => {
@@ -171,25 +185,25 @@ describe('Permits: has expiry date (Q63c)', () => {
   });
 });
 
-describe('GECOL and HLC ownership (Q56, Q55)', () => {
-  it('lets the GECOL team enter its own purchase request, one row per site', async () => {
+describe('Grid power and Optical fiber ownership (Q56, Q55)', () => {
+  it('lets the Grid power team enter its own purchase request, one row per site', async () => {
     await signIn('pm');
-    renderApp(<Routed />, at('gecol'));
+    renderApp(<Routed />, at('grid_power'));
     const u = userEvent.setup();
     expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/own purchase request/);
     await u.click(screen.getByTestId('register-new'));
-    await chooseSite(u, 'TR101'); // TR101 already has a GECOL row
+    await chooseSite(u, 'TR101'); // TR101 already has a Grid power row
     await u.type(screen.getByTestId('reg-field-pr_no'), 'GPR-9');
     await u.type(screen.getByTestId('reg-field-survey_date'), '2026-10-01');
     await u.click(screen.getByTestId('reg-save'));
     await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent(/already has a row/));
   });
 
-  it('holds the HLC execution only (the request is in Procurement) and blocks the two date rules', async () => {
+  it('holds the Optical fiber execution only (the request is in Procurement) and blocks the two date rules', async () => {
     await signIn('pm');
-    renderApp(<Routed />, at('hlc'));
+    renderApp(<Routed />, at('optical_fiber'));
     const u = userEvent.setup();
-    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/HLC purchase request is entered in Procurement/);
+    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/Optical fiber purchase request is entered in Procurement/);
     await u.click(screen.getByTestId('register-new'));
     await chooseSite(u, 'WM103');
     expect(screen.queryByTestId('reg-field-request_no')).not.toBeInTheDocument();

@@ -66,8 +66,8 @@ SHEETS = [
      "One row per site. MW Far-end Site (N/A for Core / MFN / FN)."),
     ("Registers", "Acquisition", "Candidates, selection, contract and lease.", "One row per candidate."),
     ("Registers", "PR-PO", "Orders / assignments, contractors and teams.", "One row per order; contractors; teams."),
-    ("Registers", "GECOL", "GECOL power steps per site.", "One row per site with GECOL = Yes."),
-    ("Registers", "HLC", "HLC fiber request and installation.", "One row per site with HLC = Yes."),
+    ("Registers", "GRID_POWER", "Grid power steps per site.", "One row per site with Grid power = Yes."),
+    ("Registers", "OPTICAL_FIBER", "Optical fiber request and installation.", "One row per site with Optical fiber = Yes."),
     ("Registers", "As-Built", "Installed quantities and configuration per site.", "One row per site."),
     ("Registers", "WH", "Item definitions, stock summary and all movements.", "Item header rows; one row per document."),
     ("Registers", "WH Serials", "Serial numbers and their documents.", "One row per serial."),
@@ -89,8 +89,8 @@ MILESTONES = [
      "analysis, layout and CW DN approved (CW sites).", "PO / WO, layout approval", "CW"),
     ("CW Completion", "CW", "Master BP", "CW Readiness (access + PTW, no hold / stop), required CW items Done / N/A, "
      "CW actual end.", "CW completion record", "CW"),
-    ("Site RFI", "CW", "Master BZ", "RFI Readiness, CW PAC (snags cleared), GECOL Power-On and HLC TX link tested "
-     "where required.", "RFI declaration", "CW · GECOL · HLC"),
+    ("Site RFI", "CW", "Master BZ", "RFI Readiness, CW PAC (snags cleared), Grid power Power-On and Optical fiber TX link tested "
+     "where required.", "RFI declaration", "CW · Grid power · Optical fiber"),
     ("TE Completion", "TE", "Master CU", "TE Readiness (access + PTW), TE items Done / N/A, TE actual end.",
      "Installation record", "TE"),
     ("On-Air", "TE", "Master DP", "On-Air Readiness (power safe), commissioning, integration, MW alignment and "
@@ -203,8 +203,8 @@ CW_STEPS = [
     step("CW Start", v("BL"), v("AZ"), CW),
     step("CW Completion", v("BP"), v("BL"), CW),
     step("CW PAC", v("BV"), v("BP"), CW),
-    step("GECOL Power", '(Master_BW="Done")', PRED38, '(Master_AC="Yes")'),
-    step("HLC Fiber", '(Master_BX="Done")', PRED38, '(Master_AD="Yes")'),
+    step("Grid power Power", '(Master_BW="Done")', PRED38, '(Master_AC="Yes")'),
+    step("Optical fiber Fiber", '(Master_BX="Done")', PRED38, '(Master_AD="Yes")'),
     step("Site RFI", v("BZ"), v("BQ"), RFI),
 ]
 TE_STEPS = [
@@ -239,8 +239,8 @@ POST_STEPS = [
 ]
 PROG_CW = [("Site Release", v("V"), "1", "1"), ("PRE-CW Completion", v("AW"), v("W"), "1"),
            ("CW Completion", v("BP"), v("AX"), CW), ("CW PAC", v("BV"), v("BP"), CW),
-           ("GECOL Power", '(Master_BW="Done")', PRED38, '(Master_AC="Yes")'),
-           ("HLC Fiber", '(Master_BX="Done")', PRED38, '(Master_AD="Yes")'), ("Site RFI", v("BZ"), v("BQ"), RFI)]
+           ("Grid power Power", '(Master_BW="Done")', PRED38, '(Master_AC="Yes")'),
+           ("Optical fiber Fiber", '(Master_BX="Done")', PRED38, '(Master_AD="Yes")'), ("Site RFI", v("BZ"), v("BQ"), RFI)]
 PROG_TE = [("TE Completion", v("CU"), v("CA"), TE), ("On-Air", v("DP"), v("CV"), TE),
            ("TE PAC", v("EL"), v("DQ"), TE), ("KPI Acceptance", v("ES"), v("EM"), TE),
            ("HOTO", v("EY"), v("ET"), TE), ("Final Closure", v("FM"), v("EZ"), "1")]
@@ -505,16 +505,16 @@ def exceptions():
     E += [(a, "CW sites released without PO / WO", 'SUMPRODUCT((SC_CW="Yes")*' + v("V") + ')',
            'SUMPRODUCT((SC_CW="Yes")*' + v("V") + '*(Master_AI<>"Done"))'),
           (a, "PR → PO over SLA (B-2 Max)", 'COUNT(cOrd_PRPOwd)', 'COUNTIF(cOrd_PRPOwd,">"&N(SLA_Max_B2))')]
-    a = "GECOL & HLC"
-    E += [(a, "GECOL open", 'COUNTIF(Master_AC,"Yes")', 'COUNTIFS(Master_AC,"Yes",Master_BW,"<>Done")'),
-          (a, "GECOL meter installed, not powered", 'COUNTIF(cPwr_SiteID,"?*")',
+    a = "Grid power & Optical fiber"
+    E += [(a, "Grid power open", 'COUNTIF(Master_AC,"Yes")', 'COUNTIFS(Master_AC,"Yes",Master_BW,"<>Done")'),
+          (a, "Grid power meter installed, not powered", 'COUNTIF(cPwr_SiteID,"?*")',
            'SUMPRODUCT((cPwr_InstallationFinishDate>0)*(cPwr_PowerOnDateMeterCharging=""))'),
-          (a, "GECOL open over SLA (C-2 Max)", 'COUNTIF(Master_AC,"Yes")',
+          (a, "Grid power open over SLA (C-2 Max)", 'COUNTIF(Master_AC,"Yes")',
            "COUNTIF(SLA!" + "{C2O}" + ',">"&N(SLA_Max_C2))'),
           (a, "Fiber open", 'COUNTIF(Master_AD,"Yes")', 'COUNTIFS(Master_AD,"Yes",Master_BX,"<>Done")'),
           (a, "Fiber open over SLA (C-4 Max)", 'COUNTIF(Master_AD,"Yes")',
            "COUNTIF(SLA!" + "{C4O}" + ',">"&N(SLA_Max_C4))'),
-          (a, "Fiber Status conflicts with HLC = Yes", 'COUNTIF(cFib_SiteID,"?*")',
+          (a, "Fiber Status conflicts with Optical fiber = Yes", 'COUNTIF(cFib_SiteID,"?*")',
            'SUMPRODUCT(((cFib_FiberStatus="No Fiber")+(cFib_FiberStatus="Through MW Link"))*(COUNTIFS(Master_B,'
            'cFib_SiteID,Master_AD,"Yes")>0))')]
     a = "WH"
@@ -661,8 +661,8 @@ def dq_checks():
          'SUMPRODUCT((Master_B<>"")*(((Master_D="")+(Master_E="")+(Master_J="")+(Master_X="")+(Master_Y="")+'
          '(Master_Z="")+(Master_AA="")+(Master_AB="")+(Master_AC="")+(Master_AD="")+(Master_AE="")+(Master_AF="")'
          '+(SC_CW="Yes")*(Master_AG=""))>0))', "High", "Fill the field; blank never means N/A."),
-        ("DQ07", "Scope", "Scope conflict: GECOL / HLC record for a site whose scope is N/A, or Fiber Status No Fiber "
-                          "/ Through MW Link with HLC = Yes", "GECOL · HLC",
+        ("DQ07", "Scope", "Scope conflict: Grid power / Optical fiber record for a site whose scope is N/A, or Fiber Status No Fiber "
+                          "/ Through MW Link with Optical fiber = Yes", "Grid power · Optical fiber",
          'SUMPRODUCT((cPwr_Status="N/A")*(cPwr_PowerOnDateMeterCharging>0))+SUMPRODUCT((cFib_Status="N/A")*'
          '(cFib_InstallationDate>0))+SUMPRODUCT(((cFib_FiberStatus="No Fiber")+(cFib_FiberStatus="Through MW Link"))*'
          '(COUNTIFS(Master_B,cFib_SiteID,Master_AD,"Yes")>0))', "Medium", "Correct the scope in Master or the record."),
@@ -806,11 +806,11 @@ ITEMS_PS = [
      "Master BA BB BC = Done · plan: baseline BO", ("units", ["BA", "BB", "BC"], '(Master_AA="Yes")', "BO")),
     ("4.3", "C4", "Power · internal AC / DC (BI)", 8, "Units completed per applicable site", "Master BI = Done",
      ("units", ["BI"], '(Master_AB="Yes")', "BO")),
-    ("4.4", "C4", "Power · GECOL Power-On", 12, "Units completed per applicable site", "Master BW = Done · plan: BY",
+    ("4.4", "C4", "Power · Grid power Power-On", 12, "Units completed per applicable site", "Master BW = Done · plan: BY",
      site_item('(Master_BW="Done")', '(Master_AC="Yes")', "BY")),
     ("4.5", "C4", "Fiber · site optical fiber (BH)", 6, "Units completed per applicable site", "Master BH = Done",
      ("units", ["BH"], '(Master_AB="Yes")', "BO")),
-    ("4.6", "C4", "Fiber · HLC link installed", 9, "Units completed per applicable site", "Master BX = Done · plan: BY",
+    ("4.6", "C4", "Fiber · Optical fiber link installed", 9, "Units completed per applicable site", "Master BX = Done · plan: BY",
      site_item('(Master_BX="Done")', '(Master_AD="Yes")', "BY")),
     ("4.7", "C4", "Site RFI", 15, "Units completed per applicable site", "Master BZ · plan: BY",
      site_item(v("BZ"), RFI, "BY")),

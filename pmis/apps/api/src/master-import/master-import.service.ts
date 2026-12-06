@@ -440,7 +440,7 @@ export class MasterImportService {
   }
 
   /**
-   * 0093: the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register), mapped onto the
+   * 0093: the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, Grid power, Optical fiber, As-Built, Risk Register), mapped onto the
    * current register templates by the shipped maps (register-sheets.ts). The stored bytes must be the file of the run (SHA-256) and pass the same package guard
    * as at the upload. Personal columns are never read.
    */

@@ -92,7 +92,7 @@ describe('download', () => {
     const names = wb.worksheets.map((w) => w.name);
     expect(names[0]).toBe('Master');
     expect(names).toContain('As-Built');                       // the register the caller may view
-    expect(names).not.toContain('GECOL');                      // a register the caller has no right on is not offered
+    expect(names).not.toContain('Grid power');                      // a register the caller has no right on is not offered
     expect(names).toEqual(expect.arrayContaining(['Instructions', 'Columns', '_lists', '_tpl']));
     const ws = wb.getWorksheet('Master')!;
     const h = headersOf(ws);
@@ -124,19 +124,19 @@ describe('download', () => {
     // an admin sees every register sheet
     const admin = await plainAdmin(app, db);
     const all = await load((await downloadTemplate(admin.api, 'TPL-MASTER')).buffer);
-    expect(all.worksheets.map((w) => w.name)).toEqual(expect.arrayContaining(['Master', 'RF & Design', 'Acquisition', 'PR-PO', 'GECOL', 'HLC', 'Permits & HSE', 'WH', 'Quality Inspections',
+    expect(all.worksheets.map((w) => w.name)).toEqual(expect.arrayContaining(['Master', 'RF & Design', 'Acquisition', 'PR-PO', 'Grid power', 'Optical fiber', 'Permits & HSE', 'WH', 'Quality Inspections',
       'Change Control', 'Readiness & Handover', 'Risk Register', 'As-Built', 'Dismantle', 'Issue Log', 'Meetings', 'Contractors']));
     // the header rows of the registers are those of the register templates
-    const gecolHeaders = headersOf(all.getWorksheet('GECOL')!);
-    const reg = headersOf((await load((await downloadTemplate(admin.api, 'TPL-GECOL')).buffer)).getWorksheet('Data')!);
-    expect(gecolHeaders).toEqual(reg);
+    const gridPowerHeaders = headersOf(all.getWorksheet('Grid power')!);
+    const reg = headersOf((await load((await downloadTemplate(admin.api, 'TPL-GRID-POWER')).buffer)).getWorksheet('Data')!);
+    expect(gridPowerHeaders).toEqual(reg);
   });
 
   it('pre-fills the site rows for information: the Master row number, name, region and scope, the typed task values, and the milestone dates', async () => {
     const m = await masterTeam();
     await db.query(`UPDATE task_instances SET actual_date = '2026-02-02', "values" = '{"aat_se_name": "Eng One"}' WHERE id = $1`, [m.tasks.B4]);
     await makeTask(db, m.as.site, 'MS2', 'approved', { actualDate: '2026-03-03' });
-    await db.query(`UPDATE sites SET project_phase = 'Phase 1', scope_gecol_power = 'na' WHERE id = $1`, [m.siteId]);
+    await db.query(`UPDATE sites SET project_phase = 'Phase 1', scope_grid_power = 'na' WHERE id = $1`, [m.siteId]);
     const dl = await downloadTemplate(m.as.entry.api, 'TPL-MASTER', `?site_ids=${m.siteId}`);
     expect(dl.status).toBe(200);
     const wb = await load(dl.buffer);
@@ -149,7 +149,7 @@ describe('download', () => {
     expect(cell('Identification / Site Name')).toBe(`Site ${m.siteCode}`);
     expect(cell('Identification / Region')).toBe('Region 1');
     expect(cell('Project Phase')).toBe('Phase 1');
-    expect(cell('CW SOW / GECOL Power')).toBe('N/A');
+    expect(cell('CW SOW / Grid power Power')).toBe('N/A');
     expect(cell(M.b4Act)).toEqual(day('2026-02-02'));
     expect(cell(M.b4Aat)).toBe('Eng One');
     expect(cell(M.calc)).toEqual(day('2026-03-03'));
@@ -236,18 +236,18 @@ describe('upload: split into one batch per part', () => {
     const m = await masterTeam();
     const admin = await plainAdmin(app, db);
     const dl = await downloadTemplate(admin.api, 'TPL-MASTER');
-    // the admin's file has the GECOL sheet; the caller has no right on GECOL
+    // the admin's file has the Grid power sheet; the caller has no right on Grid power
     const f1 = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: day('2026-02-02') }], { sheet: 'Master' });
-    const f2 = await fillTemplate(f1, [{ 'Site ID': m.siteCode, 'GECOL PR No.': 'GP-9', 'GECOL Request Date': day('2026-01-05') }], { sheet: 'GECOL' });
+    const f2 = await fillTemplate(f1, [{ 'Site ID': m.siteCode, 'Grid power PR No.': 'GP-9', 'Grid power Request Date': day('2026-01-05') }], { sheet: 'Grid power' });
     const res = await uploadFile(m.as.entry.api, f2);
     expect(res.status).toBe(202);
     expect(res.body.parts).toHaveLength(1);
     expect(res.body.parts[0]).toMatchObject({ stream: 'CW' });
     const skipped = res.body.warnings.find((w: { code: string }) => w.code === 'part_skipped');
-    expect(skipped).toMatchObject({ sheet: 'GECOL' });
-    expect(skipped.message).toContain('GECOL');
-    // the GECOL part alone: nothing can be staged, so the file is refused (import_not_allowed) and logged
-    const only = await fillTemplate(dl.buffer, [{ 'Site ID': m.siteCode, 'GECOL PR No.': 'GP-9', 'GECOL Request Date': day('2026-01-05') }], { sheet: 'GECOL' });
+    expect(skipped).toMatchObject({ sheet: 'Grid power' });
+    expect(skipped.message).toContain('Grid power');
+    // the Grid power part alone: nothing can be staged, so the file is refused (import_not_allowed) and logged
+    const only = await fillTemplate(dl.buffer, [{ 'Site ID': m.siteCode, 'Grid power PR No.': 'GP-9', 'Grid power Request Date': day('2026-01-05') }], { sheet: 'Grid power' });
     const refused = await uploadFile(m.as.entry.api, only);
     expect(refused.status).toBe(422);
     expect(refused.body).toMatchObject({ code: 'template_rejected', reason: 'import_not_allowed' });

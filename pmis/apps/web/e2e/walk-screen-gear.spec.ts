@@ -10,7 +10,7 @@ const SCREENS: { path: string; page: string; to: string }[] = [
   { path: '/approvals', page: 'page-approvals', to: '/admin/settings/workflow/editor' },
   { path: '/sites', page: 'page-sites', to: '/admin/settings/workflow/columns' },
   { path: '/registers/procurement', page: 'page-register-procurement', to: '/admin/settings/registers/columns' },
-  { path: '/registers/gecol', page: 'page-register-gecol', to: '/admin/settings/registers/gecol' },
+  { path: '/registers/grid_power', page: 'page-register-grid-power', to: '/admin/settings/registers/grid_power' },
   { path: '/templates', page: 'page-templates', to: '/admin/settings/data/imports' },
   { path: '/library/forms', page: 'page-library-forms', to: '/admin/settings/documents/forms' },
   { path: '/library/archive', page: 'page-library-archive', to: '/admin/settings/documents/archive' },

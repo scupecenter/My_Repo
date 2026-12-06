@@ -120,7 +120,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     const run = res.body;
     expect(run).toMatchObject({ status: 'previewed', file_sha256: sha(buf), file_size: buf.length, has_file: true, file_name: 'GSDN_Site_Master.xlsx' });
     expect(run.structure).toMatchObject({ identified: true, columns_expected: 187, columns_found: 187, has_tpl: false });
-    expect(run.structure.register_sheets_missing).toContain('GECOL');
+    expect(run.structure.register_sheets_missing).toContain('Grid power');
     expect(run.summary).toMatchObject({ rows: 3, sites_matched: 2, sites_unknown: 1 });
 
     const d = await diffsOf(admin.api, run.id);

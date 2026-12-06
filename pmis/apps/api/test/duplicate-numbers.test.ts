@@ -9,7 +9,7 @@ describe('B2 duplicate PR / PO number warning', () => {
     expect(normaliseNumber(15)).toBe('');
     expect(normaliseNumber(null)).toBe('');
   });
-  it('checks the PR and PO / WO numbers of Procurement and the PR number of GECOL only', () => {
-    expect(DUPLICATE_WARNED_FIELDS).toEqual({ procurement: ['pr_no', 'po_wo_no'], gecol: ['pr_no'] });
+  it('checks the PR and PO / WO numbers of Procurement and the PR number of Grid power only', () => {
+    expect(DUPLICATE_WARNED_FIELDS).toEqual({ procurement: ['pr_no', 'po_wo_no'], grid_power: ['pr_no'] });
   });
 });

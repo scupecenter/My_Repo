@@ -21,7 +21,7 @@ As an Company employee, I sign in with my company M365 account and link my 4-dig
 - **Given** a token from a tenant other than the Company Entra tenant
   **When** it reaches the API
   **Then** it is refused and the refusal is written to the System Log.
-- **Given** an external party (vendor, contractor, GECOL, HLC or supplier)
+- **Given** an external party (vendor, contractor, Grid power, Optical fiber or supplier)
   **When** a staff member records data for that party
   **Then** the external party is stored as the `responsible_party` of the task, not as a user. External parties never get an account.
 
@@ -93,7 +93,7 @@ Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many".
   **When** the seed runs
   **Then** it creates the 6 main roles and 9 sub-roles with the agreed mapping:
   - RF Engineer, MW Engineer and Acquisition Team under RF & Design / Acquisition TL.
-  - Power Engineer, GECOL Power Team, HLC Fiber Team and Site Engineers (CW) under CW TL.
+  - Power Engineer, Grid power Power Team, Optical fiber Fiber Team and Site Engineers (CW) under CW TL.
   - Site Engineers (TE) and HOTO Engineer under TE TL.
   - Project Procurement Team under Project Support.
 - **Given** that mapping

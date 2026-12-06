@@ -48,7 +48,7 @@ These map to the contract field types (`text, number, date, list, multi_list, ye
 - R4: the template is a `.xlsx` with the sheet `Data` (locked headers in Master order, the custom fields that appear in templates, then `Record ID`), drop-downs from the register's lists and the Setting lists, grey locked columns for calculated values, and a very-hidden `_tpl` sheet (`template_id`, `version`, `register_key`, `header_checksum`, `field_set_hash`, issuer and time).
 - R5 and V7: a calculated column is shown in a pre-filled copy and never read on upload.
 - R6: the upload is staged by the database with the manual-entry rules and a per-cell diff. A blank cell never clears a value.
-- R7: `Record ID` (the logical record) first, then the natural key of the register (`template_definitions.match_keys`: GECOL, HLC, RF & Design, Readiness, As-Built and Dismantle by Site ID (Dismantle with the part); Procurement by Site ID + Scope + PR No., else PO / WO No.; Permits by Site ID + Type + Valid From; Acquisition by Site ID + Candidate; Warehouse by Doc No.; Risks, Change Control and Quality by their ID; Issues by Site ID + the pending issue; Meetings by date + title; Contractors by name).
+- R7: `Record ID` (the logical record) first, then the natural key of the register (`template_definitions.match_keys`: Grid power, Optical fiber, RF & Design, Readiness, As-Built and Dismantle by Site ID (Dismantle with the part); Procurement by Site ID + Scope + PR No., else PO / WO No.; Permits by Site ID + Type + Valid From; Acquisition by Site ID + Candidate; Warehouse by Doc No.; Risks, Change Control and Quality by their ID; Issues by Site ID + the pending issue; Meetings by date + title; Contractors by name).
 - R8: a rejection (no `_tpl`, unknown or inactive template, a retired version, a changed header row, macros, too large) writes the System Log (`source = template-check`) and makes no batch.
 - R1, R2 and RE-06/RE-07: a batch is an entry into the normal flow. The uploader (L1 Data Entry) sends it and each valid row becomes a register record submitted through `reg_save_record`, `reg_new_version` and `reg_transition_record`; L2 then approves rows one by one or all at once, or returns them to L1 with a note. An update is a new version (R9). A row whose record has an open version is held "pending previous approval" and "approve all" leaves it. The audit and the history show "via batch".
 - Not built yet: undo of an applied batch (TI-06).
@@ -103,7 +103,7 @@ Rules:
 - **SR-R1:** each stage belongs to exactly one stream in a workflow version. Changing the mapping is a light change, applied without migrating sites, because it changes the display only and not the gates (ASSUMPTION; owner-answers-2026-11-04.md "Milestones and phase gates are configurable": light vs structural). A gate is shown in the stream of the stage it opens (cat `stage_no` of the gate row).
 - **SR-R2, which sites a sub-section lists** (ASSUMPTION, see Q42):
   - DESIGN_ACQ and CLOSURE list every active site;
-  - CW lists the sites where RFI applies (any of AA:AD = Yes, `Site Calc!F`), so a site with only GECOL or HLC appears for C1–C4;
+  - CW lists the sites where RFI applies (any of AA:AD = Yes, `Site Calc!F`), so a site with only Grid power or Optical fiber appears for C1–C4;
   - TE lists the sites where TE applies (`Site Calc!E`).
   - A toggle shows the sites where the stream is N/A, greyed.
   - Cancelled sites are hidden unless the status filter asks for them (BP §06 "active site").
@@ -143,7 +143,7 @@ In the grid the columns are grouped as in Master row 1. "Task" names the task (c
 | X | Project Phase | list:ProjectPhases | mandatory (DQ06) |
 | Y | Delivery Batch | list:DeliveryBatches | mandatory |
 | Z | Delivery Scenario | list:DeliveryScenario | mandatory; drives scenario rules (`rules.md` §4) |
-| AA:AD | Tower Erection, Site Adaption, GECOL Power, HLC Fiber | list:YesNA | mandatory; AW is blank while any of AA:AF is blank (Master AW) |
+| AA:AD | Tower Erection, Site Adaption, Grid power Power, Optical fiber Fiber | list:YesNA | mandatory; AW is blank while any of AA:AF is blank (Master AW) |
 | AE:AF | TE Full Scope, IP Router Only | list:YesNA | mandatory |
 | AG | CW Delivery Model | list:DeliveryModel (In-House / Outsourced) | mandatory; In-House makes PR Status N/A (Master AH) |
 
@@ -182,8 +182,8 @@ In the grid the columns are grouped as in Master row 1. "Task" names the task (c
 | BS, BT | Snags Found, Snags Cleared | list:YesNA | B13 (Q58) |
 | BU | CW As-Built Submitted | list:YesNA | B13 (Q68) |
 | BV | CW PAC Actual | date | B13 |
-| BW | GECOL Status | calc | GECOL Status (Master BW) → C2 |
-| BX | HLC Fiber Status | calc | HLC Status (Master BX) → C4 |
+| BW | Grid power Status | calc | Grid power Status (Master BW) → C2 |
+| BX | Optical fiber Fiber Status | calc | Optical fiber Status (Master BX) → C4 |
 | BY | Baseline Site RFI | calc | Baseline |
 | BZ | Milestone Site RFI | calc in the Master; task MS4 in Workspace (owner-answers-2026-11-04.md; WF-11) | Master BZ |
 | CA | Gate TE Installation Readiness | calc | Master CA. Shown in TE (SR-R1) |
@@ -266,7 +266,7 @@ Every sub-section starts with Site ID, Name, Region, Site Type, Delivery Scenari
 | Stream | Stream-specific status columns |
 |---|---|
 | DESIGN_ACQ | Search Ring Received (RF U), candidates count and first SAR (Acquisition K), Selected candidate (RF AC), Acquisition Status (Acquisition AE), Contract Sign-off (Acquisition X), Lease Expiry (Acquisition Y), TSSR Status / Approved (RF AH, AG), LLD Approved (RF AY), Civil Aviation permit validity (Permits I), LOS Result and Link Budget (HUB / Terminal), Baseline U, Site Release V |
-| CW | Gate W, PR / PO Status (AH, AI), Contractor and Team (AJ, AK), CW Access (AL), AAT SE (AM), Survey (AO), Analysis (AP, AQ), Layout (AR, AS), CW DN (AU), PRE-CW (AV / AW), Gate AX with its lock reason (permit, PTW, stop work, suspension), CW MOS (AZ), CW items done / applicable (BA:BJ), CW Actual End (BN), CW Completion (BO / BP), Gate BQ, open snags count (Quality), CW PAC (BV), GECOL (BW, Power-On), HLC (BX, TX Link Tested), Site RFI (BY / BZ) |
+| CW | Gate W, PR / PO Status (AH, AI), Contractor and Team (AJ, AK), CW Access (AL), AAT SE (AM), Survey (AO), Analysis (AP, AQ), Layout (AR, AS), CW DN (AU), PRE-CW (AV / AW), Gate AX with its lock reason (permit, PTW, stop work, suspension), CW MOS (AZ), CW items done / applicable (BA:BJ), CW Actual End (BN), CW Completion (BO / BP), Gate BQ, open snags count (Quality), CW PAC (BV), Grid power (BW, Power-On), Optical fiber (BX, TX Link Tested), Site RFI (BY / BZ) |
 | TE | Entry date (BZ or V), Gate CA with its lock reason, TE Access (CB), Vendor and Team (CD, CE), TE DN (CH), TE Dispatch Complete (Site Calc K) with its shortfall, TE MOS (CJ), TE items done / applicable (CK:CO), TE Completion (CT / CU), Gate CV (Power Safe), Commissioning (CW), MW alignment and RSL deviation (CX, CZ), Integration (DA), Swap: MOP, window, cutover result, rollbacks (DB:DI), On-Air (DO / DP), SSV (DS), HWID (DT), EIR / PAT (DY, EE), As-Built (EF), TE snags (EG, EH), TE PAC (EK / EL), Cluster ID and cluster progress "n of m at TE PAC" (owner-answers-2026-11-04.md), KPI source (EP, EQ), KPI Acceptance (ER / ES) |
 | CLOSURE | Gate ET, Launch (EU), Material Reconciliation (EV), HOTO Package (EW), Readiness Open Controls (Readiness D), HOTO (EX / EY), Gate EZ, CW DLP End (FB) and CW FAC (FE) with age, TE DLP End (FG) and TE FAC (FJ) with age, Obligations (FK), Closure Ready (Readiness T), Final Closure (FL / FM), Overall Status (FZ) |
 
@@ -280,10 +280,10 @@ Pattern for counts (D67): Scope = Done + Pending (its turn has come, including u
 | | A-1 and A-3 within Max % | SLA sheet D10, E10 |
 | | Leases expiring / expired | Dashboard rows 25–26 |
 | | Project Status activities 1 and 2 (Actual %, Planned %, SPI) | Project Status rows 18–19; D65 |
-| CW | PRE-CW Completion, CW Completion, CW PAC, GECOL Power, HLC Fiber, Site RFI: Scope / Done / Pending / Not Due / % | Dashboard rows 71–81 (CW block). Site Release is shown as the entry count (Q38) |
+| CW | PRE-CW Completion, CW Completion, CW PAC, Grid power Power, Optical fiber Fiber, Site RFI: Scope / Done / Pending / Not Due / % | Dashboard rows 71–81 (CW block). Site Release is shown as the entry count (Q38) |
 | | CW checkpoint (17 steps, RF Survey → Site RFI) | Dashboard row 96 (D67) |
 | | SLA within Max % and over Max for B-, C-, RFI and E2E-B steps | SLA sheet rows 10–11; `dashboard-kpis.md` SC-06 |
-| | CW sites released without PO / WO; PR → PO over B-2 Max; GECOL open over C-2 Max; Fiber open over C-4 Max; Fiber status conflicts; CW PAC dated with open conditions | Dashboard rows 29–37, 49 |
+| | CW sites released without PO / WO; PR → PO over B-2 Max; Grid power open over C-2 Max; Fiber open over C-4 Max; Fiber status conflicts; CW PAC dated with open conditions | Dashboard rows 29–37, 49 |
 | | Open blocking snags (CW) | Quality W; Dashboard row 46 |
 | | Project Status activity 4 (25%) | Project Status row 21 |
 | TE | TE Completion, On-Air, TE PAC, KPI Acceptance: Scope / Done / Pending / Not Due / % | Dashboard rows 83–93 (TE block, first 4 milestones) |
@@ -317,7 +317,7 @@ Source: `docs/plans/2026-10-31-dismantle-stream-views-documents.md` §2; owner-a
 
 ### 2.7 Source of truth and write-through editing (owner decision 2026-10-31, option 2)
 Source: plan §4; Q73.
-- Each register (Procurement, Permits & HSE, Warehouse, Dismantle, GECOL, HLC, ...) is the source of truth for its data.
+- Each register (Procurement, Permits & HSE, Warehouse, Dismantle, Grid power, Optical fiber, ...) is the source of truth for its data.
 - The work views (Site Master, CW, TE, O&M) **read** from the registers and show progress per site.
 - A user may also **edit from a work view**. The change is saved to the **source register**, with the same permission checks, approvals and audit log as an edit made in the register. **The view never keeps its own copy.**
 - Master columns that are typed in tasks today (BU, EF, FO/FT, see §4 gaps) move to their source register under this rule: BU and EF to As-Built (Q68), FO and FT to Dismantle / Procurement (Q49–Q52). The exact moves of other typed columns (for example CD, DN and RN dates) are not decided: Q99.
@@ -421,12 +421,12 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
 - **Key:** none in the Master (one row per order). *Natural key (ASSUMPTION):* Site ID + Scope + PR No., or Site ID + Scope + PO / WO No. when there is no PR (In-House). **Several rows per site** (one per order and scope).
 - **Links:**
   - CW scopes (CW, Tower Erection, Site Adaption) feed B1 (G PR Date → Master AH, SLA CQ = MIN PR), B2 (I PO / WO Date → Master AI, AW = MAX PO / WO, SLA CR; J Contractor, K Team → Master AJ, AK, the first matching order), B01 and E2E-B (start = PR if Outsourced, else PO / WO, SLA DC).
-  - Scope GECOL feeds C1 (PR Date → SLA CS, C-2 start; GECOL sheet E, F), and B02 / B03 start from the CW PR / WO (D38). *(Since Q91 / migration 0042 the approved GECOL record closes C1 on its request date.)*
+  - Scope Grid power feeds C1 (PR Date → SLA CS, C-2 start; Grid power sheet E, F), and B02 / B03 start from the CW PR / WO (D38). *(Since Q91 / migration 0042 the approved Grid power record closes C1 on its request date.)*
   - Scope TE Installation feeds D2 (Team → Master CE).
   - Scopes CW Dismantle and TE Dismantle feed E2 (Q52).
   - Scopes STA and ST (the analysis provider) belong to B5. They are excluded from AJ, AK and AW.
-  - Scope HLC (owner decision 2026-11-02, migration 0042): the HLC purchase request. It holds PR No., PR date and HLC Approval Date (`hlc_approval_date`, scope HLC only) and feeds C3 (closed on the HLC approval date; the C-3 SLA runs from the PR date, start event `PR:HLC`). It is entered only by the HLC Fiber Team: scope HLC has its own Matrix row `procurement_hlc` (default L1 HLC Fiber Team, L2 CW Team Lead), and the database refuses any other writer; every other scope stays with the Procurement team's row.
-  - Several CW orders for one site: Q53. Who enters the GECOL PR: Q56 (the GECOL register; scope GECOL here is still refused as `wrong_register`).
+  - Scope Optical fiber (owner decision 2026-11-02, migration 0042): the Optical fiber purchase request. It holds PR No., PR date and Optical fiber Approval Date (`optical_fiber_approval_date`, scope Optical fiber only) and feeds C3 (closed on the Optical fiber approval date; the C-3 SLA runs from the PR date, start event `PR:Optical fiber`). It is entered only by the Optical fiber Fiber Team: scope Optical fiber has its own Matrix row `procurement_optical_fiber` (default L1 Optical fiber Fiber Team, L2 CW Team Lead), and the database refuses any other writer; every other scope stays with the Procurement team's row.
+  - Several CW orders for one site: Q53. Who enters the Grid power PR: Q56 (the Grid power register; scope Grid power here is still refused as `wrong_register`).
   - It reads Contractors (J, K, the Check column) and Setting ScopeMatch.
 - **Fields:** B Site ID ref · C Site Name calc · D Scope list:ProcScope · E Delivery list:Delivery (Outsourced / In-House / TE Vendor) · F PR No. text · G PR Date date · H PO / WO No. text · I PO / WO Date date · J Contractor party · K Team ref:Team · L Order Status list:ProcStatus · M Remark text · N PR→PO (wd) calc · O Check calc.
 - **Template:** `TPL-PO`. Columns B, D:M.
@@ -434,7 +434,7 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
 - **Validation** (`PR-PO!O`, blocking per V6):
   - Site not in Master; Scope missing; Status missing.
   - In-House with a PR; Outsourced PO without a PR; PO before PR.
-  - Unknown contractor; unknown team; team of another contractor; team specialization against ScopeMatch (D37: CW scopes and GECOL need CW; TE Installation needs TE; TE Dismantle accepts TE or CW).
+  - Unknown contractor; unknown team; team of another contractor; team specialization against ScopeMatch (D37: CW scopes and Grid power need CW; TE Installation needs TE; TE Dismantle accepts TE or CW).
   - ProcScope "TE Installation" has PR / PO / WO = No (Setting CG10): the PR and PO fields stay empty for it (ASSUMPTION from the list column).
 - **Field assignments (owner decisions 2026-11-07, Q495–Q512, Q504: no separate assignments register; plan `docs/plans/2026-11-07-assignments-fleet-advances.md` §3).** The Procurement record is the assignment, for companies (PO/WO) and for internal teams (internal work order, B2 slot, Q503).
   - **New `ProcScope` values** (data in the list catalogue): `Survey`, `Acquisition Visit`, `Inspection`, `Maintenance`, `Emergency` (Q505). For these scopes delivery is In-House and there is no PR; the existing "In-House with a PR" rule already refuses a PR.
@@ -450,7 +450,7 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
 ### 3.4 Contractors (`contractors`) — sheet PR-PO, `tblContractors` and `tblTeams` (D26, D22)
 - **Key:** Contractor (company name) for companies, Team for teams. **No site key** (§1.3).
 - **Links:**
-  - Lists for PR-PO J / K, Master CD, FO and FT (ContractorNames), and HLC I and Quality K (TeamNames).
+  - Lists for PR-PO J / K, Master CD, FO and FT (ContractorNames), and Optical fiber I and Quality K (TeamNames).
   - Quality L (Contractor) is read from the Team.
   - Assigned Sites count (X).
   - Dashboard "contractor contracts expiring / expired" (row 27).
@@ -464,31 +464,31 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
   - A team's contractor must exist (DQ21).
   - No capacity, licence or certificate checks (D26 simplification 3; owner-answers-2026-11-04.md drops team capacity).
 
-### 3.5 GECOL power (`gecol`) — sheet GECOL, `tblPower` (19 columns, D50)
-- **Key:** Site ID. **One row per site with AC = Yes** (Guide row 15). Status is Done only when the site has exactly one row (`GECOL!R`; Q55).
+### 3.5 Grid power (`grid_power`) — sheet Grid power, `tblPower` (19 columns, D50)
+- **Key:** Site ID. **One row per site with AC = Yes** (Guide row 15). Status is Done only when the site has exactly one row (`Grid power!R`; Q55).
 - **Links:**
-  - C1 reads PR No. and Contractor from PR-PO (Scope GECOL).
+  - C1 reads PR No. and Contractor from PR-PO (Scope Grid power).
   - C2 uses L Installation Finish (SLA C-2 end, SLA CT) and P Power-On Date (RFI condition, Master BZ). R Status → Master BW.
   - Project Status 4.4 (BW = Done).
-  - Dashboard: "GECOL open", "meter installed, not powered", "open over C-2 Max" (rows 32–34).
+  - Dashboard: "Grid power open", "meter installed, not powered", "open over C-2 Max" (rows 32–34).
   - It reads Master AC (Status N/A).
-- **Fields:** B Site ID ref · C, D Site Name, Region calc · E GECOL PR No. calc · F GECOL Contractor calc · G Survey Date · H Layout Received · I Layout Approved · J GECOL Notice Date · K MOS Date · L Installation Finish Date · M AAT Acceptance Date · N GECOL Docs Approval Date (all date) · O Meter No. text · P Power-On Date (Meter Charging) date · Q Billing Conversion Date date · R Status calc · S Remark text.
-- **Template:** `TPL-GECOL`. Columns B, G:Q, S.
+- **Fields:** B Site ID ref · C, D Site Name, Region calc · E Grid power PR No. calc · F Grid power Contractor calc · G Survey Date · H Layout Received · I Layout Approved · J Grid power Notice Date · K MOS Date · L Installation Finish Date · M AAT Acceptance Date · N Grid power Docs Approval Date (all date) · O Meter No. text · P Power-On Date (Meter Charging) date · Q Billing Conversion Date date · R Status calc · S Remark text.
+- **Template:** `TPL-GRID-POWER`. Columns B, G:Q, S.
 - **Form sections:** Survey and layout (G:I) · Notice and works (J:L) · Acceptance (M:N) · Meter and power-on (O:Q) · Remark.
 - **Validation:**
   - A row for a site with AC = N/A is refused (DQ07, scope conflict).
   - A second row for the same site is refused (default of Q55).
   - The dates follow the order of the steps; a negative C-2 is refused (DQ10).
 
-### 3.6 HLC fiber (`hlc`) — sheet HLC, `tblFiber` (13 columns, D52)
-- **Key:** Site ID. **One row per site with AD = Yes** (Guide row 16; Status needs exactly one row, `HLC!L`).
-- **Owner decision 2026-11-02 (migration 0042):** the HLC register holds the execution only, linked to the approved scope-HLC Procurement record (the HLC purchase request, §3.3). E Request No. and F Request Date are no longer entered here; old values stay readable (legacy) and are not copied into Procurement (Q139). New fields: Link Received (handover from HLC) and In Service (operation). The link (`pr_no`, `hlc_approval_date`, `procurement_record_id`) is filled by the system. C4 closes on the in-service date. Blocking: TX Link Tested not before Installation, In Service not before TX Link Tested; every other order is a reviewer warning (Q96).
+### 3.6 Optical fiber (`optical_fiber`) — sheet Optical fiber, `tblFiber` (13 columns, D52)
+- **Key:** Site ID. **One row per site with AD = Yes** (Guide row 16; Status needs exactly one row, `Optical fiber!L`).
+- **Owner decision 2026-11-02 (migration 0042):** the Optical fiber register holds the execution only, linked to the approved scope-OPTICAL-FIBER Procurement record (the Optical fiber purchase request, §3.3). E Request No. and F Request Date are no longer entered here; old values stay readable (legacy) and are not copied into Procurement (Q139). New fields: Link Received (handover from Optical fiber) and In Service (operation). The link (`pr_no`, `optical_fiber_approval_date`, `procurement_record_id`) is filled by the system. C4 closes on the in-service date. Blocking: TX Link Tested not before Installation, In Service not before TX Link Tested; every other order is a reviewer warning (Q96).
 - **Links:**
-  - C3 uses F Request Date (SLA C-4 start, SLA CU). C4 uses J Installation Date (C-4 end, SLA CV; Status Done) and K TX Link Tested Date (RFI condition, Master BZ). See Q54. *(Superseded by the owner decision above: C3 closes from Procurement scope HLC, C4 on the in-service date; the C-4 SLA end stays the installation date, Q136.)*
+  - C3 uses F Request Date (SLA C-4 start, SLA CU). C4 uses J Installation Date (C-4 end, SLA CV; Status Done) and K TX Link Tested Date (RFI condition, Master BZ). See Q54. *(Superseded by the owner decision above: C3 closes from Procurement scope Optical fiber, C4 on the in-service date; the C-4 SLA end stays the installation date, Q136.)*
   - L Status → Master BX. Project Status 4.6.
   - It reads Master AD.
-- **Fields:** B Site ID ref · C, D Site Name, Region calc · E HLC Request No. text · F Request Date date · G Fiber Uplink (Exchange / Post) text (D52) · H Fiber Status list:FiberStatus · I Internal Fiber Team ref:Team · J Installation Date date · K TX Link Tested Date date · L Status calc · M Remark text.
-- **Template:** `TPL-HLC`. Columns B, E:K, M.
+- **Fields:** B Site ID ref · C, D Site Name, Region calc · E Optical fiber Request No. text · F Request Date date · G Fiber Uplink (Exchange / Post) text (D52) · H Fiber Status list:FiberStatus · I Internal Fiber Team ref:Team · J Installation Date date · K TX Link Tested Date date · L Status calc · M Remark text.
+- **Template:** `TPL-OPTICAL-FIBER`. Columns B, E:K, M.
 - **Form sections:** Request (E:G) · Status and team (H:I) · Installation and test (J:K) · Remark.
 - **Validation:**
   - A row for a site with AD = N/A is refused (DQ07).
@@ -647,7 +647,7 @@ Three record kinds, with one matrix row "Warehouse" (owner-answers-2026-11-04.md
 
 ### 3.15 Meetings (`meetings`) — no sheet (Q12)
 - **Key:** Meeting ID (generated). **Several sites per meeting** (multi-list), and no single site key (Q69).
-- **Fields (Q12 default, ASSUMPTION):** Date, Title, Type, Attendees (user, multi), Linked sites (multi), Minutes file (file), Action items (owner user, due date, status). Technical decision Q291 (migration 0068): an optional free-text field External attendees (`external_attendees`, vendors, GECOL, HLC, landlords who are not users) beside Attendees; no links to Contractors.
+- **Fields (Q12 default, ASSUMPTION):** Date, Title, Type, Attendees (user, multi), Linked sites (multi), Minutes file (file), Action items (owner user, due date, status). Technical decision Q291 (migration 0068): an optional free-text field External attendees (`external_attendees`, vendors, Grid power, Optical fiber, landlords who are not users) beside Attendees; no links to Contractors.
 - **Template:** `TPL-MTG` (ASSUMPTION).
 - **Form sections:** Meeting · Attendees and sites · Minutes · Action items.
 - **Validation:** Date and Title are required. An action item needs an owner and a due date.
@@ -696,8 +696,8 @@ Owner decision 2026-10-31 (plan §1), amends the earlier one-row layout. Dismant
 | Acquisition | 1–4 (one Selected) | A1, A3; MS1 |
 | Procurement | N | B1, B2, C1, D2, E2, B5 (STA / ST) |
 | Contractors | 0 (no site) | lists for B2, D2, E2, Quality |
-| GECOL | 1 if AC = Yes | C1 (reads PR-PO), C2 |
-| HLC | 1 if AD = Yes | C3, C4 |
+| Grid power | 1 if AC = Yes | C1 (reads PR-PO), C2 |
+| Optical fiber | 1 if AD = Yes | C3, C4 |
 | Permits & HSE | N | A3 (civil aviation), B3, G3, D1, G5, G7, E2 |
 | Warehouse | N movements, N serials | B7, D3, D4, D4b, E3; Project Status 3.x |
 | Quality | N | B10, B11, D6, B13, D16, B15, D18, Z1 |
@@ -756,11 +756,11 @@ flowchart LR
   PO[PR-PO Orders] -->|AH AI AJ AK CE AW| M
   CO[Contractors / Teams] -->|Check, Contractor| PO
   CO -->|Contractor| QI
-  PO -->|PR No., Contractor| GEC[GECOL]
+  PO -->|PR No., Contractor| GEC[Grid power]
   GEC -->|BW, Power-On → BZ| M
-  HLC[HLC] -->|BX, TX Link Tested → BZ| M
+  Optical fiber[Optical fiber] -->|BX, TX Link Tested → BZ| M
   M -->|AC| GEC
-  M -->|AD| HLC
+  M -->|AD| Optical fiber
   PRM[Permits & HSE] -->|V, AL, AX, CA, CB, DQ| M
   CC[Change Control] -->|9 gates, DP, DI, FZ| M
   CC -->|Cancellation| ACQ
@@ -784,7 +784,7 @@ flowchart LR
   SC -->|K| SLA
   PO -->|CQ CR CS| SLA
   GEC -->|CT| SLA
-  HLC -->|CU CV| SLA
+  Optical fiber -->|CU CV| SLA
   ACQ -->|CX| SLA
   CC -->|DA DB| SLA
   SLA -->|S-5 Max| M
@@ -816,17 +816,17 @@ flowchart LR
 | PR-PO J, K | Master AJ, AK | first matching CW order | Master AJ5, AK5 |
 | PR-PO K (TE Installation) | Master CE | first matching order | Master CE5 |
 | PR-PO I | Master AW | MAXIFS CW PO / WO | Master AW5 |
-| PR-PO G, I | SLA CQ, CR, CS | MIN PR, MAX PO, MIN GECOL PR | SLA CQ13:CS13 |
-| PR-PO F, J (GECOL) | GECOL E, F | first GECOL order | GECOL E3, F3 |
+| PR-PO G, I | SLA CQ, CR, CS | MIN PR, MAX PO, MIN Grid power PR | SLA CQ13:CS13 |
+| PR-PO F, J (Grid power) | Grid power E, F | first Grid power order | Grid power E3, F3 |
 | Contractors / Teams | PR-PO O; Quality L; PR-PO X | Check; contractor of team; count | PR-PO O3, X3; QI L3 |
-| GECOL R | Master BW | INDEX / MATCH | Master BW5 |
-| GECOL P | Master BZ | Power-On if AC = Yes | Master BZ5 |
-| GECOL L | SLA CT (C-2 end) | INDEX / MATCH | SLA CT13 |
-| Master AC | GECOL R | N/A rule | GECOL R3; D50 |
-| HLC L | Master BX | INDEX / MATCH | Master BX5 |
-| HLC K | Master BZ | TX Link Tested if AD = Yes | Master BZ5 |
-| HLC F, J | SLA CU, CV (C-4) | INDEX / MATCH | SLA CU13, CV13 |
-| Master AD | HLC L | N/A rule | HLC L3 |
+| Grid power R | Master BW | INDEX / MATCH | Master BW5 |
+| Grid power P | Master BZ | Power-On if AC = Yes | Master BZ5 |
+| Grid power L | SLA CT (C-2 end) | INDEX / MATCH | SLA CT13 |
+| Master AC | Grid power R | N/A rule | Grid power R3; D50 |
+| Optical fiber L | Master BX | INDEX / MATCH | Master BX5 |
+| Optical fiber K | Master BZ | TX Link Tested if AD = Yes | Master BZ5 |
+| Optical fiber F, J | SLA CU, CV (C-4) | INDEX / MATCH | SLA CU13, CV13 |
+| Master AD | Optical fiber L | N/A rule | Optical fiber L3 |
 | Permits D, F, G, J, K, U, S, V | Master V, AL, AX, CA, CB, DQ | MINIFS / COUNTIFS by Type | Master formulas |
 | Permits D, F, G, H | Progress & Plan L | valid on tomorrow | Progress & Plan L16 |
 | Change Control E, L, N | Master W, AX, BQ, CA, CV, DQ, EM, ET, EZ | suspension shift | `rules.md` §2.3 |
@@ -867,8 +867,8 @@ flowchart LR
 | AW (MS2) | Procurement (PO / WO), Permits (AL), Master AO:AU, Site Calc D |
 | AX (G3) | Permits (Access - CW, PTW - CW, Stop Work), Change Control |
 | BP (MS3) | Master items and BN only (gate AX) |
-| BW / BX | GECOL / HLC |
-| BZ (MS4) | GECOL (Power-On), HLC (TX Link Tested), Master BS:BV |
+| BW / BX | Grid power / Optical fiber |
+| BZ (MS4) | Grid power (Power-On), Optical fiber (TX Link Tested), Master BS:BV |
 | CA (G5) | Permits (Access - TE, PTW - TE), Change Control |
 | CU (MS5) | Master items and CS only (gate CA) |
 | CV (G6) | Readiness (Power Safe), Change Control |
@@ -942,7 +942,7 @@ Gaps found while tracing (each one is a question):
 **SR-06 Stream KPIs**
 - **Given** the CW sub-section with Region = Region C
   **When** the KPI cards load
-  **Then** PRE-CW, CW Completion, CW PAC, GECOL, HLC and Site RFI each show Scope, Done, Pending, Not Due and %, where Scope = Done + Pending + Not Due (D67).
+  **Then** PRE-CW, CW Completion, CW PAC, Grid power, Optical fiber and Site RFI each show Scope, Done, Pending, Not Due and %, where Scope = Done + Pending + Not Due (D67).
   **And** Done counts approved values only.
 - **Given** the TE sub-section
   **When** the KPI cards load
@@ -1092,18 +1092,18 @@ Gaps found while tracing (each one is a question):
   **When** the dashboard loads
   **Then** it is counted under "contractor contracts expiring" (Dashboard row 27; D13).
 
-**GECOL**
+**Grid power**
 - **Given** a site with AC = N/A
-  **When** a GECOL row is uploaded for it
+  **When** a Grid power row is uploaded for it
   **Then** the row is refused as a scope conflict (DQ07).
-- **Given** a site that already has a GECOL row
+- **Given** a site that already has a Grid power row
   **When** a second row is uploaded
   **Then** it is matched to the existing row by Site ID as an update, not a new row (natural key; Q55).
 - **Given** an approved Power-On Date
   **When** the record is approved
-  **Then** GECOL Status = Done, Master BW = Done, and the date becomes a Site RFI condition (Master BZ).
+  **Then** Grid power Status = Done, Master BW = Done, and the date becomes a Site RFI condition (Master BZ).
 
-**HLC**
+**Optical fiber**
 - **Given** Fiber Status = No Fiber while AD = Yes
   **When** the row is saved
   **Then** a scope-conflict alert is raised (D52).

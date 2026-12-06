@@ -52,7 +52,7 @@ BEGIN
     pct := ((i - 1) * 100) / p_sites;
     ov := CASE WHEN pct < 15 THEN 'not_started' WHEN pct < 75 THEN 'in_progress' WHEN pct < 85 THEN 'on_hold' WHEN pct < 97 THEN 'completed' ELSE 'cancelled' END;
     lvl := CASE ov WHEN 'not_started' THEN 0 WHEN 'completed' THEN 10 ELSE 1 + (i % 9) END;
-    INSERT INTO sites (site_code, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, scope_site_adaption, scope_gecol_power, scope_hlc_fiber, scope_te_full, updated_at)
+    INSERT INTO sites (site_code, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, scope_site_adaption, scope_grid_power, scope_optical_fiber, scope_te_full, updated_at)
     VALUES (code_, 'Demo Site ' || lpad(seq::text, 4, '0'), reg, wf, scen::"DeliveryScenario", ov::"OverallStatus",
             (CASE WHEN scen = 'expansion' THEN 'na' ELSE 'yes' END)::"ScopeFlag", (CASE WHEN scen = 'expansion' THEN 'na' ELSE 'yes' END)::"ScopeFlag", 'yes', 'yes', 'yes', now())
     RETURNING id INTO sid;

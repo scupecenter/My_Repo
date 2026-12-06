@@ -315,7 +315,7 @@ SELECT imp_stage_batch('TPL-CIVIL', (SELECT v.version FROM template_versions v J
 -- @expect error P0001 stream templates only
 \ctx ADMIN stepup=300
 SELECT hw_waiver_set(true, cal_today() - 30, 'Control: open for the case') IS NOT NULL;
-SELECT imp_stage_batch('TPL-GECOL', (SELECT v.version FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-GECOL' AND v.is_current),
+SELECT imp_stage_batch('TPL-GRID-POWER', (SELECT v.version FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-GRID-POWER' AND v.is_current),
   NULL, 'forged.xlsx', 'x', NULL, '[]'::jsonb, 'submit', '{"reason": "A register file"}'::jsonb);
 -- @end
 

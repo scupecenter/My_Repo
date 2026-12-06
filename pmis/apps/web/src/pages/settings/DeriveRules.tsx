@@ -9,7 +9,7 @@ import { QueryFallback } from '@/components/States';
 
 /**
  * Settings, Registers, derived values between registers (contract 0.15.260). Each rule shows a value of a source register in a target register (only that value,
- * computed on read, never stored). The two rules of GECOL and HLC (contractor from Procurement) are the seed.
+ * computed on read, never stored). The two rules of Grid power and Optical fiber (contractor from Procurement) are the seed.
  */
 export function DeriveRulesScreen() {
   const { t, i18n } = useTranslation();

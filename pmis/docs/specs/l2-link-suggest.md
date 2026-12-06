@@ -8,4 +8,4 @@ Read only. Migration 1625 (mirror `db/sql/1625_link_suggest.sql`), contract 0.15
 - Mechanism reused: `register_link_options` (candidates, rights, state, type, same-site rule) and the exact-text-first matching order of the duplicate rules; `RecordLinkSelect` (the one generic picker).
 - Ranking: exact label equals the number typed in the record, label contains it, same site, most recent.
 - Rights: SECURITY INVOKER, needs the view of both registers; no grant, role or permission change; no new table.
-- Excluded: auto-saving a suggestion (a person always confirms), fuzzy or trigram matching (needs an extension, so not added), hand-coded pickers (hlc, supplier select) that have their own rules.
+- Excluded: auto-saving a suggestion (a person always confirms), fuzzy or trigram matching (needs an extension, so not added), hand-coded pickers (optical_fiber, supplier select) that have their own rules.

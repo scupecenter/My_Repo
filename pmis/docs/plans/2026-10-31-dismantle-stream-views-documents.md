@@ -57,7 +57,7 @@ Check: the spec exists (`stories-document-library-and-uploads.md`, ADR 0008); th
 
 ## 4. Source of truth and editing
 
-- Each register (Procurement, Permits & HSE, Warehouse, Dismantle, GECOL, HLC, ...) is the source of truth for its data.
+- Each register (Procurement, Permits & HSE, Warehouse, Dismantle, Grid power, Optical fiber, ...) is the source of truth for its data.
 - Work views (Site Register, CW, TE, O&M) read from the registers and show progress per site.
 - **Owner decision (option 2):** a user may also edit from the work views. The change is saved to the source register, with the same permission checks, approvals and audit log as an edit made in the register. The view never keeps its own copy.
 - Fields that are still typed in tasks today (BU, EF, FO/FT) move to their source register under this rule.

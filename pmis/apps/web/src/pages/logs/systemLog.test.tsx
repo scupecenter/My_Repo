@@ -100,11 +100,11 @@ describe('System Log: the page', () => {
     expect(within(body).getByTestId('syslog-ctx-val-reason')).toHaveTextContent('not_xlsx');
     expect(within(body).getByTestId('syslog-ctx-val-size')).toHaveTextContent('48213');
     // the file name holds markup: shown as text, no element is made from it
-    expect(within(body).getByTestId('syslog-ctx-val-file_name').textContent).toBe('GECOL_Tripoli_<b>week45</b>.xlsx');
+    expect(within(body).getByTestId('syslog-ctx-val-file_name').textContent).toBe('GRID_POWER_Tripoli_<b>week45</b>.xlsx');
     expect(within(body).getByTestId('syslog-ctx-val-file_name').querySelector('b')).toBeNull();
     // a nested value is pretty JSON
     expect(within(body).getByTestId('syslog-ctx-val-template').tagName).toBe('PRE');
-    expect(within(body).getByTestId('syslog-ctx-val-template').textContent).toBe(JSON.stringify({ code: 'TPL-GECOL', version: 3 }, null, 2));
+    expect(within(body).getByTestId('syslog-ctx-val-template').textContent).toBe(JSON.stringify({ code: 'TPL-GRID-POWER', version: 3 }, null, 2));
     await u.click(within(body).getByTestId('syslog-copy'));
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     const copied = JSON.parse(write.mock.calls[0]![0] as string);

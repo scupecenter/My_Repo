@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, PASSWORD, adminApi, grantProfile, loggedIn, makeAdmin, makeUser, startApp } from './helpers';
-import { GECOL, createRec, patch, team } from './reg-helpers';
+import { GRID_POWER, createRec, patch, team } from './reg-helpers';
 import { monthInZone } from './report-month';
 import { LogsService } from '../src/logs/logs.service';
 import { JobRunsService } from '../src/logs/job-runs.service';
@@ -85,9 +85,9 @@ describe('request context reaches the database', () => {
 
 describe('field-level change log', () => {
   it('writes one row per changed field of a register record edit, with labels, and serves the field history by the logical record', async () => {
-    const t = await team(app, db, 'gecol', 'gecol', 3);
-    const rec = await createRec(t, { ...GECOL, pr_no: `GP-${uid()}` });
-    const res = await patch(t.entry.api, 'gecol', rec.id, rec.version, { data: { pr_no: 'GP-CHANGED' } });
+    const t = await team(app, db, 'grid_power', 'grid_power', 3);
+    const rec = await createRec(t, { ...GRID_POWER, pr_no: `GP-${uid()}` });
+    const res = await patch(t.entry.api, 'grid_power', rec.id, rec.version, { data: { pr_no: 'GP-CHANGED' } });
     expect(res.status).toBe(200);
     const logical = (await db.query('SELECT entity_id::text AS e FROM register_records WHERE id = $1', [rec.id])).rows[0].e as string;
     const rows = await db.query(`SELECT * FROM audit_field_changes WHERE entity_type = 'register_record' AND entity_id = $1 AND action = 'register_record_update'`, [logical]);
@@ -406,26 +406,26 @@ describe('Audit Log readers (B4)', () => {
     await db.query('BEGIN');
     const a = await db.query(`INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules) VALUES ($1, $2, 'view', false, false) RETURNING id`, [lead.id, role]);
     await db.query('INSERT INTO user_role_assignment_regions (assignment_id, region_id) VALUES ($1, 1)', [a.rows[0].id]);
-    await db.query(`INSERT INTO user_role_assignment_modules (assignment_id, module_key) VALUES ($1, 'gecol')`, [a.rows[0].id]);
+    await db.query(`INSERT INTO user_role_assignment_modules (assignment_id, module_key) VALUES ($1, 'grid_power')`, [a.rows[0].id]);
     // makeUser's assignment covers every module and region: take it away so only the Team Lead assignment counts
     await db.query(`DELETE FROM user_role_assignments WHERE user_id = $1 AND role_id <> $2`, [lead.id, role]);
     await db.query('COMMIT');
     const tag = uid();
     const ins = (region: number, register: string) => db.query(`INSERT INTO audit_log (action, entity_type, entity_id, region_id, before, after) VALUES ('scope_probe', 'register_record', $1, $2, $3::jsonb, $4::jsonb)`,
       [`${tag}-${register}-${region}`, region, JSON.stringify({ register, data: { probe: 'a' } }), JSON.stringify({ register, data: { probe: 'b' } })]);
-    await ins(1, 'gecol');
-    await ins(2, 'gecol');
-    await ins(1, 'hlc');
+    await ins(1, 'grid_power');
+    await ins(2, 'grid_power');
+    await ins(1, 'optical_fiber');
     await db.query(`INSERT INTO audit_log (action, entity_type, entity_id) VALUES ('scope_probe', 'user', $1)`, [`${tag}-user`]);
     const lapi = await loggedIn(app, lead);
     const r = await lapi.call('get', '/audit-log?action=scope_probe&limit=200');
     expect(r.status).toBe(200);
     const mine = r.body.items.map((x: { entity_id: string }) => x.entity_id).filter((e: string) => e.startsWith(tag));
-    expect(mine).toEqual([`${tag}-gecol-1`]);
-    expect(r.body.items.every((x: { module_key: string; region_id: number }) => x.module_key === 'gecol' && x.region_id === 1)).toBe(true);
+    expect(mine).toEqual([`${tag}-grid_power-1`]);
+    expect(r.body.items.every((x: { module_key: string; region_id: number }) => x.module_key === 'grid_power' && x.region_id === 1)).toBe(true);
     const f = await lapi.call('get', '/audit-log/field-changes?field=probe&limit=200');
     expect(f.status).toBe(200);
-    expect(f.body.items.every((x: { region_id: number; module_key: string }) => x.region_id === 1 && x.module_key === 'gecol')).toBe(true);
+    expect(f.body.items.every((x: { region_id: number; module_key: string }) => x.region_id === 1 && x.module_key === 'grid_power')).toBe(true);
     expect(f.body.items.length).toBeGreaterThan(0);
     expect((await lastAudit('audit_log.read')).actor_id).toBe(lead.id);
 
@@ -520,13 +520,13 @@ describe('pmis_app writes no log', () => {
 
 describe('performance of the field-change trigger', () => {
   it('keeps 1000 register saves under budget', async () => {
-    const t = await team(app, db, 'gecol', 'gecol', 4);
-    const rec = await createRec(t, { ...GECOL, pr_no: `GP-${uid()}` });
+    const t = await team(app, db, 'grid_power', 'grid_power', 4);
+    const rec = await createRec(t, { ...GRID_POWER, pr_no: `GP-${uid()}` });
     let version = rec.version as number;
     const save = async (n: number): Promise<number> => {
       const t0 = performance.now();
       for (let i = 0; i < n; i++) {
-        const r = await patch(t.entry.api, 'gecol', rec.id, version, { data: { remark: `perf ${i} ${uid()}` } });
+        const r = await patch(t.entry.api, 'grid_power', rec.id, version, { data: { remark: `perf ${i} ${uid()}` } });
         if (r.status !== 200) throw new Error(`save ${i}: ${r.status} ${JSON.stringify(r.body)}`);
         version = r.body.version;
       }

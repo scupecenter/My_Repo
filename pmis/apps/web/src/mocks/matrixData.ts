@@ -38,7 +38,7 @@ const STAGE_NAMES: [string, string][] = [
   ['On-Air', 'البث'], ['TE PAC', 'استلام مبدئي TE'], ['KPI Acceptance', 'قبول مؤشرات الأداء'], ['HOTO', 'التسليم والتسلّم'], ['Final Closure', 'الإغلاق النهائي'],
 ];
 const REGISTERS: [string, string, string][] = [
-  ['procurement', 'Procurement (PR/PO/WO)', 'المشتريات'], ['contractors', 'Contractors', 'المقاولون'], ['gecol', 'GECOL power', 'كهرباء GECOL'], ['hlc', 'HLC fiber', 'ألياف HLC'],
+  ['procurement', 'Procurement (PR/PO/WO)', 'المشتريات'], ['contractors', 'Contractors', 'المقاولون'], ['grid_power', 'الشبكة الكهربائية', 'كهرباء الشبكة الكهربائية'], ['optical_fiber', 'الألياف الضوئية', 'الألياف الضوئية'],
   ['permits_hse', 'Permits & HSE', 'التصاريح والسلامة'], ['warehouse', 'Warehouse', 'المخزن'], ['quality', 'Quality', 'الجودة'], ['issues', 'Issue Log', 'سجل المشاكل'],
   ['risks', 'Risk Register', 'سجل المخاطر'], ['change_control', 'Change Control', 'ضبط التغيير'], ['readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم'],
   ['as_built', 'As-Built', 'كما بُني'], ['meetings', 'Meetings', 'الاجتماعات'], ['dismantle', 'Dismantle', 'الإزالة'],
@@ -82,11 +82,11 @@ export function initialMatrix(): Matrix {
     kind: 'register', register_key: 'site_creation', code: 'site_creation', name_en: 'Site creation', name_ar: 'إنشاء المواقع', approval_levels: 2,
     cells: [cell('site_creation', 1, ['1001']), cell('site_creation', 3, ['1001'])],
   });
-  // migration 0042: the Matrix row of the Procurement scope HLC, right after Procurement. L1 = the HLC Fiber Team (Demo User 09, 1207), L2 = the CW Team Lead (Q90).
+  // migration 0042: the Matrix row of the Procurement scope Optical fiber, right after Procurement. L1 = the Optical fiber Fiber Team (Demo User 09, 1207), L2 = the CW Team Lead (Q90).
   const at = stages.findIndex((r) => r.code === 'procurement') + 1;
   stages.splice(at, 0, {
-    kind: 'register', register_key: 'procurement_hlc', code: 'procurement_hlc', name_en: 'Procurement - HLC scope', name_ar: 'المشتريات - نطاق HLC', approval_levels: 2,
-    cells: [cell('procurement_hlc', 1, ['1207']), cell('procurement_hlc', 3, ['1203'])],
+    kind: 'register', register_key: 'procurement_optical_fiber', code: 'procurement_optical_fiber', name_en: 'Procurement - Optical fiber scope', name_ar: 'المشتريات - نطاق الألياف الضوئية', approval_levels: 2,
+    cells: [cell('procurement_optical_fiber', 1, ['1207']), cell('procurement_optical_fiber', 3, ['1203'])],
   });
   // migration 0050 (Q90): the Matrix row of the TE stream of Permits & HSE, right after Permits & HSE (which covers CW). L1 = TE engineers (1306), L2 = the TE Team Lead (1305).
   const pat = stages.findIndex((r) => r.code === 'permits_hse') + 1;

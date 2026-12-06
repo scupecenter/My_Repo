@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, sleep, startApp, superDb } from './helpers';
-import { G, GECOL, createRec, team } from './reg-helpers';
+import { G, GRID_POWER, createRec, team } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin, type Site } from './wf-helpers';
 import { MasterExportService } from '../src/exports/master-export.service';
 import { masterHeaderRows } from '../src/exports/master-layout';
@@ -40,7 +40,7 @@ afterAll(async () => {
   await app.close();
 });
 
-const EXPORTER: [string, string][] = [['sites', 'view'], ['sites', 'export'], ['gecol', 'view']];
+const EXPORTER: [string, string][] = [['sites', 'view'], ['sites', 'export'], ['grid_power', 'view']];
 
 async function finished(api: Api, id: string): Promise<Record<string, any>> {
   await app.get(MasterExportService).idle();
@@ -88,7 +88,7 @@ describe('GET /exports/parts', () => {
     expect(res.body.items[0]).toMatchObject({ key: 'sites', master_sheet: 'Master', label_en: 'Sites' });
     const admin = await plainAdmin(app, db, false);
     const all = (await admin.api.call('get', '/exports/parts')).body.items.map((p: { key: string }) => p.key);
-    expect(all).toEqual(expect.arrayContaining(['sites', 'gecol', 'procurement', 'risks', 'dismantle', 'project_status', 'rf_design']));
+    expect(all).toEqual(expect.arrayContaining(['sites', 'grid_power', 'procurement', 'risks', 'dismantle', 'project_status', 'rf_design']));
     expect(all).toEqual(expect.arrayContaining(['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices']));
     const fin = await actor(app, db, { regions: [7], grants: [['invoices', 'view'], ['invoices', 'export']] });
     const own = (await fin.api.call('get', '/exports/parts')).body.items.map((p: { key: string; master_sheet: string }) => `${p.key}:${p.master_sheet}`);
@@ -96,14 +96,15 @@ describe('GET /exports/parts', () => {
   });
 
   it('serves the stable column codes with include_columns=true', async () => {
-    const a = await actor(app, db, { regions: [7], grants: [...EXPORTER, ['gecol', 'export']] });
+    const a = await actor(app, db, { regions: [7], grants: [...EXPORTER, ['grid_power', 'export']] });
     const res = await a.api.call('get', '/exports/parts?include_columns=true');
     const sites = res.body.items.find((p: { key: string }) => p.key === 'sites');
     const codes = sites.columns.map((c: { code: string }) => c.code);
     expect(codes).toEqual(expect.arrayContaining(['site_code', 'site_name', 'region', 'scenario', 'overall_status', 'current_stage', 'm_b', 'm_ge']));
     expect(sites.columns.find((c: { code: string }) => c.code === 'site_code').master_column).toBe('B');
-    const gecol = res.body.items.find((p: { key: string }) => p.key === 'gecol').columns.map((c: { code: string }) => c.code);
-    expect(gecol).toEqual(expect.arrayContaining(['site_code', 'state', 'pr_no', 'contractor']));
+    const grid_power = res.body.items.find((p: { key: string }) => p.key === 'grid_power').columns.map((c: { code: string }) => c.code);
+    expect(grid_power).toEqual(expect.arrayContaining(['site_code', 'state', 'pr_no', 'contractor']));
+    expect(grid_power).toContain('power_source'); // 7501: the source label is an export column; the register export also takes the has_procurement_request filter through the list
   });
 });
 
@@ -126,9 +127,9 @@ describe('GET /exports/parts: columns of another part', () => {
 describe('POST /exports/master: checks', () => {
   it('refuses parts without the export grant (403 lists them), parts and view together, foreign regions and past dates', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
-    let r = await a.api.call('post', '/exports/master', { parts: ['sites', 'gecol'] });
+    let r = await a.api.call('post', '/exports/master', { parts: ['sites', 'grid_power'] });
     expect(r.status).toBe(403);
-    expect(r.body.errors).toEqual([expect.objectContaining({ path: '/parts/gecol', code: 'export_denied' })]);
+    expect(r.body.errors).toEqual([expect.objectContaining({ path: '/parts/grid_power', code: 'export_denied' })]);
     for (const k of ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices']) {
       r = await a.api.call('post', '/exports/master', { parts: [k] });
       expect(r.status).toBe(403);
@@ -237,23 +238,23 @@ describe('the background job and the workbook', () => {
   });
 
   it('"export current view" of a register writes its sheet in the Master layout with the list filters, limited to the export regions', async () => {
-    const t = await team(app, db, 'gecol', 'gecol', 7);
-    const rec = await createRec(t, { ...GECOL, contractor: `Synthetic Power ${TAG}` });
+    const t = await team(app, db, 'grid_power', 'grid_power', 7);
+    const rec = await createRec(t, { ...GRID_POWER, contractor: `Synthetic Power ${TAG}` });
     expect(rec.state).toBeDefined();
-    const a = await actor(app, db, { regions: [7], grants: [...G('gecol', 'view', 'export')] });
-    const start = await a.api.call('post', '/exports/master', { view: { source: 'gecol', filters: { site_id: t.site.id }, columns: ['site_code', 'pr_no', 'contractor', 'state'] } });
+    const a = await actor(app, db, { regions: [7], grants: [...G('grid_power', 'view', 'export')] });
+    const start = await a.api.call('post', '/exports/master', { view: { source: 'grid_power', filters: { site_id: t.site.id }, columns: ['site_code', 'pr_no', 'contractor', 'state'] } });
     expect(start.status).toBe(202);
     const e = await finished(a.api, start.body.id);
     expect(e).toMatchObject({ status: 'done', row_count: 1 });
-    const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('GECOL')!;
-    expect(rowValues(ws, 1, 4)).toEqual(['Site ID', 'GECOL PR No.', 'GECOL Contractor', 'State']);
+    const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('Grid power')!;
+    expect(rowValues(ws, 1, 4)).toEqual(['Site ID', 'Grid power PR No.', 'Grid power Contractor', 'State']);
     expect(rowValues(ws, 3, 3)).toEqual([t.site.code, 'GP-1', `Synthetic Power ${TAG}`]);
-    // a Tripoli-only exporter of GECOL sees nothing of Sebha
-    const tri = await actor(app, db, { regions: [1], grants: [...G('gecol', 'view', 'export')] });
-    const s2 = await tri.api.call('post', '/exports/master', { parts: ['gecol'] });
+    // a Tripoli-only exporter of Grid power sees nothing of Sebha
+    const tri = await actor(app, db, { regions: [1], grants: [...G('grid_power', 'view', 'export')] });
+    const s2 = await tri.api.call('post', '/exports/master', { parts: ['grid_power'] });
     expect(s2.status).toBe(202);
     const e2 = await finished(tri.api, s2.body.id);
-    const ws2 = (await fetchBook(tri.api, s2.body.id)).book!.getWorksheet('GECOL')!;
+    const ws2 = (await fetchBook(tri.api, s2.body.id)).book!.getWorksheet('Grid power')!;
     const codes: string[] = [];
     ws2.eachRow((row, n) => { if (n >= 3) codes.push(String(row.getCell(2).value)); });
     expect(codes).not.toContain(t.site.code);

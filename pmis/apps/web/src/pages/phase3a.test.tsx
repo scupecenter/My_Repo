@@ -185,7 +185,7 @@ describe('export', () => {
   it('shows the progress, the row count and the download of the real API shape (contract 0.15.34)', async () => {
     await signIn('pm');
     let polls = 0;
-    const base = { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', kind: 'partial', parts: ['gecol'], job_id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', created_at: '2026-11-17T08:00:00Z', regions: [], as_of: '2026-11-17' };
+    const base = { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', kind: 'partial', parts: ['grid_power'], job_id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', created_at: '2026-11-17T08:00:00Z', regions: [], as_of: '2026-11-17' };
     server.use(http.get(`${API_BASE}/exports/master`, () => {
       polls += 1;
       const item = polls < 2 ? { ...base, status: 'running', progress: 0.5, row_count: null, expires_at: null } : { ...base, status: 'done', progress: 1, row_count: 12, expires_at: '2026-11-24T08:00:00Z' };
@@ -219,10 +219,10 @@ describe('export', () => {
     renderApp(<ExportDialog open onClose={() => {}} />);
     await u.click(await screen.findByTestId('export-kind-parts'));
     await u.click(await screen.findByTestId('export-part-warehouse'));
-    await u.click(screen.getByTestId('export-part-gecol'));
+    await u.click(screen.getByTestId('export-part-grid_power'));
     await u.click(screen.getByTestId('export-start'));
     expect(await screen.findByTestId('export-error')).toHaveTextContent('Warehouse');
-    expect(body.parts).toEqual(['warehouse', 'gecol']);
+    expect(body.parts).toEqual(['warehouse', 'grid_power']);
     expect(body.view).toBeUndefined();
   });
 

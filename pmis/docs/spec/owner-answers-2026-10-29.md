@@ -23,9 +23,9 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q51 | Default: the TE vendor name is read from the TE Installation order; typed only when no order exists. |
 | Q52 | Default: the dismantle contractor is read from the active dismantle order; typed only for in-house work. |
 | Q53 | Default: contractor per task by scope (tower orders for tower tasks, adaption orders for adaption tasks); the Master export uses the order with the earliest PO/WO. |
-| Q54 | Default: GECOL closes on Power-On, HLC on TX Link Tested; SLA end events stay as in the Master. |
-| Q55 | Default: one row per site in GECOL and HLC; a new request is a new version of the same row. |
-| Q56 | **Owner decision (differs from the default):** each team owns its own register and enters its own purchase requests. Procurement enters the CW purchase requests in the Procurement register; the GECOL team enters the GECOL purchase request in the GECOL register; the HLC team enters the HLC purchase request in the HLC register, and it counts as a purchase request. |
+| Q54 | Default: Grid power closes on Power-On, Optical fiber on TX Link Tested; SLA end events stay as in the Master. |
+| Q55 | Default: one row per site in Grid power and Optical fiber; a new request is a new version of the same row. |
+| Q56 | **Owner decision (differs from the default):** each team owns its own register and enters its own purchase requests. Procurement enters the CW purchase requests in the Procurement register; the Grid power team enters the Grid power purchase request in the Grid power register; the Optical fiber team enters the Optical fiber purchase request in the Optical fiber register, and it counts as a purchase request. |
 | Q57 | Default: a permit renewal is a register record only; B3/D1 keep the first approved permit; an expiry before the work ends raises the expiring/expired alert. |
 | Q58 | Default: the Master snag columns are computed from Quality Inspections; no snag = N/A. |
 | Q59 | Default: "no snags found" = N/A / N/A; the "No" branch is dropped. |
@@ -99,7 +99,7 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q77 | **Owner decision:** Commissioning Power Safe stays a yes/no field; gate G6 (On-Air Readiness) has no condition on it. |
 | Q78 | **Owner decision:** the six PTW HSE checks are information only and do not hold a gate; stop work still holds it. |
 | Q79 | Default: an edited Site RFI date earlier than the RFI Readiness gate is refused (422 `before_gate`); the setting can switch it off. |
-| Q81 | **Owner decision (differs from the default):** a gate locks the tasks of the next stage until it opens (its permits valid, no stop work, no suspension), except the GECOL and HLC tasks, which run in parallel with civil works. |
+| Q81 | **Owner decision (differs from the default):** a gate locks the tasks of the next stage until it opens (its permits valid, no stop work, no suspension), except the Grid power and Optical fiber tasks, which run in parallel with civil works. |
 | Q82 | **Owner decision:** a task's SLA clock closes at its actual date (as in the Master); a negative duration (actual date before the start) raises a data-quality alert for review. |
 | Q80 | **Owner decision:** the SLA of B-15 (CW FAC) and B06 starts from the DLP end counted as in the Master, PAC date + 90 calendar days (for CW). This applies to these SLA start events only; the printed DLP and `dlp.months.cw` stay 3 months (Q27). |
 | Q83 | Default: holidays and weekend days are changed by a System Admin or a delegate holding `calendars.edit` for all regions. |
@@ -111,26 +111,26 @@ Answered one by one by the product owner. "Default" means the proposed default i
 |---|---|
 | Q85 | Default: matrix rows of the other registers and Dismantle (two levels): L1 Data Entry = the owning team (Project Support, Inventory Supervisor, Site Engineers, HOTO Engineer, RF / Acquisition roles); L2 Reviewer & Approver = the Team Lead of the stream (CW, TE, or RF & Design / Acquisition); Contractors, Risks and Deliverables are approved by the Project Manager. All editable in the Matrix screen. |
 | Q86 | Default: a region or task override of a matrix cell can be deleted (reason, step-up, audit); the row default then applies again. |
-| Q90 | Default: L2 Reviewer & Approver of Procurement, GECOL, HLC and the CW permits = the CW Team Lead; TE permits = the TE Team Lead. |
-| Q91 | **Owner decision (differs from the default):** an approved GECOL request closes C1 and an approved HLC request closes C3 (with the request date), like C2 and C4, so the date is entered once. |
+| Q90 | Default: L2 Reviewer & Approver of Procurement, Grid power, Optical fiber and the CW permits = the CW Team Lead; TE permits = the TE Team Lead. |
+| Q91 | **Owner decision (differs from the default):** an approved Grid power request closes C1 and an approved Optical fiber request closes C3 (with the request date), like C2 and C4, so the date is entered once. |
 | Q92 | Default: submitting a record whose source task is still locked is refused (409 with the task code) until the task opens; the draft is kept. |
 | Q93 | Default: the first record of the site that is submitted while the task is open (and no other record is in review) is the source; the others are ordinary register records. |
 | Q94 | Default: only a draft or in-review record can be voided; an approved record is corrected by a new version that goes through approval. |
 | Q95 | Default: ProcStatus, FiberStatus and the PTW checks stay free text until the owner fixes the values in Settings (register field options). |
-| Q96 | Default: only the two date rules block (C-2 not negative; TX link test not before installation); the rest of the GECOL / HLC order shows as a warning to the reviewer. |
+| Q96 | Default: only the two date rules block (C-2 not negative; TX link test not before installation); the rest of the Grid power / Optical fiber order shows as a warning to the reviewer. |
 | Q97 | Default: Procurement checks that the contractor team's specialization matches the order scope, through a match table in Settings (editable by the admin); a mismatch is refused. |
 | Gate lock exempt list | **Owner decision:** add D1 (TE access permission), the DLP / FAC tasks B14, B15 and D18, and the dismantle tasks E2 and E3 to `calc.gate_lock_exempt_tasks`, beside C1–C4. (The owner also ticked "nothing"; read as adding the three groups, to be confirmed if wrong.) |
 
-## HLC fiber purchasing (owner decision 2026-11-02, replaces the HLC part of Q56 and Q54/Q91 for C3/C4)
+## Optical fiber purchasing (owner decision 2026-11-02, replaces the Optical fiber part of Q56 and Q54/Q91 for C3/C4)
 
 | Item | Decision |
 |---|---|
-| Where the HLC request lives | The HLC purchase request (PR to the HLC company) is a **Procurement register** record with scope **HLC** (no longer refused as `wrong_register`). It holds the PR No., PR date and the **HLC approval date** of the request. |
-| Who enters it | The **HLC Fiber Team**, inside the Procurement register, for scope HLC only (other scopes stay with the Procurement team). |
-| What the HLC register holds | Execution only, linked to the approved HLC PR: link received (handover from HLC), installation, test (TX link tested), in service (operation). One HLC record per site (Q55), each new request a new version. |
-| C3 (HLC request) | Closed by the approved Procurement record of scope HLC, on the **HLC approval date**. The C-3 SLA measures PR issue → HLC approval. |
-| C4 (fiber done) | Closed on the **in-service (operation) date** of the HLC record (replaces "TX Link Tested" of Q54 for HLC). The test date must not be before installation, and operation not before the test. |
-| GECOL | Unchanged (Q56: the GECOL team enters its request in the GECOL register; C1/C2 per Q91/Q54). |
+| Where the Optical fiber request lives | The Optical fiber purchase request (PR to the Optical fiber company) is a **Procurement register** record with scope **Optical fiber** (no longer refused as `wrong_register`). It holds the PR No., PR date and the **Optical fiber approval date** of the request. |
+| Who enters it | The **Optical fiber Fiber Team**, inside the Procurement register, for scope Optical fiber only (other scopes stay with the Procurement team). |
+| What the Optical fiber register holds | Execution only, linked to the approved Optical fiber PR: link received (handover from Optical fiber), installation, test (TX link tested), in service (operation). One Optical fiber record per site (Q55), each new request a new version. |
+| C3 (Optical fiber request) | Closed by the approved Procurement record of scope Optical fiber, on the **Optical fiber approval date**. The C-3 SLA measures PR issue → Optical fiber approval. |
+| C4 (fiber done) | Closed on the **in-service (operation) date** of the Optical fiber record (replaces "TX Link Tested" of Q54 for Optical fiber). The test date must not be before installation, and operation not before the test. |
+| Grid power | Unchanged (Q56: the Grid power team enters its request in the Grid power register; C1/C2 per Q91/Q54). |
 
 ## Dashboard, documents and open items (Q118–Q134 and two earlier questions), answered 2026-11-02
 
