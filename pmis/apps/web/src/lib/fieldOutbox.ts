@@ -219,7 +219,7 @@ function legacyAction(v: unknown): FieldAction {
 
 function legacySnapshot(v: unknown): { key: string } & FieldSnapshot {
   if (!isRecord(v) || typeof v.key !== 'string' || typeof v.at !== 'string') throw new Error('field_record_invalid');
-  return v as { key: string } & FieldSnapshot;
+  return v as unknown as { key: string } & FieldSnapshot;
 }
 
 /* ------------------------------------------------------------------ IndexedDB store */
