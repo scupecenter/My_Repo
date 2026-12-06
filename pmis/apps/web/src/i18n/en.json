@@ -9937,6 +9937,18 @@
     "docs": "{{n}} documents missing"
   },
   "gantt": {
+    "link": "Link stages",
+    "link_tip": "Draw a dependency from one stage to a later stage of this site. This opens a Change Control proposal; the link appears only when the proposal is approved.",
+    "link_start": "Link stages",
+    "link_done": "Done linking",
+    "link_pick_from": "Pick the earlier stage in the list below.",
+    "link_pick_to": "Now pick the later stage.",
+    "link_ready": "Give a reason and send the proposal.",
+    "link_pick_row": "Pick {{stage}}",
+    "link_add": "add link",
+    "link_remove": "remove link",
+    "link_send": "Send proposal",
+    "link_sent": "Proposal {{id}} sent to Change Control. The link appears when it is approved.",
     "title": "Timeline (read only)",
     "legend": "Hollow grey: baseline. Outlined: planned. Filled: actual. A thin line joins each stage to the one it waits for (red when it is dated earlier). The vertical line is today. Dates change only through the normal change flow.",
     "baseline": "Baseline",
@@ -9987,7 +9999,16 @@
     "export_tip": "Save the timeline as a PNG picture. Milestones are drawn as diamonds.",
     "bars": "Show stage bars with their duration",
     "bar_days": "{{count}} day(s) since the stage before it",
-    "bar_days_short": "{{count}} d"
+    "bar_days_short": "{{count}} d",
+    "cpm_total_float": "Total float: {{days}} day(s)",
+    "cpm_free_float": "Free float: {{days}} day(s)",
+    "cpm_baseline_variance": "{{days}} day(s) against the baseline finish",
+    "cpm_dep_fs": "Finish to start",
+    "cpm_dep_ss": "Start to start",
+    "cpm_dep_ff": "Finish to finish",
+    "cpm_dep_sf": "Start to finish",
+    "cpm_lag": "Lag (days)",
+    "cpm_cycle": "These stages form a dependency cycle, so float cannot be computed."
   },
   "siteActivity": {
     "c_entity": "Entity",

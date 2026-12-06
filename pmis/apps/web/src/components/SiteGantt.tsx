@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
-import { buildGantt, pos, whatIf } from '@/lib/gantt';
-import { useProposeMilestoneDate } from '@/api/sites';
+import { buildGantt, linkModel, pos, rowDay, whatIf } from '@/lib/gantt';
+import { computeCpm, type CpmDep } from '@/lib/cpm';
+import { useProposeMilestoneDate, useProposeStageLink, useSiteStageLinks } from '@/api/sites';
 import { downloadGantt, ganttSvg, ZOOMS, zoomWidth, type GanttZoom } from '@/lib/ganttExport';
 import { loadPref, savePref } from '@/lib/localPref';
 import { SiteNetwork } from './SiteNetwork';
@@ -26,7 +27,27 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const [mvReason, setMvReason] = useState('');
   const [sent, setSent] = useState('');
   const propose = useProposeMilestoneDate(site.id);
+  // N-057 (3rd part): link stages. Pick the earlier stage, then a later one; an existing link is proposed for removal. Nothing changes until the Change Control record is approved.
+  const linksQ = useSiteStageLinks(site.id);
+  const linkPropose = useProposeStageLink(site.id);
+  const [linkMode, setLinkMode] = useState(false);
+  const [lkFrom, setLkFrom] = useState('');
+  const [lkTo, setLkTo] = useState('');
+  const [lkReason, setLkReason] = useState('');
+  const [lkSent, setLkSent] = useState('');
   if (!m) return null;
+  const links = linkModel(m.rows, linksQ.data);
+  const hasLink = (a: string, b: string) => links.some((l) => l.from === a && l.to === b);
+  const orderOf = (code: string) => m.rows.findIndex((r) => r.code === code);
+  const pickStage = (code: string) => {
+    setLkSent('');
+    if (!lkFrom || (lkFrom && lkTo)) { setLkFrom(code); setLkTo(''); return; }
+    if (code === lkFrom) { setLkFrom(''); return; }
+    if (orderOf(code) < orderOf(lkFrom)) { setLkFrom(code); setLkTo(''); return; }
+    setLkTo(code);
+  };
+  const lkAction: 'add' | 'remove' = lkFrom && lkTo && hasLink(lkFrom, lkTo) ? 'remove' : 'add';
+  const sendLink = () => linkPropose.mutate({ from_code: lkFrom, to_code: lkTo, action: lkAction, reason: lkReason.trim() }, { onSuccess: (r) => { setLkSent(r.change_id); setLkReason(''); setLkFrom(''); setLkTo(''); } });
   const wi = wiCode && wiDays !== 0 ? whatIf(m, wiCode, wiDays) : null;
   // the scale widens to hold the moved dates, so the real dates and the ghosts share one ruler
   const sm = wi ? { ...m, min: Math.min(m.min, ...Object.values(wi.moved)), max: Math.max(m.max, ...Object.values(wi.moved)) } : m;
@@ -52,6 +73,23 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const depOf = (code: string) => m.deps.find((d) => d.to === code);
   const crit = m.critical;
   const isCrit = (code: string) => crit.codes.includes(code);
+  // CPM float (migration 8107): each dated stage is a finish point (zero duration, not before its
+  // date); stages wait for the one before (FS) and drawn links add their stored type and lag.
+  // Total float is then the days a stage may slip before it pushes its successor or the finish.
+  // Display only: nothing is saved and no date changes.
+  const datedRows = m.rows.filter((r) => rowDay(r) !== null);
+  const origin = datedRows.length ? Math.min(...datedRows.map((r) => rowDay(r)!)) : 0;
+  const cpmDeps: CpmDep[] = datedRows.slice(1).map((r, i) => ({ from: datedRows[i]!.code, to: r.code, type: 'FS' as const, lagDays: 0 }));
+  for (const l of linksQ.data ?? []) {
+    if (datedRows.some((r) => r.code === l.from_code) && datedRows.some((r) => r.code === l.to_code)) {
+      cpmDeps.push({ from: l.from_code, to: l.to_code, type: l.dep_type ?? 'FS', lagDays: l.lag_days ?? 0 });
+    }
+  }
+  const cpm = computeCpm(
+    datedRows.map((r) => ({ code: r.code, durationDays: 0, notBefore: rowDay(r)! - origin, baselineFinish: r.baseline === null ? null : r.baseline - origin })),
+    cpmDeps,
+  );
+  const floatOf = (code: string) => (cpm.cycle ? undefined : cpm.rows.find((x) => x.code === code));
   const width = zoomWidth(sm, zoom);
   const iso = (d: number) => new Date(d * 86_400_000).toISOString().slice(0, 10);
   const driverRow = crit.driver ? m.rows.find((r) => r.code === crit.driver) : null;
@@ -122,6 +160,31 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
           {propose.isError && <span className="basis-full text-late" role="alert" data-testid="gantt-move-error">{t('gantt.move_error')} {propose.error.message}</span>}
         </div>
       )}
+      <div className="mb-2 flex flex-wrap items-end gap-2 rounded border border-dashed border-line p-2 text-xs" data-testid="gantt-links" title={t('gantt.link_tip')}>
+        <span className="font-semibold">{t('gantt.link')}</span>
+        <button type="button" className="btn" aria-pressed={linkMode} data-testid="gantt-link-mode" onClick={() => { setLinkMode(!linkMode); setLkFrom(''); setLkTo(''); setLkSent(''); }}>{t(linkMode ? 'gantt.link_done' : 'gantt.link_start')}</button>
+        {linkMode && <span className="basis-full text-mute" data-testid="gantt-link-help">{t(!lkFrom ? 'gantt.link_pick_from' : !lkTo ? 'gantt.link_pick_to' : 'gantt.link_ready')}</span>}
+        {linkMode && lkFrom && lkTo && (
+          <>
+            <span data-testid="gantt-link-pair" className="font-semibold">{nm(m.rows[orderOf(lkFrom)]!.node)} → {nm(m.rows[orderOf(lkTo)]!.node)} ({t(lkAction === 'add' ? 'gantt.link_add' : 'gantt.link_remove')})</span>
+            <label>{t('gantt.move_reason')}
+              <input className="input ms-1 w-56" data-testid="gantt-link-reason" maxLength={2000} value={lkReason} onChange={(e) => setLkReason(e.target.value)} />
+            </label>
+            <button type="button" className="btn btn-primary" data-testid="gantt-link-send" disabled={!lkReason.trim() || linkPropose.isPending} onClick={sendLink}>{t('gantt.link_send')}</button>
+          </>
+        )}
+        {lkSent && <span className="basis-full" role="status" data-testid="gantt-link-sent">{t('gantt.link_sent', { id: lkSent })}</span>}
+        {linkPropose.isError && <span className="basis-full text-late" role="alert" data-testid="gantt-link-error">{t('gantt.move_error')} {linkPropose.error.message}</span>}
+        {links.length > 0 && (
+          <ul className="basis-full space-y-0.5" data-testid="gantt-link-list">
+            {links.map((l) => (
+              <li key={`${l.from}>${l.to}`} data-testid={`gantt-link-${l.from}-${l.to}`} data-conflict={l.conflict ? 'true' : 'false'} className={l.conflict ? 'text-late' : ''}>
+                {nm(m.rows.find((r) => r.code === l.from)!.node)} → {nm(m.rows.find((r) => r.code === l.to)!.node)}{l.conflict ? ` (${t('gantt.dep_conflict')})` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs" data-testid="gantt-tools">
         <label>{t('gantt.zoom')}
           <select className="input ms-1" data-testid="gantt-zoom" value={zoom} onChange={(e) => setZoom(e.target.value as GanttZoom)}>
@@ -140,7 +203,9 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
             const hi = dep ? Math.max(pos(sm, dep.fromDay), pos(sm, dep.toDay)) : 0;
             return (
               <li key={r.code} data-ctx data-ctx-value={nm(r.node)} className="flex items-center gap-2 text-sm" data-testid={`gantt-row-${r.code}`} data-critical={isCrit(r.code) ? 'true' : 'false'}>
-                <span className={`w-40 shrink-0 truncate ${isCrit(r.code) ? 'border-s-2 border-late ps-1 font-semibold' : ''}`} title={isCrit(r.code) ? t('gantt.critical_row') : undefined}>{nm(r.node)}</span>
+                {linkMode && r.node.kind !== 'gate'
+                  ? <button type="button" className={`btn w-40 shrink-0 justify-start truncate px-1 py-0.5 text-start text-sm ${r.code === lkFrom ? 'btn-primary' : r.code === lkTo ? 'btn-accent' : ''}`} aria-pressed={r.code === lkFrom || r.code === lkTo} data-testid={`gantt-link-pick-${r.code}`} title={t('gantt.link_pick_row', { stage: nm(r.node) })} onClick={() => pickStage(r.code)}>{nm(r.node)}</button>
+                  : <span className={`w-40 shrink-0 truncate ${isCrit(r.code) ? 'border-s-2 border-late ps-1 font-semibold' : ''}`} title={isCrit(r.code) ? t('gantt.critical_row') : undefined}>{nm(r.node)}</span>}
                 <span className="relative h-5 flex-1 rounded bg-card2" dir="ltr">
                   {dep && (
                     <span
@@ -175,6 +240,12 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                     <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, wi.moved[r.code]!)}%` }} />
                   )}
                 </span>
+                {floatOf(r.code) && (
+                  <span data-testid={`gantt-float-${r.code}`} data-total-float={floatOf(r.code)!.totalFloat} data-free-float={floatOf(r.code)!.freeFloat}
+                    title={t('gantt.cpm_free_float', { days: floatOf(r.code)!.freeFloat })} className="shrink-0 text-xs text-mute">
+                    {t('gantt.cpm_total_float', { days: floatOf(r.code)!.totalFloat })}
+                  </span>
+                )}
               </li>
             );
           })}
