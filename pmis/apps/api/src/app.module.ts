@@ -18,6 +18,8 @@ import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
 import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
+import { WarehouseBinsController } from './warehouse/warehouse-bins.controller';
+import { WarehouseBinsService } from './warehouse/warehouse-bins.service';
 import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
 import { ImportBatchesController, TemplatesController } from './templates/templates.controller';
@@ -370,6 +372,7 @@ LinkTriggersController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
+      WarehouseBinsController, // 0.15.1491 bin per item per store
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -441,6 +444,7 @@ LinkTriggersService,
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
+      WarehouseBinsService, // 0.15.1491 bin per item per store
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)

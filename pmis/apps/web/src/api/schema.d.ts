@@ -14075,6 +14075,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/bins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bin or shelf per item per store (0.15.4973)
+         * @description Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.
+         */
+        get: operations["listWarehouseBins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/bins/{item_id}/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the bin of an item in one store (0.15.4973)
+         * @description Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.
+         */
+        put: operations["saveWarehouseBin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/warehouse-bins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether bins per store are on (0.15.4973, System Admin) */
+        get: operations["getWarehouseBinsSetting"];
+        /**
+         * Switch bins per store on or off (0.15.4973, System Admin)
+         * @description A reason and If-Match (the version) are required. Audited.
+         */
+        put: operations["saveWarehouseBinsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks": {
         parameters: {
             query?: never;
@@ -14192,6 +14253,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
+        get: operations["getWarehousePacSettings"];
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
+        put: operations["putWarehousePacSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
          * Whether unit costs and the stock value are on (0.15.1497)
          * @description 0.15.1497. Needs `warehouse.view`. Off until a System Admin turns it on.
@@ -14286,6 +14368,23 @@ export interface paths {
          * @description Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.
          */
         get: operations["suggestStockLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/movements/{id}/pick-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pick list of a movement (contract 0.15.1595) */
+        get: operations["getPickList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17200,6 +17299,12 @@ export interface components {
             owner?: components["schemas"]["UserRef"] | null;
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
+        };
+        WarehouseBinsSetting: {
+            enabled: boolean;
+            version: number;
+            updated_at?: string | null;
+            updated_by?: string | null;
         };
         LinkFillField: {
             code: string;
@@ -28504,6 +28609,14 @@ export interface components {
             pending_lines?: number;
             /** @description Only on GET /warehouse/dispatch-status/{site_id}. */
             lines?: components["schemas"]["SiteDispatchLine"][];
+        };
+        /** @description 0.15.1541. A supplier of a warehouse item. */
+        WarehouseItemSupplier: {
+            /** Format: uuid */
+            supplier_party_id: string;
+            supplier: string;
+            is_preferred: boolean;
+            is_active: boolean;
         };
         /** @description 0.15.1540. A store of a region. Configuration; never deleted, only switched off. */
         WarehouseStore: {
@@ -57296,6 +57409,125 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listWarehouseBins: {
+        parameters: {
+            query?: {
+                item_id?: string;
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bins. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        items: {
+                            /** Format: uuid */
+                            item_id: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                            bin_location: string;
+                            version: number;
+                            updated_at?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    saveWarehouseBin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    bin_location: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved bin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        item_id?: string;
+                        /** Format: uuid */
+                        site_id?: string;
+                        bin_location?: string | null;
+                        version?: number;
+                    };
+                };
+            };
+        };
+    };
+    getWarehouseBinsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting (off by default). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseBinsSetting"];
+                };
+            };
+        };
+    };
+    saveWarehouseBinsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseBinsSetting"];
+                };
+            };
+        };
+    };
     listEntityLocks: {
         parameters: {
             query?: {
@@ -57614,6 +57846,89 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getWarehousePacSettings: {
+    getWarehouseValuation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+    setWarehouseValuation: {
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    qty_source: "as_built" | "net";
+                };
+                "application/json": components["schemas"]["WarehouseValuationInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                    "application/json": components["schemas"]["WarehouseValuation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getWarehouseValuation: {
         parameters: {
             query?: never;
@@ -57808,6 +58123,57 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPickList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines in walking order. `bins` is empty while the setting warehouse.bins.enabled is off. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        movement_id: string;
+                        doc_no?: string | null;
+                        record_type?: string;
+                        kind: string;
+                        status: string;
+                        /** Format: uuid */
+                        site_id?: string | null;
+                        site_code?: string | null;
+                        /** Format: uuid */
+                        store_id?: string | null;
+                        store_code?: string | null;
+                        bins_enabled: boolean;
+                        lines: {
+                            /** Format: uuid */
+                            item_id: string;
+                            item_code: string;
+                            description: string;
+                            uom?: string | null;
+                            qty: number;
+                            bins: {
+                                site_code: string;
+                                bin_location: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listStoreStock: {
