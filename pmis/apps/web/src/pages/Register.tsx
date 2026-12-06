@@ -208,6 +208,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     record_type: sp.get("record_type") ?? "",
     triage: sp.get("triage") ?? "",
   };
+  // 1198 (LH-7): the sort by a stored roll-up lives in the URL too (`sort=rollup:<code>`, a leading "-" is descending); the server refuses any other value
+  const rollupSort = /^-?rollup:[a-z][a-z0-9_]{1,40}$/.test(sp.get("sort") ?? "") ? (sp.get("sort") as string) : "";
   // F3 (0.15.31): the AND/OR filter tree lives in the URL as JSON (adv) and goes to the server as `filter`, which compiles it
   const adv = sp.get("adv") ?? "";
   const advTree = decodeFilter(adv);
@@ -284,6 +286,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ...f,
     record_type: tab,
     ...(adv ? { filter: adv } : {}),
+    ...(rollupSort ? { sort: rollupSort } : {}),
   });
   const save = useUpdateRecord(key);
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
@@ -330,6 +333,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : null;
   // The catalogue only lists fields the caller may see, so a permission-hidden field never becomes a column (plan G1).
   const fieldCols = def.fields.filter((x) => x.in_list);
+  // 1198 (LH-7): the stored roll-ups of this register the caller may read (the server leaves a withheld one out), shown as columns `r:<code>`
+  const rollupCols = def.rollups ?? [];
   const defs: ColDef[] = [
     ROWNO_COL,
     { id: "site", w: 100, min: 70, pinned: true },
@@ -342,6 +347,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       max: 320,
       off: i >= 4,
     })),
+    ...rollupCols.map((c) => ({ id: `r:${c.code}`, w: 130, min: 70, max: 260, off: true })),
     { id: "state", w: 130, min: 90 },
     { id: "ball", w: 180, min: 90, max: 320 },
   ];
@@ -411,8 +417,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : undefined;
   const label = (id: string) => {
     const fc = fieldCols.find((c) => `f:${c.code}` === id);
+    const rc = rollupCols.find((c) => `r:${c.code}` === id);
     return fc
       ? fieldLabel(fc, i18n.language)
+      : rc
+      ? (i18n.language.startsWith("ar") ? rc.name_ar ?? rc.name_en : rc.name_en)
       : t(
           {
             rowno: "tstd.rowno",
@@ -555,13 +564,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulkSet(false);
   };
+  // the roll-up value of a row as text ("" when there is none or the caller may not read it: the server sends `withheld`)
+  const rollupText = (r: (typeof items)[number], code: string) => {
+    const x = (r.derived as Record<string, { value?: unknown; withheld?: boolean } | undefined> | undefined)?.[code];
+    return x && !x.withheld && x.value != null ? String(x.value) : "";
+  };
   // export the selected rows as CSV (what the table shows, readable values; the UTF-8 mark keeps Arabic right in Excel)
   const exportPicked = () => {
     const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const head = [label("site"), label("state"), ...fieldCols.map((c) => fieldLabel(c, i18n.language))];
+    const head = [label("site"), label("state"), ...fieldCols.map((c) => fieldLabel(c, i18n.language)), ...rollupCols.map((c) => label(`r:${c.code}`))];
     const lines = real
       .filter((r) => picked.has(r.id))
-      .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t))].map(q).join(","));
+      .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t)), ...rollupCols.map((c) => rollupText(r, c.code))].map(q).join(","));
     const url = URL.createObjectURL(new Blob(["\ufeff" + [head.map(q).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -661,6 +675,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   // The text each cell shows, for sizing the columns to their content (null = not measurable here, e.g. the people chips of the ball column).
   const fitText = (id: string, r: (typeof items)[number]): FitSample | null => {
+    if (id.startsWith("r:")) return rollupText(r, id.slice(2)) || null;
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
       const txt = c ? showValue(c, r.data[c.code], i18n.language, t) : "";
@@ -701,6 +716,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
   const cell = (id: string, r: (typeof items)[number]) => {
+    if (id.startsWith("r:")) {
+      const txt = rollupText(r, id.slice(2));
+      return txt ? <span className="mono" data-testid={`reg-rollup-${r.id}-${id.slice(2)}`}>{txt}</span> : <Empty />;
+    }
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
       if (!c) return <Empty />;
@@ -768,6 +787,23 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         <p className="mb-3 text-mute" data-testid="register-owner-note">
           {t(OWNER_NOTE[key])}
         </p>
+      )}
+      {rollupCols.length > 0 && (
+        <label className="flex items-center gap-2 text-sm" data-testid="register-rollup-sort-wrap">
+          <span className="text-mute">{t("registers.rollup_sort")}</span>
+          <select
+            className="input w-auto py-1"
+            data-testid="register-rollup-sort"
+            value={rollupSort}
+            onChange={(e) => setParams({ sort: e.target.value })}
+          >
+            <option value="">{t("registers.rollup_sort_none")}</option>
+            {rollupCols.flatMap((c) => [
+              <option key={`a${c.code}`} value={`rollup:${c.code}`}>{label(`r:${c.code}`)} ↑</option>,
+              <option key={`d${c.code}`} value={`-rollup:${c.code}`}>{label(`r:${c.code}`)} ↓</option>,
+            ])}
+          </select>
+        </label>
       )}
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
       <Dialog.Root open={pickOpen} onOpenChange={setPickOpen}>
@@ -1011,6 +1047,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 ...tbl.cols
                   .filter((c) => c.id.startsWith("f:"))
                   .map((c) => c.id.slice(2)),
+                ...tbl.cols.filter((c) => c.id.startsWith("r:")).map((c) => `rollup:${c.id.slice(2)}`),
               ]}
             />
         }
