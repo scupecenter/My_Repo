@@ -59,13 +59,14 @@ describe("dashboard warehouse stock (contract 0.15.593)", () => {
     expect(off.status).toBe(200);
     expect(off.body.totals.stock_value).toBeUndefined();
     try {
-      await db.query(`SELECT public.admin_set_wh_valuation(true, 'dashboard stock value test', NULL)`);
+      const put = await admin.api.call("put", "/warehouse/valuation", { enabled: true, reason: "dashboard stock value test" });
+      expect(put.status, JSON.stringify(put.body)).toBe(200);
       const on = await admin.api.call("get", "/dashboard/warehouse-stock");
       expect(on.status).toBe(200);
       expect(on.body.totals).toHaveProperty("stock_value");
       for (const g of on.body.groups as { stock_value?: number | null }[]) expect(g).toHaveProperty("stock_value");
     } finally {
-      await db.query(`SELECT public.admin_set_wh_valuation(false, 'dashboard stock value test', NULL)`);
+      await admin.api.call("put", "/warehouse/valuation", { enabled: false, reason: "dashboard stock value test" });
     }
     const off2 = await admin.api.call("get", "/dashboard/warehouse-stock");
     expect(off2.body.totals.stock_value).toBeUndefined();

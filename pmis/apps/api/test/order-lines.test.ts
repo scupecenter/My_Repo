@@ -18,6 +18,8 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
+  // Region 8 is spec-pinned (7263) but not seed data: the seed carries regions 1 to 7. Create it like plan-freezes does.
+  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (8, 'TEST8', 'Test 8') ON CONFLICT (id) DO NOTHING`);
 });
 beforeEach(async () => {
   await db.query('SELECT pg_advisory_lock(770103)');
