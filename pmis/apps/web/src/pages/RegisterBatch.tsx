@@ -287,12 +287,12 @@ export function RegisterBatch() {
                         : <span className={`chip ${DECISION_TONE[r.decision]}`} data-testid={`batch-decision-${rowId(r)}`}>{r.decision === 'pending_previous_approval' && r.hold_reason && r.hold_reason !== 'open_version' ? t(`batch.hold_${r.hold_reason}`) : t(`batch.decision_${r.decision}`)}</span>}</td>
                       <td className="p-2">
                         <span className="flex flex-wrap gap-1">
-                          {r.record_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-record-${rowId(r)}`} to={`/registers/${key}?record=${r.record_id}`}>{t('batch.open_record')}</Link>}
-                          {siteBatch && r.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-site-${rowId(r)}`} to={`/sites/${r.site_id}`}>{t('batch.open_site')}</Link>}
-                          {r.task_id && r.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`batch-open-task-${rowId(r)}`} to={`/sites/${r.site_id}?task=${r.task_id}`}>{t('batch.open_task')}</Link>}
+                          {r.record_id && <Link className="btn min-h-6 px-2 py-1 text-xs" data-testid={`batch-open-record-${rowId(r)}`} to={`/registers/${key}?record=${r.record_id}`}>{t('batch.open_record')}</Link>}
+                          {siteBatch && r.site_id && <Link className="btn min-h-6 px-2 py-1 text-xs" data-testid={`batch-open-site-${rowId(r)}`} to={`/sites/${r.site_id}`}>{t('batch.open_site')}</Link>}
+                          {r.task_id && r.site_id && <Link className="btn min-h-6 px-2 py-1 text-xs" data-testid={`batch-open-task-${rowId(r)}`} to={`/sites/${r.site_id}?task=${r.task_id}`}>{t('batch.open_task')}</Link>}
                           {canDecide && r.decision === 'pending' && (r.record_id || stream || siteBatch) && (
                             <>
-                              <button className="btn px-2 py-0.5 text-xs" data-testid={`batch-row-approve-${rowId(r)}`} disabled={decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'rows', rows: [{ row_id: r.id, decision: 'approved' }] }, t('approvals.done'))}><Check size={12} />{t('approvals.approve')}</button>
+                              <button className="btn min-h-6 px-2 py-1 text-xs" data-testid={`batch-row-approve-${rowId(r)}`} disabled={decide.isPending} onClick={() => act(b, { action: 'approve', scope: 'rows', rows: [{ row_id: r.id, decision: 'approved' }] }, t('approvals.done'))}><Check size={12} />{t('approvals.approve')}</button>
                               <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`batch-row-reject-${rowId(r)}`} disabled={decide.isPending} onClick={() => setReturning(r.id)}><Undo2 size={12} />{t('batch.return')}</button>
                             </>
                           )}

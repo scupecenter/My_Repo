@@ -226,7 +226,7 @@ export function DailyPlan() {
                     })}
                     <td className="whitespace-nowrap p-1 text-end">
                       <button type="button" className="btn px-1.5 py-1 text-xs" aria-expanded={requestsFor === r.site_id}
-                        aria-label={t('trip.requests_row', { site: r.site_code })} data-testid={`daily-plan-requests-btn-${r.site_code}`}
+                        aria-label={`${t('trip.requests')} — ${t('trip.requests_row', { site: r.site_code })}`} data-testid={`daily-plan-requests-btn-${r.site_code}`}
                         onClick={() => setRequestsFor(requestsFor === r.site_id ? null : r.site_id)}>{t('trip.requests')}</button>
                       {p?.can_edit && <>
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>

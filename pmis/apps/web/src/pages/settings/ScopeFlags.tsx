@@ -37,10 +37,10 @@ export function ScopeFlags() {
             {list.map((x) => (
               <tr key={x.code} data-testid={`sf-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
                 <td className="mono">{x.code}{x.is_system && <span className="ms-1 text-xs text-mute">{t('scopeFlags.engine')}</span>}</td>
-                <td><input className="input" disabled={!can} data-testid={`sf-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
-                <td><input className="input" dir="rtl" disabled={!can} data-testid={`sf-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
+                <td><input className="input" disabled={!can} aria-label={`${x.code} ${t('companyDocs.label_en')}`} data-testid={`sf-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
+                <td><input className="input" dir="rtl" disabled={!can} aria-label={`${x.code} ${t('companyDocs.label_ar')}`} data-testid={`sf-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
                 <td className="text-xs">{x.is_system ? t(`scopeFlags.sysdef.${x.code}`, { defaultValue: x.expr_cols.join(', ') || '-' }) : x.expr_cols.map((c) => t(`scopeFlags.cols.${c}`, { defaultValue: c })).join(', ')}</td>
-                <td>{x.is_system ? null : <input type="checkbox" disabled={!can} data-testid={`sf-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} />}</td>
+                <td>{x.is_system ? null : <input type="checkbox" disabled={!can} aria-label={`${x.code} ${t('companyDocs.shown')}`} data-testid={`sf-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} />}</td>
               </tr>
             ))}
           </tbody>
@@ -49,9 +49,9 @@ export function ScopeFlags() {
       <fieldset className="space-y-2 rounded border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t('scopeFlags.add')}</legend>
         <div className="flex flex-wrap items-center gap-2">
-          <input className="input w-44" placeholder="code" disabled={!can} data-testid="sf-new-code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value })} />
-          <input className="input" placeholder="Label EN" disabled={!can} data-testid="sf-new-en" value={n.label_en} onChange={(e) => setN({ ...n, label_en: e.target.value })} />
-          <input className="input" dir="rtl" placeholder="التسمية" disabled={!can} data-testid="sf-new-ar" value={n.label_ar} onChange={(e) => setN({ ...n, label_ar: e.target.value })} />
+          <input className="input w-44" placeholder="code" disabled={!can} aria-label={t('scopeFlags.code')} data-testid="sf-new-code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value })} />
+          <input className="input" placeholder="Label EN" disabled={!can} aria-label={t('companyDocs.label_en')} data-testid="sf-new-en" value={n.label_en} onChange={(e) => setN({ ...n, label_en: e.target.value })} />
+          <input className="input" dir="rtl" placeholder="التسمية" disabled={!can} aria-label={t('companyDocs.label_ar')} data-testid="sf-new-ar" value={n.label_ar} onChange={(e) => setN({ ...n, label_ar: e.target.value })} />
         </div>
         <div className="flex flex-wrap gap-3">
           {q.data.site_columns.map((c) => (

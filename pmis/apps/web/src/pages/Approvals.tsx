@@ -160,8 +160,8 @@ export function Approvals() {
                 <input type="checkbox" aria-label={i.task.site_code} data-testid={`approval-check-${i.task.id}`} checked={checked.has(i.task.id)}
                   onChange={() => setChecked((c) => { const n = new Set(c); if (n.has(i.task.id)) n.delete(i.task.id); else n.add(i.task.id); return n; })} />
                 <button className="flex-1 text-start" data-testid={`approval-open-${i.task.id}`} onClick={() => setSel(i.task.id)}>
-                  <div><b className="mono">{i.task.site_code}</b> {i.task.task_code} {i.task.name_en}</div>
-                  <div className="text-sm text-mute">{t('approvals.entered_by')} {i.submitted_by?.display_name}</div>
+                  <div><b className="mono" dir="ltr">{i.task.site_code}</b> <span dir="ltr">{i.task.task_code}</span> <bdi>{i.task.name_en}</bdi></div>
+                  <div className="text-sm text-mute">{t('approvals.entered_by')} <bdi>{i.submitted_by?.display_name}</bdi></div>
                   <div className="mt-1 flex flex-wrap items-center gap-1"><SlaOverrun task={i.task} /><BallSince task={i.task} /><StaleBadge task={i.task} /></div>
                 </button>
                 <span className={`chip ${i.level_kind === 'approve' ? 'bg-waitBg text-waitInk' : 'bg-openBg text-openInk'}`}>{t(`approvals.level_${i.level_kind}`)}</span>

@@ -111,7 +111,7 @@ function MatchSettings() {
       <div className="space-y-2 border-t border-line pt-3">
         <h3 className="text-sm font-semibold">{t('importsSettings.match_test')}</h3>
         <div className="flex flex-wrap items-start gap-2">
-          <select className="input" data-testid="match-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <select className="input" aria-label={t('importsSettings.match_test')} data-testid="match-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             {(['site', 'contractor', 'user'] as const).map((k) => <option key={k} value={k}>{t(`importsSettings.match_kind_${k}`)}</option>)}
           </select>
           <textarea className="input min-h-20 w-72" data-testid="match-names" aria-label={t('importsSettings.match_names')} placeholder={t('importsSettings.match_names')} value={names} onChange={(e) => setNames(e.target.value)} />

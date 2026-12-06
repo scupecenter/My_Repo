@@ -10,15 +10,15 @@ describe('Users & Roles merge', () => {
 
   it('Assignments is a tab of the one strip (P1: no second row)', async () => {
     renderApp(<App />, { route: '/admin/assignments' });
-    expect(await screen.findByTestId('people-tab-assignments')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('people-tab-users')).toHaveAttribute('aria-selected', 'false');
+    expect(await screen.findByTestId('people-tab-assignments')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('people-tab-users')).toHaveAttribute('aria-current', 'false');
     expect(screen.queryByTestId('people-subtabs')).toBeNull();
   });
 
   it('Permission profiles open under one Roles and profiles tab', async () => {
     renderApp(<App />, { route: '/admin/profiles' });
     expect(await screen.findByTestId('people-sub-profiles')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('people-tab-roles')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('people-tab-roles')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('people-tab-roles')).toHaveTextContent('Roles and profiles');
     expect(screen.queryByTestId('people-tab-profiles')).toBeNull();
     expect(screen.getByTestId('people-sub-roles')).toHaveAttribute('aria-selected', 'false');
@@ -30,7 +30,7 @@ describe('Users & Roles merge', () => {
     await u.click(await screen.findByTestId('users-tab-invitations-menu'));
     await u.click(screen.getByTestId('users-tab-email_changes'));
     expect(await screen.findByTestId('email-changes')).toBeInTheDocument();
-    expect(screen.getByTestId('users-tab-invitations')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('users-tab-invitations')).toHaveAttribute('aria-current', 'page');
     await u.click(screen.getByTestId('people-tab-users'));
     expect(await screen.findByTestId('users-list')).toBeInTheDocument();
     expect(screen.queryByTestId('users-tab-deleted')).toBeNull();

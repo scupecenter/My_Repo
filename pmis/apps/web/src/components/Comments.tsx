@@ -113,7 +113,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
               </button>
             )}
             {threads && top && (
-              <button type="button" className="inline-flex items-center gap-1 text-mute underline hover:bg-hover" data-testid={`comment-reply-${x.id}`} title={t('comment.reply_tip')} aria-label={t('comment.reply_tip')}
+              <button type="button" className="inline-flex items-center gap-1 text-mute underline hover:bg-hover" data-testid={`comment-reply-${x.id}`} title={t('comment.reply_tip')}
                 aria-expanded={replyTo === x.id} onClick={() => setReplyTo(replyTo === x.id ? null : x.id)}>
                 <CornerDownRight size={12} aria-hidden />{t('comment.reply')}
               </button>
