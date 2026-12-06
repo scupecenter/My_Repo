@@ -457,6 +457,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features', 'GET /settings/idle-task-alert', 'PUT /settings/idle-task-alert',
       'GET /settings/expiry-radar', 'PUT /settings/expiry-radar', 'GET /settings/notification-policy/catalogue', 'GET /settings/notification-policy', 'PUT /settings/notification-policy',
       'POST /settings/holidays/import', 'GET /daily-plans', 'GET /daily-plans/needs-action', 'GET /daily-plans/export', 'POST /daily-plans/import',
+      'GET /file-sources', 'PATCH /settings/file-sources/:source', 'GET /files',
       'GET /daily-plans/:date/regions/:regionId/history', 'GET /daily-plans/:date/regions/:regionId/triage', 'POST /daily-plans/:date/regions/:regionId/claim', 'DELETE /daily-plans/:date/regions/:regionId/claim', 'POST /daily-plans/:date/regions/:regionId/triage',
       'GET /warehouse/items/:id/history', 'POST /daily-plans/:date/regions/:regionId/sites', 'PATCH /daily-plans/:date/regions/:regionId/sites/:siteId', 'DELETE /daily-plans/:date/regions/:regionId/sites/:siteId', 'POST /daily-plans/:date/regions/:regionId/lock',
       'POST /daily-plans/:date/regions/:regionId/unlock', 'GET /settings/daily-plan', 'PUT /settings/daily-plan', 'GET /absences', 'POST /absences',
