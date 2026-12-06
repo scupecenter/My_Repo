@@ -27,7 +27,7 @@ export function RegisterQuickPreview({ def, record, onClose, onOpen }: { def: Re
           {record && (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm" data-testid="register-quick-preview-fields">
               {def.fields.filter((f) => f.in_list).map((f) => {
-                const v = showValue(f, record.data[f.code], lang, t);
+                const v = showValue(f, record.data[f.code], lang, t, undefined, { row: record.data });
                 return (<div key={f.code} className="contents"><dt className="text-mute">{fieldLabel(f, lang)}</dt><dd dir="auto">{v || '-'}</dd></div>);
               })}
             </dl>

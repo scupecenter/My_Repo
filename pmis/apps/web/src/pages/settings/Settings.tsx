@@ -332,6 +332,7 @@ export function SettingsRoutes() {
           <Route path="time-tracking" element={<TimeTrackingSettings />} />
           <Route path="map" element={<MapSettings />} />
           <Route path="currencies" element={<CurrenciesSettings />} />
+          <Route path="weather" element={<WeatherSettings />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
           <Route path="weather" element={<WeatherSettings />} />
         </Route>

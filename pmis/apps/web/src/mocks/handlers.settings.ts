@@ -695,7 +695,6 @@ const tokView = () => ({ ...tokCfg, scopes: TOKEN_SCOPES, can_edit: true });
 const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_at: k.expires_at, created_at: k.created_at, last_used_at: k.last_used_at, revoked_at: k.revoked_at,
   revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
 
-// N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 /** The currencies (contract 0.15.2775): the setting org.currencies; the default list is LYD (base), USD and EUR. */
 const CUR_DEFAULT = [{ code: 'LYD', symbol: '', decimals: 3, active: true, symbol_after: false }, { code: 'USD', symbol: '', decimals: 2, active: true, symbol_after: false }, { code: 'EUR', symbol: '', decimals: 2, active: true, symbol_after: false }];
