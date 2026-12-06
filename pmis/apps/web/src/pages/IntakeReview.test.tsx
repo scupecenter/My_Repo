@@ -28,7 +28,7 @@ describe('data intake review queue (mock API)', () => {
     await signIn('pm');
     const u = userEvent.setup();
     const a = renderApp(<IntakeReview />);
-    await screen.findByTestId('intake-table');
+    await screen.findByTestId('intake');
     await u.type(screen.getByTestId('intake-names'), 'Draft Site Name');
     await waitFor(async () => expect((await getDraft('form.intake-review'))?.payload).toMatchObject({ 'intake-names': 'Draft Site Name' }), { timeout: 4000 });
     expect(JSON.stringify({ ...localStorage })).not.toContain('Draft Site Name');
