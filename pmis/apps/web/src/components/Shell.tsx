@@ -21,6 +21,8 @@ import { useFieldPwaSettings } from '@/api/fieldPwa';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
+import { quickCreateItems, siteContext } from '@/lib/quickCreate';
+import { useRecordMemory } from '@/lib/recordMemory';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { HYBRID } from '@/lib/hybrid';
 import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
@@ -346,13 +348,9 @@ function ShellFrame() {
 function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; allowed: Set<string> }) {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const canSite = isAdmin(me) || !!me?.effective.grants.some((g) => g.module_key === 'sites' && (g.action as string) === 'create');
-  const items = [
-    canSite ? { key: 'site', to: '/sites/new', label: t('top.qc_site') } : null,
-    allowed.has('status_updates') ? { key: 'status', to: '/status-updates', label: t('top.qc_status') } : null,
-    allowed.has('messages') ? { key: 'message', to: '/messages', label: t('top.qc_message') } : null,
-    allowed.has('absence') ? { key: 'absence', to: '/absence', label: t('top.qc_absence') } : null,
-  ].filter((x): x is { key: string; to: string; label: string } => x !== null);
+  const loc = useLocation();
+  const mem = useRecordMemory();
+  const items = quickCreateItems(me, allowed, t, siteContext(loc.pathname, [...mem.pins, ...mem.recent]));
   if (items.length === 0) return null;
   // N-119: when only one thing is allowed, the + opens it directly (no menu with a single entry).
   if (items.length === 1) {

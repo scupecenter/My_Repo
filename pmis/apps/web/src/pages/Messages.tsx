@@ -2,7 +2,7 @@ import { ArrowLeft, Send, SquarePen } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { useMarkRead, useMessageContacts, useMessageThreads, useReply, useStartThread, useThread } from '@/api/msg';
 import type { MessageItem, MessageThread, MessageThreadSummary, UserPickerItem } from '@/api/types';
@@ -98,14 +98,15 @@ function ThreadView({ id }: { id: string }) {
   );
 }
 
-export function NewMessageDialog({ onClose }: { onClose: () => void }) {
+/** `subject`: a prefill from the command bar or the + button on a site page (UX-1); the person can edit it. */
+export function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const contacts = useMessageContacts();
   const start = useStartThread();
   const [to, setTo] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
-  const [subject, setSubject] = useState('');
+  const [subject, setSubject] = useState(initialSubject.slice(0, SUBJECT_MAX));
   const [body, setBody] = useState('');
   const c = contacts.data;
   const anyone = !!c?.can_message_anyone;
@@ -139,7 +140,12 @@ export function Messages() {
   const { t } = useTranslation();
   const { threadId } = useParams();
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [composing, setComposing] = useState(false);
+  // UX-1: /messages?new=1&subject=... opens the new-message form with the subject filled in
+  const [params, setParams] = useSearchParams();
+  const [composingState, setComposing] = useState(false);
+  const prefill = params.get('subject') ?? '';
+  const wantNew = params.get('new') === '1';
+  const composing = composingState || wantNew;
   const list = useMessageThreads(unreadOnly);
   const items = list.data?.items ?? [];
   return (
@@ -164,7 +170,7 @@ export function Messages() {
           {threadId ? <ThreadView key={threadId} id={threadId} /> : <p className="p-10 text-center text-mute" data-testid="thread-none">{t('messages.pick')}</p>}
         </div>
       </div>
-      {composing && <NewMessageDialog onClose={() => setComposing(false)} />}
+      {composing && <NewMessageDialog subject={prefill} onClose={() => { setComposing(false); if (params.has('new') || params.has('subject')) setParams({}, { replace: true }); }} />}
     </div>
   );
 }
