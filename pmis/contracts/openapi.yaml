@@ -12,6 +12,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2779 (2026-12-03): settings deep review item 19, the organisation currency (migration 2779, mirror `db/sql/2779_org_currency.sql`). Additive. New setting `org.currency` {code, symbol_position}, default LYD and `locale`. Paths `GET` and `PUT /settings/org-currency`. Functions `org_currency_json` and `admin_save_org_currency`. The Finance hub answers read it instead of the literal LYD. No table, permission key or role.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -56,6 +57,7 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.1417 (2026-12-01): the shared currency formatter reaches the rest of the money on screen (SUP-54; migration 1417, mirror `db/sql/1416_money_columns_currency.sql`). Additive. (1) `RegisterField.currency` (0956's code) is returned on the record definition, so every register screen renders a currency column through the shared formatter (the CSV export keeps the raw number). (2) The money columns of Financial Advances, Invoices and Procurement (`invoiced_total`) are marked format `currency` + LYD. (3) The Finance hub budget table and outstanding card use the formatter. (4) Settings > Register columns edits the ISO code of a currency column. Display only: no value, validation or permission change.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
 
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
@@ -64,6 +66,7 @@ info:
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
+    - 0.15.1417 (2026-12-01): the shared currency formatter reaches the rest of the money on screen (SUP-54; migration 1417, mirror `db/sql/1416_money_columns_currency.sql`). Additive. (1) `RegisterField.currency` (0956's code) is returned on the record definition, so every register screen renders a currency column through the shared formatter (the CSV export keeps the raw number). (2) The money columns of Financial Advances, Invoices and Procurement (`invoiced_total`) are marked format `currency` + LYD. (3) The Finance hub budget table and outstanding card use the formatter. (4) Settings > Register columns edits the ISO code of a currency column. Display only: no value, validation or permission change.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -14675,6 +14678,59 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FileLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/org-currency:
+    get:
+      tags: [settings]
+      operationId: getOrgCurrency
+      summary: The organisation currency (0.15.2779)
+      description: |
+        0.15.2779. The setting `org.currency` (an ISO 4217 code, default `LYD`, and the side of the mark: `locale` as the language writes it, `before` or `after`): the currency money is shown in. Display only, nothing is converted. Every signed-in user reads it.
+        `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The currency.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgCurrency'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setOrgCurrency
+      summary: Save the organisation currency (reason, If-Match, audited)
+      description: |
+        0.15.2779. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The code is three capitals and the position one of the three words (422 `validation_failed`, paths `/code`, `/symbol_position`).
+        One audit row `org_currency_update` with the old and new value and the reason. The server code takes the new currency within 30 seconds.
+      x-db-path: admin_save_org_currency
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [code, symbol_position]
+                additionalProperties: false
+                properties:
+                  code: {type: string, minLength: 3, maxLength: 3}
+                  symbol_position: {type: string, enum: [locale, before, after]}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgCurrency'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -33687,6 +33743,7 @@ components:
           description: '0.12.5. Only for `child_list`: the columns of a row, in order.'
           items: { $ref: '#/components/schemas/RegisterFieldColumn' }
         in_list: { type: boolean }
+        currency: { type: [string, 'null'], description: '0956. Currency code (ISO, three capitals) of a number column with the format `currency`; a label for screens and exports, nothing is converted.' }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
         is_custom: { type: boolean }
@@ -35574,6 +35631,15 @@ components:
           properties:
             user_id: { type: string, format: uuid }
             minutes: { type: integer, minimum: 1, maximum: 60 }
+    OrgCurrency:
+      type: object
+      required: [code, symbol_position, default_code, version, updated_at]
+      properties:
+        code: {type: string}
+        symbol_position: {type: string, enum: [locale, before, after]}
+        default_code: {type: string}
+        version: {type: integer, minimum: 0}
+        updated_at: {type: [string, 'null'], format: date-time}
     SchedulesInput:
       type: object
       required: [daily, storage_purge, malware_rescan, integrity]
