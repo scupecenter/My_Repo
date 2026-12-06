@@ -10,7 +10,7 @@ The gap study asks for a mobile app. Today there is no recorded decision on what
 
 - **Field PWA (migration 0411, contract 0.15.340).** `Field.tsx` with `lib/fieldOutbox.ts` and `lib/fieldSync.ts`: a site team reads its tasks and a site's snags, takes a fix photo and submits the fix, all queued on the device and synced when a connection returns. Reads are cached on the device for the hours of the setting. Off by default (`ui.features` section `field_pwa`: cache hours, queue size, largest queued photo, retry interval). Approving or rejecting a snag stays with L2 and is never offline.
 - **A mobile-usable web app.** DS-2 mobile shell (#938, one-row header, bottom-sheet filters), tables as card lists on phones (#999, #2397, #2398 and the responsive-table stack), 44 px touch targets (#2410), mobile tab-bar-safe bars (#2390), RTL and contrast guards (#2413).
-- **The camera evidence chain in the API, built for the app ahead of it.** MB-02 (#2931): the nine photo stamp fields stored in `snag_photos.stamp_meta`. MB-03 (#2889): the geofence result of a snag photo written at upload (distance, inside/outside/no_gps, the radius in force; setting `qc.geofence_radius_m`, default 300 m). MB-04 (#2894): camera signature for proof photos and the `qc.web_upload_allowed` switch that refuses web uploads of camera-only slots once the app is live.
+- **The camera evidence chain in the API, built for the app ahead of it.** MB-02 (#2931): the nine photo stamp fields stored in `snag_photos.stamp_meta`. MB-03 (#2889): the geofence result of a snag photo written at upload (distance, inside/outside/no_gps, the radius in force; setting `qc.geofence_radius_m`, default 300 m). MB-04 (#2894): camera signature for proof photos and the `qc.require_in_app_camera` switch (migration 8034, #2933) that refuses web uploads of camera-only slots once the app is live.
 - **Auth design for the app.** ADR 0002 item 8: the app will use MSAL as a public client with bearer access tokens on a separate API scope; the contract already declares the `bearerAuth` scheme, not enabled.
 - **Storage and photo rules designed for the app.** ADR 0008 item 7: EXIF checks, thumbnails with GPS removed, the original kept as evidence, the geofence as a reviewer flag and never a rejection except camera-only proof slots once the app exists.
 - **Product scope already decided.** System overview: the mobile app is "later, designed for now"; HSE incidents and clock-in are deferred to mobile; team capacity and certificates are dropped.
@@ -21,7 +21,7 @@ The gap study asks for a mobile app. Today there is no recorded decision on what
 
 **B. A separate native app.** MSAL public client per ADR 0002 item 8, the `bearerAuth` scope enabled, native camera for the MB-04 signature, background upload of the outbox. Highest cost: a second codebase, a release channel, device management; hosting is on-premises, so store distribution needs its own answer.
 
-**C. Staged: PWA now, native later only if a recorded need forces it.** The MB-02/03/04 chain and the field PWA are already built for this path; `qc.web_upload_allowed` stays ON until a native app exists. Risk: the flip to camera-only enforcement waits on the native app, so proof-photo strictness waits too.
+**C. Staged: PWA now, native later only if a recorded need forces it.** The MB-02/03/04 chain and the field PWA are already built for this path; `qc.require_in_app_camera` stays OFF (false) until the app is live. Risk: the flip to camera-only enforcement waits on the native app, so proof-photo strictness waits too.
 
 ## Decisions needed (owner)
 
@@ -31,7 +31,7 @@ The gap study asks for a mobile app. Today there is no recorded decision on what
 4. Push notifications: which events, if any (task assigned, approval waiting), and the channel.
 5. Do HSE incidents and clock-in stay deferred to the app, or move to the web.
 6. Distribution for a native app: internal sideload or device management, or the public stores.
-7. When `qc.web_upload_allowed` may be turned OFF (MB-04 enforcement depends on the app existing).
+7. When `qc.require_in_app_camera` (migration 8034, #2933) may be turned ON (MB-04 enforcement depends on the app existing).
 8. Offline scope beyond the field mode's current three actions.
 
 ## Not done
