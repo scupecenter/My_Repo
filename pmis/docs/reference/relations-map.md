@@ -340,15 +340,11 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Default warranty months (Settings > Registers > Contractors, migration 1366).** No table or column: the setting `warranty.default_months` (rows of contractor, scope, months). Scope = a flag of `scope_flags` (1093) evaluated by `site_flag()`; contractor = a record of the Contractors register (the `contractor_record_id` link of `warranty_dlp`). Read by `warranty_default_months_for()` (invoker rights) to prefill Months on a new `warranty_dlp` record in RegisterDrawer. Written by `admin_save_warranty_default_months()` with reason, If-Match and audit. No effect on `expiry.radar`, permissions or stored records.
 **Dashboard print and export (Settings > Screens > Dashboard, migration 1076).** No table or column, no new endpoint. `ui.features.dash_print` {`filter_header`, `card_csv`} is display only. The whole-page Print and the whole-dashboard Export keep their rules (export right, download gate); the one-card CSV is the data already on the screen.
 **Dashboard default card width and headings (Settings > Dashboard, migration 1365).** No table or column: the tab JSON in `settings` (`dashboard_settings_json`) gains optional `half` and `sections`. Validated in `admin_save_dashboard_settings` with the order/hidden rules. Read by `effectiveLayout` (dashboardLayout.ts) with the personal layout of 1290 on top and Reset returning to it. Rights and audit unchanged.
+
+**Builder gate 1778 (T3).** settings `automation.builder` (enabled, max_rules_per_register, max_clauses, log_keep_days) gates `automation_rules` saves and the run of rules; `automation_rule_log` is purged past `log_keep_days`. Tables unchanged.
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
-
-
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
-
-
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
-
-
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.
 **Assignment module keys (gap 33).** `user_role_assignment_modules.module_key` stays free text (no FK; the list is code plus custom registers). `unknownModuleKeys()` checks it at `tryAssign`/`tryUpdate`, matching on the part before the first dot like the database. `GET /assignments/unknown-modules` reports existing strays, read only.
 **Dashboard export timing diagnostic (test only, 2026-12-01).** No table, function, endpoint or setting. One logging-only test in `dashboard-perf.test.ts` reads the existing `dash_overview` and `GET /dashboard/export` and reports timings and plans. Nothing else reads or depends on it.
