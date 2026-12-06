@@ -25654,12 +25654,12 @@ export interface components {
              */
             settings_mode?: "basic" | "advanced";
             /**
-             * @description 1390: the short success messages after an action (on, default). An error and a lock notice always show.
+             * @description 8500: the short success messages after an action (on, default). An error and a lock notice always show.
              * @enum {string}
              */
             show_confirmations?: "on" | "off";
             /**
-             * @description 1390: seconds the OK button waits on a high-risk confirmation (5 by default, 0 = no wait).
+             * @description 8500: seconds the OK button waits on a high-risk confirmation (5 by default, 0 = no wait).
              * @enum {string}
              */
             confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
