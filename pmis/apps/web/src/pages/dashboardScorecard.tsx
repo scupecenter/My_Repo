@@ -37,7 +37,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
     );
   const s: Scorecard = ops.contractor_scorecard;
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.scorecard_title")}
       testid="dash-ops-scorecard"
       className="xl:col-span-2 print:break-inside-avoid"

@@ -27,7 +27,7 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
     });
   const itemTotal = rows.reduce((n, a) => n + (a.items ?? []).length, 0);
   return (
-    <Card
+    <Card stampQuery="dashboard"
       title={t("dash.pst.title")}
       testid="dash-ps-table"
       className="print:break-inside-avoid"

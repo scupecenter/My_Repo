@@ -90,7 +90,7 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
   const pr = ops.procurement;
   if (!pr.available) {
     return (
-      <Card
+      <Card stampQuery="dashboard-ops"
         title={t("dash.ops.procurement_title")}
         testid="dash-ops-procurement"
         className="xl:col-span-2 print:break-inside-avoid"
@@ -101,7 +101,7 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
   }
   const m = pr.materials;
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.procurement_title")}
       testid="dash-ops-procurement"
       className="xl:col-span-2 print:break-inside-avoid"

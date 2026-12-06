@@ -25,7 +25,7 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
     );
   const q: Quality = ops.quality;
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.quality_title")}
       testid="dash-ops-quality"
       className="print:break-inside-avoid"

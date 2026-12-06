@@ -19,7 +19,7 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
   const p = ops.phase_scope;
   const label = (phase: string | null) => phase ?? t("dash.phase.none");
   return (
-    <Card title={t("dash.phase.title")} testid="dash-ops-phase" className="print:break-inside-avoid">
+    <Card stampQuery="dashboard-ops" title={t("dash.phase.title")} testid="dash-ops-phase" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute">{t("dash.phase.hint")}</p>
       {!p.available || !p.total || !p.phases ? (
         <p className="text-mute" data-testid="dash-phase-unavailable">{t("dash.phase.unavailable")}</p>
