@@ -93,6 +93,11 @@ beforeAll(async () => {
   await db.query(`UPDATE users SET email = 'reset.admin@example.test' WHERE id = $1`, [admin3.user.id]);
   await db.query(readFileSync(SEED, 'utf8').split('\n').filter((l) => !l.startsWith('\\')).map((l) => l.replace(/ \\g \/dev\/null$/, ';')).join('\n'));
   phrase = `RESET ${(await q<{ d: string }>(db, 'SELECT current_database() AS d'))[0]!.d}`;
+  // diagnostics: a run whose seed is not there fails 25 tests with unrelated messages; say what the database holds right after the seed instead
+  const seeded = (await q<{ sites: string; parties: string; open_requests: string; d: string }>(db,
+    `SELECT (SELECT count(*) FROM sites) AS sites, (SELECT count(*) FROM external_parties) AS parties,
+            (SELECT count(*) FROM data_reset_requests) AS open_requests, current_database() AS d`))[0]!;
+  expect(Number(seeded.sites), `seed check in ${seeded.d}: sites=${seeded.sites} parties=${seeded.parties} data_reset_requests=${seeded.open_requests}`).toBeGreaterThanOrEqual(2);
   // the existing run tests approve and run at once: the waiting period (default 24 h) is off for this suite, the tests of 0372 turn it on
   const cur = await admin1.api.call('get', '/settings/data-reset');
   await admin1.api.call('put', '/settings/data-reset/settings', { reason: 'Suite setup: no waiting period', request_expiry_minutes: 30, backup_max_age_hours: 24, cooloff_minutes: 0 }, { 'If-Match': String(cur.body.settings.version) });
