@@ -89,7 +89,7 @@ export function ptwCheckGaps(
 }
 
 /** The scorecard levels of the contractor performance report (migration 0180). */
-export type ScorecardLevel = "ok" | "amber" | "red" | "insufficient";
+export type ScorecardLevel = "green" | "amber" | "red" | "none";
 
 /** The report item fields the dashboard scorecard reads (a subset of the contractor performance report item). */
 export interface ScorecardItem {
@@ -132,7 +132,7 @@ export interface ScorecardSummary {
  * with no amounts anywhere.
  */
 export function scorecardSummary(items: ScorecardItem[]): ScorecardSummary {
-  const by_level: Record<ScorecardLevel, number> = { ok: 0, amber: 0, red: 0, insufficient: 0 };
+  const by_level: Record<ScorecardLevel, number> = { green: 0, amber: 0, red: 0, none: 0 };
   const snags = { total: 0, open: 0, overdue: 0, returned: 0 };
   const quality = { total: 0, failed: 0 };
   let delaySum = 0;
