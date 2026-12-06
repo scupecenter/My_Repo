@@ -230,6 +230,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     const back = await putUiFeatures(admin, { sections: { sla_alerts: SLA_ALERTS_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
     expect(back.body.sections.sla_alerts).toEqual(SLA_ALERTS_SEED);
+  });
 
   it('the acceptance section (1421): seeded off, checked, closed, saved on its own and put back', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
