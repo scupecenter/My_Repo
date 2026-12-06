@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterField } from '@/api/types';
 import { FieldInput, fieldLabel } from './RegisterFields';
+import { Button } from '@/components/ui';
 
 
 /**
@@ -28,8 +29,8 @@ export function BulkSetFieldDialog({ open, count, fields, onClose, onApply }: { 
           </select>
           {field && <div data-testid="bulk-set-value"><FieldInput field={field} value={value} onChange={setValue} /></div>}
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button type="button" className="btn btn-primary" data-testid="bulk-set-apply" disabled={!field} onClick={() => field && onApply(field.code, value === '' ? null : value)}>{t('registers.bulk_set_apply', { count })}</button>
+            <Button onClick={onClose}>{t('common.cancel')}</Button>
+            <Button priority="primary" data-testid="bulk-set-apply" disabled={!field} onClick={() => field && onApply(field.code, value === '' ? null : value)}>{t('registers.bulk_set_apply', { count })}</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

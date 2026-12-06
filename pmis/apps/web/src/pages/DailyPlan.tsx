@@ -133,9 +133,9 @@ export function DailyPlan() {
           ))}
         </div>
         <span className="inline-flex items-center gap-1">
-          <button type="button" className="btn px-2" aria-label={t('dailyPlan.previous_day')} onClick={() => shift(-1)}><ChevronLeft size={16} className="rtl:rotate-180" aria-hidden /></button>
+          <Button className="px-2" aria-label={t('dailyPlan.previous_day')} onClick={() => shift(-1)}><ChevronLeft size={16} className="rtl:rotate-180" aria-hidden /></Button>
           <DateInput className="input w-auto" aria-label={t('dailyPlan.date')} data-testid="daily-plan-date" value={date} onChange={(e) => e.target.value && setParams({ date: e.target.value })} />
-          <button type="button" className="btn px-2" aria-label={t('dailyPlan.next_day')} onClick={() => shift(1)}><ChevronRight size={16} className="rtl:rotate-180" aria-hidden /></button>
+          <Button className="px-2" aria-label={t('dailyPlan.next_day')} onClick={() => shift(1)}><ChevronRight size={16} className="rtl:rotate-180" aria-hidden /></Button>
         </span>
         <span className="text-sm text-mute" data-testid="daily-plan-shown-date">{t(isWeek ? 'week.of' : tab === 'progress' ? 'dailyPlan.progress_of' : 'dailyPlan.tomorrow_of', { date: shownDate })}</span>
       </div>
@@ -160,7 +160,7 @@ export function DailyPlan() {
         </label>
         <span className="ms-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
-          {plans.some((p) => p.can_edit) && <button type="button" className="btn" data-testid="daily-plan-create" onClick={() => setCreating(true)}><ListPlus size={16} aria-hidden />{t('dailyPlan.create_plan')}</button>}
+          {plans.some((p) => p.can_edit) && <Button data-testid="daily-plan-create" onClick={() => setCreating(true)}><ListPlus size={16} aria-hidden />{t('dailyPlan.create_plan')}</Button>}
           {plans.some((p) => p.can_edit) && <Button priority="accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</Button>}
           <LayoutPanel testid="daily-plan-layout" table={table} />
           <ColumnMenu density={false} api={table} label={(id) => t(`dailyPlan.col.${id}`)} />
@@ -184,10 +184,10 @@ export function DailyPlan() {
               {p.locked
                 ? <span className="chip bg-lockBg text-lockInk" data-testid={`daily-plan-locked-${p.region_id}`}><Lock size={12} aria-hidden />{t(p.lock_kind === 'auto' ? 'dailyPlan.locked_auto' : 'dailyPlan.locked', { name: p.locked_by?.display_name ?? '' })}</span>
                 : p.reason_missing_count > 0 && <span className="chip bg-lateBg text-lateInk">{t('dailyPlan.reasons_missing', { count: p.reason_missing_count })}</span>}
-              {p.can_lock && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-lock-${p.region_id}`} onClick={() => setLocking(p)}><Lock size={12} aria-hidden />{t('dailyPlan.lock')}</button>}
-              {p.can_unlock && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-unlock-${p.region_id}`} onClick={() => setUnlocking(p)}><LockOpen size={12} aria-hidden />{t('dailyPlan.unlock')}</button>}
+              {p.can_lock && <Button className="px-2 py-1 text-xs" data-testid={`daily-plan-lock-${p.region_id}`} onClick={() => setLocking(p)}><Lock size={12} aria-hidden />{t('dailyPlan.lock')}</Button>}
+              {p.can_unlock && <Button className="px-2 py-1 text-xs" data-testid={`daily-plan-unlock-${p.region_id}`} onClick={() => setUnlocking(p)}><LockOpen size={12} aria-hidden />{t('dailyPlan.unlock')}</Button>}
               {admin && p.plan_id && <EntityLockButton kind="daily_plan" id={p.plan_id} testid={`daily-plan-entity-lock-${p.region_id}`} />}
-              <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-history-${p.region_id}`} onClick={() => setHist(p)}>{t('history.open')}</button>
+              <Button className="px-2 py-1 text-xs" data-testid={`daily-plan-history-${p.region_id}`} onClick={() => setHist(p)}>{t('history.open')}</Button>
               <PlanTriageChip date={shownDate} region={p.region_id} name={regionName(p)} />
             </li>
           ))}
@@ -224,14 +224,14 @@ export function DailyPlan() {
                       );
                     })}
                     <td className="whitespace-nowrap p-1 text-end">
-                      <button type="button" className="btn px-1.5 py-1 text-xs" aria-expanded={requestsFor === r.site_id}
+                      <Button className="px-1.5 py-1 text-xs" aria-expanded={requestsFor === r.site_id}
                         aria-label={t('trip.requests_row', { site: r.site_code })} data-testid={`daily-plan-requests-btn-${r.site_code}`}
-                        onClick={() => setRequestsFor(requestsFor === r.site_id ? null : r.site_id)}>{t('trip.requests')}</button>
+                        onClick={() => setRequestsFor(requestsFor === r.site_id ? null : r.site_id)}>{t('trip.requests')}</Button>
                       {p?.can_edit && <>
-                        <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
+                        <Button className="px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></Button>
                         {admin && r.row_id && <EntityLockButton kind="daily_plan_row" id={r.row_id} testid={`daily-plan-row-lock-${r.site_code}`} />}
-                        <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
-                          onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button>
+                        <Button className="px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
+                          onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></Button>
                       </>}
                     </td>
                   </tr>
@@ -481,10 +481,10 @@ function PlanTriageChip({ date, region, name }: { date: string; region: number; 
       {d.claimed_by?.display_name && <span className="chip" data-testid={`daily-plan-claimed-${region}`}>{t('dpTriage.claimed_by', { name: d.claimed_by.display_name })}</span>}
       {d.can_triage && <>
         {d.claimed_by
-          ? <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-release-${region}`} onClick={() => ops.release.mutate()}>{t('dpTriage.release')}</button>
-          : <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-claim-${region}`} onClick={() => ops.claim.mutate()}>{t('dpTriage.claim')}</button>}
-        <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-accept-${region}`} onClick={() => setDeciding('accepted')}>{t('dpTriage.accept')}</button>
-        <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-defer-${region}`} onClick={() => setDeciding('deferred')}>{t('dpTriage.defer')}</button>
+          ? <Button className="px-2 py-1 text-xs" data-testid={`daily-plan-release-${region}`} onClick={() => ops.release.mutate()}>{t('dpTriage.release')}</Button>
+          : <Button className="px-2 py-1 text-xs" data-testid={`daily-plan-claim-${region}`} onClick={() => ops.claim.mutate()}>{t('dpTriage.claim')}</Button>}
+        <Button className="px-2 py-1 text-xs" data-testid={`daily-plan-accept-${region}`} onClick={() => setDeciding('accepted')}>{t('dpTriage.accept')}</Button>
+        <Button className="px-2 py-1 text-xs" data-testid={`daily-plan-defer-${region}`} onClick={() => setDeciding('deferred')}>{t('dpTriage.defer')}</Button>
       </>}
       {deciding && (
         <FormDialog open onClose={() => setDeciding(null)} testid="daily-plan-triage-dialog" title={t('dpTriage.title', { region: name, date })} submitLabel={t(deciding === 'accepted' ? 'dpTriage.accept' : 'dpTriage.defer')}

@@ -22,7 +22,7 @@ export function IntegrityTooLarge({ log, onClose }: { log: 'audit' | 'security';
       <div className="flex flex-wrap gap-2">
         <Button priority="accent" data-testid={`integrity-start-job-${log}`} disabled={start.isPending} onClick={() => start.mutate(log, { onSuccess: () => nav('/admin/logs/integrity') })}>{t('logs.integrity_start_job')}</Button>
         <Link className="btn" to="/admin/logs/integrity" data-testid="integrity-open-runs">{t('logs.integrity_open_runs')}</Link>
-        <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </div>
   );

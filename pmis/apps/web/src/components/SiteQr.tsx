@@ -29,7 +29,7 @@ export function SiteQrButton({ site }: { site: SiteQrSite }) {
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setCopied(false); setFailed(false); } }}>
       <Tip text={t('siteqr.button_hint')}>
         <Dialog.Trigger asChild>
-          <button type="button" className="btn px-2" data-testid="site-qr-open" aria-label={t('siteqr.button_hint')}><QrIcon size={16} /></button>
+          <Button className="px-2" data-testid="site-qr-open" aria-label={t('siteqr.button_hint')}><QrIcon size={16} /></Button>
         </Dialog.Trigger>
       </Tip>
       <Dialog.Portal>
@@ -37,7 +37,7 @@ export function SiteQrButton({ site }: { site: SiteQrSite }) {
         <Dialog.Content data-testid="site-qr-dialog" aria-describedby={undefined} className="card fixed inset-x-0 top-[6vh] z-[80] mx-auto w-[min(640px,94vw)] space-y-3 p-5">
           <div className="flex items-start gap-2">
             <Dialog.Title className="flex-1 text-lg font-bold">{t('siteqr.title', { code: site.site_code })}</Dialog.Title>
-            <Tip text={t('siteqr.close')}><Dialog.Close asChild><button type="button" className="btn px-2" aria-label={t('siteqr.close')} data-testid="site-qr-close"><X size={16} /></button></Dialog.Close></Tip>
+            <Tip text={t('siteqr.close')}><Dialog.Close asChild><Button className="px-2" aria-label={t('siteqr.close')} data-testid="site-qr-close"><X size={16} /></Button></Dialog.Close></Tip>
           </div>
           <p className="text-sm text-mute">{t('siteqr.note')}</p>
           <div data-qr-sheet="" data-testid="site-qr-sheet" className="flex flex-wrap items-center justify-center gap-6 rounded-md border border-line bg-white p-5 text-black">
@@ -52,7 +52,7 @@ export function SiteQrButton({ site }: { site: SiteQrSite }) {
           </div>
           {failed && <p role="alert" className="text-sm text-lateInk">{t('siteqr.copy_failed')}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Tip text={t('siteqr.copy_hint')}><button type="button" className="btn" data-testid="site-qr-copy" onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t('siteqr.copied') : t('siteqr.copy')}</button></Tip>
+            <Tip text={t('siteqr.copy_hint')}><Button data-testid="site-qr-copy" onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t('siteqr.copied') : t('siteqr.copy')}</Button></Tip>
             <Tip text={t('siteqr.print_hint')}><Button priority="accent" data-testid="site-qr-print" onClick={() => window.print()}><Printer size={16} />{t('siteqr.print')}</Button></Tip>
           </div>
         </Dialog.Content>

@@ -12,6 +12,7 @@ import { useToast } from '@/components/Toast';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
 import { StudioCard } from './StudioForms';
+import { Button } from '@/components/ui';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
@@ -42,9 +43,9 @@ export function TaskColumnsCard({ c, code }: { c: Ctx; code: string }) {
 
   return (
     <StudioCard title={t('studio.master_cols')} testid="studio-card-master" aside={
-      <button type="button" className="btn min-h-11" data-testid="studio-col-add" disabled={!c.canCols} title={!c.canCols ? t('studio.columns.readonly') : undefined} onClick={() => c.addColumn(code)}>
+      <Button className="min-h-11" data-testid="studio-col-add" disabled={!c.canCols} title={!c.canCols ? t('studio.columns.readonly') : undefined} onClick={() => c.addColumn(code)}>
         <Plus size={14} aria-hidden />{t('studio.columns.add')}
-      </button>}>
+      </Button>}>
       {q.isLoading && <p className="text-sm text-mute" data-testid="studio-col-loading">{t('studio.columns.loading')}</p>}
       {q.isError && <p role="alert" className="text-sm text-lateInk" data-testid="studio-col-error">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && mine.length === 0 && <div className="rounded-lg border border-dashed border-line p-4 text-center text-sm text-mute" data-testid="studio-master-empty">{t('studio.columns.empty')}</div>}
@@ -122,7 +123,7 @@ export function RowActions({ c, col, del, onDialog }: { c: ColCtx; col: ColumnAd
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" className="btn min-h-11 min-w-11" aria-haspopup="menu" aria-label={t('studio.columns.row_actions', { col: col.letter })} data-testid={`studio-col-actions-${ord}`}><MoreHorizontal size={16} aria-hidden /></button>
+        <Button className="min-h-11 min-w-11" aria-haspopup="menu" aria-label={t('studio.columns.row_actions', { col: col.letter })} data-testid={`studio-col-actions-${ord}`}><MoreHorizontal size={16} aria-hidden /></Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} role="menu" aria-label={t('studio.columns.row_actions', { col: col.letter })} className="card z-[60] w-60 p-1 shadow-lg" data-testid={`studio-col-menu-${ord}`}>
@@ -229,7 +230,7 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn min-h-11" data-testid="studio-col-preview" disabled={!changed || prev.isPending || (type === 'list' && !list)} onClick={check}>{prev.isPending ? t('studio.columns.checking') : t('studio.columns.check')}</button>
+        <Button className="min-h-11" data-testid="studio-col-preview" disabled={!changed || prev.isPending || (type === 'list' && !list)} onClick={check}>{prev.isPending ? t('studio.columns.checking') : t('studio.columns.check')}</Button>
         {!p && <span className="text-sm text-mute">{t('studio.columns.check_first')}</span>}
       </div>
       {p && (

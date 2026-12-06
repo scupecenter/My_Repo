@@ -12,6 +12,7 @@ import type { CardSize } from '@/lib/tablePrefs';
 import { intentFor } from './TasksBoard';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 /**
  * F5 (contract 0.15.32): the sites board of Site Master, read only. One column per milestone plus Closed; a site sits in the first milestone
@@ -106,8 +107,8 @@ export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<str
       {pick && (
         <div role="dialog" aria-label={t('board.site_pick_title', { code: pick.site })} className="card space-y-1 p-3 text-sm" data-testid="sites-board-pick">
           <b>{t('board.site_pick_title', { code: pick.site })}</b>
-          <ul className="space-y-1">{pick.items.map((x) => <li key={x.id}><button type="button" className="btn" data-testid={`sites-board-pick-${x.id}`} onClick={() => { setOpen({ id: x.id, intent: x.intent }); setPick(null); }}>{x.name}</button></li>)}</ul>
-          <button type="button" className="btn" onClick={() => setPick(null)}>{t('common.cancel')}</button>
+          <ul className="space-y-1">{pick.items.map((x) => <li key={x.id}><Button data-testid={`sites-board-pick-${x.id}`} onClick={() => { setOpen({ id: x.id, intent: x.intent }); setPick(null); }}>{x.name}</Button></li>)}</ul>
+          <Button onClick={() => setPick(null)}>{t('common.cancel')}</Button>
         </div>
       )}
       {b && (

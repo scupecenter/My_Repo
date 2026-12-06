@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { usePinList } from '@/api/pins';
 import { recPinKey } from '@/lib/pinKeys';
 import { PINNED_RECORDS_MAX, setRecordPinned, visitRecord, type RecRef } from '@/lib/recordMemory';
+import { Button } from '@/components/ui';
 
 /** Item 5: records the visit (recent list, last seen state) and shows the pin button of a record page. */
 export function RecordPin({ rec, signature }: { rec: RecRef; signature: string }) {
@@ -15,11 +16,11 @@ export function RecordPin({ rec, signature }: { rec: RecRef; signature: string }
   const count = pins.filter((k) => k.startsWith('rec.site.')).length;
   const full = !on && (count >= PINNED_RECORDS_MAX || listFull);
   return (
-    <button type="button" className="btn btn-sm" data-testid="record-pin" aria-pressed={on} disabled={full || !ready}
+    <Button className="btn-sm" data-testid="record-pin" aria-pressed={on} disabled={full || !ready}
       title={full ? t('records.pin_full', { max: PINNED_RECORDS_MAX }) : undefined}
       onClick={() => { setRecordPinned(rec, signature, !on); setPins(on ? pins.filter((k) => k !== key) : [...pins, key]); }}>
       <Pin size={14} aria-hidden className={on ? 'fill-current text-accentText' : ''} />
       {t(on ? 'records.unpin' : 'records.pin')}
-    </button>
+    </Button>
   );
 }

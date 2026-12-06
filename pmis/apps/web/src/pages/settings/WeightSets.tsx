@@ -324,23 +324,19 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
         </span>
         {draft && (
           <>
-            <button
-              className="btn"
-              data-testid="weights-save"
+            <Button data-testid="weights-save"
               disabled={!dirty || invalid || save.isPending}
               onClick={() => setDlg("save")}
-            >
+           >
               {t("common.save")}
-            </button>
-            <button
-              className="btn"
-              data-testid="weights-preview"
+            </Button>
+            <Button data-testid="weights-preview"
               disabled={dirty}
               title={dirty ? t("slaSet.save_first") : undefined}
               onClick={() => setDlg("preview")}
-            >
+           >
               {t("wtSet.preview")}
-            </button>
+            </Button>
             <Button
               priority="accent"
               data-testid={`weights-publish-${set.code}`}
@@ -488,18 +484,16 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               setItem(ai, ii, { weight: num(e.target.value) })
                             }
                           />
-                          <button
-                            className="btn"
-                            aria-label={t("common.remove")}
+                          <Button aria-label={t("common.remove")}
                             data-testid={`weights-item-remove-${it.code}`}
                             onClick={() =>
                               setAct(ai, {
                                 items: a.items.filter((_, k) => k !== ii),
                               })
                             }
-                          >
+                         >
                             <Trash2 size={14} />
-                          </button>
+                          </Button>
                         </>
                       ) : (
                         <>
@@ -525,14 +519,12 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       </>
                     )}
                     {draft && (
-                      <button
-                        className="btn"
-                        data-testid={`weights-item-add-${a.code}`}
+                      <Button data-testid={`weights-item-add-${a.code}`}
                         onClick={() => addItem(ai)}
-                      >
+                     >
                         <Plus size={14} />
                         {t("wtSet.add_item")}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {bad && (
@@ -640,13 +632,11 @@ export function WeightSets() {
           </select>
           <span className="me-auto" />
           {draft ? (
-            <button
-              className="btn"
-              data-testid="weights-open-draft"
+            <Button data-testid="weights-open-draft"
               onClick={() => openDraft(draft)}
-            >
+           >
               {t("slaSet.open_draft")}
-            </button>
+            </Button>
           ) : (
             <Button
               priority="accent"
@@ -706,13 +696,11 @@ export function WeightSets() {
                 </td>
                 <td className="p-2 text-mute">{w.reason}</td>
                 <td className="p-2 text-end">
-                  <button
-                    className="btn"
-                    data-testid={`weights-view-${w.code}-${w.version}`}
+                  <Button data-testid={`weights-view-${w.code}-${w.version}`}
                     onClick={() => setSel(w.id)}
-                  >
+                 >
                     {t("slaSet.view")}
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}

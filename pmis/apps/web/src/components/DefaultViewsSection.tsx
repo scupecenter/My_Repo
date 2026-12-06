@@ -4,6 +4,7 @@ import { useDefaultViewOps, useDefaultViews } from '@/api/views';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 /**
  * My profile > Default views: every screen where I made a saved view my default, with the view's name and a reset. The default itself is chosen on the
@@ -29,8 +30,8 @@ export function DefaultViewsSection() {
                 <span className="mono min-w-0 flex-1 truncate" dir="ltr">{d.screen_key}</span>
                 <b className="truncate">{d.name}</b>
                 <Tip text={t('dv.reset_hint')}>
-                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`dv-reset-${d.screen_key}`} aria-label={`${d.screen_key}: ${t('dv.reset')}`} disabled={ops.clear.isPending}
-                    onClick={() => ops.clear.mutate(d.view_id, { onSuccess: () => toast(t('savedViews.default_cleared')), onError: (e) => toast(errText(e, t), 'err') })}>{t('dv.reset')}</button>
+                  <Button className="px-2 py-1 text-xs" data-testid={`dv-reset-${d.screen_key}`} aria-label={`${d.screen_key}: ${t('dv.reset')}`} disabled={ops.clear.isPending}
+                    onClick={() => ops.clear.mutate(d.view_id, { onSuccess: () => toast(t('savedViews.default_cleared')), onError: (e) => toast(errText(e, t), 'err') })}>{t('dv.reset')}</Button>
                 </Tip>
               </li>
             ))}

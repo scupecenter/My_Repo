@@ -136,9 +136,9 @@ export function GoalsSettings() {
                   <Switch aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
                 </td>
                 <td className="px-2 text-end">
-                  <button className="btn" aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}>
+                  <Button aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}>
                     <Trash2 size={16} aria-hidden="true" />
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}
@@ -149,17 +149,17 @@ export function GoalsSettings() {
         </table>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className="btn" data-testid="goal-add" disabled={rows.length >= 50} onClick={add}>
+        <Button data-testid="goal-add" disabled={rows.length>= 50} onClick={add}>
           <Plus size={16} aria-hidden="true" /> {t("goals.add")}
-        </button>
+        </Button>
         <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { goals: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
         <Button priority="accent" data-testid="goals-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>
           {t("common.save")}
         </Button>
         {draft && (
-          <button className="btn" data-testid="goals-discard" onClick={() => setDraft(null)}>
+          <Button data-testid="goals-discard" onClick={() => setDraft(null)}>
             {t("common.cancel")}
-          </button>
+          </Button>
         )}
       </div>
       <FormDialog

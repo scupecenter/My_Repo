@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
+import { Button } from '@/components/ui';
 
 export type CalView = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: CalView[] = ['month', 'week', 'day', 'agenda'];
@@ -62,9 +63,9 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
   return (
     <div data-testid={testid}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <button type="button" className="btn px-2 py-1" aria-label={t('calview.prev')} data-testid={`${testid}-prev`} onClick={() => step(-1)}><ChevronLeft size={14} /></button>
+        <Button className="px-2 py-1" aria-label={t('calview.prev')} data-testid={`${testid}-prev`} onClick={() => step(-1)}><ChevronLeft size={14} /></Button>
         <b data-testid={`${testid}-title`}>{title}</b>
-        <button type="button" className="btn px-2 py-1" aria-label={t('calview.next')} data-testid={`${testid}-next`} onClick={() => step(1)}><ChevronRight size={14} /></button>
+        <Button className="px-2 py-1" aria-label={t('calview.next')} data-testid={`${testid}-next`} onClick={() => step(1)}><ChevronRight size={14} /></Button>
         <div className="flex gap-1" role="group" aria-label={t('calview.views')}>
           {VIEWS.map((v) => <button key={v} type="button" className={`btn px-2 py-1 ${view === v ? 'btn-accent' : ''}`} aria-pressed={view === v} data-testid={`${testid}-view-${v}`} onClick={() => setView(v)}>{t(`calview.view_${v}`)}</button>)}
         </div>

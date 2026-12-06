@@ -8,6 +8,7 @@ import { mediaLinkTo, useMediaOriginal, useMediaThumb, type MediaItem, type Medi
 import { MediaGeoMap } from './MediaGeoMap';
 import { PanoramaView } from './PanoramaView';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 /** Distance as people read it: metres under a kilometre, else kilometres with one decimal. */
 export const fmtDistance = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
@@ -41,7 +42,7 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
             <Dialog.Title className="min-w-0 flex-1 truncate text-lg font-bold">{typeName}</Dialog.Title>
             {pano && <span className="chip bg-accentSoft text-accentText" data-testid="viewer-kind"><RotateCw size={12} aria-hidden /> {t('media.kind_panorama')}</span>}
             {it.media_kind === 'drone' && <span className="chip bg-accentSoft text-accentText" data-testid="viewer-kind"><Plane size={12} aria-hidden /> {t('media.kind_drone')}</span>}
-            <Dialog.Close asChild><button type="button" className="btn px-2 py-1" aria-label={t('common.close')} data-testid="viewer-close"><X size={14} aria-hidden /></button></Dialog.Close>
+            <Dialog.Close asChild><Button className="px-2 py-1" aria-label={t('common.close')} data-testid="viewer-close"><X size={14} aria-hidden /></Button></Dialog.Close>
           </div>
           <Dialog.Description className="sr-only">{t('media.viewer_desc')}</Dialog.Description>
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -70,8 +71,8 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
                 <MediaGeoMap testid="viewer-map" points={[{ id: it.id, lat: g.lat, lon: g.lon, far: g.far, label: typeName, kind: it.media_kind as 'photo', siteId: site?.id ?? null }]}
                   sites={site?.latitude != null && site.longitude != null ? [{ id: site.id, code: site.code ?? '', lat: site.latitude, lon: site.longitude }] : []} />)}
               <div className="flex flex-wrap gap-2">
-                {!video && !pano && !full && it.mime_type.startsWith('image/') && <button type="button" className="btn" data-testid="viewer-full" onClick={() => setFull(true)}><Rows3 size={14} aria-hidden /> {t('media.full_size')}</button>}
-                <Tip text={t('media.download')}><button type="button" className="btn" data-testid="viewer-download" onClick={() => void downloadFile(it.download_url).catch(() => undefined)}><Download size={14} aria-hidden /> {t('media.download')}</button></Tip>
+                {!video && !pano && !full && it.mime_type.startsWith('image/') && <Button data-testid="viewer-full" onClick={() => setFull(true)}><Rows3 size={14} aria-hidden /> {t('media.full_size')}</Button>}
+                <Tip text={t('media.download')}><Button data-testid="viewer-download" onClick={() => void downloadFile(it.download_url).catch(() => undefined)}><Download size={14} aria-hidden /> {t('media.download')}</Button></Tip>
                 {to && <Link to={to} className="btn" data-testid="viewer-open" onClick={onClose}><ExternalLink size={14} aria-hidden /> {t('media.open_record')}</Link>}
               </div>
             </div>

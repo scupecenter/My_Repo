@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSiteWeeklyDraft } from '@/api/sites';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { Button } from '@/components/ui';
 
 /**
  * 0.15.825 (B5): the weekly status draft of the site. The server assembles it from the current data; the engineer edits the text
@@ -25,9 +26,7 @@ export function SiteWeeklyDraft({ siteId }: { siteId: string }) {
         <p className="text-sm font-semibold">{t('site.weekly_draft')}</p>
         <span className="chip bg-waitBg text-waitInk" data-testid="weekly-draft-chip">{t('site.weekly_draft_chip')}</span>
         <span className="text-xs text-mute">{d.week_start} → {d.week_end}</span>
-        <button
-          type="button"
-          className="btn ms-auto"
+        <Button className="ms-auto"
           data-testid="weekly-draft-copy"
           onClick={() => {
             void navigator.clipboard?.writeText(text).then(() => {
@@ -35,9 +34,9 @@ export function SiteWeeklyDraft({ siteId }: { siteId: string }) {
               setTimeout(() => setCopied(false), 2000);
             });
           }}
-        >
+       >
           {copied ? t('site.weekly_draft_copied') : t('site.weekly_draft_copy')}
-        </button>
+        </Button>
       </div>
       <textarea
         className="input min-h-40 w-full font-mono text-sm"

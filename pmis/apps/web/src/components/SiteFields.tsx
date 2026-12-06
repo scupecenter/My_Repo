@@ -6,6 +6,7 @@ import { useProposeSiteChange, useUpdateSite, type SiteCustomField } from '@/api
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 /**
  * The site's custom fields (owner answer Q130: the yes/no field near_airport). A yes/no field the caller may edit is a switch; the others are shown as
@@ -63,8 +64,8 @@ export function SiteFields({ site }: { site: SiteDetail }) {
           <span className="text-mute">{t('siteFields.propose_note', { field: label(fields.find((f) => f.code === draft.code)!), value: show(draft.value) })}</span>
           <input className="input min-w-[16rem] flex-1" aria-label={t('siteFields.reason')} placeholder={t('siteFields.reason')} data-testid="site-field-proposal-reason"
             value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} />
-          <button className="btn btn-primary" data-testid="site-field-proposal-send" disabled={!draft.reason.trim() || propose.isPending} onClick={send}>{t('siteFields.propose')}</button>
-          <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>
+          <Button priority="primary" data-testid="site-field-proposal-send" disabled={!draft.reason.trim() || propose.isPending} onClick={send}>{t('siteFields.propose')}</Button>
+          <Button onClick={() => setDraft(null)}>{t('common.cancel')}</Button>
         </div>
       )}
     </section>

@@ -63,12 +63,12 @@ export function AnnouncementPopup() {
           <div className="flex flex-wrap justify-end gap-2">
             {draft.mode === 'ask' ? (
               <>
-                <button className="btn" data-testid="ann-popup-disagree" onClick={() => set({ mode: 'disagree' })}>{t('annPopup.disagree')}</button>
+                <Button data-testid="ann-popup-disagree" onClick={() => set({ mode: 'disagree' })}>{t('annPopup.disagree')}</Button>
                 <Button priority="accent" data-testid="ann-popup-agree" onClick={() => send('agree')}>{t('annPopup.agree')}</Button>
               </>
             ) : (
               <>
-                <button className="btn" data-testid="ann-popup-back" onClick={() => set({ mode: 'ask' })}>{t('annPopup.back')}</button>
+                <Button data-testid="ann-popup-back" onClick={() => set({ mode: 'ask' })}>{t('annPopup.back')}</Button>
                 <Button priority="accent" data-testid="ann-popup-submit" disabled={short} onClick={() => send('disagree')}>{t('annPopup.send_disagree')}</Button>
               </>
             )}

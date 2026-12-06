@@ -9,6 +9,7 @@ import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
+import { Button } from '@/components/ui';
 
 export const fieldLabel = (f: RegisterField, lang: string) => (lang === 'ar' && f.label_ar) || f.label_en;
 
@@ -25,7 +26,7 @@ function UserField({ id, value, onChange, disabled }: { id: string; value: Perso
   const res = usePicker(q);
   if (value) return (
     <span className="flex items-center gap-2" data-testid={`${id}-chosen`}><span className="chip bg-openBg text-openInk">{value.display_name}{value.employee_id && <span className="mono ms-1 text-xs">{value.employee_id}</span>}</span>
-      {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(null)}>{t('common.clear')}</button>}</span>
+      {!disabled && <Button className="px-2 py-0.5 text-xs" onClick={() => onChange(null)}>{t('common.clear')}</Button>}</span>
   );
   return (
     <div className="relative">
@@ -146,7 +147,7 @@ export function SiteCodeField({ id, value, onChange, multi, naOption, selfCode, 
       {!disabled && !full && (
         <>
           <input id={id} data-testid={id} className="input mt-1" aria-invalid={invalid || undefined} placeholder={t('registers.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
-          {naOption && !multi && <button type="button" className="btn mt-1 px-2 py-0.5 text-xs" data-testid={`${id}-na`} onClick={() => onChange('N/A')}>N/A</button>}
+          {naOption && !multi && <Button className="mt-1 px-2 py-0.5 text-xs" data-testid={`${id}-na`} onClick={() => onChange('N/A')}>N/A</Button>}
           {q.trim().length >= 2 && (
             <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm" data-testid={`${id}-results`}>
               {(res.data?.items ?? []).filter((s) => s.site_code !== selfCode && !codes.includes(s.site_code)).map((s) => (
@@ -169,7 +170,7 @@ export function SitePicker({ value, onChange, disabled, invalid }: { value: { id
   const res = useQuery({ queryKey: ['site-search', q], enabled: q.trim().length >= 2, queryFn: () => api.get<Page<SiteListItem>>('/sites', { query: { q: q.trim(), limit: 8 } }) });
   if (value) return (
     <span className="flex items-center gap-2" data-testid="reg-site-chosen"><b className="mono">{value.code}</b>
-      {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="reg-site-clear" onClick={() => onChange(null)}>{t('common.clear')}</button>}</span>
+      {!disabled && <Button className="px-2 py-0.5 text-xs" data-testid="reg-site-clear" onClick={() => onChange(null)}>{t('common.clear')}</Button>}</span>
   );
   return (
     <div className="relative">

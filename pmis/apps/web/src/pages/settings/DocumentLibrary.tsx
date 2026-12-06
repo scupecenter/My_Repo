@@ -102,10 +102,10 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
             <select className="input w-32" aria-label={t('docs.lib.target')} data-testid={`doc-placement-target-${i}`} value={p.target} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, target: e.target.value as 'task' | 'qc' | 'register', ref: '' } : x)))}>
               {(['task', 'qc', 'register'] as const).map((k) => <option key={k} value={k}>{t(`docs.lib.target_${k}`)}</option>)}</select>
             <PlacementRef i={i} target={p.target} value={p.ref} onChange={(v) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, ref: v } : x)))} />
-            <button type="button" className="btn px-2" aria-label={t('common.remove')} disabled={d.placements.length === 1} onClick={() => up('placements', d.placements.filter((_, j) => j !== i))}>×</button>
+            <Button className="px-2" aria-label={t('common.remove')} disabled={d.placements.length === 1} onClick={() => up('placements', d.placements.filter((_, j) => j !== i))}>×</Button>
           </div>
         ))}
-        <button type="button" className="btn mt-1 text-sm" data-testid="doc-placement-add" onClick={() => up('placements', [...d.placements, { target: 'task', ref: '' }])}><Plus size={12} />{t('docs.lib.add_placement')}</button>
+        <Button className="mt-1 text-sm" data-testid="doc-placement-add" onClick={() => up('placements', [...d.placements, { target: 'task', ref: '' }])}><Plus size={12} />{t('docs.lib.add_placement')}</Button>
         {err('/placements')}{Object.keys(errs).filter((k) => k.startsWith('/placements/')).map((k) => <span key={k}>{err(k)}</span>)}
       </fieldset>
       <Switch label={t('docs.lib.mandatory')} data-testid="doc-mandatory" checked={d.mandatory} onChange={(e) => up('mandatory', e.target.checked)} />
@@ -161,7 +161,7 @@ function Edit({ id, onClose }: { id: string | null; onClose: () => void }) {
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="doc-blank">
           <b>{t('docs.lib.blank_form')}</b>
           {item.data?.doc.blank_form_file_id ? <button type="button" className="text-link hover:underline" data-testid="doc-blank-download" onClick={() => void downloadDocument(item.data!.doc.blank_form_file_id as string)}>{t('docs.lib.blank_download')}</button> : <span className="text-mute">{t('docs.lib.blank_none')}</span>}
-          <button type="button" className="btn ms-auto text-sm" data-testid="doc-blank-upload" disabled={blankForm.isPending} onClick={() => file.current?.click()}><Upload size={12} />{t('docs.lib.blank_upload')}</button>
+          <Button className="ms-auto text-sm" data-testid="doc-blank-upload" disabled={blankForm.isPending} onClick={() => file.current?.click()}><Upload size={12} />{t('docs.lib.blank_upload')}</Button>
           <input ref={file} type="file" className="sr-only" data-testid="doc-blank-input" accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) blankForm.mutate({ id, version: item.data!.etag, file: f, reason: t('docs.lib.blank_reason') }, { onSuccess: () => toast(t('settings.audited')), onError: () => toast(t('docs.lib.blank_failed'), 'err') }); }} />
         </div>
@@ -246,9 +246,9 @@ export function DocumentLibrary() {
                   {!r.is_active && <span className="chip bg-lockBg text-lockInk">{t('docs.lib.inactive')}</span>}
                 </td>
                 <td className="whitespace-nowrap p-2 text-end">
-                  <Tip text={t('hint.docs_edit')}><button className="btn px-2 py-1 text-xs" data-testid={`lib-edit-${r.code}`} onClick={() => setDlg({ kind: 'edit', id: r.id })}><Pencil size={12} />{t('common.edit')}</button></Tip>{' '}
-                  <Tip text={t(r.has_unpublished_changes ? 'hint.docs_publish' : 'hint.docs_publish_off')}><span className="inline-block"><button className="btn px-2 py-1 text-xs" data-testid={`lib-publish-${r.code}`} disabled={!r.has_unpublished_changes} onClick={() => setDlg({ kind: 'publish', id: r.id })}>{t('docs.lib.publish')}</button></span></Tip>{' '}
-                  <Tip text={t('hint.docs_versions')}><button className="btn px-2 py-1 text-xs" aria-label={t('docs.lib.versions')} data-testid={`lib-versions-${r.code}`} onClick={() => setDlg({ kind: 'versions', id: r.id })}><History size={12} /></button></Tip>
+                  <Tip text={t('hint.docs_edit')}><Button className="px-2 py-1 text-xs" data-testid={`lib-edit-${r.code}`} onClick={() => setDlg({ kind: 'edit', id: r.id })}><Pencil size={12} />{t('common.edit')}</Button></Tip>{' '}
+                  <Tip text={t(r.has_unpublished_changes ? 'hint.docs_publish' : 'hint.docs_publish_off')}><span className="inline-block"><Button className="px-2 py-1 text-xs" data-testid={`lib-publish-${r.code}`} disabled={!r.has_unpublished_changes} onClick={() => setDlg({ kind: 'publish', id: r.id })}>{t('docs.lib.publish')}</Button></span></Tip>{' '}
+                  <Tip text={t('hint.docs_versions')}><Button className="px-2 py-1 text-xs" aria-label={t('docs.lib.versions')} data-testid={`lib-versions-${r.code}`} onClick={() => setDlg({ kind: 'versions', id: r.id })}><History size={12} /></Button></Tip>
                 </td>
               </tr>
             ))}

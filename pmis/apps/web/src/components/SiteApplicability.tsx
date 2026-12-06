@@ -43,7 +43,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
     { id: 'source', label: t('scope.col_source'), w: 160, text: (x) => t(`scope.src_${x.source}`), cell: (x) => <span className={`chip ${SRC_TONE[x.source] ?? ''}`} title={x.reason ?? ''}>{t(`scope.src_${x.source}`)}</span> },
     { id: 'sla', label: t('scope.col_sla'), w: 160, text: (x) => (x.sla_measured ? '' : t('sla.not_measured')), cell: (x) => (x.sla_measured ? '' : <span className="chip bg-lockBg text-lockInk">{t('sla.not_measured')}</span>) },
     { id: 'act', label: '', w: 150, action: true, text: () => '', cell: (x) => (x.source === 'scenario' && x.applies === false
-      ? <button className="btn px-2 py-0.5 text-xs" data-testid={`scope-exception-${x.task_code}`} onClick={() => setDlg({ kind: 'exception', task_code: x.task_code })}>{t('scope.add_exception')}</button> : null) },
+      ? <Button className="px-2 py-0.5 text-xs" data-testid={`scope-exception-${x.task_code}`} onClick={() => setDlg({ kind: 'exception', task_code: x.task_code })}>{t('scope.add_exception')}</Button> : null) },
   ];
   const naByScenario = a.tasks.filter((x) => x.source === 'scenario' && x.applies === false);
   const active = a.exceptions.filter((e) => !e.revoked_at);
@@ -87,7 +87,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
                 <span className="mono">{e.task_code}</span><span>{e.reason}</span>
                 <span className="text-mute">{e.approved_by?.display_name}</span>
                 {e.revoked_at ? <span className="chip bg-lockBg text-lockInk">{t('scope.revoked')}</span>
-                  : <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`scope-revoke-${e.id}`} onClick={() => setDlg({ kind: 'revoke', id: e.id, task_code: e.task_code })}>{t('scope.revoke')}</button>}
+                  : <Button className="px-2 py-0.5 text-xs" priority="danger" data-testid={`scope-revoke-${e.id}`} onClick={() => setDlg({ kind: 'revoke', id: e.id, task_code: e.task_code })}>{t('scope.revoke')}</Button>}
               </li>
             ))}
           </ul>

@@ -24,16 +24,16 @@ export function BatchEditBar({ draft, results, busy, fieldLabel, valueText, onSa
       <div className="flex flex-wrap items-center gap-2">
         <b data-testid="batch-count">{t('batchedit.pending', { count: n, records: recs })}</b>
         <span className="me-auto text-xs text-mute">{t('batchedit.note')}</span>
-        <button type="button" className="btn" data-testid="batch-review" disabled={!n && !bad.length} onClick={() => setReview((x) => !x)}>{t('batchedit.review')}</button>
+        <Button data-testid="batch-review" disabled={!n && !bad.length} onClick={() => setReview((x) => !x)}>{t('batchedit.review')}</Button>
         <Button priority="accent" data-testid="batch-save" disabled={!n || busy} onClick={() => (n > BATCH_CONFIRM_ABOVE ? setAsk(true) : onSave())}>{t('batchedit.save_all')}</Button>
-        <button type="button" className="btn" data-testid="batch-discard" disabled={!n || busy} onClick={onDiscard}>{t('batchedit.discard_all')}</button>
-        <button type="button" className="btn" data-testid="batch-exit" disabled={busy} onClick={onExit}>{t('batchedit.exit')}</button>
+        <Button data-testid="batch-discard" disabled={!n || busy} onClick={onDiscard}>{t('batchedit.discard_all')}</Button>
+        <Button data-testid="batch-exit" disabled={busy} onClick={onExit}>{t('batchedit.exit')}</Button>
       </div>
       {ask && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded bg-waitBg p-2 text-sm text-waitInk" data-testid="batch-confirm">
           {t('batchedit.confirm_many', { count: n })}
           <Button priority="accent" data-testid="batch-confirm-yes" onClick={() => { setAsk(false); onSave(); }}>{t('batchedit.save_all')}</Button>
-          <button type="button" className="btn" onClick={() => setAsk(false)}>{t('common.cancel')}</button>
+          <Button onClick={() => setAsk(false)}>{t('common.cancel')}</Button>
         </div>
       )}
       {bad.length > 0 && (

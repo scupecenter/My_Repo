@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useSavedViewOps, useSavedViews } from '@/api/views';
 import { Tip } from './Tip';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 /** What an assignment template holds (N-046): role(s), level, team, regions, modules, profile and how long the assignment lasts. */
 export interface AssignBundle {
@@ -42,15 +43,15 @@ export function AssignTemplates({ current, onApply }: { current: AssignBundle; o
           {items.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>
       </label>
-      <button type="button" className="btn" data-testid="assign-tpl-apply" disabled={!chosen} onClick={() => chosen && onApply(chosen.filters as unknown as AssignBundle)}>{t('assignTpl.apply')}</button>
+      <Button data-testid="assign-tpl-apply" disabled={!chosen} onClick={() => chosen && onApply(chosen.filters as unknown as AssignBundle)}>{t('assignTpl.apply')}</Button>
       <Tip text={t('assignTpl.delete')}>
-        <button type="button" className="btn px-2" data-testid="assign-tpl-delete" aria-label={t('assignTpl.delete')} disabled={!chosen || ops.deactivate.isPending} onClick={() => chosen && ops.deactivate.mutate({ view: chosen }, { onSuccess: () => { setPick(''); toast(t('assignTpl.deleted')); } })}><Trash2 size={14} aria-hidden /></button>
+        <Button className="px-2" data-testid="assign-tpl-delete" aria-label={t('assignTpl.delete')} disabled={!chosen || ops.deactivate.isPending} onClick={() => chosen && ops.deactivate.mutate({ view: chosen }, { onSuccess: () => { setPick(''); toast(t('assignTpl.deleted')); } })}><Trash2 size={14} aria-hidden /></Button>
       </Tip>
       <label className="ms-auto text-sm font-semibold">{t('assignTpl.save_as')}
         <input className="input mt-1 font-normal" data-testid="assign-tpl-name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <button type="button" className="btn" data-testid="assign-tpl-save" disabled={!name.trim() || current.role_ids.length === 0 || ops.create.isPending}
-        onClick={() => ops.create.mutate({ name: name.trim(), filters: { ...current } as unknown as Record<string, unknown> }, { onSuccess: () => { setName(''); toast(t('assignTpl.saved')); } })}>{t('assignTpl.save')}</button>
+      <Button data-testid="assign-tpl-save" disabled={!name.trim() || current.role_ids.length === 0 || ops.create.isPending}
+        onClick={() => ops.create.mutate({ name: name.trim(), filters: { ...current } as unknown as Record<string, unknown> }, { onSuccess: () => { setName(''); toast(t('assignTpl.saved')); } })}>{t('assignTpl.save')}</Button>
       {ops.create.isError && <p role="alert" className="w-full text-sm text-lateInk" data-testid="assign-tpl-error">{t('errors.generic')}</p>}
     </div>
   );

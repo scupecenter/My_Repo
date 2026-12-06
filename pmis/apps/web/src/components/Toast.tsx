@@ -1,6 +1,7 @@
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui';
 
 type Action = { label: string; onClick: () => void };
 type T = { id: number; text: string; kind: 'ok' | 'err'; action?: Action };
@@ -38,7 +39,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div key={i.id} data-testid="toast" data-kind={i.kind} className={`motion-rise card flex items-center gap-2 px-4 py-2 text-sm font-semibold ${i.kind === 'err' ? 'bg-lateBg text-lateInk' : 'bg-doneBg text-doneInk'}`}>
             {i.kind === 'err' ? <AlertCircle size={16} aria-hidden className="shrink-0" /> : <CheckCircle2 size={16} aria-hidden className="shrink-0" data-testid="toast-check" />}
             <span>{i.text || t('toast.done')}</span>
-            {i.action && <button type="button" className="btn ms-2 px-2 py-0.5 text-xs" data-testid="toast-action" onClick={() => { i.action?.onClick(); dismiss(i.id); }}>{i.action.label}</button>}
+            {i.action && <Button className="ms-2 px-2 py-0.5 text-xs" data-testid="toast-action" onClick={() => { i.action?.onClick(); dismiss(i.id); }}>{i.action.label}</Button>}
             {i.kind === 'err' && <button type="button" className="ms-1 rounded p-0.5 hover:bg-hover" data-testid="toast-close" aria-label={t('toast.close')} title={t('toast.close')} onClick={() => dismiss(i.id)}><X size={14} aria-hidden /></button>}
           </div>
         ))}

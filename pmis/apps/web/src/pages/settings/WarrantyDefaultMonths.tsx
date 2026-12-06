@@ -94,15 +94,13 @@ export function WarrantyDefaultMonths() {
             value={Number.isFinite(r.months) ? r.months : ""}
             onChange={(e) => patch(i, { months: e.target.value === "" ? NaN : Number(e.target.value) })}
           />
-          <button
-            type="button"
-            className="btn btn-ghost"
+          <Button priority="ghost"
             title={t("warrantyMonths.remove_hint")}
             data-testid={`wdm-remove-${i}`}
             onClick={() => edit(rows.filter((_, k) => k !== i))}
-          >
+         >
             {t("warrantyMonths.remove")}
-          </button>
+          </Button>
         </div>
       ))}
       <UnsavedGuard
@@ -127,16 +125,13 @@ export function WarrantyDefaultMonths() {
       />
       {invalid && <p className="text-xs text-danger" data-testid="wdm-invalid">{t("warrantyMonths.invalid")}</p>}
       <div className="flex gap-2">
-        <button
-          type="button"
-          className="btn"
-          title={t("warrantyMonths.add_hint")}
+        <Button title={t("warrantyMonths.add_hint")}
           data-testid="wdm-add"
-          disabled={rows.length >= 200}
+          disabled={rows.length>= 200}
           onClick={() => edit([...rows, { contractor: null, scope: null, months: 12 }])}
-        >
+       >
           {t("warrantyMonths.add")}
-        </button>
+        </Button>
         <Button priority="accent" data-testid="wdm-save" disabled={draft === null || invalid} onClick={() => setOpen(true)}>
           {t("scopeMatch.save")}
         </Button>

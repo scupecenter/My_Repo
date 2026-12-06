@@ -55,7 +55,7 @@ export function MediaGeoSettingsCard() {
           <h3 className="text-sm font-semibold">{t('mediaGeo.scan_title')}</h3>
           <p className="text-xs text-mute">{t('mediaGeo.scan_note')}</p>
           {st && <p className="text-sm" data-testid="mg-status">{t('mediaGeo.status', { scanned: st.scanned, located: st.with_location, panorama: st.panorama, drone: st.drone, pending: st.pending })}</p>}
-          <button type="button" className="btn" data-testid="mg-scan" disabled={scan.isPending || !cur.enabled || (st?.pending ?? 0) === 0} onClick={() => scan.mutate(undefined, { onSuccess: (r) => toast(t('mediaGeo.scan_done', { done: r.done, pending: r.pending })) })}>{t('mediaGeo.scan')}</button>
+          <Button data-testid="mg-scan" disabled={scan.isPending || !cur.enabled || (st?.pending ?? 0) === 0} onClick={() => scan.mutate(undefined, { onSuccess: (r) => toast(t('mediaGeo.scan_done', { done: r.done, pending: r.pending })) })}>{t('mediaGeo.scan')}</Button>
           {scan.isError && <p role="alert" className="text-lateInk" data-testid="mg-scan-error">{errText(scan.error, t)}</p>}
         </div>
       )}

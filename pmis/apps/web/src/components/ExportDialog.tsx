@@ -61,7 +61,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
           <label className="block text-sm font-semibold">{t('export.as_of')}<DateInput max={TODAY} className="input mt-1 w-auto font-normal" data-testid="export-as-of" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>
           {start.isError && <p role="alert" data-testid="export-error" className="text-lateInk">{exportError(start.error, t, label)}</p>}
           <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.close')}</button>
+            <Button onClick={onClose}>{t('common.close')}</Button>
             <Button priority="accent" data-testid="export-start" disabled={bad || start.isPending} onClick={go}>{t('export.start')}</Button>
           </div>
           <h3 className="font-bold">{t('export.mine')}</h3>
@@ -77,7 +77,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 {e.status === 'running' && typeof e.progress === 'number' && <span className="mono text-xs text-mute" data-testid={`export-progress-${e.id}`}>{Math.round(e.progress * 100)}%</span>}
                 {e.status === 'done' && e.row_count != null && <span className="text-xs text-mute" data-testid={`export-rows-${e.id}`}>{e.row_count}</span>}
                 <span className="flex-1" />
-                {e.status === 'done' && <button className="btn" data-testid={`export-download-${e.id}`} onClick={() => void dl(e)}><Download size={14} />{t('export.download')}</button>}
+                {e.status === 'done' && <Button data-testid={`export-download-${e.id}`} onClick={() => void dl(e)}><Download size={14} />{t('export.download')}</Button>}
               </li>
             ))}
             {list.isSuccess && !(list.data ?? []).length && <li className="py-2 text-mute" data-testid="export-none">{t('export.none')}</li>}

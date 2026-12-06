@@ -49,6 +49,7 @@ import { useTablePrefs } from '@/components/TableKit';
 import { loadPref, savePref } from '@/lib/localPref';
 import { phaseEmpty, phaseFromUrl, phaseQuery, sitePhases, type SitePhase } from '@/lib/sitePhases';
 import { statusOf } from '@/lib/streams';
+import { Button } from '@/components/ui';
 
 const TONE: Record<string, string> = { completed: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', on_hold: 'bg-waitBg text-waitInk', not_started: 'bg-lockBg text-lockInk', cancelled: 'bg-lateBg text-lateInk' };
 const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', not_started: 'bg-lockBg text-lockInk', na: 'bg-lockBg text-lockInk' };
@@ -129,7 +130,7 @@ export function Site() {
         <>
           <div className="flex flex-wrap items-start gap-3">
             <div className="flex-1">
-              <div className="flex items-center gap-2"><h1 className="text-2xl font-bold" data-testid="site-title"><span className="mono">{s.site_code}</span> {s.name}</h1><ScreenSettingsLink screen="site" /><button type="button" className="btn print:hidden" data-testid="site-print-sheet" title={t('siteSheet.action')} onClick={() => window.print()}><Printer size={14} />{t('siteSheet.action')}</button></div>
+              <div className="flex items-center gap-2"><h1 className="text-2xl font-bold" data-testid="site-title"><span className="mono">{s.site_code}</span> {s.name}</h1><ScreenSettingsLink screen="site" /><Button className="print:hidden" data-testid="site-print-sheet" title={t('siteSheet.action')} onClick={() => window.print()}><Printer size={14} />{t('siteSheet.action')}</Button></div>
               {s.name_ar && <p dir="rtl" lang="ar" className="text-lg text-mute" data-testid="site-name-ar">{s.name_ar}</p>}
               <div className="my-1"><LabelPicker kind="site" refId={s.id} /></div>
               <p className="text-mute" data-testid="site-meta">{(i18n.language === 'ar' && region?.name_ar) || region?.name_en} · {s.delivery_scenario ? t(`scenario.${s.delivery_scenario}`) : ''}{s.cluster_code ? ` · ${s.cluster_code}` : ''}</p>
@@ -184,7 +185,7 @@ export function Site() {
         </>
       )}
       {!docsTab && <>
-      <div className="mb-2 flex items-center gap-2"><h2 className="me-auto font-semibold">{t('site.tasks')}{stage && <button className="btn ms-2 px-2 py-0.5 text-xs" data-testid="stage-clear" onClick={() => setParam('stage', null)}>{t('site.all_stages')}</button>}</h2></div>
+      <div className="mb-2 flex items-center gap-2"><h2 className="me-auto font-semibold">{t('site.tasks')}{stage && <Button className="ms-2 px-2 py-0.5 text-xs" data-testid="stage-clear" onClick={() => setParam('stage', null)}>{t('site.all_stages')}</Button>}</h2></div>
       {layout === 'row' && !dismantle && <TableToolbar testid="task-row-toolbar" kind="list"
         views={<SavedViews screen="site-tasks" sharedScreen value={{ tq, ...(tadvTree ? { advanced: tadvTree } : {}) }} empty={TIMELINE_VIEW_EMPTY} table={timeline}
           onApply={(x) => { const r = x as Record<string, unknown>; setSp((p) => { const n = new URLSearchParams(p); const v = String(r.tq ?? ''); if (v) n.set('tq', v); else n.delete('tq'); const enc = encodeFilter(r.advanced as FilterTree | undefined); if (enc) n.set('tadv', enc); else n.delete('tadv'); return n; }, { replace: true }); }} />}

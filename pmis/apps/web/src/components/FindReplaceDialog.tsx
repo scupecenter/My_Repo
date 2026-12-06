@@ -7,6 +7,7 @@ import { planReplace, type FrChange } from '@/lib/findReplace';
 import { fieldLabel } from './RegisterFields';
 import { FormDialog } from './FormDialog';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 type Done = { id: string; label: string; field: string; before: string; record: RegisterRecord };
 
@@ -99,7 +100,7 @@ export function FindReplaceDialog({ open, onClose, registerKey, def, rows, admin
         {done.length > 0 && (
           <div className="flex items-center gap-3" data-testid="fr-done">
             <span>{t('findReplace.result', { done: done.length, refused: 0 })}</span>
-            <button type="button" className="btn" data-testid="fr-undo" disabled={busy} onClick={() => void undo()}>{t('findReplace.undo')}</button>
+            <Button data-testid="fr-undo" disabled={busy} onClick={() => void undo()}>{t('findReplace.undo')}</Button>
           </div>
         )}
       </div>

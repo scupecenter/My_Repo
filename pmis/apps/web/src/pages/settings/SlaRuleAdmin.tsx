@@ -6,6 +6,7 @@ import { useWorkflowVersions } from "@/api/workflowEditor";
 import type { WorkflowVersion } from "@/api/types";
 import { errText } from "@/components/FormDialog";
 import { InlineCell } from "@/components/InlineCell";
+import { Button } from '@/components/ui';
 
 /** F14: bulk SLA admin, a section of the Settings > SLA rules tab (owner rule: no setting twice). Lists the SLA rules of the current rule set, filters them, and bulk-edits the selected tasks.
  *  Writes go to the DRAFT workflow version through the editor door (one PUT per task, each with the version ETag in If-Match). */
@@ -357,15 +358,12 @@ export function SlaBulkAdmin() {
               onChange={(e) => setReason(e.target.value)}
             />
           </label>
-          <button
-            type="button"
-            className="btn"
-            data-testid="sla-bulk-apply"
+          <Button data-testid="sla-bulk-apply"
             disabled={!canBulk}
             onClick={() => void applyBulk()}
-          >
+         >
             {t("sla_admin.apply")}
-          </button>
+          </Button>
         </div>
         {!draft && (
           <p className="text-xs text-mute" data-testid="sla-admin-no-draft">

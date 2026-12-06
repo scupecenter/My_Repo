@@ -38,8 +38,8 @@ export function CalendarFeedSection() {
           <span className="text-sm" data-testid="calfeed-state">{on ? t('calFeed.on') : t('calFeed.off')}</span>
           {on
             ? <>
-              <button type="button" className="btn" data-testid="calfeed-rotate" onClick={() => void make()}>{t('calFeed.rotate')}</button>
-              <button type="button" className="btn" data-testid="calfeed-disable" onClick={() => void off()}>{t('calFeed.disable')}</button>
+              <Button data-testid="calfeed-rotate" onClick={() => void make()}>{t('calFeed.rotate')}</Button>
+              <Button data-testid="calfeed-disable" onClick={() => void off()}>{t('calFeed.disable')}</Button>
             </>
             : <Button priority="accent" data-testid="calfeed-enable" onClick={() => void make()}>{t('calFeed.enable')}</Button>}
         </div>)}
@@ -49,7 +49,7 @@ export function CalendarFeedSection() {
           <p className="text-sm font-semibold">{t('calFeed.once')}</p>
           <div className="flex items-center gap-2">
             <input readOnly dir="ltr" className="input w-full font-mono text-xs" value={link} aria-label={t('calFeed.link')} data-testid="calfeed-link" onFocus={(e) => e.currentTarget.select()} />
-            <Tip text={t('calFeed.copy')}><button type="button" className="btn" aria-label={t('calFeed.copy')} data-testid="calfeed-copy" onClick={copy}><Copy size={16} aria-hidden /></button></Tip>
+            <Tip text={t('calFeed.copy')}><Button aria-label={t('calFeed.copy')} data-testid="calfeed-copy" onClick={copy}><Copy size={16} aria-hidden /></Button></Tip>
           </div>
         </div>)}
       {note && <p role="status" className="text-sm" data-testid="calfeed-note">{note}</p>}

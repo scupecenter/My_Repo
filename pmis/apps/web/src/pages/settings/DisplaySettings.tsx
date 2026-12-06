@@ -64,7 +64,7 @@ export function DisplaySettings() {
       {can ? (
         <div className="flex gap-2">
           <Button priority="accent" data-testid="display-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
-          <button type="button" className="btn" data-testid="display-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          <Button data-testid="display-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</Button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="display-read-only">{t('tstd.settings_read_only')}</p>}
       <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ defaults: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />

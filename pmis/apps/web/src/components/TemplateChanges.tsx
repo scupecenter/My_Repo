@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTemplateChanges, type TemplateChanges } from '@/api/registers';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 const day = (iso?: string | null) => (iso ? iso.slice(0, 10) : '');
 
@@ -40,7 +41,7 @@ export function WhatChangedButton({ templateId, version }: { templateId: string;
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Tip text={t('tplChanges.button_hint', { version })}>
-        <button type="button" className="btn px-2 py-1 text-xs" data-testid={`tpl-changes-${templateId}`} aria-label={`${label} ${templateId}`} onClick={() => setOpen(true)}><GitCompare size={14} aria-hidden />{label}</button>
+        <Button className="px-2 py-1 text-xs" data-testid={`tpl-changes-${templateId}`} aria-label={`${label} ${templateId}`} onClick={() => setOpen(true)}><GitCompare size={14} aria-hidden />{label}</Button>
       </Tip>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
@@ -76,7 +77,7 @@ export function TemplateVersionNotice({ templateId }: { templateId: string }) {
       {changed && (
         <div className="mt-1" data-testid="tpl-version-changed">
           <p className="text-waitInk">{t('tplChanges.notice', { date: day(c.issued_at), added: c.added.length, removed: c.removed.length, renamed: c.renamed.length })}</p>
-          <button type="button" className="btn mt-1 px-2 py-1 text-xs" data-testid="tpl-version-toggle" aria-expanded={open} onClick={() => setOpen(!open)}><GitCompare size={14} aria-hidden />{t('tplChanges.button')}</button>
+          <Button className="mt-1 px-2 py-1 text-xs" data-testid="tpl-version-toggle" aria-expanded={open} onClick={() => setOpen(!open)}><GitCompare size={14} aria-hidden />{t('tplChanges.button')}</Button>
           {open && <div className="mt-2"><ChangeList c={c} /></div>}
         </div>
       )}

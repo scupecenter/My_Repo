@@ -5,7 +5,7 @@ import type { ApiError } from '@/api/client';
 import { useDocMarks, useSaveDocMark } from '@/api/documents';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 
@@ -46,7 +46,7 @@ export function DocumentMarksSettings({ types }: { types: { code: string; name: 
       </ul>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="min-w-60 flex-1 text-sm font-semibold">{t('marks.reason')}<input className="input mt-1 w-full font-normal" data-testid="marks-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-        <button type="button" className="btn btn-primary" data-testid="marks-save" disabled={!changed.length || reason.trim().length < 3 || save.isPending} onClick={() => void run()}>{t('marks.save')}</button>
+        <Button priority="primary" data-testid="marks-save" disabled={!changed.length || reason.trim().length < 3 || save.isPending} onClick={() => void run()}>{t('marks.save')}</Button>
       </div>
       <UnsavedGuard scope="settings" dirty={changed.length > 0} needsReason label={t('ui.guard_settings')}
         onSave={async (why) => { for (const code of changed) { try { await save.mutateAsync({ code, signature: draft[code]!.signature, stamp: draft[code]!.stamp, reason: why }); } catch { return false; } } setDraft({}); setReason(''); return true; }} />

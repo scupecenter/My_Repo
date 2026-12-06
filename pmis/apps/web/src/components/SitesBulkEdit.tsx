@@ -97,7 +97,7 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
                 </>
               )}
               <div className="flex justify-end gap-2">
-                <button type="button" className="btn" data-testid="bulk-edit-cancel" onClick={() => onClose()}>{t('common.cancel')}</button>
+                <Button data-testid="bulk-edit-cancel" onClick={() => onClose()}>{t('common.cancel')}</Button>
                 <Button priority="accent" data-testid="bulk-edit-confirm" disabled={!plan || !plan.change.length} onClick={() => void confirm()}>{t('sites.wide_bulk_confirm')}</Button>
               </div>
             </>

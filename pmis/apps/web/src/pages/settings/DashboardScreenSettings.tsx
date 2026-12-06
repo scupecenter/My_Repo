@@ -49,13 +49,13 @@ export function DashboardScreenSettings() {
       </ul>
       {can ? (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn" data-testid="dsc-reset" disabled={defaults} onClick={() => setOpen(true)}>{t('dsc.reset')}</button>
+          <Button data-testid="dsc-reset" disabled={defaults} onClick={() => setOpen(true)}>{t('dsc.reset')}</Button>
           {!sure ? (
-            <button type="button" className="btn" data-testid="dsc-reset-mine" disabled={mine === 0} onClick={() => setSure(true)}>{t('dsc.reset_mine', { n: mine })}</button>
+            <Button data-testid="dsc-reset-mine" disabled={mine === 0} onClick={() => setSure(true)}>{t('dsc.reset_mine', { n: mine })}</Button>
           ) : (
             <span className="flex items-center gap-2" role="group" aria-label={t('dsc.reset_mine', { n: mine })}>
               <Button priority="accent" data-testid="dsc-reset-mine-yes" onClick={() => { clearDashBrowserKeys(); setSure(false); setRev((x) => x + 1); toast(t('dsc.mine_done')); }}>{t('dsc.confirm')}</Button>
-              <button type="button" className="btn" onClick={() => setSure(false)}>{t('common.cancel')}</button>
+              <Button onClick={() => setSure(false)}>{t('common.cancel')}</Button>
             </span>
           )}
         </div>

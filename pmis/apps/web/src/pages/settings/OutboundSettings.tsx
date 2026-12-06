@@ -94,9 +94,9 @@ export function OutboundSettings() {
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.destinations")}</legend>
         <p className="text-xs text-mute">{t("outbound.destinations_note")}</p>
-        <button className="btn" data-testid="outbound-add" aria-label={t("outbound.add")} onClick={() => openDest(null)}>
+        <Button data-testid="outbound-add" aria-label={t("outbound.add")} onClick={() => openDest(null)}>
           {t("outbound.add")}
-        </button>
+        </Button>
         {s.destinations.length === 0 && <p className="text-sm text-mute">{t("outbound.none")}</p>}
         <ul className="space-y-2">
           {s.destinations.map((d) => (
@@ -113,12 +113,12 @@ export function OutboundSettings() {
               </div>
               {!d.archived_at && (
                 <div className="mt-1 flex gap-2">
-                  <button className="btn" aria-label={t("outbound.edit")} data-testid={`outbound-edit-${d.id}`} onClick={() => openDest(d)}>
+                  <Button aria-label={t("outbound.edit")} data-testid={`outbound-edit-${d.id}`} onClick={() => openDest(d)}>
                     {t("outbound.edit")}
-                  </button>
-                  <button className="btn" aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
+                  </Button>
+                  <Button aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
                     {t("outbound.archive")}
-                  </button>
+                  </Button>
                 </div>
               )}
             </li>

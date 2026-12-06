@@ -100,29 +100,29 @@ export function PmSchedulesSettings() {
                       {!fields.some((f) => f.code === code) && <option value={code}>{code}</option>}
                     </select>
                     <input className="input min-w-40 flex-1" aria-label={t("pm.value")} value={typeof v === "string" ? v : String(v ?? "")} onChange={(e) => change(i, { data: { ...g.data, [code]: e.target.value } })} />
-                    <button className="btn" aria-label={t("pm.remove_field")} onClick={() => { const d = { ...g.data }; delete d[code]; change(i, { data: d }); }}><Trash2 size={14} aria-hidden="true" /></button>
+                    <Button aria-label={t("pm.remove_field")} onClick={() => { const d = { ...g.data }; delete d[code]; change(i, { data: d }); }}><Trash2 size={14} aria-hidden="true" /></Button>
                   </div>
                 ))}
-                <button className="btn px-2 py-1 text-xs" data-testid={`pm-add-field-${g.id}`} disabled={!fields.some((f) => !(f.code in (g.data ?? {})))}
+                <Button className="px-2 py-1 text-xs" data-testid={`pm-add-field-${g.id}`} disabled={!fields.some((f) => !(f.code in (g.data ?? {})))}
                   onClick={() => { const f = fields.find((x) => !(x.code in (g.data ?? {}))); if (f) change(i, { data: { ...g.data, [f.code]: "" } }); }}>
                   <Plus size={14} aria-hidden="true" /> {t("pm.add_field")}
-                </button>
+                </Button>
               </div>
               <div className="flex flex-wrap items-center gap-3 border-t border-line pt-2 text-sm">
                 <Switch label={t("pm.active")} data-testid={`pm-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
                 <span className="text-mute">{regName(g.register_key)}</span>
-                {saved && <button className="btn" data-testid={`pm-create-${g.id}`} disabled={gen.isPending} onClick={() => gen.mutate(g.id, { onSuccess: () => toast(t("pm.created")), onError: (e) => toast(errText(e, t), "err") })}>{t("pm.create_draft")}</button>}
+                {saved && <Button data-testid={`pm-create-${g.id}`} disabled={gen.isPending} onClick={() => gen.mutate(g.id, { onSuccess: () => toast(t("pm.created")), onError: (e) => toast(errText(e, t), "err") })}>{t("pm.create_draft")}</Button>}
                 <Link className="text-link" to={`/registers/${g.register_key}`} data-testid={`pm-open-${g.id}`}>{t("pm.open_register")}</Link>
-                <button className="btn ms-auto" aria-label={t("pm.remove")} data-testid={`pm-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}><Trash2 size={16} aria-hidden="true" /></button>
+                <Button className="ms-auto" aria-label={t("pm.remove")} data-testid={`pm-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}><Trash2 size={16} aria-hidden="true" /></Button>
               </div>
             </li>
           );
         })}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <button className="btn" data-testid="pm-add" disabled={rows.length >= 100 || s.catalogue.registers.length === 0} onClick={add}><Plus size={16} aria-hidden="true" /> {t("pm.add")}</button>
+        <Button data-testid="pm-add" disabled={rows.length>= 100 || s.catalogue.registers.length === 0} onClick={add}><Plus size={16} aria-hidden="true" /> {t("pm.add")}</Button>
         <Button priority="accent" data-testid="pm-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t("common.save")}</Button>
-        {draft && <button className="btn" data-testid="pm-discard" onClick={() => setDraft(null)}>{t("common.cancel")}</button>}
+        {draft && <Button data-testid="pm-discard" onClick={() => setDraft(null)}>{t("common.cancel")}</Button>}
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       <FormDialog inline open={open} onClose={() => setOpen(false)} title={t("pm.save_title")} testid="pm-save-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

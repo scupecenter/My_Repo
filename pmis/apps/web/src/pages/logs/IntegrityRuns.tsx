@@ -25,7 +25,7 @@ export function IntegrityRuns() {
       <PageHeader title={t('nav.logs.integrity')} subtitle={t('integ.subtitle')} />
       <div className="flex flex-wrap gap-2">
         <Button priority="accent" data-testid="integ-start-audit" disabled={start.isPending} onClick={() => go('audit')}><ShieldCheck size={14} />{t('integ.check_audit')}</Button>
-        <button className="btn" data-testid="integ-start-security" disabled={start.isPending} onClick={() => go('security')}><ShieldCheck size={14} />{t('integ.check_security')}</button>
+        <Button data-testid="integ-start-security" disabled={start.isPending} onClick={() => go('security')}><ShieldCheck size={14} />{t('integ.check_security')}</Button>
       </div>
       {start.isError && <p role="alert" className="text-sm text-lateInk" data-testid="integ-error">{errText(start.error, t)}</p>}
       {q.isLoading ? <LoadingSkeleton /> : (

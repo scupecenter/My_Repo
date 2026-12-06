@@ -121,19 +121,19 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
         <h3 className="text-sm font-semibold">{t('npp.snooze')}</h3>
         <p className="text-xs text-mute" data-testid="npp-snooze-state">{p.snooze_until && new Date(p.snooze_until) > new Date() ? t('npp.snoozed_until', { when: fmtDateTime(p.snooze_until, i18n.language) }) : t('npp.snooze_none')}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn" data-testid="npp-snooze-1" disabled={off || snooze.isPending} onClick={() => hold(1)}>{t('npp.snooze_1h')}</button>
-          <button type="button" className="btn" data-testid="npp-snooze-4" disabled={off || snooze.isPending} onClick={() => hold(4)}>{t('npp.snooze_4h')}</button>
-          <button type="button" className="btn" data-testid="npp-snooze-tomorrow" disabled={off || snooze.isPending} onClick={() => hold('tomorrow')}>{t('npp.snooze_tomorrow')}</button>
-          <button type="button" className="btn" data-testid="npp-snooze-clear" disabled={off || snooze.isPending || !p.snooze_until} onClick={() => snooze.mutate({ until: null }, { onSuccess: () => toast(t('profile.saved')) })}>{t('npp.snooze_clear')}</button>
+          <Button data-testid="npp-snooze-1" disabled={off || snooze.isPending} onClick={() => hold(1)}>{t('npp.snooze_1h')}</Button>
+          <Button data-testid="npp-snooze-4" disabled={off || snooze.isPending} onClick={() => hold(4)}>{t('npp.snooze_4h')}</Button>
+          <Button data-testid="npp-snooze-tomorrow" disabled={off || snooze.isPending} onClick={() => hold('tomorrow')}>{t('npp.snooze_tomorrow')}</Button>
+          <Button data-testid="npp-snooze-clear" disabled={off || snooze.isPending || !p.snooze_until} onClick={() => snooze.mutate({ until: null }, { onSuccess: () => toast(t('profile.saved')) })}>{t('npp.snooze_clear')}</Button>
         </div>
       </div>
 
       {(save.isError || snooze.isError || test.isError) && <p role="alert" className="text-sm text-danger" data-testid="npp-error">{errText((save.error ?? snooze.error ?? test.error)!, t)}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" data-testid="npp-revert" disabled={!dirty || save.isPending} onClick={() => setDraft(saved)}>{t('appearance.revert')}</button>
+        <Button data-testid="npp-revert" disabled={!dirty || save.isPending} onClick={() => setDraft(saved)}>{t('appearance.revert')}</Button>
         <Button priority="accent" data-testid="npp-save" disabled={!dirty || off || save.isPending} onClick={() => doSave()}>{t('appearance.apply')}</Button>
         <Tip text={t('npp.test_tip')}>
-          <button type="button" className="btn" data-testid="npp-test" disabled={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: (r) => toast(r.quiet_now ? t('npp.test_sent_quiet') : t('npp.test_sent')) })}>{t('npp.test')}</button>
+          <Button data-testid="npp-test" disabled={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: (r) => toast(r.quiet_now ? t('npp.test_sent_quiet') : t('npp.test_sent')) })}>{t('npp.test')}</Button>
         </Tip>
       </div>
 

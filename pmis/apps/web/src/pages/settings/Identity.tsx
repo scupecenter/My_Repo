@@ -119,8 +119,8 @@ export function Identity() {
                 <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="hidden" data-testid="identity-logo-file"
                   onChange={(e) => { const f = e.target.files?.[0] ?? null; if (f) { logoFile.current = f; setLogoDialog('upload'); } e.target.value = ''; }} />
               </label>
-              {cur.logo?.enabled && <button className="btn" data-testid="identity-logo-hide" onClick={() => setLogoDialog('hide')}>{t('identity.logo_hide')}</button>}
-              {cur.logo && !cur.logo.enabled && <button className="btn" data-testid="identity-logo-show" onClick={() => setLogoDialog('show')}>{t('identity.logo_show')}</button>}
+              {cur.logo?.enabled && <Button data-testid="identity-logo-hide" onClick={() => setLogoDialog('hide')}>{t('identity.logo_hide')}</Button>}
+              {cur.logo && !cur.logo.enabled && <Button data-testid="identity-logo-show" onClick={() => setLogoDialog('show')}>{t('identity.logo_show')}</Button>}
             </>
           )}
         </div>

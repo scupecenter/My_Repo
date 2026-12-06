@@ -8,6 +8,7 @@ import { DeviceIcon, deviceText, stamp, Who } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 /** Active sessions with device and sign-in method. Ending one needs a reason and the step-up dialog (opened by the API client on 401). */
 export function OnlineSessions() {
@@ -34,7 +35,7 @@ export function OnlineSessions() {
                 <td className="p-2"><span className="inline-flex items-center gap-1"><DeviceIcon device={s.device} /><span className="hidden lg:inline">{deviceText(s.device)}</span></span></td>
                 <td className="mono p-2 text-xs" dir="ltr">{s.ip ?? '—'}</td>
                 <td className="p-2">{t(`logs.auth_${s.auth_method}`)}{s.mfa && <span className="chip ms-1 bg-doneBg text-doneInk">MFA</span>}</td>
-                <td className="p-2 text-end">{s.user.employee_id !== mine && <button className="btn" data-testid={`session-end-${s.session_id}`} onClick={() => setTarget(s)}><LogOut size={14} />{t('online.end_session')}</button>}</td>
+                <td className="p-2 text-end">{s.user.employee_id !== mine && <Button data-testid={`session-end-${s.session_id}`} onClick={() => setTarget(s)}><LogOut size={14} />{t('online.end_session')}</Button>}</td>
               </tr>))}
           </tbody>
         </table>{!items.length && <EmptyState title={t('online.empty')} testid="sessions-empty" />}</div>

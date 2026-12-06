@@ -66,7 +66,7 @@ export function OpsLimits() {
                     <input id={`oplimits-${id(i.key)}`} type="text" inputMode="numeric" dir="ltr" className="input w-32 text-end" data-testid={`oplimits-${id(i.key)}`}
                       value={text(i)} disabled={ro} aria-invalid={bad(i)} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.value })} />
                     <span className="text-sm text-mute">{unit(i)}</span>
-                    {!ro && isCustom && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`oplimits-${id(i.key)}-reset`} onClick={() => setDraft({ ...draft, [i.key]: String(i.default) })}>{t('oplimits.reset')}</button>}
+                    {!ro && isCustom && <Button className="px-2 py-1 text-xs" data-testid={`oplimits-${id(i.key)}-reset`} onClick={() => setDraft({ ...draft, [i.key]: String(i.default) })}>{t('oplimits.reset')}</Button>}
                   </div>
                   <p className="text-xs text-mute">{t(`oplimits.${id(i.key)}_hint`)} {t('oplimits.default', { value: i.default, unit: unit(i) })}. {t('oplimits.range', { min: i.min, max: i.max })}.</p>
                   {bad(i) && <p className="text-xs text-danger" role="alert" data-testid={`oplimits-${id(i.key)}-error`}>{t('oplimits.bad_value', { min: i.min, max: i.max })}</p>}
@@ -85,7 +85,7 @@ export function OpsLimits() {
         : (
           <div className="flex flex-wrap gap-2">
             <Button priority="accent" data-testid="oplimits-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</Button>
-            <button className="btn" data-testid="oplimits-reset-all" onClick={() => setDraft(Object.fromEntries(cur.items.map((i) => [i.key, String(i.default)])))}>{t('oplimits.reset_all')}</button>
+            <Button data-testid="oplimits-reset-all" onClick={() => setDraft(Object.fromEntries(cur.items.map((i) => [i.key, String(i.default)])))}>{t('oplimits.reset_all')}</Button>
           </div>
         )}
       {open && (

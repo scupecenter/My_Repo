@@ -8,6 +8,7 @@ import type { RegisterRecord, TaskRegisterField } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { FieldHistory } from './logs/FieldHistory';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 const EDITABLE = ['text', 'number', 'date', 'list', 'yes_no'];
 
@@ -57,12 +58,12 @@ function Row({ f, siteId }: { f: TaskRegisterField; siteId: string }) {
             ? <select className="input" aria-label={f.label_en} data-testid={`${id}-input`} value={String(v)} onChange={(e) => setV(e.target.value)}>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label_en}</option>)}</select>
             : f.type === 'yes_no' ? <input type="checkbox" role="switch" aria-label={f.label_en} data-testid={`${id}-input`} checked={v === true} onChange={(e) => setV(e.target.checked)} />
             : <input className="input" type={f.type === 'list' ? 'text' : f.type} aria-label={f.label_en} data-testid={`${id}-input`} value={String(v)} onChange={(e) => setV(f.type === 'number' && e.target.value !== '' ? Number(e.target.value) : e.target.value)} />}
-          <button className="btn btn-primary" data-testid={`${id}-save`} disabled={busy} onClick={() => void save()}>{t('drawer.save')}</button>
-          <button className="btn" onClick={() => { setEdit(false); setV(f.value ?? ''); }}>{t('common.cancel')}</button>
+          <Button priority="primary" data-testid={`${id}-save`} disabled={busy} onClick={() => void save()}>{t('drawer.save')}</Button>
+          <Button onClick={() => { setEdit(false); setV(f.value ?? ''); }}>{t('common.cancel')}</Button>
         </div>
       ) : (
         <div className="mt-1 flex items-center gap-2"><span data-testid={`${id}-value`} className="mono">{shown}</span>
-          {canEdit && <button className="btn px-2 py-0.5" data-testid={`${id}-edit`} aria-label={t('regFields.edit')} onClick={() => { setV(f.value ?? ''); setEdit(true); }}><Pencil size={14} /></button>}
+          {canEdit && <Button className="px-2 py-0.5" data-testid={`${id}-edit`} aria-label={t('regFields.edit')} onClick={() => { setV(f.value ?? ''); setEdit(true); }}><Pencil size={14} /></Button>}
           {canEdit && f.edit_via === 'new_version' && <span className="text-xs text-mute">{t('regFields.new_version_note')}</span>}</div>
       )}
     </li>

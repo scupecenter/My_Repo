@@ -107,7 +107,7 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
         {preview.isError && (
           <div className="space-y-2" data-testid="studio-impact-refused" data-status={refused?.status ?? ''}>
             <p className="text-sm text-waitInk" role="status">{refused?.status === 403 ? t('studioPanel.impact_forbidden') : t('studioPanel.impact_refused', { status: refused?.status ?? '-' })}</p>
-            <button type="button" className="btn min-h-11" data-testid="studio-impact-retry" onClick={() => mutate(parentNo ? { filter: { from_version: parentNo } } : { filter: {} })}>{t('studioPanel.impact_retry')}</button>
+            <Button className="min-h-11" data-testid="studio-impact-retry" onClick={() => mutate(parentNo ? { filter: { from_version: parentNo } } : { filter: {} })}>{t('studioPanel.impact_retry')}</Button>
           </div>
         )}
         {n && (
@@ -139,7 +139,7 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       </StudioCard>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn min-h-11" data-testid="studio-review-back" onClick={onBack}>{t('wfe.back')}</button>
+        <Button className="min-h-11" data-testid="studio-review-back" onClick={onBack}>{t('wfe.back')}</Button>
         <Button className="min-h-11" priority="accent" data-testid="studio-publish" disabled={!ready} onClick={publish}>{t('wfe.publish')}</Button>
       </div>
     </div>

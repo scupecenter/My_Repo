@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLoginCfg } from '@/lib/loginCfg';
 import { fmtDateTime } from '@/lib/time';
+import { Button } from '@/components/ui';
 
 /**
  * The system-frozen screen (migration 0828, items N-107 and N-095): a full-width notice with the maintenance announcement, the until time and a contact link, drawn
@@ -25,7 +26,7 @@ export function FrozenGate({ children }: { children: ReactNode }) {
       {cfg.frozen_contact_url && (
         <p><a className="font-semibold text-link hover:underline" data-testid="auth-frozen-contact" href={cfg.frozen_contact_url} target="_blank" rel="noopener noreferrer">{t('auth.frozen_contact')}</a></p>
       )}
-      <button type="button" className="btn" data-testid="auth-frozen-continue" onClick={() => { sessionStorage.setItem('pmis.frozenSeen', '1'); setPass(true); }}>{t('auth.frozen_continue')}</button>
+      <Button data-testid="auth-frozen-continue" onClick={() => { sessionStorage.setItem('pmis.frozenSeen', '1'); setPass(true); }}>{t('auth.frozen_continue')}</Button>
     </section>
   );
 }

@@ -10,6 +10,7 @@ import type { TableApi } from './TableKit';
 import { canEditDisplayDefaults } from './TableStandard';
 import { FormatRulesEditor, type FormatCol } from './FormatRulesEditor';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 export type ViewOption = { id: string; label: string; hint?: string; icon: ReactNode; testid: string };
 
@@ -78,10 +79,10 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Tip text={t('layout.title')}>
         <Popover.Trigger asChild>
-          <button type="button" className="btn px-2 py-1 text-xs" data-testid={testid} aria-haspopup="dialog" aria-expanded={open}
-            aria-label={current ? `${t('layout.title')}: ${current.label}` : t('layout.title')} >
+          <Button className="px-2 py-1 text-xs" data-testid={testid} aria-haspopup="dialog" aria-expanded={open}
+            aria-label={current ? `${t('layout.title')}: ${current.label}` : t('layout.title')}>
             <LayoutGrid size={14} aria-hidden /><span className="hidden sm:inline">{label}</span><ChevronDown size={12} aria-hidden />
-          </button>
+          </Button>
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
@@ -130,7 +131,7 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
               {ranged && <div className="flex items-center gap-2"><Switch data-testid="display-rangeedit" checked={table.display.rangeedit} onChange={(e) => table.setDisplay({ rangeedit: e.target.checked })} label={t('tstd.display_rangeedit')} /></div>}
               <div className="flex items-center gap-2"><Switch data-testid="display-colors" checked={table.display.colors} onChange={(e) => table.setDisplay({ colors: e.target.checked })} label={t('tstd.display_colors')} /></div>
               <div className="flex items-center gap-2 border-t border-line pt-2">
-                <button type="button" className="btn px-2 py-1 text-xs" data-testid="display-reset" onClick={table.resetDisplay}>{t('tstd.display_reset')}</button>
+                <Button className="px-2 py-1 text-xs" data-testid="display-reset" onClick={table.resetDisplay}>{t('tstd.display_reset')}</Button>
                 {canEditDisplayDefaults(me) && <Link to="/admin/settings/screens/tables" className="ms-auto text-xs text-link" data-testid="display-settings-link">{t('tstd.display_settings')}</Link>}
               </div>
             </div>

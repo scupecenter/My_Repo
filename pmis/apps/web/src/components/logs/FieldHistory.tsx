@@ -10,6 +10,7 @@ import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { hasGrant } from '@/lib/perm';
 import { DeviceIcon, ViaChip, valueText } from './bits';
+import { Button } from '@/components/ui';
 
 /** Whoever may read the Audit Log (B4): System Admins, the Project Manager and Team Leads (their effective view_audit), or a view_audit grant. */
 export function useCanReadAudit() {
@@ -41,7 +42,7 @@ function Body({ entityType, entityId, field, onRestore }: { entityType: string; 
             <DeviceIcon device={c.device} testid={`fh-device-${c.id}`} />
             <ViaChip via={c.via} />
             {onRestore && restorable(c.old_value) && (
-              <button type="button" className="btn ms-auto px-2 py-0.5 text-xs" data-testid={`fh-restore-${c.id}`} onClick={() => onRestore(c.old_value)}>{t('logs.fh_restore')}</button>
+              <Button className="ms-auto px-2 py-0.5 text-xs" data-testid={`fh-restore-${c.id}`} onClick={() => onRestore(c.old_value)}>{t('logs.fh_restore')}</Button>
             )}
           </div>
         </li>
@@ -64,7 +65,7 @@ export function FieldHistory({ entityType, entityId, field, label, onRestore }: 
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Tip text={name}>
         <Popover.Trigger asChild>
-          <button type="button" className="btn px-1.5 py-0.5" data-testid={`field-history-${field}`} aria-label={name}><History size={14} aria-hidden /></button>
+          <Button className="px-1.5 py-0.5" data-testid={`field-history-${field}`} aria-label={name}><History size={14} aria-hidden /></Button>
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>

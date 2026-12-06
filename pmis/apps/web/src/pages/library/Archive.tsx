@@ -20,6 +20,7 @@ import { Tip } from '@/components/Tip';
 import { StateChip } from '@/components/TableKit';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
+import { Button } from '@/components/ui';
 
 /** The colour of a lifecycle status (green is kept for "approved", the completed state). */
 export const STATUS_TONE: Record<LibraryDocStatus, string> = {
@@ -120,7 +121,7 @@ function VersionHistory({ row, onClose }: { row: LibraryArchiveRow; onClose: () 
                 <li key={d.file.id} className="flex items-center gap-2 py-2" data-testid={`lib-history-v${d.file.version}`}>
                   <span className="chip bg-card2 text-mute">v{d.file.version}</span>{d.file.is_current && <span className="chip bg-doneBg text-doneInk">{t('lib.current')}</span>}
                   <span className="flex-1 truncate">{d.file.download_name}</span><span className="text-mute">{String(d.file.uploaded_at).slice(0, 10)}</span>
-                  <button type="button" className="btn px-2 py-1" aria-label={t('lib.download')} disabled={gate.filesLocked} title={gate.note(gate.filesLocked)} onClick={() => void downloadFile(`/files/${d.file.id}/download`).catch((e) => toast((e as ApiError).message, 'err'))}><Download size={14} /></button>
+                  <Button className="px-2 py-1" aria-label={t('lib.download')} disabled={gate.filesLocked} title={gate.note(gate.filesLocked)} onClick={() => void downloadFile(`/files/${d.file.id}/download`).catch((e) => toast((e as ApiError).message, 'err'))}><Download size={14} /></Button>
                 </li>
               ))}
             </ul>
@@ -165,9 +166,9 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
       case 'stamped': return <MarkChip yes={r.stamped} needed={r.needs_stamp} label={t('docs.stamped')} id={`stamped-${r.key}`} />;
       default: return (
         <span className="flex items-center gap-1">
-          {r.file_id && <Tip text={t('lib.preview_file')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.preview_file')} data-testid={`lib-row-preview-${r.key}`} onClick={() => onPreview(r)}><Eye size={14} /></button></Tip>}
-          {r.file_id && <Tip text={t('lib.download')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.download')} disabled={gate.filesLocked} title={gate.note(gate.filesLocked)} onClick={() => void downloadFile(`/files/${r.file_id}/download`).catch((e) => toast((e as ApiError).message, 'err'))}><Download size={14} /></button></Tip>}
-          {r.file_group_id && <Tip text={t('lib.history')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.history')} data-testid={`lib-row-history-${r.key}`} onClick={() => onHistory(r)}><History size={14} /></button></Tip>}
+          {r.file_id && <Tip text={t('lib.preview_file')}><Button className="px-1.5 py-0.5" aria-label={t('lib.preview_file')} data-testid={`lib-row-preview-${r.key}`} onClick={() => onPreview(r)}><Eye size={14} /></Button></Tip>}
+          {r.file_id && <Tip text={t('lib.download')}><Button className="px-1.5 py-0.5" aria-label={t('lib.download')} disabled={gate.filesLocked} title={gate.note(gate.filesLocked)} onClick={() => void downloadFile(`/files/${r.file_id}/download`).catch((e) => toast((e as ApiError).message, 'err'))}><Download size={14} /></Button></Tip>}
+          {r.file_group_id && <Tip text={t('lib.history')}><Button className="px-1.5 py-0.5" aria-label={t('lib.history')} data-testid={`lib-row-history-${r.key}`} onClick={() => onHistory(r)}><History size={14} /></Button></Tip>}
           {r.form_id && (r.status === 'due' || r.status === 'generated' || r.status === 'rejected') && (
             <Tip text={t('lib.generate')}><Link className="btn px-1.5 py-0.5" aria-label={t('lib.generate')} data-testid={`lib-row-generate-${r.key}`} to={`/library/forms?form=${r.form_id}&site=${r.site_id}&site_code=${encodeURIComponent(r.site_code)}`}><FilePlus2 size={14} /></Link></Tip>)}
         </span>
@@ -244,10 +245,10 @@ export function ArchiveList() {
           extras={[{ key: 'superseded', label: t('lib.include_superseded'), group: 'fields', kind: 'bool', value: superseded ? '1' : '', set: (v) => setParams({ superseded: v ? 'true' : '' }) }]} />}
         extra={<PastedChip search={rows.data?.pages[0]?.search} />}
         count={<TableCount testid="lib-archive-count" noun="documents" total={counts?.total} filtered={counts?.filtered} active={active} onClear={() => setParams({ q: '', adv: '', superseded: '' })} />}
-        primary={<Tip text={t('lib.zip')}><button type="button" className="btn" data-testid="lib-archive-zip" aria-label={t('lib.zip')} disabled={zipping || gate.exportLocked || !items.some((r) => r.file_id)} title={gate.note(gate.exportLocked)} onClick={() => void zip()}><FileArchive size={16} /></button></Tip>}
+        primary={<Tip text={t('lib.zip')}><Button data-testid="lib-archive-zip" aria-label={t('lib.zip')} disabled={zipping || gate.exportLocked || !items.some((r) => r.file_id)} title={gate.note(gate.exportLocked)} onClick={() => void zip()}><FileArchive size={16} /></Button></Tip>}
         columns={<ColumnMenu density={false} api={tbl} label={label} />}
         layout={<LayoutPanel testid="lib-archive-layout" table={tbl} />}
-        exporter={<Tip text={t('tstd.export_view')}><button type="button" className="btn" data-testid="lib-archive-export" aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void exportView()}><Download size={16} /></button></Tip>} />
+        exporter={<Tip text={t('tstd.export_view')}><Button data-testid="lib-archive-export" aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void exportView()}><Download size={16} /></Button></Tip>} />
       <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="lib-archive-head" /></div>
         <div role="rowgroup" style={{ minWidth: totalWidth(tbl.cols, false) }}>
@@ -257,7 +258,7 @@ export function ArchiveList() {
         {!rows.data && <QueryFallback queries={[rows]} />}
       </div>
       <ShownFooter testid="lib-archive-shown" shown={items.length} filtered={counts?.filtered}>
-        {rows.hasNextPage && <button type="button" className="btn" data-testid="lib-archive-more" disabled={rows.isFetchingNextPage} onClick={() => void rows.fetchNextPage()}>{t('logs.load_more')}</button>}
+        {rows.hasNextPage && <Button data-testid="lib-archive-more" disabled={rows.isFetchingNextPage} onClick={() => void rows.fetchNextPage()}>{t('logs.load_more')}</Button>}
       </ShownFooter>
       {preview && <FilePreview row={preview} onClose={() => setPreview(null)} />}
       {history && <VersionHistory row={history} onClose={() => setHistory(null)} />}

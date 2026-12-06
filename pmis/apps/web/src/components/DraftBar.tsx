@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { discardDraft, getDraft, saveDraft, type Draft } from '@/api/views';
+import { Button } from '@/components/ui';
 
 export const AUTOSAVE_MS = 1500;
 
@@ -67,8 +68,8 @@ export function DraftBar<T extends Record<string, unknown>>({ draft, onRestore }
       <div className="flex flex-wrap items-center gap-2 rounded-md bg-waitBg p-2 text-sm text-waitInk" role="status" data-testid="draft-offer">
         <History size={14} aria-hidden />
         <span>{t('draft.found', { at: time(draft.offerAt, i18n.language) })}</span>
-        <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="draft-restore" onClick={() => { onRestore(v); draft.dismiss(); }}>{t('draft.restore')}</button>
-        <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="draft-discard" onClick={draft.clear}><X size={12} aria-hidden />{t('draft.discard')}</button>
+        <Button className="px-2 py-0.5 text-xs" data-testid="draft-restore" onClick={() => { onRestore(v); draft.dismiss(); }}>{t('draft.restore')}</Button>
+        <Button className="px-2 py-0.5 text-xs" data-testid="draft-discard" onClick={draft.clear}><X size={12} aria-hidden />{t('draft.discard')}</Button>
       </div>
     );
   }

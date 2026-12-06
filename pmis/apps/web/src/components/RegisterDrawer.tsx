@@ -44,6 +44,7 @@ import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
@@ -577,8 +578,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <p data-testid="reg-handover-counts">{t('handoverWarn.counts', { snags: handover.snags, issues: handover.issues, quality: handover.quality })}</p>
             <p>{t('handoverWarn.ask')}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn" data-testid="reg-handover-cancel" onClick={() => setConfirmOpen(false)}>{t('handoverWarn.cancel')}</button>
-              <button type="button" className="btn btn-primary" data-testid="reg-handover-confirm" disabled={busy} onClick={submit}>{t('handoverWarn.confirm')}</button>
+              <Button data-testid="reg-handover-cancel" onClick={() => setConfirmOpen(false)}>{t('handoverWarn.cancel')}</Button>
+              <Button priority="primary" data-testid="reg-handover-confirm" disabled={busy} onClick={submit}>{t('handoverWarn.confirm')}</Button>
             </div>
           </div>
         )}

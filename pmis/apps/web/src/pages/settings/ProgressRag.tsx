@@ -95,14 +95,11 @@ export function ProgressRag() {
                   onChange={(e) => patch(i.code, { amber: e.target.value })}
                 />
               </label>
-              <button
-                type="button"
-                className="btn"
-                data-testid={`progress-rag-suggest-${i.code}`}
+              <Button data-testid={`progress-rag-suggest-${i.code}`}
                 onClick={() => patch(i.code, { green: String(i.default_green), amber: String(i.default_amber) })}
-              >
+             >
                 {t("progressRag.suggest", { green: i.default_green, amber: i.default_amber })}
-              </button>
+              </Button>
               {err && (
                 <span className="text-xs text-lateInk" role="alert" data-testid={`progress-rag-error-${i.code}`}>
                   {err}

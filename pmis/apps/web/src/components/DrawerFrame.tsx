@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { loadPref, savePref } from "@/lib/localPref";
 import { copyText, useExtra } from "@/lib/uiExtras";
 import { Tip } from "./Tip";
+import { Button } from '@/components/ui';
 
 export const DRAWER_MIN = 360;
 type Size = { w: number; full: boolean };
@@ -188,28 +189,24 @@ export function DrawerFrame({
                 {nav && (
                   <>
                     <Tip text={t("drawer.prev")}>
-                      <button
-                        type="button"
-                        className="btn px-2 py-1"
+                      <Button className="px-2 py-1"
                         aria-label={t("drawer.prev")}
                         data-testid="drawer-prev"
                         disabled={i <= 0}
                         onClick={() => step(-1)}
-                      >
+                     >
                         <ChevronLeft size={14} className="rtl:rotate-180" />
-                      </button>
+                      </Button>
                     </Tip>
                     <Tip text={t("drawer.next")}>
-                      <button
-                        type="button"
-                        className="btn px-2 py-1"
+                      <Button className="px-2 py-1"
                         aria-label={t("drawer.next")}
                         data-testid="drawer-next"
-                        disabled={i < 0 || i >= nav.ids.length - 1}
+                        disabled={i < 0 || i>= nav.ids.length - 1}
                         onClick={() => step(1)}
-                      >
+                     >
                         <ChevronRight size={14} className="rtl:rotate-180" />
-                      </button>
+                      </Button>
                     </Tip>
                     {i >= 0 && (
                       <span
@@ -226,15 +223,13 @@ export function DrawerFrame({
                 )}
                 {showLink && (
                   <Tip text={t("drawer.copy_link")}>
-                    <button
-                      type="button"
-                      className="btn ms-auto px-2 py-1"
+                    <Button className="ms-auto px-2 py-1"
                       aria-label={t("drawer.copy_link")}
                       data-testid="drawer-copy-link"
                       onClick={() => void copyText(new URL(link!, window.location.origin).href).then((ok) => setCopied(ok ? "ok" : "fail"))}
-                    >
+                   >
                       {copied === "ok" ? <Check size={14} /> : <Link2 size={14} />}
-                    </button>
+                    </Button>
                   </Tip>
                 )}
                 <span role="status" className="text-xs text-mute" data-testid="drawer-copy-note">

@@ -8,6 +8,7 @@ import type { SiteDataGap } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
+import { Button } from '@/components/ui';
 
 /**
  * Contract 0.15.4 (migration 0085): the per-site workflow locks. Locked (the default) = a task waits for its predecessors and for the gate in front of its
@@ -37,7 +38,7 @@ export function LocksChip({ siteId, locked, canManage }: { siteId: string; locke
         {locked ? <Lock size={12} className="me-1" aria-hidden /> : <LockOpen size={12} className="me-1" aria-hidden />}{t(locked ? 'locks.on' : 'locks.off')}
       </span>
       <ScreenSettingsLink screen="site_locks" />
-      {canManage && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="site-locks-toggle" onClick={() => setOpen(true)}>{t(locked ? 'locks.open' : 'locks.lock')}</button>}
+      {canManage && <Button className="px-2 py-0.5 text-xs" data-testid="site-locks-toggle" onClick={() => setOpen(true)}>{t(locked ? 'locks.open' : 'locks.lock')}</Button>}
       {open && <LocksDialog target={{ site_id: siteId }} locked={!locked} onClose={() => setOpen(false)} testid="site-locks-dialog" />}
     </span>
   );
@@ -69,7 +70,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h2 className="me-auto font-semibold">{t('locks.sites_title')}</h2>
         <div className="flex items-center gap-2 text-sm"><Switch data-testid="import-sites-gaps-only" checked={only} onChange={(e) => setOnly(e.target.checked)} label={t('locks.gaps_only')} /></div>
-        {canManage && anyOpen && <button type="button" className="btn px-2 py-1 text-xs" data-testid="import-sites-lock-all" onClick={() => setLock(true)}><Lock size={14} />{t('locks.lock_all')}</button>}
+        {canManage && anyOpen && <Button className="px-2 py-1 text-xs" data-testid="import-sites-lock-all" onClick={() => setLock(true)}><Lock size={14} />{t('locks.lock_all')}</Button>}
       </div>
       {q.isLoading ? <p className="text-mute">{t('common.loading')}</p> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
         <table className="w-full text-sm">

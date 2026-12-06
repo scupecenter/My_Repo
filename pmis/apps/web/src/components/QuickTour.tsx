@@ -28,9 +28,9 @@ export function QuickTour({ userId }: { userId: string }) {
           <Dialog.Title className="mb-1 text-lg font-semibold">{t(`tour.${STEPS[i]}_t`)}</Dialog.Title>
           <p className="text-sm">{t(`tour.${STEPS[i]}_b`)}</p>
           <div className="mt-3 flex items-center gap-2">
-            <button className="btn" data-testid="tour-skip" onClick={close}>{t('tour.skip')}</button>
+            <Button data-testid="tour-skip" onClick={close}>{t('tour.skip')}</Button>
             <span className="ms-auto" />
-            {i > 0 && <button className="btn" data-testid="tour-back" onClick={() => setI(i - 1)}>{t('tour.back')}</button>}
+            {i > 0 && <Button data-testid="tour-back" onClick={() => setI(i - 1)}>{t('tour.back')}</Button>}
             <Button priority="accent" data-testid="tour-next" onClick={() => (last ? close() : setI(i + 1))}>{last ? t('tour.done') : t('tour.next')}</Button>
           </div>
         </Dialog.Content>

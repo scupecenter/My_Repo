@@ -6,6 +6,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SitePicker } from '@/components/RegisterFields';
 import { ActiveChips, type Chip } from '@/components/TableKit';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 export const ENTITY_TYPES = ['task', 'register_record', 'site', 'user', 'role', 'setting', 'template', 'document'];
 export const ACTIONS = ['task.submit', 'task.approve', 'task.reject', 'task.update', 'record.update', 'record.approve', 'user.session_revoked', 'settings.update', 'document.download', 'export.create', 'audit_log.read'];
@@ -48,7 +49,7 @@ export function LogFilters({ kind, f, set }: { kind: 'audit' | 'field'; f: LogFi
         <L k="logs.f_from"><DateInput className="input" data-testid="f-from" value={f.from} onChange={(e) => up({ from: e.target.value })} /></L>
         <L k="logs.f_to"><DateInput className="input" data-testid="f-to" value={f.to} onChange={(e) => up({ to: e.target.value })} /></L>
         <L k="logs.f_via"><select className="input" data-testid="f-via" value={f.via} onChange={(e) => up({ via: e.target.value })}><option value="">{t('common.all')}</option>{VIAS.map((v) => <option key={v} value={v}>{t(`logs.via_${v}`)}</option>)}</select></L>
-        <button type="button" className="btn" data-testid="f-more" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? 'logs.f_less' : 'logs.f_more')}</button>
+        <Button data-testid="f-more" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? 'logs.f_less' : 'logs.f_more')}</Button>
       </div>
       {open && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="f-advanced">

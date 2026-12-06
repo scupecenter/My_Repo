@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Diamond, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildTree, masterCol, type StudioSel, type Struct } from './studioModel';
+import { Button } from '@/components/ui';
 
 type Props = {
   s: Struct; version: number; isDraft: boolean; query: string; expanded: ReadonlySet<string>; onToggle: (code: string) => void;
@@ -30,9 +31,9 @@ export function StudioTree(p: Props) {
         {rows.map(({ m, tasks: ts, gate, open }) => (
           <li key={m.code} data-testid={`studio-row-${m.code}`}>
             <div className="flex items-center gap-1">
-              <button type="button" className="btn min-h-11 min-w-11 border-transparent px-0" aria-expanded={open} aria-label={t(open ? 'studio.collapse' : 'studio.expand', { name: p.nm(m) })} data-testid={`studio-ms-toggle-${m.code}`} onClick={() => p.onToggle(m.code)}>
+              <Button className="min-h-11 min-w-11 border-transparent px-0" aria-expanded={open} aria-label={t(open ? 'studio.collapse' : 'studio.expand', { name: p.nm(m) })} data-testid={`studio-ms-toggle-${m.code}`} onClick={() => p.onToggle(m.code)}>
                 {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden className="rtl:rotate-180" />}
-              </button>
+              </Button>
               <button type="button" className={rowCls(is('milestone', m.code))} aria-current={is('milestone', m.code) ? 'true' : undefined} data-testid={`studio-ms-${m.code}`} onClick={() => p.onSelect({ kind: 'milestone', code: m.code })}>
                 <span className="min-w-0 flex-1 truncate">{p.nm(m)}</span>{dot(m.code)}
                 <span className="text-xs text-mute">{p.s.placements.filter((x) => x.stage_code === m.code && x.is_active !== false).length}</span>

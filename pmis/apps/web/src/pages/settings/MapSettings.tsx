@@ -89,7 +89,7 @@ export function MapSettings() {
       {can ? (
         <div className="flex gap-2">
           <Button priority="accent" data-testid="maps-save" disabled={!f || urlBad || zoomBad || routeBad} onClick={() => setOpen(true)}>{t('common.save')}</Button>
-          <button type="button" className="btn" data-testid="maps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          <Button data-testid="maps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</Button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="maps-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (

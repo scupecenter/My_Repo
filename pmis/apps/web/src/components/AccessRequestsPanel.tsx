@@ -4,6 +4,7 @@ import { useAccessRequests, useCatalogue, useDecideAccessRequest, useProfiles, u
 import type { PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 /**
  * N-045 option B, admin side: the open access requests. Approve picks a profile and a module, adds View to that profile through the existing profile
@@ -47,8 +48,8 @@ export function AccessRequestsPanel() {
       <ul className="space-y-1">{items.map((r) => (
         <li key={r.id} data-testid={`access-request-${r.id}`} className="flex flex-wrap items-center gap-2">
           <span>{r.user_name}: <span className="mono" dir="ltr">{r.area}</span></span>
-          <button type="button" className="btn" data-testid={`access-approve-${r.id}`} onClick={() => open(r, 'approve')}>{t('accessReq.approve')}</button>
-          <button type="button" className="btn" data-testid={`access-decline-${r.id}`} onClick={() => open(r, 'decline')}>{t('accessReq.decline')}</button>
+          <Button data-testid={`access-approve-${r.id}`} onClick={() => open(r, 'approve')}>{t('accessReq.approve')}</Button>
+          <Button data-testid={`access-decline-${r.id}`} onClick={() => open(r, 'decline')}>{t('accessReq.decline')}</Button>
         </li>
       ))}</ul>
       {dlg && (

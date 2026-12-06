@@ -12,6 +12,7 @@ import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
 import { NavLayoutEditor } from './NavLayoutEditor';
 import { SidebarRecords } from './SidebarRecords';
 import type { NavItem } from './navItems';
+import { Button } from '@/components/ui';
 
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 400;
@@ -293,9 +294,9 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
       </nav>
       {!compact && navQ.data?.can_edit && (
         <div className="px-3 pt-2">
-          <button type="button" className="btn btn-sm w-full justify-center" data-testid="nav-edit" onClick={() => { setQ(''); setEditing(true); }}>
+          <Button className="btn-sm w-full justify-center" data-testid="nav-edit" onClick={() => { setQ(''); setEditing(true); }}>
             <Pencil size={14} aria-hidden />{t('navEdit.edit')}
-          </button>
+          </Button>
         </div>
       )}
     </div>

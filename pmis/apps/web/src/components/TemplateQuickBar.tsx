@@ -9,6 +9,7 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { Combobox, type ComboOption } from './Combobox';
 import { useToast } from './Toast';
 import { TemplateUploadDialog } from './TemplateUploadDialog';
+import { Button } from '@/components/ui';
 
 const ownScreen = (x: Template) => x.template_kind === 'list_values' || x.template_kind === 'holidays' || x.template_kind === 'daily_plan' || !!x.template_kind?.startsWith('company_');
 export type QuickAction = 'blank' | 'prefill' | 'upload' | 'open';
@@ -60,10 +61,10 @@ export function TemplateQuickBar({ testid = 'quickbar' }: { testid?: string }) {
         <Combobox testid={`${testid}-action`} label={t('dhub.pick_action')} placeholder={tpl ? t('dhub.pick_action_ph') : t('dhub.pick_template_first')} value={action} options={actions} emptyText={t('dhub.pick_template_first')}
           onChange={(id) => setAction(id as QuickAction)} />
       </label>
-      <button type="button" className="btn btn-primary px-3 py-1.5" disabled={!tpl || !action || busy} onClick={() => void go()} data-testid={`${testid}-go`} title={t('dhub.quick_go')} aria-label={t('dhub.quick_go')}>
+      <Button className="px-3 py-1.5" priority="primary" disabled={!tpl || !action || busy} onClick={() => void go()} data-testid={`${testid}-go`} title={t('dhub.quick_go')} aria-label={t('dhub.quick_go')}>
         <Go {...ICON_PROPS} size={16} />
         <span>{t('dhub.quick_go')}</span>
-      </button>
+      </Button>
       {upload && <TemplateUploadDialog open onClose={() => setUpload(null)} templateId={upload.template_id} templateName={nameOf(upload)} kind={upload.stream ? 'stream' : upload.template_kind === 'master' ? 'master' : upload.template_kind === 'sites' ? 'sites' : 'register'} onDone={() => qc.invalidateQueries({ queryKey: ['data-hub'] })} />}
     </div>
   );

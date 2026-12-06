@@ -74,12 +74,12 @@ export function LinkFills() {
               <option value="">{t('linkFills.pick')}</option>
               {targets.map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
             </select></label>
-          <button className="btn" data-testid="lf-new-add" disabled={!addable}
+          <Button data-testid="lf-new-add" disabled={!addable}
             onClick={() => {
               if (!sel) return;
               setRows([...list, { register_key: sel.register_key, link_field: sel.link_field, source_field: n.source_field, target_field: n.target_field, sort_order: 0, is_active: true }]);
               setN({ link: '', source_field: '', target_field: '' });
-            }}>{t('linkFills.add')}</button>
+            }}>{t('linkFills.add')}</Button>
         </div>
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}

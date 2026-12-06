@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/api/client';
 import { errText } from './FormDialog';
+import { Button } from '@/components/ui';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
@@ -25,7 +26,7 @@ export function NoResults({ onClear, testid = 'state-no-results' }: { onClear: (
   return (
     <div data-testid={testid} className={box}>
       <SearchX size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{t('states.no_results')}</p>
-      <button className="btn" data-testid={`${testid}-clear`} onClick={onClear}>{t('states.clear_filters')}</button>
+      <Button data-testid={`${testid}-clear`} onClick={onClear}>{t('states.clear_filters')}</Button>
     </div>
   );
 }
@@ -48,7 +49,7 @@ export function NoPermission({ testid = 'state-no-permission' }: { testid?: stri
     <div role="alert" data-testid={testid} className={box}>
       <Lock size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{t('states.no_permission')}</p><p className="text-sm">{t('states.no_permission_hint')}</p>
       {st === 'sent' ? <p className="text-sm" role="status" data-testid={`${testid}-sent`}>{t('states.request_sent')}</p> : (
-        <button type="button" className="btn" disabled={st === 'busy'} data-testid={`${testid}-request`} onClick={ask}>{t('states.request_access')}</button>
+        <Button disabled={st === 'busy'} data-testid={`${testid}-request`} onClick={ask}>{t('states.request_access')}</Button>
       )}
       {st === 'wait' && <p className="text-sm" data-testid={`${testid}-wait`}>{t('states.request_wait')}</p>}
       {st === 'fail' && <p className="text-sm" data-testid={`${testid}-fail`}>{t('states.request_failed')}</p>}
@@ -61,7 +62,7 @@ export function ErrorState({ onRetry, message, testid = 'state-error' }: { onRet
   return (
     <div role="alert" data-testid={testid} className={box}>
       <CircleAlert size={20} strokeWidth={1.75} aria-hidden className="text-lateInk" /><p className="font-semibold text-lateInk">{message ?? t('errors.generic')}</p>
-      {onRetry && <button className="btn" data-testid={`${testid}-retry`} onClick={onRetry}>{t('states.retry')}</button>}
+      {onRetry && <Button data-testid={`${testid}-retry`} onClick={onRetry}>{t('states.retry')}</Button>}
     </div>
   );
 }

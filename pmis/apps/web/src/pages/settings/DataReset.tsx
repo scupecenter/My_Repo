@@ -13,6 +13,7 @@ import { ResetResultDialog } from '@/components/ResetResultDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { CategoryPicker, ConfirmDialog, ResultDialog, categoryRows, resultSeen } from './DataResetCategories';
+import { Button } from '@/components/ui';
 
 type Dialog = 'approve' | 'cancel' | 'run' | 'retry' | 'settings' | null;
 
@@ -153,10 +154,10 @@ export function DataReset() {
           {running && <p className="text-sm" data-testid="dr-progress">{req.status === 'running' ? t('dr.progress_db') : t('dr.progress_files', { done: req.files.moved + req.files.missing + req.files.refused, total: req.files.total })}</p>}
           {req.stalled && <p className="text-sm text-lateInk" data-testid="dr-stalled">{t('dr.stalled')}</p>}
           <div className="flex flex-wrap gap-2">
-            {s.can.approve && <button className="btn btn-danger" data-testid="dr-approve" onClick={() => { approve.reset(); setDialog('approve'); }}>{t('dr.approve')}</button>}
-            {s.can.start && <button className="btn btn-danger" data-testid="dr-run" disabled={(needBackup && !s.backup.ok) || !s.storage.supported || !archiveReady(req) || req.cooloff.active} onClick={() => { run.reset(); setRunTyped(''); setDialog('run'); }}>{t('dr.run')}</button>}
-            {s.can.cancel && <button className="btn" data-testid="dr-cancel" onClick={() => { cancel.reset(); setDialog('cancel'); }}>{t('dr.cancel')}</button>}
-            {req.status === 'files_pending' && s.can.retry_files && <button className="btn" data-testid="dr-retry-files" onClick={() => { retry.reset(); setDialog('retry'); }}>{t('dr.retry_files')}</button>}
+            {s.can.approve && <Button priority="danger" data-testid="dr-approve" onClick={() => { approve.reset(); setDialog('approve'); }}>{t('dr.approve')}</Button>}
+            {s.can.start && <Button priority="danger" data-testid="dr-run" disabled={(needBackup && !s.backup.ok) || !s.storage.supported || !archiveReady(req) || req.cooloff.active} onClick={() => { run.reset(); setRunTyped(''); setDialog('run'); }}>{t('dr.run')}</Button>}
+            {s.can.cancel && <Button data-testid="dr-cancel" onClick={() => { cancel.reset(); setDialog('cancel'); }}>{t('dr.cancel')}</Button>}
+            {req.status === 'files_pending' && s.can.retry_files && <Button data-testid="dr-retry-files" onClick={() => { retry.reset(); setDialog('retry'); }}>{t('dr.retry_files')}</Button>}
           </div>
           {s.can.start && needBackup && !s.backup.ok && (
             <p className="text-sm text-lateInk" data-testid="dr-run-blocked">{t('dr.backup_missing', { hours: s.backup.max_age_hours })} {t('dr.backup_missing_new_request')}</p>
@@ -180,10 +181,10 @@ export function DataReset() {
             <input className="input mt-1 font-normal" dir="ltr" data-testid="dr-phrase" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!s.can.request} autoComplete="off" />
           </label>
           {ask.isError && <p role="alert" className="text-sm text-lateInk" data-testid="dr-form-error">{errText(ask.error, t)}</p>}
-          <button className="btn btn-danger" data-testid="dr-submit" disabled={!s.can.request || !reasonOk || !phraseOk || !scopeOk || !noBackupOk || ask.isPending}
+          <Button priority="danger" data-testid="dr-submit" disabled={!s.can.request || !reasonOk || !phraseOk || !scopeOk || !noBackupOk || ask.isPending}
             onClick={() => { ask.reset(); setConfirming(true); }}>
             {t('dr.submit')}
-          </button>
+          </Button>
           {confirming && (
             <ConfirmDialog everything={mode === 'everything'} catalogue={catalogue} busy={ask.isPending} error={ask.isError ? errText(ask.error, t) : null}
               rows={categoryRows((mode === 'custom' ? dry.data?.parts : s.plan.parts) ?? [], mode === 'everything' ? (s.everything ?? []) : (dry.data?.scope.parts ?? closureOf(chosen, catalogue)), catalogue)}
@@ -204,7 +205,7 @@ export function DataReset() {
       <section className="card space-y-2 p-4" data-testid="dr-settings">
         <h3 className="font-bold">{t('dr.settings')}</h3>
         <p className="text-sm" data-testid="dr-settings-values">{t('dr.settings_values', { minutes: s.settings.request_expiry_minutes, hours: s.settings.backup_max_age_hours })} <span data-testid="dr-settings-cooloff">{t('dr.cooloff_value', { wait: waitText(t, s.settings.cooloff_minutes) })}</span></p>
-        <button className="btn" data-testid="dr-settings-edit" disabled={!!req} onClick={() => { setCfg.reset(); setCfgForm(cfgFormOf(s.settings)); setDialog('settings'); }}>{t('common.edit')}</button>
+        <Button data-testid="dr-settings-edit" disabled={!!req} onClick={() => { setCfg.reset(); setCfgForm(cfgFormOf(s.settings)); setDialog('settings'); }}>{t('common.edit')}</Button>
       </section>
 
       {resultReq && resultClosed !== resultReq.id && !resultSeen(resultReq.id) && <ResultDialog r={resultReq} catalogue={catalogue} onClose={() => setResultClosed(resultReq.id)} />}
@@ -586,7 +587,7 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
       {!narrowEmpty(narrow) && (
         <div className="flex items-center justify-between gap-2 rounded-md border border-line p-2 text-sm" data-testid="dr-narrow-active">
           <span>{t('dr.narrow_active')}</span>
-          <button type="button" className="btn btn-ghost p-1" data-testid="dr-narrow-clear" aria-label={t('dr.narrow_clear')} onClick={() => setNarrow({})}><X size={16} aria-hidden /></button>
+          <Button className="p-1" priority="ghost" data-testid="dr-narrow-clear" aria-label={t('dr.narrow_clear')} onClick={() => setNarrow({})}><X size={16} aria-hidden /></Button>
         </div>
       )}
     </fieldset>
@@ -667,14 +668,14 @@ function ArchivePanel({ r, canMake, making, error, onMake, when }: {
       {needDownload && <p className="text-lateInk" data-testid="dr-archive-need-download">{t('dr.archive_need_download')}</p>}
       <div className="flex flex-wrap gap-2">
         {canMake && (!a || a.status === 'failed') && (
-          <button className="btn" data-testid="dr-archive-make" disabled={making} aria-label={t('dr.archive_make')} title={t('dr.archive_make_hint')} onClick={onMake}>
+          <Button data-testid="dr-archive-make" disabled={making} aria-label={t('dr.archive_make')} title={t('dr.archive_make_hint')} onClick={onMake}>
             <Archive size={14} aria-hidden /> {t('dr.archive_make')}
-          </button>
+          </Button>
         )}
         {a?.status === 'ready' && (
-          <button className="btn" data-testid="dr-archive-download-btn" disabled={dl.busy} aria-label={t('dr.archive_download_btn')} title={t('dr.archive_download_btn_hint')} onClick={() => void download()}>
+          <Button data-testid="dr-archive-download-btn" disabled={dl.busy} aria-label={t('dr.archive_download_btn')} title={t('dr.archive_download_btn_hint')} onClick={() => void download()}>
             <Download size={14} aria-hidden /> {t('dr.archive_download_btn')}
-          </button>
+          </Button>
         )}
       </div>
       {(error || dl.error) && <p role="alert" className="text-lateInk" data-testid="dr-archive-error">{error ?? dl.error}</p>}
