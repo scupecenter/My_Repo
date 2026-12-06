@@ -434,6 +434,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| register_link_catalogue | KEEP | The register-link catalogue (migration 9111): which field of a register links to which target register, seeded from register_links. Configuration. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
