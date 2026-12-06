@@ -146,6 +146,23 @@ export function usePublishDoc() {
     mutationFn: ({ id, version, ...body }) => api.post(`/document-library/${id}/publish`, { version, body }), onSettled: refresh,
   });
 }
+export type DocDeleteSettings = { enabled: boolean; require_inactive_first: boolean; require_step_up: boolean; require_typed_code: boolean; deactivate_when_used: boolean; version: number };
+export type DocDeleteImpact = { id: string; code: string; is_active: boolean; version: number; placements: number; drafts: number; published_versions: number; slots: number; files: number; blank_forms: number; can_final_delete: boolean; settings: DocDeleteSettings };
+export const useDeleteSettings = () => useQuery({ queryKey: ['doc-delete-settings'], queryFn: () => api.get<DocDeleteSettings>('/document-library/delete-settings') });
+export function useSaveDeleteSettings() {
+  const qc = useQueryClient();
+  return useMutation<DocDeleteSettings, ApiError, { version: number; body: Omit<DocDeleteSettings, 'version'> & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/document-library/delete-settings', { version, body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['doc-delete-settings'] }); },
+  });
+}
+export const useDeleteImpact = (id: string | null) => useQuery({ queryKey: ['doc-delete-impact', id], enabled: !!id, queryFn: () => api.get<DocDeleteImpact>(`/document-library/${id}/delete-impact`) });
+export function useFinalDeleteDoc() {
+  const refresh = useLibRefresh();
+  return useMutation<{ mode: 'deleted' | 'deactivated'; impact: DocDeleteImpact }, ApiError, { id: string; version: number; reason: string; confirm_code: string }>({
+    mutationFn: ({ id, version, ...body }) => api.post(`/document-library/${id}/delete`, { version, body }), onSettled: refresh,
+  });
+}
 export function useBlankForm() {
   const refresh = useLibRefresh();
   return useMutation<DocumentType, ApiError, { id: string; version: number; file: File; reason: string }>({

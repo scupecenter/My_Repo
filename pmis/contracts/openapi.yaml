@@ -5832,10 +5832,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [reason]
+              required: [reason, confirm_code]
               additionalProperties: false
               properties:
                 reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm_code: { type: string, description: 'The document code typed exactly, when required by delete settings.' }
       responses:
         '200':
           description: Reverted.
@@ -5887,6 +5888,44 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /document-library/delete-settings:
+    get:
+      tags: [document-library]
+      operationId: getDocumentLibraryDeleteSettings
+      summary: Final-delete safeguards and settings
+      responses:
+        '200': { description: Settings., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [document-library]
+      operationId: saveDocumentLibraryDeleteSettings
+      summary: Save final-delete safeguards and settings (audited, reason, If-Match)
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Settings., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /document-library/{doc_type_id}/delete-impact:
+    parameters:
+    - {$ref: '#/components/parameters/DocTypeId'}
+    get:
+      tags: [document-library]
+      operationId: getDocumentLibraryDeleteImpact
+      summary: Counts that block or allow final delete
+      responses:
+        '200': { description: Impact., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /document-library/{doc_type_id}/delete:
     parameters:
     - {$ref: '#/components/parameters/DocTypeId'}
@@ -37229,6 +37268,8 @@ components:
         target: { type: string, enum: [task, qc, register] }
         ref: { type: string, description: 'Task code, snag type code or register key.' }
         record_type: { type: [string, 'null'], description: 'Register placements only: one record type of the register (for example ncr of Quality); null = every record of the register.' }
+        level: { type: [integer, 'null'], minimum: 1, maximum: 3, description: 'Task placements only: workflow level 1 entry, 2 review, 3 approve; null = all levels.' }
+        point: { type: [string, 'null'], enum: [entry, submit, review, approve, close, null], description: 'Task placements only: point inside the task; null = any point.' }
     FormKind:
       type: string
       enum: [dn, rn, pac, fac, snag_list]

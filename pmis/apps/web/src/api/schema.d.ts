@@ -27858,6 +27858,8 @@ export interface components {
             ref: string;
             /** @description Register placements only: one record type of the register (for example ncr of Quality); null = every record of the register. */
             record_type?: string | null;
+            level?: number | null;
+            point?: "entry" | "submit" | "review" | "approve" | "close" | null;
         };
         /**
          * @description CW forms issued by the system. TE forms are deferred (classification pending).
