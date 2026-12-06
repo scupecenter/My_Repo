@@ -44,23 +44,22 @@ describe("Settings, lists: import and bind panels (F17)", () => {
     settings();
     await u.click(await screen.findByTestId("lists-row-TeamSpecialization"));
     const panel = await screen.findByTestId("lists-bind");
-    const field = within(panel).getByTestId(
-      "lists-bind-field",
-    ) as HTMLSelectElement;
+    const field = within(panel).getByTestId("lists-bind-field");
     const submit = within(panel).getByTestId("lists-bind-submit");
     expect(field).toBeDisabled();
     expect(submit).toBeDisabled();
-    const register = within(panel).getByTestId(
-      "lists-bind-register",
-    ) as HTMLSelectElement;
-    await waitFor(() => expect(register.options.length).toBeGreaterThan(1));
-    await u.selectOptions(register, register.options[1].value);
+    await u.click(within(panel).getByTestId("lists-bind-register"));
+    const registerOpts = (await screen.findAllByTestId(/^lists-bind-register-opt-/))
+      .filter((o) => !o.getAttribute("data-testid")!.endsWith("opt-"));
+    expect(registerOpts.length).toBeGreaterThan(0);
+    await u.click(registerOpts[0]);
     await waitFor(() => expect(field).toBeEnabled());
     await u.type(within(panel).getByTestId("lists-bind-reason"), "ok");
     expect(submit).toBeDisabled();
     await u.type(within(panel).getByTestId("lists-bind-reason"), "k");
     expect(submit).toBeDisabled();
-    expect(field.options.length).toBeGreaterThanOrEqual(1);
+    await u.click(field);
+    expect((await screen.findAllByTestId(/^lists-bind-field-opt-/)).length).toBeGreaterThanOrEqual(1);
   });
 
   it("shows neither panel for the mirrored Severity list, which follows the snag severities", async () => {

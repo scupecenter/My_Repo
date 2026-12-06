@@ -7,6 +7,7 @@ import { useMatrix, useMatrixSimulation, useSites } from '@/api/sites';
 import type { TaskDefinition } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /**
  * Settings > Workflow > Who approves? (contract 0.15.100). Read only: pick a site and a stage task or a register and see who would hold
@@ -36,25 +37,19 @@ export function MatrixSimulateScreen() {
         <label className="flex flex-col gap-1">{t('matrixSimulate.site_search')}
           <input className="input" value={search} onChange={(e) => { setSearch(e.target.value); setSiteId(''); }} data-testid="ms-site-search" />
         </label>
-        <label className="flex flex-col gap-1">{t('matrixSimulate.site')}
-          <Select className="input" value={siteId} onChange={(e) => setSiteId(e.target.value)} data-testid="ms-site">
-            <option value="">{t('matrixSimulate.choose')}</option>
-            {siteItems.map((s) => <option key={s.id} value={s.id}>{s.site_code}{s.name ? ` · ${s.name}` : ''}</option>)}
-          </Select>
-        </label>
+        <span className="flex flex-col gap-1">{t('matrixSimulate.site')}
+          <ChooserSelect testid="ms-site" label={t('matrixSimulate.site')} value={siteId} onChange={setSiteId} placeholder={t('matrixSimulate.choose')} noneLabel={t('matrixSimulate.choose')}
+            options={siteItems.map((s) => ({ id: String(s.id), label: `${s.site_code}${s.name ? ` · ${s.name}` : ''}` }))} />
+        </span>
         <label className="flex flex-col gap-1">{t('matrixSimulate.kind')}
           <Select className="input" value={kind} onChange={(e) => { setKind(e.target.value as 'task' | 'register'); setCode(''); }} data-testid="ms-kind">
             <option value="task">{t('matrixSimulate.kind_task')}</option><option value="register">{t('matrixSimulate.kind_register')}</option>
           </Select>
         </label>
-        <label className="flex flex-col gap-1">{t('matrixSimulate.what')}
-          <Select className="input" value={code} onChange={(e) => setCode(e.target.value)} data-testid="ms-code">
-            <option value="">{t('matrixSimulate.choose')}</option>
-            {kind === 'task'
-              ? (tasks.data ?? []).map((x) => <option key={x.code} value={x.code}>{x.code} · {ar && x.name_ar ? x.name_ar : x.name_en}</option>)
-              : registers.map((x) => <option key={x.code} value={x.code}>{x.code} · {ar && x.name_ar ? x.name_ar : x.name_en}</option>)}
-          </Select>
-        </label>
+        <span className="flex flex-col gap-1">{t('matrixSimulate.what')}
+          <ChooserSelect testid="ms-code" label={t('matrixSimulate.what')} value={code} onChange={setCode} placeholder={t('matrixSimulate.choose')} noneLabel={t('matrixSimulate.choose')}
+            options={(kind === 'task' ? (tasks.data ?? []) : registers).map((x) => ({ id: x.code, label: `${x.code} · ${ar && x.name_ar ? x.name_ar : x.name_en}` }))} />
+        </span>
         <Link className="link ms-auto" to="/admin/settings/workflow/coverage" data-testid="ms-open-coverage">{t('matrixSimulate.open_coverage')}</Link>
       </div>
       {siteId && code && !d ? <QueryFallback queries={[sim]} testid="ms-loading" /> : null}
