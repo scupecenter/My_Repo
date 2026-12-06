@@ -8,7 +8,7 @@ Status of the redesign on every Settings tab. Updated with each Settings UI PR.
 | Switch look for every setting checkbox | every tab except Security; table row pickers keep the square box | this PR |
 | Confirmation choices (show confirmations, countdown length), saved on the server | Screens > Interface | PR 2, 2b |
 | Countdown on high-risk dialogs | Data reset run, permanent user purge | PR 3 |
-| Changed badge and per-row reset, save bar with review list, section banners | one PR per tab, in this order: Screens, Alerts, Workflow, SLA, Registers, Documents, Data, Identity | Screens tab: done in this PR for all on/off rows (changed badge and reset). Save bar with review list and section banners: not yet. Other tabs: not yet |
+| Changed badge and per-row reset, save bar with review list, section banners | one PR per tab, in this order: Screens, Alerts, Workflow, SLA, Registers, Documents, Data, Identity | Screens tab: done in this PR for all on/off rows (changed badge and reset). Save bar with review list and section banners: not yet. Alerts, Workflow, SLA, Registers, Documents, Data, Identity: switch rows (no badge where the default is server-side) |
 
 ## Explicitly not suitable
 
