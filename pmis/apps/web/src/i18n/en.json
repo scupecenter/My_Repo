@@ -12054,5 +12054,17 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "dueEscalation": {
+    "title": "Overdue escalation",
+    "note": "Overdue holder notices and escalation to the region targets, with quiet hours. Off until you turn it on; in-app notices only, checked every hour.",
+    "enabled": "Send overdue reminders and escalation",
+    "overdue_days": "Overdue days (up to 6 numbers from 1 to 90, separated by commas)",
+    "escalate_after_days": "Escalate after (days overdue)",
+    "quiet_start": "Quiet hours start (hour)",
+    "quiet_end": "Quiet hours end (hour)",
+    "in_app": "In-app notices",
+    "external_off": "Email and push stay off.",
+    "bad": "Check the overdue days list."
   }
 }
