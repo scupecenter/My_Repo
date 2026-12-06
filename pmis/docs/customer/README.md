@@ -46,6 +46,7 @@
 
 | [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
+| [sprints.md](sprints.md) | Plan sprints, the backlog, the sprint report, burndown and cumulative flow |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
 | [system-health.md](system-health.md) | See the health of the system at a glance |
