@@ -233,3 +233,9 @@
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
+
+/* DS-2: on a phone the filter panel is a bottom sheet (pinned to the bottom edge, full width) instead of a dropdown under the button */
+@media (max-width: 639px) {
+  [data-radix-popper-content-wrapper]:has([data-sheet-mobile]) { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; min-width: 0 !important; width: 100% !important; }
+  [data-sheet-mobile] { width: 100% !important; max-height: 80vh !important; border-end-start-radius: 0; border-end-end-radius: 0; border-start-start-radius: 1rem; border-start-end-radius: 1rem; padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+}
