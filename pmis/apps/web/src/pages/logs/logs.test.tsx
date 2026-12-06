@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { pickChoice } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -28,7 +29,7 @@ describe('Audit Log screen', () => {
     expect(rows.length).toBe(25); // first page; "Load more" brings the rest
     await u.click(screen.getByTestId('audit-table-more'));
     await waitFor(() => expect(screen.getAllByTestId(/^audit-table-row-/).length).toBe(48));
-    await u.selectOptions(screen.getByTestId('f-via'), 'bulk');
+    await pickChoice('f-via', 'bulk');
     await waitFor(() => expect(screen.getAllByTestId(/^audit-table-row-/).length).toBeLessThan(10));
     for (const r of screen.getAllByTestId(/^audit-table-row-/)) expect(within(r).getByText('Bulk')).toBeInTheDocument();
     expect(screen.getByTestId('chip-via')).toBeInTheDocument();
@@ -87,13 +88,13 @@ describe('Audit Log screen', () => {
     const u = userEvent.setup();
     renderApp(<AuditLog />);
     await screen.findAllByTestId(/^audit-table-row-/);
-    await u.selectOptions(screen.getByTestId('f-via'), 'api');
+    await pickChoice('f-via', 'api');
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'API writes');
     await u.click(screen.getByTestId('views-name-ok'));
     await u.click(screen.getByTestId('chips-clear'));
     await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'API writes' }));
-    expect(screen.getByTestId('f-via')).toHaveValue('api');
+    expect(screen.getByTestId('f-via')).toHaveAttribute('placeholder', 'API');
     // P10: the view is kept on the server (mocked), never in the browser
     expect(localStorage.getItem('pmis.logviews.audit-log')).toBeNull();
   });
@@ -187,7 +188,7 @@ describe('Field changes screen', () => {
     await u.click(screen.getByTestId('f-more'));
     await u.type(screen.getByTestId('f-entity-id'), POWER_ON_RECORD);
     await waitFor(() => expect(screen.getAllByTestId(/^fc-table-row-/)).toHaveLength(3));
-    await u.selectOptions(screen.getByTestId('f-via'), 'template');
+    await pickChoice('f-via', 'template');
     await waitFor(() => expect(screen.getAllByTestId(/^fc-table-row-/)).toHaveLength(1));
     await u.click(screen.getByTestId('chips-clear'));
     await u.type(screen.getByTestId('f-who-search'), 'Demo');

@@ -13,13 +13,15 @@ export async function pickChoice(testid: string, value: string, scope?: HTMLElem
 export async function pickChoiceByName(testid: string, name: string | RegExp, scope?: HTMLElement) {
   const q = scope ? within(scope) : screen;
   await userEvent.click(q.getByTestId(testid));
-  await userEvent.click(await screen.findByRole('option', { name }));
+  const panel = await screen.findByTestId(`${testid}-panel`);
+  await userEvent.click(await within(panel).findByRole('option', { name }));
 }
 
 /** Choose the option at a position of the open list (0 is the first, as `option[n]` of a native select). */
 export async function pickChoiceAt(testid: string, index: number, scope?: HTMLElement) {
   const q = scope ? within(scope) : screen;
   await userEvent.click(q.getByTestId(testid));
-  await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(index));
-  await userEvent.click(screen.getAllByRole('option')[index]!);
+  const panel = await screen.findByTestId(`${testid}-panel`); // only this chooser's list, not other options on the page
+  await waitFor(() => expect(within(panel).getAllByRole('option').length).toBeGreaterThan(index));
+  await userEvent.click(within(panel).getAllByRole('option')[index]!);
 }

@@ -16,3 +16,8 @@ Assumptions: no SL-11 select spec text exists; the target is "data-driven native
 - Baseline `RAW_SELECT_BASELINE_COMPONENTS` 80 to 70. `test/chooser.ts` gains `pickChoiceByName` and `pickChoiceAt`. A chooser lists its options only when opened, so a test that read options of a closed select opens it first.
 - Converted: AssignDialog (role, level, team, profile), InviteDialog (role, level, team, profile, department), SiteSnags (raise severity).
 - Left native: SiteSnags raise type and scope, shot type (next batch).
+
+## Batch 4 (components, 10 selects, stacked on batch 3)
+- Baseline `RAW_SELECT_BASELINE_COMPONENTS` 70 to 60. `pickChoiceAt` and `pickChoiceByName` now read only the options of that chooser's own list (`<testid>-panel`), because other native options on the page also have the role option.
+- Converted: AccessGuide (person, module, region), LogFilters (via, region, entity), SiteAdminEdit (region, scenario, custom yes/no), SiteSnags raise type.
+- Left native on purpose: P4cPanels (7 link pickers with `id`, `aria-invalid` and a form label binding), SavedViews (views-select with option groups, folder, recent), SiteTaskField, SiteGateField, WideTable.
