@@ -486,6 +486,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
 | inbound_requests | KEEP | Inbound request log (4084, append-only). |
 | inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |
+| inbound_files | KEEP | Held inbound files log (4086, append-only). |
 
 ### MIXED
 

@@ -54,6 +54,22 @@ describe('inbound integrations', () => {
     expect(await screen.findByTestId('inbound-mode-select')).toHaveValue('propose_change');
   }, 30_000);
 
+  it('opens the held files and the staged changes of a source', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('inbound-add'));
+    await u.type(await screen.findByTestId('inbound-code'), 'erp-fil');
+    await u.type(screen.getByTestId('inbound-label'), 'ERP files');
+    await u.selectOptions(screen.getByTestId('inbound-register'), 'issues');
+    await u.type(await screen.findByTestId('inbound-source-dialog-reason'), 'Connect the ERP');
+    await u.click(screen.getByTestId('inbound-source-dialog-submit'));
+    await u.click(await screen.findByTestId('inbound-files-erp-fil'));
+    expect(await screen.findByTestId('inbound-files')).toBeInTheDocument();
+    await u.click(screen.getByTestId('inbound-props-erp-fil'));
+    expect(await screen.findByTestId('inbound-proposals')).toBeInTheDocument();
+  }, 30_000);
+
   it('the server refuses a bad code and a missing reason', async () => {
     await signIn('pm');
     const body = { code: 'X', label: 'a', register_key: 'issues', field_map: [], enabled: false, dry_run: true, daily_cap: 10, rate_per_min: 10, ip_allowlist: [], reason: 'Test source' };
