@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { RegisterColumnCreate, RegisterColumnImpact, RegisterColumnPatch, RegisterColumnResult, RegisterColumnsScreen, RegisterColumnType } from './types';
+import type { RegisterFormRule, RegisterColumnCreate, RegisterColumnImpact, RegisterColumnPatch, RegisterColumnResult, RegisterColumnsScreen, RegisterColumnType } from './types';
 
 /**
  * Contract 0.15.15: the admin manages the columns, sections and the name of a register. Every call is a `fields.edit` door with a reason; a delete, a type
@@ -78,5 +78,13 @@ export function useSetColumnPrefill(key: string) {
   const settle = useSettle(key);
   return useMutation<{ code: string; version: number; prefill_from_last: boolean }, ApiError, { code: string; version?: number; enabled: boolean; reason: string }>({
     mutationFn: ({ code, version, enabled, reason }) => api.put(`/registers/${key}/fields/${code}/prefill-from-last`, { version, body: { enabled, reason } }), onSettled: settle,
+  });
+}
+
+/** 8610 (FT2-10): the form design of a register (help line, width, show when, required when) saved in one audited call. */
+export function useSaveRegisterForm(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ register_key: string; changed: number }, ApiError, { rules: Record<string, RegisterFormRule>; reason: string }>({
+    mutationFn: (body) => api.put(`/registers/${key}/form`, { body }), onSettled: settle,
   });
 }

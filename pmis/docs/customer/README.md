@@ -111,3 +111,4 @@
 | [sla-clocks-warnings.md](sla-clocks-warnings.md) | SLA clocks per register, warnings and escalation |
 | [status-update-teams.md](status-update-teams.md) | Status update teams as a Settings list |
 | [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | An alert when a company document is about to expire or has expired |
+| [form-builder.md](form-builder.md) | Design a register form: help lines, width, show when, required when |
