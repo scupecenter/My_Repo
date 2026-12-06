@@ -8,6 +8,7 @@ import { api } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { buildWeek, carryCandidates, dayTotals, shiftWeek, weekDays, type CellState } from '@/lib/weekCycle';
+import { QueryError } from '@/components/States';
 
 const GLYPH: Record<CellState, string> = { none: '', planned: '●', below: '▲', done: '✓' };
 const TONE: Record<CellState, string> = { none: 'text-mute', planned: 'bg-accentSoft text-accentText', below: 'bg-lateBg text-lateInk', done: 'bg-doneBg text-doneInk' };
@@ -68,6 +69,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
   const [carry, setCarry] = useState<DailyPlanDay | null>(null);
   const fmt = (d: string) => new Intl.DateTimeFormat(i18n.language.startsWith('ar') ? 'ar-LY-u-nu-latn' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   const loading = results.some((r) => r.isLoading);
+  const failed = results.find((r) => r.isError);
   return (
     <section className="card space-y-3 p-3" data-testid="week-cycle" aria-label={t('week.title')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -109,7 +111,8 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
                 })}
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={8} className="p-3 text-mute" data-testid="week-empty">{loading ? t('common.loading') : t('week.empty')}</td></tr>}
+            {failed && <tr><td colSpan={8} className="p-3" data-testid="week-error"><QueryError error={failed.error} onRetry={() => { for (const r of results) if (r.isError) void r.refetch(); }} testid="week-error-state" /></td></tr>}
+            {!failed && rows.length === 0 && <tr><td colSpan={8} className="p-3 text-mute" data-testid="week-empty">{loading ? t('common.loading') : t('week.empty')}</td></tr>}
           </tbody>
         </table>
       </div>
