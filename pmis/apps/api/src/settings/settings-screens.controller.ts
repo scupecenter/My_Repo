@@ -15,11 +15,6 @@ export class SettingsScreensController {
     return this.screens.switchBadges();
   }
 
-  @Get('coverage')
-  settingsCoverage() {
-    return this.screens.settingsCoverage();
-  }
-
   @Get('backend-doors')
   backendDoors() {
     return this.screens.backendDoors();
