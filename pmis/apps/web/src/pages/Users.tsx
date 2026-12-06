@@ -43,7 +43,7 @@ function ActDialog({ act, onClose }: { act: Act; onClose: () => void }) {
   const expected = act.kind === 'purge' ? (act.deleted.employee_id ?? act.deleted.email) : '';
   const matches = act.kind !== 'purge' || (confirm.trim() !== '' && (confirm.trim() === act.deleted.employee_id || confirm.trim().toLowerCase() === act.deleted.email?.toLowerCase()));
   return (
-    <FormDialog open onClose={onClose} testid="user-act-dialog" title={t(`users.${act.kind}_title`, { name: 'deleted' in act ? act.deleted.display_name : act.user.display_name })} busy={m.isPending} error={m.isError ? errText(m.error, t) : null}
+    <FormDialog open onClose={onClose} testid="user-act-dialog" highRisk={act.kind === 'purge'} title={t(`users.${act.kind}_title`, { name: 'deleted' in act ? act.deleted.display_name : act.user.display_name })} busy={m.isPending} error={m.isError ? errText(m.error, t) : null}
       submitLabel={t(`users.${act.kind}`)} disabled={!matches}
       onSubmit={(reason) => {
         if (act.kind === 'delete') del.mutate({ user: act.user, reason }, done('delete'));
