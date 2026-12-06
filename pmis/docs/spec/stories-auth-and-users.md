@@ -147,4 +147,4 @@ Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many".
   **When** that user next makes a request
   **Then** access is refused.
   **And** the user's open claimed tasks return to their group or Matrix cell, with an audit entry.
-  - ASSUMPTION: claimed tasks are released this way.
+  - DONE (migration 5087): a trigger on users releases the open claimed tasks (states open, entry, in_review, in_approval) when the status becomes disabled, by any path, one audit row per task (task_claim_returned) and one summary row (user_claims_returned). A suspended account keeps its claims. Setting: users.return_claims_on_deactivation (1 on, default; 0 off) in Settings > Security > Limits.
