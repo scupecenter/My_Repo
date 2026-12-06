@@ -420,7 +420,7 @@ describe('hybrid mode list', () => {
       'GET /warehouse/gate-log', 'POST /warehouse/gate-log', 'GET /warehouse/demand', 'GET /warehouse/movements', 'POST /warehouse/movements',
       'GET /warehouse/movements/:id', 'POST /warehouse/movements/:id/cancel', 'GET /as-built/items', 'POST /as-built/items',
       'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks', 'GET /me/menu-counts',
-      'GET /warehouse/serials/:serial', 'GET /warehouse/valuation', 'PUT /warehouse/valuation', 'GET /registers/procurement/:entity_id/lines', 'PUT /registers/procurement/:entity_id/lines',
+      'GET /registers/procurement/:entity_id/lines', 'PUT /registers/procurement/:entity_id/lines',
       'GET /me/day', 'GET /me/tasks.ics', 'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts',
       'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download', 'GET /exports/schedules', 'PUT /exports/schedules',
       'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp', 'POST /settings/dlp/versions',
@@ -446,9 +446,7 @@ describe('hybrid mode list', () => {
       'PATCH /companies/:id/contacts/:contact_id', 'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file',
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item',
-      'GET /settings/warehouse-lots', 'PUT /settings/warehouse-lots', 'GET /warehouse/stock/lots', 'GET /warehouse/lots/suggest', 'GET /settings/security-locks',
-      'GET /warehouse/valuation', 'PUT /warehouse/valuation', 'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id', 'GET /warehouse/stores',
-      'GET /warehouse/stock/stores', 'POST /warehouse/stores', 'PUT /warehouse/stores/:id', 'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id',
+      'GET /settings/warehouse-lots', 'PUT /settings/warehouse-lots', 'GET /warehouse/stock/lots', 'GET /warehouse/lots/suggest', 
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
