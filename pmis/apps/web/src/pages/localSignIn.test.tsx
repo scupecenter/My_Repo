@@ -64,7 +64,8 @@ describe('login errors', () => {
     const u = userEvent.setup();
     renderApp(<App />, { route: '/login' });
     await fillLogin(u, '+218 90 000 0001', DEMO_PASSWORDS.pm);
-    expect(await screen.findByTestId('page-my-work')).toBeInTheDocument();
+    // My Work is a lazy route chunk (N-020): its first load can outlast the 1s findBy default on a cold transform
+    expect(await screen.findByTestId('page-my-work', undefined, { timeout: 4000 })).toBeInTheDocument();
   });
 });
 
