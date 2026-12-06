@@ -130,6 +130,8 @@ export function useHidePlanFreeze() {
 }
 // ---------------------------------------------------------------------------------------------------------------- time in stage (0.15.482)
 export const useSiteStageTimes = (siteId: string) => useQuery({ queryKey: ['stage-times', 'site', siteId], queryFn: () => api.get<import('./types').SiteStageTimes>(`/sites/${siteId}/stage-times`) });
+export type StageBreakdownBy = 'region' | 'contractor' | 'type';
+export const useStageTimesBreakdown = (by: StageBreakdownBy, region: string) => useQuery({ queryKey: ['stage-times', 'breakdown', by, region], queryFn: () => api.get<import('./types').StageTimesBreakdown>('/reports/stage-times/breakdown', { query: { by, region_id: region || undefined } }) });
 export const useStageTimesReport = (region: string) => useQuery({ queryKey: ['stage-times', 'report', region], queryFn: () => api.get<import('./types').StageTimesReport>('/reports/stage-times', { query: { region_id: region || undefined } }) });
 
 export interface TeamCalendarItem { task_id: string; site_id: string; site_code: string; name_en: string; date: string; late: boolean; holder: { id: string; display_name: string; employee_id: string | null } | null }
