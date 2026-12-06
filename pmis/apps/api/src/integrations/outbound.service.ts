@@ -13,7 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
-import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
+import { chatText, outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
@@ -109,7 +109,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     void auth;
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>`SELECT admin_outbound_overview() AS j`;
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** PUT /settings/integrations/outbound/enabled */
@@ -119,7 +119,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const b = parse(outboundEnabledPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_enabled(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`);
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** POST (id undefined) and PUT /settings/integrations/outbound/destinations[/:id] */
@@ -129,6 +129,17 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const did = id ? parse(uuidSchema, id) : randomUUID();
     let target = b.target;
     let enc: string | null = null;
+    // N-094 format: slack, teams or signed. It must match the kind and the host, and cannot change after create.
+    if (b.format !== undefined && b.kind !== "chat" && b.format !== "signed") throw problems.validation([{ path: "/format", code: "invalid", message: "Chat destinations only." }]);
+    if (b.kind === "chat" && b.format === "signed") throw problems.validation([{ path: "/format", code: "invalid", message: "slack or teams." }]);
+    if (b.kind === "chat" && b.format && !(id && isMaskedChatTarget(b.target)) && destinationFormat("chat", b.target) !== b.format)
+      throw problems.validation([{ path: "/target", code: "invalid", message: b.format === "slack" ? "A Slack incoming-webhook URL." : "A Microsoft Teams incoming-webhook URL." }]);
+    if (id && b.kind === "chat" && !isMaskedChatTarget(b.target)) {
+      const cur = (await this.overview(_auth)) as { destinations?: { id?: string; kind?: string; format?: string }[] };
+      const was = cur.destinations?.find((d) => d.id === id);
+      if (was?.kind === "chat" && was.format && was.format !== destinationFormat("chat", b.target))
+        throw problems.validation([{ path: "/format", code: "invalid", message: "The format cannot change after create." }]);
+    }
     if (b.kind === "chat") {
       // The URL is the secret: stored encrypted, shown masked. On an edit, the masked value means "keep the saved URL".
       if (id && isMaskedChatTarget(b.target)) {
@@ -148,7 +159,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${target}::text, ${enc}::text,
         ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[]) AS j`);
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** POST /settings/integrations/outbound/destinations/:id/archive */
@@ -158,7 +169,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const b = parse(outboundArchiveSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_archive_outbound_destination(${did}::uuid, ${b.archived}::boolean, ${b.reason}::text) AS j`);
-    return r[0]!.j;
+    return withFormat(r[0]!.j);
   }
 
   /** GET /settings/integrations/outbound/deliveries */
@@ -234,18 +245,28 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     }
   }
 
-  /** Slack or Teams incoming webhook: the message is the in-app notice title only. The URL is the decrypted secret; it is checked again and never logged. */
+  /** The neutral product name for the chat text prefix: the ui_product_name() setting, PMIS when it is not there. */
+  private async productName(): Promise<string> {
+    try {
+      const r = await this.db.client.$queryRaw<{ r: string }[]>`SELECT ui_product_name() AS r`;
+      return r[0]?.r ?? "PMIS";
+    } catch {
+      return "PMIS";
+    }
+  }
+
+  /** Slack or Teams incoming webhook: the message is the product name, the notice kind and the title (one line, title at most 300 characters). The URL is the decrypted secret; it is checked again and never logged. */
   private async postChat(d: { destination_id: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
     const url = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
     const bad = chatUrlProblem(url) ?? (await checkWebhookUrl(url));
     if (bad) return { ok: false, http: null, error: bad };
-    const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
+    const text = chatText((d.payload ?? {}) as { event?: unknown; title?: unknown }, await this.productName());
     const res = await fetch(url, {
       method: "POST",
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: title }),
+      body: JSON.stringify({ text }),
     });
     return res.status >= 200 && res.status < 300 ? { ok: true, http: res.status, error: null } : { ok: false, http: res.status, error: `HTTP ${res.status}` };
   }
@@ -272,4 +293,21 @@ export function maskChatUrl(raw: string): string {
 
 export function isMaskedChatTarget(t: string): boolean {
   return /^https:\/\/[^/\s]+\/\u2026$/.test(t);
+}
+
+/** "slack", "teams" or "signed" (an HMAC webhook or an email): worked out from the kind and the host, so no column is needed (N-094 format, 0.15.2785+). */
+export function destinationFormat(kind: string, target: string): "signed" | "slack" | "teams" {
+  if (kind !== "chat") return "signed";
+  try {
+    return new URL(target).hostname.toLowerCase() === "hooks.slack.com" ? "slack" : "teams";
+  } catch {
+    return "teams";
+  }
+}
+
+/** Adds `format` to each destination of an overview result. */
+export function withFormat<T extends { [k: string]: unknown }>(j: T): T {
+  const ds = (j as { destinations?: unknown }).destinations;
+  if (!Array.isArray(ds)) return j;
+  return { ...j, destinations: ds.map((d) => (d && typeof d === "object" ? { ...(d as Record<string, unknown>), format: destinationFormat(String((d as { kind?: unknown }).kind ?? ""), String((d as { target?: unknown }).target ?? "")) } : d)) };
 }

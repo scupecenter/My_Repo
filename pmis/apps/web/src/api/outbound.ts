@@ -5,6 +5,8 @@ import { api, ApiError } from "./client";
 export interface OutboundDestination {
   id: string;
   kind: "webhook" | "email" | "chat";
+  /** 0.15.2785: signed, or slack / teams for a chat destination (worked out from the URL host). */
+  format: "signed" | "slack" | "teams";
   label: string;
   target: string;
   has_secret: boolean;
@@ -39,6 +41,7 @@ export interface OutboundDelivery {
 }
 export interface OutboundDestinationInput {
   kind: "webhook" | "email" | "chat";
+  format?: "signed" | "slack" | "teams";
   label: string;
   target: string;
   secret?: string;
