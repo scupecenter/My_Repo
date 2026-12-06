@@ -496,6 +496,8 @@
     "admin_note": "These open the existing Settings screens."
   },
   "nav": {
+    "saved_views": "Saved views",
+    "pinned_views": "Pinned views",
     "group_home": "Dashboard",
     "group_work": "Work",
     "group_data": "Data hub",
@@ -599,8 +601,7 @@
     "tools_equipment": "Tools & Equipment",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
-    "incidents": "Incidents & Security",
-    "saved_views": "Saved views"
+    "incidents": "Incidents & Security"
   },
   "toast": {
     "done": "Done",
@@ -623,14 +624,20 @@
     "open_inbox": "Open the inbox",
     "my_profile": "My profile",
     "quick_create": "Quick create",
+    "qc_register": "New {{name}}",
     "qc_site": "New site",
     "qc_status": "Status update",
     "qc_message": "New message",
     "qc_absence": "Absence or cover",
-    "appearance": "Appearance",
-    "qc_register": "New {{name}}"
+    "appearance": "Appearance"
   },
   "palette": {
+    "saved_views": "Saved views",
+    "recent": "Recent",
+    "actions": "Actions",
+    "action_dark": "Switch to the dark theme",
+    "action_light": "Switch to the light theme",
+    "create": "Create",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
     "empty": "No match",
@@ -657,13 +664,7 @@
     "site_list_open": "Open these sites",
     "not_found": "Not found ({{count}}):",
     "too_many": "Only the first {{max}} IDs are checked",
-    "fuzzy": "similar",
-    "saved_views": "Saved views",
-    "recent": "Recent",
-    "actions": "Actions",
-    "action_dark": "Switch to the dark theme",
-    "action_light": "Switch to the light theme",
-    "create": "Create"
+    "fuzzy": "similar"
   },
   "login": {
     "title": "Sign in to GSDN Workspace",
@@ -7394,6 +7395,8 @@
     "pin_home": "Pin to home",
     "unpin_home": "Unpin from home",
     "pinned_home": "Pinned to the home dashboard",
+    "pin_nav": "Pin to the menu",
+    "unpin_nav": "Unpin from the menu",
     "unpinned_home": "Unpinned from the home dashboard"
   },
   "draft": {
