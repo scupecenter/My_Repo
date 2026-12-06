@@ -42,7 +42,7 @@ export async function syncOutbox(store: FieldStore, send: Sender): Promise<SyncR
     }
     const out = await send(a);
     if (out.kind === 'ok' || out.kind === 'skip') {
-      await store.put({ ...a, state: 'done', blob: undefined, reason: undefined, message: out.kind === 'skip' ? out.note : undefined });
+      await store.put({ ...a, state: 'done', blob: undefined, signature: undefined, photos: undefined, reason: undefined, message: out.kind === 'skip' ? out.note : undefined });
       res.sent++;
     } else if (out.kind === 'refused') {
       await store.put({ ...a, state: 'attention', reason: out.reason, message: out.message });
@@ -74,6 +74,13 @@ const SENDERS = new Map<string, Sender>();
 /** WH-5: a screen module registers how its kind of action is sent (same outcomes as the snag kinds). One sender per kind; a later registration replaces it. */
 export const registerFieldSender = (kind: string, send: Sender): void => { SENDERS.set(kind, send); };
 export const clearFieldSenders = (): void => { SENDERS.clear(); };
+
+/** Field forms (0.15.596): sent like the snag kinds, the action id as Idempotency-Key; a replay returns the first row. */
+SENDERS.set('form_submit', async (a) => {
+  if (!a.siteId || !a.formCode) return { kind: 'skip', note: 'no form' };
+  await api.post(`/sites/${a.siteId}/field-forms`, { body: { client_id: a.id, form_code: a.formCode, answers: a.answers ?? {}, signature: a.signature ?? null, signer_name: a.signerName ?? null, captured_at: a.capturedAt ?? a.createdAt, ...(a.photos && Object.keys(a.photos).length ? { photos: a.photos } : {}) }, idempotencyKey: a.id });
+  return { kind: 'ok' };
+});
 
 /** The shared error mapping of a sender: 401 stops the run, the refusal codes need attention with the server's words, anything else is tried again later. */
 export function outcomeOfError(e: unknown): SendOutcome {

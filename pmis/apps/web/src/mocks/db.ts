@@ -110,6 +110,8 @@ const fresh = () => ({
   identity: initIdentity(),
   /** 0.15.97 (migration 0242): Settings, Screens, Login page (setting ui.login_page). */
   loginPage: initLoginPage(),
+  fieldForms: initFieldForms(),
+  fieldFormRows: [] as FieldFormRow[],
   capacityPlan: initCapacityPlan(),
   /** ENG-12 (migration 1452): the weekly timesheet mock - weeks by start day, entries by task|day, the one running timer. Here so a page reload keeps them. */
   time12: {
@@ -194,6 +196,14 @@ function initLoginPage() {
     version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null },
   };
 }
+type FieldFormKindRec = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice' | 'check'; required: boolean; options: string[]; photo?: 'none' | 'optional' | 'required' }[] };
+export type FieldFormRow = { id: string; client_id: string; site_id: string; form_code: string; answers: Record<string, unknown>; signature: string | null; photos?: Record<string, string>; signer_name: string | null; captured_at: string; submitted_at: string; submitted_by: { id: string; display_name: string; employee_id: string | null } | null };
+function initFieldForms() {
+  return { forms: [] as FieldFormKindRec[], version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null } };
+}
+/** 0.15.596: the field form kinds and the filled forms (older saved mock states have none). */
+export const fieldForms = () => (db().fieldForms ??= initFieldForms());
+export const fieldFormRows = () => (db().fieldFormRows ??= []);
 /** 0658: the render-only card fields and their defaults. */
 export const CARD_KEYS = ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar',
   // 0828: layout, info panel, background, overlay and the frozen notice
