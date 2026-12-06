@@ -204,3 +204,17 @@ describe('POST /auth/local/password-reset/confirm', () => {
     expect(last).toBe(429);
   });
 });
+
+describe('reset request timing', () => {
+  it('holds matched and unmatched answers to the same minimum time', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const t0 = Date.now();
+    expect((await ask(u.email)).status).toBe(202);
+    const knownMs = Date.now() - t0;
+    const t1 = Date.now();
+    expect((await ask('nobody.timing@example.test')).status).toBe(202);
+    const unknownMs = Date.now() - t1;
+    expect(knownMs).toBeGreaterThanOrEqual(190);
+    expect(unknownMs).toBeGreaterThanOrEqual(190);
+  });
+});

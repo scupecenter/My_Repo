@@ -9,6 +9,8 @@ import { DbService } from '../db/db.service';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
 
 export const COOKIE_NAME = 'pmis_session';
+/** __Host- form (Secure, Path=/, no Domain): a subdomain cannot plant or overwrite the session cookie. */
+export const HOST_COOKIE_NAME = '__Host-pmis_session';
 
 interface LoadedRow {
   id: string;
@@ -54,7 +56,7 @@ export function safeEqual(a: string, b: string): boolean {
 
 /**
  * Sessions in user_sessions (ADR 0012 section 4). The cookie holds a random 32-byte token; only its SHA-256 is stored.
- * Idle limit 8 h (sliding), absolute limit 12 h; revoking sets revoked_at, rows are never deleted.
+ * Idle limit 1 h (sliding) and absolute limit 8 h by default (Settings > Security > Limits); revoking sets revoked_at, rows are never deleted.
  */
 @Injectable()
 export class SessionService {
@@ -68,7 +70,7 @@ export class SessionService {
     const csrf = randomBytes(32).toString('base64url');
     const ipValue = ip && isIP(ip) ? ip : null;
     const ua = userAgent ? userAgent.slice(0, 400) : null;
-    // auth_session_create (migration 0014) checks the account and the recent password check, and sets the 12-hour limit.
+    // auth_session_create (migration 0014) checks the account and the recent password check, and sets the absolute limit.
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT auth_session_create(${userId}::uuid, ${sha256Hex(token)}, ${method}::"AuthMethod", ${csrf}, ${ipValue}::inet, ${ua})::text AS id`);
     return { token, csrf, id: rows[0]!.id };
@@ -121,9 +123,18 @@ export class SessionService {
     await this.db.client.$executeRaw`UPDATE user_sessions SET last_activity_at = now() WHERE id = ${id}::uuid AND revoked_at IS NULL`;
   }
 
-  async markStepUp(id: string): Promise<Date> {
-    const rows = await this.db.tx.$queryRaw<{ stepup_at: Date }[]>`UPDATE user_sessions SET stepup_at = now() WHERE id = ${id}::uuid RETURNING stepup_at`;
-    return rows[0]!.stepup_at;
+  /**
+   * Rotates the session token and CSRF token in place (step-up, password change): the old cookie stops
+   * working at once, so a token captured before the privilege change cannot ride the new privilege.
+   * auth_session_rotate (migration 4006) checks the verified context owns the session; pmis_app has no
+   * UPDATE on token_hash/csrf_token itself. With stepUp it also stamps stepup_at, atomically.
+   */
+  async rotate(id: string, stepUp: boolean): Promise<{ token: string; csrf: string; stepupAt: Date | null }> {
+    const token = randomBytes(32).toString('base64url');
+    const csrf = randomBytes(32).toString('base64url');
+    const rows = await this.db.tx.$queryRaw<{ stepup_at: Date | null }[]>(Prisma.sql`
+      SELECT auth_session_rotate(${id}::uuid, ${sha256Hex(token)}, ${csrf}, ${stepUp}::boolean) AS stepup_at`);
+    return { token, csrf, stepupAt: rows[0]?.stepup_at ?? null };
   }
 
   async revoke(id: string, by: string | null, reason: string): Promise<void> {
@@ -147,17 +158,26 @@ export class SessionService {
     return !!sent && safeEqual(sent, session.csrfToken);
   }
 
+  /**
+   * With Secure cookies (the default) the session cookie is __Host-pmis_session at Path=/, which is
+   * what the __Host- prefix requires. Without Secure (local http development only) a __Host- cookie
+   * would be rejected by the browser, so the plain name at Path=/api is kept there. The guard reads
+   * both names, so sessions issued before this change keep working until they end.
+   */
   setCookie(res: Response, token: string): void {
-    res.cookie(COOKIE_NAME, token, {
+    const secure = this.config.cookieSecure;
+    res.cookie(secure ? HOST_COOKIE_NAME : COOKIE_NAME, token, {
       httpOnly: true,
-      secure: this.config.cookieSecure,
+      secure,
       sameSite: 'strict',
-      path: '/api',
+      path: secure ? '/' : '/api',
       maxAge: limit('session.absolute_hours') * 3600 * 1000,
     });
+    if (secure) res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: true, sameSite: 'strict', path: '/api' });
   }
 
   clearCookie(res: Response): void {
+    res.clearCookie(HOST_COOKIE_NAME, { httpOnly: true, secure: true, sameSite: 'strict', path: '/' });
     res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
   }
 }

@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { ProblemException, problems } from '../common/problem';
 import { INCOMPLETE_OK_KEY, PUBLIC_KEY } from './decorators';
-import { COOKIE_NAME, SessionService, parseCookie } from './session.service';
+import { COOKIE_NAME, HOST_COOKIE_NAME, SessionService, parseCookie } from './session.service';
 import { UserStateService } from './user-state.service';
 import { ApiTokenAuthService } from './api-token-auth.service';
 import { RateLimiter } from './rate-limiter';
@@ -39,7 +39,7 @@ export class SessionGuard implements CanActivate {
     const incompleteOk = this.reflector.getAllAndOverride<boolean>(INCOMPLETE_OK_KEY, targets) === true;
 
     const req = ctx.switchToHttp().getRequest<Request>();
-    const token = parseCookie(req.headers.cookie, COOKIE_NAME);
+    const token = parseCookie(req.headers.cookie, HOST_COOKIE_NAME) ?? parseCookie(req.headers.cookie, COOKIE_NAME);
     if (!token) {
       const bearer = /^Bearer (\S+)$/.exec(req.header('authorization') ?? '')?.[1];
       if (bearer) return this.canActivateWithToken(req, bearer, incompleteOk);

@@ -480,7 +480,13 @@ export class Api {
   }
 
   async stepUp(password: string, extra: { code?: string; recovery_code?: string } = {}): Promise<request.Response> {
-    return this.call('post', '/auth/local/step-up', { password, ...extra });
+    const res = await this.call('post', '/auth/local/step-up', { password, ...extra });
+    if (res.status === 200) {
+      // the session token and CSRF token rotate at step-up
+      this.token = tokenFromSetCookie(res) ?? this.token;
+      if (res.body.csrf_token) this.csrf = res.body.csrf_token;
+    }
+    return res;
   }
 }
 
@@ -490,8 +496,8 @@ export function setCookies(res: request.Response): string[] {
 }
 
 export function tokenFromSetCookie(res: request.Response): string | undefined {
-  const c = setCookies(res).find((x) => x.startsWith('pmis_session='));
-  return c ? c.split(';')[0]!.slice('pmis_session='.length) : undefined;
+  const c = setCookies(res).find((x) => x.startsWith('__Host-pmis_session=') || x.startsWith('pmis_session='));
+  return c ? c.split(';')[0]!.split('=').slice(1).join('=') : undefined;
 }
 
 export async function loggedIn(app: NestExpressApplication, u: TestUser, by: 'email' | 'employeeId' | 'phone' = 'email'): Promise<Api> {

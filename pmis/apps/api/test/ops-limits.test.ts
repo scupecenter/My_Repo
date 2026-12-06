@@ -58,7 +58,8 @@ describe('defaults', () => {
       expect(byKey[k]!.min).toBeLessThanOrEqual(v);
       expect(byKey[k]!.max).toBeGreaterThanOrEqual(v);
     }
-    expect(limit('session.idle_hours')).toBe(8);
+    expect(limit('session.idle_hours')).toBe(1);
+    expect(limit('session.absolute_hours')).toBe(8);
   });
 
   it('a plain user is refused (N-050); a settings editor and a System Admin read; only a System Admin can edit', async () => {

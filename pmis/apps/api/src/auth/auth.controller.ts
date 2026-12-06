@@ -145,9 +145,11 @@ export class AuthController {
   @AllowIncomplete()
   @Post('local/password')
   @HttpCode(200)
-  password(@Auth() auth: AuthContext, @Body() body: unknown): Promise<SessionBody> {
+  async password(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
     this.needLocal(auth);
-    return this.auth.changePassword(auth, body);
+    const r = await this.auth.changePassword(auth, body);
+    this.sessions.setCookie(res, r.token); // rotated token (the old cookie is dead)
+    return r.body;
   }
 
   /** 0143: the first-sign-in employee-ID link of the M365 path. Answers 409 for every session until M365 and the staff registry exist (Q625). */
@@ -161,9 +163,11 @@ export class AuthController {
   @AllowIncomplete()
   @Post('local/step-up')
   @HttpCode(200)
-  stepUp(@Auth() auth: AuthContext, @Body() body: unknown): Promise<SessionBody> {
+  async stepUp(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
     this.needLocal(auth);
-    return this.auth.localStepUp(auth, body);
+    const r = await this.auth.localStepUp(auth, body);
+    this.sessions.setCookie(res, r.token); // rotated token (the old cookie is dead)
+    return r.body;
   }
 
   private needJson(req: Request): void {
