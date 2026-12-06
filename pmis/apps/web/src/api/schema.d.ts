@@ -17237,7 +17237,7 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
-            /** @description 0.15.608. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
+            /** @description 0.15.4931. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
             calc?: {
                 label_en: string;
                 label_ar?: string;
@@ -17246,7 +17246,7 @@ export interface components {
                 a: string;
                 b: string;
             }[];
-            /** @description 0.15.608. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`. */
+            /** @description 0.15.4931. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`. */
             colours?: {
                 column: string;
                 /** @enum {string} */
@@ -17479,7 +17479,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             truncated: boolean;
-            /** @description 0.15.608. Cells painted by the colour rules of the run. */
+            /** @description 0.15.4931. Cells painted by the colour rules of the run. */
             cell_colours?: {
                 row: number;
                 column: string;
@@ -18642,11 +18642,6 @@ export interface components {
             followed_changed: number;
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
-        };
-        /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
-        UiRowQuick: {
-            hover_actions?: boolean;
-            add_key?: boolean;
         };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
@@ -23627,6 +23622,11 @@ export interface components {
             /** @enum {string} */
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
+        };
+        /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
+        UiRowQuick: {
+            hover_actions?: boolean;
+            add_key?: boolean;
         };
         /** @description 0.15.1071: DB-P12: one number format on the dashboard (Settings > Screens > Dashboard). */
         UiDashNumberFormat: {
