@@ -10,5 +10,7 @@ Settings > Data > Quality shows a read-only report of data that looks wrong and 
   - `site_without_contractor`: active sites where no task has an external party (contractor or team).
   - `orphan_ids`: id columns that point to a record that no longer exists (constraint names and counts from `fk_orphan_report()`, see relations-map 4.5). System Admin or a settings viewer only.
   - `missing_photos`: slots whose type has `photo_rules.min_count` (D6) and fewer current image files than that minimum.
+  - `hub_terminal_missing_far_end` (D31): active HUB and Terminal sites whose MW Far-end Site in RF & Design (current record) is blank or N/A, or that have no RF & Design record.
+  - `fibre_site_with_far_end` (D31): active Core, MFN and FN sites (fibre, no uplink) whose MW Far-end Site is written. N/A is allowed.
 - Setting: `GET`/`PUT /settings/data-quality`, System Admin or an all-regions delegate of settings edit, a reason, a step-up and If-Match, one audit row `data_quality_update`.
 - No new table, so nothing is added to the data reset plan. Nothing is public, no permission is widened, nothing is deleted or hidden.

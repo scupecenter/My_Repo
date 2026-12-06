@@ -9,8 +9,9 @@ import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { farEndCheckSql } from './data-quality-far-end';
 
-export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos'] as const;
+export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'hub_terminal_missing_far_end', 'fibre_site_with_far_end'] as const;
 type Check = (typeof DQ_CHECKS)[number];
 /** Site columns an admin may require (the closed list of migration 0476). Never user input in the SQL: only the list entries are used. */
 const SITE_FIELDS = ['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'] as const;
@@ -112,6 +113,9 @@ export class DataQualityService {
           AND NOT EXISTS (SELECT 1 FROM task_instances t WHERE t.site_id = s.id AND t.external_party_id IS NOT NULL)
         ORDER BY s.site_code COLLATE "C" LIMIT ${lim}`);
       return fin(rows);
+    }
+    if (check === 'hub_terminal_missing_far_end' || check === 'fibre_site_with_far_end') {
+      return fin(await this.db.tx.$queryRaw<(Row & { total: bigint })[]>(farEndCheckSql(check, scope('s'), lim)));
     }
     if (check === 'missing_photos') {
       // The D6 rule (0.15.564): the photo_rules.min_count of the type against the current, not superseded, not withdrawn image files of the slot.
