@@ -235,3 +235,21 @@ describe('Registers reachable from the navigation', () => {
     if (key === 'as_built') { await userEvent.click(screen.getByTestId('more-menu')); expect(await screen.findByTestId('register-asbuilt-items')).toBeInTheDocument(); }
   });
 });
+
+describe('Item 30.4: cell history on the warehouse item grid (no switch, audit readers only)', () => {
+  it('an Audit Log reader gets a history button per cell and it opens the popover', async () => {
+    await signIn('pm');
+    show('/warehouse');
+    await screen.findByTestId('wh-item-ANT-900');
+    const btns = await screen.findAllByTestId('field-history-uom');
+    await userEvent.setup().click(btns[0]);
+    expect(await screen.findByTestId('field-history-popover')).toBeInTheDocument();
+  });
+
+  it('a person without the Audit Log read never gets the buttons', async () => {
+    await signIn('engineer');
+    show('/warehouse');
+    await screen.findByTestId('wh-item-table');
+    expect(screen.queryByTestId('field-history-uom')).not.toBeInTheDocument();
+  });
+});
