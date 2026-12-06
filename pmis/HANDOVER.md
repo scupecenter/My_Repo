@@ -299,6 +299,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-11-29 (S5 part 1, migration 1020, contract): the Finance hub invoice aging bands are a list of 2 to 6 day bounds in Settings > Screens > Finance hub. Source: `finance-hub.service.ts`, spec `docs/plans/2026-11-29-finance-aging-bands.md`.
 
 - 2026-12-01 (N-090, OCR half): the typo-tolerant document-content match also reads OCR text (status `ocr` in `document_texts`, written by the `documents.ocr` job, off by default). No new OCR service, no migration.
+- 2026-12-03 (REG-PROP-7, contract 0.15.4094, no migration): `GET /documents/files/{id}/ocr-suggestion` suggests the document number and date from the indexed or OCR text of a file (labelled matches first, Arabic-Indic digits normalised, dates ISO) plus the `scan` and `date` columns of the slot's register to offer them for. Suggestion only: nothing stored or filled. Web: a "Suggest number and date" button on each current file line (`components/DocMetaSuggest.tsx`) lists the candidates to copy into the column. Spec `docs/plans/specs/document-ocr-suggest.md`.
 
 - 2026-11-28 (dashboard item 7, migration 0861, contract 0.15.861): executive weekly pack (KPIs, S-curve, risks, delays, warehouse stock summary) as Excel or PDF through the existing scheduled export. Source: `exports/weekly-pack.service.ts`, `export_schedule_save` patch, spec `docs/spec/executive-weekly-pack.md`.
 
