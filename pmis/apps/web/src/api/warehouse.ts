@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { AsBuiltItem, Page, SiteDispatch, StockLevel, StockMovement, WarehouseAssetLookup, WarehouseConfigGaps, WarehouseItem, WarehouseSerial } from './types';
+import type { AsBuiltItem, LotLevel, Page, SiteDispatch, StockLevel, StockMovement, WarehouseAssetLookup, WarehouseConfigGaps, WarehouseItem, WarehouseSerial } from './types';
 
 type Row = { id: string; version: number };
 type List<T> = { items: T[] };
@@ -9,6 +9,19 @@ type Snap = { rollback: () => void };
 export const useWhItems = (f: { q: string; include_inactive: boolean }, enabled = true) =>
   useQuery({ queryKey: ['wh-items', f], enabled, queryFn: () => api.get<Page<WarehouseItem>>('/warehouse/items', { query: { ...f, limit: 200 } }) });
 export const useStock = (q: string) => useQuery({ queryKey: ['wh-stock', q], queryFn: () => api.get<Page<StockLevel>>('/warehouse/stock', { query: { q, limit: 200 } }) });
+/** 0.15.3822: the stock per lot, oldest expiry first. `enabled` is false while the option is off (then nothing is listed and the screen shows nothing about lots). */
+export const useStockLots = (itemId?: string) => useQuery({ queryKey: ['wh-lots', itemId ?? ''], queryFn: () => api.get<{ enabled: boolean; items: LotLevel[] }>('/warehouse/stock/lots', { query: { item_id: itemId } }) });
+/** 0.15.3822: a receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. A line may carry lots while the lots option is on. */
+export type ReceiptLot = { lot_no: string; expiry_date?: string | null; qty: number };
+export type ReceiptLine = { item_id: string; qty: number; lots?: ReceiptLot[] };
+export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; lines: ReceiptLine[] };
+export function useReceive() {
+  const qc = useQueryClient();
+  return useMutation<StockMovement, ApiError, ReceiptBody>({
+    mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); void qc.invalidateQueries({ queryKey: ['wh-lots'] }); },
+  });
+}
 export const useMovements = (status: string, filter?: string) =>
   useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
 /** GET /warehouse/materials-flow (contract 0.15.1067): BOQ, received, issued, returned, installed per item, read only. */
@@ -115,5 +128,20 @@ export function useSavePacSettings() {
   return useMutation<unknown, ApiError, { qty_source: 'as_built' | 'net'; version: number; reason: string }>({
     mutationFn: ({ qty_source, version, reason }) => api.put('/warehouse/pac-settings', { body: { qty_source, reason }, ...(version > 0 ? { version } : {}) }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
+  });
+}
+
+/** A new Warehouse document by hand (POST /warehouse/movements): the server checks the type, the site, the quantities and who may create; it waits for the normal approval. */
+export type MovementType = 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn' | 'pl' | 'open' | 'adj';
+export type NewMovementBody = {
+  record_type: MovementType; site_id?: string; doc_no?: string; doc_date?: string; condition?: 'Good' | 'Faulty' | 'Damaged';
+  reason?: string; remark?: string; procurement_order_id?: string;
+  lines: { item_id: string; qty: number; qty_approved?: number; condition?: 'Good' | 'Faulty' | 'Damaged'; serials?: string[] }[];
+};
+export function useCreateMovement() {
+  const qc = useQueryClient();
+  return useMutation<StockMovement, ApiError, NewMovementBody>({
+    mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
 }
