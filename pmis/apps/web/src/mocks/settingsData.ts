@@ -138,7 +138,7 @@ export function initCfg() {
       internal_team_types: ['Internal', 'In-House'], closed_order_statuses: ['Closed', 'Cancelled', 'Completed'], version: 1, updated_at: '2026-11-04T08:00:00Z', updated_by: null,
     } as ContractorRules,
     policy: {
-      enabled: true, timezone: 'Africa/Tripoli', digest_hour: 8, work_days_follow_calendar: true, work_days: [0, 1, 2, 3, 4],
+      enabled: true, timezone: 'Africa/Tripoli', digest_hour: 8, quiet: null, work_days_follow_calendar: true, work_days: [0, 1, 2, 3, 4],
       thresholds: { approval_remind_hours: 48, approval_escalate_days: 5, sla_warning_days_before_max: 2, rate_cap_per_hour: 50, retention_days: 180 }, columns: COLUMNS,
       matrix: CATALOGUE.map((c) => ({ type_code: c.code, channels: { ...c.default_channels }, cells: c.system_admins_only ? [{ kind: 'group' as const, id: COLUMNS[2].id, on: true }] : COLUMNS.slice(0, 2).map((x) => ({ kind: x.kind, id: x.id, on: true })) })),
       version: 1,

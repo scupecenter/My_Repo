@@ -166,6 +166,36 @@ describe('notification policy', () => {
     const matrix = p.matrix.map((r) => (r.type_code === 'repeated_failed_sign_in' ? { ...r, channels: { in_app: false, email: false } } : r));
     expect(await errCode(api.put('/settings/notification-policy', { version: p.version, body: { reason: 'try it', enabled: true, timezone: p.timezone, digest_hour: p.digest_hour, work_days_follow_calendar: true, thresholds: p.thresholds, matrix } }))).toBe('422:validation_failed');
   });
+
+  it('quiet hours (SET-PROP-11): off by default, saved through the form, two equal times refused, a protected change', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    settings('alerts');
+    const on = await screen.findByTestId('np-quiet');
+    expect(on).not.toBeChecked();
+    await u.click(on);
+    await u.clear(await screen.findByTestId('np-quiet-from')); await u.type(screen.getByTestId('np-quiet-from'), '22:00');
+    await u.clear(screen.getByTestId('np-quiet-to')); await u.type(screen.getByTestId('np-quiet-to'), '22:00');
+    expect(screen.getByTestId('np-save')).toBeDisabled();
+    await u.clear(screen.getByTestId('np-quiet-to')); await u.type(screen.getByTestId('np-quiet-to'), '07:00');
+    expect(screen.getByTestId('np-save')).toBeEnabled();
+    await stepUpDone();
+    await u.click(screen.getByTestId('np-save'));
+    await reasonAndSave(u, 'np-dialog');
+    const p = await api.get<{ quiet: { from: string; to: string } | null; version: number }>('/settings/notification-policy');
+    expect(p.quiet).toEqual({ from: '22:00', to: '07:00' });
+  });
+
+  it('quiet hours: a bad window is a field error and a delegate may not set it', async () => {
+    await signIn('pm'); await stepUpDone();
+    const p = await api.get<Record<string, unknown> & { version: number }>('/settings/notification-policy');
+    const base = { reason: 'quiet nights', enabled: p.enabled, timezone: p.timezone, digest_hour: p.digest_hour, work_days_follow_calendar: true, thresholds: p.thresholds, matrix: p.matrix };
+    expect(await errCode(api.put('/settings/notification-policy', { version: p.version, body: { ...base, quiet: { from: '25:00', to: '07:00' } } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/notification-policy', { version: p.version, body: { ...base, quiet: { from: '22:00' } } }))).toBe('422:validation_failed');
+    await api.post('/__mock/acting-delegate', { body: { on: true } });
+    expect(await errCode(api.put('/settings/notification-policy', { version: p.version, body: { ...base, quiet: { from: '22:00', to: '07:00' } } }))).toBe('403:delegate_forbidden');
+    await api.post('/__mock/acting-delegate', { body: { on: false } });
+  });
 });
 
 describe('log retention', () => {
