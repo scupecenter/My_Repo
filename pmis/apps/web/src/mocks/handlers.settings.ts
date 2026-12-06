@@ -2382,6 +2382,11 @@ export const settingsHandlers = [
           if (!['templates', 'uploads', 'exports', 'master_import'].includes(k)) errs.push({ path: `${path}/default_view/${k}`, code: 'unknown_key' });
           else if (!['cards', 'rows', 'table', 'compact'].includes(String(v[k]))) errs.push({ path: `${path}/default_view/${k}`, code: 'invalid' });
         }
+      } else if (name === 'status_menu') {
+        for (const k of Object.keys(o)) {
+          if (!['enabled'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'dash_number_format') {
         for (const k of Object.keys(o)) {
           if (!['grouping', 'arabic_digits'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

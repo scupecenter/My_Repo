@@ -43,6 +43,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.4953 (2026-11-29): LI-3, a status menu on register rows (migration 1059, mirror `db/sql/1059_status_menu.sql`). Additive. The interface features setting gains the section `status_menu` {`enabled`}, default false. No other operation changes.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
@@ -32456,6 +32457,12 @@ components:
         mode: { type: string, enum: [popover, side_panel] }
         width: { type: string, enum: [narrow, medium, wide] }
         show_tabs: { type: boolean }
+    UiStatusMenu:
+      type: object
+      description: '0.15.4953: 0.15.4953: the status chip of a register row opens the transitions its workflow allows (Settings > Screens > Interface).'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
     UiRowQuick:
       type: object
       description: '0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface).'
@@ -32564,12 +32571,13 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first]
+      required: [avatars, new_badge, inbox, panel, data_hub, status_menu, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
+        status_menu: { $ref: '#/components/schemas/UiStatusMenu' }
         row_quick: { $ref: '#/components/schemas/UiRowQuick' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
@@ -32597,6 +32605,7 @@ components:
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
         inbox: { $ref: '#/components/schemas/UiInbox' }
         data_hub: { $ref: '#/components/schemas/UiDataHub' }
+        status_menu: { $ref: '#/components/schemas/UiStatusMenu' }
         row_quick: { $ref: '#/components/schemas/UiRowQuick' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
