@@ -6,6 +6,7 @@ import {
 } from "@/api/dashboardSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
+import { Select } from '@/components/Select';
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 
@@ -44,7 +45,7 @@ export function CurveSource() {
       </p>
       <label className="block text-sm">
         {t("curveSource.source")}
-        <select
+        <Select
           className="input mt-1 w-48"
           data-testid="curve-source-source"
           value={cur}
@@ -55,7 +56,7 @@ export function CurveSource() {
               {t(`curveSource.${d}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <UnsavedGuard
         scope="settings"
