@@ -138,6 +138,7 @@ const npBody = () => ({
 let npLastTest = 0;
 let escState: { version: number; steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] } = { version: 0, steps: [] };
 const npHandlers = [
+  http.get(`${B}/me/mention-groups`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Site Teams', token: 'site-teams', members: 4 }] }); }),
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
     const g = guard(); if (g) return g;

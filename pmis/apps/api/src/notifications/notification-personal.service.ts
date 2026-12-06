@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
+import { GROUP_SLUG_SQL } from '../common/mentions';
 import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
@@ -105,6 +106,17 @@ export class NotificationPersonalService {
   decisions(_auth: AuthContext): Promise<Json> {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     return this.run<Json>(Prisma.sql`SELECT notif_my_decisions(50) AS r`);
+  }
+
+  /** 0.15.739: the groups the caller belongs to, for mentioning (only the caller's own groups, so no other group name is shown). */
+  async myMentionGroups(_auth: AuthContext): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    const rows = await this.db.tx.$queryRaw<{ id: string; name: string; token: string; members: number }[]>(Prisma.sql`
+      SELECT g.id::text AS id, g.name, ${GROUP_SLUG_SQL} AS token,
+             (SELECT count(*)::int FROM group_members x WHERE x.group_id = g.id) AS members
+      FROM groups g JOIN group_members m ON m.group_id = g.id
+      WHERE m.user_id = public.app_actor() AND g.is_active AND NOT g.is_system_admins ORDER BY g.name LIMIT 100`);
+    return { items: rows };
   }
 
   org(_auth: AuthContext): Promise<Json> {
