@@ -1,12 +1,12 @@
 # STATUS
 
-Generated from the master list on 2026-12-06 (10:41 EET export). One row per item: current status and the pull requests carrying it. 4165 items.
+Generated from the master list on 2026-12-06 (11:05 EET export). One row per item: current status and the pull requests carrying it. 4167 items.
 
 ## Remaining five plan items — executor detail
 
-Plan count remains 8. The five end-phase items below are detailed so any executor can run them without guessing; ASVS Level 3 is one item, and final tests include load test and penetration test as subpoints. The other three plan items are not detailed here.
+Plan count is 5. The five end-phase items below are detailed so any executor can run them without guessing; ASVS Level 3 is one item, and final tests include load test and penetration test as subpoints. Stage documents (PR #3364), identity census, Document Library final delete and level/point binding, and repository cleanup are executing now and are not plan items; see HANDOVER.md for their canonical state and do not duplicate their builds.
 
-Remaining five plan items — executor detail (items 1-5 above; items 6-8 are not detailed here):
+Remaining five plan items — executor detail (items 1-5 above):
 
 Common conditions for all five: start only in the end phase on a frozen final candidate merged on `main`; record the candidate SHA in every report; take/verify a dated backup first; use synthetic/test data unless a step explicitly says otherwise; never put passwords, tokens, reset links or secret values in evidence; log every defect as a separate tracked item, fix it in a ready (non-draft) PR through checks/audit/merge, then retest on the new merged SHA; a candidate change restarts every affected check. No item below is executed, and none is removed from the plan, until its success criteria and evidence are complete and signed off.
 
@@ -50,19 +50,22 @@ Common conditions for all five: start only in the end phase on a frozen final ca
    - Success criteria: each of m102, m109, m111, m112 has a written verdict with evidence; zero unresolved fails; converted gaps merged and retested; owner sign-off recorded.
    - Evidence: dated review note listing each code, source definition, criterion, verdict, evidence links/SHA, converted items if any and sign-off.
 
-
-
 | Item | Status | PR |
 |---|---|---|
 | A1-18 | In progress | #2976 |
+| A1-19 | Done |  |
 | A11Y-FIX-2617 | In progress | #2617 open |
 | ACCESS-SCREENS-GAPS | In progress | #2611 open |
 | AGR-CHART-ENTRANCE-ANIM | In progress | #1905 #2903 #2897 open |
+| AGR-DOCS-REMOVE-PILOT | Done | #2901 merged, #2902 merged |
 | AGR-FROZEN-COLS-SITEHUB | In progress | #2905 open |
+| AGR-HEADER-ALIGN | Done | #2900 MERGED 13:28 (74030a3faf) |
 | AGR-LINK-BEFORE-SUBMIT | In progress | #2899 open |
+| AGR-UPLINK-NOT-READY | Done | #2906 merged |
 | AGR-UPLOAD-POLICY-SETTING | In progress | #1486 #2911 open |
 | AH-02 | In progress | #3183 |
 | AH-06 | In progress | #3076 |
+| AH-26 | Done |  |
 | AH-32 | In progress | #3185 |
 | AH-45 | In progress | #3312 |
 | AH-52 | In progress | #3222 |
@@ -110,6 +113,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | AH71-G-C5 | In progress | #3049 |
 | AH71-G-C6 | In progress | #3058 |
 | AH71-G-C7 | Superseded | #3047 |
+| AH71-G-C8 | Done |  |
 | AH71-G-C9 | In progress | #3048 |
 | AH72-I1 | Superseded | #3061, #3070 |
 | AH72-I2 | In progress | #3044 |
@@ -120,7 +124,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | AH72-I7 | In progress | #3186, #3139 |
 | AI-1 | In progress | #1784 open, #1785 open, #1786 open, #1787 open, #1788 open, #1795 open, #1796 open, #1797 open, #1798 open, #1799 open |
 | AI-2 | In progress | #1788 open, #1795 open, #1799 open, #1811 open |
-| AI-3 | In progress | #2177 merged, #1900 open, #2000 open, #2001 open, #2002 open |
+| AI-3 | In progress | #2177 merged, #1900 merged, #2000 open, #2001 open, #2002 open, #3349 merged |
 | ALERT-ROLE-1948 | In progress | #2641 open |
 | ARIA-LABELS | In progress | #2617 #2637 #2641 #2649 #2655 #2664 #2672 #2674 #2678 #2683 #2702 #2703 |
 | ASK-1 | In progress | #1949 |
@@ -128,11 +132,13 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | ASK-3 | In progress | #1986 |
 | ASK-4 | In progress | #1797 |
 | ASK-5 | In progress | #3249 |
-| AT-01 | In progress | #2980 open |
+| AT-01 | Done | #2980 merged |
+| AT-02 | Done | #2969 merged |
 | AU-01 | In progress | #853 open |
 | AU-02 | In progress | #853 open |
 | AUD-AU-09-RETURN-CLAIMED-TASKS | In progress | #3105 open |
-| AUD-DB-04 | In progress | #2879 open |
+| AUD-AU-11-OVERLAP-SKIP | Done |  |
+| AUD-DB-04 | In progress | #2879 merged into stack (#2878 open, not main) |
 | AUD-DB-05 | In progress | #3080 open |
 | AUD-DB-06 | In progress | #2882 open |
 | AUD-DB-10 | In progress | #3083 open |
@@ -142,6 +148,8 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | AUD-MB-02-PHOTO-STAMP | In progress | #2892 (inferred, unverified) |
 | AUD-MB-03-GEOFENCE-RESULT | In progress | #2889, #2929, #2933 |
 | AUD-MB-04-CAMERA-SIGNATURE | In progress | #2894 |
+| AUD-MENU-HIDE-PER-USER | Done |  |
+| AUD-RG-ASB-D8-PAC-LINK | Done | #2912 |
 | AUD-RG-CHG-APPROVAL-EFFECTS | In progress | #2909 |
 | AUD-RG-GEC-EXACTLY-ONE-ROW | In progress | #2836 (rename, open) |
 | AUD-RG-HLC-D52-FIBER-ALERT | In progress | #2904 |
@@ -149,23 +157,32 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | AUD-RG-PRC-PR-TO-PO-WD | In progress | #2907 |
 | AUD-RG-QI-ITP-READY-BLOCKING | In progress | #3195 |
 | AUD-RG-RDY-CALCS | In progress | #3092 open |
-| AUD-RG-RSK-CREATE-ISSUE | In progress | #2917 |
+| AUD-RG-RSK-CREATE-ISSUE | Done | #2917 merged |
 | AUD-RG-RSK-LEVEL-BANDS | In progress | #3252 open (ready) |
 | AUD-RG-WH-SUMMARY-SHORTFALL | In progress | #2908 |
 | AUD-SITEMASTER-PENDING-CHIP | In progress | #2890 #2924 open |
 | AUD-SPEC-STALE-WF-MX | In progress | #3079 |
 | AUD-TI-02-GRACE-14D | In progress | #3081 open |
 | AUD-WF-03-DEFAULT-START-TE-MOS | In progress | #3082 open |
+| AUD-WF-03-LOCK-REASON-TEXT | Done |  |
 | AUD-WF-07-COMMENT-EDIT-15MIN | In progress | #3189 |
-| AUD-WH-MOVEMENT-SCREEN-STEP9 | In progress | #2886 #2927 open |
+| AUD-WH-MOVEMENT-SCREEN-STEP9 | In progress | #2886 open, #3357 merged |
 | AUD-WIDE-VIEW-VISUAL-REVIEW | In progress | #2893 #2890 open |
+| AUD-WRITETHROUGH-WORKVIEW-2E | Done |  |
+| AUDIT-1050-1099 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1100-1199 | In progress | #1000 open, #1123 closed, #1164 closed, #1756 open, #1997 open |
 | AUDIT-1200-1299 | In progress | #988 open, #1065 open, #1069 open, #1168 open, #1203 open, #1207 closed, #1214 open, #1224 open, #1229 open, #1238 open, #1242 open, #1245 closed, #1253 open, #1261 open, #1262 closed, #1263 closed, #1264 open, #1265 open, #1267 open, #1269 open, #1272 open, #1273 open, #1274 open, #1276 open, #1278 open, #1281 open, #1293 open, #1620 open |
+| AUDIT-1300-1399 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1400-1499 | In progress | #1404 closed, #1409 merged into a branch, not main, #1417 closed, #1418 open, #1423 open, #1426 open, #1427 open, #1437 open, #1443 open, #1452 open, #1455 open, #1473 closed, #1481 open, #1482 open, #1486 open, #1489 open, #1494 open, #1495 open, #1496 open, #1500 open, #1503 open, #1512 open, #1517 closed, #1695 open |
-| AUDIT-1500-1599 | In progress | #1500 open, #1505 closed, #1506 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1512 open, #1529 open, #1530 open, #1536 open, #1538 open, #1541 merged, #1543 open, #1560 open, #1569 open, #1571 closed, #1579 open, #1582 open, #1585 open, #1588 open, #1595 open, #1596 open, #1597 open, #1825 open, #1831 open |
+| AUDIT-1500-1599 | In progress | #1500 open, #1505 closed, #1506 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1512 open, #1529 open, #1530 open, #1536 open, #1538 open, #1541 merged, #1543 open, #1560 open, #1569 merged, #1571 closed, #1579 open, #1582 open, #1585 open, #1588 open, #1595 open, #1596 open, #1597 open, #1825 open, #1831 open |
 | AUDIT-1600-1699 | In progress | #900 open, #999 open, #1100 open, #1199 open, #1299 open, #1600 open, #1604 open, #1605 open, #1606 open, #1612 open, #1617 open, #1619 open, #1624 open, #1627 open, #1644 open, #1665 closed, #1675 open, #1800 open |
+| AUDIT-1700-1799 | Done | no PR (audit report row, per main 05:30) |
+| AUDIT-1800-1899 | Done | no PR (audit report row, per main 05:30) |
+| AUDIT-1900-1999 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-2000-2099 | In progress | #2000 open, #2005 open, #2006 open, #2007 open, #2162 open |
 | AUDIT-800-899 | In progress | #803 closed, #828 closed, #842 closed, #852 closed, #854 closed, #860 closed, #878 closed, #1348 open, #1577 open, #1767 open, #1840 open |
+| AUDIT-900-999 | Done | no PR (audit report row, per main 05:30) |
+| AUDIT-FIX-383-799 | Done | no PR (audit report row, per main 05:30) |
 | AUTO-3070-DATECOPY-STARTERS | Superseded | #2075 |
 | AUTO-3070-GAPS | In progress | #3070, #3175 |
 | AUTO-3070-PM-DRAFT-ACTION | Superseded | #3184 |
@@ -178,7 +195,8 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | AUTO-G10 | In progress | #3155 |
 | AUTO-G11 | In progress | #3157 |
 | AUTO-G12 | In progress | #3160 |
-| AUTO-G14 | In progress | #3297 |
+| AUTO-G13-IMPORT-RECALC | In progress | #3329 open |
+| AUTO-G14 | Done | #3297 merged |
 | AUTO-G15 | Superseded | #3160 |
 | AUTO-G2 | In progress | #2075, #2640 |
 | AUTO-G3 | In progress | #2075, #2640 |
@@ -196,15 +214,30 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | AUTO-TASK-SOURCES-SEEDS-4REG | Superseded | #3160 |
 | AUTO-TRIG-BACKBONE | Superseded | #1272, #2172, #1249 |
 | BR-settings-ui-confirmations | In progress | #2733 open (ready) |
+| BRN-01 | Done | branch contained (auditor), no PR |
+| BRN-02 | Done | branch contained (auditor), no PR |
+| BRN-03 | Done | branch contained (auditor), no PR |
+| BRN-04 | Done | branch contained (auditor), no PR |
+| BRN-05 | Done | branch contained (auditor), no PR |
+| BRN-06 | Done | branch contained (auditor), no PR |
+| BRN-07 | Done | branch contained (auditor), no PR |
 | BRN-08 | In progress | #2643 open (ready) |
 | BRN-08-PR | In progress | #2643 open |
+| BRN-09 | Done | branch contained (auditor), no PR |
+| BRN-10 | Done | branch contained (auditor), no PR |
+| BRN-11 | Done | branch contained (auditor), no PR |
+| BRN-12 | Done | branch contained (auditor), no PR |
 | BRN-13 | In progress | #2136 open (ready), auditor to confirm) |
 | BRN-14 | In progress | #2644 open (ready), #3212 |
 | BRN-15 | In progress | #2134 open (ready), #2645 (#2646 closed, contained) |
 | BRN-15A-PR | In progress | #2645 open |
 | BRN-15B-PR | In progress | #2646 closed |
+| BRN-16 | Done | branch contained (auditor), no PR |
+| BRN-17 | Done | branch contained (auditor), no PR |
 | BRN-18 | In progress | #2647 open (ready), #3204 |
 | BRN-18-PR | In progress | #2647 open, #3204 |
+| BRN-19 | Done | branch contained (auditor), no PR |
+| BRN-20 | Done | branch contained (auditor), no PR |
 | BRN-21 | In progress | #2125 open (ready) |
 | BRN-22 | In progress | #2140 open (draft, on hold) |
 | BRN-23 | In progress | #874 open |
@@ -224,10 +257,12 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | C3-04 | In progress | #2970 open |
 | C3-05 | In progress | #2968 open |
 | C3-06 | In progress | #2973 closed; carried by #3004 (open, head 8e250f301313) |
+| C3-07 | Done | #2974 |
 | C3-16 | In progress | #2962 open |
 | C3-19 | In progress | #2965 open |
 | CC-07 | In progress | #1994 open, #1707 open |
 | CC07-M166 | In progress | #1821 open (ready) |
+| CI-PURGE-1 | Done |  |
 | CI-REPAIR | In progress |  |
 | CODE-C3-01 | In progress | #2992 |
 | CODE-C3-02 | In progress | #2982 |
@@ -235,7 +270,9 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | CODE-C3-04 | In progress | #2970 |
 | CODE-C3-05 | In progress | #2968 |
 | CODE-C3-06 | In progress | #3004 |
+| CODE-C3-07 | Done | #2974 MERGED (5868e67a03) |
 | CODE-C3-19 | In progress | #2965 |
+| COMMITTEE-POLICY-MAPPING-REPORT | In progress | #3321 open |
 | COMPONENTS-STATES | In progress | #2638 open |
 | CON-1 | In progress | #2003 |
 | CONTRAST | In progress | #2413 open |
@@ -246,15 +283,19 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | CP-05 | In progress | #3003 open |
 | DASH-OPS-THRESHOLDS | In progress | #2482 open |
 | DAY1-1 | In progress | #2123 open (ready), #2122 open (P-2122) |
+| DAY1-10 | Done | #349 merged |
 | DAY1-11 | In progress | #2174 open (ready) |
-| DAY1-12 | In progress | #2126 open (ready) |
+| DAY1-12 | Done | #2126 merged |
 | DAY1-13 | In progress | #2132 open (ready) |
 | DAY1-14 | In progress | #2118 open |
 | DAY1-15 | In progress | #2155 open (ready) |
 | DAY1-16 | In progress | #2128 open (ready), #2705 open (ready) |
 | DAY1-16b | In progress | #2128 open (ready), #2705 open |
+| DAY1-17 | Done |  |
 | DAY1-18 | In progress |  |
+| DAY1-19 | Done | #679 merged |
 | DAY1-2 | In progress | #2117 open (ready) |
+| DAY1-20 | Done | #474 merged |
 | DAY1-21 | In progress | #2367 open (ready) |
 | DAY1-22 | In progress | #2175 open (ready) |
 | DAY1-23 | In progress | #3321 open |
@@ -262,17 +303,31 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | DAY1-25 | In progress | #2113 open |
 | DAY1-26 | In progress | #2978 open |
 | DAY1-27 | In progress | #1861 open (ready) |
+| DAY1-28 | Done | #374 merged |
+| DAY1-29 | Done |  |
 | DAY1-3 | In progress | #2121 open (ready) |
 | DAY1-30 | In progress | #2809 open (ready) |
+| DAY1-31 | Done |  |
 | DAY1-32 | In progress | #2809 open (ready) |
 | DAY1-33 | In progress | #1348 open (ready) |
+| DAY1-34 | Done | #464 merged |
+| DAY1-35 | Done | #447 merged, #439 merged, #423 merged, #420 merged, #438 merged, #432 merged, #426 merged, #433 merged, #442 merged, #435 merged |
+| DAY1-36 | Done | #454 merged |
+| DAY1-37 | Done | #344 merged |
 | DAY1-38 | In progress | #2150 open (ready) |
 | DAY1-39 | In progress | #2149 open (ready) |
 | DAY1-4 | In progress | #2107 open |
+| DAY1-40 | Done | #414 merged |
+| DAY1-41 | Done | #410 merged, #419 merged, #412 merged, #409 merged, #422 merged, #450 merged |
+| DAY1-42 | Done | #458 merged |
+| DAY1-43 | Done | #458 merged |
 | DAY1-44 | In progress | #2143 open |
+| DAY1-45 | Done | #449 merged |
+| DAY1-46 | Done | #566 merged |
 | DAY1-47 | In progress | #2144 open (ready), #684 merged; #686 spec+built on main per main 03:23; #2144 open (ready) |
 | DAY1-48 | In progress | #1628 open (ready), follow-ups #1629 #1635 |
 | DAY1-49 | In progress | #905 open (ready), #1621 open (ready); #2146 open (ready) |
+| DAY1-5 | Done |  |
 | DAY1-50 | In progress | #2178 open |
 | DAY1-50-P2 | In progress | #3268 open (ready) |
 | DAY1-50-P3 | In progress | #3269 open (ready) |
@@ -281,19 +336,30 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | DAY1-8 | In progress | #2820 open |
 | DAY1-9 | In progress | #2176 open (ready) |
 | DB-1 | In progress | #1037 open, #1038 open |
+| DB-2 | Done | #1244 merged |
 | DB-3 | In progress | #876 open, #935 closed, #1042 open, #1767 open, #1820 open |
 | DB-4 | In progress | #1037 open |
 | DB-5 | In progress | #1041 open |
+| DB-6 | Done | #267 merged, #285 merged, #287 merged, #302 merged, #307 merged, #320 merged, #323 merged, #510 merged |
 | DB-AG | In progress | #668 merged, #671 merged, #1048 open, #1049 open, #1050 open |
 | DB-F | In progress | #668 merged, #1137 open, #1147 open, #1154 open, #1168 open |
 | DB-F2 | In progress | #1052 open |
 | DB-H | In progress | #1043 open |
 | DB-IDX | In progress | #1049 open |
 | DB-K | In progress | #1996 open |
+| DB-M | Done | #1218 merged |
+| DB-M2 | Done | #1218 merged, #1456 merged, #1460 merged, #1465 open |
 | DB-N | In progress | #1124 open, #1217 merged |
 | DB-O | In progress | #1046 open |
+| DB-P1 | Done | #1200 merged |
+| DB-P10 | Done | #1234 merged |
 | DB-P10b | In progress | #1234 merged, #1402 merged, #1717 open, #1727 open |
 | DB-P11 | In progress | #1045 open |
+| DB-P12 | Done | #1220 merged |
+| DB-P13 | Done | #1226 merged |
+| DB-P14 | Done | #1235 merged |
+| DB-P15 | Done | #1235 merged, #1239 merged |
+| DB-P16 | Done | #1239 merged, #1241 merged |
 | DB-P2 | In progress | #1200 merged, #1201 open, #1608 open |
 | DB-P3 | In progress | #1206 open, #1608 open, #1611 open |
 | DB-P4 | In progress | #1210 open, #1608 open, #1611 open, #1616 open, #1618 open |
@@ -301,28 +367,44 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | DB-P6 | In progress | #1216 open, #1608 open, #1611 open, #1616 open, #1618 open, #1625 open |
 | DB-P7 | In progress | #1044 open |
 | DB-P8 | In progress | #1047 open, #1909 open |
+| DB-P9 | Done | #1226 merged, #1230 merged |
+| DB-R | Done | #1217 merged, #1422 merged |
 | DB-SECURITY-CASES | In progress | #2948 open (ready), #2940 open (ready) |
+| DB-T | Done | #1244 merged, #1685 open |
+| DB-X | Done | #1208 merged |
+| DB-Y | Done | #434 merged |
 | DE-BATCH-2 | In progress | #1342 #1343 #1345 #1346 open |
 | DEMAND-TRUNC-FLAG | In progress | #2403 open |
+| DEP-1 | Done |  |
+| DI-1 | Done | #884 merged |
 | DI-10 | In progress | #876 open, #952 closed, #1666 open, #1767 open |
 | DI-11 | In progress | #964 open, #982 open |
+| DI-12 | Done | #956 merged |
+| DI-13 | Done | #344 |
 | DI-14 | In progress | #921 open, #1146 open, #1897 open |
 | DI-15 | In progress | #2159 open (ready), #1667 merged |
-| DI-5 | In progress | #898 open, #917 closed, #1686 open, #1872 open, #1876 open |
+| DI-2 | Done | #885 merged |
+| DI-3 | Done | #890 merged |
+| DI-4 | Done |  |
+| DI-5 | In progress | #898 open, #917 closed, #1686 open, #1872 open, #1876 open, #3348 open (ready) |
+| DI-6 | Done | #888 merged |
 | DI-7 | In progress | #1692 open, #1702 open |
 | DI-8 | In progress | #1682 open |
-| DI-9 | In progress | #949 closed, #1666 open, #2090 open |
+| DI-9 | In progress | #949 closed, #1666 closed, #2090 open, #3351 merged (restack of #1666) |
 | DIRTY-REBASE | In progress | #1001 open (ready) |
 | DISMANTLE-API-STREAM | In progress | #2751 open (ready), #2757 open (ready) |
+| DOC-LIB-FINAL-DELETE | In progress |  |
+| DOC-LIB-LEVEL-POINT | In progress |  |
 | DOCFAM-T | In progress | #2157 open (ready) |
 | DOCFAM-T-SCOPE | In progress | #2827 open (ready) |
+| DOCS-FOLLOWUP-3-FILES | Done | #2885 merged |
 | DRIVE-1 | Done |  |
 | DROP-F1-952 | In progress | #2770 #2159 open |
 | DROP-F2-1112 | In progress | #1840 open |
 | DROP-F3-1772-1263 | In progress | #2771 open |
 | DROP-F5-LEFTOVERS | In progress | #2773 #2774 #2775 #2781 #2797 open |
 | DROP-RESTORE-251 | In progress | #2762-#2765 #2767-#2770 open |
-| DROP-RESTORE-591 | In progress | #2767 open |
+| DROP-RESTORE-591 | In progress | #2767 open, #3350 open (restack of #591) |
 | DROP-RESTORE-599 | In progress | #1701 open |
 | DS-1 | In progress | #990 open |
 | DS-10 | In progress | #941 open, #992 open, #1563 open |
@@ -334,6 +416,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | DS-5 | In progress | #1004 open |
 | DS-6 | In progress | #1002 open |
 | DS-7 | In progress | #895 open, #1212 open, #1828 open |
+| DS-8 | Done | #904 merged, #1429 merged |
 | DS-9 | In progress | #1139 open |
 | DS4-BATCH-20-29 | In progress | #2266 open #2270 open #2271 open #2272 open #2273 open #2274 open #2275 open #2276 open #2282 open #2283 open #2284 open #2285 open #2286 open #2288 open #2292 open #2313 open #2315 open #2317 open #2318 open #2319 open #2321 open #2322 open #2327 open #2329 open |
 | E4-FU | In progress | #1993 open |
@@ -365,6 +448,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | ENG-5 | In progress | #1425 merged, #1530 open, #1564 open |
 | ENG-6 | In progress | #1529 open, #1602 merged |
 | ENG-7 | In progress | #1604 open |
+| ENG-8 | Done | #1528 merged |
 | ENG-9 | In progress | #1544 merged, #1545 open |
 | ENG-PROPOSALS | In progress | #3007 |
 | F-10 | Superseded | #2985 |
@@ -380,6 +464,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | F3-151-PARSE-ERROR-PRS | In progress | #1550 #1641 #1741 #1760 #1897 #1992 #2792 #1020 #1182 #1541 #1549 #1595 #421 #1355 (parse fixes) |
 | F5-23-DUP-CLAIM-GROUPS | In progress | #3321 open |
 | F5-88-CONTRACT-COLLISIONS | In progress | #3321 open |
+| F6-I18N-ASYMMETRY | Done |  |
 | F7-TESTS | In progress | #2229 open (ready) |
 | F8-1406-ALIGNMENT-CHECK | In progress | #2800 open |
 | F8-P1-1415 | In progress | #2803 open |
@@ -389,7 +474,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | FINAL-C2 | In progress | #1117 merged, #1136 merged, #1562 open |
 | FINAL-C3 | In progress | #805 open, #807 open, #930 open, #932 open, #951 open, #1067 open, #1071 open |
 | FINAL-C4 | In progress | #1065 open, #1073 open, #1074 open, #1076 open, #1881 open |
-| FINAL-C5 | In progress | #414 merged, #599 closed, #876 open, #1108 open, #1120 closed, #1598 open, #1701 open, #1767 open |
+| FINAL-C5 | In progress | #414 merged, #599 closed, #876 open, #1108 open, #1120 closed, #1598 open, #1701 open, #1767 open, #2769 open, #3359 open (ready, restack of #1120) |
 | FINAL-CHECK | In progress | #778 closed, #1209 open, #1215 open, #1709 open, #1710 open |
 | FINAL-D1 | In progress | #1258 merged, #1261 open, #1262 closed, #3338 |
 | FINAL-D1b | In progress | #987 open, #998 merged, #1168 open, #1229 open, #1258 merged |
@@ -424,6 +509,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | FINAL-S4 | In progress | #1060 open |
 | FINAL-S5 | In progress | #1058 open, #1472 merged, #1480 open |
 | FINAL-T1 | In progress | #1061 open |
+| FINAL-T2 | Done | #1053 merged, #1449 merged |
 | FINAL-T3 | In progress | #652 merged, #654 merged, #766 open (ready), #1057 open (ready), #1272 open (ready), #1473 closed, #2156 open (ready) (spec carrier), #1739 open (ready), #1789 open (ready) |
 | FINAL-T4 | In progress | #1452 open (ready) |
 | FINAL-T5 | In progress | #1061 open, #1459 closed, #1478 open, #1483 closed, #1491 closed, #1502 merged, #1508 merged, #1512 open |
@@ -450,8 +536,9 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | FR-2 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #876 open, #878 closed, #1718 closed, #1720 open, #1723 open, #1767 open |
 | FR-3 | In progress | #876 open, #1222 open, #1767 open, #1815 open |
 | FR-4 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #1470 open, #1485 open, #1490 open, #1497 open, #1501 open, #1505 closed, #1506 open |
-| FR-5 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #886 open, #1778 open, #1782 open, #1780 open, #1781 open |
-| FR-6 | In progress | #876 open, #919 open, #1141 open, #1479 merged, #1481 open, #1504 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1767 open, #1825 open, #1831 open, #1852 open |
+| FR-5 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #886 open, #1778 open, #1782 open, #1780 merged into stack (not main), #1781 open |
+| FR-6 | In progress | #876 open, #919 open, #1141 open, #1479 merged, #1481 open, #1504 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1767 open, #1825 closed, #1831 open, #1852 open, #3355 open (restack of #1825) |
+| FR-7 | Done | #1225 merged, #1476 merged |
 | FR-8 | In progress | #1252 merged, #1676 open |
 | FR-9 | In progress | #1254 merged, #1683 open |
 | FT-01 | In progress | #3053 |
@@ -484,9 +571,9 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | FT-28 | In progress | #3326 |
 | FT-29 | In progress | #3326 |
 | FT-30 | In progress | #3326 |
-| FT-31 | In progress | #3317 |
-| FT-32 | In progress | #3345 open (ready) |
-| FT-33 | In progress | #3360 open (ready) |
+| FT-31 | Done | #3317 merged |
+| FT-32 | In progress | #3345 open (ready), #3363 open (ready, Part 2 approvals/releases) |
+| FT-33 | In progress | #3360 open ready (slice 1 settings/sync core) |
 | FT-34 | In progress | #3325; #3336 |
 | FT-35 | In progress | #3320, #3332 |
 | FT-36 | In progress | #3320, #3331 |
@@ -499,6 +586,8 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | FT-43 | In progress | #3325 |
 | FT-44 | In progress | #3320, #3331 |
 | FU-117 | In progress | #877 open (ready) |
+| G-1 | Done | #963 merged |
+| G-10 | Done | #1988 merged |
 | G-11 | In progress | #1954 open |
 | G-12 | In progress | #980 open, #1143 open, #1144 open, #1984 open |
 | G-13 | In progress | #1971 open |
@@ -541,12 +630,15 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | GR-16 | In progress | #1925 open |
 | GR-2 | In progress | #971 open |
 | GR-3 | In progress | #972 open, #1134 merged |
+| GR-4 | Done | #973 merged, #1425 merged |
 | GR-5 | In progress | #980 open, #1134 merged |
 | GR-5P | In progress | #980 open (ready) |
 | GR-6 | In progress | #974 open |
+| GR-7 | Done | #998 merged |
 | GR-7c | In progress | #979 open |
 | GR-8 | In progress | #975 open, #1134 merged |
 | GR-9 | In progress | #976 open |
+| HELD-SNAG-1 | Done |  |
 | HOLD-1036-VIEWSUBS | In progress | #1036 open (ready) |
 | HOLD-1168-RLS | In progress | #1168 open (ready) |
 | HOLD-1214 | In progress | #1214 |
@@ -562,15 +654,17 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | HOLD-1530 | In progress | #1530 draft |
 | HOLD-1536 | In progress | #1536 open (ready) |
 | HOLD-1538 | In progress | #1538 open (ready) |
+| HOLD-1541 | Done | #1541 open (ready) |
 | HOLD-1543 | In progress | #1543 open |
 | HOLD-1545 | In progress | #1545 open (ready) |
 | HOLD-1560 | In progress | #1560 open (ready) |
-| HOLD-1569 | In progress | #1569 open (ready) |
+| HOLD-1569 | Done | #1569 merged |
 | HOLD-1577 | In progress | #1577 open (ready) |
 | HOLD-1588 | In progress | #1588 open (ready) |
 | HOLD-1595 | In progress | #1595 open (ready) |
 | HOLD-1597 | In progress | #1597 open (ready) |
 | HOLD-1606 | In progress | #1606 open (ready) |
+| HOLD-1612 | Done | #1612 merged |
 | HOLD-1636 | In progress | #1636 open (ready) |
 | HOLD-1664 | In progress | #1664 open (ready) |
 | HOLD-1694 | In progress | #1694 open (ready) |
@@ -584,6 +678,8 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | HOLD-982-IMPORT | In progress | #982 open (ready) |
 | HOLD-983-ROLLUP | In progress | #983 open (ready) |
 | HOLD-AUTH-DOCS-LICENSE-MOVE | In progress | #3322 open (ready) |
+| HOLD-BACKUP-NIGHTLY | Done |  |
+| HOLD-COMPLETION-CRITERION | Done |  |
 | HOLD-DAY1-33-TESTCOL | In progress | #2180 open (ready) |
 | HOLD-EMAIL-RESET-TEST | Plan |  |
 | HOLD-END-OF-WORK-ITEMS | Plan |  |
@@ -591,7 +687,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | HOLD-FINAL-TESTS | Plan |  |
 | HOLD-FORMAT-CONFLICT | In progress |  |
 | HOLD-GRANT-TEMPLATE | In progress | #1188 open (ready) |
-| HOLD-MULTI-PROJECT | In progress | #2488 open (ready, stacked) |
+| HOLD-MULTI-PROJECT | In progress | #2488 open ready |
 | HOLD-R2-12-PUBLIC-SHARE-LINKS | In progress | #2860, #2859 |
 | HOLD-REC-4-8-AS-BUILT-SERIALS | In progress | #3323 |
 | HOLD-REC-4-8-CAR-DISPATCHER-REFS | In progress | #3323 |
@@ -604,11 +700,13 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | HOLD-REC-4-8-RF-DESIGN-PER-SECTOR | In progress | #3323 |
 | HOLD-REC-4-8-RISKS-AFFECTED-SITES | In progress | #3323 |
 | HOLD-REC-4-8-RISKS-APPETITE | In progress | #3323 |
+| HOLD-REC-4-8-STRUCTURAL | Superseded |  |
 | HOLD-ZAP | Plan |  |
 | I18N-ALL-HEADS | In progress | #2557 #2559 #2560 #2562 #2563 #2572 #2575 |
 | I18N-ERRORS-ALL | In progress | #2708 open |
-| IDENTITY-CENSUS | Plan |  |
+| IDENTITY-CENSUS | In progress |  |
 | INVITE-EXPIRY-2826 | In progress | #2826 draft |
+| K5-COMPANY-SCORE | Done | on main |
 | KEYBOARD-ALT-1923 | In progress | #2637 (carrier; depends on #1923 merging first) |
 | KEYBOARD-PLAN-PIN | In progress | #2637 open |
 | L-A1 | In progress | #1423 open, #1426 open |
@@ -661,6 +759,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | LNK-38 | In progress | #2068 open |
 | LNK-39 | In progress | #2111 open |
 | LNK-4 | In progress | #2067 open (ready) |
+| LNK-4-CRIT | Done |  |
 | LNK-40 | In progress | #2095 open |
 | LNK-5 | In progress | #2076 open (ready) |
 | LNK-8 | In progress | #2065 open |
@@ -673,13 +772,247 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | LNK-S5 | In progress | #2105 open (ready) |
 | LS-1 | In progress | #1772, #1764 open (ready), #1766 open (ready) |
 | LS-2 | In progress | #861 open, #1236 merged, #1525 open, #1527 open |
+| LS-3 | Done | #1107 merged |
 | LS-4 | In progress | #871 open |
+| LS-5 | Done | #1236 merged |
+| LS-6 | Done | #1240 merged |
 | LZ-1 | In progress | #1999 open |
 | M-2 | In progress | #3187 |
+| m001 | In progress | migrations 0051/0037/0060 on main, #3178 |
+| m002 | Done | #355 merged |
+| m003 | Done | #344 merged |
+| m004 | Done | #475 merged, #528 merged |
+| m005 | In progress | #456 merged, #457 merged, #1468 open, #1486 open |
+| m006 | Done | #460 merged |
+| m007 | In progress | #568 merged, #690 open, #3197 |
+| m008 | Done | #438 merged, #439 merged |
+| m009 | Done | #273 merged, #397 merged, #400 merged |
+| m010 | Done | #216 merged, #231 merged, #232 merged, #234 merged, #235 merged, #471 merged |
+| m011 | Done | #228 merged, #233 merged, #413 merged, #527 merged |
+| m012 | Done | #470 merged |
+| m013 | Done | #346 merged, #460 merged |
+| m014 | Done | #345 merged |
+| m015 | Done | #427 merged |
+| m016 | Done | #454 merged |
+| m017 | Done | #549 merged, #554 merged |
+| m018 | In progress | #551 open, #559 open |
+| m019 | In progress | #497 merged, #512 open |
+| m020 | In progress | #553 merged, #555 open, #561 merged |
+| m021 | In progress | #556 merged, #1639 open, #1646 open, #1652 open |
+| m022 | Done | #521 merged |
+| m023 | Done | #258 merged, #259 merged |
+| m024 | Done | #226 merged |
+| m025 | Done | #214 merged |
+| m026 | Done | #359 merged, #406 merged, #417 merged, #437 merged, #445 merged, #524 merged, #525 merged, #567 merged |
+| m027 | Done | #352 merged |
+| m028 | Done | #348 merged, #402 merged |
+| m029 | Done | #296 merged |
+| m030 | Done | #314 merged, #330 merged, #336 merged, #449 merged |
+| m031 | Done | #337 merged, #343 merged, #368 merged, #455 merged, #487 merged |
+| m032 | Done | #471 merged, #476 merged, #481 merged, #485 merged, #491 merged, #494 merged, #502 merged, #507 merged |
+| m033 | Done | #444 merged, #451 merged, #453 merged |
+| m034 | Done | #473 merged |
+| m035 | Done | #505 merged |
+| m036 | Done | #371 merged, #441 merged, #448 merged |
+| m037 | Done | #413 merged, #527 merged |
+| m038 | Done | #513 merged, #515 merged |
+| m039 | Done | #511 merged, #514 merged, #516 merged |
+| m040 | Done | #246 merged, #248 merged, #249 merged, #257 merged, #262 merged, #283 merged, #303 merged |
+| m041 | Done | #247 merged, #248 merged, #292 merged |
+| m042 | Done | #239 merged, #240 merged, #243 merged, #245 merged, #278 merged, #310 merged, #332 merged, #469 merged |
+| m043 | Done | #266 merged, #340 merged, #405 merged |
+| m044 | Done | #263 merged |
+| m045 | Done | #298 merged |
+| m046 | Done | #517 merged |
+| m047 | In progress | #466 open |
+| m048 | In progress | #360 merged, #490 merged, #548 open, #1867 open |
+| m049 | Done | #375 merged, #399 merged, #547 merged |
+| m050 | Done | #216 merged, #257 merged, #303 merged, #443 merged, #495 merged, #501 merged |
+| m051 | Done | #508 merged, #526 merged |
+| m052 | Done | #492 merged, #522 merged, #530 merged |
+| m053 | Done | #472 merged, #550 merged |
+| m054 | Done | #362 merged, #364 merged, #488 merged, #499 merged, #500 merged, #600 merged |
+| m055 | Done | #340 merged, #354 merged |
+| m056 | Done | #509 merged, #552 merged |
+| m057 | Done | #284 merged, #316 merged, #414 merged |
+| m058 | Done | #601 merged, #609 merged |
+| m059 | In progress | #276 merged, #598 open, #3202 |
+| m061 | Done | #221 merged, #278 merged |
+| m062 | Done | #219 merged |
+| m063 | Done | #474 merged |
+| m064 | Done | #272 merged, #285 merged, #287 merged, #292 merged, #302 merged, #307 merged, #320 merged, #323 merged |
+| m065 | Done | #277 merged, #486 merged, #560 merged |
+| m066 | Done | #458 merged, #461 merged, #465 merged, #478 merged |
+| m067 | Done | #465 merged, #478 merged |
+| m068 | Done | #434 merged, #592 merged, #594 merged |
+| m069 | Done | #265 merged, #306 merged, #311 merged |
+| m070 | In progress | #446 merged, #452 open (ready), #577 merged |
+| m071 | In progress | #585 open, #591 closed, #597 merged, #605 merged, #613 open, #1818 open, #1819 open, #1820 open |
+| m072 | Done | #618 merged |
+| m073 | Done | #574 merged |
+| m074 | In progress | #646 open, #650 closed, #655 closed, #672 closed, #1684 open, #1698 open, #1721 open |
+| m075 | In progress | #646 open, #650 closed, #655 closed, #665 closed, #672 closed, #1684 open, #1698 open |
+| m076 | In progress | #646 open, #650 closed, #655 closed, #1684 open, #1698 open, #1871 open, #1721 open |
+| m077 | In progress | #646 open, #650 closed, #655 closed, #1684 open, #1698 open |
+| m078 | In progress | #1994 open |
+| m079 | Done | #220 merged, #274 merged, #291 merged, #331 merged, #349 merged, #358 merged |
+| m080 | Done | #339 merged, #462 merged, #464 merged, #468 merged |
+| m081 | Done | #305 merged, #328 merged, #337 merged, #467 merged |
+| m082 | Done | #361 merged, #366 merged, #374 merged, #415 merged, #416 merged, #418 merged, #483 merged, #564 merged |
+| m083 | Done | #420 merged, #423 merged, #426 merged, #432 merged, #433 merged, #435 merged, #442 merged, #447 merged |
+| m084 | Done | #218 merged, #270 merged, #562 merged |
+| m085 | Done | #227 merged, #236 merged, #237 merged, #264 merged |
+| m086 | Done | #222 merged, #223 merged, #224 merged, #293 merged, #300 merged, #304 merged, #321 merged, #325 merged, #327 merged, #367 merged, #479 merged |
+| m087 | Done | #493 merged |
+| m088 | In progress | #554 merged, #581 open, #604 merged, #632 open |
+| m089 | Done | #595 merged, #603 merged, #606 merged, #607 merged, #612 merged, #614 merged |
+| m090 | In progress | #498 open, #504 open, #558 open |
+| m091 | Done | #225 merged, #233 merged, #244 merged |
+| m092 | Done | #428 merged, #444 merged, #451 merged, #453 merged |
+| m094 | Done | #458 merged, #580 merged, #713 merged, #743 merged |
+| m095 | Done | #482 merged, #557 merged, #560 merged |
+| m096 | In progress | #523 open |
+| m097 | In progress | #572 merged, #586 open, #588 merged, #589 merged, #590 merged, #596 closed, #3194 |
+| m098 | Done | #288 merged, #326 merged, #333 merged, #342 merged, #357 merged |
+| m099 | Done | #376 merged, #377 merged, #378 merged, #379 merged, #448 merged |
 | M1 | In progress | #1916 open |
 | M10 | In progress | #1991 open |
+| m100 | Done | #496 merged, #563 merged, #635 merged, #660 merged, #661 merged, #662 merged, #820 merged, #831 merged |
+| m101 | Done | #477 merged, #501 merged |
+| m103 | Done | #408 merged, #410 merged, #412 merged, #419 merged, #422 merged |
+| m104 | Done | #217 merged, #286 merged, #350 merged, #363 merged, #370 merged, #396 merged, #401 merged |
+| m105 | Done | #463 merged, #626 merged |
+| m106 | Done | #380 merged, #404 merged, #411 merged, #450 merged |
+| m108 | Done | repo setting, no PR (not re-verifiable anonymously) |
 | M11 | In progress | #1920 open |
+| m110 | In progress | #373 merged, #381 merged, #382 merged, #383 merged, #384 merged, #385 merged, #386 merged, #387 merged, #388 open (ready), #389 merged, #390 merged, #391 merged, #392 merged, #393 merged, #394 merged, #395 merged |
+| m113 | In progress | #933 merged, #1011 merged, #1148 open |
+| m114 | Done | #509 merged |
+| m115 | Done | #637 merged |
+| m116 | Done | #330 merged, #624 merged |
+| m117 | In progress | #523 open |
+| m118 | Done | #160 merged, #638 merged |
+| m119 | Done | #469 merged, #639 merged |
+| m120 | Done | #332 merged |
+| m121 | Done | #503 merged |
+| m122 | Done | #336 merged |
+| m123 | Done | #506 merged |
+| m124 | In progress | #455 merged, #487 merged, #876 open, #1471 merged, #1493 closed, #1498 closed, #1503 open, #1555 open, #1767 open |
+| m125 | Done | #640 merged |
+| m126 | Done | #642 merged |
+| m127 | Done | #643 merged |
+| m128 | Done | #644 merged |
+| m130 | Done | #263 merged |
+| m132 | Done | #298 merged |
+| m133 | Done | #517 merged |
+| m135 | In progress | #466 open |
+| m136 | Done | #518 merged |
+| m137 | Done | #277 merged, #560 merged |
+| m138 | Done | #519 merged |
+| m139 | Done | #520 merged |
+| m140 | Done | #521 merged |
+| m141 | Done | #522 merged |
+| m142 | In progress | #598 open, #3202 |
+| m143 | Done | #496 merged, #563 merged |
+| m144 | Done | #371 merged, #441 merged, #448 merged, #456 merged |
+| m145 | Done | #310 merged |
+| m146 | Done | #332 merged |
+| m147 | Done | #799 merged |
+| m148 | Done | #360 merged |
+| m149 | Done | #756 merged |
+| m150 | Done | #271 merged, #272 merged, #273 merged, #274 merged, #275 merged, #276 merged, #279 merged, #280 merged |
+| m151 | Done | #272 merged, #277 merged, #285 merged, #287 merged, #292 merged, #302 merged, #307 merged, #320 merged |
+| m152 | Done | #293 merged, #300 merged, #304 merged, #305 merged, #306 merged, #309 merged, #315 merged, #318 merged, #319 merged, #321 merged, #325 merged, #327 merged, #329 merged, #331 merged |
+| m153 | Done | #294 merged, #295 merged, #297 merged, #299 merged, #301 merged, #302 merged, #310 merged, #311 merged |
+| m154 | Done | #615 merged |
+| m155 | In progress | #1556 open (ready) |
+| m156 | Done | #620 merged |
+| m157 | Done | #629 merged |
+| m158 | In progress | #645 open, #1763 open |
+| m159 | In progress | #593 open, #651 merged, #1421 open |
+| m159b | In progress | #618 merged, #651 merged, #681 merged, #804 open (ready) |
+| m159c | Done | #651 merged, #669 merged, #670 merged |
+| m159d | Done | #651 merged, #670 merged |
+| m159e | In progress | #669 merged, #1405 open, #1648 open |
+| m160 | In progress | #620 merged, #648 open |
+| m161 | In progress | #645 open |
+| m162 | Done | #518 merged, #605 merged, #649 merged |
+| m163 | Done | #634 merged |
+| m164 | In progress | #625 open |
+| m165 | In progress | #598 open, #602 open |
+| m166 | In progress | #620 merged, #665 closed, #672 closed, #876 open, #1475 open, #1487 closed, #1499 closed, #1500 open, #1767 open, #1821 open |
+| m167 | In progress | #1405 open (ready) |
+| m168 | Done | #654 merged |
+| m169 | In progress | #625 open, #1708 open |
+| m170 | In progress | #575 merged, #625 open, #627 open, #630 open, #631 open, #1561 merged |
+| m171 | Done | #626 merged |
+| m172 | Done | #647 merged |
+| m173 | Done | #628 merged |
+| m174 | In progress | #598 open, #810 open, #3202 |
+| m175 | In progress | #645 open, #651 merged, #680 closed |
+| m176 | Done | #636 merged |
+| m177 | In progress | #1469 open, #1488 open |
+| m178 | In progress | #1885 open |
+| m179 | In progress | #1772 open |
+| m180 | In progress | #1772 open |
+| m181 | Done | #567 merged |
+| m182 | In progress | #510 merged, #817 open, #3215 |
+| m183 | Done | #511 merged, #652 merged |
+| m184 | In progress | #512 open, #814 merged |
+| m185 | Done | #513 merged, #778 closed, #1679 merged |
+| m186 | Done | #514 merged, #793 merged |
+| m187 | Done | #515 merged |
+| m188 | Done | #516 merged, #815 merged, #816 merged |
+| m189 | In progress | #648 open, #676 merged |
+| m190 | Done | on main |
+| m191 | In progress | #649 merged, #1776 open, #1729 open |
+| m192 | In progress | #631 open |
+| m193 | In progress | #1994 open |
+| m194 | In progress | #679 merged, #1427 open |
+| m195 | Done | #647 merged |
+| m196 | In progress | #633 open |
+| m197 | Done | #682 merged |
+| m198 | Done | #658 merged |
+| m199 | In progress | #582 merged, #583 merged, #584 closed, #585 open, #586 open, #587 merged, #588 merged, #589 merged, #590 merged, #591 closed, #592 merged, #593 open, #594 merged, #596 closed, #597 merged, #599 closed, #602 open, #608 merged, #610 open, #611 merged, #613 open, #667 merged, #673 merged, #674 merged, #683 merged, #685 merged, #687 merged |
 | M2 | In progress | #1918 open |
+| m200 | In progress | #563 merged, #582 merged, #583 merged, #584 closed, #585 open, #586 open, #587 merged, #598 open, #602 open |
+| m201 | In progress | #616 open, #617 open, #619 open, #622 open, #623 merged, #1560 open |
+| m202 | In progress | #572 merged, #573 merged, #574 merged, #575 merged, #576 merged, #577 merged, #578 open, #579 merged, #580 merged, #581 open, #592 merged |
+| m203 | In progress | #653 open |
+| m204 | Done | standing rule, no PR |
+| m208 | In progress | #1112 closed, #1739 open, #1748 open, #1751 open, #1758 open, #1761 open, #1788 open, #1790 open, #1791 open, #1792 open, #1793 open, #1794 open |
+| m215 | Done | standing rule, no PR |
+| m216 | Done | standing rule, no PR |
+| m217 | Done | #229 merged |
+| m218 | Done | #230 merged |
+| m219 | Done | #238 merged |
+| m220 | Done | #260 merged |
+| m221 | Done | #261 merged |
+| m222 | Done | #267 merged |
+| m223 | Done | #268 merged |
+| m224 | Done | #269 merged |
+| m225 | Done | #281 merged |
+| m226 | Done | #334 merged |
+| m227 | Done | #338 merged |
+| m228 | Done | #347 merged |
+| m229 | Done | #365 merged |
+| m230 | Done | #369 merged |
+| m231 | Done | #372 merged |
+| m232 | Done | #398 merged |
+| m233 | Done | #403 merged |
+| m234 | Done | #409 merged |
+| m235 | Done | #424 merged |
+| m236 | Done | #429 merged |
+| m237 | Done | #431 merged |
+| m238 | Done | #436 merged |
+| m239 | Done | #459 merged |
+| m240 | Done | #480 merged |
+| m241 | Done | #489 merged |
+| m242 | Done | #510 merged |
+| m243 | In progress | #531 open |
+| m244 | Done | #241 merged, #250 merged, #252 merged, #253 merged, #254 merged, #255 merged, #256 merged, #289 merged, #308 merged, #313 merged, #317 merged, #335 merged, #341 merged, #351 merged, #356 merged, #407 merged, #425 merged, #533 merged, #535 merged, #537 merged, #538 merged, #540 merged, #542 merged, #544 merged, #546 merged, #571 merged |
+| m245 | In progress | #534 closed, #536 open, #539 merged, #545 open |
+| m246 | Done | #213 merged, #214 merged |
 | M3 | In progress | #1920 open |
 | M4 | In progress | #1915 open |
 | M5 | In progress | #1917 open |
@@ -705,15 +1038,20 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | MF-FR2-CHANGELOG-AR | In progress | #1767 open |
 | MF-GRANT-OUTBOUND-CHANNELS | In progress | #1459 closed, #1483 closed, #1491 closed, #2372 open |
 | MF-REPORTCENTER-I18N | In progress | #650 closed, #655 closed, #1684 open |
-| MF-UNLOCKNOTE-I18N | In progress | #1507 closed, #1509 closed, #1510 closed, #1825 open, #1831 open |
+| MF-UNLOCKNOTE-I18N | In progress | #1507 closed, #1509 closed, #1510 closed, #1825 closed, #1831 open, #3355 open (restack of #1825) |
 | MIG-37-COLLISIONS | In progress | #3321 open |
 | MIG-COLLISIONS | In progress | #3310 |
 | MIG-LEFT-2225 | In progress | #2225 open |
+| MIG-LEFT-791 | Done | #791 merged |
 | ML-01 | In progress | #2997 open |
-| ML-02 | In progress | #2996 open |
+| ML-02 | In progress | #2996 open, #3356 open (ready) |
 | ML-03 | In progress | #2977 open |
-| ML-04 | In progress | #3005 open |
-| ML-05 | In progress | #3002 open |
+| ML-04 | In progress | #3005 open, #3358 open (ready, restack of #3000) |
+| ML-04-DAILYSTEP | Closed carried, awaiting merge | #3005 open |
+| ML-04-RESTORE-VS-3000 | Closed carried, awaiting merge | #3005 open |
+| ML-05 | In progress | #3002 open, #3358 open (ready, restack of #3000) |
+| ML-05-CHECK-VS-3000 | Closed carried, awaiting merge | #3002 open |
+| ML-05-COUNTERS | Closed carried, awaiting merge | #3002 open |
 | ML-06 | In progress | #2994 |
 | ML-07 | In progress | #2988 open |
 | ML-08 | In progress | #2999 |
@@ -734,19 +1072,59 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | MSG-1-GAP6 | In progress | #1916 open (ready), #2005 open, #2006 open, #2007 open |
 | MSG-1-GAP7 | In progress | #2008 open |
 | MSG-1-GAP8 | In progress | #1913 open (ready) |
+| N-001 | Done | #324 merged, #480 merged, #510 merged, #692 merged |
+| N-002 | Done | #691 merged |
 | N-003 | In progress | #707 open (ready) |
+| N-004 | Done | commit 5b1b8d4dc on main (auditor) |
+| N-005 | Done | #702 merged |
 | N-006 | In progress | #808 open |
 | N-007 | In progress | #787 open |
+| N-008 | Done | #710 merged |
+| N-009 | Done | #710 merged |
+| N-010 | Done | #698 merged |
+| N-011 | Done | #780 merged |
 | N-012 | In progress | #806 open |
 | N-013 | In progress | #749 open |
+| N-014 | Done | #750 merged |
 | N-015 | Done | #751 open, #3209 |
 | N-016 | In progress | #723 open, #3205 |
+| N-017 | Done | #754 merged |
+| N-018 | Done | #757 merged |
 | N-019 | In progress | #619 open, #701 open, #811 open, #2340 open, #3203 |
 | N-020 | In progress | #529 closed, #794 open, #1999 open |
 | N-021 | In progress | #788 open |
 | N-022 | In progress | #701 open, #3203 |
+| N-023 | Done | #789 merged |
+| N-024 | Done | #691 merged |
 | N-025 | In progress | #813 open |
+| N-026 | Done | #663 merged, #1258 merged |
+| N-027 | Done | #730 merged |
 | N-028 | In progress | #788 open |
+| N-029 | Done | #775 merged, #1268 merged |
+| N-030 | Done | #699 merged |
+| N-031 | Done | #699 merged |
+| N-032 | Done | #710 merged |
+| N-033 | Done | #703 merged |
+| N-034 | Done | #695 merged |
+| N-035 | Done | #706 merged |
+| N-036 | Done | #721 merged |
+| N-037 | Done | commit 3d115979f on main (auditor) |
+| N-038 | Done | #780 merged, #1412 merged |
+| N-039 | Done | #718 merged |
+| N-040 | Done | #703 merged |
+| N-041 | Done | #700 merged |
+| N-042 | Done | #709 merged |
+| N-043 | Done | commit 614c24bc5 on main (auditor) |
+| N-044 | Done | #765 merged |
+| N-045 | Done |  |
+| N-045G | Done |  |
+| N-045G-CARRIER | Done | #2179 merged |
+| N-046 | Done | #762 merged, #763 merged |
+| N-047 | Done | #724 merged |
+| N-048 | Done | verified on main by auditor, no hash given |
+| N-049 | Done | #720 merged |
+| N-050 | Done | #820 merged |
+| N-051 | Done | #676 merged, #678 merged, #767 merged |
 | N-052 | In progress | #759 open |
 | N-053 | In progress | #788 open |
 | N-054 | In progress | #798 merged, #1013 open, #1774 open |
@@ -754,6 +1132,8 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | N-056 | In progress | #796 open (CONTAINED), #1541 merged, #3227 open (carrier), #3340 |
 | N-057 | In progress | #725 open, #1974 open |
 | N-057-SITE-STAGE-LINKS-HELD | In progress | #1974 open |
+| N-058 | Done | #716 merged |
+| N-059 | Done | #784 merged |
 | N-060 | In progress | #806 open |
 | N-061 | In progress | #790 merged, #1680 open |
 | N-062 | In progress | #1182 open |
@@ -762,26 +1142,61 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | N-064 | In progress | #838 open |
 | N-065 | In progress | #853 open |
 | N-066 | In progress | #577 merged, #613 open, #696 merged |
+| N-067 | Done | #776 merged, #812 merged |
+| N-068 | Done | #694 merged |
+| N-069 | Done | #715 merged |
+| N-070 | Done | #772 merged |
+| N-071 | Done | #727 merged |
 | N-072 | In progress | #777 open |
 | N-073 | In progress | #808 open |
+| N-074 | Done | #719 merged |
 | N-075 | In progress | #599 closed, #803 closed, #1577 open |
+| N-076 | Done | #673 merged, #782 merged |
+| N-077 | Done | #711 merged |
+| N-078 | Done | #761 merged |
 | N-079 | In progress | #805 open |
+| N-080 | Done | #579 merged, #729 merged |
+| N-081 | Done | #687 merged, #764 merged |
+| N-082 | Done | #722 merged |
+| N-083 | Done | #733 merged |
 | N-084 | In progress | #1066 open |
 | N-085 | In progress | #807 open |
 | N-086 | In progress | #588 merged, #590 merged, #725 open |
 | N-087 | In progress | #738 open, #1664 open |
+| N-088 | Done | #697 merged |
+| N-089 | Done | #734 merged |
+| N-090 | Done | #704 merged, #819 open |
 | N-091 | In progress | #766 open |
 | N-092 | In progress | #831 merged, #850 open |
+| N-093 | Done | #414 merged, #755 merged |
+| N-094 | Done |  |
 | N-094-SMS-CAL | In progress | #2817 open (draft) |
+| N-095 | Done | #678 merged, #705 merged, #717 merged, #732 merged, #744 merged |
 | N-096 | In progress | #708 merged, #714 open, #728 merged, #795 open, #801 open, #802 open |
 | N-097 | Done | #753 open, #3211 |
 | N-098 | In progress | #735 open |
+| N-099 | Done | #731 merged |
 | N-100 | In progress | #740 merged, #781 closed, #1264 open, #1998 open |
+| N-101 | Done | #786 merged |
 | N-102 | In progress | #752 merged, #779 open |
 | N-103 | In progress | #606 merged, #840 open |
+| N-104 | Done | #562 merged, #726 merged |
+| N-105 | Done | #726 merged |
+| N-106 | Done | commit a29328d14 on main (auditor) |
+| N-107 | Done | #726 merged |
 | N-108 | In progress | #822 open, #846 open, #3199 |
+| N-109 | Done | #765 merged |
+| N-112 | Done | #727 merged, #747 merged |
+| N-113 | Done | #768 merged, #694 (separate open item of another row, not this row) |
 | N-114 | In progress | #1675 open |
+| N-115 | Done | #603 merged, #809 merged |
+| N-116 | Done | #769 merged |
+| N-117 | Done | #742 merged |
+| N-118 | Done | #774 merged |
+| N-119 | Done | #773 merged |
 | N-120 | In progress | #770 open |
+| N-121 | Done | #746 merged |
+| N-123 | Done | #742 merged |
 | N-124 | In progress | #1912 open |
 | N-125 | In progress | #1946 open |
 | N-126 | In progress | #1921 open |
@@ -846,6 +1261,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1049 | In progress | #1049 open |
 | P-1050 | In progress | #1050 open |
 | P-1052 | In progress | #1052 open |
+| P-1056 | Done | #1056 merged |
 | P-1057 | In progress | #1057 open (ready) |
 | P-1058 | In progress | #1058 open (ready) |
 | P-1059 | In progress | #1059 open |
@@ -866,6 +1282,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1076 | In progress | #1076 open |
 | P-1078 | In progress | #1078 open |
 | P-1079 | In progress | #1079 open |
+| P-1080 | Done | #1080 merged |
 | P-1081 | In progress | #1081 open |
 | P-1082 | In progress | #1082 open |
 | P-1083 | In progress | #1083 open (ready) |
@@ -901,7 +1318,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1116 | In progress | #1007 open (ready) |
 | P-1118 | In progress | #1118 open (ready) |
 | P-1119 | In progress | #1119 open |
-| P-1120 | In progress | #1100 open (ready), #1120 closed |
+| P-1120 | In progress | #1100 open (ready), #1120 closed, #2769 open, #3359 open (ready, restack of #1120) |
 | P-1121 | In progress | #1121 open (ready) |
 | P-1122 | In progress | #1122 open |
 | P-1124 | In progress | #1124 open |
@@ -939,7 +1356,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1160 | In progress | #1160 open (ready) |
 | P-1161 | In progress | #1161 open |
 | P-1162 | In progress | #1162 open (ready) |
-| P-1163 | In progress | #909 open (ready) |
+| P-1163 | Done | #909 merged |
 | P-1165 | In progress | #1165 open (ready) |
 | P-1166 | In progress | #1166 open |
 | P-1168 | In progress | #1100 open (ready) |
@@ -957,6 +1374,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1182 | In progress | #1182 open (ready) |
 | P-1183 | In progress | #1183 open |
 | P-1184 | In progress | #1184 open (ready) |
+| P-1185 | Done | #1185 merged |
 | P-1186 | In progress | #1186 open (ready) |
 | P-1187 | In progress | #1187 open (ready) |
 | P-1188 | In progress | #498 open, #817 open, #912 open, #1015 open, #1100 open, #1188 open, #1455 open, #3215 |
@@ -1059,6 +1477,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1323 | In progress | #1323 open |
 | P-1324 | In progress | #1324 open |
 | P-1325 | In progress | #1325 open (ready) |
+| P-1326 | Done |  |
 | P-1327 | In progress | #1327 open (ready) |
 | P-1328 | In progress | #1328 open (ready) |
 | P-1329 | In progress | #1329 open (ready) |
@@ -1076,12 +1495,14 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1341 | In progress | #1341 open (ready) |
 | P-1342 | In progress | #1342 open (ready) |
 | P-1343 | In progress | #1343 open |
+| P-1344 | Done |  |
 | P-1345 | In progress | #1345 open |
 | P-1346 | In progress | #1399 open (ready) |
 | P-1348 | In progress | #1311 open, #1348 open, #1355 open |
 | P-1352 | In progress | #1352 open |
 | P-1355 | In progress | #1348 open (ready) |
 | P-1356 | In progress | #1356 open (ready) |
+| P-1357 | Done | #1357 open |
 | P-1363 | In progress | #1363 open |
 | P-1364 | In progress | #1364 open |
 | P-1365 | In progress | #1365 open |
@@ -1109,11 +1530,14 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1389 | In progress | #1300 open (ready) |
 | P-1395 | In progress | #1395 open |
 | P-1399 | In progress | #1399 open |
+| P-1401 | Done |  |
 | P-1405 | In progress | #1405 open (ready) |
 | P-1406 | In progress | #1406 open (ready) |
 | P-1408 | In progress | #1408 open (ready) |
 | P-1409 | In progress | #1188 open (ready) |
 | P-1410 | In progress | #1410 open |
+| P-1415 | Done | #1415 merged |
+| P-1416 | Done | #1416 merged (GitHub live search, closed_at 13:21Z) |
 | P-1418 | In progress | #1418 open (ready) |
 | P-1419 | In progress | #1419 open |
 | P-1421 | In progress | #1421 open |
@@ -1132,6 +1556,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1455 | In progress | #1455 open |
 | P-1458 | In progress | #1458 open |
 | P-1461 | In progress | #1461 open (ready) |
+| P-1465 | Done |  |
 | P-1468 | In progress | #1468 open (ready) |
 | P-1469 | In progress | #1469 open (ready) |
 | P-1470 | In progress | #1470 open (ready) |
@@ -1177,6 +1602,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1538 | In progress | #1538 open (ready) |
 | P-1539 | In progress | #1539 open (ready) |
 | P-1540 | In progress | #1540 open (ready) |
+| P-1541 | Done | #1541 merged |
 | P-1543 | In progress | #1543 open |
 | P-1545 | In progress | #1545 open (ready) |
 | P-1546 | In progress | #1546 open |
@@ -1199,7 +1625,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1566 | In progress | #1566 open |
 | P-1567 | In progress | #1567 open |
 | P-1568 | In progress | #1568 open (ready) |
-| P-1569 | In progress | #1569 open |
+| P-1569 | Done | #1569 merged |
 | P-1570 | In progress | #1570 open |
 | P-1571 | In progress | #1607 open (ready) |
 | P-1573 | In progress | #1573 open (ready) |
@@ -1208,7 +1634,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1576 | In progress | #1576 open |
 | P-1577 | In progress | #1577 open (ready) |
 | P-1578 | In progress | #1578 open |
-| P-1579 | In progress | #1569 open (ready) |
+| P-1579 | In progress | #1579 open |
 | P-1580 | In progress | #1580 open (ready) |
 | P-1581 | In progress | #1581 open (ready) |
 | P-1582 | In progress | #1582 open (ready) |
@@ -1236,6 +1662,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1609 | In progress | #1600 open (ready) |
 | P-1610 | In progress | #1600 open (ready) |
 | P-1611 | In progress | #1600 open (ready) |
+| P-1612 | Done | #1612 merged |
 | P-1613 | In progress | #1600 open (ready) |
 | P-1614 | In progress | #1600 open (ready) |
 | P-1615 | In progress | #1600 open (ready) |
@@ -1305,6 +1732,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1682 | In progress | #1600 open (ready) |
 | P-1683 | In progress | #1600 open (ready) |
 | P-1684 | In progress | #1840 open (ready) |
+| P-1685 | Done | #1685 merged |
 | P-1686 | In progress | #1600 open (ready) |
 | P-1687 | In progress | #1600 open (ready) |
 | P-1688 | In progress | #1600 open (ready) |
@@ -1392,7 +1820,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1777 | In progress | #1777 open |
 | P-1778 | In progress | #1770 open (ready) |
 | P-1779 | In progress | #1770 open (ready) |
-| P-1780 | In progress | #1780 open |
+| P-1780 | In progress | #1780 merged into stack (#1778 open, not main) |
 | P-1781 | In progress | #1781 open |
 | P-1789 | In progress | #1789 open (ready) |
 | P-1790 | In progress | #1790 open (ready) |
@@ -1405,6 +1833,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1802 | In progress | #1800 open (ready) |
 | P-1803 | In progress | #1803 open |
 | P-1804 | In progress | #1804 open |
+| P-1805 | Done | #1805 MERGED 12:46 (6a015a433f, git-verified) |
 | P-1807 | In progress | #1807 open |
 | P-1808 | In progress | #1808 open |
 | P-1809 | In progress | #1809 open |
@@ -1423,7 +1852,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1822 | In progress | #1822 open |
 | P-1823 | In progress | #1800 open (ready) |
 | P-1824 | In progress | #1800 open (ready) |
-| P-1825 | In progress | #1800 open (ready) |
+| P-1825 | In progress | #1800 open (ready), #3355 open (restack of #1825) |
 | P-1826 | In progress | #1826 open |
 | P-1827 | In progress | #1827 open |
 | P-1828 | In progress | #1800 open (ready) |
@@ -1452,6 +1881,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1851 | In progress | #1851 open |
 | P-1852 | In progress | #1800 open (ready) |
 | P-1853 | In progress | #1800 open (ready) |
+| P-1854 | Done | #1854 merged |
 | P-1855 | In progress | #1855 open |
 | P-1857 | In progress | #1857 open (ready) |
 | P-1861 | In progress | #1861 open |
@@ -1490,9 +1920,10 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1897 | In progress | #1800 open (ready) |
 | P-1898 | In progress | #1800 open |
 | P-1899 | In progress | #1800 open (ready) |
-| P-1900 | In progress | #1900 open |
+| P-1900 | Done | #1900 merged |
 | P-1901 | In progress | #1901 open |
 | P-1906 | In progress | #1906 open (ready) |
+| P-1907 | Done | #1907 merged |
 | P-1908 | In progress | #1908 open (ready), #3192 |
 | P-1909 | In progress | #1909 open |
 | P-1912 | In progress | #1912 open |
@@ -1552,7 +1983,9 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-1985 | In progress | #1985 open |
 | P-1986 | In progress | #1986 open |
 | P-1987 | In progress | #1987 open (ready) |
+| P-1988 | Done | #1988 merged |
 | P-1994 | In progress | #1994 open (ready) |
+| P-1995 | Done | #1995 merged 5f7e812ff9 |
 | P-1996 | In progress | #1996 open (ready) |
 | P-1997 | In progress | #1997 open (ready) |
 | P-1998 | In progress | #1998 open (ready) |
@@ -1560,6 +1993,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-2000 | In progress | #2000 |
 | P-2001 | In progress | #2001 |
 | P-2003 | In progress | #2003 open |
+| P-2004 | Done | #2004 merged |
 | P-2005 | In progress | #2005 open |
 | P-2006 | In progress | #2006 open |
 | P-2007 | In progress | #2007 open |
@@ -1597,6 +2031,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-2049 | In progress | #2049 open (ready) |
 | P-2050 | In progress | #2050 open (ready) |
 | P-2051 | In progress | #2051 open (ready) |
+| P-2052 | Done | #2052 merged |
 | P-2053 | In progress | #2053 open (ready) |
 | P-2054 | In progress | #2054 open (ready) |
 | P-2055 | In progress | #2055 open |
@@ -1628,6 +2063,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-2084 | In progress | #2084 open (ready) |
 | P-2085 | In progress | #2085 |
 | P-2086 | In progress | #2086 open (ready) |
+| P-2087 | Done | #2087 merged c7fd0ac64b9b; 60-min limit live on main ci.yml |
 | P-2088 | In progress | #2088 open (ready) |
 | P-2089 | In progress | #2089 |
 | P-2090 | In progress | #2090 open (ready) |
@@ -1666,7 +2102,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-2123 | In progress | #2123 |
 | P-2124 | In progress | #2124 |
 | P-2125 | In progress | #2125 open (ready) |
-| P-2126 | In progress | #2126 open (ready) |
+| P-2126 | Done | #2126 merged |
 | P-2127 | In progress | #2127 |
 | P-2128 | In progress | #2128 open |
 | P-2129 | In progress | #2129 |
@@ -1701,19 +2137,35 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-2158 | In progress | #1764 open (ready) |
 | P-2159 | In progress | #2159 |
 | P-2160 | In progress | #2160 open (ready) |
+| P-2161 | Done | #2161 MERGED 13:17 (f56f3ae000, git-verified) |
 | P-2162 | In progress | #2162 open |
+| P-2163 | Done | #2163 open (ready) |
 | P-2164 | In progress | #1922 open (ready) |
 | P-2165 | In progress | #2165 open (ready) |
 | P-2166 | In progress | #2166 open (ready) |
 | P-2167 | In progress | #2167 |
+| P-2168 | Done | #2168 open (ready) |
 | P-2169 | In progress | #2169 open |
+| P-2170 | Done | #2170 open (ready) |
 | P-2171 | In progress | #2171 open (ready) |
 | P-2172 | In progress | #2172 open (ready) |
 | P-2173 | In progress | #2173 open (ready) |
 | P-2174 | In progress | #2174 open (ready) |
 | P-2175 | In progress | #2175 open (ready) |
 | P-2176 | In progress | #2176 open (ready) |
+| P-2177 | Done | #2177 |
+| P-382 | Done | #382 merged |
+| P-383 | Done | #383 merged |
+| P-384 | Done | #384 merged |
+| P-385 | Done | #385 merged |
+| P-386 | Done | #386 merged |
+| P-387 | Done | #387 merged |
 | P-388 | In progress | #388 open, #3214 |
+| P-389 | Done | #389 merged |
+| P-390 | Done | #390 merged |
+| P-391 | Done | #391 merged |
+| P-393 | Done | #393 merged |
+| P-446 | Done | #446 merged |
 | P-452 | In progress | #452 open |
 | P-466 | In progress | #466 open |
 | P-498 | In progress | #498 open |
@@ -1722,8 +2174,10 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-523 | In progress | #523 open |
 | P-531 | In progress | #531 open |
 | P-536 | In progress | #536 open |
+| P-539 | Done | #539 merged |
 | P-545 | In progress | #545 open |
 | P-548 | In progress | #548 open (ready) |
+| P-549 | Done | #549 merged |
 | P-551 | In progress | #551 |
 | P-555 | In progress | #555 open |
 | P-558 | In progress | #558 open |
@@ -1741,6 +2195,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-619 | In progress | #619 open (ready) |
 | P-622 | In progress | #622 open (ready) |
 | P-625 | In progress | #625 open (ready) |
+| P-626 | Done | #626 merged |
 | P-627 | In progress | #627 open |
 | P-630 | In progress | #630 open (ready) |
 | P-631 | In progress | #631 open (ready) |
@@ -1749,24 +2204,36 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-645 | In progress | #645 open |
 | P-648 | In progress | #648 open (ready) |
 | P-653 | In progress | #653 open |
+| P-671 | Done | #671 merged |
+| P-681 | Done | #681 merged |
 | P-690 | In progress | #690 open, #3197 |
+| P-691 | Done | #691 merged |
+| P-698 | Done | #698 merged |
 | P-701 | In progress | #701 open, #3203 |
+| P-708 | Done | #708 merged |
 | P-714 | In progress | #714 open |
 | P-723 | In progress | #723 open (ready), #3205 |
 | P-725 | In progress | #725 open (ready) |
 | P-735 | In progress | #735 open |
+| P-738 | Done | #738 merged |
 | P-749 | In progress | #749 open |
+| P-750 | Done | #750 merged |
 | P-751 | Done | #751 open, #3209 |
 | P-753 | Done | #753 open, #3211 |
 | P-759 | In progress | #759 open |
 | P-760 | In progress | #760 open |
+| P-761 | Done | #761 merged |
+| P-765 | Done | #765 merged |
 | P-766 | In progress | #766 open |
 | P-770 | In progress | #770 |
 | P-771 | In progress | #771 |
+| P-774 | Done | #774 merged |
 | P-777 | In progress | #777 open (ready) |
 | P-779 | In progress | #779 open |
+| P-784 | Done | #784 merged |
 | P-787 | In progress | #787 open |
 | P-788 | In progress | #788 open |
+| P-791 | Done | #791 merged |
 | P-794 | In progress | #794 open |
 | P-795 | In progress | #795 open |
 | P-797 | In progress | #797 open |
@@ -1778,13 +2245,19 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-807 | In progress | #807 open |
 | P-808 | In progress | #808 open |
 | P-810 | In progress | #810 open (ready) |
+| P-811 | Done | #811 merged |
 | P-813 | In progress | #813 open (ready) |
+| P-816 | Done |  |
 | P-817 | In progress | #498 open, #817 open, #912 open, #1015 open, #1188 open, #1455 open, #3215 |
+| P-819 | Done |  |
 | P-821 | In progress | #821 open |
 | P-822 | In progress | #822 open, #3199 |
+| P-823 | Done | #823 merged |
+| P-824 | Done | #824 merged |
 | P-825 | In progress | #825 open, #3213 |
 | P-826 | In progress | #826 open |
 | P-827 | In progress | #827 open |
+| P-829 | Done | #829 merged |
 | P-833 | In progress | #833 open |
 | P-838 | In progress | #838 open |
 | P-840 | In progress | #840 open |
@@ -1807,8 +2280,10 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-876 | In progress | #886 open (ready) |
 | P-881 | In progress | #881 open (ready) |
 | P-883 | In progress | #883 open |
+| P-884 | Done |  |
 | P-886 | In progress | #886 open (ready) |
 | P-891 | In progress | #891 open (ready) |
+| P-892 | Done | #892 merged |
 | P-893 | In progress | #893 open |
 | P-896 | In progress | #896 open (ready) |
 | P-897 | In progress | #897 open |
@@ -1818,7 +2293,8 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-905 | In progress | #905 open (ready) |
 | P-906 | In progress | #906 open |
 | P-907 | In progress | #907 open (ready) |
-| P-909 | In progress | #909 open |
+| P-909 | Done | #909 merged |
+| P-910 | Done | #910 merged |
 | P-912 | In progress | #912 open |
 | P-919 | In progress | #900 open (ready) |
 | P-920 | In progress | #920 open (ready) |
@@ -1865,6 +2341,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-984 | In progress | #984 open (ready) |
 | P-985 | In progress | #985 open (ready) |
 | P-987 | In progress | #987 open (ready) |
+| P-988 | Done | #988 open |
 | P-989 | In progress | #989 open |
 | P-990 | In progress | #990 open |
 | P-991 | In progress | #991 open |
@@ -1875,34 +2352,55 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | P-999 | In progress | #999 open (ready) |
 | P1263-UNBUILT | In progress | #3108 open |
 | PB-596 | In progress | #596 (evolved on main) |
-| PEND-1825-1852 | In progress | #1825, #1852 |
+| PEND-1825-1852 | In progress | #1825, #1852, #3355 open (restack of #1825) |
 | PERMIT-EXPIRING-DAYS-SETTING | In progress | #2650 open |
 | PIN-1 | In progress | #1534 open |
+| PIN-2 | Done | #1535 merged |
 | PIN-3 | In progress | #1100 open, #1546 open |
 | PIN-4 | In progress | #1189 open |
 | PIN-5 | In progress | #876 open, #1394 closed, #1547 open, #1767 open |
+| PIN-6 | Done | #1548 merged |
 | PIN-7 | In progress | #1728 open (ready) |
+| PLAN-REPO-CLEANUP | In progress | #873 #2298 #830 #1461 C-04 one path (#1494/#1495 or #1773) |
+| PLAN-REPO-DOCS-REFRESH | In progress | #3328 |
+| PLAN-STAGE-DOCS-REVIEW | In progress | #3364 |
 | PP-1 | In progress | #924 open, #928 open |
 | PP-2 | In progress | #924 open, #928 open |
 | PR-1022 | In progress | #1022 |
+| PR-1064 | Done | #1064 merged |
+| PR-1072 | Done | #1072 merged |
+| PR-1114 | Done | #1114 merged |
+| PR-1153 | Done | #1153 merged |
 | PR-1231 | In progress | #1231 open (ready) |
+| PR-1248 | Done | #1248 merged |
+| PR-1255 | Done | #1255 merged |
+| PR-1396 | Done | #1396 merged |
+| PR-1450 | Done | #1450 merged |
+| PR-1451 | Done | #1451 merged |
 | PR-1497 | In progress | #1497 open (ready) |
+| PR-1542 | Done |  |
 | PR-1591 | In progress | #1591 |
 | PR-1681 | In progress | #1681 |
+| PR-1691 | Done | #1691 merged |
 | PR-1711 | In progress | #1711 |
 | PR-1712 | In progress | #1712 |
+| PR-1806 | Done | #1806 merged |
 | PR-1860 | In progress | #1860 |
 | PR-1881 | In progress | #1881 open (ready) |
+| PR-1883 | Done | #1883 merged |
 | PR-1902 | In progress | #1902 open (ready) |
+| PR-1903 | Done | #1903 merged |
 | PR-1911 | In progress | #1911 open (ready) |
 | PR-1932 | In progress | #1932 open (ready) |
 | PR-1943 | In progress | #1943 open (ready) |
 | PR-1964 | In progress | #1964 |
 | PR-2016 | In progress | #2016 open (ready) |
+| PR-2019 | Done | #2019 merged |
 | PR-2059 | In progress | #2059 |
 | PR-2064 | In progress | #2064 |
 | PR-2068 | In progress | #2068 |
 | PR-2178 | In progress | #2178 open (ready) |
+| PR-2179 | Done |  |
 | PR-2180 | In progress | #2180 open (ready) |
 | PR-2181 | In progress | #2181 |
 | PR-2182 | In progress | #1006 open (ready) |
@@ -2010,6 +2508,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2284 | In progress | #2284 |
 | PR-2285 | In progress | #2285 |
 | PR-2286 | In progress | #2286 |
+| PR-2287 | Done | #2287 merged (effbd3cc24) |
 | PR-2288 | In progress | #2288 |
 | PR-2289 | In progress | #2289 open (ready) |
 | PR-2290 | In progress | #2290 open (ready) |
@@ -2129,6 +2628,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2404 | In progress | #2404 open |
 | PR-2405 | In progress | #2405 open |
 | PR-2406 | In progress | #2406 open |
+| PR-2407 | Done | #2407 MERGED (bc9c3abaa8, git-verified) |
 | PR-2408 | In progress | #2408 open |
 | PR-2409 | In progress | #2409 open |
 | PR-2410 | In progress | #2410 open |
@@ -2142,6 +2642,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2418 | In progress | #2418 open |
 | PR-2419 | In progress | #2419 open |
 | PR-2420 | In progress | #2420 open |
+| PR-2421 | Done |  |
 | PR-2422 | In progress | #2422 open |
 | PR-2423 | In progress | #2423 open |
 | PR-2424 | In progress | #2424 open |
@@ -2194,6 +2695,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2471 | In progress | #2471 open |
 | PR-2472 | In progress | #2472 open |
 | PR-2473 | In progress | #2473 open |
+| PR-2474 | Done | #2474 merged |
 | PR-2475 | In progress | #2475 open |
 | PR-2476 | In progress | #2476 open |
 | PR-2477 | In progress | #2477 open |
@@ -2240,6 +2742,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2518 | In progress | #2518 open |
 | PR-2519 | In progress | #2519 open (ready) |
 | PR-2520 | In progress | #2520 open |
+| PR-2521 | Done | #2521 merged (09288265e8) |
 | PR-2522 | In progress | #2522 open (ready) |
 | PR-2523 | In progress | #2523 open (ready) |
 | PR-2524 | In progress | #2524 open (ready) |
@@ -2255,8 +2758,10 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2534 | In progress | #2534 open |
 | PR-2535 | In progress | #2535 open |
 | PR-2536 | In progress | #2536 open |
+| PR-2537 | Done | #2537 |
 | PR-2538 | In progress | #2538 open |
 | PR-2539 | In progress | #2539 open |
+| PR-2540 | Done | #2540 MERGED 12:56 (6d3298c5c9, git-verified) |
 | PR-2541 | In progress | #2541 open |
 | PR-2542 | In progress | #2542 open |
 | PR-2543 | In progress | #2543 open |
@@ -2264,6 +2769,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2545 | In progress | #2545 open |
 | PR-2546 | In progress | #2546 open |
 | PR-2547 | In progress | #2547 open |
+| PR-2548 | Done | #2548 |
 | PR-2549 | In progress | #2549 open |
 | PR-2550 | In progress | #2550 open |
 | PR-2551 | In progress | #2551 open |
@@ -2283,6 +2789,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2565 | In progress | #2565 open |
 | PR-2566 | In progress | #2566 open |
 | PR-2567 | In progress | #2567 open |
+| PR-2568 | Done |  |
 | PR-2569 | In progress | #2569 (state unchecked) |
 | PR-2570 | In progress | #2570 open |
 | PR-2571 | In progress | #2571 open |
@@ -2381,6 +2888,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2673 | In progress | #2673 open |
 | PR-2674 | In progress | #2674 open |
 | PR-2675 | In progress | #2675 open |
+| PR-2676 | Done | #2676 merged (dc2ea543d6) |
 | PR-2677 | In progress | #2677 open |
 | PR-2678 | In progress | #2678 open |
 | PR-2679 | In progress | #2679 open |
@@ -2393,10 +2901,11 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2686 | In progress | #2686 open |
 | PR-2687 | In progress | #2687 open |
 | PR-2688 | In progress | #2688 open |
-| PR-2689 | In progress | #2689 (closed, reopening) |
+| PR-2689 | In progress | #2689 (closed, Scope Center reopening) |
 | PR-2690 | In progress | #2690 open |
 | PR-2691 | In progress | #2691, #3210 |
 | PR-2692 | In progress | #2692 open |
+| PR-2693 | Done | #2693 squash-merged (f45e48e518) |
 | PR-2694 | In progress | #2694 open |
 | PR-2695 | In progress | #2695 open |
 | PR-2696 | In progress | #2696 open |
@@ -2433,6 +2942,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2732 | In progress | #2732 open |
 | PR-2733 | In progress | #3276 |
 | PR-2734 | In progress | #2734 open |
+| PR-2735 | Done | #2735 squash-merged (b2e473b416) |
 | PR-2736 | In progress | #2736 open |
 | PR-2737 | In progress | #2737 open |
 | PR-2738 | In progress | #2738 open (ready), #3250 |
@@ -2454,8 +2964,8 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2766 | In progress | #2766, #3239 |
 | PR-2767 | In progress | #2767 open |
 | PR-2768 | In progress | #2768 open |
-| PR-2769 | In progress | #2769 open |
-| PR-2770 | In progress | #2770, #3225, #3337 |
+| PR-2769 | In progress | #2769 open, #3359 open (ready, restack of #1120) |
+| PR-2770 | Done | #2770, #3225, #3337 |
 | PR-2771 | In progress | #2771 open |
 | PR-2772 | In progress | #2772 open |
 | PR-2773 | In progress | #2773 open |
@@ -2493,12 +3003,14 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2805 | In progress | #2805 open (ready) |
 | PR-2806 | In progress | #2806 open (ready) |
 | PR-2807 | In progress | #2807 open (ready) |
+| PR-2808 | Done | #2808 squash-merged (76549dc23a) |
 | PR-2810 | Done | #2810 |
 | PR-2811 | In progress | #2811 open |
 | PR-2812 | In progress | #2812 open |
 | PR-2813 | In progress | #2813 open |
 | PR-2814 | In progress | #2814 open |
 | PR-2817 | In progress | #2817 open |
+| PR-2818 | Done | #2818 merged |
 | PR-2819 | In progress | #2819 open |
 | PR-2823 | In progress | #2823 open (ready) |
 | PR-2829 | In progress | #2829 open (ready) |
@@ -2551,52 +3063,70 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2876 | In progress | #2876 open (ready), #3275 |
 | PR-2877 | In progress | #2877 open (ready) |
 | PR-2878 | In progress | #2878 open (ready) |
-| PR-2879 | In progress | #2879 open (ready) |
+| PR-2879 | In progress | #2879 merged into stack (#2878 open, not main) |
 | PR-2880 | In progress | #2880 open (ready) |
 | PR-2881 | In progress | #2881 open (ready) |
 | PR-2882 | In progress | #2882 open (ready) |
 | PR-2883 | In progress | #2883 open (ready) |
+| PR-2884 | Done | #2884 merged |
+| PR-2885 | Done | #2885 merged |
 | PR-2886 | In progress | #2886 |
 | PR-2887 | In progress | #2887 |
 | PR-2888 | In progress | #2888 |
+| PR-2889 | Done |  |
 | PR-2890 | In progress | #2890 |
 | PR-2891 | In progress | #2891 open |
 | PR-2892 | In progress | #2892 |
 | PR-2893 | In progress | #2893 open |
 | PR-2894 | In progress | #2894 |
 | PR-2895 | In progress | #2895 |
+| PR-2896 | Done |  |
+| PR-2897 | Done | #2897 |
+| PR-2898 | Done | #2898 merged |
 | PR-2899 | In progress | #2899 open (ready) |
+| PR-2900 | Done | #2900 MERGED 13:28 (74030a3faf, git-verified) |
+| PR-2901 | Done | #2901 merged |
+| PR-2902 | Done | #2902 merged |
 | PR-2903 | In progress | #2903 open |
 | PR-2904 | In progress | #2904 open (ready) |
 | PR-2905 | In progress | #2905 |
+| PR-2906 | Done | #2906 merged |
 | PR-2907 | In progress | #2907 open (ready) |
 | PR-2908 | In progress | #2908 open (ready) |
 | PR-2909 | In progress | #2909 open (ready) |
+| PR-2910 | Done | #2910 open (ready) |
 | PR-2911 | In progress | #2911 open |
+| PR-2912 | Done | #2912 merged |
 | PR-2913 | In progress | #2913 open (draft) |
 | PR-2914 | In progress | #2914 open (ready) |
 | PR-2915 | In progress | #2915 open (ready), #3341 open (combined API+Web carrier) |
 | PR-2916 | In progress | #2916 open (ready), #3341 open (combined API+Web carrier) |
-| PR-2917 | In progress | #2917 open (ready) |
+| PR-2917 | Done | #2917 merged |
 | PR-2918 | In progress | #2918 closed (carried by #2936 merged) |
 | PR-2919 | In progress | #2919 closed (carried by #2936 merged) |
 | PR-2920 | In progress | #2920 closed (carried by #2936 merged) |
 | PR-2922 | In progress | #2922 open (ready) |
 | PR-2923 | In progress | #2923 open (ready) |
 | PR-2924 | In progress | #2924 open (ready) |
+| PR-2925 | Done | #2925 merged |
 | PR-2926 | In progress | #2926 open (ready) |
-| PR-2927 | In progress | #2927 closed; #2886 open (different implementation: NewMovementDialog, not the page) |
+| PR-2927 | In progress | #2927 closed; #2886 open (different implementation: NewMovementDialog, not the page); #3357 merged |
 | PR-2928 | In progress | #2928 open (ready) |
 | PR-2929 | In progress | #2929 open (ready) |
 | PR-2930 | In progress | #2930 open (ready) |
 | PR-2931 | In progress | #2931 open (ready); carrier #2892 |
 | PR-2932 | In progress | #2932 open (ready) |
 | PR-2933 | In progress | #2933 open (draft) |
+| PR-2934 | Done |  |
 | PR-2935 | In progress | #2935 open (draft) |
+| PR-2936 | Done | #2936 merged |
 | PR-2937 | In progress | #2937 draft |
 | PR-2938 | In progress | #2938 draft |
 | PR-2939 | In progress | #2939 open |
 | PR-2940 | In progress | #2940 open |
+| PR-2941 | Done |  |
+| PR-2946 | Done | #2946 merged |
+| PR-2947 | Done | #2947 merged |
 | PR-2948 | In progress | #2948 draft |
 | PR-2949 | In progress | #2949 open |
 | PR-2950 | In progress | #2950 |
@@ -2604,25 +3134,30 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2953 | In progress | #2953 open |
 | PR-2954 | In progress | #2954 open |
 | PR-2955 | In progress | #2955 open |
+| PR-2957 | Done | #2957 open |
 | PR-2958 | In progress | #2958 draft, #3251 |
+| PR-2959 | Done | #2959 open |
+| PR-2960 | Done | #2960 MERGED (56d9543404, git-verified) |
 | PR-2961 | In progress | #2961 open |
 | PR-2962 | In progress | #2962 open |
-| PR-2963 | In progress | #2963 closed; carried by #2980 (open) |
+| PR-2963 | Done | #2963 closed; carried by #2980 merged |
 | PR-2964 | In progress | #2964 open |
 | PR-2965 | In progress | #2965 open |
 | PR-2966 | In progress | #2966 open |
 | PR-2967 | In progress | #2967 open |
 | PR-2968 | In progress | #2968 open |
+| PR-2969 | Done | #2969 merged |
 | PR-2970 | In progress | #2970 open |
 | PR-2971 | In progress | #2971 open |
-| PR-2972 | In progress | #2972 open |
+| PR-2972 | In progress | #2972 closed unmerged, #3356 open (ready) |
 | PR-2973 | In progress | #2973 closed; carried by #3004 (open) |
+| PR-2974 | Done | #2974 MERGED (5868e67a03, git-verified) |
 | PR-2975 | In progress | #2975 open |
 | PR-2976 | In progress | #2976 open |
 | PR-2977 | In progress | #2977 open |
 | PR-2978 | In progress | #2978 open |
 | PR-2979 | In progress | #2979 open |
-| PR-2980 | In progress | #2980 open |
+| PR-2980 | Done | #2980 merged |
 | PR-2981 | In progress | #2981 closed; carried by #2984 (open) |
 | PR-2982 | In progress | #2982 open |
 | PR-2983 | In progress | #2983 open |
@@ -2632,6 +3167,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2987 | In progress | #2987 open |
 | PR-2988 | In progress | #2988 open |
 | PR-2989 | In progress | #2989 open |
+| PR-2990 | Done | #2974 |
 | PR-2991 | In progress | #2991 open |
 | PR-2992 | In progress | #2992 open |
 | PR-2993 | In progress | #2993 open |
@@ -2641,7 +3177,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-2997 | In progress | #2997 open |
 | PR-2998 | Superseded | #2998 open |
 | PR-2999 | In progress | #2999 open |
-| PR-3000 | In progress | #3000 closed; carried by #3005 and #3002 (open) |
+| PR-3000 | In progress | #3000 closed; carried by #3005 and #3002 (open); #3358 open (ready, restack of #3000) |
 | PR-3001 | In progress | #3001 open |
 | PR-3002 | In progress | #3002 open |
 | PR-3003 | In progress | #3003 open |
@@ -2661,6 +3197,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-3017 | In progress | #3017 |
 | PR-3018 | In progress | #3018 |
 | PR-3019 | In progress | #3019 open |
+| PR-3020 | Done | #3020 |
 | PR-3021 | In progress | #3021 |
 | PR-3022 | In progress | #3022 |
 | PR-3023 | In progress | #3023 |
@@ -2772,7 +3309,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-3131 | In progress | #3131 |
 | PR-3132 | In progress | #3132 |
 | PR-3133 | In progress | #3133 |
-| PR-3134 | In progress | #3134, #3218 |
+| PR-3134 | In progress | #3134 merged, #3218 open |
 | PR-3135 | In progress | #3135 |
 | PR-3136 | In progress | #3136 |
 | PR-3137 | In progress | #3137 |
@@ -2830,15 +3367,35 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-3189 | In progress | #3189 |
 | PR-3190 | In progress | #3190 |
 | PR-3191 | In progress | #3191 |
+| PR-3193 | Superseded | #3193 |
 | PR-3195 | In progress | #3195 |
 | PR-3204 | In progress | #3204 |
+| PR-3253 | Superseded | #3253 open (rebuild of #2852) |
+| PR-3254 | Superseded | #3254 open (rebuild of #2854) |
+| PR-3256 | Superseded | #3256 open (rebuild of #2856) |
+| PR-3259 | Superseded | #3259 open (rebuild of #2858) |
+| PR-3260 | Superseded | #3260 open (rebuild of #2861) |
+| PR-3261 | Superseded | #3261 open (rebuild of #2862) |
+| PR-3262 | Superseded | #3262 open (rebuild of #2863) |
+| PR-3263 | Superseded | #3263 open (rebuild of #2864) |
+| PR-3264 | Superseded | #3264 open (rebuild of #2865) |
+| PR-3266 | Superseded | #3266 open (rebuild of #2868) |
+| PR-3267 | Superseded | #3267 open (rebuild of #2869) |
+| PR-3270 | Superseded | #3270 open (rebuild of #2870) |
+| PR-3271 | Superseded | #3271 open (rebuild of #2871) |
+| PR-3272 | Superseded | #3272 open (rebuild of #2872) |
+| PR-3273 | Superseded | #3273 open (rebuild of #2873) |
+| PR-3274 | Superseded | #3274 open (rebuild of #2874) |
+| PR-3275 | Superseded | #3275 open (rebuild of #2876) |
+| PR-3276 | Superseded | #3276 open (rebuild of #2733) |
+| PR-3277 | Superseded | #3277 open (rebuild of #2800) |
 | PR-3278 | In progress | #3278 |
 | PR-3283 | In progress | #3283 |
 | PR-3285 | In progress | #3285 |
 | PR-3286 | In progress | #3286 |
 | PR-3287 | In progress | #3287 |
 | PR-3294 | In progress | #3294 |
-| PR-3297 | In progress | #3297 |
+| PR-3297 | Done | #3297 merged |
 | PR-3298 | In progress | #3298 |
 | PR-3306 | Done | #3306 |
 | PR-3307 | In progress | #3307 |
@@ -2847,17 +3404,25 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PR-3310 | In progress | #3310 |
 | PR-3311 | In progress | #3311 |
 | PR-3312 | In progress | #3312 |
-| PR-3313 | In progress | #3313 |
+| PR-3313 | In progress | #3313, #3354 open (sibling siteCreation flake fix) |
 | PR-3314 | In progress | #3314 |
 | PR-3315 | In progress | #3315 |
 | PR-3316 | In progress | #3316 |
+| PR-3319 | In progress | #3319 |
+| PR-3330 | In progress | #3330 |
+| PR-3342 | Done | #3342 |
+| PR-3361 | In progress | #3361 |
 | PR-353 | In progress | #353 closed |
+| PR-373 | Done | #373 merged |
+| PR-392 | Done | #392 merged |
+| PR-395 | Done | #395 merged |
 | PR-421 | In progress | #421 closed |
 | PR-430 | In progress | #430 closed |
 | PR-529 | In progress | #529 closed |
 | PR-532 | In progress | #532 closed |
 | PR-584 | In progress | #584 open |
 | PR-596 | In progress | #596 open |
+| PR-611 | Done |  |
 | PR-664 | In progress | #664 closed |
 | PR-707 | In progress | #707 open (ready) |
 | PR-873 | In progress | #873 open (ready) |
@@ -2872,7 +3437,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | PRROW-2719 | In progress | #2719 open |
 | PRROW-2720 | In progress | #2720 open, #3235 |
 | PRROW-2721 | In progress | #2721 open |
-| PRROW-2739 | In progress | #2739 open |
+| PRROW-2739 | Done | #2739 merged |
 | PRROW-2740 | In progress | #2740 open, #3238 |
 | PRROW-2741 | In progress | #2741 open |
 | PRROW-2743 | In progress | #2743 open |
@@ -2917,7 +3482,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | R2-10 | In progress | #876 open, #944 closed, #954 closed, #1767 open |
 | R2-11 | In progress | #1009 open, #1011 merged, #1034 open |
 | R2-12 | In progress | #852 closed, #876 open, #1112 closed, #1767 open, #1840 open |
-| R2-13 | In progress | #1729 carrier; #1776 open pending containment |
+| R2-13 | In progress | #1729 carrier; #1776 open pending containment, #3352 open (restack of #947) |
 | R2-14 | In progress | #939 open, #1020 open |
 | R2-15 | In progress | #1081 open, #1819 open |
 | R2-2 | In progress | #950 open |
@@ -2939,14 +3504,17 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | R3-14B | In progress | #2583 open |
 | R3-15 | In progress | #1108 open, #1829 open |
 | R3-16 | In progress | #876 open, #1232 open, #1767 open |
+| R3-17 | Done | #1026 merged |
 | R3-18 | In progress | #1028 merged, #1388 open, #1389 open |
 | R3-18-MERGE-HELD | In progress | #2353 open |
 | R3-19 | In progress | #1035 open |
 | R3-1A | In progress | #2603 open |
 | R3-2 | In progress | #897 open |
 | R3-20 | In progress | #1256 open |
+| R3-21 | Done | #1151 merged |
 | R3-21A | In progress | #2592 open |
 | R3-22 | In progress | #876 open, #983 open, #1005 open, #1767 open |
+| R3-23 | Done | #1032 merged |
 | R3-24 | In progress | #876 open, #986 closed, #995 open, #1720 open, #1737 open, #1767 open |
 | R3-25 | In progress | #1012 open |
 | R3-26 | In progress | #876 open, #878 closed, #961 open, #1767 open, #1769 open |
@@ -2959,7 +3527,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | R3-30 | In progress | #876 open, #984 open, #994 open, #1767 open, #1771 open |
 | R3-31 | In progress | #1011 merged, #1031 open |
 | R3-32 | In progress | #876 open, #965 open, #1104 merged, #1767 open, #1805 MERGED 12:46 (6a015a433f). Auditor 12:49 per main relay: stays جاري (partial, carriers #876 #965 #1767 open) |
-| R3-33 | In progress | #880 open, #1520 open |
+| R3-33 | In progress | #880 merged, #1520 open |
 | R3-34 | In progress | #1169 open |
 | R3-35 | In progress | #932 open |
 | R3-36 | In progress | #1189 open, #1190 open, #1191 open |
@@ -2985,7 +3553,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | R3-C | In progress | #1979 open |
 | R9-BUILD-1423 | In progress | #1423 open (ready) |
 | R9-BUILD-1838 | In progress | #1838 |
-| REBUILD-778 | In progress | #778 closed, #1577 open, #1681 open, #1703 open, #1772 open |
+| REBUILD-778 | In progress | #778 closed, #1577 open, #1681 open, #1703 open, #1772 open, #3353 open (restack of #778, L3+L1) |
 | REBUILD-803 | In progress | #803 closed, #1577 open, #1703 open, #1732 open, #1772 open, #2772 open |
 | REBUILD-BRN-15B-PR-WEB | In progress | #2645 open (ready); web slice already on main |
 | REBUILD-FR2-AR-GUIDE | In progress | #1720 open, #1723 open, #1767 open, #1771 open, #1814 open, #1816 open |
@@ -3224,6 +3792,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | REN-S3 | In progress | #1604 open, #1632 open |
 | REPAIR-MIRROR-1 | In progress | #2232 open (ready) |
 | REPORTS-STATES-TOKENS | In progress | #2619 open |
+| RESTACK-44 | Done | #2540 MERGED 12:56 (6d3298c5c9, git-verified) |
 | RESTACK-MAIN-63 | In progress | #2427 open |
 | RESTORE-1821 | In progress | #1821 open |
 | RET-TEST-FIX-1811 | In progress | #1811 #2000 #2001 open |
@@ -3231,10 +3800,15 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | REVIEW-LEFT-1 | In progress | #650 closed, #2086 open |
 | REVIEW-LEFT-12 | In progress | #251 closed, #2091 open |
 | REVIEW-LEFT-13 | In progress | #2768 open |
+| REVIEW-LEFT-14 | Done | #529 closed unmerged, contained on main (auditor) |
+| REVIEW-LEFT-15 | Done | #532 closed unmerged, contained on main (auditor) |
 | REVIEW-LEFT-16 | In progress | #541 closed, #2088 open |
 | REVIEW-LEFT-17 | In progress | #543 closed, #2093 open |
+| REVIEW-LEFT-18 | Done | #2087, #1665 |
 | REVIEW-LEFT-19 | In progress | #440 closed, #2100 open |
 | REVIEW-LEFT-2 | In progress | #655 closed, #2086 open |
+| REVIEW-LEFT-20 | Done | #584 closed unmerged, contained on main (auditor) |
+| REVIEW-LEFT-21 | Done | #596 closed unmerged, contained on main (auditor) |
 | REVIEW-LEFT-23 | In progress | #421 open (ready) |
 | REVIEW-LEFT-23D | In progress | #3333 open |
 | REVIEW-LEFT-3 | In progress | #659 closed, #2086 open |
@@ -3260,26 +3834,62 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | RPT-9 | Done |  |
 | RTL-MIRROR | In progress | #2413 open |
 | RULE-1 | Done |  |
+| RULE-1-NO-IDLE | Done |  |
+| rule-10 | Done |  |
+| rule-11 | Done |  |
+| rule-12 | Done |  |
 | RULE-2 | Done |  |
+| RULE-2-NO-PARTIAL-PR | Done |  |
+| rule-3 | Done |  |
+| rule-4 | Done |  |
+| rule-5 | Done |  |
+| rule-6 | Done |  |
+| rule-7 | Done |  |
+| rule-8 | Done |  |
+| rule-9 | Done |  |
 | RV-1 | In progress | #925 open |
 | S-1 | In progress | #1348 open, #1356 open, #1879 open |
-| S-11 | In progress | #868 open, #1705 open |
+| S-10 | Done | #867 merged |
+| S-11 | In progress | #868 open, #1705 open, #3362 open (ready, glob override carrier) |
 | S-12 | In progress | #869 open (ready) |
+| S-13 | Done | #660 merged, #870 merged |
 | S-13c | In progress | #870 merged, #1704 open |
 | S-2 | In progress | #860 closed, #1355 open, #1889 merged |
+| S-3 | Done | #862 merged |
 | S-4 | In progress | #863 merged, #876 open, #1060 open, #1542 merged, #1543 open, #1714 open, #1767 open |
 | S-5 | In progress | #864 merged, #1768 open, #2092 open |
+| S-6 | Done | #865 merged |
+| S-7 | Done | #819 merged, #866 merged |
 | S-8 | In progress | #857 open |
 | S-9 | In progress | #858 open |
+| s13a | Done | #656 merged |
+| s13b | Done | #635 merged |
+| s13c | Done | #634 merged, #636 merged, #647 merged, #654 merged |
+| s13d | Done | #641 merged |
+| s13e | Done | #657 merged |
+| s13f | Done | #660 merged, #820 merged, #831 merged |
+| s13g | Done | #661 merged |
+| s13h | Done | #662 merged |
+| s13i | Done | #663 merged |
+| s13j | Done | #666 merged |
+| s13k | In progress | #668 merged, #671 merged, #1817 open |
+| s13l | Done | #675 merged |
+| s13m | Done | #684 merged, #686 merged |
+| s13n | Done | #1995 merged |
+| s13o | Done | #689 merged |
+| s13p | Done | #792 merged |
+| s13q | In progress | #577 merged, #797 open |
 | SC-09 | In progress | #2880 open (ready) |
 | SC-1 | In progress | #1628 open, #1629 open, #1635 open |
-| SC-13 | In progress | #2879 open (ready) |
+| SC-13 | In progress | #2879 merged into stack (#2878 open, not main) |
 | SC-2 | In progress | #1628 open, #1629 open, #1635 open |
 | SC-21 | In progress | #2881 open (ready) |
 | SC-26 | In progress | #2883 open (ready) |
 | SC-27 | In progress | #2883 open (ready) |
+| SEC-1 | Done | #1434 merged, #1435 merged, #1399 mis-cite (superseded) |
 | SEC-2 | In progress | #2351 (commit 0c4400da5); #421 cite superseded |
 | SEC-2369-INSTALLER-MFA | In progress | #2369 |
+| SEC-3 | Done | check only, no PR (0 open secret-scanning alerts, per main 9:56) |
 | SEC-4 | In progress | #1578 open |
 | SEC-ASVS | Plan |  |
 | SEC-LOCKOUT-LIMITS-SETTINGS | In progress | #2613 open |
@@ -3293,6 +3903,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | SET-DEEP-13 | In progress | #2031 open |
 | SET-DEEP-14 | In progress | #943 open (ready) |
 | SET-DEEP-15 | In progress | #891 open (ready) |
+| SET-DEEP-16 | Done | on main: 22858df326, 85e794d8f1, 34a923242c |
 | SET-DEEP-17 | In progress | #2225 |
 | SET-DEEP-18 | In progress | #2217 open (ready) |
 | SET-DEEP-19 | In progress | #1384 open (ready) |
@@ -3302,6 +3913,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | SET-DEEP-19-S2B | In progress | #2046 open |
 | SET-DEEP-19-S2C | In progress | #2061 open |
 | SET-DEEP-19-S3 | In progress | #2055 open |
+| SET-DEEP-2 | Done | #772 merged |
 | SET-DEEP-20 | In progress | #2116 open (ready) |
 | SET-DEEP-21 | In progress | #2213 open (ready), #2823 |
 | SET-DEEP-22 | In progress | #2069 open (ready) |
@@ -3319,6 +3931,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | SET-DEEP-7 | In progress | #2235 open (ready) |
 | SET-DEEP-8 | In progress | #2816 open (ready) |
 | SET-DEEP-9 | In progress | #2229 open (ready) |
+| SET-GAP-A | Done | #2421 merged |
 | SET-GAP-B | In progress | #2425 open |
 | SET-GAP-C | In progress | #2429 open |
 | SET-GAP-D | In progress | #2430 open |
@@ -3353,11 +3966,12 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | SL-2-WEIGHTSETS | In progress | #2458 open |
 | SL-3 | In progress | #1237 open |
 | SL-4 | In progress | #891 open |
-| SL-5 | In progress | #1729 carrier; #1776 open pending containment |
+| SL-5 | In progress | #1729 carrier; #1776 open pending containment, #3352 open (restack of #947) |
 | SL-6 | In progress | #889 open |
 | SL-7 | In progress | #903 open |
 | SL-8 | In progress | #896 open |
 | SL-9 | In progress | #894 open |
+| SPECGAP-2018 | Done | #2018 |
 | SPECGAP-2050 | In progress | #2050 |
 | SPECGAP-2088 | In progress | #2088 |
 | SPECGAP-2090 | In progress | #2090 |
@@ -3366,9 +3980,27 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | SPECGAP-2112 | In progress | #2112 |
 | SPECGAP-2113 | In progress | #2113 |
 | STAFF-CHECK-GENERICISATION | In progress | #2379 |
+| SUP-1 | Done | #851 merged |
+| SUP-10 | Done | #785 merged, #851 merged |
+| SUP-11 | Done | #914 merged into stack base, content on main (evolved) |
+| SUP-12 | Done | #915 merged into stack base, content on main (evolved) |
+| SUP-13 | Done | #916 merged into stack base, content on main (evolved) |
+| SUP-14 | Done | #918 merged into stack base, content on main (evolved) |
+| SUP-15 | Done | #1259 merged |
 | SUP-16 | In progress | #922 open (ready) |
 | SUP-17 | In progress | #925 open, #926 open |
+| SUP-2 | Done | #856 merged |
+| SUP-20 | Done | #1181 merged |
+| SUP-21 | Done | #1192 merged |
+| SUP-22 | Done | #1194 merged |
+| SUP-23 | Done | #1195 merged |
+| SUP-24 | Done | #1196 merged |
+| SUP-25 | Done | #1233 merged |
+| SUP-26 | Done | #1251 merged |
+| SUP-27 | Done | #1270 merged |
+| SUP-28 | Done | #1326 merged |
 | SUP-29 | In progress | #1327 open |
+| SUP-3 | Done | #879 merged |
 | SUP-30 | In progress | #1328 open |
 | SUP-31 | In progress | #1329 open |
 | SUP-32 | In progress | #1330 open |
@@ -3376,21 +4008,45 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | SUP-34 | In progress | #1341 open |
 | SUP-35 | In progress | #1331 open, #1336 open |
 | SUP-36 | In progress | #1342 open |
+| SUP-37 | Done | #1344 merged |
 | SUP-38 | In progress | #1346 open |
+| SUP-39 | Done | #1347 merged |
+| SUP-4 | Done | #899 merged |
 | SUP-40 | In progress | #854 closed, #1348 open, #1879 open |
+| SUP-41 | Done | #1349 merged |
+| SUP-42 | Done | #1350 merged |
+| SUP-43 | Done | #1351 merged |
 | SUP-44 | In progress | #1352 open |
 | SUP-45 | In progress | #860 closed, #1355 open |
+| SUP-46 | Done | #862 merged, #1357 open |
 | SUP-47 | In progress | #1353 open |
 | SUP-48 | In progress | #1353 open, #1354 open |
 | SUP-49 | In progress | #1356 open |
+| SUP-5 | Done |  |
+| SUP-50 | Done | #652 merged, #1358 merged |
 | SUP-51 | In progress | #860 closed, #1355 open, #1365 open, #1823 open |
+| SUP-52 | Done | #1376 merged |
 | SUP-53 | In progress | #1387 open |
 | SUP-54 | In progress | #1384 open |
+| SUP-55 | Done | #1397 merged |
+| SUP-56 | Done | #1398 merged |
+| SUP-57 | Done | #1254 merged, #1398 merged, #1400 merged, #850 mis-cite (superseded) |
+| SUP-58 | Done | #1403 merged |
+| SUP-59 | Done | #1411 merged |
+| SUP-6 | Done | #748 merged |
+| SUP-60 | Done | #1414 merged |
+| SUP-61 | Done | #1401 merged |
+| SUP-62 | Done | #1413 merged |
 | SUP-63 | In progress | #1458 open |
 | SUP-64 | In progress | #1526 merged, #1902 open |
 | SUP-65 | In progress | #1445 closed, #1446 closed |
+| SUP-66 | Done | #1513 merged |
 | SUP-67 | In progress | #1357 open, #1543 open |
+| SUP-68 | Done | #1642 merged |
+| SUP-69 | Done | #1537 merged |
+| SUP-7 | Done | #818 merged |
 | SUP-70 | In progress | #1580 open |
+| SUP-71 | Done | #1659 merged |
 | SUP-72 | In progress | #876 open, #881 open, #1767 open |
 | SUP-73 | In progress | #876 open, #935 closed, #1767 open |
 | SUP-74 | In progress | #876 open, #878 closed, #1718 closed, #1767 open |
@@ -3399,6 +4055,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | SUP-77 | In progress | #876 open, #995 open, #1720 open, #1737 open, #1767 open |
 | SUP-78 | In progress | #854 closed, #1348 open |
 | SUP-79 | In progress | #251 closed, #1833 open |
+| SUP-8 | Done | #736 merged |
 | SUP-80 | In progress | #353 closed (contained), #2717 open |
 | SUP-81 | In progress | #484 closed, #1838 open, #1987 open |
 | SUP-82 | In progress | #541 closed, #1836 open |
@@ -3409,7 +4066,9 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | SUP-87 | In progress | #1571 closed, #1607 open |
 | SUP-88 | In progress | #1950 open (ready) |
 | SUP-89 | In progress | #1975 open, #1976 open |
+| SUP-9 | Done | #737 merged |
 | T-3 | In progress | #2954 open |
+| TB-1 | Done | #1449 merged |
 | TEMPLATE-GEN-AUDIT | In progress | #2411 open |
 | TESTS-ERRPATHS | In progress | #2414 #2416 #2417 open |
 | TOUCH-TARGETS | In progress | #2410 open |
@@ -3484,8 +4143,8 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | UX-11 | In progress | #1904 open, #1673 open, #1668 open (superseded by #1673, kept open until main OKs, no closure) |
 | UX-12 | In progress | #1863 closed, #1904 open, #1674 open (near-duplicate of #1863, main is deciding) |
 | UX-13 | In progress | #1385 open, #1369 open, #1371 open, #1372 open, #1374 open, #1377 open |
-| UX-14 | In progress | #1899 open, #1905 open |
-| UX-2 | In progress | #909 open, #940 open |
+| UX-14 | In progress | #3347 open (ready), #1899 open, #1905 open |
+| UX-2 | In progress | #909 merged, #940 open |
 | UX-3 | In progress | #1211 merged, #1227 open |
 | UX-4 | In progress | #1155 open, #1896 open |
 | UX-5 | In progress | #912 open |
@@ -3503,8 +4162,10 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | WF-SITE-LOCKS-ERROR | In progress | #2648 open |
 | WH-1 | In progress | #1539 open |
 | WH-10 | In progress | #1552 open (ready), #1565 open (ready), #1579 open (ready), #1586 merged, #1591 open (ready), #1594 open (ready), #1600 open (ready), #1601 open (ready), #1606 open (ready), #1612 merged, #1636 open (ready), #1637 open (ready), #1638 open (ready), #1639 open (ready), #1646 open (ready), #1652 open (ready) |
+| WH-11 | Done | #1586 merged |
 | WH-12 | In progress | #624 merged, #1619 open |
 | WH-13 | In progress | #1582 open |
+| WH-14 | Done | #1583 merged |
 | WH-15 | In progress | #1581 open |
 | WH-16 | In progress | #1541 merged, #1595 open |
 | WH-17 | In progress | #1536 |
@@ -3527,7 +4188,8 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | WH-32 | In progress | #1980 open |
 | WH-4 | In progress | #1552 open, #1591 open, #1600 open, #1650 open |
 | WH-5 | In progress | #1602 merged, #1647 open, #1651 open, #1655 open, #1657 open, #1857 open, #1869 open, #1873 open, #1875 open, #1877 open |
-| WH-7 | In progress | #1569 open, #1579 open |
+| WH-6 | Done | #1542 merged |
+| WH-7 | In progress | #1569 merged, #1579 open |
 | WH-8 | In progress | #1565 open; #3343 open draft |
 | WH-9 | In progress | #1565 open; #3343 open draft |
 | WH-ASN | In progress | #1963 open |
@@ -3545,6 +4207,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | WH-P1 | In progress | #1952 open |
 | WH-P2 | In progress | #1956 open |
 | WH-Q | In progress | #1961 open |
+| X-11 | Done | #651 merged |
 | X-13 | In progress | #1084 open |
 | XL-1 | In progress | #1443 open, #1444 closed, #1695 open |
 | XL-2 | In progress | #1443 open, #1444 closed, #1448 closed, #1695 open |
@@ -3556,666 +4219,3 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | XL-6e | In progress | #1622 |
 | XL-7 | In progress | #876 open, #1477 closed, #1515 merged, #1517 closed, #1521 open, #1523 open, #1767 open |
 | XL-8 | In progress | #1443 open, #1453 closed, #1695 open |
-| m001 | In progress | migrations 0051/0037/0060 on main, #3178 |
-| m005 | In progress | #456 merged, #457 merged, #1468 open, #1486 open |
-| m007 | In progress | #568 merged, #690 open, #3197 |
-| m018 | In progress | #551 open, #559 open |
-| m019 | In progress | #497 merged, #512 open |
-| m020 | In progress | #553 merged, #555 open, #561 merged |
-| m021 | In progress | #556 merged, #1639 open, #1646 open, #1652 open |
-| m047 | In progress | #466 open |
-| m048 | In progress | #360 merged, #490 merged, #548 open, #1867 open |
-| m059 | In progress | #276 merged, #598 open, #3202 |
-| m070 | In progress | #446 merged, #452 open (ready), #577 merged |
-| m071 | In progress | #585 open, #591 closed, #597 merged, #605 merged, #613 open, #1818 open, #1819 open, #1820 open |
-| m074 | In progress | #646 open, #650 closed, #655 closed, #672 closed, #1684 open, #1698 open, #1721 open |
-| m075 | In progress | #646 open, #650 closed, #655 closed, #665 closed, #672 closed, #1684 open, #1698 open |
-| m076 | In progress | #646 open, #650 closed, #655 closed, #1684 open, #1698 open, #1871 open, #1721 open |
-| m077 | In progress | #646 open, #650 closed, #655 closed, #1684 open, #1698 open |
-| m078 | In progress | #1994 open |
-| m088 | In progress | #554 merged, #581 open, #604 merged, #632 open |
-| m090 | In progress | #498 open, #504 open, #558 open |
-| m096 | In progress | #523 open |
-| m097 | In progress | #572 merged, #586 open, #588 merged, #589 merged, #590 merged, #596 closed, #3194 |
-| m110 | In progress | #373 merged, #381 merged, #382 merged, #383 merged, #384 merged, #385 merged, #386 merged, #387 merged, #388 open (ready), #389 merged, #390 merged, #391 merged, #392 merged, #393 merged, #394 merged, #395 merged |
-| m113 | In progress | #933 merged, #1011 merged, #1148 open |
-| m117 | In progress | #523 open |
-| m124 | In progress | #455 merged, #487 merged, #876 open, #1471 merged, #1493 closed, #1498 closed, #1503 open, #1555 open, #1767 open |
-| m135 | In progress | #466 open |
-| m142 | In progress | #598 open, #3202 |
-| m155 | In progress | #1556 open (ready) |
-| m158 | In progress | #645 open, #1763 open |
-| m159 | In progress | #593 open, #651 merged, #1421 open |
-| m159b | In progress | #618 merged, #651 merged, #681 merged, #804 open (ready) |
-| m159e | In progress | #669 merged, #1405 open, #1648 open |
-| m160 | In progress | #620 merged, #648 open |
-| m161 | In progress | #645 open |
-| m164 | In progress | #625 open |
-| m165 | In progress | #598 open, #602 open |
-| m166 | In progress | #620 merged, #665 closed, #672 closed, #876 open, #1475 open, #1487 closed, #1499 closed, #1500 open, #1767 open, #1821 open |
-| m167 | In progress | #1405 open (ready) |
-| m169 | In progress | #625 open, #1708 open |
-| m170 | In progress | #575 merged, #625 open, #627 open, #630 open, #631 open, #1561 merged |
-| m174 | In progress | #598 open, #810 open, #3202 |
-| m175 | In progress | #645 open, #651 merged, #680 closed |
-| m177 | In progress | #1469 open, #1488 open |
-| m178 | In progress | #1885 open |
-| m179 | In progress | #1772 open |
-| m180 | In progress | #1772 open |
-| m182 | In progress | #510 merged, #817 open, #3215 |
-| m184 | In progress | #512 open, #814 merged |
-| m189 | In progress | #648 open, #676 merged |
-| m191 | In progress | #649 merged, #1776 open, #1729 open |
-| m192 | In progress | #631 open |
-| m193 | In progress | #1994 open |
-| m194 | In progress | #679 merged, #1427 open |
-| m196 | In progress | #633 open |
-| m199 | In progress | #582 merged, #583 merged, #584 closed, #585 open, #586 open, #587 merged, #588 merged, #589 merged, #590 merged, #591 closed, #592 merged, #593 open, #594 merged, #596 closed, #597 merged, #599 closed, #602 open, #608 merged, #610 open, #611 merged, #613 open, #667 merged, #673 merged, #674 merged, #683 merged, #685 merged, #687 merged |
-| m200 | In progress | #563 merged, #582 merged, #583 merged, #584 closed, #585 open, #586 open, #587 merged, #598 open, #602 open |
-| m201 | In progress | #616 open, #617 open, #619 open, #622 open, #623 merged, #1560 open |
-| m202 | In progress | #572 merged, #573 merged, #574 merged, #575 merged, #576 merged, #577 merged, #578 open, #579 merged, #580 merged, #581 open, #592 merged |
-| m203 | In progress | #653 open |
-| m208 | In progress | #1112 closed, #1739 open, #1748 open, #1751 open, #1758 open, #1761 open, #1788 open, #1790 open, #1791 open, #1792 open, #1793 open, #1794 open |
-| m243 | In progress | #531 open |
-| m245 | In progress | #534 closed, #536 open, #539 merged, #545 open |
-| RULE-1-NO-IDLE | Done |  |
-| rule-10 | Done |  |
-| rule-11 | Done |  |
-| rule-12 | Done |  |
-| RULE-2-NO-PARTIAL-PR | Done |  |
-| rule-3 | Done |  |
-| rule-4 | Done |  |
-| rule-5 | Done |  |
-| rule-6 | Done |  |
-| rule-7 | Done |  |
-| rule-8 | Done |  |
-| rule-9 | Done |  |
-| s13k | In progress | #668 merged, #671 merged, #1817 open |
-| s13n | Done | #1995 merged |
-| s13q | In progress | #577 merged, #797 open |
-| HOLD-REC-4-8-STRUCTURAL | Superseded |  |
-| PR-3193 | Superseded | #3193 |
-| PR-3253 | Superseded | #3253 open (rebuild of #2852) |
-| PR-3254 | Superseded | #3254 open (rebuild of #2854) |
-| PR-3256 | Superseded | #3256 open (rebuild of #2856) |
-| PR-3259 | Superseded | #3259 open (rebuild of #2858) |
-| PR-3260 | Superseded | #3260 open (rebuild of #2861) |
-| PR-3261 | Superseded | #3261 open (rebuild of #2862) |
-| PR-3262 | Superseded | #3262 open (rebuild of #2863) |
-| PR-3263 | Superseded | #3263 open (rebuild of #2864) |
-| PR-3264 | Superseded | #3264 open (rebuild of #2865) |
-| PR-3266 | Superseded | #3266 open (rebuild of #2868) |
-| PR-3267 | Superseded | #3267 open (rebuild of #2869) |
-| PR-3270 | Superseded | #3270 open (rebuild of #2870) |
-| PR-3271 | Superseded | #3271 open (rebuild of #2871) |
-| PR-3272 | Superseded | #3272 open (rebuild of #2872) |
-| PR-3273 | Superseded | #3273 open (rebuild of #2873) |
-| PR-3274 | Superseded | #3274 open (rebuild of #2874) |
-| PR-3275 | Superseded | #3275 open (rebuild of #2876) |
-| PR-3276 | Superseded | #3276 open (rebuild of #2733) |
-| PR-3277 | Superseded | #3277 open (rebuild of #2800) |
-| A1-19 | Done |  |
-| AGR-DOCS-REMOVE-PILOT | Done | #2901 merged, #2902 merged |
-| AGR-HEADER-ALIGN | Done | #2900 MERGED 13:28 (74030a3faf) |
-| AGR-UPLINK-NOT-READY | Done | #2906 merged |
-| AH-26 | Done |  |
-| AH71-G-C8 | Done |  |
-| AT-02 | Done | #2969 merged |
-| AUD-AU-11-OVERLAP-SKIP | Done |  |
-| AUD-MENU-HIDE-PER-USER | Done |  |
-| AUD-RG-ASB-D8-PAC-LINK | Done | #2912 |
-| AUD-WF-03-LOCK-REASON-TEXT | Done |  |
-| AUD-WRITETHROUGH-WORKVIEW-2E | Done |  |
-| AUDIT-1050-1099 | Done | no PR (audit report row, per main 05:30) |
-| AUDIT-1300-1399 | Done | no PR (audit report row, per main 05:30) |
-| AUDIT-1700-1799 | Done | no PR (audit report row, per main 05:30) |
-| AUDIT-1800-1899 | Done | no PR (audit report row, per main 05:30) |
-| AUDIT-1900-1999 | Done | no PR (audit report row, per main 05:30) |
-| AUDIT-900-999 | Done | no PR (audit report row, per main 05:30) |
-| AUDIT-FIX-383-799 | Done | no PR (audit report row, per main 05:30) |
-| BRN-01 | Done | branch contained (auditor), no PR |
-| BRN-02 | Done | branch contained (auditor), no PR |
-| BRN-03 | Done | branch contained (auditor), no PR |
-| BRN-04 | Done | branch contained (auditor), no PR |
-| BRN-05 | Done | branch contained (auditor), no PR |
-| BRN-06 | Done | branch contained (auditor), no PR |
-| BRN-07 | Done | branch contained (auditor), no PR |
-| BRN-09 | Done | branch contained (auditor), no PR |
-| BRN-10 | Done | branch contained (auditor), no PR |
-| BRN-11 | Done | branch contained (auditor), no PR |
-| BRN-12 | Done | branch contained (auditor), no PR |
-| BRN-16 | Done | branch contained (auditor), no PR |
-| BRN-17 | Done | branch contained (auditor), no PR |
-| BRN-19 | Done | branch contained (auditor), no PR |
-| BRN-20 | Done | branch contained (auditor), no PR |
-| C3-07 | Done | #2974 |
-| CI-PURGE-1 | Done |  |
-| CODE-C3-07 | Done | #2974 MERGED (5868e67a03) |
-| DAY1-10 | Done | #349 merged |
-| DAY1-17 | Done |  |
-| DAY1-19 | Done | #679 merged |
-| DAY1-20 | Done | #474 merged |
-| DAY1-28 | Done | #374 merged |
-| DAY1-29 | Done |  |
-| DAY1-31 | Done |  |
-| DAY1-34 | Done | #464 merged |
-| DAY1-35 | Done | #447 merged, #439 merged, #423 merged, #420 merged, #438 merged, #432 merged, #426 merged, #433 merged, #442 merged, #435 merged |
-| DAY1-36 | Done | #454 merged |
-| DAY1-37 | Done | #344 merged |
-| DAY1-40 | Done | #414 merged |
-| DAY1-41 | Done | #410 merged, #419 merged, #412 merged, #409 merged, #422 merged, #450 merged |
-| DAY1-42 | Done | #458 merged |
-| DAY1-43 | Done | #458 merged |
-| DAY1-45 | Done | #449 merged |
-| DAY1-46 | Done | #566 merged |
-| DAY1-5 | Done |  |
-| DB-2 | Done | #1244 merged |
-| DB-6 | Done | #267 merged, #285 merged, #287 merged, #302 merged, #307 merged, #320 merged, #323 merged, #510 merged |
-| DB-M | Done | #1218 merged |
-| DB-M2 | Done | #1218 merged, #1456 merged, #1460 merged, #1465 open |
-| DB-P1 | Done | #1200 merged |
-| DB-P10 | Done | #1234 merged |
-| DB-P12 | Done | #1220 merged |
-| DB-P13 | Done | #1226 merged |
-| DB-P14 | Done | #1235 merged |
-| DB-P15 | Done | #1235 merged, #1239 merged |
-| DB-P16 | Done | #1239 merged, #1241 merged |
-| DB-P9 | Done | #1226 merged, #1230 merged |
-| DB-R | Done | #1217 merged, #1422 merged |
-| DB-T | Done | #1244 merged, #1685 open |
-| DB-X | Done | #1208 merged |
-| DB-Y | Done | #434 merged |
-| DEP-1 | Done |  |
-| DI-1 | Done | #884 merged |
-| DI-12 | Done | #956 merged |
-| DI-13 | Done | #344 |
-| DI-2 | Done | #885 merged |
-| DI-3 | Done | #890 merged |
-| DI-4 | Done |  |
-| DI-6 | Done | #888 merged |
-| DOCS-FOLLOWUP-3-FILES | Done | #2885 merged |
-| DS-8 | Done | #904 merged, #1429 merged |
-| ENG-8 | Done | #1528 merged |
-| F6-I18N-ASYMMETRY | Done |  |
-| FINAL-T2 | Done | #1053 merged, #1449 merged |
-| FR-7 | Done | #1225 merged, #1476 merged |
-| G-1 | Done | #963 merged |
-| G-10 | Done | #1988 merged |
-| GR-4 | Done | #973 merged, #1425 merged |
-| GR-7 | Done | #998 merged |
-| HELD-SNAG-1 | Done |  |
-| HOLD-1541 | Done | #1541 open (ready) |
-| HOLD-1612 | Done | #1612 merged |
-| HOLD-BACKUP-NIGHTLY | Done |  |
-| HOLD-COMPLETION-CRITERION | Done |  |
-| K5-COMPANY-SCORE | Done | on main |
-| LNK-4-CRIT | Done |  |
-| LS-3 | Done | #1107 merged |
-| LS-5 | Done | #1236 merged |
-| LS-6 | Done | #1240 merged |
-| MIG-LEFT-791 | Done | #791 merged |
-| ML-04-DAILYSTEP | Closed, carried awaiting merge | #3005 open |
-| ML-04-RESTORE-VS-3000 | Closed, carried awaiting merge | #3005 open |
-| ML-05-CHECK-VS-3000 | Closed, carried awaiting merge | #3002 open |
-| ML-05-COUNTERS | Closed, carried awaiting merge | #3002 open |
-| N-001 | Done | #324 merged, #480 merged, #510 merged, #692 merged |
-| N-002 | Done | #691 merged |
-| N-004 | Done | commit 5b1b8d4dc on main (auditor) |
-| N-005 | Done | #702 merged |
-| N-008 | Done | #710 merged |
-| N-009 | Done | #710 merged |
-| N-010 | Done | #698 merged |
-| N-011 | Done | #780 merged |
-| N-014 | Done | #750 merged |
-| N-017 | Done | #754 merged |
-| N-018 | Done | #757 merged |
-| N-023 | Done | #789 merged |
-| N-024 | Done | #691 merged |
-| N-026 | Done | #663 merged, #1258 merged |
-| N-027 | Done | #730 merged |
-| N-029 | Done | #775 merged, #1268 merged |
-| N-030 | Done | #699 merged |
-| N-031 | Done | #699 merged |
-| N-032 | Done | #710 merged |
-| N-033 | Done | #703 merged |
-| N-034 | Done | #695 merged |
-| N-035 | Done | #706 merged |
-| N-036 | Done | #721 merged |
-| N-037 | Done | commit 3d115979f on main (auditor) |
-| N-038 | Done | #780 merged, #1412 merged |
-| N-039 | Done | #718 merged |
-| N-040 | Done | #703 merged |
-| N-041 | Done | #700 merged |
-| N-042 | Done | #709 merged |
-| N-043 | Done | commit 614c24bc5 on main (auditor) |
-| N-044 | Done | #765 merged |
-| N-045 | Done |  |
-| N-045G | Done |  |
-| N-045G-CARRIER | Done | #2179 merged |
-| N-046 | Done | #762 merged, #763 merged |
-| N-047 | Done | #724 merged |
-| N-048 | Done | verified on main by auditor, no hash given |
-| N-049 | Done | #720 merged |
-| N-050 | Done | #820 merged |
-| N-051 | Done | #676 merged, #678 merged, #767 merged |
-| N-058 | Done | #716 merged |
-| N-059 | Done | #784 merged |
-| N-067 | Done | #776 merged, #812 merged |
-| N-068 | Done | #694 merged |
-| N-069 | Done | #715 merged |
-| N-070 | Done | #772 merged |
-| N-071 | Done | #727 merged |
-| N-074 | Done | #719 merged |
-| N-076 | Done | #673 merged, #782 merged |
-| N-077 | Done | #711 merged |
-| N-078 | Done | #761 merged |
-| N-080 | Done | #579 merged, #729 merged |
-| N-081 | Done | #687 merged, #764 merged |
-| N-082 | Done | #722 merged |
-| N-083 | Done | #733 merged |
-| N-088 | Done | #697 merged |
-| N-089 | Done | #734 merged |
-| N-090 | Done | #704 merged, #819 open |
-| N-093 | Done | #414 merged, #755 merged |
-| N-094 | Done |  |
-| N-095 | Done | #678 merged, #705 merged, #717 merged, #732 merged, #744 merged |
-| N-099 | Done | #731 merged |
-| N-101 | Done | #786 merged |
-| N-104 | Done | #562 merged, #726 merged |
-| N-105 | Done | #726 merged |
-| N-106 | Done | commit a29328d14 on main (auditor) |
-| N-107 | Done | #726 merged |
-| N-109 | Done | #765 merged |
-| N-112 | Done | #727 merged, #747 merged |
-| N-113 | Done | #768 merged, #694 (separate open item of another row, not this row) |
-| N-115 | Done | #603 merged, #809 merged |
-| N-116 | Done | #769 merged |
-| N-117 | Done | #742 merged |
-| N-118 | Done | #774 merged |
-| N-119 | Done | #773 merged |
-| N-121 | Done | #746 merged |
-| N-123 | Done | #742 merged |
-| P-1056 | Done | #1056 merged |
-| P-1080 | Done | #1080 merged |
-| P-1185 | Done | #1185 merged |
-| P-1326 | Done |  |
-| P-1344 | Done |  |
-| P-1357 | Done | #1357 open |
-| P-1401 | Done |  |
-| P-1415 | Done | #1415 merged |
-| P-1416 | Done | #1416 merged (GitHub live search, closed_at 13:21Z) |
-| P-1465 | Done |  |
-| P-1541 | Done | #1541 merged |
-| P-1612 | Done | #1612 merged |
-| P-1685 | Done | #1685 merged |
-| P-1805 | Done | #1805 MERGED 12:46 (6a015a433f, git-verified) |
-| P-1854 | Done | #1854 merged |
-| P-1907 | Done | #1907 merged |
-| P-1988 | Done | #1988 merged |
-| P-1995 | Done | #1995 merged 5f7e812ff9 |
-| P-2004 | Done | #2004 merged |
-| P-2052 | Done | #2052 merged |
-| P-2087 | Done | #2087 merged c7fd0ac64b9b; 60-min limit live on main ci.yml |
-| P-2161 | Done | #2161 MERGED 13:17 (f56f3ae000, git-verified) |
-| P-2163 | Done | #2163 open (ready) |
-| P-2168 | Done | #2168 open (ready) |
-| P-2170 | Done | #2170 open (ready) |
-| P-2177 | Done | #2177 |
-| P-382 | Done | #382 merged |
-| P-383 | Done | #383 merged |
-| P-384 | Done | #384 merged |
-| P-385 | Done | #385 merged |
-| P-386 | Done | #386 merged |
-| P-387 | Done | #387 merged |
-| P-389 | Done | #389 merged |
-| P-390 | Done | #390 merged |
-| P-391 | Done | #391 merged |
-| P-393 | Done | #393 merged |
-| P-446 | Done | #446 merged |
-| P-539 | Done | #539 merged |
-| P-549 | Done | #549 merged |
-| P-626 | Done | #626 merged |
-| P-671 | Done | #671 merged |
-| P-681 | Done | #681 merged |
-| P-691 | Done | #691 merged |
-| P-698 | Done | #698 merged |
-| P-708 | Done | #708 merged |
-| P-738 | Done | #738 merged |
-| P-750 | Done | #750 merged |
-| P-761 | Done | #761 merged |
-| P-765 | Done | #765 merged |
-| P-774 | Done | #774 merged |
-| P-784 | Done | #784 merged |
-| P-791 | Done | #791 merged |
-| P-811 | Done | #811 merged |
-| P-816 | Done |  |
-| P-819 | Done |  |
-| P-823 | Done | #823 merged |
-| P-824 | Done | #824 merged |
-| P-829 | Done | #829 merged |
-| P-884 | Done |  |
-| P-892 | Done | #892 merged |
-| P-910 | Done | #910 merged |
-| P-988 | Done | #988 open |
-| PIN-2 | Done | #1535 merged |
-| PIN-6 | Done | #1548 merged |
-| PR-1064 | Done | #1064 merged |
-| PR-1072 | Done | #1072 merged |
-| PR-1114 | Done | #1114 merged |
-| PR-1153 | Done | #1153 merged |
-| PR-1248 | Done | #1248 merged |
-| PR-1255 | Done | #1255 merged |
-| PR-1396 | Done | #1396 merged |
-| PR-1450 | Done | #1450 merged |
-| PR-1451 | Done | #1451 merged |
-| PR-1542 | Done |  |
-| PR-1691 | Done | #1691 merged |
-| PR-1806 | Done | #1806 merged |
-| PR-1883 | Done | #1883 merged |
-| PR-1903 | Done | #1903 merged |
-| PR-2019 | Done | #2019 merged |
-| PR-2179 | Done |  |
-| PR-2287 | Done | #2287 merged (effbd3cc24) |
-| PR-2407 | Done | #2407 MERGED (bc9c3abaa8, git-verified) |
-| PR-2421 | Done |  |
-| PR-2474 | Done | #2474 merged |
-| PR-2521 | Done | #2521 merged (09288265e8) |
-| PR-2537 | Done | #2537 |
-| PR-2540 | Done | #2540 MERGED 12:56 (6d3298c5c9, git-verified) |
-| PR-2548 | Done | #2548 |
-| PR-2568 | Done |  |
-| PR-2676 | Done | #2676 merged (dc2ea543d6) |
-| PR-2693 | Done | #2693 squash-merged (f45e48e518) |
-| PR-2735 | Done | #2735 squash-merged (b2e473b416) |
-| PR-2808 | Done | #2808 squash-merged (76549dc23a) |
-| PR-2818 | Done | #2818 merged |
-| PR-2884 | Done | #2884 merged |
-| PR-2885 | Done | #2885 merged |
-| PR-2889 | Done |  |
-| PR-2896 | Done |  |
-| PR-2897 | Done | #2897 |
-| PR-2898 | Done | #2898 merged |
-| PR-2900 | Done | #2900 MERGED 13:28 (74030a3faf, git-verified) |
-| PR-2901 | Done | #2901 merged |
-| PR-2902 | Done | #2902 merged |
-| PR-2906 | Done | #2906 merged |
-| PR-2910 | Done | #2910 open (ready) |
-| PR-2912 | Done | #2912 merged |
-| PR-2925 | Done | #2925 merged |
-| PR-2934 | Done |  |
-| PR-2936 | Done | #2936 merged |
-| PR-2941 | Done |  |
-| PR-2946 | Done | #2946 merged |
-| PR-2947 | Done | #2947 merged |
-| PR-2957 | Done | #2957 open |
-| PR-2959 | Done | #2959 open |
-| PR-2960 | Done | #2960 MERGED (56d9543404, git-verified) |
-| PR-2969 | Done | #2969 merged |
-| PR-2974 | Done | #2974 MERGED (5868e67a03, git-verified) |
-| PR-2990 | Done | #2974 |
-| PR-3020 | Done | #3020 |
-| PR-373 | Done | #373 merged |
-| PR-392 | Done | #392 merged |
-| PR-395 | Done | #395 merged |
-| PR-611 | Done |  |
-| R3-17 | Done | #1026 merged |
-| R3-21 | Done | #1151 merged |
-| R3-23 | Done | #1032 merged |
-| RESTACK-44 | Done | #2540 MERGED 12:56 (6d3298c5c9, git-verified) |
-| REVIEW-LEFT-14 | Done | #529 closed unmerged, contained on main (auditor) |
-| REVIEW-LEFT-15 | Done | #532 closed unmerged, contained on main (auditor) |
-| REVIEW-LEFT-18 | Done | #2087, #1665 |
-| REVIEW-LEFT-20 | Done | #584 closed unmerged, contained on main (auditor) |
-| REVIEW-LEFT-21 | Done | #596 closed unmerged, contained on main (auditor) |
-| S-10 | Done | #867 merged |
-| S-13 | Done | #660 merged, #870 merged |
-| S-3 | Done | #862 merged |
-| S-6 | Done | #865 merged |
-| S-7 | Done | #819 merged, #866 merged |
-| SEC-1 | Done | #1434 merged, #1435 merged, #1399 mis-cite (superseded) |
-| SEC-3 | Done | check only, no PR (0 open secret-scanning alerts, per main 9:56) |
-| SET-DEEP-16 | Done | on main: 22858df326, 85e794d8f1, 34a923242c |
-| SET-DEEP-2 | Done | #772 merged |
-| SET-GAP-A | Done | #2421 merged |
-| SPECGAP-2018 | Done | #2018 |
-| SUP-1 | Done | #851 merged |
-| SUP-10 | Done | #785 merged, #851 merged |
-| SUP-11 | Done | #914 merged into stack base, content on main (evolved) |
-| SUP-12 | Done | #915 merged into stack base, content on main (evolved) |
-| SUP-13 | Done | #916 merged into stack base, content on main (evolved) |
-| SUP-14 | Done | #918 merged into stack base, content on main (evolved) |
-| SUP-15 | Done | #1259 merged |
-| SUP-2 | Done | #856 merged |
-| SUP-20 | Done | #1181 merged |
-| SUP-21 | Done | #1192 merged |
-| SUP-22 | Done | #1194 merged |
-| SUP-23 | Done | #1195 merged |
-| SUP-24 | Done | #1196 merged |
-| SUP-25 | Done | #1233 merged |
-| SUP-26 | Done | #1251 merged |
-| SUP-27 | Done | #1270 merged |
-| SUP-28 | Done | #1326 merged |
-| SUP-3 | Done | #879 merged |
-| SUP-37 | Done | #1344 merged |
-| SUP-39 | Done | #1347 merged |
-| SUP-4 | Done | #899 merged |
-| SUP-41 | Done | #1349 merged |
-| SUP-42 | Done | #1350 merged |
-| SUP-43 | Done | #1351 merged |
-| SUP-46 | Done | #862 merged, #1357 open |
-| SUP-5 | Done |  |
-| SUP-50 | Done | #652 merged, #1358 merged |
-| SUP-52 | Done | #1376 merged |
-| SUP-55 | Done | #1397 merged |
-| SUP-56 | Done | #1398 merged |
-| SUP-57 | Done | #1254 merged, #1398 merged, #1400 merged, #850 mis-cite (superseded) |
-| SUP-58 | Done | #1403 merged |
-| SUP-59 | Done | #1411 merged |
-| SUP-6 | Done | #748 merged |
-| SUP-60 | Done | #1414 merged |
-| SUP-61 | Done | #1401 merged |
-| SUP-62 | Done | #1413 merged |
-| SUP-66 | Done | #1513 merged |
-| SUP-68 | Done | #1642 merged |
-| SUP-69 | Done | #1537 merged |
-| SUP-7 | Done | #818 merged |
-| SUP-71 | Done | #1659 merged |
-| SUP-8 | Done | #736 merged |
-| SUP-9 | Done | #737 merged |
-| TB-1 | Done | #1449 merged |
-| WH-11 | Done | #1586 merged |
-| WH-14 | Done | #1583 merged |
-| WH-6 | Done | #1542 merged |
-| X-11 | Done | #651 merged |
-| m002 | Done | #355 merged |
-| m003 | Done | #344 merged |
-| m004 | Done | #475 merged, #528 merged |
-| m006 | Done | #460 merged |
-| m008 | Done | #438 merged, #439 merged |
-| m009 | Done | #273 merged, #397 merged, #400 merged |
-| m010 | Done | #216 merged, #231 merged, #232 merged, #234 merged, #235 merged, #471 merged |
-| m011 | Done | #228 merged, #233 merged, #413 merged, #527 merged |
-| m012 | Done | #470 merged |
-| m013 | Done | #346 merged, #460 merged |
-| m014 | Done | #345 merged |
-| m015 | Done | #427 merged |
-| m016 | Done | #454 merged |
-| m017 | Done | #549 merged, #554 merged |
-| m022 | Done | #521 merged |
-| m023 | Done | #258 merged, #259 merged |
-| m024 | Done | #226 merged |
-| m025 | Done | #214 merged |
-| m026 | Done | #359 merged, #406 merged, #417 merged, #437 merged, #445 merged, #524 merged, #525 merged, #567 merged |
-| m027 | Done | #352 merged |
-| m028 | Done | #348 merged, #402 merged |
-| m029 | Done | #296 merged |
-| m030 | Done | #314 merged, #330 merged, #336 merged, #449 merged |
-| m031 | Done | #337 merged, #343 merged, #368 merged, #455 merged, #487 merged |
-| m032 | Done | #471 merged, #476 merged, #481 merged, #485 merged, #491 merged, #494 merged, #502 merged, #507 merged |
-| m033 | Done | #444 merged, #451 merged, #453 merged |
-| m034 | Done | #473 merged |
-| m035 | Done | #505 merged |
-| m036 | Done | #371 merged, #441 merged, #448 merged |
-| m037 | Done | #413 merged, #527 merged |
-| m038 | Done | #513 merged, #515 merged |
-| m039 | Done | #511 merged, #514 merged, #516 merged |
-| m040 | Done | #246 merged, #248 merged, #249 merged, #257 merged, #262 merged, #283 merged, #303 merged |
-| m041 | Done | #247 merged, #248 merged, #292 merged |
-| m042 | Done | #239 merged, #240 merged, #243 merged, #245 merged, #278 merged, #310 merged, #332 merged, #469 merged |
-| m043 | Done | #266 merged, #340 merged, #405 merged |
-| m044 | Done | #263 merged |
-| m045 | Done | #298 merged |
-| m046 | Done | #517 merged |
-| m049 | Done | #375 merged, #399 merged, #547 merged |
-| m050 | Done | #216 merged, #257 merged, #303 merged, #443 merged, #495 merged, #501 merged |
-| m051 | Done | #508 merged, #526 merged |
-| m052 | Done | #492 merged, #522 merged, #530 merged |
-| m053 | Done | #472 merged, #550 merged |
-| m054 | Done | #362 merged, #364 merged, #488 merged, #499 merged, #500 merged, #600 merged |
-| m055 | Done | #340 merged, #354 merged |
-| m056 | Done | #509 merged, #552 merged |
-| m057 | Done | #284 merged, #316 merged, #414 merged |
-| m058 | Done | #601 merged, #609 merged |
-| m061 | Done | #221 merged, #278 merged |
-| m062 | Done | #219 merged |
-| m063 | Done | #474 merged |
-| m064 | Done | #272 merged, #285 merged, #287 merged, #292 merged, #302 merged, #307 merged, #320 merged, #323 merged |
-| m065 | Done | #277 merged, #486 merged, #560 merged |
-| m066 | Done | #458 merged, #461 merged, #465 merged, #478 merged |
-| m067 | Done | #465 merged, #478 merged |
-| m068 | Done | #434 merged, #592 merged, #594 merged |
-| m069 | Done | #265 merged, #306 merged, #311 merged |
-| m072 | Done | #618 merged |
-| m073 | Done | #574 merged |
-| m079 | Done | #220 merged, #274 merged, #291 merged, #331 merged, #349 merged, #358 merged |
-| m080 | Done | #339 merged, #462 merged, #464 merged, #468 merged |
-| m081 | Done | #305 merged, #328 merged, #337 merged, #467 merged |
-| m082 | Done | #361 merged, #366 merged, #374 merged, #415 merged, #416 merged, #418 merged, #483 merged, #564 merged |
-| m083 | Done | #420 merged, #423 merged, #426 merged, #432 merged, #433 merged, #435 merged, #442 merged, #447 merged |
-| m084 | Done | #218 merged, #270 merged, #562 merged |
-| m085 | Done | #227 merged, #236 merged, #237 merged, #264 merged |
-| m086 | Done | #222 merged, #223 merged, #224 merged, #293 merged, #300 merged, #304 merged, #321 merged, #325 merged, #327 merged, #367 merged, #479 merged |
-| m087 | Done | #493 merged |
-| m089 | Done | #595 merged, #603 merged, #606 merged, #607 merged, #612 merged, #614 merged |
-| m091 | Done | #225 merged, #233 merged, #244 merged |
-| m092 | Done | #428 merged, #444 merged, #451 merged, #453 merged |
-| m094 | Done | #458 merged, #580 merged, #713 merged, #743 merged |
-| m095 | Done | #482 merged, #557 merged, #560 merged |
-| m098 | Done | #288 merged, #326 merged, #333 merged, #342 merged, #357 merged |
-| m099 | Done | #376 merged, #377 merged, #378 merged, #379 merged, #448 merged |
-| m100 | Done | #496 merged, #563 merged, #635 merged, #660 merged, #661 merged, #662 merged, #820 merged, #831 merged |
-| m101 | Done | #477 merged, #501 merged |
-| m103 | Done | #408 merged, #410 merged, #412 merged, #419 merged, #422 merged |
-| m104 | Done | #217 merged, #286 merged, #350 merged, #363 merged, #370 merged, #396 merged, #401 merged |
-| m105 | Done | #463 merged, #626 merged |
-| m106 | Done | #380 merged, #404 merged, #411 merged, #450 merged |
-| m108 | Done | repo setting, no PR (not re-verifiable anonymously) |
-| m114 | Done | #509 merged |
-| m115 | Done | #637 merged |
-| m116 | Done | #330 merged, #624 merged |
-| m118 | Done | #160 merged, #638 merged |
-| m119 | Done | #469 merged, #639 merged |
-| m120 | Done | #332 merged |
-| m121 | Done | #503 merged |
-| m122 | Done | #336 merged |
-| m123 | Done | #506 merged |
-| m125 | Done | #640 merged |
-| m126 | Done | #642 merged |
-| m127 | Done | #643 merged |
-| m128 | Done | #644 merged |
-| m130 | Done | #263 merged |
-| m132 | Done | #298 merged |
-| m133 | Done | #517 merged |
-| m136 | Done | #518 merged |
-| m137 | Done | #277 merged, #560 merged |
-| m138 | Done | #519 merged |
-| m139 | Done | #520 merged |
-| m140 | Done | #521 merged |
-| m141 | Done | #522 merged |
-| m143 | Done | #496 merged, #563 merged |
-| m144 | Done | #371 merged, #441 merged, #448 merged, #456 merged |
-| m145 | Done | #310 merged |
-| m146 | Done | #332 merged |
-| m147 | Done | #799 merged |
-| m148 | Done | #360 merged |
-| m149 | Done | #756 merged |
-| m150 | Done | #271 merged, #272 merged, #273 merged, #274 merged, #275 merged, #276 merged, #279 merged, #280 merged |
-| m151 | Done | #272 merged, #277 merged, #285 merged, #287 merged, #292 merged, #302 merged, #307 merged, #320 merged |
-| m152 | Done | #293 merged, #300 merged, #304 merged, #305 merged, #306 merged, #309 merged, #315 merged, #318 merged, #319 merged, #321 merged, #325 merged, #327 merged, #329 merged, #331 merged |
-| m153 | Done | #294 merged, #295 merged, #297 merged, #299 merged, #301 merged, #302 merged, #310 merged, #311 merged |
-| m154 | Done | #615 merged |
-| m156 | Done | #620 merged |
-| m157 | Done | #629 merged |
-| m159c | Done | #651 merged, #669 merged, #670 merged |
-| m159d | Done | #651 merged, #670 merged |
-| m162 | Done | #518 merged, #605 merged, #649 merged |
-| m163 | Done | #634 merged |
-| m168 | Done | #654 merged |
-| m171 | Done | #626 merged |
-| m172 | Done | #647 merged |
-| m173 | Done | #628 merged |
-| m176 | Done | #636 merged |
-| m181 | Done | #567 merged |
-| m183 | Done | #511 merged, #652 merged |
-| m185 | Done | #513 merged, #778 closed, #1679 merged |
-| m186 | Done | #514 merged, #793 merged |
-| m187 | Done | #515 merged |
-| m188 | Done | #516 merged, #815 merged, #816 merged |
-| m190 | Done | on main |
-| m195 | Done | #647 merged |
-| m197 | Done | #682 merged |
-| m198 | Done | #658 merged |
-| m204 | Done | standing rule, no PR |
-| m215 | Done | standing rule, no PR |
-| m216 | Done | standing rule, no PR |
-| m217 | Done | #229 merged |
-| m218 | Done | #230 merged |
-| m219 | Done | #238 merged |
-| m220 | Done | #260 merged |
-| m221 | Done | #261 merged |
-| m222 | Done | #267 merged |
-| m223 | Done | #268 merged |
-| m224 | Done | #269 merged |
-| m225 | Done | #281 merged |
-| m226 | Done | #334 merged |
-| m227 | Done | #338 merged |
-| m228 | Done | #347 merged |
-| m229 | Done | #365 merged |
-| m230 | Done | #369 merged |
-| m231 | Done | #372 merged |
-| m232 | Done | #398 merged |
-| m233 | Done | #403 merged |
-| m234 | Done | #409 merged |
-| m235 | Done | #424 merged |
-| m236 | Done | #429 merged |
-| m237 | Done | #431 merged |
-| m238 | Done | #436 merged |
-| m239 | Done | #459 merged |
-| m240 | Done | #480 merged |
-| m241 | Done | #489 merged |
-| m242 | Done | #510 merged |
-| m244 | Done | #241 merged, #250 merged, #252 merged, #253 merged, #254 merged, #255 merged, #256 merged, #289 merged, #308 merged, #313 merged, #317 merged, #335 merged, #341 merged, #351 merged, #356 merged, #407 merged, #425 merged, #533 merged, #535 merged, #537 merged, #538 merged, #540 merged, #542 merged, #544 merged, #546 merged, #571 merged |
-| m246 | Done | #213 merged, #214 merged |
-| s13a | Done | #656 merged |
-| s13b | Done | #635 merged |
-| s13c | Done | #634 merged, #636 merged, #647 merged, #654 merged |
-| s13d | Done | #641 merged |
-| s13e | Done | #657 merged |
-| s13f | Done | #660 merged, #820 merged, #831 merged |
-| s13g | Done | #661 merged |
-| s13h | Done | #662 merged |
-| s13i | Done | #663 merged |
-| s13j | Done | #666 merged |
-| s13l | Done | #675 merged |
-| s13m | Done | #684 merged, #686 merged |
-| s13o | Done | #689 merged |
-| s13p | Done | #792 merged |
-| COMMITTEE-POLICY-MAPPING-REPORT | In progress | #3321 open |
-| PR-3319 | In progress | #3319 |
-| AUTO-G13-IMPORT-RECALC | In progress | #3329 open |
-| PLAN-REPO-CLEANUP | Plan |  |
-| PLAN-REPO-DOCS-REFRESH | In progress | #3328 |
-| PLAN-STAGE-DOCS-REVIEW | Plan |  |
-| PR-3330 | In progress | #3330 |
-| PR-3342 | Done | #3342 |
-| PR-3361 | In progress | #3361 open (ready) |
