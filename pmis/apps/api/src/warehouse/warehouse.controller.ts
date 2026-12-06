@@ -107,7 +107,6 @@ export class WarehouseController {
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
-
   // Contract 0.15.1541: suppliers of an item (a preferred one and a list).
   @Get("items/:itemId/suppliers")
   itemSuppliers(@Param("itemId") itemId: string) {
@@ -196,6 +195,11 @@ export class WarehouseController {
     const r = await this.wh.getItem(auth, id);
     res.setHeader("ETag", etagHeader(r.version));
     return r;
+  }
+
+  @Get("items/:id/serials")
+  itemSerials(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.wh.listSerials(auth, id);
   }
 
   @Get("item-columns")
@@ -348,6 +352,12 @@ export class WarehouseController {
     const r = await this.wh.getMovement(auth, id);
     res.setHeader("ETag", etagHeader(r.version as number));
     return r;
+  }
+
+  // Contract 0.15.1595: read-only pick list of a movement.
+  @Get("movements/:id/pick-list")
+  pickList(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.wh.pickList(auth, id);
   }
 
   @Post("movements/:id/cancel")

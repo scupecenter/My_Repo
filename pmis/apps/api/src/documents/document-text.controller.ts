@@ -22,4 +22,12 @@ export class DocumentTextController {
     res.setHeader('ETag', etagHeader((r as { version?: number }).version ?? 0));
     return r;
   }
+
+  /** The OCR options (contract 0.15.1471): languages, pages per file, largest file, files per run. A reason and If-Match (the options version), audited. */
+  @Put('ocr-options')
+  async setOcrOptions(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.text.setOcrOptions(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader((r as { version?: number }).version ?? 0));
+    return r;
+  }
 }

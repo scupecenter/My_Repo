@@ -232,7 +232,6 @@ export class WarehouseConfigService {
       Prisma.sql`SELECT admin_save_store(${rawId}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.region_id}::int, ${b.is_active ?? null}::boolean, ${b.reason}::text, ${version}::int) AS r`,
     );
   }
-
   // ------------------------------------------------------------------ suppliers per item (contract 0.15.1541)
   /** The suppliers of an item, the preferred one first. Needs the warehouse view. */
   async listItemSuppliers(rawItem: string): Promise<{ items: unknown[] }> {
@@ -263,7 +262,7 @@ export class WarehouseConfigService {
     await this.access.requireRegions("warehouse", "view");
     const below = oneParam(q, "below") === "true";
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-      SELECT l.item_id::text AS item_id, i.item_code, i.name AS item_name, i.unit AS uom, l.reorder_level::float8 AS reorder_level, l.reorder_qty::float8 AS reorder_qty,
+      SELECT l.item_id::text AS item_id, i.item_code, i.name AS item_name, i.unit AS uom, l.reorder_level::float8 AS reorder_level, l.reorder_qty::float8 AS reorder_qty, l.max_level::float8 AS max_level,
         coalesce(s.available, 0)::float8 AS available, (coalesce(s.available, 0) <= l.reorder_level) AS below_reorder, l.version
       FROM warehouse_reorder_limits l JOIN warehouse_items i ON i.id = l.item_id LEFT JOIN wh_stock_levels(NULL::uuid, NULL::uuid) s ON s.item_id = l.item_id
       WHERE i.is_active ${below ? Prisma.sql`AND coalesce(s.available, 0) <= l.reorder_level` : Prisma.empty}
