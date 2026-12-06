@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { IndexReading } from './dashboardIndexReading';
 import { useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
@@ -40,7 +39,7 @@ function BudgetCard() {
           <tbody>
             {r.lines.map((l) => (
               <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
-                <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}{l.contract_value != null && <span className="ms-2 text-xs text-mute" data-testid={`fh-budget-contract-${l.ref}`}>{t('fhub.contract_value', { value: fmtAmount(l.contract_value, i18n.language) })}</span>}{l.contract_other_currency > 0 && <span className="ms-2 text-xs text-mute">{t('fhub.contract_other_cur', { n: l.contract_other_currency })}</span>}</td>
+                <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}{l.category && <span className="chip ms-1" title={t('fbudget.category')} data-testid={`fh-budget-category-${l.scope}-${l.ref}`}>{l.category}</span>}{l.contract_value != null && <span className="ms-2 text-xs text-mute" data-testid={`fh-budget-contract-${l.ref}`}>{t('fhub.contract_value', { value: fmtAmount(l.contract_value, i18n.language) })}</span>}{l.contract_other_currency > 0 && <span className="ms-2 text-xs text-mute">{t('fhub.contract_other_cur', { n: l.contract_other_currency })}</span>}</td>
                 <td className="p-1 text-end tnum">{fmtAmount(l.planned, i18n.language)}{l.committed != null && <div className="text-xs text-mute" title={t('fhub.committed_hint')} data-testid={`fh-budget-committed-${l.scope}-${l.ref}`}>{t('fhub.committed', { value: fmtAmount(l.committed, i18n.language) })}</div>}{l.committed_other_currency > 0 && <div className="text-xs text-mute">{t('fhub.committed_other_cur', { n: l.committed_other_currency })}</div>}</td>
                 <td className="p-1 text-end tnum" title={t('fhub.budget_actual_split', { invoiced: fmtAmount(l.invoiced, i18n.language), advances: fmtAmount(l.advances, i18n.language) })} data-testid={`fh-budget-actual-${l.scope}-${l.ref}`}>{fmtAmount(l.actual, i18n.language)}</td>
                 <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
@@ -48,13 +47,31 @@ function BudgetCard() {
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
                 <td className="p-1 text-end tnum">{l.progress_pct == null ? '—' : `${l.progress_pct}%`}</td>
                 <td className="p-1 text-end tnum">{l.ev == null ? '—' : fmtAmount(l.ev, i18n.language)}</td>
-                <td className={`p-1 text-end tnum ${l.cpi != null && l.cpi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-cpi-${l.scope}-${l.ref}`}><IndexReading kind="cpi" value={l.cpi} compact testid={`fh-budget-cpi-reading-${l.scope}-${l.ref}`} /></td>
                 <td className={`p-1 text-end tnum ${l.eac != null && l.eac > l.planned ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-eac-${l.scope}-${l.ref}`}>{l.eac == null ? '—' : fmtAmount(l.eac, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.cpi != null && l.cpi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-cpi-${l.scope}-${l.ref}`}>{l.cpi == null ? '—' : l.cpi.toFixed(2)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {r.by_category.some((c) => c.category !== '') && (
+        <div className="overflow-x-auto" data-testid="fh-by-category">
+          <h3 className="mt-2 text-sm font-bold" title={t('fhub.cat_hint')}>{t('fhub.cat_title')}</h3>
+          <table className="w-full text-sm">
+            <thead><tr className="text-xs text-mute"><th className="p-1 text-start">{t('fbudget.category')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th><th className="p-1 text-end">{t('fhub.budget_paid')}</th></tr></thead>
+            <tbody>
+              {r.by_category.map((c) => (
+                <tr key={c.category} className="border-t border-line" data-testid={`fh-cat-row-${c.category || 'none'}`}>
+                  <td className="p-1">{c.category || t('fbudget.no_category')}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(c.planned, i18n.language)}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(c.actual, i18n.language)}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(c.paid, i18n.language)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {r.equipment.length > 0 && (
         <div className="overflow-x-auto" data-testid="fh-equipment">
           <h3 className="mt-2 text-sm font-bold" title={t('fhub.equip_hint')}>{t('fhub.equip_title')}</h3>

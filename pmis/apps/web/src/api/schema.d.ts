@@ -22401,6 +22401,8 @@ export interface components {
             ref: string;
             planned: number;
             note?: string;
+            /** @description 0.15.4955. A code of the list BudgetCategory (Settings, Lists); optional. */
+            category?: string;
         };
         FinanceBudgets: {
             currency: string;
@@ -22431,6 +22433,8 @@ export interface components {
         FinanceBudgetReportLine: {
             /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
             contract_value: number | null;
+            /** @description 0.15.4955. The budget category code of the line (list BudgetCategory); null when none. */
+            category: string | null;
             /** @description 0.15.1059. Committed cost: the order value (po_value) of the approved, current, not Cancelled procurement orders of the site or the contractor or supplier, in the budget currency; null when there is none or the caller does not read the Procurement register. */
             committed: number | null;
             /** @description 0.15.1059. The number of order groups with a value in another currency (not converted, not in committed). */
@@ -22474,6 +22478,13 @@ export interface components {
         FinanceBudgetReport: {
             /** @description 0.15.4954. Equipment cost: tools and equipment items with a purchase cost or a linked invoice (invoices.equipment_id), for callers who read the Tools and equipment register; empty otherwise. */
             equipment: components["schemas"]["FinanceBudgetEquipment"][];
+            /** @description 0.15.4955. Planned, actual and paid per budget category (lines without a category are grouped under an empty code). */
+            by_category: {
+                category: string;
+                planned: number;
+                actual: number;
+                paid: number;
+            }[];
             /** @description 0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown. */
             committed_included: boolean;
             /** @description 0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule). */
