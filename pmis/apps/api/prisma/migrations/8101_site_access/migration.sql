@@ -310,4 +310,25 @@ BEGIN
   END IF;
 END $$;
 
+-- The delete order of data_reset_core lists every table once, children before parents (0152). site_access_secrets
+-- follows its register record (record_ref = register_records.id as text), so it goes before register_records,
+-- next to snag_photos, the other record satellite in the order. Patched in place on the stored function text
+-- (0477 pattern), idempotently; data_reset_core has two overloads and only the one with the table list carries
+-- the anchor. Without this the plan coverage check (0152) stops every reset with
+-- "tables without a place in the delete order of data_reset_core: site_access_secrets".
+DO $$
+DECLARE r record; def text; marker text := '''snag_photos'', ''notifications'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''site_access_secrets''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''snag_photos'', ''site_access_secrets'', ''notifications'',');
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the snag_photos delete-order anchor was not found'; END IF;
+END $$;
+
 GRANT SELECT, DELETE ON public.site_access_secrets TO pmis_reset_owner;
