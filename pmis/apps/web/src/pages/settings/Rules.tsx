@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
+import { IdleImpact } from '@/components/ImpactPreview';
 import { useDlp, useIdle, usePublishDlp, useSetIdle } from '@/api/settings';
 import { FreezeCard } from '@/components/FreezePanel';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -73,7 +74,9 @@ export function Idle() {
       <button className="btn btn-accent" data-testid="idle-save" disabled={bad || !q.data} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && q.data && (
         <FormDialog open onClose={() => setOpen(false)} testid="idle-dialog" title={t('rules.idle')} busy={set.isPending} error={set.isError && !Object.keys(errs).length ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: q.data.version, enabled: v.enabled, working_days: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+          onSubmit={(reason) => set.mutate({ version: q.data.version, enabled: v.enabled, working_days: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })}>
+          <IdleImpact enabled={v.enabled} days={n} />
+        </FormDialog>
       )}
     </section>
   );

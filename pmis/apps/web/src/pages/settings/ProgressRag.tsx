@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useProgressRag, useSetProgressRag } from "@/api/dashboardSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
+import { ProgressRagImpact } from "@/components/ImpactPreview";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 
@@ -52,12 +53,11 @@ export function ProgressRag() {
     const r = cur[i.code]!;
     return r.enabled !== i.enabled || num(r.green) !== i.green || num(r.amber) !== i.amber;
   });
-  const body = (reason: string) => ({
-    reason,
-    items: Object.fromEntries(
+  const proposedItems = () =>
+    Object.fromEntries(
       items.map((i) => [i.code, { enabled: cur[i.code]!.enabled, green: num(cur[i.code]!.green), amber: num(cur[i.code]!.amber) }]),
-    ) as never,
-  });
+    );
+  const body = (reason: string) => ({ reason, items: proposedItems() as never });
   const patch = (code: string, p: Partial<Row>) => setDraft({ ...cur, [code]: { ...cur[code]!, ...p } });
   const label = (i: { label_en: string; label_ar: string }) => (i18n.language.startsWith("ar") ? i.label_ar : i.label_en);
   return (
@@ -168,7 +168,9 @@ export function ProgressRag() {
               },
             )
           }
-        />
+        >
+          <ProgressRagImpact items={proposedItems()} />
+        </FormDialog>
       )}
     </fieldset>
   );
