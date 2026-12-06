@@ -7,6 +7,7 @@ import { PdfService } from '../pdf/pdf.service';
 import { ExportAction } from '../security/export-lock';
 import { reportHtml, reportWordDoc } from './report-html';
 import { reportXlsx } from './report-xlsx';
+import { downloadHeaders } from '../documents/naming';
 import { ReportSchedulesService } from './report-schedules.service';
 import { ReportsService } from './reports.service';
 
@@ -82,9 +83,7 @@ export class ReportsController {
     await this.svc.requireFormat('pdf');
     const run = await this.svc.run(auth, key, body);
     const buf = await this.pdf.renderHtml(reportHtml(run, await this.svc.logoDataUri(run)), { orientation: 'landscape', title: run.title_en });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.pdf"`);
-    res.setHeader('Cache-Control', 'no-store');
+    downloadHeaders(res, { name: `${run.key}-${run.as_of.slice(0, 10)}.pdf`, contentType: 'application/pdf' });
     return new StreamableFile(buf);
   }
   /** The report as an Excel workbook (rows sheet and groups sheet). Follows the csv format setting. A file out of the system, so the export lock applies. */
