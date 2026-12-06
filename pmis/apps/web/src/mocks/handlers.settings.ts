@@ -17,6 +17,7 @@ import { byId, uid } from './ids';
 import { mapItem, SITE_COUNT } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
+import { customRegistersList } from './handlers.customRegisters';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
@@ -2330,6 +2331,41 @@ export const settingsHandlers = [
   }),
   // 0.15.102 (migration 0196): the interface features; read by every signed-in user, saved by an admin with a reason and If-Match
   http.get(`${B}/settings/ui-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(UF(), tag(UF().version)); }),
+  // 0.15.5070 (FT-32, slice 1): the app marketplace catalogue, read only. The mock mirrors the merge of the API over the mock world.
+  http.get(`${B}/settings/marketplace`, () => {
+    const g = needAdmin(); if (g) return g;
+    const op = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit'];
+    const mods: { key: string; name_en: string; screens?: { key: string; name_en: string }[]; actions: string[] }[] = [
+      { key: 'sites', name_en: 'Sites', screens: [{ key: 'sites.documents', name_en: 'Site documents' }], actions: op },
+      { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'view_audit'] },
+      { key: 'my_work', name_en: 'My Work', actions: ['view'] },
+      { key: 'dashboard', name_en: 'Dashboard', actions: ['view', 'export'] },
+      { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: op },
+      { key: 'warehouse', name_en: 'Warehouse', actions: op },
+      { key: 'quality', name_en: 'Quality', actions: op },
+      { key: 'issues', name_en: 'Issue Log', actions: op },
+      { key: 'risks', name_en: 'Risk Register', actions: op },
+      { key: 'reports', name_en: 'Reports', actions: ['view', 'export'] },
+      { key: 'admin', name_en: 'Administration', screens: [{ key: 'admin.users', name_en: 'Users and roles' }, { key: 'admin.roles', name_en: 'Roles and permission profiles' }], actions: ['view', 'create', 'edit', 'delete', 'administer'] },
+    ];
+    type MpCard = { key: string; kind: string; name_en: string; name_ar: string | null; summary_en: string | null; state: 'on' | 'off'; gated: boolean; switchable: boolean; settings_link: string | null; can_edit: boolean; actions: string[] | null };
+    const cards: MpCard[] = [];
+    for (const m of mods) cards.push({ key: `module:${m.key}`, kind: 'module', name_en: m.name_en, name_ar: null, summary_en: m.screens?.length ? `Screens: ${m.screens.map((x) => x.name_en).join(', ')}.` : null, state: 'on', gated: true, switchable: false, settings_link: '/admin/roles', can_edit: false, actions: m.actions });
+    for (const r of customRegistersList()) cards.push({ key: `register:${r.module_key}`, kind: 'custom_register', name_en: r.name_en, name_ar: r.name_ar, summary_en: 'A custom register.', state: r.enabled && r.is_active ? 'on' : 'off', gated: true, switchable: true, settings_link: '/admin/settings/registers/custom', can_edit: true, actions: null });
+    const uiNames: Record<string, string> = { avatars: 'Avatars', new_badge: 'New badge' };
+    for (const [section, v] of Object.entries(UF().sections as unknown as Record<string, Record<string, unknown>>)) {
+      const enabled = typeof v?.enabled === 'boolean' ? v.enabled : true;
+      cards.push({ key: `ui:${section}`, kind: 'ui_feature', name_en: uiNames[section] ?? section.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '), name_ar: null, summary_en: null, state: enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: '/admin/settings/screens/interface', can_edit: true, actions: null });
+    }
+    const switches: [string, string, string, boolean][] = [
+      ['weather', 'Weather overlay', '/admin/settings/screens/weather', wxState.enabled],
+      ['ocr', 'Scanned-document text (OCR)', '/admin/settings/documents/search', false],
+      ['outbound', 'Outbound integrations', '/admin/settings/alerts/outbound', obState.enabled],
+    ];
+    for (const [key, name, link, onState] of switches) cards.push({ key: `switch:${key}`, kind: 'module_switch', name_en: name, name_ar: null, summary_en: null, state: onState ? 'on' : 'off', gated: false, switchable: true, settings_link: link, can_edit: true, actions: null });
+    const onCount = cards.filter((c) => c.state === 'on').length;
+    return HttpResponse.json({ cards, counts: { total: cards.length, on: onCount, off: cards.length - onCount } });
+  }),
   http.put(`${B}/settings/ui-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const p = ver(request, UF().version); if (p) return p;
