@@ -40,7 +40,7 @@ const CR = () => (C().contractorRules ??= initCfg().contractorRules);
 /** Contractor performance (contract 0.15.89): demo thresholds, kept in memory; the report is computed from them in the mock like the API does. */
 const PERF_DEFAULT = { min_sample: 3, snag_overdue_pct: { amber: 10, red: 25 }, snag_return_pct: { amber: 20, red: 40 }, quality_fail_pct: { amber: 10, red: 20 }, contract_expiry_days: { amber: 60, red: 15 } };
 interface AlertRuleRow {
-  id: string; code: string; kind: 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict'; params: Record<string, unknown>; audience: Record<string, unknown>;
+  id: string; code: string; kind: 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict' | 'company_doc_expiry'; params: Record<string, unknown>; audience: Record<string, unknown>;
   title_en: string; title_ar: string; body_en: string; body_ar: string; link: string | null; enabled: boolean; locked: boolean; version: number;
   created_at: string; updated_at: string;
 }
@@ -358,6 +358,10 @@ const opsView = () => ({
 const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
+/** 0.15.3822: the warehouse lots option, in memory, off by default. The warehouse mock reads it (`whLotsEnabled`). */
+const whLots: { enabled: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } = { enabled: false, version: 1, updated_at: null, updated_by: null };
+export const whLotsEnabled = () => whLots.enabled;
+const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -1576,6 +1580,25 @@ export const settingsHandlers = [
     secPagesBy = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
     return HttpResponse.json(secPagesView(), tag(secPages.version));
   }),
+  // ------------------------------------------------------------------ 0.15.3822: the warehouse lots option, off by default
+  http.get(`${B}/settings/warehouse-lots`, () => { const g = guard(); if (g) return g; const j = whLotsView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/warehouse-lots`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whLots.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (whLots.enabled === b.enabled) return problem(409, 'invalid_transition', 'This is already the option in force.');
+    const v = viewer()!;
+    Object.assign(whLots, { enabled: b.enabled, version: whLots.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = whLotsView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+
   http.get(`${B}/settings/security-locks`, () => { const g = guard(); if (g) return g; const j = locksView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/security-locks`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2463,6 +2486,12 @@ export const settingsHandlers = [
           else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'triage') {
+        for (const key of Object.keys(o)) if (!['keys', 'later', 'group', 'bulk_confirm'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        if (o.keys !== undefined && typeof o.keys !== 'boolean') errs.push({ path: `${path}/keys`, code: 'invalid' });
+        if (o.later !== undefined && !['tomorrow', 'next_sunday', 'in_a_week'].includes(o.later as string)) errs.push({ path: `${path}/later`, code: 'invalid' });
+        if (o.bulk_confirm !== undefined && (!Number.isInteger(o.bulk_confirm) || (o.bulk_confirm as number) < 2 || (o.bulk_confirm as number) > 500)) errs.push({ path: `${path}/bulk_confirm`, code: 'out_of_range' });
+        if (o.group !== undefined && !['none', 'record', 'kind'].includes(o.group as string)) errs.push({ path: `${path}/group`, code: 'invalid' });
       } else if (name === 'field_first') {
         for (const key of Object.keys(o)) if (!['tab_bar', 'pull_refresh', 'one_hand'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
         for (const key of ['tab_bar', 'pull_refresh', 'one_hand']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
@@ -2796,7 +2825,7 @@ export const settingsHandlers = [
     return HttpResponse.json({
       rules: ALERT_RULES,
       catalogue: {
-        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }],
+        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'company_doc_expiry', params: ['type_code', 'days'] }],
         kpis: [{ code: 'sla_breach', label_en: 'SLA breaches (open tasks past the maximum)', label_ar: 'تجاوزات SLA', unit: 'pct', direction: 'lower' }, { code: 'stale_tasks', label_en: 'Stale tasks (idle for N working days)', label_ar: 'مهام راكدة', unit: 'pct', direction: 'lower' }],
         audiences: ['system_admin', 'module'],
         templates: [
@@ -2813,11 +2842,11 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
-    if (typeof b.kind !== 'string' || !['weekly_status_missing', 'record_idle', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty', 'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike', 'link_conflict'].includes(b.kind)) return fields({ path: '/kind', code: 'invalid' });
+    if (typeof b.kind !== 'string' || !['weekly_status_missing', 'record_idle', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty', 'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike', 'link_conflict', 'company_doc_expiry'].includes(b.kind)) return fields({ path: '/kind', code: 'invalid' });
     if (ALERT_RULES.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
     const row = {
       id: `00000000-0000-4000-8000-${String(ALERT_RULES.length + 1).padStart(12, '0')}`,
-      code: String(b.code), kind: b.kind as 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict',
+      code: String(b.code), kind: b.kind as 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict' | 'company_doc_expiry',
       params: (b.params ?? {}) as Record<string, unknown>, audience: (b.audience ?? { type: 'system_admin' }) as Record<string, unknown>,
       title_en: String(b.title_en ?? ''), title_ar: String(b.title_ar ?? ''), body_en: String(b.body_en ?? ''), body_ar: String(b.body_ar ?? ''),
       link: (b.link ?? null) as string | null, enabled: b.enabled !== false, locked: b.locked === true, version: 1,
