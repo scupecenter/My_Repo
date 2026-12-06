@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 it('touch screens get 44px targets for buttons, icon buttons and fields', () => {
-  const c = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
+  const c = readFileSync(join(__dirname, 'index.css'), 'utf8');
   const i = c.indexOf('@media (pointer: coarse)');
   expect(i).toBeGreaterThan(-1);
   const b = c.slice(i);

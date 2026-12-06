@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 // The narrow-screen and touch rules added for the mobile work: logical properties only (so Arabic mirrors) and theme tokens only (so dark mode works).
-const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
+const css = readFileSync(join(__dirname, 'index.css'), 'utf8');
 const from = css.indexOf('/* The narrow-screen select-all');
 const block = from >= 0 ? css.slice(from) : '';
 
