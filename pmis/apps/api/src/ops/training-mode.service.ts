@@ -25,7 +25,7 @@ export interface TrainingModeDto {
 }
 
 /**
- * Training mode banner (migration 0829, setting ui.training_mode; N-095, a reading to confirm with Ahmed). Everyone signed in reads it (the banner); only a System Admin
+ * Training mode banner (migration 0829, setting ui.training_mode; N-095, a reading to confirm with the owner). Everyone signed in reads it (the banner); only a System Admin
  * changes it, with a reason, a step-up and If-Match, and the database audits it (training_mode_update). It changes nothing else: no data, mail or permission.
  */
 @Injectable()

@@ -1,6 +1,6 @@
 # "Recurrence of" relation and carry-over of meeting actions (spec only, item 29)
 
-Status: spec. Not built. Needs Ahmed's DB yes (new columns). Migration numbers from a fresh scan of all open PRs at build time (next free above 1474 today).
+Status: spec. Not built. Needs the owner's DB yes (new columns). Migration numbers from a fresh scan of all open PRs at build time (next free above 1474 today).
 
 ## 1. "Recurrence of" (schedule drafts)
 - Problem: a draft made by a recurring schedule has no link to the draft made last time, so nobody can see the series.
@@ -14,6 +14,6 @@ Status: spec. Not built. Needs Ahmed's DB yes (new columns). Migration numbers f
 - New column: `meeting_actions.carried_from_id uuid NULL REFERENCES meeting_actions(id) ON DELETE SET NULL`.
 - Switch: setting `meetings.carry_over` {enabled}, OFF by default, edited in Settings > Meetings (existing section) by a new settings function `admin_save_meeting_carry_over(boolean,text,integer)` plus reader `meeting_carry_over_json()`; reason, If-Match, audit.
 - Action: "Carry open actions" button on a new meeting (meetings edit right): copies the open actions of the previous meeting in the same series (same title and region) as new open actions with `carried_from_id` set; the old ones keep their status and show "carried to". One call, idempotent (an action is carried once). Done through a definer function `meeting_carry_actions(p_meeting uuid)` that checks the caller's meetings edit right and region.
-- Grants (EXECUTE to pmis_app): `admin_save_meeting_carry_over(boolean,text,integer)`, `meeting_carry_over_json()` (settings door, standing 17:06:09 rule) and `meeting_carry_actions(uuid)` (a write function used by a normal screen, NOT a settings function: needs Ahmed's own yes before it is granted).
+- Grants (EXECUTE to pmis_app): `admin_save_meeting_carry_over(boolean,text,integer)`, `meeting_carry_over_json()` (settings door, standing 17:06:09 rule) and `meeting_carry_actions(uuid)` (a write function used by a normal screen, NOT a settings function: needs the owner's own yes before it is granted).
 - Excluded: automatic carrying, carrying done or cancelled actions, changing owners or due dates.
 - Rollout: applies to meetings once a System Admin turns the switch on; does not apply to existing actions; off by default.
