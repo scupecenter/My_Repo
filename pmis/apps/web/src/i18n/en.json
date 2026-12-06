@@ -10571,6 +10571,9 @@
     "records_recent_max": "Recent records remembered per screen",
     "charts_tones": "Chart and timeline colours",
     "charts_tone_n": "Colour {{n}}",
+    "live_title": "Live updates",
+    "live_note": "Screens refresh at once when someone else changes a record or task you can see (the screen asks again; the live message carries only ids, never values). The normal refresh stays as the fallback.",
+    "live_enabled": "Live updates on",
     "my_day_title": "\"My day\" strip",
     "dd_title": "Derived dates",
     "dd_note": "Dates a form can work out from other dates. Everything is off until you switch it on. A date you type yourself is never replaced.",
@@ -11392,6 +11395,9 @@
     "editing_record_other": "{{names}} are editing this record",
     "editing_task_one": "{{names}} is editing this task",
     "editing_task_other": "{{names}} are editing this task",
+    "changed_record": "Someone else changed this record while you are editing it. Your save may be refused as out of date: copy what you typed, reopen the record, and apply it again.",
+    "changed_task": "Someone else changed this task while you are editing it. Your save may be refused as out of date: copy what you typed, reopen the task, and apply it again.",
+    "changed_dismiss": "Dismiss",
     "editing_join": ", "
   },
   "capture": {
