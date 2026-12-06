@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { loadPref, savePref } from '@/lib/localPref';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
@@ -144,9 +145,12 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const visCols = tbl.cols.map((v) => byId.get(v.id)).filter((c): c is StdCol<T> => !!c);
   const titleCol = visCols.find((c) => c.card === 'title') ?? visCols.find((c) => !c.action);
   const statusCol = visCols.find((c) => c.card === 'status');
+  const cardsCfg = useUiFeatures().cards; // Settings > Screens > Interface: cards off for a screen, or its two key lines
+  const cardsOff = !!cardsCfg?.off?.includes(screen);
+  const chosen = (cardsCfg?.lines?.[screen] ?? []).map((id) => visCols.find((c) => c.id === id && !c.action)).filter((c): c is StdCol<T> => !!c);
   const marked = visCols.filter((c) => c.card === 'line');
-  const lineCols = (marked.length ? marked : visCols.filter((c) => !c.action && c !== titleCol && c !== statusCol)).slice(0, 2);
-  const cardMode = narrow && !fullTable && !!titleCol;
+  const lineCols = (chosen.length ? chosen : marked.length ? marked : visCols.filter((c) => !c.action && c !== titleCol && c !== statusCol)).slice(0, 2);
+  const cardMode = narrow && !fullTable && !cardsOff && !!titleCol;
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
@@ -168,7 +172,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     <div data-testid={testid}>
       {bar}
       {children}
-      {narrow && titleCol && <div className="mb-2 text-end"><button type="button" className="btn" data-testid={`${testid}-view-toggle`} onClick={() => setFullTable((f) => !f)}>{fullTable ? t('tstd.show_cards') : t('tstd.show_full')}</button></div>}
+      {narrow && titleCol && !cardsOff && <div className="mb-2 text-end"><button type="button" className="btn" data-testid={`${testid}-view-toggle`} onClick={() => setFullTable((f) => !f)}>{fullTable ? t('tstd.show_cards') : t('tstd.show_full')}</button></div>}
       <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto'} data-view={cardMode ? 'cards' : 'table'} role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
         {!cardMode && <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />}
         <div role="rowgroup" data-testid={`${testid}-body`}>

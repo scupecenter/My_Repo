@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { Avatar } from '@/components/Avatar';
+import { CardModesEditor } from '@/components/CardModesEditor';
 import { DisplayExtrasCard } from '@/components/DisplayExtrasCard';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -135,6 +136,8 @@ export function InterfaceSettings() {
           ))}
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
+        <CardModesEditor value={v.cards ?? {}} disabled={!can} onChange={(c) => setF({ ...v, cards: { off: c.off ?? [], lines: c.lines ?? {} } })} />
+        <FieldErr errs={errs} path="/sections/cards" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
         <div>

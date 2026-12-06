@@ -1226,6 +1226,10 @@
     "everything": "Everything (System Admin)"
   },
   "unopenable": {
+    "grant": "Grant View",
+    "grant_title": "Grant View on {{module}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\". Everyone who holds that profile gets it. Nothing else changes.",
+    "granted": "View added to the profile.",
     "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
     "suggest": "profile \"{{name}}\" already has other rights here.",
     "open": "Open profiles"
@@ -1838,6 +1842,10 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "accessReq": {
+    "grant": "Grant View",
+    "grant_title": "Grant View to {{name}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\" that this person already holds. Everyone who holds that profile gets it too. Nothing else changes.",
+    "grant_unresolved": "This request names no module, or the person holds no single active profile. Use Approve and choose the profile.",
     "title": "{{n}} open access requests",
     "approve": "Approve",
     "decline": "Decline",
@@ -10348,6 +10356,10 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "cards": "Phone cards",
+    "cards_hint": "On a phone, lists show cards. Per screen, turn the cards off (the full table stays) or type up to two column ids to show as the key lines. Empty means the screen's own lines.",
+    "cards_off": "Keep the table",
+    "cards_line": "Line {{n}}",
     "gadgets_title": "Navigation gadgets",
     "gadgets_note": "Small helpers on every page. These switches are for this browser only and change nothing for other people.",
     "gadgets_bar": "Quick toggles",
