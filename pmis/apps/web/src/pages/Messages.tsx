@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
@@ -84,8 +85,8 @@ function ThreadView({ id }: { id: string }) {
       <Bubble m={th.original} testid="msg-original" label={t('messages.original')} />
       <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
-        <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
+        <PlainInput type="longtext" code="reply" value={body} onChange={setBody} extra={{ id: 'reply-body', testid: 'reply-body', className: 'input mt-1 min-h-20', maxLength: BODY_MAX, placeholder: t('messages.reply_placeholder'),
+          onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } } }} />
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
         <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
       </div>
@@ -121,15 +122,12 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
         <div><span className="text-sm font-semibold">{t('messages.to')}</span><PeoplePicker id="new-message-picker" single value={picked} onChange={setPicked} /></div>
       ) : (
         <label className="block text-sm font-semibold">{t('messages.to')}
-          <select className="input mt-1 font-normal" data-testid="new-message-to" value={target ?? ''} disabled={none} onChange={(e) => setTo(e.target.value)}>
-            <option value="">{t('messages.choose')}</option>
-            {options.map((o) => <option key={o.id} value={o.id} data-testid={`new-message-opt-${o.employee_id}`}>{o.display_name} ({o.employee_id}) — {t(o.rel === 'manager' ? 'messages.rel_manager' : 'messages.rel_report')}</option>)}
-          </select>
+          <PlainInput type="list" code="to" value={target ?? ''} disabled={none} onChange={setTo} extra={{ testid: 'new-message-to', className: 'input mt-1 font-normal' }} options={[{ value: '', label: t('messages.choose') }, ...options.map((o) => ({ value: o.id, testid: `new-message-opt-${o.employee_id}`, label: `${o.display_name} (${o.employee_id}) — ${t(o.rel === 'manager' ? 'messages.rel_manager' : 'messages.rel_report')}` }))]} />
         </label>
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
-      <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-message-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
-      <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-message-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      <label className="block text-sm font-semibold">{t('messages.subject')}<PlainInput type="text" code="subject" value={subject} onChange={setSubject} extra={{ testid: 'new-message-subject', className: 'input mt-1 font-normal', maxLength: SUBJECT_MAX }} /></label>
+      <label className="block text-sm font-semibold">{t('messages.body')}<PlainInput type="longtext" code="body" value={body} onChange={setBody} extra={{ testid: 'new-message-body', className: 'input mt-1 min-h-28 font-normal', maxLength: BODY_MAX }} /></label>
     </FormDialog>
   );
 }
@@ -152,7 +150,7 @@ export function Messages() {
         <div className={`${threadId ? 'hidden md:block' : ''} border-e border-line`}>
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
             <SavedViews<Record<string, unknown>> screen="messages" value={{ unread: unreadOnly }} empty={{ unread: false }} onApply={(v) => setUnreadOnly(v.unread === true)} />
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="messages-unread-only" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />{t('messages.unread_only')}</label>
+            <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="unread_only" value={unreadOnly ? 'true' : ''} onChange={(v) => setUnreadOnly(v === 'true')} extra={{ testid: 'messages-unread-only' }} />{t('messages.unread_only')}</label>
             <span className="ms-auto text-xs text-mute" data-testid="messages-unread-total">{t('messages.unread_count', { count: list.data?.unread_total ?? 0 })}</span>
           </div>
           <ul data-testid="thread-list" aria-label={t('nav.messages')}>

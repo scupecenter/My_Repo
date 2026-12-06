@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNotificationPersonalSettings, useSetNotificationPersonalSettings, type NotificationPersonalSettings } from '@/api/notificationPersonal';
@@ -29,11 +30,11 @@ function Card({ s }: { s: NotificationPersonalSettings }) {
     <section className="card space-y-3 p-4" data-testid="np-personal">
       <h2 className="font-bold">{t('npp.org_title')}</h2>
       <p className="text-sm text-mute">{t('npp.org_note')}</p>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="npp-org-personal" checked={d.allow_personal} onChange={(e) => setD({ ...d, allow_personal: e.target.checked })} />{t('npp.org_personal')}</label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="npp-org-dnd" checked={d.allow_dnd} disabled={!d.allow_personal} onChange={(e) => setD({ ...d, allow_dnd: e.target.checked })} />{t('npp.org_dnd')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="allow_personal" value={d.allow_personal ? 'true' : ''} onChange={(v) => setD({ ...d, allow_personal: v === 'true' })} extra={{ testid: 'npp-org-personal' }} />{t('npp.org_personal')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="allow_dnd" value={d.allow_dnd ? 'true' : ''} disabled={!d.allow_personal} onChange={(v) => setD({ ...d, allow_dnd: v === 'true' })} extra={{ testid: 'npp-org-dnd' }} />{t('npp.org_dnd')}</label>
       <div className="flex flex-wrap gap-3">
-        <label className="text-sm">{t('npp.org_dedupe')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="npp-org-dedupe" value={d.dedupe} onChange={(e) => setD({ ...d, dedupe: e.target.value })} aria-invalid={dedupe < 0 || dedupe > 1440} /></label>
-        <label className="text-sm">{t('npp.org_keep')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="npp-org-keep" value={d.keep} onChange={(e) => setD({ ...d, keep: e.target.value })} aria-invalid={keep < 1 || keep > 365} /></label>
+        <label className="text-sm">{t('npp.org_dedupe')}<PlainInput type="text" code="dedupe" value={d.dedupe} onChange={(v) => setD({ ...d, dedupe: v })} extra={{ testid: 'npp-org-dedupe', className: 'input mt-1 block w-28', inputMode: 'numeric', 'aria-invalid': dedupe < 0 || dedupe > 1440 }} /></label>
+        <label className="text-sm">{t('npp.org_keep')}<PlainInput type="text" code="keep" value={d.keep} onChange={(v) => setD({ ...d, keep: v })} extra={{ testid: 'npp-org-keep', className: 'input mt-1 block w-28', inputMode: 'numeric', 'aria-invalid': keep < 1 || keep > 365 }} /></label>
       </div>
       <p className="text-xs text-mute">{t('npp.org_dedupe_note')}</p>
       <button type="button" className="btn btn-accent" data-testid="npp-org-save" disabled={!dirty || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
