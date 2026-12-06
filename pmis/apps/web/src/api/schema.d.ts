@@ -22982,6 +22982,10 @@ export interface components {
             /** @description Characters typed before the search starts. */
             min_chars: number;
         };
+        /** @description 0.15.1107 (migration 1107). An inline add row at the foot of the register grid: one switch per key. */
+        UiGridAddRow: {
+            enabled: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -23011,6 +23015,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            grid_add_row: components["schemas"]["UiGridAddRow"];
             similar_warning: components["schemas"]["UiSimilarWarning"];
             board_add: components["schemas"]["UiBoardAdd"];
             field_hints: components["schemas"]["UiFieldHints"];
@@ -23039,6 +23044,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            grid_add_row?: components["schemas"]["UiGridAddRow"];
             similar_warning?: components["schemas"]["UiSimilarWarning"];
             board_add?: components["schemas"]["UiBoardAdd"];
             field_hints?: components["schemas"]["UiFieldHints"];
