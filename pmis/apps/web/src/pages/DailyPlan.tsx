@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useDailyPlanCopy } from '@/api/dailyPlanCopy';
 import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type DailyPlanRowInput, type NeedsActionSite } from '@/api/dailyPlan';
 import { useListCatalogues } from '@/api/lists';
 import { useContractorCompanies } from '@/api/registers';
@@ -54,6 +55,7 @@ export function DailyPlan() {
   const setParams = (kv: Record<string, string>) => setSp((prev) => { const n = new URLSearchParams(prev); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
 
   const settings = useDailyPlanSettings();
+  const copyOpt = useDailyPlanCopy();
   const progress = useDailyPlan(date);
   const next = progress.data?.next_working_day;
   const tomorrow = useDailyPlan(next);
@@ -184,6 +186,8 @@ export function DailyPlan() {
               {p.locked
                 ? <span className="chip bg-lockBg text-lockInk" data-testid={`daily-plan-locked-${p.region_id}`}><Lock size={12} aria-hidden />{t(p.lock_kind === 'auto' ? 'dailyPlan.locked_auto' : 'dailyPlan.locked', { name: p.locked_by?.display_name ?? '' })}</span>
                 : p.reason_missing_count > 0 && <span className="chip bg-lateBg text-lateInk">{t('dailyPlan.reasons_missing', { count: p.reason_missing_count })}</span>}
+              {copyOpt.data?.enabled && p.can_edit && !p.locked && <button type="button" className="btn px-2 py-1 text-xs" title={t('dailyPlan.copy_prev_hint')} data-testid={`daily-plan-copy-${p.region_id}`} disabled={ops.copyPrevious.isPending}
+                onClick={() => ops.copyPrevious.mutate({ date: shownDate, region: p.region_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.copy_prev_done')), onError: fail })}><ClipboardCopy size={12} aria-hidden />{t('dailyPlan.copy_prev')}</button>}
               {p.can_lock && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-lock-${p.region_id}`} onClick={() => setLocking(p)}><Lock size={12} aria-hidden />{t('dailyPlan.lock')}</button>}
               {p.can_unlock && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`daily-plan-unlock-${p.region_id}`} onClick={() => setUnlocking(p)}><LockOpen size={12} aria-hidden />{t('dailyPlan.unlock')}</button>}
               {admin && p.plan_id && <EntityLockButton kind="daily_plan" id={p.plan_id} testid={`daily-plan-entity-lock-${p.region_id}`} />}
