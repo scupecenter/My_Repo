@@ -215,7 +215,7 @@ BEGIN
            'version', s.version, 'adjustments', (SELECT count(*) FROM public.what_if_adjustments x WHERE x.scenario_id = s.id), 'summary', s.last_summary,
            'created_by_name', u.display_name, 'created_at', s.created_at, 'updated_at', s.updated_at) ORDER BY s.updated_at DESC, s.id), '[]'::jsonb)
     INTO items FROM public.what_if_scenarios s LEFT JOIN public.plan_freezes f ON f.id = s.freeze_id LEFT JOIN public.users u ON u.id = s.created_by
-   WHERE s.removed_at IS NULL AND (regs IS NULL OR s.region_id IS NULL OR s.region_id = ANY (regs));
+   WHERE s.removed_at IS NULL AND (regs IS NULL OR s.region_id = ANY (regs));
   RETURN jsonb_build_object('items', items, 'can_write', can);
 END $$;
 
@@ -224,7 +224,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE regs int[]; s public.what_if_scenarios%ROWTYPE;
 BEGIN
   regs := public.what_if_scope(false);
-  SELECT * INTO s FROM public.what_if_scenarios WHERE id = p_id AND removed_at IS NULL AND (regs IS NULL OR region_id IS NULL OR region_id = ANY (regs));
+  SELECT * INTO s FROM public.what_if_scenarios WHERE id = p_id AND removed_at IS NULL AND (regs IS NULL OR region_id = ANY (regs));
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object('id', s.id, 'name', s.name, 'note', s.note, 'freeze_id', s.freeze_id, 'region_id', s.region_id, 'version', s.version, 'summary', s.last_summary,
     'created_at', s.created_at, 'updated_at', s.updated_at,

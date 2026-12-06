@@ -1,4 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Auth } from '../auth/decorators';
+import type { AuthContext } from '../auth/auth.types';
 import { WhatIfService } from './what-if.service';
 
 /** N-134: What-if schedule simulation. Off until Settings > Screens > Interface switches it on; the database answers 404 while it is off. */
@@ -8,8 +10,8 @@ export class WhatIfController {
 
   @Post('run')
   @HttpCode(200)
-  run(@Body() body: unknown) {
-    return this.svc.run(body);
+  run(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.run(auth, body);
   }
 
   @Get('scenarios')
@@ -19,8 +21,8 @@ export class WhatIfController {
 
   @Post('scenarios')
   @HttpCode(201)
-  create(@Body() body: unknown) {
-    return this.svc.save(null, body);
+  create(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.save(auth, null, body);
   }
 
   @Get('scenarios/:id')
@@ -29,8 +31,8 @@ export class WhatIfController {
   }
 
   @Put('scenarios/:id')
-  update(@Param('id') id: string, @Body() body: unknown) {
-    return this.svc.save(id, body);
+  update(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.save(auth, id, body);
   }
 
   @Delete('scenarios/:id')
