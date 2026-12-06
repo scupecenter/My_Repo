@@ -12,7 +12,10 @@ Step 2 (migration 4819): register record locks mirrored into `entity_locks` (kin
 
 Step 3 (migration 4824): `reg_lock_check` (the one check behind every register write and transition) and the register list flag read `entity_locks` for the record lock; the migration refuses to run when the mirror is not in parity. Same rows, same answer.
 
-Not in this step (what remains): the column locks and the site sequencing check, register column locks and the site workflow setting as kinds, a column-lock door by kind; one lock screen over `locks_open`.
+Not in this step (what remains): the site sequencing check, a column-lock door by kind; one lock screen over `locks_open`.
 
 ## Step 3 (migration 4830): column locks
 entity_column_locks.target_kind also allows 'register_column' (same values plus the kind; the register key travels in field_code as register_key.field_code). register_column_locks keeps its door and is mirrored by trigger; column_lock_parity() is the check; reg_lock_check reads the column locks from entity_column_locks (patched in place, refuses to run if parity is not empty). Not folded: the Open sites workflow setting as a kind (a setting row, not a lock table).
+
+## Step 4 (migration 4837): the site workflow setting as a kind
+`locks_open` lists an Open site (sequencing locks lifted, `sites.workflow_locks = false`) as the kind `site_workflow_open`: target the site id, scope the site code, reason, who and when from the switch. The setting stays in `sites` and `site_workflow_locks_set` stays its only door (an Open site is a state, not a lock row, so nothing moves and there is no parity to keep). `lock_set('site_workflow', site, NULL, locked, reason)` routes to that door (4814). The view reads `sites` as the caller. No new key, role or widening.

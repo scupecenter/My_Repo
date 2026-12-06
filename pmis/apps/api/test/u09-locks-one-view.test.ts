@@ -97,3 +97,19 @@ describe('register column locks mirrored and read from entity_column_locks (4830
     await db.query('ROLLBACK');
   });
 });
+
+describe('Open sites in locks_open (4837)', () => {
+  it('a site switched Open through lock_set is listed as site_workflow_open and leaves the list when locked again', async () => {
+    await db.query('BEGIN');
+    const site = await makeSite(db, 8, { prefix: 'U09B' });
+    await as(adminId);
+    expect((await db.query(`SELECT count(*)::int AS n FROM locks_open WHERE kind = 'site_workflow_open' AND target = $1`, [site.id])).rows[0].n).toBe(0);
+    await db.query(`SELECT lock_set('site_workflow', $1::uuid, NULL, false, 'u09 probe open')`, [site.id]);
+    const open = await db.query(`SELECT scope, reason FROM locks_open WHERE kind = 'site_workflow_open' AND target = $1`, [site.id]);
+    expect(open.rows.length).toBe(1);
+    expect(open.rows[0].reason).toBe('u09 probe open');
+    await db.query(`SELECT lock_set('site_workflow', $1::uuid, NULL, true, 'u09 probe locked')`, [site.id]);
+    expect((await db.query(`SELECT count(*)::int AS n FROM locks_open WHERE kind = 'site_workflow_open' AND target = $1`, [site.id])).rows[0].n).toBe(0);
+    await db.query('ROLLBACK');
+  });
+});
