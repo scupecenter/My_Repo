@@ -295,6 +295,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
+**Loading polish (1940, UX-14).** No new table and no new link: the section `loading` {enabled, level} of the setting `ui.features` switches the count-up numbers, the skeleton loading and the chart motion (one entrance, quiet value slides) of the shared `EChart`; the figures come from the dashboard and finance endpoints already served.
 
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 
@@ -348,5 +349,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.
 **Assignment module keys (gap 33).** `user_role_assignment_modules.module_key` stays free text (no FK; the list is code plus custom registers). `unknownModuleKeys()` checks it at `tryAssign`/`tryUpdate`, matching on the part before the first dot like the database. `GET /assignments/unknown-modules` reports existing strays, read only.
 **Dashboard export timing diagnostic (test only, 2026-12-01).** No table, function, endpoint or setting. One logging-only test in `dashboard-perf.test.ts` reads the existing `dash_overview` and `GET /dashboard/export` and reports timings and plans. Nothing else reads or depends on it.

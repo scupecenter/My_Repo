@@ -26,7 +26,7 @@ export function ExportSchedulesScreen() {
   const [f, setF] = useState<ExportScheduleInput | null>(null);
   const [reason, setReason] = useState('');
   const ar = i18n.language.startsWith('ar');
-  if (!q.data) return <section className="card p-4" data-testid="page-export-schedules"><QueryFallback queries={[q]} testid="es-loading" /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="page-export-schedules"><QueryFallback queries={[q]} testid="es-loading" variant="table" /></section>;
   const wd = (n: number) => t(`exportSchedules.weekday_${n}`);
   const when = (s: { cadence: string; weekday?: number; day_of_month?: number }) =>
     s.cadence === 'daily' ? t('exportSchedules.daily') : s.cadence === 'weekly' ? t('exportSchedules.weekly_on', { day: wd(s.weekday ?? 0) }) : t('exportSchedules.monthly_on', { day: s.day_of_month ?? 1 });
@@ -80,7 +80,7 @@ export function ExportSchedulesScreen() {
         )}
       </div>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
-        <StandardTable screen="export-schedules" testid="es-table" cols={esCols} rows={q.data} rowId={(s) => s.id} rowTestId={(s) => `es-row-${s.id}`} />
+        <StandardTable screen="export-schedules" testid="es-table" exportName="export-schedules" cols={esCols} rows={q.data} rowId={(s) => s.id} rowTestId={(s) => `es-row-${s.id}`} />
       )}
       {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
       {f && (
