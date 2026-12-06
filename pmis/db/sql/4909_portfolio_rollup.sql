@@ -1,5 +1,5 @@
--- 2640_portfolio_rollup (contract 0.15.2003): N-133, the portfolio rollup foundation.
--- Mirror: db/sql/2640_portfolio_rollup.sql (kept byte-identical).
+-- 4909_portfolio_rollup (contract 0.15.2003): N-133, the portfolio rollup foundation.
+-- Mirror: db/sql/4909_portfolio_rollup.sql (kept byte-identical).
 --
 -- One portfolio layer above the project:
 --   1. The reference table `projects` (same kind as `regions`: no row-level security, read by the app role, no app writes;
@@ -177,3 +177,16 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+-- Data reset coverage (0152): projects is a reference table, the same kind as regions (KEEP, with the configuration).
+-- data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''projects''' IN def) = 0 THEN
+    IF position('''regions''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor regions was not found'; END IF;
+    def := replace(def, '''regions''', '''regions'', ''projects''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.projects TO pmis_reset_owner;

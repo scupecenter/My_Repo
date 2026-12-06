@@ -28,7 +28,7 @@ interface RagThresholds {
 /**
  * N-133 (contract 0.15.2003): the portfolio rollup. One layer above the project: the figures of every project (the sites of
  * `sites.project_id`), per region inside it, and its best and worst site. The numbers come from portfolio_rollup (migration
- * 2640), which computes the dashboard's weighted math over the sites of the caller's dashboard regions, so nobody sees a site
+ * 4909), which computes the dashboard's weighted math over the sites of the caller's dashboard regions, so nobody sees a site
  * outside their scope. The screen and the hub tile stay hidden until an admin turns the setting `dashboard.portfolio` on
  * (nothing changes on deploy); while it is off the rollup answers 404.
  *

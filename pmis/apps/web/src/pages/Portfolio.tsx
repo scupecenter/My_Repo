@@ -11,7 +11,7 @@ const pct = (v: number | null) => (v == null ? "–" : `${v.toFixed(1)}%`);
 const idx = (v: number | null) => (v == null ? "–" : v.toFixed(3));
 
 /**
- * N-133 (contract 0.15.2003, migration 2640): the portfolio rollup. One card per project: its weighted progress against plan,
+ * N-133 (contract 0.15.2003, migration 4909): the portfolio rollup. One card per project: its weighted progress against plan,
  * the SPI, its site count, the same figures per region, and its best and worst site. The cards sit side by side for comparison
  * (one column on the phone). The figures come from GET /portfolio/rollup (the dashboard's own weighting, the caller's regions).
  * The RAG chip follows the saved SPI thresholds of Settings > Dashboard and stays uncoloured until an admin saves them; it moves

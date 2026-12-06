@@ -315,7 +315,7 @@ model Region {
   @@map("regions")
 }
 
-// N-133 (2640): the portfolio layer above the project. Reference table like regions: no row-level security, read by the app
+// N-133 (4909): the portfolio layer above the project. Reference table like regions: no row-level security, read by the app
 // role, rows managed by migration while the multi-project programme is set up. One seeded row `program` holds every site.
 model Project {
   id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -701,7 +701,7 @@ model Site {
   name                    String
   name_ar                 String? // 0070 (G9): the Arabic site name; name stays the English one
   region_id               Int
-  project_id              String?           @db.Uuid // N-133 (2640): the project this site rolls up to
+  project_id              String?           @db.Uuid // N-133 (4909): the project this site rolls up to
   workflow_version_id     String            @db.Uuid // the workflow version this site runs on; changed only by migration
   sub_region              String?
   cluster_id              String?           @db.Uuid

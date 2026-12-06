@@ -261,7 +261,7 @@ export async function superDbDash2(): Promise<PgClient> {
   return c;
 }
 
-/** Superuser connection to the portfolio database (migration 2640, N-133; see global-setup). */
+/** Superuser connection to the portfolio database (migration 4909, N-133; see global-setup). */
 export async function superDbPf(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_PF });
   await c.connect();

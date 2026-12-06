@@ -405,6 +405,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | regions | KEEP | Regions (seed). |
 | region_aliases | KEEP | Region aliases (reference). |
+| projects | KEEP | Projects of the multi-project programme (reference, migration 4909); rows are set by migration. |
 | register_definitions | KEEP | Registers. |
 | register_fields | KEEP | Register columns. |
 | register_sections | KEEP | Register form sections. |

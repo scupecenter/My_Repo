@@ -1,4 +1,4 @@
-# Spec: portfolio rollup (N-133, contract 0.15.2003, migration 2640)
+# Spec: portfolio rollup (N-133, contract 0.15.2003, migration 4909)
 
 Date: 2026-12-02. Approved build; the multi-project foundation is established fully even if a second project comes later.
 
@@ -9,7 +9,7 @@ its weighted progress against plan, its SPI, its site count, the same figures pe
 lives at `/portfolio` and opens from a tile of the dashboard hub (the hub tiles card, FINAL-D1). Everything is configurable in
 Settings > Dashboard > Portfolio with an on/off switch, default OFF, so nothing changes on deploy.
 
-## Foundation (migration 2640, mirror db/sql/2640_portfolio_rollup.sql)
+## Foundation (migration 4909, mirror db/sql/4909_portfolio_rollup.sql)
 
 - `projects`: a reference table like `regions` (code, name_en, name_ar, is_active). No row-level security (no site data, as
   `regions`), read by the application role, rows managed by migration while the multi-project programme is set up.

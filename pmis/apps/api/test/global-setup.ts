@@ -237,7 +237,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
-  // The portfolio database (migration 2640, N-133): the suite rolls every site of its database into the one seeded project and
+  // The portfolio database (migration 4909, N-133): the suite rolls every site of its database into the one seeded project and
   // checks that a region-restricted caller sees only the sites and region rows of their own regions, so it shares no database.
   const pf = `${dbName}_pf`;
   const pfDb = await buildDatabase(adminUrl, pf, appPassword);
