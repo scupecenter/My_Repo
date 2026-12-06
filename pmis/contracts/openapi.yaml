@@ -28086,6 +28086,7 @@ components:
         - validation_failed
         - gone
         - conflict
+        - feature_disabled
         - unauthenticated
         - mfa_required
         - step_up_required
