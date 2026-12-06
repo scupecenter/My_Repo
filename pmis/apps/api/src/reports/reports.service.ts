@@ -11,7 +11,7 @@ import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
 import { joinRuns, joinSchema } from './report-join';
-import { applyCanvas, applyLayout, layoutShape } from './report-layout';
+import { applyCanvas, applyLayout, layoutShape, sortRunRows } from './report-layout';
 import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
@@ -208,6 +208,9 @@ export class ReportsService {
     const p = parse(runBody, raw ?? {});
     let base = await this.runBase(auth, key, raw);
     if (p.join) base = await this.joinRun(auth, key, base, p);
+    const sorted = sortRunRows(base, p.sort_by, p.sort_dir);
+    if (!sorted) throw problems.validation([{ path: '/sort_by', code: 'invalid', message: 'The report has no such column.' }]);
+    base = sorted;
     return applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
   }
 

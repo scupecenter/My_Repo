@@ -32,9 +32,10 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { region_id?: number; group_by?: ReportRun['params']['group_by']; calc?: unknown[]; join?: { source: string }; canvas?: { code: string; width?: 'narrow' | 'normal' | 'wide' }[]; colours?: { colour: 'red' | 'amber' | 'green' }[] };
+    const b = (await request.json().catch(() => ({}))) as { region_id?: number; sort_by?: string; sort_dir?: 'asc' | 'desc'; group_by?: ReportRun['params']['group_by']; calc?: unknown[]; join?: { source: string }; canvas?: { code: string; width?: 'narrow' | 'normal' | 'wide' }[]; colours?: { colour: 'red' | 'amber' | 'green' }[] };
     const by = (b.group_by ?? def.group_by) as ReportRun['params']['group_by'];
     const rows = SAMPLE.filter((s) => b.region_id === undefined || s[2] === b.region_id).map((s) => ({ site_code: s[1], region: s[2], state: s[0], created_at: '2026-11-20T08:00:00.000Z', record_type: null, id: s[1], r_state: 'open', qty: 4, done: 2, calc_1: 50 }));
+    if (b.sort_by) { const k = b.sort_by; const s = b.sort_dir === 'desc' ? -1 : 1; rows.sort((x, y) => String((x as Record<string, unknown>)[k] ?? '').localeCompare(String((y as Record<string, unknown>)[k] ?? ''), 'en', { numeric: true }) * s); }
     const groups = new Map<string, number>();
     for (const r of rows) groups.set(String(r[by as 'state' | 'region' | 'site_code'] ?? ''), (groups.get(String(r[by as 'state' | 'region' | 'site_code'] ?? '')) ?? 0) + 1);
     const list = [...groups].map(([key, count]) => ({ key, label: key || '-', count, sums: {} }));
