@@ -68,6 +68,9 @@ describe.each([['light', light], ['dark', dark]] as const)('WCAG AA contrast, %s
     for (const m of marks) expect(ratio(vars, m, '--map-land'), m).toBeGreaterThanOrEqual(3);
     expect(ratio(vars, '--map-land', '--map-sea'), 'land on sea').toBeGreaterThanOrEqual(1.05);
   });
+  it('essential UI borders stand out from card, page and hover (3:1, WCAG 1.4.11)', () => {
+    for (const bg of ['--card', '--bg', '--hover', '--card2']) expect(ratio(vars, '--lineStrong', bg), bg).toBeGreaterThanOrEqual(3);
+  });
   it('state borders differ from the card (1.3:1)', () => {
     for (const s of ['done', 'progress', 'late', 'locked', 'planned']) expect(ratio(vars, `--state-${s}-border`, '--card'), s).toBeGreaterThanOrEqual(1.3);
   });
@@ -78,6 +81,10 @@ describe.each(COMBOS)('UI design %s, %s theme (0130)', (brand, theme) => {
   const vars = varsOf(brand, theme);
   it.each([...TEXT, ...SIDE_TEXT])('%s on %s is at least 4.5:1', (fg, bg) => {
     expect(ratio(vars, fg, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('essential UI borders stand out (3:1, WCAG 1.4.11), in the page and the sidebar', () => {
+    for (const bg of ['--card', '--bg', '--hover', '--card2']) expect(ratio(vars, '--lineStrong', bg), bg).toBeGreaterThanOrEqual(3);
+    for (const bg of ['--side', '--sideField', '--sideHover']) expect(ratio(vars, '--sideLineStrong', bg), bg).toBeGreaterThanOrEqual(3);
   });
   it('the sidebar icons and the active marker stand out (3:1, non-text contrast)', () => {
     expect(ratio(vars, '--sideFaint', '--side')).toBeGreaterThanOrEqual(3);

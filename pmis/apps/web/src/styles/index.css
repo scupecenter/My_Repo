@@ -16,7 +16,7 @@
   .tnum, .mono, [role='row'], table { font-variant-numeric: tabular-nums; }
 }
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-card px-3 py-1.5 text-sm font-semibold text-ink hover:bg-hover disabled:opacity-50 disabled:pointer-events-none; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md border border-lineStrong bg-card px-3 py-1.5 text-sm font-semibold text-ink hover:bg-hover disabled:opacity-50 disabled:pointer-events-none; }
   /* primary = petrol accent; green --done is only for completed (plan 2.11) */
   .btn-primary { @apply border-transparent bg-accent text-accentInk hover:opacity-90 hover:bg-accentHover; }
   .btn-done { @apply border-transparent bg-done text-accentInk hover:opacity-90 hover:bg-done; }
@@ -24,12 +24,14 @@
   .btn-danger { @apply border-late text-late; }
   .card { @apply rounded-lg border border-line bg-card; }
   .chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold; }
-  .input { @apply w-full rounded-md border border-line bg-card px-3 py-2 text-sm; }
+  .input { @apply w-full rounded-md border border-lineStrong bg-card px-3 py-2 text-sm; }
 }
 
 /* Switchable designs (0130): the sidebar re-scopes the layer-2 tokens it uses to the --side* hooks of tokens.css. Their defaults are those same tokens,
    so the current design looks exactly as before. */
-.side-scope{--ink:var(--sideInk);--mute:var(--sideMute);--faint:var(--sideFaint);--hover:var(--sideHover);--line:var(--sideLine);--card:var(--sideField);--accentText:var(--sideOnInk);--sideOn:var(--sideSel);color:var(--ink)}
+.side-scope{--ink:var(--sideInk);--mute:var(--sideMute);--faint:var(--sideFaint);--hover:var(--sideHover);--line:var(--sideLine);--lineStrong:var(--sideLineStrong);--card:var(--sideField);--accentText:var(--sideOnInk);--sideOn:var(--sideSel);color:var(--ink)}
+/* Essential borders (WCAG 1.4.11): a control that asks for border-line gets the 3:1 --lineStrong; decorative dividers/cards keep --line. Unlayered, so it wins over the border-line utility. */
+input.border-line,select.border-line,textarea.border-line,button.border-line{border-color:var(--lineStrong)}
 
 /* pipeline: style and motion from the dashboard "pipeline (signature)" (design/src/app.css) */
 .pipe{position:relative;padding:8px 6px 4px;overflow-x:auto}
@@ -39,7 +41,7 @@
 [dir=rtl] .pipe-line i{background:linear-gradient(270deg,var(--open),var(--done))}
 .pipe-line u{position:absolute;inset-inline-start:0;top:-5px;bottom:-5px;border-inline-end:2px dashed var(--accentText);text-decoration:none}
 .st{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer;padding:0 2px;z-index:1;background:none;border:0}
-.st .node{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:2px solid var(--line);position:relative;transition:transform .15s,border-color .15s}
+.st .node{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:2px solid var(--lineStrong);position:relative;transition:transform .15s,border-color .15s}
 .st:hover .node{transform:translateY(-2px);border-color:var(--mute)}
 .st .node svg.rg{position:absolute;inset:-2px;width:70px;height:70px;transform:rotate(-90deg)}
 [dir=rtl] .st .node svg.rg{transform:rotate(-90deg) scaleY(-1)}
