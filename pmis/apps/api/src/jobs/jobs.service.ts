@@ -233,7 +233,21 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const daily = await this.dailyDigest();
       if (daily > 0) result.dailyDigests = daily;
     }
+    const recurring = await this.recurringTasks();
+    if (recurring > 0) result.recurringTasks = recurring;
     return result;
+  }
+
+  /** FT-04 (4265): the hourly reset of due recurring tasks (recurring_tasks_tick). Never throws; null-safe like the other ticks. */
+  private async recurringTasks(): Promise<number> {
+    if (!(await this.jobEnabled('recurring_tasks'))) return 0;
+    const n = await this.runs.run('recurring_tasks', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT recurring_tasks_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('recurring tasks failed');
+      await this.syslog.write('error', 'recurring tasks failed', {});
+      return 0;
+    }
+    return n;
   }
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
