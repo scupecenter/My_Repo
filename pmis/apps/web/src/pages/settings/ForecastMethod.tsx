@@ -1,3 +1,4 @@
+import { Field } from "@/components/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -44,10 +45,8 @@ export function ForecastMethod() {
       <p className="mono text-xs text-mute" data-testid="forecast-method-version">
         {t("scopeMatch.version", { version: s.version })}
       </p>
-      <label className="block text-sm">
-        {t("forecastMethod.method")}
-        <select
-          className="input mt-1 w-48"
+      <Field label={t("forecastMethod.method")}><select
+          className="input w-48"
           data-testid="forecast-method-method"
           value={cur}
           onChange={(e) => setDraft(e.target.value === "linear" ? "linear" : "mean")}
@@ -57,8 +56,7 @@ export function ForecastMethod() {
               {t(`forecastMethod.${d}`)}
             </option>
           ))}
-        </select>
-      </label>
+        </select></Field>
       <UnsavedGuard
         scope="settings"
         dirty={draft !== null && changed}

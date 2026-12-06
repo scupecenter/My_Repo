@@ -1,3 +1,4 @@
+import { SettingsEmpty } from "@/components/ui";
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -46,7 +47,7 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
           </select></label>
         <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
       </div>
-      {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
+      {pv && (n === 0 ? <SettingsEmpty testid="wfe-mig-empty" title={t('wfe.migrate_none')} /> : (
         <table className="w-full text-sm" data-testid="wfe-mig-table">
           <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">v</th><th className="text-start">{t('wfe.kept')}</th><th className="text-start">{t('wfe.moved')}</th><th className="text-start">{t('wfe.added')}</th><th className="text-start">{t('wfe.retired')}</th></tr></thead>
           <tbody>{pv.sites.map((s) => (
