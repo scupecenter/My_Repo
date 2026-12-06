@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { Dashboard, DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
+import { DataTable } from '@/components/DataTable';
 
 type Ops = DashboardOps | undefined;
 type Region = Dashboard["regions"]["items"][number];
@@ -34,41 +35,37 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
         <section aria-label={t("dash.ops.compare_regions")}>
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.compare_regions")}</h4>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="dash-compare-regions">
-              <thead>
-                <tr className="text-start text-mute">
-                  <th className="py-1 text-start font-semibold">{t("dash.ops.compare_region")}</th>
-                  <th className="py-1 text-start font-semibold">{t("dash.ops.compare_sites")}</th>
-                  <th className="py-1 text-start font-semibold">{t("dash.ops.compare_progress")}</th>
-                  <th className="py-1 text-start font-semibold">{t("dash.ops.compare_late")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ranked.map((r) => (
-                  <tr key={r.region_id} className="border-t border-line" data-testid={`dash-compare-region-${r.region_id}`}>
-                    <td className="py-1.5">
-                      {ar && r.region_name_ar ? r.region_name_ar : r.region_name}
+            <DataTable
+  testid="dash-compare-regions"
+  headRowClass="text-start text-mute"
+  rows={ranked}
+  rowKey={(r) => r.region_id}
+  rowClass="border-t border-line"
+  rowTestId={(r) => `dash-compare-region-${r.region_id}`}
+  thClass="py-1 text-start font-semibold"
+  tdClass="py-1.5"
+  cols={[
+    { id: 'c0', head: t("dash.ops.compare_region"), cell: (r) => (
+<>{ar && r.region_name_ar ? r.region_name_ar : r.region_name}
                       {r.region_id === best && (
                         <span className="chip ms-2 border border-line" data-testid="dash-compare-best">{t("dash.ops.compare_best")}</span>
                       )}
                       {r.region_id === worst && (
                         <span className={`chip ms-2 ${TONE.amber}`} data-testid="dash-compare-worst">{t("dash.ops.compare_worst")}</span>
-                      )}
-                    </td>
-                    <td className="py-1.5 tnum">{r.sites_total}</td>
-                    <td className="py-1.5">
-                      <div className="flex items-center gap-2">
+                      )}</>
+) },
+    { id: 'c1', head: t("dash.ops.compare_sites"), td: 'tnum', cell: (r) => r.sites_total },
+    { id: 'c2', head: t("dash.ops.compare_progress"), cell: (r) => (
+<><div className="flex items-center gap-2">
                         <div className="h-2 w-24 rounded bg-card2" aria-hidden="true">
                           <div className="h-2 rounded bg-teal-700" style={{ width: `${Math.min(100, Math.max(0, r.progress_pct))}%` }} />
                         </div>
                         <span className="tnum">{r.progress_pct}%</span>
-                      </div>
-                    </td>
-                    <td className="py-1.5 tnum">{r.late ?? 0}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      </div></>
+) },
+    { id: 'c3', head: t("dash.ops.compare_late"), td: 'tnum', cell: (r) => r.late ?? 0 },
+  ]}
+/>
           </div>
         </section>
         {parties !== null && (
