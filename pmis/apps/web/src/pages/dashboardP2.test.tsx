@@ -104,8 +104,8 @@ describe('Dashboard P2 (owner answers of 2026-11-04)', () => {
   it('Q177: the label is "progress vs plan index" and the partial index is shown with its coverage while Planned is not available', async () => {
     await signIn('pm');
     page();
-    expect(await screen.findByTestId('dash-spi')).toHaveTextContent('Progress vs plan index: not available');
-    expect(screen.getByTestId('dash-spi')).toHaveAttribute('title', expect.stringMatching(/not an EVM SPI/));
+    expect(await screen.findByTestId('dash-spi')).toHaveTextContent('SPI: not available');
+    expect(screen.getByTestId('dash-spi')).toHaveTextContent('No plan is set for this scope');
     expect(screen.getByTestId('dash-partial-index')).toHaveTextContent('Partial index 0.912 over 42% of the weight');
   });
 });

@@ -26,6 +26,7 @@ import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
+import { IndexTexts } from "./IndexTexts";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
 
@@ -170,6 +171,7 @@ export function DashboardSettings() {
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
+      <IndexTexts />
       <SettingsChangeLog scope="dashboard" />
 
       <fieldset
