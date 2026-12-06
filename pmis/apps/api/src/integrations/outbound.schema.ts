@@ -17,6 +17,8 @@ export const OUTBOUND_EVENT_KINDS = [
   "record_approved",
   "record_deleted",
   "attendance_punched",
+  "approval_due",
+  "sla_escalation",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);
@@ -28,7 +30,7 @@ export const outboundEnabledPutSchema = z.object({ reason, enabled: z.boolean() 
 export const outboundDestinationSchema = z
   .object({
     reason,
-    kind: z.enum(["webhook", "email"]),
+    kind: z.enum(["webhook", "email", "chat"]),
     label: z.string().trim().min(1).max(120),
     target: z.string().trim().min(5).max(500),
     secret: z.string().min(16).max(200).optional(),
