@@ -1,3 +1,4 @@
+import { parsePastedNames } from '@/lib/pasteNames';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -42,8 +43,9 @@ export function IntakeReview() {
     onSuccess: (r) => { toast(t('tmap.review_done', { accepted: r.accepted, rejected: r.rejected, conflicts: r.conflicts, failed: r.failed.length })); setErrs([]); setSel({}); setReason(''); },
     onError,
   });
+  const parsed = parsePastedNames(names);
   const send = () => {
-    const values = names.split('\n').map((x) => x.trim()).filter(Boolean);
+    const values = parsed.names;
     if (!values.length) return;
     stage.mutate({ kind, values }, {
       onSuccess: (r) => { toast(t('tmap.review_staged', { staged: r.staged, known: r.already_known, waiting: r.already_waiting })); setNames(''); setErrs([]); },
@@ -94,8 +96,9 @@ export function IntakeReview() {
         </label>
         <label className="text-sm">{t('tmap.review_names')}
           <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => setNames(e.target.value)} />
+          {names.trim() && <span className="text-xs text-mute" data-testid="intake-found">{t('tmap.review_found', { n: parsed.names.length, dropped: parsed.dropped })}</span>}
         </label>
-        <button className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</button>
+        <button className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !parsed.names.length}>{t('tmap.review_stage')}</button>
       </form>
       <div role="tablist" className="flex flex-wrap items-center gap-1">
         {STATUSES.map((s) => (
