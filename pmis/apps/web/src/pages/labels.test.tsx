@@ -20,7 +20,7 @@ describe('personal labels', () => {
     await u.click(await screen.findByTestId('labels-open'));
     await u.type(screen.getByTestId('label-new-name'), 'Urgent');
     await u.click(screen.getByTestId('label-new-add'));
-    await waitFor(() => expect(screen.getByTestId('label-tick-Urgent')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId('label-tick-Urgent')).toHaveAttribute('aria-selected', 'true'));
     const links = await api.get<{ items: { ref_id: string; label_ids: string[] }[] }>('/labels/links', { query: { kind: 'site' } });
     expect(links.items.map((x) => x.ref_id)).toEqual([id]);
     expect(await code(api.post('/labels', { body: { name: 'urgent', colour: 'red' } }))).toBe('409:duplicate');
