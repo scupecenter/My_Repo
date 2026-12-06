@@ -3002,7 +3002,7 @@ export const settingsHandlers = [
       else { row.status = 'inactive'; done.push({ employee_id: id, version: 2, already_inactive: false, sessions_revoked: 0 }); }
     }
     save();
-    return HttpResponse.json({ bulk_action_id: crypto.randomUUID(), summary: { requested: (b.employee_ids ?? []).length, done: done.length, skipped: skipped.length, failed: failed.length }, done, skipped, failed });
+    return HttpResponse.json({ bulk_action_id: crypto.randomUUID(), summary: { requested: [...new Set(b.employee_ids ?? [])].length, done: done.length, skipped: skipped.length, failed: failed.length }, done, skipped, failed });
   }),
   http.get(`${B}/staff-registry/import/template`, () => {
     const g = needAdmin(); if (g) return g;

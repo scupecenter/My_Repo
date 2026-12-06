@@ -14,25 +14,25 @@
 CREATE OR REPLACE FUNCTION people_staff_list(p_q text, p_team text, p_region text, p_status text, p_limit integer, p_cursor integer) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE lim int := least(greatest(coalesce(p_limit, 50), 1), 200); off int := greatest(coalesce(p_cursor, 0), 0);
-        q text := lower(btrim(coalesce(p_q, ''))); total int;
+        q text := replace(replace(replace(lower(btrim(coalesce(p_q, ''))), '\', '\\'), '%', '\%'), '_', '\_'); total int;
 BEGIN
   IF NOT public.people_staff_can_admin() THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions holder of users.edit reads the staff registry.'));
   END IF;
   SELECT count(*) INTO total FROM public.staff_registry s
-   WHERE (q = '' OR lower(s.employee_id || ' ' || s.name_en || ' ' || s.name_ar || ' ' || s.email || ' ' || s.phone) LIKE '%' || q || '%')
+   WHERE (q = '' OR lower(s.employee_id || ' ' || s.name_en || ' ' || s.name_ar || ' ' || s.email || ' ' || s.phone) LIKE '%' || q || '%' ESCAPE '\')
      AND (p_team IS NULL OR s.team = p_team) AND (p_region IS NULL OR s.region = p_region) AND (p_status IS NULL OR s.status = p_status);
   RETURN jsonb_build_object(
     'items', coalesce((SELECT jsonb_agg(public.people_staff_json(s.employee_id) ORDER BY s.employee_id)
                        FROM (SELECT s2.employee_id FROM public.staff_registry s2
-                             WHERE (q = '' OR lower(s2.employee_id || ' ' || s2.name_en || ' ' || s2.name_ar || ' ' || s2.email || ' ' || s2.phone) LIKE '%' || q || '%')
+                             WHERE (q = '' OR lower(s2.employee_id || ' ' || s2.name_en || ' ' || s2.name_ar || ' ' || s2.email || ' ' || s2.phone) LIKE '%' || q || '%' ESCAPE '\')
                                AND (p_team IS NULL OR s2.team = p_team) AND (p_region IS NULL OR s2.region = p_region) AND (p_status IS NULL OR s2.status = p_status)
                              ORDER BY s2.employee_id OFFSET off LIMIT lim) s), '[]'::jsonb),
     'page', jsonb_build_object('limit', lim, 'next_cursor', CASE WHEN off + lim < total THEN to_jsonb((off + lim)::text) ELSE 'null'::jsonb END, 'total', total));
 END $$;
 
 -- POST /staff-registry: one new row. The same field checks as people_save_staff; a used ID, email (case-blind) or phone is 409 duplicate.
--- Status starts active and hidden_fields empty; both change afterwards through people_save_staff.
+-- Status starts active; hidden_fields may be given at create (contract StaffMemberInput) and changes afterwards through people_save_staff.
 CREATE OR REPLACE FUNCTION people_create_staff(p_row jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE eid text := btrim(coalesce(p_row ->> 'employee_id', '')); errs jsonb := '[]'::jsonb; after_ jsonb;
@@ -41,6 +41,7 @@ DECLARE eid text := btrim(coalesce(p_row ->> 'employee_id', '')); errs jsonb := 
         v_position text := btrim(coalesce(p_row ->> 'position', '')); v_team text := coalesce(p_row ->> 'team', 'none');
         v_region text := coalesce(p_row ->> 'region', ''); v_main_role text := nullif(btrim(coalesce(p_row ->> 'main_role', '')), '');
         v_notes text := nullif(btrim(coalesce(p_row ->> 'notes', '')), '');
+        v_hidden text[] := coalesce((SELECT array_agg(DISTINCT x) FROM jsonb_array_elements_text(coalesce(p_row -> 'hidden_fields', '[]'::jsonb)) x), '{}');
 BEGIN
   IF NOT public.people_staff_can_admin() THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions holder of users.edit edits the staff registry.'));
@@ -78,10 +79,12 @@ BEGIN
     errs := errs || jsonb_build_array(jsonb_build_object('path', '/main_role', 'code', 'invalid', 'message', 'Text of up to 200 characters, or empty.')); END IF;
   IF v_notes IS NOT NULL AND char_length(v_notes) > 2000 THEN
     errs := errs || jsonb_build_array(jsonb_build_object('path', '/notes', 'code', 'invalid', 'message', 'Text of up to 2000 characters, or empty.')); END IF;
+  IF v_hidden <@ ARRAY['email', 'phone'] = false THEN
+    errs := errs || jsonb_build_array(jsonb_build_object('path', '/hidden_fields', 'code', 'invalid', 'message', 'Only email and phone can be hidden.')); END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
 
-  INSERT INTO public.staff_registry (employee_id, name_en, name_ar, email, phone, position, team, main_role, region, status, notes, updated_by)
-  VALUES (eid, v_name_en, v_name_ar, v_email, v_phone, v_position, v_team, v_main_role, v_region, 'active', v_notes, public.app_actor());
+  INSERT INTO public.staff_registry (employee_id, name_en, name_ar, email, phone, position, team, main_role, region, status, notes, hidden_fields, updated_by)
+  VALUES (eid, v_name_en, v_name_ar, v_email, v_phone, v_position, v_team, v_main_role, v_region, 'active', v_notes, v_hidden, public.app_actor());
   after_ := public.people_staff_json(eid) - 'linked_user' - 'updated_by' - 'updated_at';
   PERFORM public.log_audit_write('staff_registry.created', 'staff_registry', eid, 'null'::jsonb, after_, btrim(p_reason), NULL, NULL, public.people_staff_on_behalf(), false);
   RETURN public.people_staff_json(eid);

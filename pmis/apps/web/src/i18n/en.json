@@ -11916,7 +11916,10 @@
     "import_new": "new",
     "import_changed": "changed",
     "import_unchanged": "unchanged",
-    "import_error": "error"
+    "import_error": "error",
+    "main_role": "Main role",
+    "notes": "Notes",
+    "visibility_settings": "Field-visibility settings"
   },
   "reports": {
     "title": "Report builder",

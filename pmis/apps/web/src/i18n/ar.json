@@ -12021,7 +12021,10 @@
     "import_new": "جديد",
     "import_changed": "متغير",
     "import_unchanged": "دون تغيير",
-    "import_error": "خطأ"
+    "import_error": "خطأ",
+    "main_role": "الدور الرئيسي",
+    "notes": "ملاحظات",
+    "visibility_settings": "إعدادات ظهور الحقول"
   },
   "reports": {
     "title": "منشئ التقارير",

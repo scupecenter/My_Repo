@@ -112,8 +112,8 @@ BEGIN
     eid := btrim(coalesce(r ->> 'employee_id', ''));
     v_name_en := btrim(coalesce(r ->> 'name_en', '')); v_name_ar := btrim(coalesce(r ->> 'name_ar', ''));
     v_email := btrim(coalesce(r ->> 'email', '')); v_phone := coalesce(r ->> 'phone', '');
-    v_position := btrim(coalesce(r ->> 'position', '')); v_team := lower(btrim(coalesce(r ->> 'team', 'none')));
-    v_region := btrim(coalesce(r ->> 'region', '')); v_status := lower(btrim(coalesce(r ->> 'status', 'active')));
+    v_position := btrim(coalesce(r ->> 'position', '')); v_team := coalesce(nullif(lower(btrim(coalesce(r ->> 'team', ''))), ''), 'none');
+    v_region := btrim(coalesce(r ->> 'region', '')); v_status := coalesce(nullif(lower(btrim(coalesce(r ->> 'status', ''))), ''), 'active');
     v_main_role := nullif(btrim(coalesce(r ->> 'main_role', '')), '');
     v_notes := nullif(btrim(coalesce(r ->> 'notes', '')), '');
     IF eid !~ '^[0-9]{4}$' THEN
@@ -156,6 +156,12 @@ BEGIN
     IF jsonb_array_length(row_errs) = 0 AND FOUND AND cur.status <> v_status THEN
       row_errs := row_errs || jsonb_build_array(jsonb_build_object('field', 'status', 'code', 'status_change',
         'message', 'Status changes use the deactivate/reactivate actions, not the import.'));
+    END IF;
+    IF jsonb_array_length(row_errs) = 0 AND NOT FOUND AND v_status = 'inactive' AND EXISTS (
+      SELECT 1 FROM public.users u WHERE u.employee_id = eid AND u.purged_at IS NULL AND u.deleted_at IS NULL
+        AND u.status IN ('active', 'pending_assignment')) THEN
+      row_errs := row_errs || jsonb_build_array(jsonb_build_object('field', 'status', 'code', 'linked_account_active',
+        'message', 'This employee ID has a live account: import it active, then deactivate it with the deactivate action.'));
     END IF;
     IF jsonb_array_length(row_errs) > 0 THEN
       action := 'error'; n_error := n_error + 1;
@@ -200,10 +206,77 @@ BEGIN
     'rows', out_rows);
 END $$;
 
+-- Bulk summary audit: written through this door so on_behalf_of is people_staff_on_behalf(), as every other door.
+CREATE OR REPLACE FUNCTION people_staff_bulk_audit(p_bulk_action_id uuid, p_summary jsonb, p_reason text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.people_staff_can_admin() THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions holder of users.edit edits the staff registry.'));
+  END IF;
+  IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
+  PERFORM public.log_audit_write('staff_registry.bulk_deactivated', 'bulk_action', p_bulk_action_id::text,
+    'null'::jsonb, p_summary, btrim(p_reason), NULL, NULL, public.people_staff_on_behalf(), false);
+END $$;
+
+-- A registry administrator who holds users.edit through a permission profile (not a delegation) must still be
+-- able to complete a deactivation: idm_set_user_status accepts that administrator only for disabling the account
+-- of an already-inactive registry row (the cascade), never for arbitrary status changes. The privileged-user
+-- ceiling and the self ban are unchanged.
+CREATE OR REPLACE FUNCTION idm_set_user_status(p_user uuid, p_status "UserStatus", p_reason text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.app_actor(); old "UserStatus"; staff_cascade boolean := false;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.idm_need_reason(p_reason);
+  IF public.app_actor_is_admin('users', 'edit') THEN
+    PERFORM public.idm_need_global('users', 'edit');
+  ELSE
+    staff_cascade := p_status = 'disabled' AND public.people_staff_can_admin() AND EXISTS (
+      SELECT 1 FROM public.users u JOIN public.staff_registry s ON s.employee_id = u.employee_id
+       WHERE u.id = p_user AND s.status = 'inactive');
+    IF NOT staff_cascade THEN
+      RAISE EXCEPTION 'System Admin or a delegation covering users.edit required' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  END IF;
+  IF p_user = a THEN RAISE EXCEPTION 'you cannot change your own status' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT status INTO old FROM public.users WHERE id = p_user;
+  IF NOT FOUND THEN RAISE EXCEPTION 'user not found'; END IF;
+  UPDATE public.users SET status = p_status, updated_at = now() WHERE id = p_user;
+  PERFORM public.idm_assert_user_change_allowed(p_user); -- post-state: privileged users (any status) are System-Admin only
+  PERFORM public.idm_audit('user_status', 'user', p_user::text, jsonb_build_object('status', old), jsonb_build_object('status', p_status), p_reason);
+END $$;
+ALTER FUNCTION idm_set_user_status(uuid, "UserStatus", text) OWNER TO pmis_identity_owner;
+
+-- Last-admin race across doors: the deferred check takes the same advisory lock as the staff door, held to
+-- commit, so a concurrent Users-door and staff-door deactivation of the last two admins cannot both pass.
+CREATE OR REPLACE FUNCTION idm_last_admin_check() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE touched boolean := false;
+BEGIN
+  IF app_is_seeding() THEN RETURN NULL; END IF;
+  IF TG_TABLE_NAME = 'group_members' THEN
+    touched := EXISTS (SELECT 1 FROM groups g WHERE g.id = OLD.group_id AND g.is_system_admins);
+  ELSIF TG_TABLE_NAME = 'users' THEN
+    touched := OLD.status = 'active' AND NEW.status <> 'active'
+               AND EXISTS (SELECT 1 FROM group_members gm JOIN groups g ON g.id = gm.group_id AND g.is_system_admins WHERE gm.user_id = OLD.id);
+  ELSE -- groups
+    touched := OLD.is_system_admins;
+  END IF;
+  IF touched THEN
+    PERFORM pg_advisory_xact_lock(hashtext('staff_registry_status'));
+    IF NOT EXISTS (
+       SELECT 1 FROM group_members gm JOIN groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
+       JOIN users u ON u.id = gm.user_id AND u.status = 'active') THEN
+      RAISE EXCEPTION 'at least one active System Admin must remain' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NULL;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['people_set_staff_status(text, text, text, integer)', 'people_import_staff(jsonb, text, boolean)'] LOOP
+  FOREACH f IN ARRAY ARRAY['people_set_staff_status(text, text, text, integer)', 'people_import_staff(jsonb, text, boolean)', 'people_staff_bulk_audit(uuid, jsonb, text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

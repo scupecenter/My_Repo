@@ -41,7 +41,7 @@ export function StaffRegistry() {
   const { items, page } = list.data;
   return (
     <div className="space-y-3" data-testid="page-staff-registry">
-      <p className="text-sm text-mute">{t('sreg.note')}</p>
+      <p className="text-sm text-mute">{t('sreg.note')} <a className="underline" href="/settings/security/staff" data-testid="sreg-visibility-link">{t('sreg.visibility_settings')}</a></p>
       <form onSubmit={search} className="flex flex-wrap items-center gap-2">
         <input className="input w-64" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('sreg.q_hint')} aria-label={t('sreg.q')} data-testid="sreg-q" />
         <button type="submit" className="btn" data-testid="sreg-search"><Search size={16} aria-hidden /> {t('sreg.search')}</button>
@@ -115,7 +115,7 @@ function StaffForm({ open, onClose, row, onDone }: { open: boolean; onClose: () 
   const create = useCreateStaff();
   const save = useSaveStaff();
   const [err, setErr] = useState<string | null>(null);
-  const [f, setF] = useState({ employee_id: row?.employee_id ?? '', name_en: row?.name_en ?? '', name_ar: row?.name_ar ?? '', email: row?.email ?? '', phone: row?.phone ?? '', position: row?.position ?? '', team: row?.team ?? 'none', region: row?.region ?? 'Tripoli' });
+  const [f, setF] = useState({ employee_id: row?.employee_id ?? '', name_en: row?.name_en ?? '', name_ar: row?.name_ar ?? '', email: row?.email ?? '', phone: row?.phone ?? '', position: row?.position ?? '', team: row?.team ?? 'none', region: row?.region ?? 'Tripoli', main_role: row?.main_role ?? '', notes: row?.notes ?? '' });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const busy = create.isPending || save.isPending;
   const fail = (x: unknown) => setErr(x instanceof ApiError && x.code === 'duplicate' ? t('sreg.duplicate') : errText(x, t));
@@ -123,7 +123,7 @@ function StaffForm({ open, onClose, row, onDone }: { open: boolean; onClose: () 
     setErr(null);
     if (row) {
       const patch: Record<string, unknown> = {};
-      for (const k of ['name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'region'] as const) if (f[k] !== String(row[k] ?? '')) patch[k] = f[k];
+      for (const k of ['name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'region', 'main_role', 'notes'] as const) if (f[k] !== String(row[k] ?? '')) patch[k] = f[k] === '' && (k === 'main_role' || k === 'notes') ? null : f[k];
       if (!Object.keys(patch).length) { onClose(); return; }
       save.mutate({ employee_id: row.employee_id, patch, reason }, { onSuccess: () => { onDone?.(); onClose(); }, onError: fail });
     } else {
@@ -142,6 +142,8 @@ function StaffForm({ open, onClose, row, onDone }: { open: boolean; onClose: () 
         {inp('position', 'sreg-f-position', t('card.position'), { dir: 'auto' })}
         {inp('name_en', 'sreg-f-name-en', t('sreg.name_en'), { dir: 'auto' })}
         {inp('name_ar', 'sreg-f-name-ar', t('sreg.name_ar'), { dir: 'auto' })}
+        {inp('main_role', 'sreg-f-main-role', t('sreg.main_role'), { dir: 'auto' })}
+        {inp('notes', 'sreg-f-notes', t('sreg.notes'), { dir: 'auto' })}
         {inp('email', 'sreg-f-email', t('card.email'))}
         {inp('phone', 'sreg-f-phone', t('card.phone'))}
         <label className="block text-sm font-semibold">{t('card.team')}

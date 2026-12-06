@@ -80,6 +80,7 @@ const createBody = z
     main_role: z.string().trim().max(200).nullable().optional(),
     region: z.enum(['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All']),
     notes: z.string().trim().max(2000).nullable().optional(),
+    hidden_fields: z.array(field).max(2).optional(),
     reason,
   })
   .strict();
@@ -272,19 +273,15 @@ export class StaffRegistryService {
         done.push({ employee_id: id, version: member.version, already_inactive: r.changed !== true, sessions_revoked: ended });
       } catch (e) {
         await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT bulk_item`;
+        await this.db.tx.$executeRaw`SET CONSTRAINTS ALL DEFERRED`;
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT bulk_item`;
         const p = e instanceof ProblemException ? e : mapDbError(e);
         failed.push({ employee_id: id, code: p?.code ?? 'internal_error', message: p?.opts.detail ?? 'This row could not be deactivated.' });
       }
     }
-    if (done.length === 0 && failed.length > 0 && failed.every((f) => f.code === 'last_admin')) {
-      throw new ProblemException(409, 'last_admin', { detail: 'At least one active System Admin must remain.' });
-    }
     const bulkActionId = randomUUID();
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('staff_registry.bulk_deactivated'::text, 'bulk_action', ${bulkActionId}::text, NULL,
-      ${JSON.stringify({ done: done.map((d) => d.employee_id), skipped: skipped.length, failed: failed.length })}::jsonb, ${b.reason}::text, NULL, NULL,
-      CASE WHEN app_actor_is_system_admin() THEN NULL
-           ELSE (SELECT d.from_user_id FROM app_user_delegations(app_actor()) x(id) JOIN delegations d ON d.id = x.id LIMIT 1) END)`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT people_staff_bulk_audit(${bulkActionId}::uuid,
+      ${JSON.stringify({ done: done.map((d) => d.employee_id), skipped: skipped.length, failed: failed.length })}::jsonb, ${b.reason}::text)`);
     return { bulk_action_id: bulkActionId, summary: { requested: ids.length, done: done.length, skipped: skipped.length, failed: failed.length }, done, skipped, failed };
   }
 
@@ -305,7 +302,7 @@ export class StaffRegistryService {
       data.getCell(row, 9).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Tripoli,Middle,WM,Zawia,Benghazi,GM,Sebha,All"'] };
       data.getCell(row, 10).dataValidation = { type: 'list', allowBlank: true, formulae: ['"active,inactive"'] };
     }
-    await data.protect('', { selectLockedCells: false, selectUnlockedCells: false });
+    await data.protect('', { selectLockedCells: true, selectUnlockedCells: true });
     const info = wb.addWorksheet('Instructions');
     info.addRows([
       ['TPL-STAFF version 1: one row per employee on the Data sheet.'],
@@ -361,6 +358,8 @@ export class StaffRegistryService {
     if (headers.some((h, i) => h !== STAFF_IMPORT_HEADERS[i])) {
       return reject('tpl_invalid', `The header row must be exactly: ${STAFF_IMPORT_HEADERS.join(', ')}.`);
     }
+    const rowCap = Math.max(1001, importMaxRows() + 1);
+    if (data.rowCount > rowCap) return reject('size_or_rows_exceeded', `The file has more than ${importMaxRows()} data rows.`);
     const rows: Json[] = [];
     for (let n = 2; n <= data.rowCount; n++) {
       const row = data.getRow(n);
