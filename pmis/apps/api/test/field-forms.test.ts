@@ -87,7 +87,7 @@ describe('GET and PUT /settings/field-forms', () => {
     const ok = await put(admin, { forms: [KIND, PLAIN], reason: REASON }, etag(cur));
     expect(ok.status).toBe(200);
     expect(ok.body.forms).toHaveLength(2);
-    expect(ok.body.version).toBe(cur.body.version + 1);
+    expect(ok.body.version).not.toBe(cur.body.version); // the version is a hash etag of the value and its time, not a counter
     expect((await put(admin, { forms: [KIND, PLAIN], reason: REASON }, etag(ok))).status).toBe(409);
     const a = await q<{ reason: string }>(db, `SELECT reason FROM audit_log WHERE entity_id = 'field.forms' ORDER BY id DESC LIMIT 1`);
     expect(a[0]?.reason).toBe(REASON);
