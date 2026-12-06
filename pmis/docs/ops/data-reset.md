@@ -374,6 +374,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
+| assignment_rules | KEEP | Assignment rules of the intake triage (migration 0622): configuration. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |

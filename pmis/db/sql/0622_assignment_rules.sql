@@ -196,4 +196,5 @@ BEGIN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.assignment_rules FROM pmis_app;
     GRANT SELECT ON public.assignment_rules TO pmis_app;
   END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.assignment_rules TO pmis_reset_owner; END IF;
 END $$;
