@@ -449,8 +449,6 @@ StartChecklistService,
       JobRegistryService, LinkFillsService,
       WeeklyDraftService, 
 LinkTriggersService, EntityKindsService, LinkTypesService, FileSourcesService, EntityFeaturesService, EntityCommentsService, EntityActionsService, RecordLocksService, 
-HealthChecks, 
-// 0.15.922
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards

@@ -10002,8 +10002,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The kinds of record that other records point at (0.15.921)
-         * @description 0.15.921 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
+         * The kinds of record that other records point at (0.15.4939)
+         * @description 0.15.4939 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
          */
         get: operations["listEntityKinds"];
         put?: never;
@@ -10029,7 +10029,7 @@ export interface paths {
         head?: never;
         /**
          * Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
-         * @description 0.15.921 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         * @description 0.15.4939 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
          */
         patch: operations["patchEntityKind"];
         trace?: never;
@@ -10202,8 +10202,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The comment thread of any record whose kind has the comments feature (0.15.925)
-         * @description 0.15.925 (FR-6). One reader for the comments of every kind in `entity_features` with the `comments` feature active (today `task` and `register_record`). It hands the read to the reader that already owns that kind, so visibility, region and module checks, paging and the Comment shape are those of `GET /tasks/{task_id}/comments` and `GET /registers/{register_key}/records/{record_id}/comments`. For `register_record` the id is the stable record (entity) id. 404 when the record is not visible, or the kind has no active comments feature; 422 for a malformed kind or id.
+         * The comment thread of any record whose kind has the comments feature (0.15.4943)
+         * @description 0.15.4943 (FR-6). One reader for the comments of every kind in `entity_features` with the `comments` feature active (today `task` and `register_record`). It hands the read to the reader that already owns that kind, so visibility, region and module checks, paging and the Comment shape are those of `GET /tasks/{task_id}/comments` and `GET /registers/{register_key}/records/{record_id}/comments`. For `register_record` the id is the stable record (entity) id. 404 when the record is not visible, or the kind has no active comments feature; 422 for a malformed kind or id.
          */
         get: operations["listEntityComments"];
         put?: never;
@@ -17440,7 +17440,8 @@ export interface components {
             colour?: components["schemas"]["LabelColour"];
         };
         LabelLink: {
-            kind: string;
+            /** @enum {string} */
+            kind: "site" | "register_record" | "task" | "document";
             /** Format: uuid */
             ref_id: string;
             /** @description The register key; only for a register_record. */
@@ -27747,71 +27748,6 @@ export interface components {
             name_ar?: string | null;
             is_active?: boolean;
             sort_order?: number;
-        };
-        CustomWidget: {
-            code: string;
-            name_en: string;
-            name_ar?: string;
-            register_key: string;
-            /** @description The saved-views filter tree (AND/OR groups of conditions) of the register screen. */
-            filter?: unknown;
-            /** @enum {string} */
-            measure: "count" | "share" | "avg_days";
-            /** @description A date field of the register (measure avg_days). */
-            date_from?: string | null;
-            /** @description A date field of the register (measure avg_days). */
-            date_to?: string | null;
-            /**
-             * @default none
-             * @enum {string}
-             */
-            chart: "none" | "bar" | "donut";
-        };
-        CustomWidgetsInput: {
-            items: components["schemas"]["CustomWidget"][];
-        };
-        /** @description 0.15.594. The setting dashboard.custom_widgets. */
-        CustomWidgets: {
-            version: number;
-            items: components["schemas"]["CustomWidget"][];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        CustomWidgetValue: {
-            code: string;
-            name_en: string;
-            name_ar?: string;
-            register_key: string;
-            /** @enum {string} */
-            measure: "count" | "share" | "avg_days";
-            /** @enum {string} */
-            chart: "none" | "bar" | "donut";
-            available: boolean;
-            /** @enum {string|null} */
-            reason?: "register_unavailable" | "no_access" | "field_unavailable" | null;
-            value: number | null;
-            /** @enum {string|null} */
-            unit: "count" | "pct" | "days" | null;
-            matching: number;
-            total: number;
-            by_state: {
-                state: string;
-                count: number;
-            }[];
-        };
-        TabActivitiesInput: {
-            /** @description Activity codes the CW tab counts. */
-            cw: string[];
-            /** @description Activity codes the TE tab counts. */
-            te: string[];
-        };
-        /** @description 0.15.1220. The setting dashboard.tab_activities (default CW = A2, A4; TE = A5, A6, A7). */
-        TabActivities: components["schemas"]["TabActivitiesInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
         };
         LinkType: {
             code: string;
@@ -62444,7 +62380,7 @@ export interface operations {
     listLabelLinks: {
         parameters: {
             query: {
-                kind: string;
+                kind: "site" | "register_record" | "task" | "document";
                 ref_id?: string;
             };
             header?: never;
@@ -62554,7 +62490,8 @@ export interface operations {
                         context: string | null;
                         /** Format: uuid */
                         label_id: string;
-                        kind: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record" | "task" | "document";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -62591,7 +62528,8 @@ export interface operations {
                         context: string | null;
                         /** Format: uuid */
                         label_id: string;
-                        kind: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record" | "task" | "document";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
