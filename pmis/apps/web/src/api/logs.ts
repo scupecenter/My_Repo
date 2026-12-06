@@ -65,7 +65,8 @@ function usePaged<T>(key: string, path: string, query: Record<string, string | n
 
 /** `adv` is the encoded + Filter tree of the screen audit-log; the server reads it over the newest rows the caller may see (page.filter_window). */
 export const useAuditLog = (f: LogFilter, adv?: string) => usePaged<AuditRow>('audit-log', '/audit-log', { ...filterQuery(f, 'audit'), filter: adv || undefined });
-export const useFieldChanges = (f: LogFilter) => usePaged<FieldChange>('field-changes', '/audit-log/field-changes', filterQuery(f, 'field'));
+/** `adv` is the encoded + Filter tree of the screen field-changes; read over the newest rows the caller may see (page.filter_window), like the Audit Log. */
+export const useFieldChanges = (f: LogFilter, adv?: string) => usePaged<FieldChange>('field-changes', '/audit-log/field-changes', { ...filterQuery(f, 'field'), filter: adv || undefined });
 
 /** Fetches only when `enabled` (the popover is open). Newest first. */
 export const useFieldHistory = (entityType: string, entityId: string, field: string, enabled: boolean) =>
