@@ -100,14 +100,23 @@ export interface EncryptedFieldRecord { enc: 1; iv: Uint8Array<ArrayBuffer>; ct:
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/**
+ * Buffers from another realm fail `instanceof`: WebCrypto hands back buffers of its own realm, and the jsdom tests stub Node's WebCrypto, so a
+ * sealed record's ciphertext is a Node ArrayBuffer while this code's ArrayBuffer is jsdom's. The `toStringTag` does not depend on the realm.
+ */
+const isArrayBuffer = (v: unknown): v is ArrayBuffer =>
+  typeof v === 'object' && v !== null && Object.prototype.toString.call(v) === '[object ArrayBuffer]';
+const isUint8Array = (v: unknown): v is Uint8Array =>
+  typeof v === 'object' && v !== null && Object.prototype.toString.call(v) === '[object Uint8Array]';
+
 /** How a stored record reads: sealed by this code, plaintext from an older version, or neither (corrupt or tampered: fail closed). */
 export function fieldRecordKind(v: unknown): 'encrypted' | 'legacy' | 'invalid' {
   if (!isRecord(v)) return 'invalid';
   if (!('enc' in v)) return 'legacy';
   const iv = v.iv, ct = v.ct;
-  const ctBytes = ct instanceof ArrayBuffer ? ct.byteLength : ct instanceof Uint8Array ? ct.byteLength : -1;
+  const ctBytes = isArrayBuffer(ct) || isUint8Array(ct) ? (ct as { byteLength: number }).byteLength : -1;
   // 12-byte IV, and a ciphertext longer than the 16-byte GCM tag alone
-  return v.enc === 1 && iv instanceof Uint8Array && iv.byteLength === 12 && ctBytes > 16 ? 'encrypted' : 'invalid';
+  return v.enc === 1 && isUint8Array(iv) && iv.byteLength === 12 && ctBytes > 16 ? 'encrypted' : 'invalid';
 }
 
 function subtle(): SubtleCrypto {
