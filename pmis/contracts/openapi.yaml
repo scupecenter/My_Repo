@@ -65,20 +65,14 @@ info:
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
-
-
-
     - 0.15.813 (2026-11-29): no endpoint or field change (N-067, web only, no migration). The Form templates screen can build the HTML file of a checklist from a list of items; the upload, versions, approval and the task code that triggers the form are unchanged.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
-
     - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
-
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
-
     - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
@@ -90,6 +84,7 @@ info:
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
     - 0.15.594 (2026-11-28): custom metric widgets of the dashboard (migration 0886, mirror `db/sql/886_dash_custom_widgets.sql`). Additive. `GET`/`PUT /settings/dashboard/custom-widgets` (`getCustomWidgets`, `setCustomWidgets`; `admin.settings` edit, reason, If-Match, audited `custom_widgets_update`) keep up to 30 widgets in the new setting `dashboard.custom_widgets`; each is a register, a saved-views filter, a measure (count, share, average days between two date fields) and an optional chart (bar or donut by state). `GET /dashboard/custom-widgets/{code}` (`getCustomWidget`, `dashboard.view`) returns its value read with the register list engine and the caller's regions. Each widget is a card of the dashboard catalogue (code `custom_<n>`), so it is placed, hidden and ordered per tab in Settings > Dashboard. No new table.
+    - 0.15.973 (2026-11-29): R3-7, "Undo last change" for one field of a register record (migration 0973, mirror `db/sql/0973_field_undo.sql`). Additive. `GET /registers/{register_key}/records/{record_id}/field-changes` lists the fields changed inside the undo window with the value before; `POST .../fields/{code}/undo` (If-Match) puts the old value back through the normal record edit (rights, locks, field rules and audit apply; 409 `invalid_transition` when there is no change in the window or the field changed again since). `GET`/`PUT /settings/field-undo` (setting `registers.field_undo`) holds `window_minutes` (1 to 1440, default 30). Step 1 (Grid cells): `GET /registers/{register_key}/field-changes?ids=` reads the same for a page of records (at most 200 ids, only visible records). Step 2 (sites): `GET /sites/{site_id}/field-changes` and `POST /sites/{site_id}/fields/{code}/undo` (If-Match) for the custom fields of a site, through the normal site edit (a rule-changing field that needs approval is still refused). Step 3 (tasks): `GET /tasks/{task_id}/field-changes` and `POST /tasks/{task_id}/fields/{code}/undo` (If-Match) for `planned_date`, `actual_start` and `actual_date`, through the normal entry save. Step 4 (company documents): `GET /companies/{id}/documents/{doc_id}/field-changes` and `POST /companies/{id}/documents/{doc_id}/fields/{code}/undo` (If-Match) for the entry fields (`title`, `doc_number`, `issued_on`, `expires_on`, `notes`), through the normal document save; the file, `type_code` and `is_active` are never undone. Migration 0973 gains the four read functions `reg_field_last_changes_many(uuid[])`, `site_field_last_changes(uuid)`, `task_field_last_changes(uuid)` and `doc_field_last_changes(uuid)`, with the grants of the other 3 functions; no table, column or permission.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.896 (2026-11-29): the On-Air board of the regions (N-115; no migration, no table, read only). `GET /dashboard/on-air-board` (needs `dashboard.view`; the regions are those of the caller's sites view scope): per region the sites, the sites On-Air (approved MS6 task), the percentage, the sites that reached On-Air this month and last month, and the streak in months (months in a row up to this month with at least one site On-Air; a running month with none does not break it until it ends) with the best streak. Ranked by this month, then the total, then the streak. Nothing is written.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
@@ -4450,6 +4445,64 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /sites/{site_id}/field-changes:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: listSiteFieldChanges
+      summary: The custom fields of the site changed inside the undo window, with the value before
+      description: 0.15.973 (R3-7 step 2, migration 0973). Read from the audit log; the window is the setting `registers.field_undo`. Needs the right to see the site.
+      x-db-path: site_field_last_changes
+      responses:
+        '200':
+          description: The latest change of each custom field inside the window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [window_minutes, items]
+                properties:
+                  window_minutes: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, at, expires_at]
+                      properties:
+                        field: { type: string }
+                        old_value: {}
+                        new_value: {}
+                        at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /sites/{site_id}/fields/{code}/undo:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+      - {name: code, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [sites]
+      operationId: undoSiteField
+      summary: Undo the last change of one custom field of a site
+      description: '0.15.973 (R3-7 step 2, migration 0973). The value before the last change (audit log, inside the undo window) is written back through the normal site edit (`PATCH /sites/{site_id}`): the edit right, the field access, the approval rule of a rule-changing field and the version check apply. 409 `invalid_transition` when there is no change in the window or the field changed again since.'
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: The site after the undo.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /sites/{site_id}:
     parameters:
       - $ref: '#/components/parameters/SiteId'
@@ -4911,6 +4964,64 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ------------------------------------------------------------------ tasks
+  /tasks/{task_id}/field-changes:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [tasks]
+      operationId: listTaskFieldChanges
+      summary: The entry fields of the task changed inside the undo window, with the value before
+      description: 0.15.973 (R3-7 step 3, migration 0973). Read from the audit log (`task_entry_update`); the window is the setting `registers.field_undo`. The fields are `planned_date`, `actual_start` and `actual_date`. Needs the right to see the task.
+      x-db-path: task_field_last_changes
+      responses:
+        '200':
+          description: The latest change of each field inside the window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [window_minutes, items]
+                properties:
+                  window_minutes: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, at, expires_at]
+                      properties:
+                        field: { type: string }
+                        old_value: {}
+                        new_value: {}
+                        at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /tasks/{task_id}/fields/{code}/undo:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - {name: code, in: path, required: true, schema: {type: string, enum: [planned_date, actual_start, actual_date]}}
+    post:
+      tags: [tasks]
+      operationId: undoTaskField
+      summary: Undo the last change of one entry field of a task
+      description: '0.15.973 (R3-7 step 3, migration 0973). The value before the last change (audit log, inside the undo window) is written back through the normal entry save (`PATCH /tasks/{task_id}`): the edit right, the task state, the date rules and the version check apply. 409 `invalid_transition` when there is no change in the window or the field changed again since; 422 for another field.'
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: The task after the undo.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /tasks/{task_id}:
     parameters:
       - $ref: '#/components/parameters/TaskId'
@@ -11423,6 +11534,66 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /companies/{id}/documents/{doc_id}/field-changes:
+    get:
+      tags: [registers]
+      operationId: listCompanyDocumentFieldChanges
+      summary: The entry fields of a company document changed inside the undo window, with the value before
+      description: 0.15.973 (R3-7 step 4, migration 0973). Read from the audit log; the window is the setting `registers.field_undo`. Needs the Contractors or Procurement view. Only the entry fields (`title`, `doc_number`, `issued_on`, `expires_on`, `notes`) are listed; the file and `is_active` are never undone.
+      x-db-path: doc_field_last_changes
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The latest change of each entry field inside the window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [window_minutes, items]
+                properties:
+                  window_minutes: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, at, expires_at]
+                      properties:
+                        field: { type: string }
+                        old_value: {}
+                        new_value: {}
+                        at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /companies/{id}/documents/{doc_id}/fields/{code}/undo:
+    post:
+      tags: [registers]
+      operationId: undoCompanyDocumentField
+      summary: Undo the last change of one entry field of a company document
+      description: '0.15.973 (R3-7 step 4, migration 0973). The value before the last change (audit log, inside the undo window) is written back through the normal document save (`PATCH /companies/{id}/documents/{doc_id}`): the edit right, the version check and the audit apply. 409 `invalid_transition` when there is no change in the window or the field changed again since.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}, description: The company (external party) id.}
+      - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: code, in: path, required: true, schema: {type: string}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: The document after the undo.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyDocument'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /reports/team-scope-mismatch:
     get:
       tags: [registers]
@@ -12589,6 +12760,54 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DuplicateRowsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/field-undo:
+    get:
+      tags: [settings]
+      operationId: getFieldUndoSettings
+      summary: Minutes after a change in which one field can be undone (registers.field_undo)
+      description: 0.15.973 (migration 0973). Every signed-in user may read it.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldUndoSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setFieldUndoSettings
+      summary: Change the undo window (reason, If-Match, audited)
+      description: 0.15.973. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). 1 to 1440 minutes.
+      x-db-path: admin_set_reg_field_undo_policy
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [window_minutes, reason]
+              properties:
+                window_minutes: { type: integer, minimum: 1, maximum: 1440 }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldUndoSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -18278,6 +18497,101 @@ paths:
       responses:
         '200':
           description: Transition applied.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/{register_key}/field-changes:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {name: ids, in: query, required: false, description: 'Comma list of at most 200 record ids (the page of the Grid view). Ids the caller cannot see are left out; an invalid id or more than 200 is 422.', schema: {type: string}}
+    get:
+      tags: [registers]
+      operationId: listRegisterFieldChanges
+      summary: The fields changed inside the undo window, for a page of records
+      description: 0.15.973 (R3-7, migration 0973). The same read as the one-record path, for the Grid view, one row per record and field. Needs the right to see the register; only visible records are read.
+      x-db-path: reg_field_last_changes_many
+      responses:
+        '200':
+          description: The latest change of each field inside the window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [window_minutes, items]
+                properties:
+                  window_minutes: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [record_id, field, at, expires_at]
+                      properties:
+                        record_id: { type: string, format: uuid }
+                        field: { type: string }
+                        old_value: {}
+                        new_value: {}
+                        at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/{record_id}/field-changes:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: listRegisterRecordFieldChanges
+      summary: The fields changed inside the undo window, with the value before
+      description: 0.15.973 (R3-7, migration 0973). Read from the audit log; the window is the setting `registers.field_undo`. Needs the right to see the record.
+      x-db-path: reg_field_last_changes
+      responses:
+        '200':
+          description: The latest change of each field inside the window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [window_minutes, items]
+                properties:
+                  window_minutes: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, at, expires_at]
+                      properties:
+                        field: { type: string }
+                        old_value: {}
+                        new_value: {}
+                        at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /registers/{register_key}/records/{record_id}/fields/{code}/undo:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    - {name: code, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [registers]
+      operationId: undoRegisterRecordField
+      summary: Undo the last change of one field
+      description: |
+        0.15.973 (R3-7, migration 0973). The value before the last change (from the audit log, inside the undo window) is written back through the normal record edit, so the edit right, the locks, the field rules, the version check and the audit apply, and the undo can itself be undone in turn. 409 `invalid_transition` when the field has no change inside the window, or was changed again since (nothing is overwritten). 422 for a field with no single value (file, child list, computed).
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: The record after the undo.
           headers:
             ETag: {$ref: '#/components/headers/ETag'}
           content:
@@ -34298,6 +34612,16 @@ components:
       properties:
         default: { type: string, enum: [first, last] }
         registers: { type: object, additionalProperties: { type: string, enum: [first, last] }, description: 'Register key to mode; a register not listed uses `default`.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    FieldUndoSettings:
+      type: object
+      description: '0.15.973. The setting `registers.field_undo`.'
+      required: [window_minutes, version, can_edit]
+      properties:
+        window_minutes: { type: integer, minimum: 1, maximum: 1440 }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }

@@ -6,7 +6,7 @@ import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, Tra
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
+import type { DuplicateRowsSettings, FieldUndoSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -797,6 +797,15 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+/** R3-7 (migration 0973): minutes after a change in which one field of a register record can be undone (registers.field_undo). Read by everyone; changed with a reason by a System Admin or an all-regions delegate of settings. */
+export const useFieldUndoSettings = () => useQuery({ queryKey: ['field-undo-settings'], queryFn: () => api.get<FieldUndoSettings>('/settings/field-undo') });
+export const useSetFieldUndoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<FieldUndoSettings, ApiError, { version: number; window_minutes: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/field-undo', { version, body }), onSettled: () => refresh(qc, 'field-undo-settings', 'register-field-changes'),
+  });
+};
 
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });

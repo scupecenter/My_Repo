@@ -2672,6 +2672,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/field-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The custom fields of the site changed inside the undo window, with the value before
+         * @description 0.15.973 (R3-7 step 2, migration 0973). Read from the audit log; the window is the setting `registers.field_undo`. Needs the right to see the site.
+         */
+        get: operations["listSiteFieldChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/fields/{code}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo the last change of one custom field of a site
+         * @description 0.15.973 (R3-7 step 2, migration 0973). The value before the last change (audit log, inside the undo window) is written back through the normal site edit (`PATCH /sites/{site_id}`): the edit right, the field access, the approval rule of a rule-changing field and the version check apply. 409 `invalid_transition` when there is no change in the window or the field changed again since.
+         */
+        post: operations["undoSiteField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}": {
         parameters: {
             query?: never;
@@ -2977,6 +3022,51 @@ export interface paths {
         get: operations["listSiteTasks"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/field-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The entry fields of the task changed inside the undo window, with the value before
+         * @description 0.15.973 (R3-7 step 3, migration 0973). Read from the audit log (`task_entry_update`); the window is the setting `registers.field_undo`. The fields are `planned_date`, `actual_start` and `actual_date`. Needs the right to see the task.
+         */
+        get: operations["listTaskFieldChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/fields/{code}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+                code: "planned_date" | "actual_start" | "actual_date";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo the last change of one entry field of a task
+         * @description 0.15.973 (R3-7 step 3, migration 0973). The value before the last change (audit log, inside the undo window) is written back through the normal entry save (`PATCH /tasks/{task_id}`): the edit right, the task state, the date rules and the version check apply. 409 `invalid_transition` when there is no change in the window or the field changed again since; 422 for another field.
+         */
+        post: operations["undoTaskField"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7221,6 +7311,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{id}/documents/{doc_id}/field-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The entry fields of a company document changed inside the undo window, with the value before
+         * @description 0.15.973 (R3-7 step 4, migration 0973). Read from the audit log; the window is the setting `registers.field_undo`. Needs the Contractors or Procurement view. Only the entry fields (`title`, `doc_number`, `issued_on`, `expires_on`, `notes`) are listed; the file and `is_active` are never undone.
+         */
+        get: operations["listCompanyDocumentFieldChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{id}/documents/{doc_id}/fields/{code}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo the last change of one entry field of a company document
+         * @description 0.15.973 (R3-7 step 4, migration 0973). The value before the last change (audit log, inside the undo window) is written back through the normal document save (`PATCH /companies/{id}/documents/{doc_id}`): the edit right, the version check and the audit apply. 409 `invalid_transition` when there is no change in the window or the field changed again since.
+         */
+        post: operations["undoCompanyDocumentField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/team-scope-mismatch": {
         parameters: {
             query?: never;
@@ -8007,6 +8137,30 @@ export interface paths {
          * @description 0.15.345. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A register key that does not exist is 422 (`unknown_register`), a reason and If-Match are required. Saving the values in force is 409 `invalid_transition`. Audited as `imp_duplicate_policy_update` with the values before and after.
          */
         put: operations["setDuplicateRowsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/field-undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Minutes after a change in which one field can be undone (registers.field_undo)
+         * @description 0.15.973 (migration 0973). Every signed-in user may read it.
+         */
+        get: operations["getFieldUndoSettings"];
+        /**
+         * Change the undo window (reason, If-Match, audited)
+         * @description 0.15.973. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). 1 to 1440 minutes.
+         */
+        put: operations["setFieldUndoSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11868,6 +12022,83 @@ export interface paths {
          * @description Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
          */
         post: operations["submitRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/field-changes": {
+        parameters: {
+            query?: {
+                /** @description Comma list of at most 200 record ids (the page of the Grid view). Ids the caller cannot see are left out; an invalid id or more than 200 is 422. */
+                ids?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The fields changed inside the undo window, for a page of records
+         * @description 0.15.973 (R3-7, migration 0973). The same read as the one-record path, for the Grid view, one row per record and field. Needs the right to see the register; only visible records are read.
+         */
+        get: operations["listRegisterFieldChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{record_id}/field-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The fields changed inside the undo window, with the value before
+         * @description 0.15.973 (R3-7, migration 0973). Read from the audit log; the window is the setting `registers.field_undo`. Needs the right to see the record.
+         */
+        get: operations["listRegisterRecordFieldChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{record_id}/fields/{code}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo the last change of one field
+         * @description 0.15.973 (R3-7, migration 0973). The value before the last change (from the audit log, inside the undo window) is written back through the normal record edit, so the edit right, the locks, the field rules, the version check and the audit apply, and the undo can itself be undone in turn. 409 `invalid_transition` when the field has no change inside the window, or was changed again since (nothing is overwritten). 422 for a field with no single value (file, child list, computed).
+         */
+        post: operations["undoRegisterRecordField"];
         delete?: never;
         options?: never;
         head?: never;
@@ -25269,6 +25500,16 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        /** @description 0.15.973. The setting `registers.field_undo`. */
+        FieldUndoSettings: {
+            window_minutes: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
         DuplicateRowsSettingsInput: {
             /** @enum {string} */
             default: "first" | "last";
@@ -36283,6 +36524,75 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listSiteFieldChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest change of each custom field inside the window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        window_minutes: number;
+                        items: {
+                            field: string;
+                            old_value?: unknown;
+                            new_value?: unknown;
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expires_at: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    undoSiteField: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                site_id: components["parameters"]["SiteId"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site after the undo. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getSite: {
         parameters: {
             query?: never;
@@ -36829,6 +37139,75 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listTaskFieldChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest change of each field inside the window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        window_minutes: number;
+                        items: {
+                            field: string;
+                            old_value?: unknown;
+                            new_value?: unknown;
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expires_at: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    undoTaskField: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                task_id: components["parameters"]["TaskId"];
+                code: "planned_date" | "actual_start" | "actual_date";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task after the undo. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getTask: {
@@ -44682,6 +45061,80 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listCompanyDocumentFieldChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest change of each entry field inside the window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        window_minutes: number;
+                        items: {
+                            field: string;
+                            old_value?: unknown;
+                            new_value?: unknown;
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expires_at: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    undoCompanyDocumentField: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The company (external party) id. */
+                id: string;
+                doc_id: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document after the undo. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getTeamScopeMismatchReport: {
         parameters: {
             query?: never;
@@ -46048,6 +46501,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DuplicateRowsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getFieldUndoSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldUndoSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFieldUndoSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    window_minutes: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldUndoSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -52841,6 +53353,122 @@ export interface operations {
         };
         responses: {
             /** @description Transition applied. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listRegisterFieldChanges: {
+        parameters: {
+            query?: {
+                /** @description Comma list of at most 200 record ids (the page of the Grid view). Ids the caller cannot see are left out; an invalid id or more than 200 is 422. */
+                ids?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest change of each field inside the window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        window_minutes: number;
+                        items: {
+                            /** Format: uuid */
+                            record_id: string;
+                            field: string;
+                            old_value?: unknown;
+                            new_value?: unknown;
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expires_at: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listRegisterRecordFieldChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest change of each field inside the window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        window_minutes: number;
+                        items: {
+                            field: string;
+                            old_value?: unknown;
+                            new_value?: unknown;
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expires_at: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    undoRegisterRecordField: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record after the undo. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
