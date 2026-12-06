@@ -9999,7 +9999,16 @@
     "export_tip": "Save the timeline as a PNG picture. Milestones are drawn as diamonds.",
     "bars": "Show stage bars with their duration",
     "bar_days": "{{count}} day(s) since the stage before it",
-    "bar_days_short": "{{count}} d"
+    "bar_days_short": "{{count}} d",
+    "cpm_total_float": "Total float: {{days}} day(s)",
+    "cpm_free_float": "Free float: {{days}} day(s)",
+    "cpm_baseline_variance": "{{days}} day(s) against the baseline finish",
+    "cpm_dep_fs": "Finish to start",
+    "cpm_dep_ss": "Start to start",
+    "cpm_dep_ff": "Finish to finish",
+    "cpm_dep_sf": "Start to finish",
+    "cpm_lag": "Lag (days)",
+    "cpm_cycle": "These stages form a dependency cycle, so float cannot be computed."
   },
   "siteActivity": {
     "c_entity": "Entity",
