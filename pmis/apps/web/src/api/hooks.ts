@@ -23,8 +23,11 @@ export const useMe = (enabled: boolean) => useQuery({ queryKey: ['me'], enabled,
 
 /** W8 (0.15.64): `q` (one word or a pasted list of Site IDs) and `filter` (the + Filter tree, tasks-board whitelist) on the server; the answer has the counts. */
 export const useMyTasks = (bucket: 'late' | 'do_now' | 'waiting', f: { q?: string; filter?: string } = {}) =>
-  useQuery({ queryKey: ['my-work', bucket, f.q ?? '', f.filter ?? ''], placeholderData: keepPreviousData,
-    queryFn: () => api.get<CountedPage<TaskSummary>>('/me/tasks', { query: { bucket, limit: 200, ...(f.q?.trim() ? { q: f.q.trim() } : {}), ...(f.filter ? { filter: f.filter } : {}) } }) });
+  useInfiniteQuery({ queryKey: ['my-work', bucket, f.q ?? '', f.filter ?? ''], placeholderData: keepPreviousData, initialPageParam: '',
+    queryFn: ({ pageParam }) => api.get<CountedPage<TaskSummary>>('/me/tasks', { query: { bucket, limit: 200, cursor: pageParam || undefined, ...(f.q?.trim() ? { q: f.q.trim() } : {}), ...(f.filter ? { filter: f.filter } : {}) } }),
+    getNextPageParam: (last) => last.page.next_cursor ?? undefined,
+    /** The pages read as one list (a bucket longer than 200 is no longer cut; Show more fetches the next page). */
+    select: (d) => ({ ...d.pages[0], items: d.pages.flatMap((pg) => pg.items) }) });
 
 /** F2 (0.15.30): `colours` and `stale` filter the inbox on the server (sla_colour, stale); W8 (0.15.64): `filter` (the + Filter tree) too, and the answer has the counts. */
 export const useApprovals = (tab: string, q: string, f: { colours?: string[]; stale?: boolean; filter?: string } = {}) =>
@@ -48,20 +51,15 @@ export const useNotifications = (enabled: boolean) =>
 /** Optimistic helper: drop ids from every cached approvals/do_now list, return a rollback. */
 export function optimisticRemove(qc: QueryClient, ids: string[]) {
   const drop = new Set(ids);
-  const snaps = [
-    ...qc.getQueriesData<Page<TaskSummary>>({ queryKey: ['my-work'] }),
-  ];
-  const pagedSnaps = qc.getQueriesData<InfiniteData<Page<ApprovalItem>>>({ queryKey: ['approvals'] });
-  for (const [key, data] of snaps) {
-    if (!data) continue;
-    const items = (data.items as Array<ApprovalItem | TaskSummary>).filter((i) => !drop.has('task' in i ? i.task.id : i.id));
-    qc.setQueryData(key, { ...data, items });
+  const work = qc.getQueriesData<InfiniteData<Page<TaskSummary>>>({ queryKey: ['my-work'] });
+  const inbox = qc.getQueriesData<InfiniteData<Page<ApprovalItem>>>({ queryKey: ['approvals'] });
+  for (const [key, data] of work) {
+    if (data) qc.setQueryData(key, { ...data, pages: data.pages.map((pg) => ({ ...pg, items: pg.items.filter((i) => !drop.has(i.id)) })) });
   }
-  for (const [key, data] of pagedSnaps) {
-    if (!data) continue;
-    qc.setQueryData(key, { ...data, pages: data.pages.map((pg) => ({ ...pg, items: pg.items.filter((i) => !drop.has(i.task.id)) })) });
+  for (const [key, data] of inbox) {
+    if (data) qc.setQueryData(key, { ...data, pages: data.pages.map((pg) => ({ ...pg, items: pg.items.filter((i) => !drop.has(i.task.id)) })) });
   }
-  return () => { snaps.forEach(([key, data]) => qc.setQueryData(key, data)); pagedSnaps.forEach(([key, data]) => qc.setQueryData(key, data)); };
+  return () => { [...work, ...inbox].forEach(([key, data]) => qc.setQueryData(key, data)); };
 }
 
 const settle = (qc: QueryClient) => {
