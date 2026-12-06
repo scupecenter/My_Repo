@@ -35,6 +35,8 @@ export const OUTBOUND_EVENT_KINDS = [
   "risk_raised",
   "risk_changed",
   "approval_due",
+  "record_rejected",
+  "gate_passed",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);
