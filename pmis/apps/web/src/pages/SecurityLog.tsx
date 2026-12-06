@@ -17,6 +17,8 @@ import { DateInput } from '@/components/DateInput';
 import { useVirtualRows } from '@/components/useVirtual';
 
 import { ExportMenu } from '@/components/RecordTools';
+import { SecurityLogListDetail } from '@/components/SecurityLogListDetail';
+import { useSearchParams } from 'react-router-dom';
 
 export const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
 /** The server may send a parsed `device`; otherwise the raw user agent is shown as the tooltip text. */
@@ -48,6 +50,9 @@ export function SecurityLog() {
   const [res, setRes] = useState<Partial<Record<'audit' | 'security', LogIntegrity>>>({});
   const [big, setBig] = useState<'audit' | 'security' | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [sp, setSp] = useSearchParams();
+  const split = sp.get('layout') === 'split';
+  const setLayout = (v: 'table' | 'split') => setSp((p) => { const n = new URLSearchParams(p); if (v === 'split') n.set('layout', 'split'); else { n.delete('layout'); n.delete('ld'); } return n; }, { replace: true });
   const admin = isAdmin(me.data), canExport = admin || hasGrant(me.data, 'export');
   const items = q.data ?? [];
   const vr = useVirtualRows(items.length);   // N-022: a long log renders only the rows near the viewport
@@ -59,6 +64,9 @@ export function SecurityLog() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.admin.security_log')}</h1><p className="text-mute">{t('seclog.subtitle')}</p></div>
         {admin && (['audit', 'security'] as const).map((l) => <button key={l} className="btn" data-testid={`integrity-${l}`} disabled={verify.isPending} onClick={() => run(l)}><ShieldCheck size={14} />{t('seclog.verify', { log: t(`seclog.log_${l}`) })}</button>)}
+        <div className="inline-flex overflow-hidden rounded-lg border border-line" role="group" aria-label={t('seclog.layout')}>
+          {(['table', 'split'] as const).map((v) => <button key={v} type="button" aria-pressed={split === (v === 'split')} data-testid={`seclog-layout-${v}`} className={`px-3 py-1.5 text-sm ${split === (v === 'split') ? 'bg-accentSoft font-semibold' : 'hover:bg-hover'}`} onClick={() => setLayout(v)}>{t(`seclog.layout_${v}`)}</button>)}
+        </div>
         {canExport && <ExportMenu testid="seclog-export-menu" extra={[{ testid: 'seclog-export', label: t('seclog.export'), onSelect: doExport, pending: exporting }]} />}
       </div>
       {big && <IntegrityTooLarge log={big} onClose={() => setBig(null)} />}
@@ -97,7 +105,7 @@ export function SecurityLog() {
             {q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
           </tbody>
         </table>
-      </div>
+      </div>}
       <p className="text-xs text-mute" data-dir={ar ? 'rtl' : 'ltr'}>{t('seclog.audited_read')}</p>
     </div>
   );

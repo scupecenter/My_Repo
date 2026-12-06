@@ -18278,6 +18278,16 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
+        /** @description 0.15.943 (V-3): the list and detail split view (Settings > Screens > Interface). */
+        UiListDetail: {
+            /**
+             * @description Width of the detail pane.
+             * @enum {string}
+             */
+            width?: "narrow" | "medium" | "wide";
+            /** @description Open the first row by itself. */
+            open_first?: boolean;
+        };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
             warranty_end?: boolean;
