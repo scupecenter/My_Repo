@@ -64,8 +64,9 @@ describe('sla_start_alerts (1560, S1)', () => {
     await addAssignment(db, holder.id, { regions: [REGION], modules: ['sites'] });
     const site = await makeSite(db, REGION, { prefix: PREFIX });
     const r = await rule('D6', 4);                                   // 4 working days, alert at 50 percent = 2 days
+    const site2 = await makeSite(db, REGION, { prefix: PREFIX });
     const old = await openStep(site.id, 'D6', r, holder.id, 3);
-    const young = await openStep(site.id, 'D6', r, holder.id, 0);
+    const young = await openStep(site2.id, 'D6', r, holder.id, 0);
 
     await db.query('BEGIN');
     try {
@@ -95,8 +96,9 @@ describe('sla_missing_attachment_alerts (1561, S3)', () => {
     await addAssignment(db, holder.id, { regions: [REGION], modules: ['sites'] });
     const site = await makeSite(db, REGION, { prefix: PREFIX });
     const r = await rule('D6', 5);                                   // 5 working days, alert at 80 percent = 4 days
+    const site2 = await makeSite(db, REGION, { prefix: PREFIX });
     const late = await openStep(site.id, 'D6', r, holder.id, 5, 'entry');
-    const young = await openStep(site.id, 'D6', r, holder.id, 0, 'entry');
+    const young = await openStep(site2.id, 'D6', r, holder.id, 0, 'entry');
     const td = await taskDef(db, 'D6');
     const dt = await db.query(`INSERT INTO document_types (code, name_en, updated_at) VALUES ($1, 'SLA test doc', now()) RETURNING id`, [`SSD${randomBytes(3).toString('hex').toUpperCase()}`]);
     const place = await db.query(`INSERT INTO document_type_placements (doc_type_id, kind, task_def_id) VALUES ($1, 'task', $2) RETURNING id`, [dt.rows[0].id, td.id]);
@@ -238,9 +240,11 @@ describe('sla_clock_alerts (1562, S2 and R10)', () => {
     const site = await makeSite(db, REGION, { prefix: PREFIX });
     const r20 = await rule('D6', 20);
     const r4 = await rule('D6', 4);
+    const site2 = await makeSite(db, REGION, { prefix: PREFIX });
+    const site3 = await makeSite(db, REGION, { prefix: PREFIX });
     const mid = await openStep(site.id, 'D6', r20, holder.id, 15);
-    const young = await openStep(site.id, 'D6', r20, holder.id, 0);
-    const over = await openStep(site.id, 'D6', r4, holder.id, 10);
+    const young = await openStep(site2.id, 'D6', r20, holder.id, 0);
+    const over = await openStep(site3.id, 'D6', r4, holder.id, 10);
     for (const [id, d] of [[mid, 15], [young, 0], [over, 10]] as [string, number][]) await db.query(`UPDATE task_instances SET sla_start_date = $2::date WHERE id = $1`, [id, dayOffset(d)]);
     await db.query('BEGIN');
     try {
@@ -262,7 +266,7 @@ describe('sla_clock_alerts (1562, S2 and R10)', () => {
   });
 
   it('lists the five kinds in the notification catalogue and calls the clock job from the hourly tick', async () => {
-    const kinds = (await db.query(`SELECT code FROM notif_catalogue() WHERE code LIKE 'sla\\_%'`)).rows.map((x) => x.code as string);
+    const kinds = (await db.query(`SELECT t ->> 'code' AS code FROM jsonb_array_elements(public.notif_catalogue()) AS t WHERE t ->> 'code' LIKE 'sla\\_%'`)).rows.map((x) => x.code as string);
     for (const k of ['sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue']) expect(kinds).toContain(k);
     const def = (await db.query(`SELECT pg_get_functiondef('public.notif_policy_tick(timestamptz)'::regprocedure) AS d`)).rows[0].d as string;
     expect(def).toContain('sla_clock_alerts');

@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { delegate, startApp, superDb } from './helpers';
+import { beginAs, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
@@ -221,7 +221,13 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     const bad = await putUiFeatures(admin, { sections: { sla_alerts: { start_alert: 'yes', start_after_pct: 0, to_leads: 1, clocks: [{ register_key: 'X' }], extra: 1 } }, reason: 'Bad values' });
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/sla_alerts/start_alert:invalid', '/sections/sla_alerts/start_after_pct:out_of_range', '/sections/sla_alerts/to_leads:invalid', '/sections/sla_alerts/clocks:invalid', '/sections/sla_alerts/extra:unknown_key']));
-    expect((await db.query('SELECT sla_start_alerts() AS n')).rows[0].n).toBe(0);
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, admin.user.id);
+      expect((await db.query('SELECT sla_start_alerts() AS n')).rows[0].n).toBe(0);
+    } finally {
+      await db.query('ROLLBACK');
+    }
     const ON = { ...SLA_ALERTS_SEED, start_alert: true, start_after_pct: 80, clocks: [{ register_key: 'issues', from_field: 'raised_on', to_field: 'closed_on', days: 5 }] };
     const ok = await putUiFeatures(admin, { sections: { sla_alerts: ON }, reason: 'Turn on the not-started alert' });
     expect(ok.status).toBe(200);
