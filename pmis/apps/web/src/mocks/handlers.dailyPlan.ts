@@ -2,7 +2,7 @@
 // L1 edits and adds or removes sites, L2 locks, a System Admin unlocks with a reason and a step-up; a row below target needs a reason.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { DailyPlanDay, DailyPlanRegion, DailyPlanRow, DailyPlanSettings } from '@/api/dailyPlan';
+import type { DailyPlanCapacitySettings, DailyPlanDay, DailyPlanRegion, DailyPlanRow, DailyPlanSettings } from '@/api/dailyPlan';
 import { OVERRIDE_KEYS, OWNER_COLUMNS } from '@/lib/dailyPlan';
 import { stepUpValid, viewer } from './db';
 import { guard, problem, stepUp } from './handlers';
@@ -39,9 +39,11 @@ let cfg: DailyPlanSettings = {
   discipline_view: { enabled: true },
   request_gate: { procurement: true, access: true },
 };
+let capCfg: DailyPlanCapacitySettings = { max_sites_per_region: null, max_sites_per_contractor: null, regions: {}, version: 0 };
 /** Test hook: back to the seed. */
 export function resetDailyPlanMock(): void {
   plans.clear();
+  capCfg = { max_sites_per_region: null, max_sites_per_contractor: null, regions: {}, version: 0 };
   triages.clear();
   cfg = { ...cfg, columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0, request_gate: { procurement: true, access: true }, discipline_view: { enabled: true } };
 }
@@ -232,6 +234,51 @@ export const dailyPlanHandlers = [
     if (!p.locked) return problem(409, 'invalid_transition', 'The day is not locked');
     p.locked = false; p.lock_kind = null; p.unlocked = true; p.version++;
     return HttpResponse.json(day(date, [region]));
+  }),
+  // R2-9: capacity limits (information only), the same rules as dp_capacity_json and admin_set_daily_plan_capacity (migration 0960)
+  http.get(`${B}/daily-plans/capacity`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const date = u.searchParams.get('date') ?? '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fields({ path: '/date', code: 'required' });
+    const r = u.searchParams.getAll('region_id').map(Number);
+    const d = day(date, r.length ? r : undefined);
+    const out = d.plans.map((p) => {
+      const rs = d.rows.filter((x) => x.region_id === p.region_id);
+      const ov = capCfg.regions[String(p.region_id)];
+      const limit = ov?.max_sites ?? capCfg.max_sites_per_region ?? null;
+      const climit = ov?.max_sites_per_contractor ?? capCfg.max_sites_per_contractor ?? null;
+      const by = new Map<string, number>();
+      for (const x of rs) { const c = String((x.values as Record<string, string | null>).contractor ?? '').trim(); if (c) by.set(c, (by.get(c) ?? 0) + 1); }
+      const contractors = climit === null ? [] : [...by].filter(([, n]) => n > climit).sort(([a], [b]) => a.localeCompare(b)).map(([contractor, sites]) => ({ contractor, sites, limit: climit, over: true }));
+      return { region_id: p.region_id, plan_date: date, sites: rs.length, limit, over_region: limit !== null && rs.length > limit, contractor_limit: climit, contractors };
+    });
+    return HttpResponse.json({ date, plans: out });
+  }),
+  http.get(`${B}/settings/daily-plan/capacity`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(capCfg, { headers: { ETag: `"${capCfg.version}"` } });
+  }),
+  http.put(`${B}/settings/daily-plan/capacity`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'System Admin only');
+    const h = request.headers.get('If-Match');
+    if (!h) return problem(428, 'precondition_required', 'If-Match is required');
+    if (h.trim() !== '*' && h.replace(/"/g, '').trim() !== String(capCfg.version)) return problem(412, 'precondition_failed', 'The settings changed');
+    const b = (await request.json()) as Partial<DailyPlanCapacitySettings> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    const bad = (v: unknown) => v !== null && v !== undefined && !(Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 500);
+    if (bad(b.max_sites_per_region)) errs.push({ path: '/max_sites_per_region', code: 'invalid' });
+    if (bad(b.max_sites_per_contractor)) errs.push({ path: '/max_sites_per_contractor', code: 'invalid' });
+    for (const [k, v] of Object.entries(b.regions ?? {})) {
+      if (!REGIONS[Number(k)]) errs.push({ path: `/regions/${k}`, code: 'unknown_region' });
+      if (bad(v?.max_sites)) errs.push({ path: `/regions/${k}/max_sites`, code: 'invalid' });
+      if (bad(v?.max_sites_per_contractor)) errs.push({ path: `/regions/${k}/max_sites_per_contractor`, code: 'invalid' });
+    }
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    capCfg = { max_sites_per_region: b.max_sites_per_region ?? null, max_sites_per_contractor: b.max_sites_per_contractor ?? null, regions: b.regions ?? {}, version: capCfg.version + 1 };
+    return HttpResponse.json(capCfg, { headers: { ETag: `"${capCfg.version}"` } });
   }),
   http.get(`${B}/settings/daily-plan`, () => {
     const g = guard(); if (g) return g;

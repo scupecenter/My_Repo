@@ -6284,6 +6284,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/daily-plans/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sites of one day against the capacity limits
+         * @description R2-9 (migration 0960). Per region the caller may open on the Daily Plan (the rule of `getDailyPlans`; regions the caller may not open are left out): the number of sites of the plan, the limit that applies (the region's own, else the default; null = no limit), `over_region`, and the contractors with more sites than their limit. Information only: the limit never blocks an entry and never changes a row.
+         */
+        get: operations["getDailyPlanCapacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/daily-plans/import": {
         parameters: {
             query?: never;
@@ -6515,6 +6535,30 @@ export interface paths {
          *     Field errors: `invalid`, `duplicate`, `system_flag`, `unknown_column`. Audited as `scope_flags_update`.
          */
         put: operations["setScopeFlags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/daily-plan/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings > My Work > Daily Plan > capacity limits
+         * @description Every signed-in user.
+         */
+        get: operations["getDailyPlanCapacitySettings"];
+        /**
+         * Set the Daily Plan capacity limits
+         * @description R2-9 (migration 0960). System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`): the two defaults are a whole number 1 to 500 or null (`invalid`); `regions` is keyed by region id (`unknown_region`) with `max_sites` and `max_sites_per_contractor`, each a whole number 1 to 500 or null to use the default. Audited (`daily_plan_capacity_update`, before and after).
+         */
+        put: operations["setDailyPlanCapacitySettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -23803,6 +23847,45 @@ export interface components {
                 /** @description Block while the site has no registered access permit or permit request (422 permit_missing). */
                 access?: boolean;
             };
+        };
+        DailyPlanCapacityLimit: number | null;
+        DailyPlanCapacitySettingsInput: {
+            max_sites_per_region: components["schemas"]["DailyPlanCapacityLimit"];
+            max_sites_per_contractor: components["schemas"]["DailyPlanCapacityLimit"];
+            /** @description Per region id: its own limits; null (or a missing key) uses the default. */
+            regions: {
+                [key: string]: {
+                    max_sites?: components["schemas"]["DailyPlanCapacityLimit"];
+                    max_sites_per_contractor?: components["schemas"]["DailyPlanCapacityLimit"];
+                };
+            };
+        };
+        DailyPlanCapacitySettings: components["schemas"]["DailyPlanCapacitySettingsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
+        DailyPlanCapacityPlan: {
+            region_id: number;
+            /** Format: date */
+            plan_date: string;
+            sites: number;
+            limit: components["schemas"]["DailyPlanCapacityLimit"];
+            over_region: boolean;
+            contractor_limit: components["schemas"]["DailyPlanCapacityLimit"];
+            /** @description Only the contractors over their limit. */
+            contractors: {
+                contractor: string;
+                sites: number;
+                limit: number;
+                over: boolean;
+            }[];
+        };
+        DailyPlanCapacityDay: {
+            /** Format: date */
+            date: string;
+            plans: components["schemas"]["DailyPlanCapacityPlan"][];
         };
         DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
             version: number;
@@ -42883,6 +42966,31 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getDailyPlanCapacity: {
+        parameters: {
+            query: {
+                date: string;
+                region_id?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day against the limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanCapacityDay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     importDailyPlan: {
         parameters: {
             query?: never;
@@ -43396,6 +43504,60 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getDailyPlanCapacitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanCapacitySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDailyPlanCapacitySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["DailyPlanCapacitySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanCapacitySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listScenarioRules: {

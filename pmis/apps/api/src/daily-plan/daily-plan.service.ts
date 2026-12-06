@@ -246,6 +246,25 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT admin_set_daily_plan_settings(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::integer) AS j`);
   }
 
+  /** R2-9 (0960): GET /daily-plans/capacity: the sites of the day per region against the capacity limits (information only). */
+  capacity(q: Query): Promise<J> {
+    const d = oneParam(q, 'date');
+    if (d === undefined) throw problems.validation([{ path: '/date', code: 'required', message: 'A date YYYY-MM-DD is required.' }]);
+    return this.one(Prisma.sql`SELECT dp_capacity_json(${date(d)}::date, ${regions(q)}::integer[]) AS j`);
+  }
+
+  /** GET /settings/daily-plan/capacity */
+  capacitySettings(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT dp_capacity_settings_json() AS j`);
+  }
+
+  /** PUT /settings/daily-plan/capacity (If-Match, reason) */
+  setCapacitySettings(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_daily_plan_capacity(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::integer) AS j`);
+  }
+
   /** GET /daily-plans/export: both tables of the owner's sheet in one Excel sheet, in its column order. */
   async export(q: Query): Promise<{ buffer: Buffer; fileName: string }> {
     const d = oneParam(q, 'date');

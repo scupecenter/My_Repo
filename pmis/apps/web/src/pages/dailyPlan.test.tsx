@@ -177,6 +177,27 @@ describe('Settings > My Work > Daily Plan', () => {
     expect(screen.getByTestId('dps-hour')).toHaveValue('16');
   });
 
+  it('R2-9: capacity limits are saved with a reason and the plan flags a day over the limit without blocking it', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const view = renderApp(<App />, { route: '/admin/settings/my-work/daily-plan' });
+    expect(await screen.findByTestId('page-daily-plan-capacity-settings')).toBeInTheDocument();
+    await u.type(await screen.findByTestId('dpc-contractor'), '1');
+    await u.type(await screen.findByTestId('dpc-region-1'), '1');
+    await u.click(screen.getByTestId('dpc-save'));
+    await u.type(await screen.findByTestId('dpc-dialog-reason'), 'One crew per day');
+    await u.click(screen.getByTestId('dpc-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('dpc-dialog')).toBeNull());
+    expect(screen.getByTestId('dpc-region-1')).toHaveValue(1);
+    view.unmount();
+    renderApp(<App />, { route: `/my-work/daily-plan?date=${DAY}` });
+    expect(await screen.findByTestId('daily-plan-row-TR101')).toBeInTheDocument();
+    expect(await screen.findByTestId('daily-plan-capacity-1')).toHaveTextContent('2 of 1');
+    expect(screen.getByTestId('daily-plan-capacity-contractor-1')).toHaveTextContent('North Build Co (synthetic): 2 sites, limit 1');
+    // information only: the rows stay editable
+    expect(screen.getByTestId('daily-plan-edit-TR101')).toBeEnabled();
+  });
+
   it('P10: Export, Copy for email and Settings share one More menu; no loose buttons in the toolbar', async () => {
     await signIn('pm');
     const u = userEvent.setup();
