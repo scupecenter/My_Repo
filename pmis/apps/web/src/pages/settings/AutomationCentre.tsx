@@ -77,7 +77,7 @@ export function AutomationCentre() {
     if (!pick) return;
     create.mutate({
       code: freeCode(pick.id), kind: pick.kind as never, params: pick.params, audience: pick.audience,
-      title_en: pick.title_en, title_ar: pick.title_ar, body_en: pick.body_en, body_ar: pick.body_ar, link: pick.link, enabled: true, reason,
+      title_en: pick.title_en, title_ar: pick.title_ar, body_en: pick.body_en, body_ar: pick.body_ar, link: pick.link, enabled: false, reason,
     }, { onSuccess: () => { toast(t('automation.added')); setPick(null); } });
   };
   return (
