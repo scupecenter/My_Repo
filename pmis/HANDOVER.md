@@ -199,6 +199,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 | Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
 
+Current ongoing work (2026-12-06 14:19 EET — execution, not plan items): continuous checking/merging in sole-merger waves (one PR at a time, latest-main 9/9 gate); zero-missing 170 auditor confirmation of each row (nothing merged or dropped on proof strength before confirmation); preliminary Claude full-OWASP plus visual Level 3 review awaiting result (final SEC-OWASP/HOLD-VISUAL-L3 remain plan only); approved isolated-environment update/full synthetic test running (final tests remain plan only); App Marketplace, SiteConnect and Multi Project execution slices; identity census, 39 stage documents, document final-delete and point-linking, and repository-cleanup carriers in checking/audit/merge; daily dated Drive backup recurring until merging ends; all new PR titles fully English.
+
 The pending list (fixed, plan only — 6 items, not current execution):
 
 | # | Item | When |
@@ -210,7 +212,7 @@ The pending list (fixed, plan only — 6 items, not current execution):
 | 5 | Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST) | end phase, after merge |
 | 6 | End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) | end of the build |
 
-**Zero-missing proof (2026-12-06):** 170 closed-unmerged PRs accounted 170/170 — 20 in main, 64 carried by open PR, 84 partial resolved (24 artifact, 41 superseded, 19 substantive), 2 rejected artifacts; unverified 0 and substantive missing 0. Content proof is complete; carriers still require checking/audit/merge, and only one of duplicate carriers #2306/#3265 merges. Canonical Master row: `REVIEW-ZERO-MISSING-170`.
+**Zero-missing proof (2026-12-06):** 170 closed-unmerged PRs accounted 170/170 — 20 in main, 64 carried by open PR, 84 partial resolved (24 artifact, 41 superseded, 19 substantive), 2 rejected artifacts; unverified 0 and substantive missing 0. Content proof is complete; auditor confirmation of each row is ongoing and nothing is merged or dropped on proof strength before confirmation; carriers still require checking/audit/merge, and only one of duplicate carriers #2306/#3265 merges. Canonical Master row: `REVIEW-ZERO-MISSING-170`.
 
 Remaining six plan items — executor detail (items 1-6 above):
 

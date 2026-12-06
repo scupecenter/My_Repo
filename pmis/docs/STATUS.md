@@ -1,8 +1,10 @@
 # STATUS
 
-Generated from the master list on 2026-12-06 (14:02 EET export). One row per item: current status and the pull requests carrying it. 4169 items.
+Generated from the master list on 2026-12-06 (14:19 EET export). One row per item: current status and the pull requests carrying it. 4171 items.
 
 **Zero-missing proof (2026-12-06):** 170 closed-unmerged PRs accounted 170/170 — 20 in main, 64 carried by open PR, 84 partial resolved (24 artifact, 41 superseded, 19 substantive), 2 rejected artifacts; unverified 0 and substantive missing 0. Carriers still merge pending; merge only one of #2306/#3265.
+
+Current ongoing work (2026-12-06 14:19 EET — execution, not plan items): continuous checking/merging in sole-merger waves (one PR at a time, latest-main 9/9 gate); zero-missing 170 auditor confirmation of each row (nothing merged or dropped on proof strength before confirmation); preliminary Claude full-OWASP plus visual Level 3 review awaiting result (final SEC-OWASP/HOLD-VISUAL-L3 remain plan only); approved isolated-environment update/full synthetic test running (final tests remain plan only); App Marketplace, SiteConnect and Multi Project execution slices; identity census, 39 stage documents, document final-delete and point-linking, and repository-cleanup carriers in checking/audit/merge; daily dated Drive backup recurring until merging ends; all new PR titles fully English.
 
 ## Remaining six plan items — executor detail
 
@@ -3862,6 +3864,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | rule-8 | Done |  |
 | rule-9 | Done |  |
 | RV-1 | In progress | #925 open |
+| RULE-PR-TITLES-ENGLISH | Done |  |
 | S-1 | In progress | #1348 open, #1356 open, #1879 open |
 | S-10 | Done | #867 merged |
 | S-11 | In progress | #868 open, #1705 open, #3362 open (ready, glob override carrier) |
