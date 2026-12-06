@@ -40,7 +40,7 @@ describe('assignment rules (0622)', () => {
     const after = await db.query('SELECT removed_at FROM assignment_rules WHERE id = $1', [id]);
     expect(after.rows).toHaveLength(1);
     expect(after.rows[0].removed_at).not.toBeNull();
-    const aud = await db.query(`SELECT action FROM audit_log WHERE entity_id = $1 ORDER BY created_at`, [id]);
+    const aud = await db.query(`SELECT action FROM audit_log WHERE entity_id = $1 ORDER BY id`, [id]);
     expect(aud.rows.map((r: { action: string }) => r.action)).toEqual(['assign_rule_create', 'assign_rule_update', 'assign_rule_remove']);
     await db.query('ROLLBACK');
   });

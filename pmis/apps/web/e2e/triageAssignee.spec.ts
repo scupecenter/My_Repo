@@ -8,7 +8,8 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/registers/issues?triage_assignee=me');
-    const rows = page.locator('[data-testid^="reg-row-"]');
+    // reg-row-no (the row-number span) also starts with reg-row-, so the rows are told apart by their data-state
+    const rows = page.locator('[data-testid^="reg-row-"][data-state]');
     await expect(rows.first()).toBeVisible();
     await expect(rows).toHaveCount(1);
     await rows.first().click();
