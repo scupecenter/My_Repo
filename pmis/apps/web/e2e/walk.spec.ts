@@ -12,9 +12,9 @@ test('real stack smoke: sign in and save the interface features setting through 
   await page.goto('/admin/settings/screens/interface');
   await expect(page.getByTestId('page-ui-settings')).toBeVisible();
   await page.getByTestId('ui-new-days').fill('21');
-  await page.getByTestId('ui-save').click();
-  await page.getByTestId('ui-dialog').getByRole('textbox').fill('Walkthrough smoke');
-  await page.getByTestId('ui-dialog').getByRole('button', { name: /save|confirm|submit/i }).click();
-  await expect(page.getByTestId('ui-dialog')).toBeHidden({ timeout: 15000 });
+  await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+  await page.getByTestId('settings-save-bar-reason').fill('Walkthrough smoke');
+  await page.getByTestId('settings-save-bar-save').click();
+  await expect(page.getByTestId('settings-save-bar')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/walk-smoke.png' });
 });

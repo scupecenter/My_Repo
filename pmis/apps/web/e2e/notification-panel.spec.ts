@@ -10,10 +10,10 @@ for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
     await page.getByTestId('ui-panel-mode').selectOption('side_panel');
     await page.getByTestId('ui-panel-width').selectOption('wide');
     await page.getByTestId('ui-panel').screenshot({ path: `test-results/ui-panel-settings-${c.locale}.png` });
-    await page.getByTestId('ui-save').click();
-    await page.getByTestId('ui-dialog').getByRole('textbox').fill('Side panel');
-    await page.getByTestId('ui-dialog').getByRole('button', { name: /save|confirm|submit|حفظ|تأكيد/i }).click();
-    await expect(page.getByTestId('ui-dialog')).toBeHidden();
+    await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+    await page.getByTestId('settings-save-bar-reason').fill('Side panel');
+    await page.getByTestId('settings-save-bar-save').click();
+    await expect(page.getByTestId('settings-save-bar')).toHaveCount(0);
     await page.goto('/my-work');
     await page.getByTestId('topbar-bell').click();
     const panel = page.getByTestId('bell-panel');
