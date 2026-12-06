@@ -52,6 +52,21 @@ export class ImportsSettingsController {
     return r;
   }
 
+  /** Migration 7290: recalculate derived values after an import is applied (internal on, external off by default, per register). */
+  @Get('imports/recalculate-derivatives')
+  async getRecalculate(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getRecalculate();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('imports/recalculate-derivatives')
+  async putRecalculate(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putRecalculate(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Post('imports/match/test')
   @HttpCode(200)
   testMatch(@Body() body: unknown) {

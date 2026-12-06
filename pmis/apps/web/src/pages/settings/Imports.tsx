@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useImportsMatch, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
+import { useImportsMatch, useImportsRecalculateDerivatives, useImportsSettings, useImportsUploadPolicy, useSetImportsRecalculateDerivatives, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { useRegisterDefs } from '@/api/registers';
 
 const MIN = 10;
 const MAX = 500;
@@ -20,6 +21,7 @@ export function Imports() {
     <div className="space-y-4">
       <ImportsThreshold />
       <UploadPolicy />
+      <RecalculateDerivatives />
       <MatchSettings />
     </div>
   );
@@ -59,6 +61,73 @@ function UploadPolicy() {
         <FormDialog open onClose={() => setOpen(false)} testid="upload-policy-dialog" title={t('importsSettings.policy_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, policy: pick, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute" data-testid="upload-policy-confirm">{t('importsSettings.policy_confirm', { from: t(`importsSettings.policy_${cur.policy}`), to: t(`importsSettings.policy_${pick}`) })}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Settings, Imports / Recalculate derived values (contract 0.15.7290, migration 7290): after an import is applied, the derived (computed)
+ * values of its records are recalculated from the imported inputs. Internal imports on by default, external imports off by default, an
+ * override per register. Changed by a System Admin or a delegate of settings edit for all regions, with a reason (audited).
+ */
+function RecalculateDerivatives() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useImportsRecalculateDerivatives(), set = useSetImportsRecalculateDerivatives(), defs = useRegisterDefs();
+  const [draft, setDraft] = useState<{ def: boolean; ext: boolean; regs: Record<string, boolean> } | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="recalc-loading" />;
+  const cur = q.data;
+  const v = draft ?? { def: cur.default, ext: cur.external, regs: cur.registers as Record<string, boolean> };
+  const dirty = v.def !== cur.default || v.ext !== cur.external
+    || JSON.stringify(Object.entries(v.regs).sort()) !== JSON.stringify(Object.entries(cur.registers).sort());
+  const ar = i18n.language === 'ar';
+  const setReg = (key: string, val: string) => {
+    const regs = { ...v.regs };
+    if (val === 'default') delete regs[key]; else regs[key] = val === 'on';
+    setDraft({ ...v, regs });
+  };
+  const toggle = (key: 'def' | 'ext', label: string, testid: string) => (
+    <label className="flex items-center gap-2 text-sm font-semibold">
+      <input type="checkbox" data-testid={testid} checked={v[key]} disabled={!cur.can_edit}
+        onChange={(e) => setDraft({ ...v, [key]: e.target.checked })} />
+      {label}
+    </label>
+  );
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-recalc-settings">
+      <h2 className="font-bold">{t('importsSettings.recalc_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.recalc_note')}</p>
+      {toggle('def', t('importsSettings.recalc_default'), 'recalc-default')}
+      {toggle('ext', t('importsSettings.recalc_external'), 'recalc-external')}
+      <details data-testid="recalc-registers">
+        <summary className="cursor-pointer text-sm font-semibold">{t('importsSettings.recalc_per_register', { count: Object.keys(v.regs).length })}</summary>
+        <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+          {(defs.data ?? []).map((d) => (
+            <li key={d.register_key} className="flex items-center justify-between gap-2 text-sm">
+              <label htmlFor={`recalc-${d.register_key}`}>{ar ? (d.name_ar || d.name_en) : d.name_en}</label>
+              <select id={`recalc-${d.register_key}`} className="input py-1" data-testid={`recalc-reg-${d.register_key}`}
+                value={v.regs[d.register_key] === undefined ? 'default' : v.regs[d.register_key] ? 'on' : 'off'} disabled={!cur.can_edit}
+                onChange={(e) => setReg(d.register_key, e.target.value)}>
+                <option value="default">{t('importsSettings.recalc_use_default')}</option>
+                <option value="on">{t('importsSettings.recalc_on')}</option>
+                <option value="off">{t('importsSettings.recalc_off')}</option>
+              </select>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="recalc-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="recalc-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="recalc-dialog" title={t('importsSettings.recalc_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, default: v.def, external: v.ext, registers: v.regs, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('importsSettings.recalc_confirm', {
+            internal: t(v.def ? 'importsSettings.recalc_on' : 'importsSettings.recalc_off'),
+            external: t(v.ext ? 'importsSettings.recalc_on' : 'importsSettings.recalc_off') })}</p>
         </FormDialog>
       )}
     </section>
