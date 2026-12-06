@@ -338,13 +338,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "site", w: 100, min: 70, pinned: true },
     { id: "region", w: 110, min: 70, max: 240 },
     { id: "type", w: 80, min: 60 },
-    ...fieldCols.map((c, i) => ({
-      id: `f:${c.code}`,
-      w: 150,
-      min: 70,
-      max: 320,
-      off: i >= 4,
-    })),
+    ...fieldCols.map((c, i) => {
+      // 5100 (SUP-81): a width an admin set in Settings > Registers > Columns is the starting width (kept, not auto-fitted); a person's resize still wins
+      const set = (c as { width_px?: number }).width_px;
+      return {
+        id: `f:${c.code}`,
+        w: set ?? 150,
+        min: set ? Math.min(70, set) : 70,
+        max: set ? Math.max(320, set) : 320,
+        ...(set ? { fixed: true } : {}),
+        off: i >= 4,
+      };
+    }),
     { id: "state", w: 130, min: 90 },
     { id: "ball", w: 180, min: 90, max: 320 },
   ];

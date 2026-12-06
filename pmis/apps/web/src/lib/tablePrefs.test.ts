@@ -6,6 +6,7 @@ import {
   fitWidth,
   loadPrefs,
   pinOffsets,
+  visibleCols,
   prefsKey,
   reconcile,
   resizeCol,
@@ -146,5 +147,18 @@ describe("unpinned preference", () => {
     const base = { order: ["a"], hidden: [], width: {} };
     expect(reconcile({ ...base, unpinned: true }, defs).unpinned).toBe(true);
     expect("unpinned" in reconcile({ ...base, unpinned: false }, defs)).toBe(false);
+  });
+});
+
+describe("width set in Settings (5100, SUP-81)", () => {
+  const base = { order: ["a", "b"], hidden: [], width: {} };
+  it("keeps a fixed width against the auto-fit, and a person's own width still wins", () => {
+    const defs = [{ id: "a", w: 220, fixed: true }, { id: "b", w: 150 }] as never;
+    const auto = { a: 90, b: 90 };
+    const cols = visibleCols(base as never, defs, auto);
+    expect(cols.find((c) => c.id === "a")?.px).toBe(220);
+    expect(cols.find((c) => c.id === "b")?.px).toBe(90);
+    const own = visibleCols({ ...base, width: { a: 130 } } as never, defs, auto);
+    expect(own.find((c) => c.id === "a")?.px).toBe(130);
   });
 });
