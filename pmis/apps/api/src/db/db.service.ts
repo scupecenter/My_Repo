@@ -1,5 +1,7 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '../generated/prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Pool } from 'pg';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import type { RequestContext } from '../logs/context';
@@ -33,18 +35,27 @@ export function withPoolSize(url: string, size: number | undefined): string {
 @Injectable()
 export class DbService implements OnModuleDestroy {
   readonly client: PrismaClient;
+  private readonly pool: Pool;
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     const key = parseContextKey(config.contextKey);
     if (!key) throw new Error('PMIS_CONTEXT_KEY is missing or not 64 hex characters');
     setContextKey(key);
-    const client = new PrismaClient({ datasourceUrl: withPoolSize(config.databaseUrl, config.dbPoolSize), log: [{ emit: 'event', level: 'error' }] });
-    // A refusal of the workflow engine (wf:<code>:<json>, for example a stale If-Match) is an answer to the caller, not a server error.
-    client.$on('error', (e) => {
-      if (/wf:[a-z_]+:\{|ERROR: matrix: /.test(e.message)) return; // matrix_save refuses a missing right with a "matrix: ..." message (403 for the caller)
-      process.stderr.write(`prisma:error ${e.message}\n`);
+    // Prisma 7: the connection goes through a driver adapter. The pool size is
+    // the pg Pool `max` (withPoolSize still appends `connection_limit` to the
+    // URL for the existing unit test; pg ignores that parameter). The 5 s
+    // connect timeout matches the Prisma 6 engine default (pg defaults to 0,
+    // no timeout). Prisma 7 removed `$on('error')` and the `log` event
+    // emission, so errors are only thrown to the caller (the problem filter
+    // turns them into answers); nothing extra is written to stderr, which
+    // also retires the wf:/matrix: suppression the old handler did.
+    this.pool = new Pool({
+      connectionString: withPoolSize(config.databaseUrl, config.dbPoolSize),
+      max: config.dbPoolSize,
+      connectionTimeoutMillis: 5_000,
     });
-    this.client = client;
+    const adapter = new PrismaPg(this.pool);
+    this.client = new PrismaClient({ adapter });
   }
 
   get tx(): Tx {
