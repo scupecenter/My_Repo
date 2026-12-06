@@ -11,11 +11,13 @@ const B = API_BASE;
 const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
+const ITEM_SUP = new Map<string, Map<string, boolean>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
+const PAC = { src: 'as_built' as 'as_built' | 'net', n: 0 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -166,6 +168,13 @@ export const warehouseHandlers = [
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
   }),
   // Contract 0.12.1 (P7): the TE dispatch (D6) and the owner data still missing (Q107).
+  http.get(`${B}/warehouse/materials-flow`, () => HttpResponse.json({
+    orders_included: true, installed_included: true, items: 2, flagged: 1, truncated: false,
+    rows: [
+      { item_id: 'i-1', item_code: 'CBL-01', name: 'Fiber cable 24F', name_ar: null, unit: 'm', boq: 1000, ordered: 1000, received: 1200, issued: 1100, returned: 50, installed: 900, on_hand_site: 1050, flags: ['received_over_boq', 'not_installed'] },
+      { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, flags: [] },
+    ],
+  })),
   http.get(`${B}/warehouse/dispatch-status`, ({ request }) => {
     const g = guard(); if (g) return g;
     const st = new URL(request.url).searchParams.get('need_status');
@@ -183,6 +192,20 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json(W().gaps);
   }),
+  // RG-ASB (migration 2912): where the CW PAC form takes its quantities.
+  http.get(`${B}/warehouse/pac-settings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
+  http.put(`${B}/warehouse/pac-settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { qty_source?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (b.qty_source !== 'as_built' && b.qty_source !== 'net') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/qty_source', code: 'invalid' }] });
+    PAC.src = b.qty_source; PAC.n += 1;
+    return HttpResponse.json({ qty_source: PAC.src, version: PAC.n });
+  }),
   http.get(`${B}/warehouse/region-vendors`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [1, 2, 3, 4, 5, 6, 7].map((r) => ({ region_id: r, region_name: `Region ${r}`, wl_vendor: VENDORS.get(r)?.v ?? null, version: VENDORS.get(r)?.n ?? 0 })) });
@@ -198,6 +221,23 @@ export const warehouseHandlers = [
     const gaps = W().gaps.regions_without_wl_vendor.filter((r: number) => r !== id);
     W().gaps.regions_without_wl_vendor = b.wl_vendor ? gaps : [...gaps, id].sort();
     return HttpResponse.json({ region_id: id, wl_vendor: b.wl_vendor ?? null, version: (cur?.n ?? 0) + 1 });
+  }),
+  // Contract 0.15.1541: suppliers of an item.
+  http.get(`${B}/warehouse/items/:id/suppliers`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const rows = [...(ITEM_SUP.get(String(params.id)) ?? new Map()).entries()].map(([pid, preferred]) => ({ supplier_party_id: pid, supplier: RMA_SUPPLIERS.find((x) => x.id === pid)?.name ?? pid, is_preferred: preferred, is_active: true }));
+    return HttpResponse.json({ items: rows.sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred)) });
+  }),
+  http.put(`${B}/warehouse/items/:id/suppliers/:pid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { state?: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    const id = String(params.id), pid = String(params.pid), m = ITEM_SUP.get(id) ?? new Map<string, boolean>();
+    if (b.state === 'removed') m.delete(pid);
+    else { if (b.state === 'preferred') for (const k of m.keys()) m.set(k, false); m.set(pid, b.state === 'preferred'); }
+    ITEM_SUP.set(id, m);
+    return HttpResponse.json({ item_id: id, supplier_party_id: pid, state: b.state });
   }),
   // Contract 0.15.342: reorder limits and supplier returns.
   http.get(`${B}/warehouse/reorder-limits`, ({ request }) => {

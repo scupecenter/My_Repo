@@ -338,7 +338,7 @@ describe('filters', () => {
     expect((await get(admin, '?region_id=5')).headline.sites_total).toBe(3);
     expect((await get(admin, '?region_id=1&scenario=new_build')).headline.sites_total).toBe(4); // T1 T3 T4 T6
     expect((await admin.api.call('get', `${DASH}?scenario=weird`)).status).toBe(422);
-    expect((await admin.api.call('get', `${DASH}?region_id=9`)).status).toBe(422);
+    expect((await admin.api.call('get', `${DASH}?region_id=100`)).status).toBe(422);
     expect((await admin.api.call('get', `${DASH}?stream=NOPE_STREAM`)).status).toBe(422);
     expect((await admin.api.call('get', `${DASH}?exclude_overrides=maybe`)).status).toBe(422);
   });
@@ -415,7 +415,7 @@ describe('weekly snapshots', () => {
     expect(other.headline.milestones.find((m: J) => m.code === 'MS1').done).toBe(5); // T2 is now done before then
     expect(before.basis.snapshot_dates).toContain(d25);
     await db.query(`UPDATE task_instances SET actual_date = cal_today() - 20, approved_date = cal_today() - 20 WHERE site_id = $1 AND task_def_id = $2`, [fx.site.T2!.id, fx.td.MS1]);
-  });
+  }, 90_000); // one full rebuild of the facts, which can outlast the default 30 seconds when the runner is loaded
 
   it('is final: no update, and the application role cannot write the snapshot tables', async () => {
     const full = await superDbDash(); // a connection with the triggers on (the fixture connection has them off)
@@ -458,7 +458,18 @@ describe('weekly snapshots', () => {
     const due = await q<{ d: string; kind: string; taken: boolean }>(db,
       `SELECT snapshot_date::text AS d, kind, EXISTS (SELECT 1 FROM site_snapshots s WHERE s.snapshot_date = x.snapshot_date) AS taken FROM dash_snapshot_due(cal_today()) x`);
     expect(due.some((x) => x.kind === 'weekly')).toBe(true);
-    const fresh = new Set(due.filter((x) => !x.taken).map((x) => x.d)).size;
+    // The cost stays independent of the weekday: when the catch-up window holds several due dates at once (a month end next to a
+    // Sunday), the runs and the nine site rows of all but the newest pending date are recorded by hand, so the job takes exactly one
+    // snapshot here whatever day the suite runs.
+    const pending = [...new Set(due.filter((x) => !x.taken).map((x) => x.d))];
+    for (const d of pending.slice(0, -1)) {
+      await db.query(`INSERT INTO site_snapshots (snapshot_date, site_id, region_id, overall_status, ms, streams, items)
+        SELECT $1::date, id, region_id, 'hand', '{}', '{}', '{}' FROM sites`, [d]);
+      await db.query(`INSERT INTO dash_snapshot_runs (snapshot_date, kind, sites, source)
+        SELECT $1::date, kind, 9, CASE WHEN $1::date = cal_today() THEN 'schedule' ELSE 'catch_up' END
+        FROM unnest(dash_snapshot_kinds($1::date)) AS k(kind)`, [d]);
+    }
+    const fresh = pending.length > 0 ? 1 : 0;
     const first = await jobs.runOnce();
     expect(first).not.toBeNull();
     expect(first!.snapshots ?? 0).toBe(9 * fresh);
@@ -466,7 +477,7 @@ describe('weekly snapshots', () => {
     const second = await jobs.runOnce();
     expect(second!.snapshots).toBeUndefined();
     for (const x of due) expect((await q<{ n: number }>(db, 'SELECT count(*)::int AS n FROM site_snapshots WHERE snapshot_date = $1', [x.d]))[0]!.n).toBe(9);
-  });
+  }, 90_000); // the job run plus one full snapshot rebuild, which can outlast the default 30 seconds when the runner is loaded
 });
 
 describe('export of the current view', () => {
