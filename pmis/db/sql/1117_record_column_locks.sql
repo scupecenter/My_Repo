@@ -23,6 +23,9 @@ CREATE TABLE record_column_locks (
   unlock_reason text,
   CONSTRAINT record_column_locks_unlock_pair CHECK ((unlocked_at IS NULL) = (unlocked_by IS NULL))
 );
+ALTER TABLE record_column_locks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE record_column_locks FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON record_column_locks FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 CREATE UNIQUE INDEX record_column_locks_open_idx ON record_column_locks (target_kind, column_name) WHERE unlocked_at IS NULL;
 REVOKE ALL ON record_column_locks FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON record_column_locks TO pmis_definer;

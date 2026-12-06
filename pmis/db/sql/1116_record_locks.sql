@@ -46,6 +46,9 @@ CREATE TABLE record_locks (
 );
 CREATE UNIQUE INDEX record_locks_open_idx ON record_locks (target_kind, target_id) WHERE unlocked_at IS NULL;
 CREATE INDEX record_locks_target_idx ON record_locks (target_kind, target_id, locked_at);
+ALTER TABLE record_locks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE record_locks FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON record_locks FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 REVOKE ALL ON record_locks FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON record_locks TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;

@@ -22,6 +22,10 @@ CREATE TABLE entity_features (
   updated_by   uuid,
   UNIQUE (kind, feature)
 );
+ALTER TABLE entity_features ENABLE ROW LEVEL SECURITY;
+ALTER TABLE entity_features FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON entity_features FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON entity_features FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 COMMENT ON TABLE entity_features IS '0924 (FR-5): which features (comments, follows, labels) each kind of record has and where they are stored. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Entity features through admin_save_entity_feature.';
 
 INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table, module_key, sort_order) VALUES
