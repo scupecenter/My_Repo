@@ -13603,6 +13603,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stores of the regions the caller may read (contract 0.15.1540) */
+        get: operations["listWarehouseStores"];
+        put?: never;
+        /** Create a store (System Admin or a delegate of warehouse.items.edit for all regions) */
+        post: operations["createWarehouseStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/stores/{store_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change or switch off a store (a store is never deleted) */
+        put: operations["putWarehouseStore"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/reorder-limits": {
         parameters: {
             query?: never;
@@ -14251,6 +14286,23 @@ export interface paths {
          * @description Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.
          */
         get: operations["suggestStockLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/stock/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock per item and store (contract 0.15.1594) */
+        get: operations["listStoreStock"];
         put?: never;
         post?: never;
         delete?: never;
@@ -28453,6 +28505,24 @@ export interface components {
             /** @description Only on GET /warehouse/dispatch-status/{site_id}. */
             lines?: components["schemas"]["SiteDispatchLine"][];
         };
+        /** @description 0.15.1540. A store of a region. Configuration; never deleted, only switched off. */
+        WarehouseStore: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            region_id: number;
+            is_active: boolean;
+            version: number;
+        };
+        WarehouseStoreInput: components["schemas"]["WithReason"] & {
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            region_id: number;
+            is_active?: boolean;
+        };
         /** @description 0.15.1541. A supplier of a warehouse item. */
         WarehouseItemSupplier: {
             /** Format: uuid */
@@ -28595,6 +28665,13 @@ export interface components {
             available: number;
         };
         StockMovement: {
+            /**
+             * Format: uuid
+             * @description 0.15.1594. The store of the document; null = none named.
+             */
+            store_id?: string | null;
+            /** @description 0.15.1594. Code of that store. */
+            store_code?: string | null;
             /** Format: uuid */
             id: string;
             /**
@@ -28672,6 +28749,20 @@ export interface components {
                 serials?: string[];
             }[];
         };
+        /** @description 0.15.1594. Stock of one item in one store. */
+        StoreStockRow: {
+            /** Format: uuid */
+            item_id: string;
+            item_code: string;
+            item_name: string;
+            uom?: string | null;
+            /** Format: uuid */
+            store_id: string | null;
+            store_code?: string | null;
+            on_hand: number;
+            reserved: number;
+            available: number;
+        };
         StockMovementInput: {
             /**
              * @description DN and RN need a site; PL, OPEN and ADJ have none.
@@ -28680,6 +28771,11 @@ export interface components {
             record_type: "te_dn" | "cw_dn" | "te_rn" | "cw_rn" | "pl" | "open" | "adj";
             /** Format: uuid */
             site_id?: string;
+            /**
+             * Format: uuid
+             * @description 0.15.1594. Optional: the store the document moves stock in or out of.
+             */
+            store_id?: string;
             /** @description Optional (Q106): without it the next number of the active sequence of the type and region is issued. A typed number must be unique and never issued by a sequence (409 otherwise). */
             doc_no?: string;
             /** Format: date */
@@ -56127,6 +56223,92 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listWarehouseStores: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stores, by code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WarehouseStore"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createWarehouseStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseStoreInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseStore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putWarehouseStore: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseStoreInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseStore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listReorderLimits: {
         parameters: {
             query?: {
@@ -57620,6 +57802,34 @@ export interface operations {
                         enabled: boolean;
                         allocations: components["schemas"]["StockMovementLot"][];
                         short: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStoreStock: {
+        parameters: {
+            query?: {
+                item_id?: string;
+                store_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per item and store; store_id null = movements that name no store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StoreStockRow"][];
                     };
                 };
             };
