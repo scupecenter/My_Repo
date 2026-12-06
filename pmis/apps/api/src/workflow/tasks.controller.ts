@@ -13,6 +13,7 @@ import { OverridesService } from './overrides.service';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
 import { TransitionAction, TransitionResultDto, WorkflowService } from './workflow.service';
 import { downloadHeaders } from '../documents/naming';
+import { DbService } from '../db/db.service';
 
 
 /** PM item 18: the reaction body is exactly `{emoji: "👍"}`; anything else is a plain 422 (the database re-checks the emoji list). */
@@ -32,6 +33,7 @@ export class TasksController {
     private readonly myWork: MyWorkService,
     private readonly myDay: MyDayService,
     private readonly idem: IdempotencyService,
+    private readonly db: DbService,
   ) {}
 
   @Get('tasks/:id')
@@ -229,12 +231,14 @@ export class TasksController {
     const total = async (f: () => Promise<{ counts: { total: number } }>): Promise<number | null> => {
       try { return (await f()).counts.total; } catch (e) { if (e instanceof ProblemException && e.getStatus() === 403) return null; throw e; }
     };
-    const [approvals, my_work] = await Promise.all([
+    const [approvals, my_work, link_proposals] = await Promise.all([
       total(() => this.approvals.list(auth, { tab: 'all', limit: '1' }) as Promise<{ counts: { total: number } }>),
       total(() => this.myWork.list(auth, { bucket: 'do_now', limit: '1' })),
+      // 9111: open link proposals visible to the caller (the menu badge; same visibility as GET /me/link-proposals).
+      this.db.tx.$queryRaw<{ n: number }[]>`SELECT link_proposals_open_count() AS n`.then((r) => r[0]?.n ?? 0).catch(() => null),
     ]);
     res.setHeader('Cache-Control', 'private, no-store');
-    return { approvals, my_work };
+    return { approvals, my_work, link_proposals };
   }
 
   @Get('approvals')
