@@ -23685,6 +23685,18 @@ export interface components {
             enabled: boolean;
             /** @description 0.15.249: while locked, a rule takes no edit and cannot be disabled; the only accepted save is the unlock itself (audited). A locked rule still fires. */
             locked: boolean;
+            /** @description 0.15.8201: what the rule does when it fires, besides the in-app notification. */
+            actions: {
+                /** @enum {string} */
+                type: "email" | "webhook" | "assign" | "transition" | "create" | "fill";
+                user_id?: string;
+                to_state?: "entry" | "review";
+                register_key?: string;
+                record_type?: string;
+                fields?: { [key: string]: unknown };
+                field?: string;
+                value?: unknown;
+            }[];
             /** @description The If-Match of PUT /settings/alert-rules/{id}. */
             version: number;
             /** Format: date-time */
@@ -23710,6 +23722,18 @@ export interface components {
             enabled?: boolean;
             /** @description 0.15.249: lock a rule against edits (unlock with a save that changes nothing else). */
             locked?: boolean;
+            /** @description 0.15.8201: what the rule does when it fires. Omitted keeps the stored actions on an update. */
+            actions?: {
+                /** @enum {string} */
+                type: "email" | "webhook" | "assign" | "transition" | "create" | "fill";
+                user_id?: string;
+                to_state?: "entry" | "review";
+                register_key?: string;
+                record_type?: string;
+                fields?: { [key: string]: unknown };
+                field?: string;
+                value?: unknown;
+            }[];
         };
         AlertRuleSaved: {
             /** Format: uuid */
@@ -23748,7 +23772,9 @@ export interface components {
                     body_en: string;
                     body_ar: string;
                     link: string | null;
+                    enabled: boolean;
                 }[];
+                action_settings?: { [key: string]: unknown };
                 registers: {
                     register_key: string;
                     name_en: string;
