@@ -55,6 +55,24 @@ export class RegistersController {
     return this.tag(res, await this.registers.update(auth, key, id, ifMatch, body));
   }
 
+  /** FR-13: record a bulk change as an audit batch, list the caller's open batches, undo one (record by record through the normal edit path). */
+  @Post(':key/bulk-batches')
+  @HttpCode(201)
+  recordBatch(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.registers.recordBulkBatch(auth, key, body);
+  }
+
+  @Get(':key/bulk-batches')
+  listBatches(@Auth() auth: AuthContext, @Param('key') key: string) {
+    return this.registers.listBulkBatches(auth, key);
+  }
+
+  @Post(':key/bulk-batches/:batch/undo')
+  @HttpCode(200)
+  undoBatch(@Auth() auth: AuthContext, @Param('key') key: string, @Param('batch') batch: string) {
+    return this.registers.undoBulkBatch(auth, key, batch);
+  }
+
   private act(action: RegisterTransition, auth: AuthContext, key: string, id: string, ifMatch: string | undefined, body: unknown, res: Response) {
     return this.registers.transition(auth, key, id, action, ifMatch, body).then((r) => this.tag(res, r));
   }
