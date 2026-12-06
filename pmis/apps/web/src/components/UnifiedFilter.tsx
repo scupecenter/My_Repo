@@ -1032,10 +1032,13 @@ export function UnifiedFilter({
       </Popover.Root>
       {chips.length > 0 && (
         <ul
-          className="flex flex-wrap items-center gap-1"
+          className="flex w-full basis-full flex-wrap items-center gap-1 rounded-md bg-card2 px-2 py-1"
           data-testid="filter-chips"
           aria-label={t("filterBuilder.applied")}
         >
+          <li className="text-xs font-semibold text-mute" data-testid="filter-count">
+            {t("filters.count", { count: chips.length })}
+          </li>
           {chips.map((c) => (
             <li key={c.id}>
               <span

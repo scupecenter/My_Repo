@@ -54,6 +54,7 @@ describe('unified filter', () => {
     await u.click(screen.getByTestId('filter-value-opt-B4'));
     await waitFor(() => expect(last(seen)).toEqual({ op: 'and', items: [{ field: 'delivery_batch', operator: 'in', value: ['B3', 'B4'] }] }));
     expect(screen.getByTestId('filter-chip-0')).toHaveTextContent('Delivery batch: B3, B4');
+    expect(screen.getByTestId('filter-count')).toHaveTextContent('Filters: 1');
 
     // the view keeps the tree; clearing all and choosing the view brings it back
     await u.click(screen.getByTestId('views-save'));
