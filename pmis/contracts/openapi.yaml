@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.2001 (2026-12-02): Settings screen for the G-8 training check (migration 2001, mirror `db/sql/2000_training_assignment_settings.sql`). Additive: `GET`/`PUT /settings/training-assignment` (`getTrainingAssignment`, `setTrainingAssignment`) read and save the setting `training.assignment` (`warn`, `block`, `required_types`; defaults of 1147: warn on, block OFF, Induction). The write is a System Admin or a delegate of `admin.settings` edit for all regions, with a reason, If-Match and one audit row `training_assignment_update`. No new table, permission key or policy.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -16847,6 +16848,52 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/training-assignment:
+    get:
+      tags: [settings]
+      operationId: getTrainingAssignment
+      summary: The training check before a task is handed to a person (0.15.2001)
+      description: |
+        0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingAssignment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setTrainingAssignment
+      summary: Save the training check (reason, If-Match, audited)
+      description: |
+        0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
+      x-db-path: admin_save_training_assignment
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/TrainingAssignmentInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingAssignment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/dashboard/forecast-method:
     get:
       tags: [settings]
@@ -28006,7 +28053,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition, training_records]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -31468,6 +31515,7 @@ components:
         changes: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/TemplateMappingChange' } }
         reason: { type: string, maxLength: 500 }
         dry_run: { type: boolean, default: false }
+        responded_at: { type: [string, 'null'], format: date-time }
     TemplateMappingResult:
       type: object
       required: [dry_run, changes, impact]
@@ -33706,7 +33754,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, training_records]
     RegisterField:
       type: object
       required: [code, label_en, type]
@@ -34271,6 +34319,30 @@ components:
         po_wo_date: { type: string, format: date }
         order_status: { type: string }
         external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
+    TrainingAssignment:
+      description: '0.15.2001. The setting training.assignment (G-8).'
+      allOf:
+      - $ref: '#/components/schemas/TrainingAssignmentInput'
+      - type: object
+        required: [version, available_types]
+        properties:
+          version: { type: integer, minimum: 0 }
+          available_types:
+            type: array
+            items:
+              type: object
+              required: [code, label_en, label_ar]
+              properties: { code: { type: string }, label_en: { type: string }, label_ar: { type: string } }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    TrainingAssignmentInput:
+      type: object
+      required: [warn, block, required_types]
+      additionalProperties: false
+      properties:
+        warn: { type: boolean, description: 'Show a warning first when the person has no valid training for a required type.' }
+        block: { type: boolean, description: 'Refuse the hand-over instead. OFF by default.' }
+        required_types: { type: array, maxItems: 20, items: { type: string }, description: 'TrainingType list codes (default Induction).' }
     WarehouseOrderOption:
       type: object
       description: '0.15.91. An approved, active Procurement order a warehouse receipt may name.'
