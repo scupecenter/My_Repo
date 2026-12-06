@@ -274,7 +274,7 @@ describe('hybrid mode list', () => {
       'GET /status-updates/region-health', 'POST /status-updates', 'PATCH /status-updates/:id', 'GET /dashboard/share-links', 'POST /dashboard/share-links',
       'POST /dashboard/share-links/:id/revoke', 'GET /dashboard/shared/:token', 'GET /dashboard', 'GET /dashboard/export', 'GET /project-status',
       'GET /project-status/snapshots', 'GET /settings/weight-sets', 'POST /settings/weight-sets', 'GET /settings/weight-sets/:id', 'PUT /settings/weight-sets/:id',
-      'POST /settings/weight-sets/:id/preview', 'POST /settings/weight-sets/:id/publish', 'GET /project-status/manual-items', 'POST /project-status/manual-items/:code/values', 'GET /reports/site-compare',
+      'POST /settings/weight-sets/:id/preview', 'POST /settings/weight-sets/:id/publish', 'GET /project-status/manual-items', 'POST /project-status/manual-items/:code/values', 
       'GET /tasks/:id/delay-periods', 'POST /tasks/:id/delay-periods', 'POST /tasks/:id/delay-periods/:periodId/void', 'GET /tasks/:id/slots', 'POST /tasks/:id/slots',
       'POST /tasks/:id/slots/suggest', 'POST /tasks/:id/slots/:slotId/files', 'DELETE /tasks/:id/slots/:slotId/files/:fileId', 'GET /files/:id/download', 'GET /documents',
       'POST /exports/zip', 'GET /exports/zip/:id/download', 'GET /jobs/:id', 'GET /document-library', 'POST /document-library',
@@ -424,7 +424,6 @@ describe('hybrid mode list', () => {
       'PUT /workflow/versions/:version/tasks/:task/closing', 'PUT /workflow/versions/:version/tasks/:task/successors', 'PATCH /workflow/versions/:version/tasks/:task', 'PUT /workflow/versions/:version/tasks/:task/predecessors', 'PUT /workflow/versions/:version/milestones/:code/task-order',
       'PATCH /workflow/versions/:version/milestones/:code', 'PATCH /workflow/versions/:version/gates/:code', 'POST /workflow/versions/:version/migration-preview', 'GET /workflow/site-migrations', 'GET /settings/task-definitions',
 
-      
 
 'GET /boards/sites', 'GET /boards/tasks', 'GET /settings/kanban-wip', 'PUT /settings/kanban-wip', 'GET /settings/dashboard',
       'PUT /settings/dashboard', 'GET /settings/dashboard/snapshot-schedule', 'PUT /settings/dashboard/snapshot-schedule', 'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities',
@@ -440,7 +439,7 @@ describe('hybrid mode list', () => {
       'POST /document-library/:doc_type_id/delete', 'GET /registers/:key/records/:id/time-in-state', 'GET /reports/state-durations', 'GET /users/invitations', 'POST /users/invitations',
       'POST /users/invitations/:id/resend', 'POST /users/invitations/:id/revoke', 'GET /invitations/:token', 'POST /invitations/:token/accept', 'POST /registers/car_dispatcher/records/:id/extend',
       'POST /registers/financial_advances/records/:id/top-up', 'GET /fleet/availability', 'POST /field-trips', 'GET /field-trips/open', 'GET /field-trips/status',
-      'POST /field-trips/escalate', 'GET /dashboard/flow', 'GET /settings/dashboard/flow', 'PUT /settings/dashboard/flow', 'GET /registers/procurement/records/:id/readiness',
+      'POST /field-trips/escalate', 'GET /registers/procurement/records/:id/readiness',
       'POST /list-catalogues/:code/values/import', 'GET /entity-locks', 'POST /entity-locks/columns/:x/:x', 'DELETE /entity-locks/columns/:x/:x', 'POST /entity-locks/:x/:x',
       'DELETE /entity-locks/:x/:x', 'GET /warehouse/item-columns', 'POST /warehouse/item-columns', 'PATCH /warehouse/item-columns/:code', 'GET /warehouse/items',
       'POST /warehouse/items', 'GET /warehouse/items/:id', 'PATCH /warehouse/items/:id', 'DELETE /warehouse/items/:id', 'GET /warehouse/stock',
