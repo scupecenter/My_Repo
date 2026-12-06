@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS public.export_schedule_deliveries (
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
+REVOKE ALL ON public.export_schedule_deliveries FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.export_schedule_deliveries TO pmis_definer;
 
 -- The caller may set the delivery of a schedule they own; a schedule of another owner is not found. An empty list clears the delivery.
