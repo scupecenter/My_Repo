@@ -25,9 +25,21 @@
 --    NCR/CAPA register (#3099/#971), none of which carry an investigation
 --    record linked to an incident with a verified CAPA closure.
 -- RESERVED: new tables, RLS and EXECUTE grants are in this migration; merging
--- is reserved for Ahmed (auth/RLS gate). No permission key is added and no
--- existing grant is widened: doors check existing modules
--- (settings/approvals/contractors/incidents) or named eligibility.
+-- is reserved for Ahmed (auth/RLS gate). No permission key is added. The
+-- GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer below is part of
+-- that reserved gate: it is flagged here and in the PR/master, not silently
+-- changed or removed, and this PR must not merge without Ahmed's approval.
+-- Doors check existing modules (settings/approvals/contractors/incidents)
+-- or named eligibility; the document-review doors also check the caller's
+-- document visibility (sites.documents view regions, plus the register
+-- module of a register-record slot, like the Documents screen).
+-- Data reset (0152): approval_quorum_policies and vendor_sla_rules are
+-- configuration (KEEP, with sla_rules); approval_quorum_votes go with the
+-- sites part, vendor_sla_deductions and vendor_scorecards with kpi,
+-- document_version_reviews and document_review_stamps with documents, and
+-- incident_capa_actions and incident_investigations with incidents (DELETE).
+-- data_reset_plan() and the delete order of data_reset_core() are patched in
+-- place and idempotently (0361 pattern), never redefined from an old base.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at) VALUES
@@ -235,9 +247,16 @@ END $$;
 CREATE OR REPLACE FUNCTION advanced_ops_touch() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN NEW.updated_at := clock_timestamp(); RETURN NEW; END $$;
+-- Append-only guard, shaped like doc_files_guard (0146): not SECURITY
+-- DEFINER, so current_user is the deleter; only the running data reset
+-- (pmis_reset_owner inside data_reset_core, marker held) may delete a vote.
+-- Every UPDATE, and every other DELETE, is refused.
 CREATE OR REPLACE FUNCTION approval_quorum_votes_immutable() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN RAISE EXCEPTION 'approval quorum votes are append-only' USING ERRCODE = 'check_violation'; END $$;
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF TG_OP = 'DELETE' AND current_user = 'pmis_reset_owner' AND public.data_reset_deleting() THEN RETURN OLD; END IF;
+  RAISE EXCEPTION 'approval quorum votes are append-only' USING ERRCODE = 'check_violation';
+END $$;
 DROP TRIGGER IF EXISTS approval_quorum_votes_immutable ON approval_quorum_votes;
 CREATE TRIGGER approval_quorum_votes_immutable BEFORE UPDATE OR DELETE ON approval_quorum_votes
   FOR EACH ROW EXECUTE FUNCTION approval_quorum_votes_immutable();
@@ -542,6 +561,36 @@ BEGIN
 END $$;
 
 -- B8 doors ------------------------------------------------------------------
+-- Document visibility, the same rule as the Documents screen
+-- (documents.service list/registerScopeSql) and comment_visible (0346):
+-- the caller needs sites.documents view in the slot's region (a global slot
+-- needs the view right in at least one region), and a register-record slot
+-- also needs its register module's view right in that region. Anything the
+-- caller cannot read raises not_found, so its existence is not revealed.
+CREATE OR REPLACE FUNCTION document_review_file_visible(p_file uuid) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE slot record; regs integer[]; mod text;
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT sl.region_id, sl.is_global, sl.register_key INTO slot
+    FROM public.document_files f JOIN public.document_slots sl ON sl.id = f.slot_id
+   WHERE f.id = p_file;
+  IF NOT FOUND THEN RAISE EXCEPTION 'document file not found' USING ERRCODE = 'no_data_found'; END IF;
+  regs := public.wf_actor_regions('sites.documents', 'view');
+  IF regs IS NOT NULL AND (cardinality(regs) = 0
+      OR NOT (slot.is_global OR slot.region_id = ANY (regs))) THEN
+    RAISE EXCEPTION 'document file not found' USING ERRCODE = 'no_data_found'; END IF;
+  IF slot.register_key IS NOT NULL THEN
+    mod := public.reg_module(slot.register_key);
+    regs := CASE WHEN mod IS NULL THEN ARRAY[]::integer[]
+                 ELSE public.wf_actor_regions(mod, 'view') END;
+    IF regs IS NOT NULL AND (cardinality(regs) = 0
+        OR NOT (slot.is_global OR slot.region_id = ANY (regs))) THEN
+      RAISE EXCEPTION 'document file not found' USING ERRCODE = 'no_data_found'; END IF;
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION document_review_compare(p_body jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a record; b record; ta text; tb text; added jsonb; removed jsonb; r record;
@@ -551,6 +600,8 @@ BEGIN
   SELECT * INTO b FROM public.document_files WHERE id = (p_body ->> 'compare_file_id')::uuid;
   IF a.id IS NULL OR b.id IS NULL THEN
     RAISE EXCEPTION 'document file not found' USING ERRCODE = 'no_data_found'; END IF;
+  PERFORM public.document_review_file_visible(a.id);
+  PERFORM public.document_review_file_visible(b.id);
   SELECT text_norm INTO ta FROM public.document_texts WHERE file_id = a.id AND status = 'done';
   SELECT text_norm INTO tb FROM public.document_texts WHERE file_id = b.id AND status = 'done';
   WITH wa AS (SELECT DISTINCT w FROM regexp_split_to_table(coalesce(ta, ''), '\s+') w WHERE w <> ''),
@@ -585,6 +636,7 @@ BEGIN
   PERFORM public.advanced_ops_require('document_review');
   SELECT * INTO f FROM public.document_files WHERE id = (p_body ->> 'file_id')::uuid;
   IF f.id IS NULL THEN RAISE EXCEPTION 'document file not found' USING ERRCODE = 'no_data_found'; END IF;
+  PERFORM public.document_review_file_visible(f.id);
   IF p_body ->> 'stamp_type' = 'approved' AND f.uploaded_by = public.app_actor()
      AND NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'the uploader cannot approve-stamp their own file' USING ERRCODE = 'check_violation';
@@ -609,8 +661,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE min_rev int := coalesce((public.advanced_ops_cfg() -> 'document_review' ->> 'min_reviewers')::int, 2);
   approved int; rejected int;
 BEGIN
-  IF public.app_actor() IS NULL THEN
-    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.document_review_file_visible(p_file);
   SELECT count(DISTINCT reviewer_id) FILTER (WHERE stamp_type = 'approved'),
          count(DISTINCT reviewer_id) FILTER (WHERE stamp_type = 'rejected')
     INTO approved, rejected FROM public.document_review_stamps WHERE file_id = p_file;
@@ -754,6 +805,64 @@ BEGIN
              WHERE root_cause_category IS NOT NULL GROUP BY 1 HAVING count(*) > 1) s), '[]'::jsonb));
 END $$;
 
+-- Data reset coverage (0152): decisions for the nine tables above (see the
+-- header). data_reset_plan() is an accumulating function: patch the stored
+-- text in place and idempotently, never redefine it from an old base.
+DO $$
+DECLARE def text;
+  marker text := '(''document_site_overrides'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''approval_quorum_policies''' IN def) = 0 THEN
+    IF position('''sla_rules''' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the keep list anchor sla_rules was not found'; END IF;
+    def := replace(def, '''sla_rules''',
+      '''sla_rules'', ''approval_quorum_policies'', ''vendor_sla_rules''');
+  END IF;
+  IF position('''approval_quorum_votes''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the document_site_overrides row was not found'; END IF;
+    def := replace(def, marker, marker
+      || ' (''approval_quorum_votes'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''vendor_sla_deductions'', ''delete'', ''kpi'', ''ARRAY[''''kpi'''']''),'
+      || ' (''vendor_scorecards'', ''delete'', ''kpi'', ''ARRAY[''''kpi'''']''),'
+      || ' (''document_version_reviews'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),'
+      || ' (''document_review_stamps'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),'
+      || ' (''incident_capa_actions'', ''delete'', ''incidents'', ''ARRAY[''''incidents'''']''),'
+      || ' (''incident_investigations'', ''delete'', ''incidents'', ''ARRAY[''''incidents'''']''),');
+  END IF;
+  EXECUTE def;
+END $$;
+
+-- The delete order of data_reset_core lists every table once, children
+-- before parents: stamps and reviews point at document_files, so they go
+-- before it; votes, deductions, scorecards, CAPA actions and investigations
+-- only point at kept tables (policies, rules, parties, users) or at each
+-- other (CAPA before its investigation), so they go with the baselines,
+-- before sites and the register records. Patched in place, idempotent;
+-- data_reset_core has two overloads and only the one with the table list
+-- carries the anchors.
+DO $$
+DECLARE r record; def text; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''document_review_stamps''' IN def) > 0 THEN
+      found := true;
+    ELSIF position('''document_files'', ''document_record_snapshots'',' IN def) > 0
+      AND position('''baseline_entries'', ''baseline_versions'',' IN def) > 0 THEN
+      def := replace(def, '''document_files'', ''document_record_snapshots'',',
+        '''document_review_stamps'', ''document_version_reviews'', ''document_files'', ''document_record_snapshots'',');
+      def := replace(def, '''baseline_entries'', ''baseline_versions'',',
+        '''approval_quorum_votes'', ''vendor_sla_deductions'', ''vendor_scorecards'', ''incident_capa_actions'', ''incident_investigations'', ''baseline_entries'', ''baseline_versions'',');
+      EXECUTE def;
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchors were not found'; END IF;
+END $$;
+
 -- Grants (reserved auth/RLS gate: flag in the PR, do not merge here) --------
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 DO $$
@@ -764,7 +873,8 @@ BEGIN
     'advanced_ops_settings_json()', 'admin_set_advanced_ops(jsonb,text,integer)',
     'approval_quorum_policy_save(jsonb)', 'approval_quorum_evaluate(jsonb)', 'approval_quorum_vote(jsonb)',
     'vendor_sla_rule_save(jsonb)', 'vendor_sla_assess(jsonb)', 'vendor_scorecard_generate(jsonb)',
-    'vendor_scorecards_json(uuid,date)', 'document_review_compare(jsonb)', 'document_review_stamp(jsonb)',
+    'vendor_scorecards_json(uuid,date)', 'document_review_file_visible(uuid)',
+    'document_review_compare(jsonb)', 'document_review_stamp(jsonb)',
     'document_review_stamps_json(uuid)', 'incident_investigation_save(jsonb)', 'incident_capa_save(jsonb)',
     'incident_investigation_close(jsonb)', 'incident_safety_indicators_json(date,date)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -780,8 +890,10 @@ BEGIN
       incident_investigation_close(jsonb), incident_safety_indicators_json(date, date) TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, UPDATE, DELETE ON approval_quorum_policies, approval_quorum_votes, vendor_sla_rules,
-      vendor_sla_deductions, vendor_scorecards, document_version_reviews, document_review_stamps,
-      incident_investigations, incident_capa_actions TO pmis_reset_owner;
+    -- KEEP tables: SELECT + UPDATE (the SHARE lock); DELETE tables: SELECT + DELETE.
+    GRANT SELECT, UPDATE ON approval_quorum_policies, vendor_sla_rules TO pmis_reset_owner;
+    GRANT SELECT, DELETE ON approval_quorum_votes, vendor_sla_deductions, vendor_scorecards,
+      document_version_reviews, document_review_stamps, incident_investigations,
+      incident_capa_actions TO pmis_reset_owner;
   END IF;
 END $$;
