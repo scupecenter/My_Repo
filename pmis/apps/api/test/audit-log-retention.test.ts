@@ -1,0 +1,131 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as Pg } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beginAs, loggedIn, makeUser, startApp, superDb } from './helpers';
+import { LogsService } from '../src/logs/logs.service';
+import { plainAdmin } from './wf-helpers';
+
+/**
+ * Migration 1844: the Audit Log keeps logs.retention.audit_log_days (default and floor 365). The nightly purge archives the expired
+ * prefix into audit_log_archive in the same transaction, then deletes it and bumps purged_through, and the chain verifies past the
+ * purge. The archive is append-only, definer-written, and read by a System Admin through audit_archive_read.
+ */
+let app: NestExpressApplication;
+let db: Pg;
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+async function oldRow(days: number, action: string): Promise<number> {
+  const r = await db.query(
+    `INSERT INTO audit_log ("at", action, entity_type, entity_id, reason) VALUES (now() - make_interval(days => $1), $2, 'test', $3, 'retention test') RETURNING id`,
+    [days, action, `ret-${action}`]);
+  return Number(r.rows[0].id);
+}
+
+describe('migration 1844: audit_log retention', () => {
+  it('retention defaults to 365 days and set/get validates the floor', async () => {
+    const j = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
+    expect(j.audit_log_days).toBe(365);
+
+    const adm = await plainAdmin(app, db);
+    // the context is transaction-scoped (0069): beginAs and the guarded calls share one transaction, and the refused
+    // change rides a savepoint so the transaction survives it
+    await db.query('BEGIN');
+    await beginAs(db, adm.user.id, { stepupUntil: new Date(Date.now() + 600_000) });
+    const cur = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
+    await db.query('SAVEPOINT below_floor');
+    await expect(
+      db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int)', [cur.system_log_days, cur.security_log_days, 300, 'below the floor', cur.version]),
+    ).rejects.toThrow();
+    await db.query('ROLLBACK TO SAVEPOINT below_floor');
+    const up = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 400, 'keep the audit a little longer', cur.version])).rows[0].j;
+    expect(up.audit_log_days).toBe(400);
+    const back = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 365, 'back to the default', cur.version + 1])).rows[0].j;
+    expect(back.audit_log_days).toBe(365);
+    expect((await db.query(`SELECT 1 FROM audit_log WHERE action IN ('log_retention_set', 'log_retention_reduced') AND entity_id = 'logs.retention'`)).rowCount).toBeGreaterThanOrEqual(2);
+    await db.query('COMMIT');
+  });
+
+  it('the purge follows the chain prefix: an old row behind fresh rows stays; the archive doors hold', async () => {
+    const oldId = await oldRow(400, 'retention_old');
+    const newId = await oldRow(10, 'retention_new');
+
+    // The expired prefix is a prefix of the hash chain (the security-log precedent, 0045): the purge stops at the first
+    // row still inside the retention. The migration rows are fresh and sit before both test rows in the chain, so the
+    // prefix is empty and nothing is purged — the purge never skips a fresh row to reach an old one. (A freshly
+    // migrated database cannot stage the happy path: every unpurged row would have to be expired.)
+    const before = (await db.query(`SELECT purged_through FROM log_chain_heads WHERE log = 'audit'`)).rows[0].purged_through;
+    const n = Number((await db.query('SELECT log_purge_audit_log() AS n')).rows[0].n);
+    expect(n).toBe(0);
+    expect((await db.query(`SELECT purged_through FROM log_chain_heads WHERE log = 'audit'`)).rows[0].purged_through).toBe(before);
+    expect((await db.query('SELECT 1 FROM audit_log WHERE id = $1', [oldId])).rowCount).toBe(1);
+    expect((await db.query('SELECT 1 FROM audit_log WHERE id = $1', [newId])).rowCount).toBe(1);
+
+    // a fixture row stands in for a purged one (the reader and export tests below use the same door)
+    await db.query(`INSERT INTO audit_log_archive (id, "at", action, entity_type, entity_id, reason) VALUES ($1, now() - interval '400 days', 'retention_old', 'test', 'ret-retention_old', 'retention test')`, [oldId]);
+
+    // the archive is append-only, even for the owner
+    await expect(db.query('DELETE FROM audit_log_archive WHERE id = $1', [oldId])).rejects.toThrow(/append-only/);
+
+    // the chain still verifies (System Admin, one transaction for the context and the guarded calls)
+    const adm = await plainAdmin(app, db, false);
+    await db.query('BEGIN');
+    await beginAs(db, adm.user.id);
+    const v = (await db.query(`SELECT log_verify_chain('audit', NULL, NULL) AS v`)).rows[0].v;
+    expect(v.status).toBe('ok');
+    // the reader serves the System Admin
+    const rows = await db.query(`SELECT * FROM audit_archive_read('{"no_audit": true}'::jsonb, 100)`);
+    expect(rows.rows.some((r) => Number(r.id) === oldId)).toBe(true);
+    await db.query('COMMIT');
+
+    // and refuses anyone without an admin context
+    await db.query('BEGIN');
+    await beginAs(db, null);
+    await expect(db.query(`SELECT * FROM audit_archive_read('{}'::jsonb, 10)`)).rejects.toThrow(/System Admin/);
+    await db.query('ROLLBACK');
+  });
+
+  it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 1845)', async () => {
+    // a fixture row stands in for a purged one (the purge cannot stage an expired prefix on a freshly migrated database)
+    await db.query(`INSERT INTO audit_log_archive (id, "at", action, entity_type, entity_id, reason) VALUES (nextval('audit_log_id_seq'), now() - interval '390 days', 'retention_export_old', 'test', 'ret-retention_export_old', 'retention test')`);
+
+    const adm = await plainAdmin(app, db);
+    const start = await adm.api.call('post', '/audit-log/archive/exports', {}, { 'Idempotency-Key': `k-${Date.now()}` });
+    expect(start.status).toBe(202);
+    expect(start.body.kind).toBe('audit_archive_export');
+
+    let job: Record<string, any> = start.body;
+    for (let i = 0; i < 100 && job.status !== 'done' && job.status !== 'failed'; i++) {
+      await app.get(LogsService).idle();
+      job = (await adm.api.call('get', `/jobs/${start.body.id}`)).body;
+      if (job.status !== 'done' && job.status !== 'failed') await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(job).toMatchObject({ kind: 'audit_archive_export', status: 'done' });
+    expect(job.result.download_path).toBe(`/audit-log/archive/exports/${start.body.id}/download`);
+
+    const file = await adm.api.call('get', `/audit-log/archive/exports/${start.body.id}/download`);
+    expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toMatch(/text\/csv/);
+    expect(file.text).toContain('"archived_at"');
+    expect(file.text).toContain('retention_export_old');
+
+    const lastAudit = async (action: string): Promise<Record<string, any>> =>
+      (await db.query('SELECT * FROM audit_log WHERE action = $1 ORDER BY id DESC LIMIT 1', [action])).rows[0];
+    for (const a of ['audit_archive.export_start', 'audit_archive.export_done', 'audit_archive.export_download'])
+      expect((await lastAudit(a)).actor_id).toBe(adm.user.id);
+
+    // the download belongs to the requester alone
+    const other = await plainAdmin(app, db);
+    expect((await other.api.call('get', `/audit-log/archive/exports/${start.body.id}/download`)).status).toBe(404);
+    // and the archive export is System Admin only, no permission key
+    const plain = await loggedIn(app, await makeUser(db, { assigned: true }));
+    expect((await plain.call('post', '/audit-log/archive/exports', {})).status).toBe(403);
+  });
+});
