@@ -11,7 +11,7 @@ One Settings screen, Settings > Screens > Marketplace, where a System Admin sees
 | Kind | Source of truth | On/off today |
 | --- | --- | --- |
 | Built-in module | `permissions/catalogue.ts` module list | grants decide who can use it |
-| Custom register | `register_definitions` (`is_custom`, `is_active`) | `is_active` |
+| Custom register | `register_definitions` (`is_custom`) | `enabled` (a hidden one, `is_active` false, reads off) |
 | UI feature | `ui.features` sections (Settings > Screens > Interface) | the section's own switch (all new automatic options OFF by default) |
 | Optional module with its own switch | module settings (Meetings, Weather overlay, Warehouse valuation, Collaboration) | each module's own switch |
 

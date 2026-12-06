@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5070 (2026-12-06): FT-32 app marketplace, slice 1 (no migration, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. New `GET /settings/marketplace` (`getMarketplace`; View on `admin.settings`): the read-only catalogue of every optional part of the system - built-in modules, custom registers, interface features and module switches - merged live from the sources that already exist, each card with kind, names, a one-line purpose, state, the owning Settings screen and the caller's edit right. The marketplace stores no state; a switch acts through its own existing route. Schemas `MarketplaceCatalogue`, `MarketplaceCard`.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -12874,6 +12875,29 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/marketplace:
+    get:
+      tags: [settings]
+      operationId: getMarketplace
+      summary: The app marketplace catalogue (FT-32)
+      description: |
+        0.15.5070 (2026-12-06, FT-32 slice 1; no migration, no table; spec `docs/specs/ft32-app-marketplace.md`). View on `admin.settings` (403
+        `action_forbidden` otherwise), like the System values screen. One read-only catalogue of every optional part of the system, merged live from the
+        four sources that already exist: the built-in modules of the permission catalogue (`kind` `module`, always on, `gated` - the grants decide who may
+        use them, so they have no switch), the custom registers (`kind` `custom_register`, `enabled` is the live switch and a hidden one, `is_active` false, reads off), the interface features of `ui.features`
+        (`kind` `ui_feature`, one card per section; a section with an `enabled` flag reads it, every other section is on) and the module switches of the
+        settings table (`kind` `module_switch`: the weather overlay `weather.config`, scanned-document text `documents.ocr_enabled` and outbound
+        integrations `integrations.outbound_enabled`, all off by default). The marketplace stores no state of its own. Each card names the Settings screen
+        that owns the part (`settings_link`) and whether the caller may change it (`can_edit`: a System Admin or a delegate of `admin.settings` edit for all
+        regions); a card the caller may not change is shown read only, never hidden. `counts` totals the cards by state.
+      responses:
+        '200':
+          description: The catalogue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/nav-layout:
     get:
       tags: [settings]
@@ -35568,6 +35592,35 @@ components:
           minItems: 1
           maxItems: 30
           items: { $ref: '#/components/schemas/NavHeading' }
+    MarketplaceCatalogue:
+      type: object
+      description: '0.15.5070 (FT-32 slice 1). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms.'
+      required: [cards, counts]
+      properties:
+        cards: { type: array, items: { $ref: '#/components/schemas/MarketplaceCard' } }
+        counts:
+          type: object
+          required: [total, on, off]
+          properties:
+            total: { type: integer }
+            on: { type: integer }
+            off: { type: integer }
+    MarketplaceCard:
+      type: object
+      description: '0.15.5070 (FT-32 slice 1). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace.'
+      required: [key, kind, name_en, name_ar, summary_en, state, gated, switchable, settings_link, can_edit, actions]
+      properties:
+        key: { type: string, description: 'Stable identity: `module:<key>`, `register:<module_key>`, `ui:<section>` or `switch:<key>`.' }
+        kind: { type: string, enum: [module, custom_register, ui_feature, module_switch] }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'], description: 'The Arabic name when the source keeps one (custom registers); built-in names are translated in the web.' }
+        summary_en: { type: [string, 'null'], description: 'A one-line purpose.' }
+        state: { type: string, enum: [on, off] }
+        gated: { type: boolean, description: 'true: grants, not a switch, decide who may use the part (built-in modules, custom registers).' }
+        switchable: { type: boolean, description: 'true: the part has an owning switch; turning it stays with the owning screen and its existing route.' }
+        settings_link: { type: [string, 'null'], description: 'The web route of the Settings screen that owns and configures the part.' }
+        can_edit: { type: boolean, description: 'The caller may change the owning setting (a System Admin or a delegate of admin.settings edit for all regions). A card with false is shown read only, never hidden.' }
+        actions: { oneOf: [{ type: array, items: { type: string } }, { type: 'null' }], description: 'The grants a built-in module offers in the permission grid; null for the other kinds.' }
     NavLayoutSetting:
       type: object
       description: '0.15.1. The layout of the side menu with who changed it and when.'
