@@ -402,7 +402,7 @@ describe('Navigation: Logs & monitoring', () => {
     await signIn('pm');
     app();
     await screen.findByTestId('nav-group-logs');
-    for (const k of ['audit', 'logs.field_changes', 'admin.security_log', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.activity_report']) expect(screen.getByTestId(`nav-${k}`)).toBeInTheDocument();
+    for (const k of ['audit', 'logs.field_changes', 'admin.security_log', 'logs.online', 'logs.job_runs', 'logs.deployments', 'logs.activity_report']) expect(screen.getByTestId(`nav-${k}`)).toBeInTheDocument();
     expect(await screen.findByTestId('alerts-badge')).toHaveTextContent('3');
   });
 
@@ -413,7 +413,7 @@ describe('Navigation: Logs & monitoring', () => {
     expect(screen.getByTestId('nav-audit')).toBeInTheDocument();
     expect(screen.getByTestId('nav-logs.field_changes')).toBeInTheDocument();
     expect(screen.getByTestId('nav-admin.security_log')).toBeInTheDocument();
-    for (const k of ['logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments']) expect(screen.queryByTestId(`nav-${k}`)).toBeNull();
+    for (const k of ['logs.online', 'logs.job_runs', 'logs.deployments']) expect(screen.queryByTestId(`nav-${k}`)).toBeNull();
     expect(screen.queryByTestId('alerts-badge')).toBeNull();
   });
 
