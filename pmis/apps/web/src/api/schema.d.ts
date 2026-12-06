@@ -25625,11 +25625,12 @@ export interface components {
             format: "webp" | "jpeg";
             max_source_mb: number;
         };
-        /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
+        /** @description 0.15.538. Setting `data_quality.report` (migration 0476). 0.15.4127 (CP-01): four register checks and the `required_register_fields` designations (migration 4127). */
         DataQualitySettings: {
             enabled: boolean;
-            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos")[];
+            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "register_duplicate_number" | "register_dates_out_of_order" | "register_dangling_links")[];
             required_site_fields: ("name_ar" | "latitude" | "longitude" | "address" | "site_type" | "site_scenario" | "sub_region" | "cluster_id" | "rf_survey_date" | "acquisition_date" | "project_phase")[];
+            required_register_fields: ("procurement.supplier_party_id" | "warehouse.invoice_record_id" | "contractors.insurance_expiry" | "incidents.contractor_record_id" | "incidents.authority_notified_date" | "change_control.cost_impact" | "change_control.time_impact_days" | "gecol.billing_account_no" | "invoices.gecol_record_id")[];
             max_rows: number;
             /** Format: date-time */
             updated_at?: string | null;
@@ -25643,6 +25644,8 @@ export interface components {
             enabled: boolean;
             checks: string[];
             required_site_fields: string[];
+            /** @description 0.15.4127. Optional: a writer from before 4127 omits it and the stored designations are kept. */
+            required_register_fields?: string[];
             max_rows: number;
         };
         DataQualityReport: {
@@ -25650,7 +25653,7 @@ export interface components {
             max_rows: number;
             checks: {
                 /** @enum {string} */
-                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "register_duplicate_number" | "register_dates_out_of_order" | "register_dangling_links";
                 count: number;
                 truncated: boolean;
                 rows: {
