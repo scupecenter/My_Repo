@@ -109,6 +109,7 @@ export class AlertRulesService {
           { kind: 'stuck_site', params: ['days'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
           { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
+          { kind: 'company_doc_expiry', params: [] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],
