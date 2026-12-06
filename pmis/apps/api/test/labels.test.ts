@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** Migration 0740, contract 0.15.620: personal coloured labels on records. */
+/** Migration 0740, contract 0.15.620: personal coloured labels on records. 1446 added task/document; 4129 (CP-02) added snag, issue and warehouse_item. */
 const TAG = randomBytes(3).toString('hex');
 let app: NestExpressApplication;
 let db: PgClient;
@@ -50,11 +50,13 @@ describe('personal labels', () => {
     // ENG-9a: tasks and document slots take labels too, and only the owner reads them
     const lab2 = (await ann.api.call('post', '/labels', { name: `Docs ${TAG}`, colour: 'blue' })).body.id as string;
     const tk = '5f0d2e0e-7d7e-4c0e-9a77-333333333333';
-    for (const kind of ['task', 'document']) {
+    for (const kind of ['task', 'document', 'snag', 'issue', 'warehouse_item']) {
       expect((await ann.api.call('post', `/labels/${lab2}/assign`, { kind, ref_id: tk })).body).toMatchObject({ on: true, kind });
       expect((await ann.api.call('get', `/labels/links?kind=${kind}`)).body.items).toEqual([{ ref_id: tk, context: null, label_ids: [lab2] }]);
       expect((await ben.api.call('get', `/labels/links?kind=${kind}`)).body.items).toEqual([]);
     }
     expect((await ann.api.call('get', '/labels/links?kind=bogus')).status).toBe(422);
+    // CP-02: the context stays for register_record only - the new kinds refuse one
+    expect((await ann.api.call('post', `/labels/${lab2}/assign`, { kind: 'snag', ref_id: tk, context: 'x' })).status).toBe(422);
   });
 });
