@@ -470,6 +470,12 @@ export const registerHandlers = [
     touch(r); save();
     return tag(r);
   }),
+  // 0.15.1099 (LH-5): the void preflight; the mock declares no links with a policy, so the answer is always empty
+  http.get(`${B}/registers/:key/records/:id/void-link-check`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
+    return r ? HttpResponse.json({ items: [] }) : problem(404, 'not_found', 'Record not found');
+  }),
   http.get(`${B}/registers/:key/records/:id/history`, ({ params }) => {
     const g = guard(); if (g) return g;
     const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);

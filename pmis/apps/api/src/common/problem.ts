@@ -19,7 +19,7 @@ export type ErrorCode =
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
   | 'column_in_use' | 'input_already_mapped' | 'field_already_mapped'
   | 'system_field' | 'conversion_blocked' | 'conversion_unconfirmed' | 'section_not_empty'
-  | 'list_parent_mismatch' | 'plan_locked' | 'freeze_active' | 'workflow_invalid' | 'master_impact_unconfirmed' | 'stale_preview' | 'invitation_invalid' | 'register_locked'
+  | 'list_parent_mismatch' | 'plan_locked' | 'freeze_active' | 'workflow_invalid' | 'master_impact_unconfirmed' | 'stale_preview' | 'invitation_invalid' | 'register_locked' | 'link_target_blocked'
   // 0146 (0.15.62): the project data reset in Settings
   | 'single_admin' | 'backup_missing' | 'request_expired' | 'reset_running' | 'plan_incomplete' | 'storage_not_supported' | 'quarantine_unavailable' | 'maintenance'
   // 0396 (0.15.292): the Media gallery thumbnails
@@ -82,6 +82,7 @@ const TITLES: Record<string, string> = {
   weak_password: 'Password does not meet the policy',
   invitation_invalid: 'This invitation link does not work',
   register_locked: 'This register entry is locked',
+  link_target_blocked: 'A declared link points at this record',
   internal_error: 'Internal error',
   template_rejected: 'The file is not an approved template',
   file_too_large: 'The file is too large',

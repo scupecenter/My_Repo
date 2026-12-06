@@ -1037,6 +1037,13 @@ export class RegistersService {
     return this.get(auth, key, id);
   }
 
+  /** 1099 (0.15.1099): the link preflight of the void dialog; the same visibility as the record itself. */
+  async voidLinkCheck(auth: AuthContext, key: string, id: string): Promise<Record<string, unknown>> {
+    await this.rowFor(auth, key, id);
+    const items = await this.call<unknown>(auth, Prisma.sql`SELECT reg_void_link_check(${id}::uuid) AS r`);
+    return { items };
+  }
+
   /** 0103 (0.15.22): lock or unlock one record. The administer grant and the record version are checked by the database; step-up here. The version is not changed. */
   async setRecordLock(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown, locked: boolean): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
