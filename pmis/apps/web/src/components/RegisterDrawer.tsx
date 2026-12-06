@@ -13,6 +13,7 @@ import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVers
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
+import { useSetRecordMilestone } from '@/api/milestones';
 import type { Page, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
@@ -40,6 +41,7 @@ import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
 import { LabelPicker } from './LabelPicker';
+import MilestoneToggle from './MilestoneToggle';
 import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
@@ -155,6 +157,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const session = useSession().data;
   const matrix = useMatrix().data;
   const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
+  const setMs = useSetRecordMilestone(key, record?.id ?? '');
   const hist = useRecordHistory(key, record?.id ?? null);
   const comments = useRegisterComments(key, record?.id ?? '', !!record?.region_id);
   const addComment = useAddRegisterComment(key, record?.id ?? '');
@@ -430,6 +433,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
 
         {record && <LabelPicker kind="register_record" refId={record.id} context={rk} />}
+        {record && <div><MilestoneToggle marked={record.is_milestone === true} canEdit={record.can_mark_milestone === true} pending={setMs.isPending} onToggle={(v) => setMs.mutate(v, { onError: fail })} /></div>}
         <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...(dd.template_tokens ? resolveTokens(d, { today: new Date().toLocaleDateString('en-CA'), me: session?.user?.id ?? null }) : d) })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
         {derivedNow.length > 0 && <p className="text-xs text-mute" data-testid="derived-note">{t('ui.dd_suggested', { fields: derivedNow.map((c) => rawDef.fields.find((f) => f.code === c)?.label_en ?? c).join(', ') })}</p>}
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5" noValidate>
