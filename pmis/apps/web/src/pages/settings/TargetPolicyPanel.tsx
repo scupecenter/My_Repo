@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useDashboardTargetPolicy, useSetDashboardTargetPolicy } from "@/api/settings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { QueryFallback } from '@/components/States';
 
 /**
  * Dashboard settings (contract 0.15.367, migration 0524): the targets are derived from the scope and nobody types them. The typed numbers below are an
@@ -14,7 +15,7 @@ export function TargetPolicyPanel() {
   const q = useDashboardTargetPolicy();
   const set = useSetDashboardTargetPolicy();
   const [open, setOpen] = useState(false);
-  if (!q.data) return null;
+  if (!q.data) return <QueryFallback queries={[q]} testid="tp-loading" />;
   const cur = q.data;
   return (
     <fieldset className="rounded-md border border-line p-3" data-testid="dsettings-policy">

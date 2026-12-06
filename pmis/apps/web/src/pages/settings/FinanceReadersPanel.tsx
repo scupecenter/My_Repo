@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useFinanceReaders, useSetFinanceReaders } from "@/api/settings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { QueryFallback } from '@/components/States';
 
 /**
  * Dashboard settings, item 9 (contract 0.15.206, migration 0307): who sees the restricted financial summary card. Off by
@@ -16,7 +17,7 @@ export function FinanceReadersPanel() {
   const set = useSetFinanceReaders();
   const [draft, setDraft] = useState<{ enabled: boolean; roles: string[] } | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return null;
+  if (!q.data) return <QueryFallback queries={[q]} testid="fr-loading" />;
   const cur = q.data;
   const v = draft ?? { enabled: cur.enabled, roles: cur.role_codes };
   const same = v.enabled === cur.enabled && [...v.roles].sort().join(",") === [...cur.role_codes].sort().join(",");
