@@ -384,7 +384,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.539: the media geotag
       'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail', 'GET /media/geo/settings',
       'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan', 'POST /media/exports', 'GET /media/exports/:id',
-      'GET /media/exports/:id/download', 'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/security-locks', 'PUT /settings/security-locks',
+      'GET /media/exports/:id/download', 'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/warehouse-lots', 'PUT /settings/warehouse-lots', 'GET /warehouse/stock/lots', 'GET /warehouse/lots/suggest', 'GET /settings/security-locks', 'PUT /settings/security-locks',
       'GET /settings/access-explanation', 'GET /settings/access-review', 'GET /settings/view-log-settings', 'PUT /settings/view-log-settings', 'GET /settings/view-log',
       'GET /settings/security-pages-access', 'GET /settings/security-role-access', 'PUT /settings/security-role-access', 'GET /settings/download-locks', 'PUT /settings/download-locks',
       'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke',
@@ -407,7 +407,7 @@ describe('hybrid mode list', () => {
       'GET /registers/site-linked/:site_id', 'GET /registers/links/orphans', 'GET /registers/:key/links', 'GET /registers/:key/link-suggest/:field', 'GET /registers/:key/link-options/:field',
       'GET /registers/:key/save-warnings', 'GET /registers/invoices/order-options', 'GET /registers/invoices/supplier-options', 'GET /settings/register-rules', 'PUT /settings/register-rules/:key',
       'GET /settings/task-source-rules', 'PUT /settings/task-source-rules', 'GET /settings/register-links', 'PUT /settings/register-links', 'GET /settings/link-fills',
-      'PUT /settings/link-fills', 'GET /settings/register-state', 'PUT /settings/register-state/:key', 'GET /registers/issues/risk-options', 'GET /registers/risks/:entity_id/issues',
+      'PUT /settings/link-fills', 'GET /settings/register-state', 'PUT /settings/register-state/:key', 'GET /registers/issues/risk-options', 'GET /registers/risks/:entity_id/issues', 'POST /registers/risks/:entity_id/create-issues',
       'GET /registers/procurement/:entity_id/receipts', 'GET /registers/:key/:entity_id/related', 'GET /entities/:kind/:id/related', 'GET /registers/contractor-companies', 'POST /registers/hlc/legacy-migration',
       'GET /registers/:key/fields', 'POST /registers/:key/fields', 'PUT /registers/:key/fields-order', 'GET /registers/:key/fields/:code/impact', 'PATCH /registers/:key/fields/:code',
       'PUT /registers/:key/fields/:code/default', 'PUT /registers/:key/fields/:code/prefill-from-last', 'DELETE /registers/:key/fields/:code', 'POST /registers/:key/sections', 'PATCH /registers/:key/sections/:id',
