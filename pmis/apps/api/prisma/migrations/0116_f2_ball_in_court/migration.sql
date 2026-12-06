@@ -8,7 +8,7 @@
 --      updated_at is only the fallback for a task with none of these, because system recalculations (sla_recalc_open after a holiday change) also
 --      move it. The audit log is readable only by the definer role, so this is a SECURITY DEFINER read that answers null for a task outside the
 --      caller's regions (B3): it reveals one timestamp of a task the caller may already read.
---   2. task_stale_idle_days(): the idle limit of the stale flag. It reuses the existing setting stale_idle_days of dashboard.settings (CLAUDE.md
+--   2. task_stale_idle_days(): the idle limit of the stale flag. It reuses the existing setting stale_idle_days of dashboard.settings (project rules
 --      B12b: "a task idle for N working days (default 2, a setting) alerts the lead"; migration 0113), so the badge and the dashboard counter agree.
 
 -- ---------------------------------------------------------------------------------------------------------------------

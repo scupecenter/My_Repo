@@ -25,11 +25,8 @@ Rules:
 - Never use the characters U+2014 or U+2015 anywhere. Use commas, colons, parentheses or a hyphen.
 - Synthetic data only, no secrets.
 - Git: branch claude/<your-topic>. Before pushing: `git fetch origin main` then rebase on origin/main. Commit message ends with:
-  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-  Claude-Session: https://claude.ai/code/session_019NAoB1sDizLTTwpw28UM6f
   Push: `git push -u origin claude/<your-topic>`.
 - PR via REST (GraphQL blocked): `gh api repos/scupecenter/My_Repo/pulls -f title=... -f head=claude/<topic> -f base=main -f body=...`. Body sections: What changed / Security / How it was tested / Open. Body ends with:
-  🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
   https://claude.ai/code/session_019NAoB1sDizLTTwpw28UM6f
   Then a PR comment (gh api repos/scupecenter/My_Repo/issues/<n>/comments -f body=...) pointing the reviewer to parts needing careful human review (permissions, migrations, step-up, grants).

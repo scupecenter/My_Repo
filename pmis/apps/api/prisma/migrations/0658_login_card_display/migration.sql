@@ -1,4 +1,4 @@
--- 0658: login card display settings (Settings > Screens > Login page; proposal item 13, owner asks Instinct to own the spec, 2026-11-28).
+-- 0658: login card display settings (Settings > Screens > Login page; proposal item 13, owner specification, 2026-11-28).
 -- Mirror of this file: apps/api/prisma/migrations/0658_login_card_display/migration.sql (kept byte-identical).
 --
 -- WHAT. ui.login_page gains render-only fields: show_remember, show_language_switch, show_theme_switch, show_help (booleans, default true) and a

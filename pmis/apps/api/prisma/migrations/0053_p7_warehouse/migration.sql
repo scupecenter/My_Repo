@@ -110,7 +110,7 @@ CREATE TABLE doc_number_issues (
   issued_by   UUID,
   issued_at   TIMESTAMPTZ(6) NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE doc_number_issues IS 'Every number a sequence issued. A number is never issued twice, even when its document is voided (CLAUDE.md "Numbers are never reused or deleted").';
+COMMENT ON TABLE doc_number_issues IS 'Every number a sequence issued. A number is never issued twice, even when its document is voided (project rules "Numbers are never reused or deleted").';
 CREATE INDEX doc_number_issues_lower_idx ON doc_number_issues (lower(number));
 
 CREATE TABLE warehouse_region_vendors (

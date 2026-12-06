@@ -1,4 +1,4 @@
--- 0032_two_levels: the owner decision of 2026-11-01 (CLAUDE.md "Two approval levels"): every task, register record and Dismantle part has exactly two levels,
+-- 0032_two_levels: the owner decision of 2026-11-01 (project rules "Two approval levels"): every task, register record and Dismantle part has exactly two levels,
 -- L1 = Data Entry and L2 = Data Reviewer & Approver. The number of levels is no longer configurable.
 -- Mirror: db/sql/031_two_levels.sql (kept identical to prisma/migrations/0032_two_levels/migration.sql).
 --

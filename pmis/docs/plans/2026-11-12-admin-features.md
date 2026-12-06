@@ -74,7 +74,7 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 
 ## الاستئناف من أي مكان (عند توقف الحد الأسبوعي)
 كل ما يلزم موجود في المستودع، ولا يعتمد شيء على هذه الجلسة.
-1. استنسخ المستودع وشغّل Claude Code من مجلده:
+1. استنسخ المستودع وشغّل Scope Center من مجلده:
    `git clone https://github.com/scupecenter/My_Repo && cd My_Repo && claude`
 2. اطلب منه: «اقرأ `pmis/docs/plans/2026-11-12-admin-features.md` وتعليمات `pmis/docs/plans/2026-11-12-admin-features-agent-brief.md`، ثم أكمل الـ PRs غير المدموجة».
 3. لكل خاصية غير مدموجة: `git checkout <الفرع>` من جدول التوزيع، ثم اقرأ قائمة «Progress» في وصف الـ PR و`git log`، وأكمل ما لم يُعلَّم فقط.
