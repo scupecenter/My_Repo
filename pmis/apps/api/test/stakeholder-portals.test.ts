@@ -78,14 +78,14 @@ describe('stakeholder portals (4257)', () => {
     expect(snap.status).toBe(200);
     const sites = snap.body.sites as Record<string, unknown>[];
     expect(sites).toHaveLength(1);
-    expect(sites[0].site_code).toBe('ZZ-PORT-1');
-    expect(sites[0].tasks_total).toBe(1);
-    expect(sites[0].tasks_open).toBe(1);
-    expect(sites[0].tasks_approved).toBe(0);
+    expect(sites[0]!.site_code).toBe('ZZ-PORT-1');
+    expect(sites[0]!.tasks_total).toBe(1);
+    expect(sites[0]!.tasks_open).toBe(1);
+    expect(sites[0]!.tasks_approved).toBe(0);
     const open = snap.body.open_tasks as Record<string, unknown>[];
     expect(open).toHaveLength(1);
-    expect(open[0].task).toBeTruthy();
-    expect(open[0].state).toBe('open');
+    expect(open[0]!.task).toBeTruthy();
+    expect(open[0]!.state).toBe('open');
     const docs = snap.body.documents as Record<string, unknown>[];
     // the two slots this test inserted (other slots may exist if the workflow auto-creates them)
     const docTypeCode = (await db.query(`SELECT code FROM document_types ORDER BY code LIMIT 1`)).rows[0].code as string;
@@ -96,7 +96,7 @@ describe('stakeholder portals (4257)', () => {
     expect(docRow.files).toBe(0);
     const regs = snap.body.registers as Record<string, unknown>[];
     expect(regs).toHaveLength(1);
-    expect(regs[0].records).toBe(1);
+    expect(regs[0]!.records).toBe(1);
 
     const audit = await db.query(
       `SELECT action FROM audit_log WHERE entity_type = 'stakeholder_portal' AND entity_id = $1 ORDER BY id`,
