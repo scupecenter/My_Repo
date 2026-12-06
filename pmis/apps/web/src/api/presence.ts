@@ -9,18 +9,19 @@ import { usePollMs } from './uiFeatures';
  * call removes it at once when the editor closes, and a poll (30 s, `X-PMIS-Live: 1`, so the timer never extends the idle timeout) lists the
  * other current editors. V1 covers register records (kind `record`). The interval is the setting ui.features polling.presence_seconds (0.15.849).
  */
-export type EditPresenceEditor = { id: string; display_name: string; employee_id: string | null; since: string };
+export type EditPresenceEditor = { id: string; display_name: string; employee_id: string | null; since: string; field?: string | null };
 
 const KEY = (kind: string, id: string) => ['edit-presence', kind, id] as const;
 const LIVE = { headers: { 'X-PMIS-Live': '1' } };
 
-export function useEditPresence(kind: 'record' | 'task', id: string | null | undefined, editing: boolean) {
+export function useEditPresence(kind: 'record' | 'task', id: string | null | undefined, editing: boolean, field?: string | null) {
   const qc = useQueryClient();
   const poll = usePollMs().presence;
   const active = editing && !!id;
   useEffect(() => {
     if (!active || !id) return;
-    const ping = () => void api.post('/presence/editing', { body: { kind, entity_id: id } }).catch(() => undefined);
+    // 0.15.1381: a cell edit (register grid) names the field; a whole-record edit leaves it out
+    const ping = () => void api.post('/presence/editing', { body: { kind, entity_id: id, ...(field ? { field } : {}) } }).catch(() => undefined);
     ping();
     const timer = window.setInterval(ping, poll);
     return () => {
@@ -28,7 +29,7 @@ export function useEditPresence(kind: 'record' | 'task', id: string | null | und
       void api.post('/presence/editing/stop', { body: { kind, entity_id: id } }).catch(() => undefined);
       void qc.invalidateQueries({ queryKey: KEY(kind, id) });
     };
-  }, [active, kind, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, kind, id, field]); // eslint-disable-line react-hooks/exhaustive-deps
   return useQuery({
     queryKey: KEY(kind, id ?? ''),
     enabled: !!id,
@@ -39,7 +40,7 @@ export function useEditPresence(kind: 'record' | 'task', id: string | null | und
 }
 
 /** Who is working (0.15.1372, migration 1372): one editor of one record of the register, with the record, since when, and the away flag. */
-export type RegisterPresenceEditor = { id: string; display_name: string; employee_id: string | null; record_id: string; record_label: string; since: string; away: boolean };
+export type RegisterPresenceEditor = { id: string; display_name: string; employee_id: string | null; record_id: string; record_label: string; since: string; away: boolean; field?: string | null };
 
 /**
  * The roster of one register (`GET /presence/editing/register`, contract 0.15.1372): the other people editing a record of it right now,

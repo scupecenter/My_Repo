@@ -29855,8 +29855,10 @@ export interface components {
             kind: "record" | "task";
             /** Format: uuid */
             entity_id: string;
+            /** @description 0.15.1381: the field the editor is on (a register grid cell edit sends it); omit for a whole-record edit. */
+            field?: string;
         };
-        /** @description 0.15.246: another current editor of the entity (migration 0345). */
+        /** @description 0.15.246: another current editor of the entity (migration 0345). 0.15.1381: `field` is the field they are on (null = the whole record). */
         EditPresenceEditor: {
             /** Format: uuid */
             id: string;
@@ -29867,6 +29869,8 @@ export interface components {
              * @description When this editing spell began.
              */
             since: string;
+            /** @description The field the editor is on (0.15.1381); null = the whole record. */
+            field: string | null;
         };
         /** @description 0.15.1372: a current editor of one register's records (migration 1372): who, on which record, since when, and away when idle. Only records the caller may already read. */
         EditPresenceRegisterEditor: {
@@ -29888,6 +29892,8 @@ export interface components {
             since: string;
             /** @description No real activity inside the presence window (the same window as Online now). */
             away: boolean;
+            /** @description The field the editor is on (0.15.1381); null = the whole record. */
+            field: string | null;
         };
         /** @description 0.15.245: one pinned home view (migration 0344). The card's counter is computed by the screen's own list endpoint for the caller. */
         HomeViewPin: {
