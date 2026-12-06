@@ -5,6 +5,7 @@ import { TIME_TRACKING_SEED, type UiTimeTracking } from '@/api/timeTracking';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -25,7 +26,7 @@ export function TimeTrackingSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="tts-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { time_tracking?: Partial<UiTimeTracking> };
   const v: UiTimeTracking = f ?? { ...TIME_TRACKING_SEED, ...saved.time_tracking };
   const num = (k: 'max_hours_per_day' | 'lock_days', min: number, max: number) => (
