@@ -53,7 +53,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
 
   /** The `jira` system-values group as flat config, with the catalogue defaults when nothing is set. */
   private async jiraConfig(): Promise<JiraConfig> {
-    const r = await this.db.tx.$queryRaw<{ j: { items: { key: string; value: unknown }[] }[] }[]>`SELECT system_values_json('jira'::text) AS j`;
+    const r = await this.db.tx.$queryRaw<{ j: { items: { key: string; value: unknown }[] } }[]>`SELECT system_values_json('jira'::text) AS j`;
     const items = r[0]!.j.items;
     const val = (k: string) => items.find((i) => i.key === k)?.value;
     return {
