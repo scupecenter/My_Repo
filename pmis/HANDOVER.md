@@ -210,6 +210,8 @@ The pending list (fixed, plan only — 6 items, not current execution):
 | 5 | Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST) | end phase, after merge |
 | 6 | End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) | end of the build |
 
+**Zero-missing proof (2026-12-06):** 170 closed-unmerged PRs accounted 170/170 — 20 in main, 64 carried by open PR, 84 partial resolved (24 artifact, 41 superseded, 19 substantive), 2 rejected artifacts; unverified 0 and substantive missing 0. Content proof is complete; carriers still require checking/audit/merge, and only one of duplicate carriers #2306/#3265 merges. Canonical Master row: `REVIEW-ZERO-MISSING-170`.
+
 Remaining six plan items — executor detail (items 1-6 above):
 
 Common conditions for all six: start only in the end phase on a frozen final candidate merged on `main`; record the candidate SHA in every report; take/verify a dated backup first; use synthetic/test data unless a step explicitly says otherwise; never put passwords, tokens, reset links or secret values in evidence; log every defect as a separate tracked item, fix it in a ready (non-draft) PR through checks/audit/merge, then retest on the new merged SHA; a candidate change restarts every affected check. No item below is executed, and none is removed from the plan, until its success criteria and evidence are complete and signed off.
