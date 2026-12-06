@@ -19,9 +19,13 @@ type Result = { ok: boolean; text?: string };
  * Web only: it reads the target through GET /sites/:id/tasks and GET /tasks/:id, shows a dry run of what would be written and what it would
  * replace, and writes with the normal PATCH /tasks/:id (rights, locks and audit are the server's; the status of the target is untouched).
  */
+/** Migration 1148 (repeatable tasks): a task is identified by its type code and its instance number (1 unless the type is repeatable). */
+const instOf = (x: { instance_no?: number }) => x.instance_no ?? 1;
+
 export function TaskCopyToSite({ task, open, onClose }: { task: TaskDetail; open: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
+  const inst = instOf(task);
   const [search, setSearch] = useState('');
   const [targets, setTargets] = useState<Target[]>([]);
   const [fields, setFields] = useState<Set<CopyField>>(() => new Set(COPY_FIELDS.filter((f) => sourceHas(task, f))));
@@ -37,10 +41,10 @@ export function TaskCopyToSite({ task, open, onClose }: { task: TaskDetail; open
   // the same task (same code) on each chosen site, read fresh so the dry run shows what is there now
   const reads = useQueries({
     queries: targets.map((x) => ({
-      queryKey: ['task-copy-target', x.id, task.task_code], staleTime: 0, gcTime: 0, enabled: open && results === null, retry: false,
+      queryKey: ['task-copy-target', x.id, task.task_code, inst], staleTime: 0, gcTime: 0, enabled: open && results === null, retry: false,
       queryFn: async (): Promise<TaskDetail | null> => {
         const g = await api.get<SiteTasks>(`/sites/${x.id}/tasks`);
-        const hit = g.stages.flatMap((s) => s.tasks).find((k) => k.task_code === task.task_code);
+        const hit = g.stages.flatMap((s) => s.tasks).find((k) => k.task_code === task.task_code && instOf(k as { instance_no?: number }) === inst);
         return hit ? api.get<TaskDetail>(`/tasks/${hit.id}`) : null;
       },
     })),
@@ -60,7 +64,7 @@ export function TaskCopyToSite({ task, open, onClose }: { task: TaskDetail; open
     const out: Record<string, Result> = {};
     for (const [i, x] of targets.entries()) {
       const p = plans[i], d = reads[i]?.data;
-      if (!p || p.status !== 'ready' || !d) { out[x.id] = { ok: false, text: t(`taskCopy.s_${p?.status ?? 'missing'}`) }; continue; }
+      if (!p || p.status !== 'ready' || !d) { out[x.id] = { ok: false, text: missingText(p?.status ?? 'missing') }; continue; }
       try { await api.patch(`/tasks/${d.id}`, { version: d.version, body: p.patch }); out[x.id] = { ok: true }; }
       catch (e) { out[x.id] = { ok: false, text: taskErrorMessage(t, e) || t('errors.generic') }; }
     }
@@ -71,8 +75,10 @@ export function TaskCopyToSite({ task, open, onClose }: { task: TaskDetail; open
 
   const label = (f: CopyField) => t(f === 'values' ? 'taskCopy.f_values' : f === 'planned_date' ? 'grid.plan' : f === 'actual_start' ? 'drawer.actual_start' : 'grid.actual');
   const done = results !== null;
+  // an instance above 1 is not created here (adding one needs the workflow editor right and a step-up): the target site must already have that number
+  const missingText = (st: string) => t(st === 'missing' && inst > 1 ? 'taskCopy.s_missing_instance' : `taskCopy.s_${st}`, { n: inst });
   return (
-    <FormDialog open={open} onClose={close} wide title={t('taskCopy.title', { site: task.site_code, code: task.task_code })} testid="task-copy" withReason={false}
+    <FormDialog open={open} onClose={close} wide title={t('taskCopy.title', { site: task.site_code, code: inst > 1 ? `${task.task_code} #${inst}` : task.task_code })} testid="task-copy" withReason={false}
       busy={busy} disabled={done || !writable.length || !fields.size} submitLabel={t('taskCopy.go', { n: writable.length })} onSubmit={() => void run()}>
       <p className="text-sm text-mute">{t('taskCopy.hint')}</p>
       <section aria-label={t('taskCopy.fields')} className="space-y-1 text-sm" data-testid="task-copy-fields">
@@ -105,7 +111,7 @@ export function TaskCopyToSite({ task, open, onClose }: { task: TaskDetail; open
             const p = plans[i]!, r = results?.[x.id];
             const detail = p.status === 'ready' || p.status === 'needs_overwrite'
               ? t('taskCopy.line_writes', { fields: p.writes.map(label).join(', ') }) + (p.overwrites.length ? ` · ${t('taskCopy.line_overwrites', { fields: p.overwrites.map(label).join(', ') })}` : '')
-              : t(`taskCopy.s_${p.status}`);
+              : missingText(p.status);
             return (
               <li key={x.id} data-testid={`task-copy-row-${x.code}`} data-status={r ? (r.ok ? 'done' : 'failed') : p.status} className="flex items-start gap-2 rounded-md border border-line p-2">
                 <span className="mono font-bold">{x.code}</span>
