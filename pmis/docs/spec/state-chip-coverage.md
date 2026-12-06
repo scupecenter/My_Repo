@@ -1,5 +1,7 @@
 # Status chip coverage (WH-25)
 
+Status (checked against main 2026-12-04): built in part: `StateChip` is used in `apps/web/src/components/RegisterViews.tsx`. Coverage per screen was not checked.
+
 ## What
 One StateChip component (components/TableKit.tsx) colours a state by its kind (open, wait, done, late, lock). It wraps the existing StatusChip, so shape, no-wrap and tooltip stay the same. Colours live in lib/stateKind.ts.
 

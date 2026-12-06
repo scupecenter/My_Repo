@@ -162,6 +162,8 @@ export const adminHandlers = [
   }),
 
   // ------------------------------------------------------------------ assignments
+  // Gap 33: the demo data names only real modules, so the list is empty.
+  http.get(`${B}/assignments/unknown-modules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], total: 0 }); }),
   http.get(`${B}/assignments`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url).searchParams, role = u.get('role_id'), user = u.get('user_id'), ended = u.get('include_ended') === 'true';
@@ -464,10 +466,10 @@ export const adminHandlers = [
     const label = kind === 'user' ? to && byId(to.employee_id).name_en : kind === 'role' ? roleOf(tid!)?.name_en : A().groups.find((x) => x.id === tid)?.name;
     if (!label) return bad(b.target_kind ? '/target_id' : '/to_user_id', 'not_found');
     if (b.scope === 'partial' && !b.rights?.length) return bad('/rights', 'required');
-    // Real API: a delegation cannot be limited to modules yet (module_codes is always [] on read).
-    if (b.module_codes?.length) return bad('/module_codes', 'not_supported');
+    // Real API (gap 34): module_codes limits a full delegation to every action on those modules; a partial one lists rights instead.
+    if (b.module_codes?.length && b.scope !== 'full') return bad('/module_codes', 'invalid');
     if (b.valid_to && b.valid_to < b.valid_from) return bad('/valid_to', 'before_valid_from');
-    const d = { id: crypto.randomUUID(), from: viewer()!.employee_id!, to: to?.employee_id ?? null, target_kind: kind, target_id: tid!, label, scope: b.scope, rights: b.scope === 'partial' ? b.rights! : [], region_codes: b.region_codes ?? [], module_codes: [], allow_redelegate: !!b.allow_redelegate, valid_from: b.valid_from, valid_to: b.valid_to ?? null, revoked_at: null, reason: b.reason!.trim() };
+    const d = { id: crypto.randomUUID(), from: viewer()!.employee_id!, to: to?.employee_id ?? null, target_kind: kind, target_id: tid!, label, scope: b.scope, rights: b.scope === 'partial' ? b.rights! : [], region_codes: b.region_codes ?? [], module_codes: b.module_codes ?? [], allow_redelegate: !!b.allow_redelegate, valid_from: b.valid_from, valid_to: b.valid_to ?? null, revoked_at: null, reason: b.reason!.trim() };
     A().delegations.push(d); save();
     return HttpResponse.json(delegationBody(d), { status: 201 });
   }),
@@ -526,7 +528,7 @@ export const adminHandlers = [
     const b = (await request.json()) as { scope: 'task' | 'site' | 'person'; task_id?: string; site_id?: string; from_user_id?: string; decision: 'reassign' | 'act_on_behalf' | 'keep'; to_user_id?: string; reason?: string; dry_run?: boolean };
     const r = noReason(b); if (r) return r;
     const from = b.from_user_id ? eOf(b.from_user_id) : undefined;
-    let tasks: MockTask[] = [];
+    let tasks: MockTask[];
     if (b.scope === 'task') { const t = b.task_id ? find(b.task_id) : undefined; if (!t) return problem(404, 'not_found', 'Task not found'); tasks = [t]; }
     else if (!from) return bad('/from_user_id', 'required');
     else tasks = tasksAll().filter((t) => heldBy(t, from) && t.state !== 'approved' && (b.scope === 'person' || t.site_id === b.site_id));
