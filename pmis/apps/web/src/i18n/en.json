@@ -610,6 +610,7 @@
     "late": "Late",
     "do_now": "Do now",
     "waiting": "Waiting on others",
+    "pool": "Claim pool",
     "nothing": "Nothing here",
     "empty_title": "You are all caught up",
     "empty_body": "No task is assigned to you in your regions.",
@@ -1890,6 +1891,14 @@
     "no_columns": "No date field is defined for this screen."
   },
   "cal": {
+    "engine_title": "Shared calendar engine",
+    "engine_on": "On. Working days are counted by the one shared engine.",
+    "engine_off": "Off. Every screen counts as it did before.",
+    "engine_note": "When on, the escalation of the notification policy counts working days with the default calendar, holidays taken out, and the dashboard calendar flag is read from the same engine.",
+    "engine_turn_on": "Turn the shared engine on",
+    "engine_turn_off": "Turn the shared engine off",
+    "engine_confirm_on": "Escalation will count holidays as non-working days. Write the reason.",
+    "engine_confirm_off": "Every screen goes back to the earlier counting. Write the reason.",
     "reminder_title": "Tentative holiday reminder",
     "reminder_note_one": "The System Admins are reminded {{count}} day before a tentative holiday.",
     "reminder_note_other": "The System Admins are reminded {{count}} days before a tentative holiday.",
@@ -4146,7 +4155,7 @@
     "empty_filtered": "No sites match the filters of this view.",
     "card_tools": {"csv": "Export this card as CSV", "note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
-    "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance."},
+    "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance.", "warranty": "Warranty and DLP", "warranty_sub": "{{expired}} ended, {{soon}} within {{days}} days", "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register."},
     "alerts_strip": {"title": "Alerts", "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.", "expired": "{{count}} expired", "soon": "{{count}} due within {{days}} days", "jobs": "{{count}} failed job run(s) in 24 hours", "links": "{{links}} link(s) with {{rows}} dangling row(s)", "none": "Nothing needs attention.", "team_certs": "Team safety certificates", "open_team_certs": "Open the Contractors register", "open_expiry": "Open the register", "open_jobs": "Open the job log", "open_links": "Open link health", "settings": "Expiry radar settings"},
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
@@ -7812,7 +7821,8 @@
       "t_moved": "Tasks moved",
       "t_renamed": "Tasks renamed",
       "t_relinked": "Tasks with new links",
-      "t_closing": "Closing task changed"
+      "t_closing": "Closing task changed",
+      "t_pool": "Claim pool changed"
     },
     "show_columns": "Show columns",
     "show_table": "Show all tasks as a table",
@@ -8579,6 +8589,7 @@
     "milestone": "Milestone",
     "closes_milestone": "This task closes the milestone (replaces the current closing task of the milestone)",
     "counts_toward": "Counts toward the milestone",
+    "claim_pool": "Can be picked from the pool",
     "save_general": "Save general",
     "move_to_ms": "Move to milestone",
     "order_deps": "Order and dependencies",
@@ -8658,6 +8669,7 @@
     "change_t_renamed": "Task renamed",
     "change_t_relinked": "Order changed",
     "change_t_closing": "Closing task changed",
+    "change_t_pool": "Claim pool changed",
     "change_sla_changed": "SLA changed",
     "change_weight_changed": "Weight changed",
     "new_column": "New Site Master column",
