@@ -1,25 +1,34 @@
 # STATUS
 
-Generated from the master list on 2026-12-06 (11:05 EET export). One row per item: current status and the pull requests carrying it. 4167 items.
+Generated from the master list on 2026-12-06 (11:05 EET export). One row per item: current status and the pull requests carrying it. 4168 items.
 
-## Remaining five plan items — executor detail
+## Remaining six plan items — executor detail
 
-Plan count is 5. The five end-phase items below are detailed so any executor can run them without guessing; OWASP system-wide compliance and security review is one item, and final tests include load test and penetration test as subpoints. Stage documents (PR #3364), identity census, Document Library final delete and level/point binding, and repository cleanup are executing now and are not plan items; see HANDOVER.md for their canonical state and do not duplicate their builds.
+Plan count is 6. The six end-phase items below are detailed so any executor can run them without guessing; OWASP system-wide compliance and security review and visual inspection Level 3 are separate items, and final tests include load test and penetration test as subpoints. Stage documents (PR #3364), identity census, Document Library final delete and level/point binding, and repository cleanup are executing now and are not plan items; see HANDOVER.md for their canonical state and do not duplicate their builds.
 
-Remaining five plan items — executor detail (items 1-5 above):
+Remaining six plan items — executor detail (items 1-6 above):
 
-Common conditions for all five: start only in the end phase on a frozen final candidate merged on `main`; record the candidate SHA in every report; take/verify a dated backup first; use synthetic/test data unless a step explicitly says otherwise; never put passwords, tokens, reset links or secret values in evidence; log every defect as a separate tracked item, fix it in a ready (non-draft) PR through checks/audit/merge, then retest on the new merged SHA; a candidate change restarts every affected check. No item below is executed, and none is removed from the plan, until its success criteria and evidence are complete and signed off.
+Common conditions for all six: start only in the end phase on a frozen final candidate merged on `main`; record the candidate SHA in every report; take/verify a dated backup first; use synthetic/test data unless a step explicitly says otherwise; never put passwords, tokens, reset links or secret values in evidence; log every defect as a separate tracked item, fix it in a ready (non-draft) PR through checks/audit/merge, then retest on the new merged SHA; a candidate change restarts every affected check. No item below is executed, and none is removed from the plan, until its success criteria and evidence are complete and signed off.
 
 1. **OWASP system-wide compliance and security review (SEC-OWASP) — one item only.**
-   - Decision: Ahmed, 2026-12-06 13:53 EET — the whole system follows OWASP guidelines. This replaces the former standalone ASVS Level 3 plan item; plan count remains 5 and there is no duplicate item. ASVS is OWASP's Application Security Verification Standard, so it is a reference within OWASP guidance, not a separate competing plan item.
+   - Decision: Ahmed final clarification, 2026-12-06 13:58 EET — keep BOTH visual inspection Level 3 (HOLD-VISUAL-L3, separate) and full OWASP as the system-wide security standard; plan count is 6. ASVS Level 3 security is inside OWASP (ASVS is OWASP's Application Security Verification Standard; cumulative L1 70, L2 253, L3 345 requirements) and is not the visual item. Full OWASP package: Top 10:2025 (10 categories, 248 CWE attachments), ASVS 5.0.0 (17 chapters, 345 requirements), API Security Top 10:2023, MASVS/MASTG/MASWE for SiteConnect, WSTG, Cheat Sheet Series and Proactive Controls, Dependency-Check/supply-chain and SAMM where applicable; ZAP remains HOLD-ZAP, not duplicated here.
    - Goal: prove the whole final merged system follows applicable OWASP guidelines, or document each non-applicable control with rationale.
    - Prerequisites: build/feature freeze; candidate merged on `main` with recorded SHA and green checks; architecture, data-flow, roles/permissions and deployment configuration available; test accounts for every role; backup taken; final-test/ZAP findings available or run in parallel without changing the candidate mid-review.
-   - Steps: record SHA, scope, environments and exclusions; map applicable OWASP guidance (including Top 10, API Security Top 10, ASVS, WSTG and Cheat Sheet Series) to applicable/not-applicable with rationale; assess architecture, authentication, session, access control, validation/encoding, cryptography, error handling/logging, data protection, communications, malicious code, business logic, files/resources, API/web service and configuration controls by code/config review plus manual negative tests; verify RLS/grants, least privilege, secrets handling, audit trails and secure defaults directly; log each finding with severity, affected OWASP guidance/control, reproduction and owner; fix in separate ready PRs (never weaken a control to pass); retest every fix on the new merged SHA and update the matrix.
+   - Steps: record SHA, scope, environments and exclusions; map the full OWASP package (Top 10:2025 with all 248 CWE attachments, ASVS 5.0.0 through Level 3, API Security Top 10:2023, MASVS/MASTG/MASWE where applicable, WSTG, Cheat Sheet Series/Proactive Controls, Dependency-Check/supply-chain and SAMM where applicable) to applicable/not-applicable with rationale; assess architecture, authentication, session, access control, validation/encoding, cryptography, error handling/logging, data protection, communications, malicious code, business logic, files/resources, API/web service and configuration controls by code/config review plus manual negative tests; verify RLS/grants, least privilege, secrets handling, audit trails and secure defaults directly; log each finding with severity, affected OWASP guidance/control, reproduction and owner; fix in separate ready PRs (never weaken a control to pass); retest every fix on the new merged SHA and update the matrix.
    - Conditions: read-only review first; no production data or secret values in evidence; no deploy.
    - Success criteria: 100% of applicable OWASP guidance/controls assessed; zero open critical/high findings; every applicable control passes; not-applicable items have written rationale; medium/low findings fixed or formally accepted with owner and date.
    - Evidence: dated OWASP compliance matrix (guidance/control/result/method/candidate SHA), findings register, retest results and final sign-off note.
 
-2. **Final tests and end reviews (HOLD-FINAL-TESTS) — one umbrella item; load test and penetration test are subpoints here, not separate plan items.**
+2. **Visual inspection Level 3 (HOLD-VISUAL-L3) — one separate item.**
+   - Decision: Ahmed final clarification, 2026-12-06 13:58 EET — keep BOTH visual inspection Level 3 and full OWASP. This visual item is separate from ASVS Level 3 security, which is inside SEC-OWASP.
+   - Goal: prove every in-scope screen/flow is visually correct and usable in Arabic/English, RTL/LTR, light/dark and agreed viewports/devices on the final merged candidate.
+   - Prerequisites: build/feature freeze; candidate merged on `main` with recorded SHA and green checks; screen/flow inventory, roles/permissions, test data/accounts and agreed viewports/devices available; dated backup taken.
+   - Steps: inventory every screen, dialog, state (empty/loading/error/success/permission-denied), print/export view and SiteConnect surface; capture/inspect EN/AR, RTL/LTR, light/dark and agreed desktop/tablet/mobile sizes; check layout, overlap/clipping, alignment, typography, contrast, focus/keyboard visibility, icons, tables/forms/charts, dates/numbers/bidi and responsive behaviour; log each defect with screen, viewport, language/theme, screenshot evidence, severity and owner; fix in separate ready PRs; re-inspect every fix and affected screens on the new merged SHA.
+   - Conditions: end phase only; synthetic/test data; no secret values or personal data in screenshots/evidence; no deploy.
+   - Success criteria: 100% of in-scope screens/flows/states inspected; zero open critical/high visual defects; medium/low defects fixed or formally accepted with owner and date; final sign-off recorded.
+   - Evidence: dated visual-inspection matrix (screen/state/language/theme/viewport/result/SHA), screenshot set, defect register, retest results and sign-off.
+
+3. **Final tests and end reviews (HOLD-FINAL-TESTS) — one umbrella item; load test and penetration test are subpoints here, not separate plan items.**
    - Goal: prove the complete merged system is functionally correct, secure, data-safe and performant before acceptance.
    - Prerequisites: all agreed build items merged; candidate SHA frozen/recorded; green checks on `main`; isolated test environment restored from a dated backup with representative data volume; test accounts/roles/data prepared; monitoring/logging available; rollback/backup verified; written approval and window for load and penetration testing.
    - Steps: (a) functional — full API/web/unit/e2e suites plus critical journeys in Arabic/English RTL, permissions, workflow, registers, documents, dashboards, notifications and settings; (b) security — negative auth/session/access tests, RLS/grant checks, input/file/API abuse cases, dependency/secret scans; (c) database — migration replay from empty and from backup, seed, constraints/triggers/RLS, backup/restore and data-integrity checks; (d) performance — key pages/APIs/exports/reports against agreed budgets, recording p95 latency, error rate and resource use; (e) load test on the real server — ramp to agreed peak and sustained load with a realistic mix, watch CPU/memory/DB locks/queues, stop on agreed abort thresholds, verify recovery and data integrity; (f) penetration test — authorised scope/rules of engagement, authenticated and unauthenticated testing, exploit only to prove impact, no data destruction/exfiltration, report and retest fixes; (g) end reviews — results, defects, documentation, settings, backups and acceptance checklist reviewed with the owner.
@@ -27,7 +36,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
    - Success criteria: all critical journeys pass; zero open critical/high defects; database restore proven; performance/load budgets met at agreed peak with no data loss/corruption; penetration findings fixed and retested or formally accepted; end review signed off.
    - Evidence: dated report per subpoint with candidate SHA, environment, data volume, scenarios, pass/fail counts, metrics, findings, retests and sign-off.
 
-3. **OWASP ZAP automated scan on a local demo copy (HOLD-ZAP).**
+4. **OWASP ZAP automated scan on a local demo copy (HOLD-ZAP).**
    - Goal: find web/API vulnerabilities by dynamic scanning without touching production.
    - Prerequisites: candidate merged, SHA recorded; local demo copy built from that SHA with synthetic data only; demo accounts for each role; ZAP updated; scope, excluded destructive actions and rate limits defined; demo snapshot taken.
    - Steps: start the demo copy and verify version/SHA and synthetic-data-only state; configure authenticated and unauthenticated ZAP contexts for web and API; spider/crawl, then passive and active scans with agreed policies; manually confirm every alert to remove false positives; record confirmed findings by severity with URL/parameter, evidence and reproduction; fix in separate ready PRs; rebuild the demo copy from the new merged SHA and rescan.
@@ -35,7 +44,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
    - Success criteria: full in-scope crawl/scan for authenticated and unauthenticated contexts; zero confirmed critical/high alerts; medium/low alerts fixed or documented false-positive/accepted with rationale; rescan on the fixed SHA proves closure.
    - Evidence: dated ZAP reports, scan configuration, candidate SHA, confirmed-findings register and rescan report.
 
-4. **Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST).**
+5. **Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST).**
    - Goal: prove a real user can request a reset, receive the email through the configured SMTP service, and set a new password safely.
    - Prerequisites: reset work merged, SHA recorded; SMTP configured by an administrator with secrets in the approved vault/settings (never in files/evidence); dedicated test mailbox and test user; SPF/DKIM/DMARC checked where applicable; expiry, rate-limit, audit and notification settings recorded; disable/rollback switch known.
    - Steps: request a reset for the test user, recording time/response/audit entry without exposing the token; verify delivery, sender, subject, Arabic/English text, link domain and expiry; open the link once, set a compliant new password, sign in with it; verify the old password fails, the used link cannot be reused, an expired link fails, and repeated requests are rate-limited without account enumeration; verify session/token handling per policy and complete audit/notification records; repeat once after any fix on the new merged SHA.
@@ -43,9 +52,9 @@ Common conditions for all five: start only in the end phase on a frozen final ca
    - Success criteria: delivery within the agreed time; reset and sign-in succeed once; reuse/expiry/rate-limit/enumeration checks pass; audit complete; no secret exposed.
    - Evidence: dated checklist with candidate SHA, timestamps, delivery result, pass/fail per check and redacted screenshots/log references only.
 
-5. **End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) — one unified item, no duplicate rows.**
+6. **End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) — one unified item, no duplicate rows.**
    - Goal: close the four end-of-work review points with evidence, or convert any real remaining gap into a tracked execution item.
-   - Prerequisites: build complete, candidate merged with SHA recorded; final-test, ZAP and OWASP review results available; source definition/record for each of m102, m109, m111, m112 retrieved and quoted in the review note; owner/reviewer assigned.
+   - Prerequisites: build complete, candidate merged with SHA recorded; final-test, ZAP, OWASP and visual Level 3 review results available; source definition/record for each of m102, m109, m111, m112 retrieved and quoted in the review note; owner/reviewer assigned.
    - Steps: for each code separately, state its original requirement, scope and acceptance criterion from the source record — if a definition cannot be found, stop that subpoint and escalate for owner clarification, do not invent scope; check the merged system, settings, documents and evidence against that criterion; mark each subpoint pass, fail or not-applicable with rationale; for every fail, create/link one tracked execution item with owner and ready-PR carrier, fix, merge and retest; update documents/settings only through the normal ready-PR route; obtain final owner sign-off for all four.
    - Conditions: one master row only; no silent scope change; no closing on assumption; any new build follows full-features/full-settings, ready PR, checks, audit and merge gates.
    - Success criteria: each of m102, m109, m111, m112 has a written verdict with evidence; zero unresolved fails; converted gaps merged and retested; owner sign-off recorded.
@@ -702,6 +711,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 | HOLD-REC-4-8-RISKS-AFFECTED-SITES | In progress | #3323 |
 | HOLD-REC-4-8-RISKS-APPETITE | In progress | #3323 |
 | HOLD-REC-4-8-STRUCTURAL | Superseded |  |
+| HOLD-VISUAL-L3 | Plan |  |
 | HOLD-ZAP | Plan |  |
 | I18N-ALL-HEADS | In progress | #2557 #2559 #2560 #2562 #2563 #2572 #2575 |
 | I18N-ERRORS-ALL | In progress | #2708 open |
