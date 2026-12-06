@@ -235,6 +235,8 @@ import { AlertRulesController } from './settings/alert-rules.controller';
 import { AlertRulesService } from './settings/alert-rules.service';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
+import { TaskTriggerRulesController } from './settings/task-trigger-rules.controller';
+import { TaskTriggerRulesService } from './settings/task-trigger-rules.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';
 import { HistoricalWaiverService } from './settings/historical-waiver.service';
 import { DataResetController } from './settings/data-reset.controller';
@@ -364,6 +366,7 @@ StartChecklistController,
       JobRegistryController, LinkFillsController,
       WeeklyDraftController, 
 LinkTriggersController, 
+      TaskTriggerRulesController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
@@ -434,6 +437,7 @@ StartChecklistService,
       JobRegistryService, LinkFillsService,
       WeeklyDraftService, 
 LinkTriggersService, 
+      TaskTriggerRulesService,
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards

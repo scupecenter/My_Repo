@@ -12,6 +12,7 @@ const EXACT: Record<string, string> = {
   "Approval escalated": "t_approval_escalated",
   "Task idle": "t_task_idle",
   "Test notification": "t_test_notification",
+  "A task rule opened a draft": "t_a_task_rule_opened_a_draft",
   "Level has no holder": "t_level_has_no_holder",
   "No holder for a task level": "t_no_holder_for_a_task_level",
   "No holder for a register level": "t_no_holder_for_a_register_level",
@@ -99,6 +100,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
   [/^A field trip request needs attention: (.+)$/, 'p_field_trip_needs_attention'],
+  [/^Task: (.*)$/, 'p_task_rule_task'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {
