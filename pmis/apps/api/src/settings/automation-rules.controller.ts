@@ -6,6 +6,16 @@ import { AutomationRulesService } from './automation-rules.service';
 export class AutomationRulesController {
   constructor(private readonly svc: AutomationRulesService) {}
 
+  @Get('settings/automation-builder')
+  builder() {
+    return this.svc.builder();
+  }
+
+  @Put('settings/automation-builder')
+  setBuilder(@Body() body: unknown) {
+    return this.svc.setBuilder(body);
+  }
+
   @Get('settings/automation-rules')
   get() {
     return this.svc.get();
