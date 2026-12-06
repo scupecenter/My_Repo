@@ -276,7 +276,8 @@ describe('Template entry', () => {
     await screen.findByTestId('page-register-batch');
     await waitFor(() => expect(screen.getByTestId('batch-count-held')).toHaveTextContent('1 held'));
     expect(screen.getByTestId('batch-held')).toHaveTextContent('1 row waits for the previous version');
-    expect(screen.getByTestId('batch-decision-5')).toHaveTextContent('Held: previous version open');
+    // the rows load after the batch header: wait for them (a slow CI worker renders the page shell first)
+    expect(await screen.findByTestId('batch-decision-5')).toHaveTextContent('Held: previous version open');
     await u.click(screen.getByTestId('batch-submit'));
     await waitFor(() => expect(screen.getByTestId('batch-status')).toHaveTextContent('In approval'));
     expect(screen.getByTestId('batch-outcome-held')).toHaveTextContent('1 row is held');
