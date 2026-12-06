@@ -9,7 +9,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('tech_queries.policy',
-  '{"enabled": false, "review_sla_days": 14, "warn_days": [3, 1], "block_linked_task": true, "expiry_lead_days": [14, 7, 3, 1], "open_statuses": ["Open", "Submitted", "Rejected"]}'::jsonb,
+  '{"enabled": false, "review_sla_days": 14, "warn_days": [3, 1], "block_linked_task": true, "expiry_lead_days": [14, 7, 3, 1], "open_statuses": ["Open", "Submitted", "Rejected"], "version": 0}'::jsonb,
   'Technical Queries & Submittals policy (8104): review SLA clock, warnings, linked-task blocking and expiry lead days. Off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -111,5 +111,105 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION tech_query_sla_state(uuid), tech_query_task_blocked(uuid, text) TO pmis_app;
     REVOKE ALL ON FUNCTION tech_queries_policy(), tech_queries_sla_scan() FROM pmis_app;
+  END IF;
+END $$;
+
+-- Settings UI exposure + hourly tick wiring (completeness): the policy above is edited through
+-- GET/PUT /settings/tech-queries-policy (doors below, admin.settings, reason, If-Match, audit),
+-- and tech_queries_sla_scan() is called by the hourly notif_policy_tick (patched in place, the
+-- 1570 pattern). The scan itself stays off unless tech_queries.policy.enabled is true; in-app only.
+CREATE OR REPLACE FUNCTION tech_queries_policy_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE; v jsonb;
+BEGIN
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'tech queries policy: System Admin or a delegation covering admin.settings required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'tech_queries.policy';
+  v := coalesce(s.value, '{}'::jsonb);
+  RETURN jsonb_build_object(
+    'enabled', coalesce((v ->> 'enabled')::boolean, false),
+    'review_sla_days', coalesce((v ->> 'review_sla_days')::integer, 14),
+    'warn_days', coalesce(v -> 'warn_days', '[3,1]'::jsonb),
+    'block_linked_task', coalesce((v ->> 'block_linked_task')::boolean, true),
+    'expiry_lead_days', coalesce(v -> 'expiry_lead_days', '[14,7,3,1]'::jsonb),
+    'open_statuses', coalesce(v -> 'open_statuses', '["Open","Submitted","Rejected"]'::jsonb),
+    'version', coalesce((v ->> 'version')::integer, 0))
+    || CASE WHEN s.key IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('updated_at', s.updated_at) END
+    || CASE WHEN s.updated_by IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('updated_by', public.wfe_user_ref(s.updated_by)) END;
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_set_tech_queries_policy(p_body jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; errs jsonb := '[]'::jsonb; k text; x jsonb; i integer; before jsonb; after jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  cur := public.tech_queries_policy_json();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.') || '[]'::jsonb));
+  END IF;
+  FOR k IN SELECT jsonb_object_keys(p_body) LOOP
+    x := p_body -> k;
+    IF k IN ('enabled', 'block_linked_task') THEN
+      IF jsonb_typeof(x) <> 'boolean' THEN errs := errs || public.reg_err_item('/' || k, 'invalid', 'true or false.'); END IF;
+    ELSIF k = 'review_sla_days' THEN
+      IF jsonb_typeof(x) <> 'number' OR (x #>> '{}') !~ '^[0-9]+$' OR (x #>> '{}')::integer NOT BETWEEN 1 AND 90 THEN
+        errs := errs || public.reg_err_item('/review_sla_days', 'invalid', 'A whole number from 1 to 90.'); END IF;
+    ELSIF k IN ('warn_days', 'expiry_lead_days') THEN
+      IF jsonb_typeof(x) <> 'array' OR jsonb_array_length(x) NOT BETWEEN 1 AND 6 THEN
+        errs := errs || public.reg_err_item('/' || k, 'invalid', '1 to 6 whole numbers from 0 to 90.');
+      ELSE
+        FOR i IN 0 .. jsonb_array_length(x) - 1 LOOP
+          IF jsonb_typeof(x -> i) <> 'number' OR ((x -> i) #>> '{}') !~ '^[0-9]+$' OR ((x -> i) #>> '{}')::integer > 90 THEN
+            errs := errs || public.reg_err_item('/' || k || '/' || i, 'invalid', 'A whole number from 0 to 90.'); END IF;
+        END LOOP;
+      END IF;
+    ELSIF k = 'open_statuses' THEN
+      IF jsonb_typeof(x) <> 'array' OR jsonb_array_length(x) NOT BETWEEN 1 AND 10 THEN
+        errs := errs || public.reg_err_item('/open_statuses', 'invalid', '1 to 10 status names.');
+      ELSE
+        FOR i IN 0 .. jsonb_array_length(x) - 1 LOOP
+          IF jsonb_typeof(x -> i) <> 'string' OR length(btrim(x ->> i)) NOT BETWEEN 1 AND 40 THEN
+            errs := errs || public.reg_err_item('/open_statuses/' || i, 'invalid', 'A status name of 1 to 40 characters.'); END IF;
+        END LOOP;
+      END IF;
+    ELSE
+      errs := errs || public.reg_err_item('/' || k, 'unknown_key', 'Unknown key.');
+    END IF;
+  END LOOP;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  before := cur - 'updated_at' - 'updated_by';
+  after := (cur - 'updated_at' - 'updated_by') || p_body || jsonb_build_object('version', (cur ->> 'version')::integer + 1);
+  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+  VALUES ('tech_queries.policy', after, 'Technical Queries & Submittals policy (8104): review SLA clock, warnings, linked-task blocking and expiry lead days. Off by default.', public.app_actor(), clock_timestamp())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+  PERFORM public.log_audit_write('tech_queries_policy_update', 'setting', 'tech_queries.policy', before, after, btrim(p_reason));
+  RETURN public.tech_queries_policy_json();
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['tech_queries_policy_json()', 'admin_set_tech_queries_policy(jsonb,text,integer)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Hourly tick: the notification policy tick calls the SLA scan (in-app only; the scan returns 0
+-- while tech_queries.policy.enabled is false, which is the seeded default).
+DO $$
+DECLARE def text; anchor text := E'  -- a level nobody can act on:';
+BEGIN
+  def := pg_get_functiondef('public.notif_policy_tick(timestamptz)'::regprocedure);
+  IF position('tech_queries_sla_scan' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_policy_tick: the no_holder anchor (0529) was not found'; END IF;
+    EXECUTE replace(def, anchor, E'  IF enabled THEN PERFORM public.tech_queries_sla_scan(); END IF;\n' || anchor);
   END IF;
 END $$;
