@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SEARCH_GROUP_ORDER, useUnifiedGroup, useUnifiedOverview, type SearchGroup, type SearchHit, type SearchType } from '@/api/search';
@@ -52,7 +52,8 @@ export function UnifiedQuery() {
   const over = useUnifiedOverview(q, region);
   const pageSize = over.data?.page_size ?? 25;
   const group = useUnifiedGroup(q, open, region, pageSize);
-  useEffect(() => setTyped(q), [q]);
+  const [seenQ, setSeenQ] = useState(q);
+  if (seenQ !== q) { setSeenQ(q); setTyped(q); }
 
   const set = (patch: Record<string, string | null>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(patch)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
   const run = (text: string) => {

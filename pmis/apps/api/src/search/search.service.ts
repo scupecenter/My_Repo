@@ -151,7 +151,7 @@ export class SearchService {
       if (t && !tokens.some((x) => x.toUpperCase() === t.toUpperCase())) tokens.push(t);
     }
     const keys = tokens.map((t) => t.toUpperCase());
-    const regions = await this.regs(sc, 'sites', 'view');
+    const regions = await this.regs({ offset: 0, region: null }, 'sites', 'view');
     const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
     const rows = regions !== null && regions.length === 0 ? [] : await this.db.tx.$queryRaw<
       { id: string; site_code: string; name: string; region_id: number }[]
