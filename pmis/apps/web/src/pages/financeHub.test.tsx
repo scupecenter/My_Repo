@@ -125,6 +125,8 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId(`fh-budget-var-site-${site}`).className).not.toContain('text-lateInk');
     expect(screen.getByTestId(`fh-budget-var-party-${party}`)).toHaveTextContent('-LYD 11,000');
     expect(screen.getByTestId(`fh-budget-var-party-${party}`).className).toContain('text-lateInk');
+    // 2778: an invoice in another currency is listed under its contractor and never added to the line
+    expect(screen.getByTestId(`fh-budget-other-party-${party}`).textContent).toMatch(/1,200/);
     // Earned Value: a site line computes CPI and EAC (red when CPI < 1 or EAC above plan); a contractor line has none
     expect(screen.getByTestId(`fh-budget-cpi-site-${site}`)).toHaveTextContent('0.73');
     expect(screen.getByTestId(`fh-budget-cpi-site-${site}`).className).toContain('text-lateInk');
