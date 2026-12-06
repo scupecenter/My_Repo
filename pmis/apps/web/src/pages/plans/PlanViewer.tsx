@@ -61,7 +61,7 @@ export function PlanViewer() {
         const doc = await pdfjs.getDocument(planFileUrl(sheetId)).promise;
         const p = await doc.getPage(Math.min(page, doc.numPages));
         const vp = p.getViewport({ scale: 1.6 });
-        await p.render({ canvas: el, viewport: vp }).promise;
+        await p.render({ canvasContext: el.getContext('2d')!, viewport: vp }).promise;
         if (!dead) setSize({ w: vp.width, h: vp.height });
       })().catch(() => toast(t('plans.load_failed')));
     } else {
