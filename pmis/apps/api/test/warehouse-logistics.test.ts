@@ -48,6 +48,19 @@ describe("Reorder limits", () => {
   });
 });
 
+describe("Reorder maximum level (1518)", () => {
+  it("sets a maximum, refuses one under the level, and the list suggests maximum minus available", async () => {
+    expect((await admin.api.call("put", `/warehouse/reorder-limits/${itemId}`, { reorder_level: 10, reorder_qty: 5, reason: "Buffer" })).status).toBe(200);
+    const bad = await admin.api.call("put", `/warehouse/reorder-limits/${itemId}`, { reorder_level: 10, max_level: 4, reason: "Buffer" });
+    expect(bad.status).toBe(422);
+    expect((await admin.api.call("put", `/warehouse/reorder-limits/${itemId}`, { reorder_level: 10, max_level: 100, reason: "Buffer" })).status).toBe(200);
+    const row = (await viewer.api.call("get", "/warehouse/reorder-limits")).body.items.find((x: { item_id: string }) => x.item_id === itemId);
+    expect(row.max_level).toBe(100);
+    expect(row.suggested_qty).toBe(Math.max(100 - row.available, 0));
+    expect((await viewer.api.call("put", `/warehouse/reorder-limits/${itemId}`, { reorder_level: 10, max_level: 90, reason: "Buffer" })).status).toBe(403);
+  });
+});
+
 describe("Suppliers per item (1541)", () => {
   it("lists a supplier, prefers another (one preferred at most), removes one; only supplier parties; a viewer reads only", async () => {
     const mk = async (type: string) => (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Item sup ' || gen_random_uuid()::text, $1) RETURNING id::text AS id`, [type])).rows[0].id as string;

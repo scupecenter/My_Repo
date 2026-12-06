@@ -64,6 +64,7 @@ const limitPut = z
   .object({
     reorder_level: z.number().min(0).max(999_999_999).nullable(),
     reorder_qty: z.number().gt(0).max(999_999_999).nullable().optional(),
+    max_level: z.number().gt(0).max(999_999_999).nullable().optional(),
     reason,
   })
   .strict();
@@ -231,7 +232,8 @@ export class WarehouseConfigService {
     await this.access.requireRegions("warehouse", "view");
     const below = oneParam(q, "below") === "true";
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-      SELECT l.item_id::text AS item_id, i.item_code, i.name AS item_name, i.unit AS uom, l.reorder_level::float8 AS reorder_level, l.reorder_qty::float8 AS reorder_qty,
+      SELECT l.item_id::text AS item_id, i.item_code, i.name AS item_name, i.unit AS uom, l.reorder_level::float8 AS reorder_level, l.reorder_qty::float8 AS reorder_qty, l.max_level::float8 AS max_level,
+        CASE WHEN l.max_level IS NOT NULL THEN greatest(l.max_level - coalesce(s.available, 0), 0) ELSE l.reorder_qty END::float8 AS suggested_qty,
         coalesce(s.available, 0)::float8 AS available, (coalesce(s.available, 0) <= l.reorder_level) AS below_reorder, l.version
       FROM warehouse_reorder_limits l JOIN warehouse_items i ON i.id = l.item_id LEFT JOIN wh_stock_levels(NULL::uuid, NULL::uuid) s ON s.item_id = l.item_id
       WHERE i.is_active ${below ? Prisma.sql`AND coalesce(s.available, 0) <= l.reorder_level` : Prisma.empty}
@@ -252,9 +254,15 @@ export class WarehouseConfigService {
     if (!uuidSchema.safeParse(rawItem).success)
       throw problems.notFound("Unknown item.");
     const b = parse(limitPut, raw);
-    return this.call(
+    const saved = await this.call(
       Prisma.sql`SELECT admin_save_reorder_limit(${rawItem}::uuid, ${b.reorder_level}::numeric, ${b.reorder_qty ?? null}::numeric, ${b.reason}::text, ${version}::int) AS r`,
     );
+    // 1518: the optional maximum level (same transaction, same door); a cleared limit has no row left to hold one
+    if (b.reorder_level !== null && b.max_level !== undefined) {
+      await this.call(Prisma.sql`SELECT admin_save_reorder_max(${rawItem}::uuid, ${b.max_level}::numeric, ${b.reason}::text) AS r`);
+      return { ...(saved as object), max_level: b.max_level };
+    }
+    return saved;
   }
 
   // ------------------------------------------------------------------ supplier returns (RMA, contract 0.15.342)
