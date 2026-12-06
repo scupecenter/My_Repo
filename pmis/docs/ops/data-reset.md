@@ -482,6 +482,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| report_deliveries | KEEP | The Report Center delivery log (1631): what was sent, to how many, with the saved snapshot of each run. A record of what went out, never deleted. |
+| report_delivery_recipients | KEEP | One row per recipient of a delivery (1631), with the outcome of its mail; kept with the delivery. |
+| report_schedules | KEEP | The Report Center schedules (1632): removing one hides it (removed_at), the row stays. |
 
 ### MIXED
 
@@ -519,6 +522,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
+| time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
+| timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |
