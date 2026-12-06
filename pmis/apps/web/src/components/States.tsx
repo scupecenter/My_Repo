@@ -20,6 +20,20 @@ export function EmptyState({ title, hint, action, testid = 'state-empty' }: { ti
   return <div data-testid={testid} className={box}><Inbox size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{title}</p>{hint && <p className="text-sm">{hint}</p>}{action}</div>;
 }
 
+/** An empty list that says what to do next (N-120): the shared EmptyState with one or two next-step buttons. The first is the main step. A step that cannot run stays visible, off, with its reason as the hover hint. */
+export interface NextStep { id: string; label: string; onClick: () => void; disabled?: boolean; why?: string }
+export function EmptyNextAction({ title, hint, steps, testid = 'state-empty' }: { title: string; hint?: string; steps: NextStep[]; testid?: string }) {
+  return (
+    <EmptyState testid={testid} title={title} hint={hint} action={
+      <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+        {steps.map((st, i) => (
+          <button key={st.id} type="button" className={i === 0 ? 'btn btn-primary' : 'btn'} data-testid={`${testid}-${st.id}`} disabled={st.disabled} title={st.disabled ? st.why : undefined} onClick={st.onClick}>{st.label}</button>
+        ))}
+      </div>
+    } />
+  );
+}
+
 export function NoResults({ onClear, testid = 'state-no-results' }: { onClear: () => void; testid?: string }) {
   const { t } = useTranslation();
   return (
