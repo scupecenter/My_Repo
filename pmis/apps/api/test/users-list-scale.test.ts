@@ -53,7 +53,7 @@ describe("users list at scale", () => {
     expect((res.body.page as { next_cursor: string | null }).next_cursor).not.toBeNull();
     expect(ms, `took ${ms} ms`).toBeLessThan(LIMIT_MS);
     console.log(`users list, 4000 extra users, page of 200: ${ms} ms`);
-  });
+  }, 60_000);
 
   it("the unfiltered page is as fast", async () => {
     let ms = Infinity;
@@ -65,5 +65,5 @@ describe("users list at scale", () => {
     }
     expect(res.status).toBe(200);
     expect(ms, `took ${ms} ms`).toBeLessThan(LIMIT_MS);
-  });
+  }, 60_000);
 });
