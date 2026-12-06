@@ -236,6 +236,34 @@ describe('the background job and the workbook', () => {
     expect(audit.view.filters).toMatchObject({ overall_status: 'on_hold' });
   });
 
+  it('0.15.1492: a view export takes the unified filter tree as `filter` and compiles it through the list of the source', async () => {
+    const a = await actor(app, db, { regions: [7], grants: EXPORTER });
+    const tree = { op: 'and', items: [{ field: 'site_code', operator: 'contains', value: `MX${TAG}T` }] };
+    const start = await a.api.call('post', '/exports/master', {
+      view: { source: 'sites', filters: {}, filter: tree, columns: ['site_code', 'region'] },
+    });
+    expect(start.status).toBe(202);
+    const e = await finished(a.api, start.body.id);
+    expect(e).toMatchObject({ status: 'done', kind: 'view', row_count: 1 });
+    const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('Master')!;
+    expect(rowValues(ws, 5, 2)).toEqual([sebha2.code, 'Sebha']);
+    expect(text(ws.getRow(6).getCell(1).value)).toBeNull();
+    const audit = (await db.query(`SELECT after FROM audit_log WHERE action = 'master_export.start' AND entity_id = $1`, [start.body.id])).rows[0].after;
+    expect(audit.view.filter).toMatchObject(tree);
+  });
+
+  it('0.15.1492: a bad filter tree fails the export with the list\'s error, and a malformed tree is refused at the start', async () => {
+    const a = await actor(app, db, { regions: [7], grants: EXPORTER });
+    const bad = await a.api.call('post', '/exports/master', { view: { source: 'sites', filters: {}, filter: { op: 'xor', items: [{}] }, columns: ['site_code'] } });
+    expect(bad.status).toBe(422);
+    const start = await a.api.call('post', '/exports/master', {
+      view: { source: 'sites', filters: {}, filter: { op: 'and', items: [{ field: 'no_such_field', operator: 'is', value: 'x' }] }, columns: ['site_code'] },
+    });
+    expect(start.status).toBe(202);
+    const e = await finished(a.api, start.body.id);
+    expect(e.status).toBe('failed');
+  });
+
   it('"export current view" of a register writes its sheet in the Master layout with the list filters, limited to the export regions', async () => {
     const t = await team(app, db, 'gecol', 'gecol', 7);
     const rec = await createRec(t, { ...GECOL, contractor: `Synthetic Power ${TAG}` });
