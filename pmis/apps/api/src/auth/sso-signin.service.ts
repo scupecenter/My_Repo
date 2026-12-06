@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { timingSafeEqual } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { RequestContext, UA_MAX, applyContext } from '../logs/context';
@@ -51,11 +52,11 @@ export class SsoSigninService {
     return r[0]!.v;
   }
 
-  private redirectUri(req: { protocol: string; get(name: string): string | undefined }): string {
-    // The deployment serves the API under /api on the app origin (trust proxy: loopback).
-    const host = (req.get('x-forwarded-host') ?? req.get('host') ?? '').split(',')[0]!.trim();
-    const proto = (req.get('x-forwarded-proto') ?? req.protocol ?? 'https').split(',')[0]!.trim();
-    return `${proto}://${host}/api/auth/sso/callback`;
+  private redirectUri(): string {
+    // Only the configured app origin is trusted; forwarded host/proto headers never shape the redirect URI.
+    const base = this.webBase();
+    if (!base) throw new ProblemException(404, 'not_found', { detail: 'SSO sign-in is not available.' });
+    return `${base}/api/auth/sso/callback`;
   }
 
   private webBase(): string {
@@ -67,8 +68,8 @@ export class SsoSigninService {
   }
 
   /** GET /auth/sso/login: start an attempt. Answers the issuer's authorize URL, or null while SSO is off. */
-  async login(ip: string | null, userAgent: string | undefined, requestId: string, identifier: string | undefined, returnTo: string | undefined, req: { protocol: string; get(name: string): string | undefined }): Promise<{ url: string }> {
-    const wait = this.limiter.hit(`sso-login:ip:${ip ?? 'unknown'}`, LOGIN_LIMIT_PER_IP, WINDOW_MS);
+  async login(ip: string | null, userAgent: string | undefined, requestId: string, identifier: string | undefined, returnTo: string | undefined): Promise<{ url: string; stateHash: string }> {
+    const wait = await this.limiter.hit(`sso-login:ip:${ip ?? 'unknown'}`, LOGIN_LIMIT_PER_IP, WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     const c = await this.cfg();
     if (!c.enabled) throw new ProblemException(404, 'not_found', { detail: 'SSO sign-in is not enabled.' });
@@ -83,20 +84,24 @@ export class SsoSigninService {
     if (!encKey) throw new ProblemException(404, 'not_found', { detail: 'SSO sign-in is not available.' });
     const state = newState();
     const nonce = newNonce();
-    const redirectUri = this.redirectUri(req);
+    const redirectUri = this.redirectUri();
     await this.db.client.$queryRaw(Prisma.sql`
       SELECT oidc_state_create(${stateHash(state)}::text, ${nonce}::text, ${target}::text, ${hint ?? null}::text,
         ${ip && /^\d+\.\d+\.\d+\.\d+$|^[0-9a-fA-F:]+$/.test(ip) ? ip : null}::inet) AS until`);
     await this.syslog.write('info', 'sso_sign_in_started', { ip, registry_email_hmac: hint ? 'set' : undefined }, undefined, requestId);
-    return { url: authorizeUrl(discovery, c.client_id, redirectUri, state, nonce, c.scopes, hint, pkceChallenge(pkceVerifier(encKey, state))) };
+    return { url: authorizeUrl(discovery, c.client_id, redirectUri, state, nonce, c.scopes, hint, pkceChallenge(pkceVerifier(encKey, state))), stateHash: stateHash(state) };
   }
 
   /** GET /auth/sso/callback: finish an attempt. Answers the session token and the path to return to. */
-  async callback(code: string | undefined, state: string | undefined, ip: string | null, userAgent: string | undefined, requestId: string, req: { protocol: string; get(name: string): string | undefined }): Promise<{ token: string; returnTo: string }> {
-    const wait = this.limiter.hit(`sso-callback:ip:${ip ?? 'unknown'}`, CALLBACK_LIMIT_PER_IP, WINDOW_MS);
+  async callback(code: string | undefined, state: string | undefined, stateCookie: string | undefined, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; returnTo: string }> {
+    const wait = await this.limiter.hit(`sso-callback:ip:${ip ?? 'unknown'}`, CALLBACK_LIMIT_PER_IP, WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     const ctx = this.ctx(ip, userAgent, requestId);
-    if (!code || !state || !/^[A-Za-z0-9_-]{43}$/.test(state)) {
+    // Browser-bound state: the login response set an HttpOnly cookie holding the state hash; a callback that
+    // arrives in a different browser (login CSRF) has no matching cookie and is refused before consuming state.
+    const cookieOk = !!state && !!stateCookie && stateCookie.length === stateHash(state).length
+      && timingSafeEqual(Buffer.from(stateCookie), Buffer.from(stateHash(state)));
+    if (!code || !state || !/^[A-Za-z0-9_-]{43}$/.test(state) || !cookieOk) {
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', ctx, detail: { reason: 'sso_bad_callback' } });
       throw problems.badRequest('The sign-in answer is not complete. Start again.');
     }
@@ -119,7 +124,7 @@ export class SsoSigninService {
       if (!key || !c.client_secret_enc) throw new Error('sso secret not configured');
       const secret = decryptSecret(key, SSO_SECRET_AAD, c.client_secret_enc).toString('utf8');
       const verifier = pkceVerifier(key, state);
-      const idToken = await exchangeCode(discovery.token_endpoint, c.client_id, secret, code, this.redirectUri(req), verifier);
+      const idToken = await exchangeCode(discovery.token_endpoint, c.client_id, secret, code, this.redirectUri(), verifier);
       const who = await verifyIdToken(idToken, discovery, c.client_id, attempt.nonce);
 
       if (attempt.registry_email && attempt.registry_email.toLowerCase() !== who.email) {

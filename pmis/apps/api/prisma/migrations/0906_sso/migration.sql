@@ -336,13 +336,16 @@ END $function$;
 -- "external subject" column); a user who already has one keeps it.
 CREATE OR REPLACE FUNCTION oidc_user_upsert(p_email text, p_display_name text, p_sub text, p_allow_create boolean DEFAULT false) RETURNS TABLE (user_id uuid, created boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE u uuid;
+DECLARE u uuid; existing_sub text;
 BEGIN
   IF p_email IS NULL OR btrim(p_email) = '' OR char_length(p_email) > 254 THEN
     RAISE EXCEPTION 'invalid email' USING ERRCODE = 'invalid_parameter_value';
   END IF;
-  SELECT id INTO u FROM public.users WHERE lower(email) = lower(btrim(p_email)) AND deleted_at IS NULL;
+  SELECT id, m365_object_id INTO u, existing_sub FROM public.users WHERE lower(email) = lower(btrim(p_email)) AND deleted_at IS NULL;
   IF u IS NOT NULL THEN
+    IF existing_sub IS NOT NULL AND btrim(existing_sub) <> '' AND existing_sub <> left(coalesce(p_sub, ''), 200) THEN
+      RAISE EXCEPTION 'oidc subject mismatch for existing account' USING ERRCODE = 'insufficient_privilege';
+    END IF;
     UPDATE public.users SET m365_object_id = coalesce(m365_object_id, left(coalesce(p_sub, ''), 200)), last_login_at = now(), updated_at = now() WHERE id = u;
     RETURN QUERY SELECT u, false; RETURN;
   END IF;

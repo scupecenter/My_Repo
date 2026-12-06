@@ -22,14 +22,19 @@ export class SsoController {
   @Public()
   @Get('login')
   async login(@Req() req: Request, @Res() res: Response, @Query('identifier') identifier?: string, @Query('return_to') returnTo?: string): Promise<void> {
-    const r = await this.svc.login(req.ip ?? null, req.header('user-agent'), req.id ?? '', identifier, returnTo, req);
+    const r = await this.svc.login(req.ip ?? null, req.header('user-agent'), req.id ?? '', identifier, returnTo);
+    const secure = this.config.cookieSecure || (this.config.appBaseUrl ?? '').startsWith('https://');
+    res.setHeader('Set-Cookie', `pmis_sso_state=${r.stateHash}; HttpOnly; SameSite=Lax; Path=/api/auth/sso; Max-Age=600${secure ? '; Secure' : ''}`);
     res.redirect(302, r.url);
   }
 
   @Public()
   @Get('callback')
   async callback(@Req() req: Request, @Res() res: Response, @Query('code') code?: string, @Query('state') state?: string): Promise<void> {
-    const r = await this.svc.callback(code, state, req.ip ?? null, req.header('user-agent'), req.id ?? '', req);
+    const cookie = /(?:^|;\s*)pmis_sso_state=([0-9a-f]{64})(?:;|$)/.exec(req.header('cookie') ?? '')?.[1];
+    const secure = this.config.cookieSecure || (this.config.appBaseUrl ?? '').startsWith('https://');
+    res.setHeader('Set-Cookie', `pmis_sso_state=; HttpOnly; SameSite=Lax; Path=/api/auth/sso; Max-Age=0${secure ? '; Secure' : ''}`);
+    const r = await this.svc.callback(code, state, cookie, req.ip ?? null, req.header('user-agent'), req.id ?? '');
     this.sessions.setCookie(res, r.token);
     const base = (this.config.appBaseUrl ?? '').replace(/\/+$/, '');
     res.redirect(302, `${base}${r.returnTo}`);

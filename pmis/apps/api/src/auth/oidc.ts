@@ -131,6 +131,8 @@ export async function verifyIdToken(idToken: string, discovery: OidcDiscovery, c
   if (payload.iss !== discovery.issuer) throw new Error('oidc id_token: iss');
   const aud = payload.aud;
   if (!(typeof aud === 'string' ? aud === clientId : Array.isArray(aud) && aud.includes(clientId))) throw new Error('oidc id_token: aud');
+  if (payload.azp !== undefined && payload.azp !== clientId) throw new Error('oidc id_token: azp');
+  if (Array.isArray(aud) && aud.length > 1 && payload.azp !== clientId) throw new Error('oidc id_token: azp');
   if (typeof payload.exp !== 'number' || payload.exp <= nowS - 60) throw new Error('oidc id_token: exp');
   if (typeof payload.nbf === 'number' && payload.nbf > nowS + 60) throw new Error('oidc id_token: nbf');
   if (typeof payload.nonce !== 'string' || !safeEq(payload.nonce, nonce)) throw new Error('oidc id_token: nonce');
@@ -141,8 +143,9 @@ export async function verifyIdToken(idToken: string, discovery: OidcDiscovery, c
   if (payload.email_verified === false || (payload.email_verified !== true && !(entraTenant && payload.email_verified === undefined))) throw new Error('oidc id_token: email not verified');
   const amr = Array.isArray(payload.amr) ? payload.amr.filter((x): x is string => typeof x === 'string') : [];
   const mfa = amr.some((x) => ['mfa', 'otp', 'hwk', 'fido'].includes(x.toLowerCase()));
+  // preferred_username is not an email claim: it is used only when email_verified is explicitly true for this token.
   const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase()
-    : typeof payload.preferred_username === 'string' && payload.preferred_username.includes('@') ? payload.preferred_username.trim().toLowerCase() : '';
+    : payload.email_verified === true && typeof payload.preferred_username === 'string' && payload.preferred_username.includes('@') ? payload.preferred_username.trim().toLowerCase() : '';
   const sub = typeof payload.sub === 'string' ? payload.sub : '';
   if (!sub || !email || email.length > 254) throw new Error('oidc id_token: identity');
   const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0, 120) : email.split('@')[0]!;

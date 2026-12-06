@@ -74,7 +74,7 @@ export class SsoService {
 
   /** GET /settings/sso/public: the little the sign-in page shows before anyone signs in. */
   async publicConfig(ip: string | null): Promise<SsoPublicDto> {
-    const wait = this.limiter.hit(`sso-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    const wait = await this.limiter.hit(`sso-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     const r = await this.db.tx.$queryRaw<{ j: SsoPublicDto }[]>(Prisma.sql`SELECT sso_public() AS j`);
     return r[0]!.j;
