@@ -411,7 +411,7 @@ BEGIN
     SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
     IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
     SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO row;
-    def := replace(def, row, row || ' (''wh_movement_lots'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),');
+    def := replace(def, row, row || $q$, ('wh_movement_lots', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
     EXECUTE def;
   END IF;
 END $$;
