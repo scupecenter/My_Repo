@@ -727,6 +727,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/registers/:key/fields/:code/default'],
   ['put', '/registers/:key/fields/:code/show-if'],
   ['put', '/registers/:key/fields/:code/logic'],
+  ['put', '/registers/:key/fields/:code/rules'],
   ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],
