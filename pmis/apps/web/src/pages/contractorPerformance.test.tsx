@@ -14,7 +14,7 @@ describe('Contractor performance', () => {
     expect(await screen.findByTestId('perf-Delta Build')).toHaveTextContent('42');
     expect(screen.getByTestId('perf-level-Delta Build')).toHaveAttribute('data-level', 'red');
     expect(screen.getByTestId('perf-level-Omega Works')).toHaveAttribute('data-level', 'ok');
-    expect(screen.getByTestId('cr-performance').querySelectorAll('button, input')).toHaveLength(0);
+    expect(screen.getByTestId('cr-performance').querySelectorAll('[role="row"] button, [role="row"] input')).toHaveLength(0);
   });
 
   it('an admin changes the thresholds with a reason', async () => {

@@ -5,7 +5,7 @@ import { downloadExport, useExportParts, useExports } from '@/api/admin';
 import { ApiError } from '@/api/client';
 import { useRegions } from '@/api/sites';
 import type { MasterExport } from '@/api/types';
-import { EmptyState, ErrorState, LoadingSkeleton } from './States';
+import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
 import { fmtDateTime } from '@/lib/time';
 
@@ -27,6 +27,18 @@ export function ExportLog({ canSchedule }: { canSchedule: boolean }) {
   const when = (iso: string | null | undefined) => (iso ? fmtDateTime(iso, lang) || '—' : '—');
   const scope = (e: MasterExport) => (e.kind === 'partial' ? (e.parts ?? []).map(partLabel).join(', ') : e.kind === 'view' ? partLabel(e.view?.source ?? '') : e.kind === 'site_pack' ? t('export.kind_site_pack') : t('exlog.whole'));
   const dl = (e: MasterExport) => downloadExport(e.id).catch((x) => toast(x instanceof ApiError && x.code === 'export_expired' ? t('errors.export_expired') : t('errors.generic'), 'err'));
+  const cols: StdCol<MasterExport>[] = [
+    { id: 'what', label: t('exlog.col_what'), w: 150, pinned: true, card: 'title', groupable: true, cell: (e) => <span className="font-semibold">{t(`export.kind_${e.kind}`)}</span>, text: (e) => t(`export.kind_${e.kind}`) },
+    { id: 'scope', label: t('exlog.col_scope'), w: 300, multi: true, cell: (e) => <span className="text-mute"><span>{scope(e)}</span>
+      {!!e.regions?.length && <span className="ms-2 text-xs">· {e.regions.map(regionLabel).join(', ')}</span>}
+      {e.as_of && <span className="ms-2 text-xs">· {t('exlog.as_of')} <bdi>{e.as_of}</bdi></span>}</span>, text: (e) => `${scope(e)} ${(e.regions ?? []).map(regionLabel).join(', ')}` },
+    { id: 'when', label: t('exlog.col_when'), w: 170, card: 'line', cell: (e) => <span className="text-mute"><bdi>{when(e.created_at)}</bdi></span>, text: (e) => when(e.created_at) },
+    { id: 'status', label: t('exlog.col_status'), w: 150, card: 'status', groupable: true, cell: (e) => <><span className={`chip ${TONE[e.status]}`} title={e.status === 'failed' ? (e.error ?? undefined) : undefined}>{t(`export.status_${e.status}`)}</span>
+      {e.status === 'running' && typeof e.progress === 'number' && <span className="mono ms-2 text-xs text-mute">{Math.round(e.progress * 100)}%</span>}</>, text: (e) => t(`export.status_${e.status}`) },
+    { id: 'rows', label: t('exlog.col_rows'), w: 90, card: 'line', cell: (e) => <span className="text-mute">{e.row_count ?? '—'}</span>, text: (e) => String(e.row_count ?? ''), num: (e) => e.row_count ?? null },
+    { id: 'expires', label: t('exlog.col_expires'), w: 170, cell: (e) => <span className="text-mute"><bdi>{e.status === 'done' ? when(e.expires_at) : '—'}</bdi></span>, text: (e) => (e.status === 'done' ? when(e.expires_at) : '') },
+    { id: 'act', label: t('export.download'), w: 80, action: true, cell: (e) => e.status === 'done' ? <button className="btn" data-testid={`exlog-download-${e.id}`} aria-label={t('export.download')} title={t('export.download')} onClick={() => void dl(e)}><Download size={14} aria-hidden /></button> : null, text: () => '' },
+  ];
   return (
     <section aria-labelledby="exlog-title" data-testid="export-log">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -34,34 +46,8 @@ export function ExportLog({ canSchedule }: { canSchedule: boolean }) {
         {canSchedule && <Link className="btn ms-auto px-2 py-1 text-xs" to="/admin/settings/data/export" data-testid="exlog-schedule-link">{t('exlog.schedule')}</Link>}
       </div>
       <p className="mb-2 text-sm text-mute">{t('exlog.hint')}</p>
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[820px] text-sm" data-testid="exlog-table">
-          <thead className="bg-card2 text-mute"><tr>{['what', 'scope', 'when', 'status', 'rows', 'expires', ''].map((c) => <th key={c || 'act'} className="p-2 text-start">{c ? t(`exlog.col_${c}`) : <span className="sr-only">{t('export.download')}</span>}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((e) => (
-              <tr key={e.id} className="border-t border-line" data-testid={`exlog-row-${e.id}`} data-status={e.status}>
-                <td className="p-2 font-semibold">{t(`export.kind_${e.kind}`)}</td>
-                <td className="p-2 text-mute">
-                  <span>{scope(e)}</span>
-                  {!!e.regions?.length && <span className="ms-2 text-xs">· {e.regions.map(regionLabel).join(', ')}</span>}
-                  {e.as_of && <span className="ms-2 text-xs">· {t('exlog.as_of')} <bdi>{e.as_of}</bdi></span>}
-                </td>
-                <td className="p-2 text-mute"><bdi>{when(e.created_at)}</bdi></td>
-                <td className="p-2"><span className={`chip ${TONE[e.status]}`} title={e.status === 'failed' ? (e.error ?? undefined) : undefined}>{t(`export.status_${e.status}`)}</span>
-                  {e.status === 'running' && typeof e.progress === 'number' && <span className="mono ms-2 text-xs text-mute">{Math.round(e.progress * 100)}%</span>}</td>
-                <td className="p-2 text-mute">{e.row_count ?? '—'}</td>
-                <td className="p-2 text-mute"><bdi>{e.status === 'done' ? when(e.expires_at) : '—'}</bdi></td>
-                <td className="p-2 text-end">
-                  {e.status === 'done' && <button className="btn" data-testid={`exlog-download-${e.id}`} aria-label={t('export.download')} title={t('export.download')} onClick={() => void dl(e)}><Download size={14} aria-hidden /></button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {list.isLoading && <LoadingSkeleton />}
-        {list.isSuccess && !rows.length && <EmptyState testid="exlog-empty" title={t('export.none')} />}
-        {list.isError && <ErrorState onRetry={() => void list.refetch()} />}
-      </div>
+      <StandardTable screen="export-log" testid="exlog-table" cols={cols} rows={rows} rowId={(e) => e.id} rowTestId={(e) => `exlog-row-${e.id}`} rowAttrs={(e) => ({ 'data-status': e.status })}
+        loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('export.none')} noun="items" exportName="export-log" />
     </section>
   );
 }
