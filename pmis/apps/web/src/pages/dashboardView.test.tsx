@@ -20,7 +20,11 @@ describe('Dashboard view menu (DB-P1 density)', () => {
     await u.selectOptions(await screen.findByTestId('dash-view-density'), 'compact');
     await waitFor(() => expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-density', 'compact'));
     expect(JSON.parse(localStorage.getItem('dash.prefs')!).density).toBe('compact');
+    expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-numsize', 'standard');
+    await u.selectOptions(screen.getByTestId('dash-view-numsize'), 'large');
+    await waitFor(() => expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-numsize', 'large'));
     await u.click(screen.getByTestId('dash-view-reset'));
+    await waitFor(() => expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-numsize', 'standard'));
     await waitFor(() => expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-density', 'comfortable'));
   });
 });
