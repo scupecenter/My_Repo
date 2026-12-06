@@ -12,6 +12,11 @@ describe('Field', () => {
     expect(c.getAttribute('aria-describedby')?.split(' ')).toHaveLength(2);
     expect(screen.getByRole('alert')).toHaveTextContent('Required');
   });
+  it('keeps the control\'s own aria-invalid and describedby when the field has none', () => {
+    render(<Field label="Date"><input data-testid="d" aria-invalid aria-describedby="own-note" /></Field>);
+    expect(screen.getByTestId('d')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('d')).toHaveAttribute('aria-describedby', 'own-note');
+  });
   it('keeps an id the control already has and omits empty notes', () => {
     render(<Field label="Code"><Input id="mine" /></Field>);
     expect(screen.getByLabelText('Code')).toHaveAttribute('id', 'mine');

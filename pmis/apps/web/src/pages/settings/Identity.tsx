@@ -10,7 +10,7 @@ import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/a
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
-import { Switch } from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {
@@ -91,13 +91,11 @@ export function Identity() {
         <p className="mb-2 text-xs text-mute">{t('identity.defaults_note')}</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="identity-defaults">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
-            <label key={k} className="block text-sm font-semibold">{t(`appearance.dim.${k}`)}
-              <select className="input mt-1 font-normal" data-testid={`identity-def-${k}`} disabled={ro}
+            <Field label={t(`appearance.dim.${k}`)} key={k}><select className="input mt-1 font-normal" data-testid={`identity-def-${k}`} disabled={ro}
                 value={v.defaults[k] ?? ''} onChange={(e) => setDraft({ ...v, defaults: { ...v.defaults, [k]: e.target.value === '' ? undefined : e.target.value } })}>
                 <option value="">{t('identity.defaults_builtin', { name: t(`appearance.opt.${k}.standard`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((opt) => <option key={opt} value={opt}>{t(`appearance.opt.${k}.${opt}`)}</option>)}
-              </select>
-            </label>
+              </select></Field>
           ))}
         </div>
       </fieldset>

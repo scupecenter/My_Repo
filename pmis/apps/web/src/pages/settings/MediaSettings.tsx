@@ -6,7 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 const KINDS = ['photo', 'scanned_document', 'email', 'report', 'excel_template'] as const;
 type Draft = Pick<MediaSettings, 'enabled' | 'snag_photos' | 'document_kinds' | 'register_keys' | 'include_site_documents' | 'exclude_doc_codes' | 'image_only' | 'show_withdrawn' | 'page_size' | 'export_max_mb' | 'notify_new_photo' | 'notify_min_photos' | 'notify_export_ready' | 'min_photos_after_hours' | 'min_photos_repeat_days' | 'thumbnails'>;
@@ -32,7 +32,7 @@ export function MediaSettingsScreen() {
   const bool = (id: string, label: string, note: string, val: boolean, on: (b: boolean) => void) => (
     <Switch label={label} description={note} data-testid={id} checked={val} disabled={ro} onChange={(e) => on(e.target.checked)} />);
   const num = (id: string, label: string, val: number, on: (n: number) => void, min: number, max: number) => (
-    <label className="block text-xs font-semibold text-mute">{label}<input type="number" min={min} max={max} className="input mt-1 w-full" data-testid={id} value={val} disabled={ro} onChange={(e) => on(Number(e.target.value))} /></label>);
+    <Field label={label}><input type="number" min={min} max={max} className="input mt-1 w-full" data-testid={id} value={val} disabled={ro} onChange={(e) => on(Number(e.target.value))} /></Field>);
   return (
     <section className="card space-y-4 p-4" data-testid="page-media-settings">
       <div><h2 className="font-bold">{t('mediaSet.title')}</h2><p className="text-sm text-mute">{t('mediaSet.note')}</p></div>
@@ -49,8 +49,8 @@ export function MediaSettingsScreen() {
       {bool('ms-site-docs', t('mediaSet.site_docs'), t('mediaSet.site_docs_note'), v.include_site_documents, (b) => patch({ include_site_documents: b }))}
       {bool('ms-withdrawn', t('mediaSet.withdrawn'), t('mediaSet.withdrawn_note'), v.show_withdrawn, (b) => patch({ show_withdrawn: b }))}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-xs font-semibold text-mute">{t('mediaSet.registers')}<input dir="ltr" className="input mt-1 w-full" data-testid="ms-registers" disabled={ro} value={regs ?? v.register_keys.join(', ')} onChange={(e) => setRegs(e.target.value)} /><span className="font-normal">{t('mediaSet.registers_note')}</span></label>
-        <label className="block text-xs font-semibold text-mute">{t('mediaSet.exclude')}<input dir="ltr" className="input mt-1 w-full" data-testid="ms-exclude" disabled={ro} value={excl ?? v.exclude_doc_codes.join(', ')} onChange={(e) => setExcl(e.target.value)} /><span className="font-normal">{t('mediaSet.exclude_note')}</span></label>
+        <Field label={t('mediaSet.registers')} after={<><span className="font-normal">{t('mediaSet.registers_note')}</span></>}><input dir="ltr" className="input mt-1 w-full" data-testid="ms-registers" disabled={ro} value={regs ?? v.register_keys.join(', ')} onChange={(e) => setRegs(e.target.value)} /></Field>
+        <Field label={t('mediaSet.exclude')} after={<><span className="font-normal">{t('mediaSet.exclude_note')}</span></>}><input dir="ltr" className="input mt-1 w-full" data-testid="ms-exclude" disabled={ro} value={excl ?? v.exclude_doc_codes.join(', ')} onChange={(e) => setExcl(e.target.value)} /></Field>
       </div>
       {num('ms-page-size', t('mediaSet.page_size'), v.page_size, (n) => patch({ page_size: n }), 12, 200)}
       <div>{num('ms-export-max', t('mediaSet.export_max'), v.export_max_mb, (n) => patch({ export_max_mb: n }), 10, 5000)}<p className="mt-1 text-xs text-mute">{t('mediaSet.export_max_note')}</p></div>

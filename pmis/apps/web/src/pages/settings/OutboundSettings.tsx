@@ -205,11 +205,7 @@ export function OutboundSettings() {
             <Field label={t("outbound.label")}><input className="input mt-1 w-full" data-testid="outbound-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} /></Field>
             <Field label={kind === "webhook" ? t("outbound.url") : t("outbound.address")}><input className="input mt-1 w-full" dir="ltr" data-testid="outbound-target" value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} /></Field>
             {kind === "webhook" && (
-              <label className="block text-sm">
-                {t("outbound.secret")}
-                <input className="input mt-1 w-full" dir="ltr" type="password" autoComplete="new-password" data-testid="outbound-secret" value={secret} maxLength={200} onChange={(e) => setSecret(e.target.value)} />
-                <span className="text-xs text-mute">{dlg.dest ? t("outbound.secret_keep") : t("outbound.secret_hint")}</span>
-              </label>
+              <Field label={t("outbound.secret")} hint={dlg.dest ? t("outbound.secret_keep") : t("outbound.secret_hint")}><input className="input mt-1 w-full" dir="ltr" type="password" autoComplete="new-password" data-testid="outbound-secret" value={secret} maxLength={200} onChange={(e) => setSecret(e.target.value)} /></Field>
             )}
             <div className="text-sm">
               {t("outbound.events")}
