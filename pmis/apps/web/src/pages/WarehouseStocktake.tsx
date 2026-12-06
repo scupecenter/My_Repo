@@ -32,7 +32,7 @@ export function Stocktake() {
     queryKey: ['wh-st-sites', siteIds.join(',')], enabled: siteIds.length > 0,
     queryFn: async () => {
       const r = await api.get<Page<SiteListItem>>('/sites', { query: { limit: 200 } });
-      return new Map(r.items.map((x) => [x.id, x.code]));
+      return new Map(r.items.map((x) => [x.id, x.site_code]));
     }, staleTime: 300_000,
   });
   const [scope, setScope] = useState<string>(''); // '' = central warehouse
