@@ -117,6 +117,19 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
+  // ------------------------------------------------------------------ site access lock codes (migration 8101)
+  /** GET /settings/site-access-lock-codes (view on admin.settings) */
+  siteAccessLockCodes(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT site_access_lock_codes_json() AS j`);
+  }
+
+  /** PUT /settings/site-access-lock-codes (If-Match) */
+  setSiteAccessLockCodes(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_site_access_lock_codes(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ notification policy
   /** GET /settings/notification-policy (view on admin.settings) */
   policy(): Promise<{ version: number }> {
