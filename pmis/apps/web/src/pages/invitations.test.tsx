@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { pickChoiceAt } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/App';
@@ -16,7 +17,7 @@ const inviteFromUsersPage = async (email: string) => {
   await u.type(screen.getByTestId('invite-name'), 'Layla Test');
   await u.type(screen.getByTestId('invite-email'), email);
   await u.click(screen.getByTestId('invite-add-role'));
-  await u.selectOptions(screen.getByTestId('invite-role-0'), (await within(screen.getByTestId('invite-role-0')).findAllByRole('option'))[1]!);
+  await pickChoiceAt('invite-role-0', 1);
   await u.type(screen.getByTestId('invite-dialog-reason'), 'New engineer joining');
   await u.click(screen.getByTestId('invite-dialog-submit'));
   return u;

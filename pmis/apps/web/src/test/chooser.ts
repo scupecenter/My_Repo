@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { expect } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 /** SL-11: choose a value in a ChooserSelect (a combobox): open it, then click its option `<testid>-opt-<value>`. `scope` narrows the search to a dialog. */
@@ -6,4 +7,19 @@ export async function pickChoice(testid: string, value: string, scope?: HTMLElem
   const q = scope ? within(scope) : screen;
   await userEvent.click(q.getByTestId(testid));
   await userEvent.click(await screen.findByTestId(`${testid}-opt-${value}`));
+}
+
+/** Choose by the option's visible name (what a person reads). */
+export async function pickChoiceByName(testid: string, name: string | RegExp, scope?: HTMLElement) {
+  const q = scope ? within(scope) : screen;
+  await userEvent.click(q.getByTestId(testid));
+  await userEvent.click(await screen.findByRole('option', { name }));
+}
+
+/** Choose the option at a position of the open list (0 is the first, as `option[n]` of a native select). */
+export async function pickChoiceAt(testid: string, index: number, scope?: HTMLElement) {
+  const q = scope ? within(scope) : screen;
+  await userEvent.click(q.getByTestId(testid));
+  await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(index));
+  await userEvent.click(screen.getAllByRole('option')[index]!);
 }
