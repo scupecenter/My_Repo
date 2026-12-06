@@ -8,6 +8,7 @@
 --      It reuses the existing permission module contractors: no permission key, grant or Matrix row is added or changed.
 --   3. The expiry date feeds the expiry radar (0360): 60, 30 and 7 days, when the setting has no entry for the register.
 --   4. The Settings data reset: one resettable part patched in place (idempotent).
+--   5. A side-menu entry in the Registers group (nav_item_catalogue, ord 45; hideable and movable in Settings > Navigation).
 -- No new table, endpoint or grant. Existing registers and data are untouched.
 SELECT set_config('app.region_ids', '*', true);
 
@@ -64,6 +65,10 @@ SELECT 'TPL-STAFF-COMPETENCIES', r.name_en, r.name_ar, r.register_key, 'register
 FROM register_definitions r WHERE r.register_key = 'staff_competencies'
 ON CONFLICT (template_id) DO NOTHING;
 SELECT tpl_sync_all();
+
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('staff_competencies', 'registers', 45, '8613')
+ON CONFLICT (key) DO NOTHING;
 
 -- The data reset: patched in place and idempotently, anchored on the Tools & Equipment row (0597), which every sibling patch keeps.
 DO $$

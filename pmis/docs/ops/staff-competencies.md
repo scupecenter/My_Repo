@@ -10,4 +10,4 @@ A register of who holds which skill or certificate, at what level, assessed when
 - Permissions: the register uses the existing module `contractors`; no permission key, grant or Matrix row is added or changed.
 - Data reset: one part (`staff_competencies`) in `data_reset_parts()`.
 - Fields, form rules and show-when rules are edited in Settings > Register columns.
-- Not included: a side-menu entry (nav files untouched; the register is reached from Registers and the data screens).
+- Side menu: entry "Competencies" in the Registers group (hideable and movable in Settings > Navigation).
