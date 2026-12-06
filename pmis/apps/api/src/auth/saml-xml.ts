@@ -445,7 +445,7 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
   const assertion = assertions[0]!;
   const allowedTargets = [root, assertion];
   const destination = attr(root, 'Destination');
-  if (destination !== undefined && destination !== input.acsUrl) fail('bad_conditions', 'The Response Destination is not this ACS.');
+  if (!destination || destination !== input.acsUrl) fail('bad_conditions', 'The Response Destination is not this ACS.');
   for (const s of [...sigs, ...childAll(assertion, DS_NS, 'Signature')]) verifySignature(s, docs, input.certificatePem, certB64, allowedTargets);
   if (sigs.length + childAll(assertion, DS_NS, 'Signature').length === 0) fail('bad_signature', 'The Response carries no signature.');
   const assertionId = attr(assertion, 'ID') ?? '';
@@ -461,9 +461,11 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
   }
   const notOnOrAfter = parseInstant(attr(conditions, 'NotOnOrAfter'), 'NotOnOrAfter');
   if (now.getTime() >= notOnOrAfter.getTime() + SKEW_MS) fail('bad_conditions', 'The Assertion has expired.');
-  const audienceRestriction = child(conditions, SAML_NS, 'AudienceRestriction');
-  const audience = audienceRestriction ? child(audienceRestriction, SAML_NS, 'Audience') : undefined;
-  if (!audience || textOf(audience).trim() !== input.expectedAudience) fail('bad_conditions', 'The Audience is not this service provider.');
+  const audienceRestrictions = childAll(conditions, SAML_NS, 'AudienceRestriction');
+  const audiences = audienceRestrictions.flatMap((r) => childAll(r, SAML_NS, 'Audience').map((a) => textOf(a).trim()));
+  if (audienceRestrictions.length === 0 || audiences.length === 0 || audiences.some((a) => a !== input.expectedAudience)) {
+    fail('bad_conditions', 'The Audience is not this service provider.');
+  }
   const subject = child(assertion, SAML_NS, 'Subject');
   const nameId = subject ? child(subject, SAML_NS, 'NameID') : undefined;
   if (!nameId || !textOf(nameId).trim()) fail('bad_subject', 'The Assertion has no NameID.');

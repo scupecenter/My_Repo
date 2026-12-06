@@ -65,7 +65,11 @@ export class SamlController {
   @Public()
   @Get('auth/saml/login/:id')
   async login(@Param('id') id: string, @Res() res: Response): Promise<void> {
-    res.redirect(302, await this.saml.loginUrl(id));
+    const r = await this.saml.loginUrl(id);
+    // Bind the AuthnRequest to this browser. SameSite=None; Secure because the ACS answer is a cross-site POST
+    // from the IdP (a Lax cookie would not be sent); the ACS URL is https-only, so Secure always applies.
+    res.append('Set-Cookie', `pmis_saml_request=${r.requestHash}; HttpOnly; SameSite=None; Secure; Path=/api/v1/auth/saml; Max-Age=900`);
+    res.redirect(302, r.url);
   }
 
   /**
@@ -77,7 +81,9 @@ export class SamlController {
   @HttpCode(302)
   async acs(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, unknown>): Promise<void> {
     // The form body only: a SAMLResponse in the query string is never read.
-    const r = await this.saml.acs(body ?? {}, req.ip ?? null, req.header('user-agent'), req.id ?? '');
+    const cookie = /(?:^|;\s*)pmis_saml_request=([0-9a-f]{64})(?:;|$)/.exec(req.header('cookie') ?? '')?.[1];
+    res.append('Set-Cookie', 'pmis_saml_request=; HttpOnly; SameSite=None; Secure; Path=/api/v1/auth/saml; Max-Age=0');
+    const r = await this.saml.acs(body ?? {}, req.ip ?? null, req.header('user-agent'), req.id ?? '', cookie);
     this.saml.setSessionCookie(res, r.token);
     res.redirect(302, '/');
   }

@@ -1,5 +1,5 @@
 import { deflateRawSync } from 'node:zlib';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Response } from 'express';
 import { Prisma } from '../generated/prisma/client';
@@ -187,9 +187,10 @@ export class SamlService {
   /**
    * GET /auth/saml/login/:idp: the Redirect-binding AuthnRequest. The RelayState carries only the IdP id: the ACS
    * validates the Response against that IdP (issuer, signature, audience, InResponseTo), so a swapped RelayState is rejected
-   * rather than trusted. No server state is kept for the request: its ID is a signed, expiring token (newRequestId).
+   * rather than trusted. No server state is kept for the request: its ID is a signed, expiring token (newRequestId), and
+   * its hash is returned so the controller can bind it to this browser with an HttpOnly cookie (login CSRF).
    */
-  async loginUrl(idpId: string): Promise<string> {
+  async loginUrl(idpId: string): Promise<{ url: string; requestHash: string }> {
     if (!/^[0-9a-f-]{36}$/i.test(idpId)) throw problems.notFound();
     const sp = await this.sp();
     if (!sp.enabled || !sp.entity_id || !sp.acs_url) throw new ProblemException(409, 'invalid_transition', { detail: 'SAML is not enabled.' });
@@ -205,7 +206,7 @@ export class SamlService {
     const u = new URL(idp.sso_url);
     u.searchParams.set('SAMLRequest', encoded);
     u.searchParams.set('RelayState', `idp:${idpId}`);
-    return u.toString();
+    return { url: u.toString(), requestHash: createHash('sha256').update(id).digest('hex') };
   }
 
   /**
@@ -213,7 +214,7 @@ export class SamlService {
    * signature, expired assertion, no account): nothing about the failure tells an attacker which check failed.
    * A verified assertion signs the user in with a normal session (method 'saml').
    */
-  async acs(form: Record<string, unknown>, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
+  async acs(form: Record<string, unknown>, ip: string | null, userAgent: string | undefined, requestId: string, requestCookie?: string): Promise<{ token: string; body: SessionBody }> {
     const ctx = { ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId || null, sessionId: null as string | null, authMethod: 'saml' as const, via: 'manual' as const };
     const ipKey = `saml:ip:${ip ?? 'unknown'}`;
     const wait = await this.limiter.hit(ipKey, 30, 60_000);
@@ -266,6 +267,13 @@ export class SamlService {
       }
       // The Response must answer a request this service issued for this IdP.
       if (!this.requestIdValid(assertion!.inResponseTo, idp.id)) await fail('bad_in_response_to', issuer);
+      // Browser-bound request: the login redirect set an HttpOnly cookie holding the request ID hash; a Response
+      // posted into a different browser (login CSRF) has no matching cookie and is refused before the replay key
+      // is consumed or any account is linked.
+      const wantHash = createHash('sha256').update(assertion!.inResponseTo).digest('hex');
+      const cookieOk = !!requestCookie && requestCookie.length === wantHash.length
+        && timingSafeEqual(Buffer.from(requestCookie), Buffer.from(wantHash));
+      if (!cookieOk) await fail('bad_request_cookie', issuer);
       // A captured assertion cannot be replayed inside its validity window: the key is the assertion id, per IdP (a new Response wrapper does not make it new).
       const seen = await this.db.tx.$queryRaw<{ seen: boolean }[]>(Prisma.sql`
         SELECT saml_assertion_seen(${idp.id}::uuid, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz) AS seen`);

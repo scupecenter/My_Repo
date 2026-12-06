@@ -63,6 +63,8 @@ interface FixtureOpts {
   inResponseTo?: string;
   dropRecipient?: boolean;
   dropConfNotOnOrAfter?: boolean;
+  dropDestination?: boolean;
+  extraAudience?: string;
 }
 
 /** A signed Response for the test IdP (two passes: digest, then signature over the SignedInfo). */
@@ -80,7 +82,7 @@ function signedResponse(o: FixtureOpts): string {
   const nameId = o.nameId ?? o.email;
   const certB64 = TEST_CERT.replace('-----BEGIN CERTIFICATE-----', '').replace('-----END CERTIFICATE-----', '').replace(/\s+/g, '');
   const build = (digest: string, sig: string): string =>
-    `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="${respId}" Version="2.0" IssueInstant="${instant}" InResponseTo="${irt}"><saml:Issuer>${issuer}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status><saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="${assertId}" Version="2.0" IssueInstant="${instant}"><saml:Issuer>${issuer}</saml:Issuer><ds:Signature><ds:SignedInfo><ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><ds:Reference URI="#${assertId}"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/><ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>${digest}</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue>${sig}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>${certB64}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature><saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">${nameId}</saml:NameID><saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData${o.dropConfNotOnOrAfter ? '' : ` NotOnOrAfter="${noa}"`}${o.dropRecipient ? '' : ` Recipient="${acsUrl}"`} InResponseTo="${irt}"/></saml:SubjectConfirmation></saml:Subject><saml:Conditions NotBefore="${nb}" NotOnOrAfter="${noa}"><saml:AudienceRestriction><saml:Audience>${audience}</saml:Audience></saml:AudienceRestriction></saml:Conditions><saml:AuthnStatement AuthnInstant="${instant}"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement><saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>${o.email}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="firstName"><saml:AttributeValue>${o.first ?? 'Test'}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="lastName"><saml:AttributeValue>${o.last ?? 'User'}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion></samlp:Response>`;
+    `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="${respId}" Version="2.0" IssueInstant="${instant}" InResponseTo="${irt}"${o.dropDestination ? '' : ` Destination="${acsUrl}"`}><saml:Issuer>${issuer}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status><saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" ID="${assertId}" Version="2.0" IssueInstant="${instant}"><saml:Issuer>${issuer}</saml:Issuer><ds:Signature><ds:SignedInfo><ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><ds:Reference URI="#${assertId}"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/><ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>${digest}</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue>${sig}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>${certB64}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature><saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">${nameId}</saml:NameID><saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData${o.dropConfNotOnOrAfter ? '' : ` NotOnOrAfter="${noa}"`}${o.dropRecipient ? '' : ` Recipient="${acsUrl}"`} InResponseTo="${irt}"/></saml:SubjectConfirmation></saml:Subject><saml:Conditions NotBefore="${nb}" NotOnOrAfter="${noa}"><saml:AudienceRestriction><saml:Audience>${audience}</saml:Audience>${o.extraAudience ? `<saml:Audience>${o.extraAudience}</saml:Audience>` : ''}</saml:AudienceRestriction></saml:Conditions><saml:AuthnStatement AuthnInstant="${instant}"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement><saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>${o.email}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="firstName"><saml:AttributeValue>${o.first ?? 'Test'}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="lastName"><saml:AttributeValue>${o.last ?? 'User'}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion></samlp:Response>`;
   const placeholder = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
   const doc = parseXml(build(placeholder, placeholder));
   const assertion = elByLocal(doc, 'Assertion');
@@ -130,21 +132,28 @@ function idpOf(listBody: unknown, idpId: string): Record<string, unknown> {
   return item;
 }
 
+/** The browser cookie the login redirect set for each AuthnRequest ID (the ACS requires it back: login CSRF). */
+const requestCookies = new Map<string, string>();
+
 /** The AuthnRequest ID the login redirect issues for this IdP (read from the redirect, as the IdP would echo it). */
 async function reqId(idpId: string): Promise<string> {
   const login = await request(app.getHttpServer()).get(`/api/v1/auth/saml/login/${idpId}`).redirects(0);
   const enc = new URL(String(login.headers.location)).searchParams.get('SAMLRequest') ?? '';
   const m = /ID="([^"]+)"/.exec(inflateRawSync(Buffer.from(enc, 'base64')).toString('utf8'));
   if (!m) throw new Error('no request id in the login redirect');
+  const set = login.headers['set-cookie'] as unknown;
+  const cookie = (Array.isArray(set) ? (set as string[]) : []).find((c) => c.startsWith('pmis_saml_request='));
+  if (!cookie) throw new Error('no request cookie in the login redirect');
+  requestCookies.set(m[1]!, cookie.split(';')[0]!);
   return m[1]!;
 }
 
-async function postAcs(xml: string, relay: string): Promise<request.Response> {
-  return request(app.getHttpServer())
-    .post('/api/v1/auth/saml/acs')
-    .type('form')
-    .redirects(0)
-    .send({ SAMLResponse: Buffer.from(xml, 'utf8').toString('base64'), RelayState: relay });
+async function postAcs(xml: string, relay: string, cookie?: string): Promise<request.Response> {
+  const irt = /InResponseTo="([^"]+)"/.exec(xml)?.[1] ?? '';
+  const send = cookie === undefined ? requestCookies.get(irt) : cookie;
+  const r = request(app.getHttpServer()).post('/api/v1/auth/saml/acs').type('form').redirects(0);
+  if (send) r.set('Cookie', send);
+  return r.send({ SAMLResponse: Buffer.from(xml, 'utf8').toString('base64'), RelayState: relay });
 }
 
 function sessionCookie(res: request.Response): string | undefined {
@@ -178,11 +187,18 @@ describe('SAML XML (4264)', () => {
     expect(() => verifyOf(evil)).toThrow();
   });
 
-  it('a duplicated ID and a Response Destination that is not this ACS are refused', () => {
+  it('a duplicated ID and a Response Destination that is missing or not this ACS are refused', () => {
     const good = signedResponse({ email: 'victim@example.invalid' });
     const verifyOf = (xml: string) => verifySamlResponse({ xml, expectedIssuer: IDP_ENTITY, expectedAudience: SP_ENTITY, acsUrl: SP_ACS, certificatePem: TEST_CERT });
     expect(() => verifyOf(good.replace('<saml:Issuer', '<saml:Issuer ID="_assert-test-1"'))).toThrow();
-    expect(() => verifyOf(good.replace('<samlp:Response ', '<samlp:Response Destination="https://evil.example.invalid/acs" '))).toThrow();
+    expect(() => verifyOf(good.replace(`Destination="${SP_ACS}"`, 'Destination="https://evil.example.invalid/acs"'))).toThrow();
+    expect(() => verifyOf(signedResponse({ email: 'victim@example.invalid', dropDestination: true }))).toThrow();
+  });
+
+  it('every Audience value must be this service provider, not only the first', () => {
+    const verifyOf = (xml: string) => verifySamlResponse({ xml, expectedIssuer: IDP_ENTITY, expectedAudience: SP_ENTITY, acsUrl: SP_ACS, certificatePem: TEST_CERT });
+    expect(verifyOf(signedResponse({ email: 'victim@example.invalid', extraAudience: SP_ENTITY })).nameId).toBe('victim@example.invalid');
+    expect(() => verifyOf(signedResponse({ email: 'victim@example.invalid', extraAudience: 'https://other.example.invalid/metadata' }))).toThrow();
   });
 
   it('the bearer SubjectConfirmationData must carry the ACS as Recipient and a NotOnOrAfter', () => {
@@ -227,6 +243,11 @@ describe('SAML SSO (4264)', () => {
     expect(login.status).toBe(302);
     expect(login.headers.location as string).toContain(sso);
     expect(login.headers.location as string).toContain('SAMLRequest=');
+    const setCookie = (login.headers['set-cookie'] as string[]).join(' ');
+    expect(setCookie).toContain('pmis_saml_request=');
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=None');
+    expect(setCookie).toContain('Secure');
   });
 
   it('a verified assertion signs the user in with a saml session; a replay is refused', async () => {
@@ -247,6 +268,18 @@ describe('SAML SSO (4264)', () => {
 
     const replay = await postAcs(xml, `idp:${idpId}`);
     expect(replay.status).toBe(401);
+  });
+
+  it('a valid Response posted without the login browser cookie is refused (login CSRF), with it accepted', async () => {
+    const { idpId, entity, admin } = await setupSaml('csrf');
+    const user = await makeUser(db, { assigned: false });
+    await db.query("UPDATE users SET status = 'active' WHERE id = $1", [user.id]);
+    await allowLink(admin, idpId, 'csrf', user);
+    const xml = signedResponse({ email: user.email, issuer: entity, responseId: '_resp-csrf-1', assertionId: '_assert-csrf-1', inResponseTo: await reqId(idpId) });
+    expect((await postAcs(xml, `idp:${idpId}`, '')).status).toBe(401);
+    expect((await postAcs(xml, `idp:${idpId}`, 'pmis_saml_request=' + '0'.repeat(64))).status).toBe(401);
+    // the refused posts did not consume the assertion: the browser that started the login still signs in
+    expect((await postAcs(xml, `idp:${idpId}`)).status).toBe(302);
   });
 
   it('an unsigned, expired, wrong-issuer or tampered assertion is the same 401', async () => {
