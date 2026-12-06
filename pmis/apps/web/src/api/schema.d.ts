@@ -14104,7 +14104,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Bin or shelf per item per store (0.15.1491)
+         * Bin or shelf per item per store (0.15.4972)
          * @description Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.
          */
         get: operations["listWarehouseBins"];
@@ -14125,7 +14125,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or clear the bin of an item in one store (0.15.1491)
+         * Set or clear the bin of an item in one store (0.15.4972)
          * @description Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.
          */
         put: operations["saveWarehouseBin"];
@@ -14145,7 +14145,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Optional top stock level of an item (0.15.1491)
+         * Optional top stock level of an item (0.15.4972)
          * @description Needs a reorder limit first. The suggested order quantity is the top level minus the available stock. Admin right in all regions, a reason, If-Match (the limit version), audited.
          */
         put: operations["saveWarehouseReorderMax"];
@@ -14163,10 +14163,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether bins per store are on (0.15.1491, System Admin) */
+        /** Whether bins per store are on (0.15.4972, System Admin) */
         get: operations["getWarehouseBinsSetting"];
         /**
-         * Switch bins per store on or off (0.15.1491, System Admin)
+         * Switch bins per store on or off (0.15.4972, System Admin)
          * @description A reason and If-Match (the version) are required. Audited.
          */
         put: operations["saveWarehouseBinsSetting"];
@@ -28628,7 +28628,7 @@ export interface components {
             expiry_date?: string | null;
             qty: number;
         };
-        /** @description 0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 3822). Off by default. */
+        /** @description 0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 1510). Off by default. */
         WarehouseLots: {
             /** @description false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots. */
             enabled: boolean;

@@ -6,6 +6,9 @@ import { useCreateMovement, useMovements, useWhItems } from '@/api/warehouse';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
+/** The order number of a Procurement record: its `po_wo_no` field (as the other order pickers show it), the id when it has none. */
+const orderNo = (o: { id: string; data?: Record<string, unknown> }) => (typeof o.data?.po_wo_no === 'string' && o.data.po_wo_no) || o.id;
+
 /** 10c field note: a quick goods receipt (RN) or issue (DN) from the Warehouse movements tab, through the existing POST /warehouse/movements; it waits for the normal approval. The order picker fills the site and the remark from an approved procurement order; the item picker fills the unit and the last quantity; the task/snag link stays out until a relation write endpoint exists. */
 export function FieldNoteDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();

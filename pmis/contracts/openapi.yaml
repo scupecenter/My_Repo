@@ -503,6 +503,7 @@ info:
     - 0.15.1517 (2026-12-01): supplier link on the supplier return (RMA) and a prefill (WH-11; migration 1517, mirror `db/sql/1517_wh_rma_supplier_party.sql`). Additive. `POST /warehouse/rma` takes an optional `supplier_party_id` (active supplier party; the supplier text is filled from its name when empty, and is no longer required when a party is given); `WarehouseRma` gains `supplier_party_id`. New `GET /warehouse/rma/suppliers` (the picker list) and `GET /warehouse/rma/prefill?item_id` (the latest returned-to-supplier exit of the item and the last supplier; read only). New column `wh_rma.supplier_party_id`; the EXECUTE of `wh_rma_create` moves to its 7-argument form (same role, no new door); no permission change.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
+    - 0.15.3822 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 1510, mirror `db/sql/3822_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
     - 0.15.3822 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 3822, mirror `db/sql/3822_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
@@ -21677,7 +21678,7 @@ paths:
     get:
       tags: [warehouse]
       operationId: listWarehouseBins
-      summary: Bin or shelf per item per store (0.15.1491)
+      summary: Bin or shelf per item per store (0.15.4972)
       description: 'Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.'
       parameters:
       - {name: item_id, in: query, required: false, schema: {type: string, format: uuid}}
@@ -21710,7 +21711,7 @@ paths:
     put:
       tags: [warehouse]
       operationId: saveWarehouseBin
-      summary: Set or clear the bin of an item in one store (0.15.1491)
+      summary: Set or clear the bin of an item in one store (0.15.4972)
       description: 'Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.'
       parameters:
       - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -21743,7 +21744,7 @@ paths:
     put:
       tags: [warehouse]
       operationId: saveWarehouseReorderMax
-      summary: Optional top stock level of an item (0.15.1491)
+      summary: Optional top stock level of an item (0.15.4972)
       description: 'Needs a reorder limit first. The suggested order quantity is the top level minus the available stock. Admin right in all regions, a reason, If-Match (the limit version), audited.'
       parameters:
       - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -21774,7 +21775,7 @@ paths:
     get:
       tags: [settings]
       operationId: getWarehouseBinsSetting
-      summary: Whether bins per store are on (0.15.1491, System Admin)
+      summary: Whether bins per store are on (0.15.4972, System Admin)
       responses:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -21786,7 +21787,7 @@ paths:
     put:
       tags: [settings]
       operationId: saveWarehouseBinsSetting
-      summary: Switch bins per store on or off (0.15.1491, System Admin)
+      summary: Switch bins per store on or off (0.15.4972, System Admin)
       description: 'A reason and If-Match (the version) are required. Audited.'
       requestBody:
         required: true
@@ -38056,7 +38057,7 @@ components:
         qty: { type: number, exclusiveMinimum: 0 }
     WarehouseLots:
       type: object
-      description: '0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 3822). Off by default.'
+      description: '0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 1510). Off by default.'
       required: [enabled, version, can_edit]
       properties:
         enabled: { type: boolean, description: 'false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots.' }
