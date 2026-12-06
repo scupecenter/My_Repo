@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Query, Req, Headers } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Headers } from '@nestjs/common';
 import type { Request } from 'express';
 import { Public } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
@@ -56,6 +56,13 @@ export class ScimController {
   replace(@Req() req: Request, @Headers('authorization') auth: string | undefined,
     @Param('id') id: string, @Body() body: unknown) {
     return this.svc.scimUpsert(auth, req.ip ?? null, { ...(body as Record<string, unknown>), externalId: id });
+  }
+
+  @Public()
+  @Patch('Users/:id')
+  patch(@Req() req: Request, @Headers('authorization') auth: string | undefined,
+    @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.scimPatch(auth, req.ip ?? null, id, body);
   }
 
   @Public()
