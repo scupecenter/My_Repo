@@ -1,4 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
+import { FilterCatalogService } from '../views/filter-catalog.service';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -73,6 +74,7 @@ export class MediaService {
     private readonly limiter: RateLimiter,
     private readonly syslog: SyslogService,
     private readonly geo: GeoService,
+    private readonly filters: FilterCatalogService,
   ) {}
 
   // ------------------------------------------------------------------------------------------------------------------ settings
@@ -230,6 +232,8 @@ export class MediaService {
     if (geoF === 'missing') outer.push(Prisma.sql`(u.geo_scanned AND u.geo_lat IS NULL)`);
     if (geoF === 'unscanned') outer.push(Prisma.sql`NOT u.geo_scanned`);
     if (kindF) outer.push(Prisma.sql`u.media_kind = ${kindF}::text`);
+    const adv = await this.filters.fromQuery('library-media', q); // the + Filter tree: it narrows beside the simple filters, never beyond the scopes of the branches
+    if (adv) outer.push(Prisma.sql`(${adv})`);
     const keyset = outer.length > 0 ? Prisma.sql`WHERE ${Prisma.join(outer, ' AND ')}` : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<MediaRow[]>(Prisma.sql`
       SELECT u.*, to_char(u.uploaded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cur_text FROM (${Prisma.join(parts, ' UNION ALL ')}) u

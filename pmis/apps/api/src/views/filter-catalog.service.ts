@@ -209,7 +209,7 @@ function typed(text: Prisma.Sql, t: FilterFieldType): Prisma.Sql {
   return text;
 }
 
-export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'security-log' | 'warehouse-movements' | `register-${string}` | `site-master-${string}`;
+export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'security-log' | 'library-media' | 'library-forms' | 'warehouse-movements' | `register-${string}` | `site-master-${string}`;
 
 @Injectable()
 export class FilterCatalogService {
@@ -220,7 +220,7 @@ export class FilterCatalogService {
 
   /** The screens with a filter builder. Other saved-view screens (the logs) keep their simple filters. */
   static supports(screen: string): boolean {
-    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'security-log' || screen === 'warehouse-movements' || /^register-[a-z0-9_]{2,60}$/.test(screen);
+    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'security-log' || screen === 'library-media' || screen === 'library-forms' || screen === 'warehouse-movements' || /^register-[a-z0-9_]{2,60}$/.test(screen);
   }
 
   /**
@@ -230,7 +230,7 @@ export class FilterCatalogService {
   static modulesOf(screen: string): string[] | null {
     if (screen === 'dashboard') return ['dashboard', 'sites'];
     if (screen === 'warehouse-movements') return ['warehouse']; // the region scope of the list itself applies beside the compiled tree
-    if (screen === 'library-media') return ['sites.documents']; // Library > Media: the Documents view right, like the gallery list itself (saved views only, no filter builder)
+    if (screen === 'library-media' || screen === 'library-forms') return ['sites.documents']; // Library > Media and Forms: the Documents view right, like their lists
     return siteMasterMenu(screen) ? ['sites'] : null;
   }
 
@@ -530,6 +530,44 @@ export class FilterCatalogService {
         field('client_type', 'Client', 'العميل', 'text', Prisma.sql`s.client_type`, undefined, g),
         field('ip', 'IP address', 'عنوان IP', 'text', Prisma.sql`s.ip`, undefined, g),
         field('person', 'Person', 'الشخص', 'text', Prisma.sql`(SELECT u.display_name FROM users u WHERE u.id = s.user_id)`, undefined, g),
+      ],
+    };
+  }
+
+  /** Library > Media (alias `u` = the union of the gallery sources in MediaService.list; the tree narrows beside the simple filters, after the branch scopes). */
+  private async libraryMedia(): Promise<Built> {
+    const g = { key: 'photo', label_en: 'Media', label_ar: 'الوسائط' };
+    const w = { key: 'where', label_en: 'Where', label_ar: 'المكان' };
+    const regions = await this.regionOptions();
+    return {
+      wants: new Map(),
+      fields: [
+        field('uploaded_at', 'Uploaded on', 'تاريخ الرفع', 'date', Prisma.sql`cal_local_date(u.uploaded_at)`, undefined, g),
+        field('name', 'File name', 'اسم الملف', 'text', Prisma.sql`u.name`, undefined, g),
+        field('kind', 'Source', 'المصدر', 'enum', Prisma.sql`u.kind`, opts(['document_file', 'snag_photo']), g),
+        field('media_kind', 'Kind', 'النوع', 'enum', Prisma.sql`u.media_kind`, opts(['photo', 'panorama', 'drone']), g),
+        field('type_code', 'Document or snag type', 'نوع المستند أو الملاحظة', 'text', Prisma.sql`u.type_code`, undefined, g),
+        field('shot_type', 'Shot type', 'نوع اللقطة', 'text', Prisma.sql`u.shot_type`, undefined, g),
+        field('mime_type', 'File type', 'نوع الملف', 'text', Prisma.sql`u.mime_type`, undefined, g),
+        field('geo_distance_m', 'Distance from the site (m)', 'المسافة عن الموقع (م)', 'number', Prisma.sql`u.geo_distance_m::numeric`, undefined, w),
+        field('site_code', 'Site ID', 'رمز الموقع', 'text', Prisma.sql`u.site_code`, undefined, w),
+        field('region_id', 'Region', 'المنطقة', 'enum', Prisma.sql`u.region_id::text`, regions, w),
+      ],
+    };
+  }
+
+  /** Library > Forms (alias `f` = the approved forms and the blank forms, as LibraryService.forms lists them; the list is narrowed to the ids this selects). */
+  private async libraryForms(): Promise<Built> {
+    const g = { key: 'form', label_en: 'Form', label_ar: 'النموذج' };
+    return {
+      wants: new Map(),
+      fields: [
+        field('kind', 'Kind', 'النوع', 'enum', Prisma.sql`f.kind`, opts(['html', 'blank_form']), g),
+        field('code', 'Code', 'الرمز', 'text', Prisma.sql`f.code`, undefined, g),
+        field('name_en', 'Name', 'الاسم', 'text', Prisma.sql`f.name_en`, undefined, g),
+        field('doc_code', 'Document type', 'نوع المستند', 'text', Prisma.sql`f.doc_code`, undefined, g),
+        field('trigger_task_code', 'Triggering task', 'المهمة المحفزة', 'text', Prisma.sql`f.trigger_task_code`, undefined, g),
+        field('version', 'Version', 'الإصدار', 'number', Prisma.sql`f.version::numeric`, undefined, g),
       ],
     };
   }
@@ -849,6 +887,10 @@ export class FilterCatalogService {
                   ? await this.auditLog()
                   : screen === 'security-log'
                     ? await this.securityLog()
+                    : screen === 'library-media'
+                    ? await this.libraryMedia()
+                    : screen === 'library-forms'
+                    ? await this.libraryForms()
                     : screen === 'warehouse-movements'
                       ? await this.warehouseMovements()
                       : await this.register(screen.slice('register-'.length));

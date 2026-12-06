@@ -11,6 +11,8 @@ import { fmtDistance, MediaViewer } from '@/components/MediaViewer';
 import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
+import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { SearchBox, TableToolbar } from '@/components/TableStandard';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
@@ -149,7 +151,8 @@ export function LibraryMedia() {
   const [sp, setSp] = useSearchParams();
   const f = Object.fromEntries(KEYS.map((k) => [k, sp.get(k) ?? ''])) as MediaFilter;
   const set = (p: Partial<MediaFilter>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(p)) { if (v) n.set(k, v); else n.delete(k); } setSp(n, { replace: true }); };
-  const q = useMediaItems(f), facets = useMediaFacets();
+  const adv = sp.get('adv') ?? '', advTree = decodeFilter(adv);
+  const q = useMediaItems(f, adv), facets = useMediaFacets();
   const [viewing, setViewing] = useState<MediaItem | null>(null);
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const off = q.data?.pages[0] && !q.data.pages[0].enabled;
@@ -212,7 +215,7 @@ export function LibraryMedia() {
       <PageHeader title={t('media.title')} subtitle={t('media.sub')} context={<Tip text={t('media.settings_link')}><Link className="btn ms-auto px-2 py-1" to="/admin/settings/documents/media" aria-label={t('media.settings_link')} data-testid="media-settings-link"><Settings2 size={15} aria-hidden /></Link></Tip>} />
       <LibraryTabs />
       <TableToolbar testid="media-toolbar" kind="list"
-        views={<SavedViews screen="library-media" value={f} empty={EMPTY_MEDIA_FILTER} onApply={(v) => { const x = v as Partial<MediaFilter>; set(Object.fromEntries(KEYS.map((k) => [k, String(x[k] ?? '')])) as Partial<MediaFilter>); }} />}
+        views={<SavedViews screen="library-media" value={{ ...f, ...(advTree ? { advanced: advTree } : {}) }} empty={EMPTY_MEDIA_FILTER} onApply={(v) => { const x = v as Partial<MediaFilter>; set({ ...(Object.fromEntries(KEYS.map((k) => [k, String(x[k] ?? '')])) as Partial<MediaFilter>), adv: encodeFilter((v as { advanced?: FilterTree }).advanced) } as Partial<MediaFilter>); }} />}
         search={<SearchBox testid="media-search" value={f.q} onChange={(v) => set({ q: v })} placeholder={t('media.search')} />}
         filter={<span className="flex flex-wrap items-center gap-2">
           {sel('source', t('media.f_source'), [{ v: 'documents', l: t('media.src_documents') }, { v: 'snags', l: t('media.src_snags') }])}
@@ -223,6 +226,7 @@ export function LibraryMedia() {
           {sel('status', t('media.f_status'), [{ v: 'pending_evidence', l: t('media.state_pending_evidence') }, { v: 'withdrawn', l: t('media.state_withdrawn') }])}
           <label className="text-xs font-semibold text-mute">{t('media.f_from')}<DateInput className="input ms-1" data-testid="media-f-from" value={f.uploaded_from} onChange={(e) => set({ uploaded_from: e.target.value })} /></label>
           <label className="text-xs font-semibold text-mute">{t('media.f_to')}<DateInput className="input ms-1" data-testid="media-f-to" value={f.uploaded_to} onChange={(e) => set({ uploaded_to: e.target.value })} /></label>
+          <UnifiedFilter screen="library-media" value={advTree} onChange={(tree) => set({ adv: encodeFilter(tree) } as Partial<MediaFilter>)} onClearAll={() => set({ adv: '' } as Partial<MediaFilter>)} />
         </span>}
         exporter={<span className="flex items-center gap-1">
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="media-pick-all" disabled={!items.length} onClick={() => setPicked(chosen.length === items.length ? new Set() : new Set(items.map(pickKey)))}>{chosen.length === items.length && items.length > 0 ? t('media.pick_none') : t('media.pick_all')}</button>
