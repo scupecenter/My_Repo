@@ -369,6 +369,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 
 - 2026-12-03 (PR #598, draft): Public intake forms: a shareable link outsiders fill in without an account; each submission becomes a triage record of Issue Log or Change Control Log through reg_save_record.
+- 2026-12-04 (a11y, stacked on #598): the IntakeForms site-search input had only a div caption and a placeholder; added aria-label. intakeForms.test.tsx 7/7, eslint clean.
 - 2026-12-03 (U-09 first slice, migration 4814, contract 0.15.4814): view `locks_open` (every open lock, security invoker) and door `lock_set` routing to the existing lock doors. No table or data move, no key. Remaining: one table and one check for all kinds.
 - 2026-12-03 (U-09 fold step 1, migration 4819, contract 0.15.4819): register record locks mirrored into entity_locks (kind register_record, trigger, `lock_parity()`); no check or door changed, no key. Remaining: re-point the checks, column locks, site setting.
 - 2026-12-03 (U-09 re-pointing step 1, migration 4824, contract 0.15.4824): reg_lock_check and the register list `locked` flag read entity_locks for the record lock (patched in place, refuses to run if not in parity with the 4819 mirror). Same answers, no key.
