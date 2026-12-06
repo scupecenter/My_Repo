@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { monthInZone } from './report-month';
 
 describe('the month of the activity report (zone, not UTC)', () => {
-  it('in the last two hours of a month in Tripoli (+2) the UTC month is still the old one, the report month is the new one', () => {
+  it('in the last two hours of a month in City A (+2) the UTC month is still the old one, the report month is the new one', () => {
     const at = new Date('2026-11-30T22:45:00Z');
     expect(at.toISOString().slice(0, 7)).toBe('2026-11');
     expect(monthInZone(at, 'Africa/Tripoli')).toBe('2026-12');

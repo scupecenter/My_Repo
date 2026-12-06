@@ -12,7 +12,7 @@ import { Actor, Site, actor, makeSite, plainAdmin } from "./wf-helpers";
  *   Q270 three movements take quarantined stock out again: repaired back to stock (ADJ), written off (ADJ), returned to supplier (DN to the vendor, sup_dn);
  *        each a Warehouse document with a reason, approved by L2 like any other;
  *   Q281 a site whose overall status is Cancelled is left out of the dispatch list; its own page still shows it.
- * Region 1 (the Tripoli sequences). Dates are fixed strings: nothing depends on the weekday or the clock.
+ * Region 1 (the City A sequences). Dates are fixed strings: nothing depends on the weekday or the clock.
  */
 let app: NestExpressApplication;
 let db: PgClient;

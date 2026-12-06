@@ -1,6 +1,6 @@
 -- Row-level security on region data, and session rows.
 --
--- RL-01 and RL-04 check the region filter as it is meant to work: a Tripoli session sees no Benghazi row, and cannot write
+-- RL-01 and RL-04 check the region filter as it is meant to work: a City A session sees no City B row, and cannot write
 -- one. They must pass.
 --
 -- RL-02, RL-03 and SS-01 are KNOWN LIMITS (ADR 0003 section 6, P0 gate report section 3, task P1-DB-03). The application
@@ -9,7 +9,7 @@
 -- database) and a session-creation function are in place. Do not edit them to pass.
 
 -- @case RL-01
--- @title A Tripoli session does not see the Benghazi cluster
+-- @title A City A session does not see the City B cluster
 -- @category rls
 -- @actor ALICE
 -- @region 1
@@ -18,7 +18,7 @@ SELECT count(*) FROM clusters WHERE cluster_code = 'SEC-BEN-01';
 -- @end
 
 -- @case RL-02
--- @title KNOWN LIMIT: a forged all-regions setting in a Tripoli session reads the Benghazi cluster (P1-DB-03)
+-- @title KNOWN LIMIT: a forged all-regions setting in a City A session reads the City B cluster (P1-DB-03)
 -- @category known-limit
 -- @actor ALICE
 -- @region *
@@ -27,7 +27,7 @@ SELECT count(*) FROM clusters WHERE cluster_code = 'SEC-BEN-01';
 -- @end
 
 -- @case RL-03
--- @title KNOWN LIMIT: a forged all-regions setting in a Tripoli session writes a Benghazi cluster (P1-DB-03)
+-- @title KNOWN LIMIT: a forged all-regions setting in a City A session writes a City B cluster (P1-DB-03)
 -- @category known-limit
 -- @actor ALICE
 -- @region *
@@ -36,7 +36,7 @@ INSERT INTO clusters (cluster_code, region_id, is_global) VALUES ('SEC-FORGED-01
 -- @end
 
 -- @case RL-04
--- @title A Tripoli session cannot write a Benghazi cluster (row-level security, no forgery)
+-- @title A City A session cannot write a City B cluster (row-level security, no forgery)
 -- @category rls
 -- @actor ALICE
 -- @region 1

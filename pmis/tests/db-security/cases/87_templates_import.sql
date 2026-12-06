@@ -125,7 +125,7 @@ SELECT imp_stage_batch('TPL-GECOL', 1, repeat('0', 64), 'x.xlsx', 'x', NULL, '[]
 -- @end
 
 -- @case TI-14
--- @title Alice sends a batch that Carol uploaded (Tripoli, visible to her)
+-- @title Alice sends a batch that Carol uploaded (City A, visible to her)
 -- @category templates
 -- @actor ALICE
 -- @region 1
@@ -143,7 +143,7 @@ SELECT imp_decide_batch('{{BATCH_TRI}}', NULL, 'discard', 'all', NULL, NULL, fal
 -- @end
 
 -- @case TI-16
--- @title Alice sends the Benghazi batch (outside her region): it does not exist for her
+-- @title Alice sends the City B batch (outside her region): it does not exist for her
 -- @category templates
 -- @actor ALICE
 -- @region 1
@@ -152,7 +152,7 @@ SELECT imp_submit_batch('{{BATCH_BEN}}', NULL, false);
 -- @end
 
 -- @case TI-17
--- @title Alice decides the rows of the Benghazi batch
+-- @title Alice decides the rows of the City B batch
 -- @category templates
 -- @actor ALICE
 -- @region 1
@@ -161,7 +161,7 @@ SELECT imp_decide_batch('{{BATCH_BEN}}', NULL, 'approve', 'all', NULL, NULL, tru
 -- @end
 
 -- @case TI-18
--- @title A Tripoli session does not see the Benghazi batch
+-- @title A City A session does not see the City B batch
 -- @category templates
 -- @actor ALICE
 -- @region 1
@@ -170,7 +170,7 @@ SELECT count(*) FROM import_batches WHERE file_name = 'sec-ben.xlsx';
 -- @end
 
 -- @case TI-19
--- @title A Tripoli session does not read the rows of the Benghazi batch
+-- @title A City A session does not read the rows of the City B batch
 -- @category templates
 -- @actor ALICE
 -- @region 1
@@ -179,7 +179,7 @@ SELECT count(*) FROM import_batch_rows WHERE batch_id = '{{BATCH_BEN}}';
 -- @end
 
 -- @case TI-20
--- @title Alice reads the Tripoli batch of her region
+-- @title Alice reads the City A batch of her region
 -- @category positive-controls
 -- @actor ALICE
 -- @region 1
@@ -188,7 +188,7 @@ SELECT count(*) FROM import_batches WHERE file_name = 'sec-tri.xlsx';
 -- @end
 
 -- @case TI-21
--- @title Bob, who uploaded the Benghazi batch, sees it from a Tripoli session, but only its rows he can see (the unreadable region stays hidden)
+-- @title Bob, who uploaded the City B batch, sees it from a City A session, but only its rows he can see (the unreadable region stays hidden)
 -- @category templates
 -- @actor BOB
 -- @region 1

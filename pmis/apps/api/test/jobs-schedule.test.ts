@@ -5,19 +5,19 @@ import { nextRunAt } from '../src/jobs/jobs.service';
 describe('nextRunAt', () => {
   const at = (iso: string): string => nextRunAt(new Date(iso)).toISOString();
 
-  it('is 02:00 Tripoli time of the same day when it is earlier than that', () => {
-    expect(at('2026-10-29T23:00:00Z')).toBe('2026-10-30T00:00:00.000Z');       // 01:00 on the 30th in Tripoli
+  it('is 02:00 City A time of the same day when it is earlier than that', () => {
+    expect(at('2026-10-29T23:00:00Z')).toBe('2026-10-30T00:00:00.000Z');       // 01:00 on the 30th in City A
   });
 
   it('is 02:00 of the next day when 02:00 has passed, or is right now', () => {
-    expect(at('2026-10-30T00:30:00Z')).toBe('2026-10-31T00:00:00.000Z');       // 02:30 in Tripoli
+    expect(at('2026-10-30T00:30:00Z')).toBe('2026-10-31T00:00:00.000Z');       // 02:30 in City A
     expect(at('2026-10-30T00:00:00Z')).toBe('2026-10-31T00:00:00.000Z');       // exactly 02:00: the run of this minute is the one that is happening
     expect(at('2026-10-30T12:00:00Z')).toBe('2026-10-31T00:00:00.000Z');
   });
 
   it('crosses a month and a year end', () => {
     expect(at('2026-12-31T05:00:00Z')).toBe('2027-01-01T00:00:00.000Z');
-    expect(at('2026-02-28T22:30:00Z')).toBe('2026-03-01T00:00:00.000Z');       // 00:30 on 1 March in Tripoli, so 02:00 of the same day
+    expect(at('2026-02-28T22:30:00Z')).toBe('2026-03-01T00:00:00.000Z');       // 00:30 on 1 March in City A, so 02:00 of the same day
   });
 
   it('follows another zone and hour', () => {

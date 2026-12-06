@@ -1,6 +1,6 @@
 -- Stored current and next milestone of a site (migration 0131, Master FX / FY). site_milestone_derive, site_milestones_refresh and the trigger function
 -- site_ms_after_task_rows are internal; site_status_refresh (0122, redefined in 0131) stays internal. The application role calls none of them: the columns
--- follow the milestones through calc_refresh_site and the task_instances statement triggers only. Alice: CW Team Lead in Tripoli. Each case is rolled back.
+-- follow the milestones through calc_refresh_site and the task_instances statement triggers only. Alice: CW Team Lead in City A. Each case is rolled back.
 
 -- @case SM-01
 -- @title Alice refreshes the stored milestones of a site herself

@@ -4,7 +4,7 @@ import { DEFAULT_ROUTE_LINK, km, moveStop, nearestOrder, routeKm, routeLink, ROU
 const st = (id: string, lat: number | null, lon: number | null): Stop => ({ id, site_code: id, name: id, name_ar: null, region_id: 1, latitude: lat, longitude: lon });
 
 describe('route planner rules (N-081)', () => {
-  it('measures km on the great circle (Tripoli to Misrata is about 190 km)', () => {
+  it('measures km on the great circle (City A to City C is about 190 km)', () => {
     expect(km({ latitude: 32.8872, longitude: 13.1913 }, { latitude: 32.3754, longitude: 15.0925 })).toBeGreaterThan(180);
     expect(km({ latitude: 32.8872, longitude: 13.1913 }, { latitude: 32.3754, longitude: 15.0925 })).toBeLessThan(200);
     expect(km({ latitude: 1, longitude: 1 }, { latitude: 1, longitude: 1 })).toBe(0);

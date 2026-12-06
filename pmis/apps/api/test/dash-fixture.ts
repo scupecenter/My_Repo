@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
  * A small, known data set for the dashboard suites (fictional sites, written straight into the database as the superuser with triggers off, so the
  * calculation layer does not change what is written). Every date is "today minus n days" counted by the database, so nothing depends on the weekday.
  *
- * Tripoli (region 1): T1..T4, T6 are active, T5 is cancelled.   Benghazi (region 5): B1..B3.
+ * City A (region 1): T1..T4, T6 are active, T5 is cancelled.   City B (region 5): B1..B3.
  *   L = milestones done in a row:  T1 4 (MS5 open) · T2 1 · T3 0 · T4 10 (completed) · T6 9 (HOTO done, not closed) · B1 6 · B2 1 (on hold) · B3 0 · T5 1 (cancelled)
  *   MS j is done n days ago:  T1 60 50 40 30 · T2 20 · T4 110-10j · T6 100-10j · B1 100-10j · B2 15 · T5 10
  */

@@ -1,6 +1,6 @@
 -- P0 value fixes (migration 0119, contract 0.15.33): dash_drill_sites (the sites a dashboard card counts) is a read door with the definer rules;
 -- fa_after (redefined) is an internal trigger function, never a door of the application role; the new reservation state `cancelled` is written
--- only by that trigger, never directly. Alice: CW Team Lead in Tripoli (region 1). ADMIN: the System Admin.
+-- only by that trigger, never directly. Alice: CW Team Lead in City A (region 1). ADMIN: the System Admin.
 -- Each case runs in a transaction that the runner rolls back.
 
 -- @case P0-01

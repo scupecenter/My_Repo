@@ -159,7 +159,7 @@ describe('notif_digest_due', () => {
   it('is true from the digest hour on, in the policy time zone, and only when the policy is on', async () => {
     await setPolicy({ digest_hour: 8, timezone: 'Africa/Tripoli' });
     const due = async (at: string): Promise<boolean> => (await db.query('SELECT notif_digest_due($1::timestamptz) AS d', [at])).rows[0].d as boolean;
-    expect(await due('2026-01-05T05:00:00Z')).toBe(false);   // 07:00 in Tripoli
+    expect(await due('2026-01-05T05:00:00Z')).toBe(false);   // 07:00 in City A
     expect(await due('2026-01-05T06:00:00Z')).toBe(true);    // 08:00
     expect(await due('2026-01-05T15:00:00Z')).toBe(true);
     await setPolicy({ digest_hour: 8, timezone: 'Africa/Tripoli', enabled: false });

@@ -93,7 +93,7 @@ SELECT admin_save_gecol_order_warnings('{"enabled": true, "chains": [], "billing
 -- @end
 
 -- @case P4C-11
--- @title Alice (Tripoli) lists the Dismantle orders of a Benghazi site
+-- @title Alice (City A) lists the Dismantle orders of a City B site
 -- @category p4c
 -- @actor ALICE
 -- @region 1

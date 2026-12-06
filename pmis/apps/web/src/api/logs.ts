@@ -218,7 +218,7 @@ export const EMPTY_SYS_FILTER: SysFilter = { level: '', source: '', from: '', to
 const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
 /**
- * Query of GET /system-log. The dates are Tripoli calendar days (Africa/Tripoli is UTC+02:00 all year, no daylight saving): `from` is the start of
+ * Query of GET /system-log. The dates are City A calendar days (Africa/Tripoli is UTC+02:00 all year, no daylight saving): `from` is the start of
  * its day, `to` the start of the next day (the server's `to` is exclusive), so "to = today" includes all of today.
  */
 export function sysQuery(f: SysFilter) {
