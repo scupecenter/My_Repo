@@ -21,12 +21,16 @@ export const UI_FEATURES_SEED: UiFeatures = {
   row_quick: { hover_actions: false, add_key: false },
   dash_number_format: { grouping: true, arabic_digits: false },
   dash_empty_state: { na_label: false, empty_actions: false },
+
+  dash_role_views: { enabled: false, roles: { MANAGEMENT: { tabs: ['pmo', 'cw', 'te'], hidden: {} }, PM: { tabs: ['pmo'], hidden: {} }, CW_TL: { tabs: ['cw'], hidden: {} }, TE_TL: { tabs: ['te'], hidden: {} } } },
+
   dash_default_filter: { enabled: false, banner: true },
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
   dash_print: { filter_header: false, card_csv: false },
   calendar_feed: { dlp_end: false, tool_calibration: false, meeting: false, field_trip: false, vehicle_due: false, pm_due: false },
   derived_dates: { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false },
+
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true },
