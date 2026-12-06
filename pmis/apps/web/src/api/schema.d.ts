@@ -25144,6 +25144,8 @@ export interface components {
                 /** Format: uuid */
                 site_id?: string;
                 title: string;
+                /** @description 0.15.4992 (G-B16). When present, the item links to this path instead of the register page (a table-link item such as a document slot); when the key is present and null, the item is shown without a link. */
+                href?: string | null;
             }[];
         };
         /** @description 0.15.32 (F5). The setting `kanban.wip_limits`: the WIP limit of each milestone column of the sites board, a warning only. */
