@@ -32,13 +32,15 @@ export function FinanceHubSettings() {
   const base: UiFinanceHub = { ...FINANCE_HUB_SEED, ...saved.finance_hub, widgets: { ...FINANCE_HUB_SEED.widgets, ...saved.finance_hub?.widgets } };
   const v = f ?? base;
   const setNum = (key: 'settle_warn_days', raw: string) => setF({ ...v, [key]: Number(raw) });
-  const setAging = (i: 0 | 1, raw: string) => { const a: [number, number] = [...v.aging_days] as [number, number]; a[i] = Number(raw); setF({ ...v, aging_days: a }); };
+  const setAging = (i: number, raw: string) => { const a = [...v.aging_days]; a[i] = Number(raw); setF({ ...v, aging_days: a }); };
+  const addBand = () => { const a = [...v.aging_days]; a.push(Math.min(365, (a[a.length - 1] ?? 30) + 30)); setF({ ...v, aging_days: a }); };
+  const dropBand = (i: number) => setF({ ...v, aging_days: v.aging_days.filter((_, j) => j !== i) });
   return (
     <div className="space-y-4" data-testid="page-fh-settings">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fhs.widgets_title')}</h2><p className="text-sm text-mute">{t('fhs.widgets_note')}</p></div>
         {FINANCE_WIDGETS.map((k: FinanceWidget) => (
-          <SwitchRow key={k} label={t(`fhs.widget_${k}`)} checked={v.widgets[k]} disabled={!can} testid={`fh-widget-${k}`} def={FINANCE_HUB_SEED.widgets[k]} onChange={(on) => setF({ ...v, widgets: { ...v.widgets, [k]: on } })} />
+          <SwitchRow key={k} label={t(`fhs.widget_${k}`)} checked={v.widgets[k] ?? false} disabled={!can} testid={`fh-widget-${k}`} def={FINANCE_HUB_SEED.widgets[k]} onChange={(on) => setF({ ...v, widgets: { ...v.widgets, [k]: on } })} />
         ))}
       </section>
       <section className="card space-y-3 p-4">
@@ -48,10 +50,15 @@ export function FinanceHubSettings() {
           <input type="number" min={1} max={365} disabled={!can} data-testid="fh-settle-warn" className="input w-24" value={v.settle_warn_days} onChange={(e) => setNum('settle_warn_days', e.target.value)} />
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/settle_warn_days" />
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="fh-aging-list">
           <span className="min-w-52">{t('fhs.aging_days')}</span>
-          <input type="number" min={1} max={365} disabled={!can} data-testid="fh-aging-0" className="input w-24" value={v.aging_days[0]} onChange={(e) => setAging(0, e.target.value)} />
-          <input type="number" min={1} max={365} disabled={!can} data-testid="fh-aging-1" className="input w-24" value={v.aging_days[1]} onChange={(e) => setAging(1, e.target.value)} />
+          {v.aging_days.map((d, i) => (
+            <span key={i} className="flex items-center gap-1">
+              <input type="number" min={1} max={365} disabled={!can} aria-label={t('fhs.aging_band', { n: i + 1 })} title={t('fhs.aging_band_hint')} data-testid={`fh-aging-${i}`} className="input w-24" value={d} onChange={(e) => setAging(i, e.target.value)} />
+              {can && v.aging_days.length > 2 && <button type="button" className="btn" aria-label={t('fhs.aging_drop')} title={t('fhs.aging_drop')} data-testid={`fh-aging-drop-${i}`} onClick={() => dropBand(i)}>×</button>}
+            </span>
+          ))}
+          {can && v.aging_days.length < 6 && <button type="button" className="btn" title={t('fhs.aging_add_hint')} data-testid="fh-aging-add" onClick={addBand}>{t('fhs.aging_add')}</button>}
         </div>
         <FieldErr errs={errs} path="/sections/finance_hub/aging_days" />
         <label className="flex items-center gap-2 text-sm">

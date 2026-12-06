@@ -62,7 +62,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={push}>
       {children}
-      <div role="status" aria-live="polite" className="fixed bottom-4 end-4 z-[60] flex flex-col gap-2">
+      <div role="status" aria-live="polite" className="fixed bottom-4 end-4 z-[60] flex flex-col gap-2 max-md:[[data-tabbar]_&]:bottom-20">
         {items.map((i) => (
           <div key={i.id} data-testid="toast" data-kind={i.kind} className={`motion-rise card flex items-center gap-2 px-4 py-2 text-sm font-semibold ${TONE[i.kind]}`}>
             {i.kind === 'err' ? <AlertCircle size={16} aria-hidden className="shrink-0" /> : i.kind === 'locked' ? <Lock size={16} aria-hidden className="shrink-0" data-testid="toast-lock" /> : i.kind === 'disabled' ? <MinusCircle size={16} aria-hidden className="shrink-0" data-testid="toast-off" /> : <CheckCircle2 size={16} aria-hidden className="shrink-0" data-testid="toast-check" />}
