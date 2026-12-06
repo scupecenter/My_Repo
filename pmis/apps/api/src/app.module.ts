@@ -342,6 +342,8 @@ import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
+import { LocksOpenController } from './locks-open/locks-open.controller';
+import { LocksOpenService } from './locks-open/locks-open.service';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
@@ -360,7 +362,7 @@ export function appModuleFor(config: AppConfig) {
       NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
 TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController,
 OpsLimitsController, 
-StartChecklistController,
+StartChecklistController, LocksOpenController,
       JobRegistryController, LinkFillsController,
       WeeklyDraftController, 
 LinkTriggersController, 
@@ -430,7 +432,7 @@ GuestAccessController,
       NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
 TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService,
 OpsLimitsService, 
-StartChecklistService,
+StartChecklistService, LocksOpenService,
       JobRegistryService, LinkFillsService,
       WeeklyDraftService, 
 LinkTriggersService, 

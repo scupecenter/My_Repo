@@ -788,6 +788,10 @@ export const useRevokeApiToken = () => {
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
 
+/** 0.15.4840 (U-09 step 5): the one list of every open lock, read only. */
+export interface OpenLock { kind: string; target: string; scope: string | null; reason: string | null; locked_by: string | null; locked_at: string }
+export const useOpenLocks = (kind: string) => useQuery({ queryKey: ['open-locks', kind], retry: false, queryFn: () => api.get<{ items: OpenLock[]; truncated: boolean }>('/locks/open', { query: kind ? { kind } : {} }) });
+
 /** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
 export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
 export const useSetReminderDays = () => {
