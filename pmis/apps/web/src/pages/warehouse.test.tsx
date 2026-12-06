@@ -52,6 +52,16 @@ describe('Warehouse item master', () => {
     expect(screen.queryByTestId('wh-dialog')).not.toBeInTheDocument();
   }, 15_000);
 
+  it('duplicates an item into the new-item form with the code left blank', async () => {
+    await signIn('pm');
+    show('/warehouse');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-dup-ANT-900'));
+    expect(await screen.findByTestId('wh-dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('wh-f-name_en')).toHaveValue('Panel antenna 900 MHz');
+    expect(screen.getByTestId('wh-f-code')).toHaveValue('');
+  });
+
   it('shows item_in_use under the unit field and puts the list back', async () => {
     await signIn('pm');
     show('/warehouse', 'ar', 'dark');

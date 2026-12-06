@@ -63,6 +63,19 @@ describe('My Work > Daily Plan', () => {
     expect(heads2).toEqual(OWNER_COLUMNS.tomorrow.map((c) => `daily-plan-th-${c}`));
   });
 
+  it('copies a row to the next working day', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<App />, { route: `/my-work/daily-plan?date=${DAY}` });
+    await u.click(await screen.findByTestId('daily-plan-edit-TR101'));
+    const dlg = await screen.findByTestId('daily-plan-row-dialog');
+    await u.type(within(dlg).getByTestId('daily-plan-field-reason'), 'Crane booked');
+    await u.click(within(dlg).getByTestId('daily-plan-row-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('daily-plan-row-dialog')).toBeNull());
+    await u.click(await screen.findByTestId('daily-plan-copy-TR101'));
+    await waitFor(() => expect(document.body.textContent ?? '').toMatch(/TR101 copied to 2026-11-23/), { timeout: 4000 });
+  });
+
   it('saves a manual value with the reason, refuses the save without it, and marks the cell changed by hand', async () => {
     await signIn('pm');
     const u = userEvent.setup();
