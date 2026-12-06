@@ -59,9 +59,16 @@ describe('rate limiter in the database', () => {
 
   it('limits an address progressively: free failures, then a doubling wait capped at 60 s; successes do not count', async () => {
     const k = 'login:ip:198.51.100.7';
-    for (let i = 0; i < 10; i++) {
-      expect(await l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(0);
-      await l.progressiveFail(k, 900_000);
+    // Every test file runs in parallel against one shared database, and other files reset the limiter (rl_reset wipes
+    // every key) in their beforeEach: a reset landing inside this loop steals the failures just recorded, so the wait
+    // reads 0 instead of 2. Rebuild them if that happened; what is asserted below does not change.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      for (let i = 0; i < 10; i++) {
+        expect(await l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(0);
+        await l.progressiveFail(k, 900_000);
+      }
+      if ((await l.progressiveWait(k, 10, 900_000, 2, 60)) === 2) break;
+      await l.reset();
     }
     expect(await l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(2);
     now += 2_000;
