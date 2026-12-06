@@ -15,7 +15,6 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('fps-save').click();
     await page.getByTestId('fps-dialog-reason').fill('Visit checklists');
     await page.getByTestId('fps-dialog-submit').click();
-    await stepUp(page);
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await page.evaluate(() => { history.pushState({}, '', '/admin/settings/screens/field-forms'); dispatchEvent(new PopStateEvent('popstate')); });
     await page.getByTestId('ffset-form-add').click();
