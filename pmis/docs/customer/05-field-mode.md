@@ -11,7 +11,7 @@ Field mode is a narrow screen (Work > Field mode) for site teams who lose signal
 5. Approval (L2) is never done offline. Approving or rejecting a fix stays online-only.
 6. Signing out deletes the saved copy and the queue from the device. If actions are still waiting, you are asked first.
 
-What is stored on the device: the app shell (never API data in the service worker), your task lists, snags and the queue, in a database named for your user. Turning the setting off removes the worker and its cache.
+What is stored on the device: the app shell (never API data in the service worker), your task lists, snags and the queue, in a database named for your user. The saved lists and the queue (photos, positions, signatures and form answers included) are encrypted on the device with a key that never leaves it; signing out deletes the queue, the saved lists and the key together. Turning the setting off removes the worker and its cache.
 
 Limits to know: the server remembers an Idempotency-Key for 24 hours in memory; a restart forgets it, then a replayed photo can be stored twice, and the reviewer can withdraw the extra one. The session still ends after 8 hours idle or 12 hours in total; queued actions are kept and sent after you sign in again.
 
@@ -27,7 +27,7 @@ Nearest site first: when you work on more than one site, press "Nearest first" n
 5. الاعتماد (L2) لا يتم دون اتصال أبدًا. اعتماد الإصلاح أو رفضه يبقى عبر الاتصال فقط.
 6. تسجيل الخروج يحذف النسخة المحفوظة والطابور من الجهاز، ويُسأل المستخدم أولًا إن بقيت إجراءات منتظرة.
 
-ما يُخزَّن على الجهاز: هيكل التطبيق (دون بيانات الـ API في الـ service worker) وقوائم المهام والملاحظات والطابور في قاعدة باسم المستخدم. وإيقاف الإعداد يزيل الـ worker وذاكرته.
+ما يُخزَّن على الجهاز: هيكل التطبيق (دون بيانات الـ API في الـ service worker) وقوائم المهام والملاحظات والطابور في قاعدة باسم المستخدم. القوائم المحفوظة والطابور (بما فيه الصور والمواقع والتوقيعات وإجابات النماذج) مشفَّرة على الجهاز بمفتاح لا يغادره أبدًا؛ وتسجيل الخروج يحذف الطابور والقوائم المحفوظة والمفتاح معًا. وإيقاف الإعداد يزيل الـ worker وذاكرته.
 
 حدود يجب معرفتها: يحفظ الخادم مفتاح Idempotency-Key 24 ساعة في الذاكرة؛ وإعادة تشغيله تنسى المفاتيح فقد تُخزَّن صورة مُعادة مرتين ويستطيع المراجع سحب الزائدة. وتنتهي الجلسة بعد 8 ساعات خمول أو 12 ساعة إجمالًا؛ وتبقى الإجراءات المنتظرة وتُرسل بعد تسجيل الدخول من جديد.
 
