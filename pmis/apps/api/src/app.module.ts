@@ -346,10 +346,13 @@ import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { SupportTicketsController } from './support/support-tickets.controller';
+import { SupportTicketsService } from './support/support-tickets.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      SupportTicketsController,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       FileLimitsController, // 0.15.2771 (own line)
@@ -419,6 +422,7 @@ GuestAccessController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
+      SupportTicketsService,
       CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
