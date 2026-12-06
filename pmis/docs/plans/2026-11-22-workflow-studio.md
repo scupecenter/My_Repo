@@ -1,5 +1,7 @@
 # Workflow Studio: plan and progress (owner request 2026-11-22)
 
+Status (checked against main 2026-12-04): built, code found: `/workflow/versions/{v}` and `/workflow/site-migrations` routes, `apps/web/src/pages/settings/studio/`.
+
 Owner request: one screen in Settings to see the whole workflow and edit it directly, simply and professionally: every milestone, gate, task, Site Master column and dropdown, plus adding new ones with their place, values, inputs and relations. Approved design: https://claude.ai/artifact/GXE6ETLkupZPqKozeFNQwm (4 artboards: task selected, gate selected, review and publish, add new).
 
 ## Owner decisions (2026-11-22)
@@ -8,7 +10,7 @@ Owner request: one screen in Settings to see the whole workflow and edit it dire
 - Editing applies to what exists now and to anything added later, with the same tools.
 - Site Master sidebar: one "Site Master" entry (all sites) with 7 sub-menus (done in #170).
 
-## Rules that stay (CLAUDE.md, unchanged)
+## Rules that stay (owner-answers-2026-11-04.md, unchanged)
 - Structural changes (add, remove, reorder or move a milestone, gate or task) are a new workflow version: new sites use it, open sites migrate only by the admin's choice with a preview.
 - Anything referenced by site data is deactivated, never hard deleted (delete rule 2026-11-13).
 - Publishing needs a reason, the typed confirmation `v<version>`, a step-up, and writes the audit log. The structural freeze (B9) still applies when a window is set.
