@@ -7,6 +7,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
+import { jobEnabled } from '../jobs/job-gate';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';
@@ -41,7 +42,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => { void this.indexBatch().then(() => this.ocrBatch()).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); }, TEXT_INDEX_EVERY_MS);
+    this.timer = setInterval(() => { void (async () => { if (await jobEnabled(this.db, 'document_text')) { await this.indexBatch(); await this.ocrBatch(); } })().catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); }, TEXT_INDEX_EVERY_MS);
     this.timer.unref();
   }
 

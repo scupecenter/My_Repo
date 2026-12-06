@@ -9,6 +9,7 @@ import { Query, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, MailConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { jobEnabled } from '../jobs/job-gate';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { SmtpError, smtpSend } from './smtp';
@@ -67,7 +68,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.processQueue(), MAIL_EVERY_MS);
+    this.timer = setInterval(() => void (async () => { if (await jobEnabled(this.db, 'mail_queue')) await this.processQueue(); })(), MAIL_EVERY_MS);
     this.timer.unref();
   }
 
