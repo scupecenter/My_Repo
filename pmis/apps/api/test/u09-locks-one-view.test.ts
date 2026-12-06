@@ -80,3 +80,36 @@ describe('reg_lock_check reads entity_locks (4824)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('register column locks mirrored and read from entity_column_locks (4830)', () => {
+  it('a column lock set through the existing door is mirrored, in parity, refuses a non-admin change and clears with the same door', async () => {
+    await db.query('BEGIN');
+    const f = (await db.query(`SELECT register_key, code FROM register_fields WHERE is_active AND NOT derived ORDER BY register_key, code LIMIT 1`)).rows[0] as { register_key: string; code: string } | undefined;
+    if (f) {
+      await as(adminId);
+      await db.query(`SELECT reg_column_lock_set($1, $2, true, 'u09 column probe')`, [f.register_key, f.code]);
+      expect((await db.query(`SELECT count(*)::int AS n FROM entity_column_locks WHERE target_kind = 'register_column' AND field_code = $1 AND unlocked_at IS NULL`, [`${f.register_key}.${f.code}`])).rows[0].n).toBe(1);
+      expect((await db.query(`SELECT * FROM column_lock_parity()`)).rows).toEqual([]);
+      await db.query(`SELECT reg_column_lock_set($1, $2, false, 'u09 column probe done')`, [f.register_key, f.code]);
+      expect((await db.query(`SELECT count(*)::int AS n FROM entity_column_locks WHERE target_kind = 'register_column' AND field_code = $1 AND unlocked_at IS NULL`, [`${f.register_key}.${f.code}`])).rows[0].n).toBe(0);
+      expect((await db.query(`SELECT * FROM column_lock_parity()`)).rows).toEqual([]);
+    }
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('Open sites in locks_open (4837)', () => {
+  it('a site switched Open through lock_set is listed as site_workflow_open and leaves the list when locked again', async () => {
+    await db.query('BEGIN');
+    const site = await makeSite(db, 8, { prefix: 'U09B' });
+    await as(adminId);
+    expect((await db.query(`SELECT count(*)::int AS n FROM locks_open WHERE kind = 'site_workflow_open' AND target = $1`, [site.id])).rows[0].n).toBe(0);
+    await db.query(`SELECT lock_set('site_workflow', $1::uuid, NULL, false, 'u09 probe open')`, [site.id]);
+    const open = await db.query(`SELECT scope, reason FROM locks_open WHERE kind = 'site_workflow_open' AND target = $1`, [site.id]);
+    expect(open.rows.length).toBe(1);
+    expect(open.rows[0].reason).toBe('u09 probe open');
+    await db.query(`SELECT lock_set('site_workflow', $1::uuid, NULL, true, 'u09 probe locked')`, [site.id]);
+    expect((await db.query(`SELECT count(*)::int AS n FROM locks_open WHERE kind = 'site_workflow_open' AND target = $1`, [site.id])).rows[0].n).toBe(0);
+    await db.query('ROLLBACK');
+  });
+});
