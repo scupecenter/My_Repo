@@ -120,6 +120,22 @@ describe('POST /auth/local/login', () => {
     }
   });
 
+  it('a locked account still signs in with the right password from an address it has used before', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = new Api(app);
+    expect((await api.login(u.email, u.password)).status).toBe(200); // a session from this address
+    await db.query("UPDATE local_credentials SET locked_until = now() + interval '10 minutes' WHERE user_id = $1", [u.id]);
+    // a wrong password while locked is refused and does not extend the lock
+    expect((await api.login(u.email, 'Wrong-Password-12345')).status).toBe(401);
+    const during = await db.query('SELECT locked_until FROM local_credentials WHERE user_id = $1', [u.id]);
+    expect(new Date(during.rows[0].locked_until).getTime() - Date.now()).toBeLessThanOrEqual(10 * 60_000);
+    // the right password from the known address is accepted and clears the lock
+    expect((await api.login(u.email, u.password)).status).toBe(200);
+    const after = await db.query('SELECT locked_until, failed_count FROM local_credentials WHERE user_id = $1', [u.id]);
+    expect(after.rows[0].locked_until).toBeNull();
+    expect(after.rows[0].failed_count).toBe(0);
+  });
+
   it('a success resets the failure counter', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = new Api(app);

@@ -5,6 +5,8 @@
 --
 --   lockout.failures       (5, 3..20)    wrong passwords in a row, and wrong two-factor codes in a row, that lock the account (009, 032 wrote 5).
 --   lockout.minutes        (15, 1..1440) how long the account stays locked (009, 032 wrote interval '15 minutes').
+--   lockout.known_ip_days  (90, 0..365)  while locked, the correct password is still accepted from an address the account signed in
+--                                        from within this many days, so wrong passwords cannot keep a victim locked out (0 turns it off).
 --   signin.pending_minutes (5, 2..30)    how long a half-finished sign-in (password done, code or passkey to come) lives (032, 068, 293 wrote 5 minutes).
 --   totp.enrol_minutes     (10, 2..60)   how long a started two-factor enrolment waits for its first code (032, 033, 043, 068 wrote 10 minutes).
 --
@@ -39,6 +41,7 @@ BEGIN
     IF n <> 1 THEN RAISE EXCEPTION 'ops_limits_catalogue(): the start of the limit list was not found exactly once (%)', n; END IF;
     d := replace(d, p, p || E'\n    jsonb_build_object(''key'', ''lockout.failures'', ''group'', ''sessions'', ''unit'', ''attempts'', ''default'', 5, ''min'', 3, ''max'', 20),'
       || E'\n    jsonb_build_object(''key'', ''lockout.minutes'', ''group'', ''sessions'', ''unit'', ''minutes'', ''default'', 15, ''min'', 1, ''max'', 1440),'
+      || E'\n    jsonb_build_object(''key'', ''lockout.known_ip_days'', ''group'', ''sessions'', ''unit'', ''days'', ''default'', 90, ''min'', 0, ''max'', 365),'
       || E'\n    jsonb_build_object(''key'', ''signin.pending_minutes'', ''group'', ''sessions'', ''unit'', ''minutes'', ''default'', 5, ''min'', 2, ''max'', 30),'
       || E'\n    jsonb_build_object(''key'', ''totp.enrol_minutes'', ''group'', ''sessions'', ''unit'', ''minutes'', ''default'', 10, ''min'', 2, ''max'', 60),');
     EXECUTE d;
@@ -75,5 +78,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ops_limits_lockout_applied', 'workflow', NULL,
-        jsonb_build_object('limits', jsonb_build_array('lockout.failures', 'lockout.minutes', 'signin.pending_minutes', 'totp.enrol_minutes'), 'setting', 'ops.limits'),
+        jsonb_build_object('limits', jsonb_build_array('lockout.failures', 'lockout.minutes', 'lockout.known_ip_days', 'signin.pending_minutes', 'totp.enrol_minutes'), 'setting', 'ops.limits'),
         'Hardcoded-constants sweep: the account lockout and the short sign-in windows join Settings > Security > Limits (migration 4005).');

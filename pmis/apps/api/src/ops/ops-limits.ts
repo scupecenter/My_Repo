@@ -24,6 +24,7 @@ export const OPS_LIMIT_DEFAULTS = {
   // 4005: the account lockout and the short sign-in windows (the sign-in functions read them in SQL; listed here so the defaults test covers them)
   'lockout.failures': 5,
   'lockout.minutes': 15,
+  'lockout.known_ip_days': 90,
   'signin.pending_minutes': 5,
   'totp.enrol_minutes': 10,
   'media.thumbnails_per_minute': 120,
