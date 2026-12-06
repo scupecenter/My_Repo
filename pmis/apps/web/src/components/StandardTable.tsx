@@ -4,7 +4,9 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
-import { LayoutPanel } from '@/components/LayoutPanel';
+import { CalendarDays, CalendarRange, Table2 } from 'lucide-react';
+import { DatedCalendar, DatedTimeline } from '@/components/DatedViews';
+import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
 
@@ -55,7 +57,7 @@ export function useNarrow(): boolean {
   return n;
 }
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children, dated }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -94,6 +96,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   total?: number;
   /** content under the toolbar (summaries) */
   children?: ReactNode;
+  /** item 7: a list with one date per row offers the Calendar and Timeline views too (read only; the table stays the default) */
+  dated?: { date: (r: T) => string; label: (r: T) => string; late?: (r: T) => boolean };
 }) {
   const { t } = useTranslation();
   const [own, setOwn] = useState('');
@@ -153,6 +157,16 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const cardMode = narrow && !fullTable && !cardsOff && !!titleCol;
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
+  const [altId, setAltId] = useState<'table' | 'calendar' | 'timeline'>(() => { const v = loadPref<string>(`tbl-view:${screen}`, 'table'); return v === 'calendar' || v === 'timeline' ? v : 'table'; });
+  const alt = dated ? altId : 'table';
+  const datedItems = dated ? shown.map((r) => ({ id: rowId(r), label: dated.label(r), date: dated.date(r).slice(0, 10), late: dated.late?.(r) })) : [];
+  const viewOpts: ViewOption[] = [
+    { id: 'table', label: t('view.list'), hint: t('view.list_hint'), icon: <Table2 size={14} />, testid: `${testid}-layout-table` },
+    { id: 'calendar', label: t('calview.title'), hint: t('view.calendar_hint'), icon: <CalendarDays size={14} />, testid: `${testid}-layout-calendar` },
+    { id: 'timeline', label: t('timeline.title'), hint: t('timeline.view_hint'), icon: <CalendarRange size={14} />, testid: `${testid}-layout-timeline` },
+  ];
+  const pickAlt = (id: string) => { const v = id === 'calendar' || id === 'timeline' ? id : 'table'; setAltId(v); savePref(`tbl-view:${screen}`, v); };
+  const openById = (id: string) => { const r = rows.find((x) => rowId(x) === id); if (r && onOpen) onOpen(r); };
   const bar = (
     <TableToolbar testid={`${testid}-toolbar`} kind="grid"
       views={views}
@@ -161,7 +175,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       extra={<>{extra}{groupMenu}</>}
       count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle ? shown.length : total ?? rows.length} active={!!q.trim()} onClear={() => setQ('')} />}
       primary={primary}
-      layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
+      layout={<LayoutPanel testid={`${testid}-layout`} table={alt === 'table' ? tbl : undefined} views={dated ? { value: alt, options: viewOpts, onChange: pickAlt } : undefined} />}
       columns={<ColumnMenu density={false} api={tbl} label={label} />}
       exporter={<ExportCsvButton testid={`${testid}-export`} name={exportName} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} />}
       more={more} />
@@ -172,8 +186,10 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     <div data-testid={testid}>
       {bar}
       {children}
+      {dated && alt === 'calendar' && <DatedCalendar testid={testid} items={datedItems} onOpen={openById} />}
+      {dated && alt === 'timeline' && <DatedTimeline testid={testid} items={datedItems} onOpen={openById} />}
       {narrow && titleCol && !cardsOff && <div className="mb-2 text-end"><button type="button" className="btn" data-testid={`${testid}-view-toggle`} onClick={() => setFullTable((f) => !f)}>{fullTable ? t('tstd.show_cards') : t('tstd.show_full')}</button></div>}
-      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto'} data-view={cardMode ? 'cards' : 'table'} role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
+      <div hidden={alt !== 'table'} className={cardMode ? 'space-y-2' : 'card overflow-x-auto'} data-view={cardMode ? 'cards' : 'table'} role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
         {!cardMode && <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />}
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {(groups ?? [['', shown] as [string, T[]]]).map(([g, list]) => {
