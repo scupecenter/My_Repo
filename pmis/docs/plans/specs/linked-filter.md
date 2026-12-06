@@ -9,3 +9,8 @@ Design (no migration, no change to the saved filter JSON shape):
 - Saved views store the tree as before; an old view is unaffected.
 
 Rollout: applies to the filter of every register list (and any saved view on it). Not applicable yet: lists of other kinds (sites, tasks, snags, documents, warehouse), which get the same field from their own catalogue as soon as their entity id expression is added there, the operator and the type are generic. Follow-up named: the same field on those lists.
+
+## Follow-up built: the same field on the other lists (LH-15)
+- The lists that have a filter builder and whose rows are a kind of record get `has_links` too: Site Master and every site list (kind `site`), site tasks and the task board (kind `task`), the Archive in the Library (kind `document`, the slot of the row). The field carries its kind (`link_kind`), so the test is `record_links` of that kind and id, either direction; the same row security applies.
+- Rollout: every list with a builder and a kind of `entity_kinds` is covered. Not covered, because they have no filter builder yet: the snag list, the warehouse item list (the warehouse Movements list holds movements, not items) and the company and people lists. Each gets the field in one line when its builder exists (`linkField(kind, id, group)`).
+
