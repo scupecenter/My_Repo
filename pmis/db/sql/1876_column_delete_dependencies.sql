@@ -35,7 +35,9 @@ BEGIN
                           OR (r.rule ->> 'source_register' = p_register AND r.rule ->> 'source' = p_code))),
     'link_triggers', (SELECT coalesce(jsonb_agg(t.source_field || ' -> ' || t.target_field ORDER BY t.source_field || ' -> ' || t.target_field), '[]'::jsonb)
                         FROM public.link_triggers t
-                       WHERE t.register_key = p_register AND (t.source_field = p_code OR t.target_field = p_code)),
+                        JOIN public.register_links k ON k.register_key = t.register_key AND k.field_code = t.field_code
+                       WHERE (t.register_key = p_register AND (t.source_field = p_code OR t.field_code = p_code))
+                          OR (k.target_register = p_register AND t.target_field = p_code)),
     'in_template', f.in_template);
   RETURN jsonb_build_object('code', p_code, 'is_system', f.is_system, 'system_reason', f.system_reason, 'usage', u,
     'delete_mode', CASE WHEN f.is_system THEN 'blocked' WHEN used = 0 THEN 'hard' ELSE 'deactivate' END,
