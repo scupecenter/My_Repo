@@ -19322,7 +19322,9 @@ export interface components {
         BulkAssignRequest: {
             user_ids: string[];
             role_ids: string[];
-            defaults: components["schemas"]["AssignmentPatch"] & Record<string, never>;
+            defaults: components["schemas"]["AssignmentPatch"] & {
+                permission_level: components["schemas"]["PermissionLevel"];
+            };
             reason: components["schemas"]["Reason"];
             /** @default false */
             dry_run: boolean;
