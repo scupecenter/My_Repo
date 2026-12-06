@@ -6,7 +6,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * FT-32 (contract 0.15.5071, spec docs/specs/ft32-app-marketplace.md): the App Marketplace, slices 1 and 6. GET /settings/marketplace merges the four sources
+ * FT-32 (contract 0.15.5072, spec docs/specs/ft32-app-marketplace.md): the App Marketplace, slices 1 and 6. GET /settings/marketplace merges the four sources
  * (built-in modules, custom registers, interface features, module switches) into one read-only catalogue; it stores nothing itself. The read needs View
  * on admin.settings; each card carries can_edit for the caller. The suite runs in its own database (TEST_DATABASE_URL_SSA): it creates one custom register.
  */
@@ -55,7 +55,7 @@ describe('GET /settings/marketplace (FT-32, slice 1)', () => {
     const cards = r.body.cards as Record<string, unknown>[];
     expect(cards.length).toBeGreaterThan(0);
     for (const c of cards) {
-      expect(Object.keys(c).sort()).toEqual(['actions', 'audience_ar', 'audience_en', 'can_edit', 'compat_ar', 'compat_en', 'gated', 'key', 'kind', 'last_change', 'name_ar', 'name_en', 'owner_right', 'settings_link', 'state', 'summary_ar', 'summary_en', 'switchable', 'version']);
+      expect(Object.keys(c).sort()).toEqual(['actions', 'approval_ar', 'approval_en', 'audience_ar', 'audience_en', 'can_edit', 'compat_ar', 'compat_en', 'data_policy_ar', 'data_policy_en', 'depends_on', 'external', 'gated', 'key', 'kind', 'last_change', 'name_ar', 'name_en', 'owner_right', 'permissions_ar', 'permissions_en', 'release_ar', 'release_en', 'rollback_ar', 'rollback_en', 'security_ar', 'security_en', 'settings_link', 'state', 'summary_ar', 'summary_en', 'suspended', 'switchable', 'version']);
       expect(KINDS).toContain(c.kind);
       expect(['on', 'off', 'restricted']).toContain(c.state);
       expect(typeof c.name_en).toBe('string');
@@ -110,5 +110,40 @@ describe('GET /settings/marketplace (FT-32, slice 1)', () => {
     expect(typeof (card.last_change as { by: string }).by).toBe('string');
     expect(typeof card.audience_ar).toBe('string');
     expect(card.summary_ar).toBe('سجل مخصص.');
+  });
+
+  it('extras: external disclosure, data policy, dependencies and the System-Admin kill switch', async () => {
+    const r = await read(admin);
+    const cards = r.body.cards as Record<string, unknown>[];
+    expect(r.body.external_suspended).toMatchObject({ suspended: false, can_edit: true });
+    expect(cards.find((c) => c.key === 'switch:outbound')).toMatchObject({ external: true, suspended: false, depends_on: ['module:announcements'] });
+    expect(cards.find((c) => c.key === 'switch:weather')).toMatchObject({ external: true, depends_on: ['module:sites'] });
+    expect(cards.find((c) => c.key === 'switch:ocr')).toMatchObject({ external: false, depends_on: ['module:library'] });
+    for (const c of cards) {
+      expect(String(c.permissions_en).length).toBeGreaterThan(0);
+      expect(String(c.data_policy_en)).toContain('never deleted');
+      expect(String(c.approval_en).length).toBeGreaterThan(0);
+      expect(String(c.security_en)).toContain('vulnerability');
+      expect(String(c.rollback_en)).toContain('reverse switch');
+      expect(String(c.release_en)).toContain('CHANGELOG');
+    }
+    // kill switch: System Admin only, If-Match, reason, audited; delegates and plain users get 403
+    expect((await delegateEdit.api.call('get', '/settings/marketplace/external-suspended')).status).toBe(403);
+    expect((await plain.api.call('put', '/settings/marketplace/external-suspended', { suspended: true, reason: 'Nope' })).status).toBe(403);
+    const cur = await admin.api.call('get', '/settings/marketplace/external-suspended');
+    expect(cur.status).toBe(200);
+    const stale = await admin.api.call('put', '/settings/marketplace/external-suspended', { suspended: true, reason: 'Stale version' }, { 'if-match': '"999999"' });
+    expect(stale.status).toBe(412);
+    const on = await admin.api.call('put', '/settings/marketplace/external-suspended', { suspended: true, reason: 'Suspend external now' }, { 'if-match': `"${cur.body.version}"` });
+    expect(on.status).toBe(200);
+    expect(on.body).toMatchObject({ suspended: true, can_edit: true });
+    const after = await read(admin);
+    expect(after.body.external_suspended.suspended).toBe(true);
+    expect((after.body.cards as Record<string, unknown>[]).find((c) => c.key === 'switch:outbound')!.suspended).toBe(true);
+    const gate = await db.query("SELECT outbound_enabled_now() AS v, external_suspended_now() AS s");
+    expect(gate.rows[0]).toMatchObject({ v: false, s: true });
+    const off = await admin.api.call('put', '/settings/marketplace/external-suspended', { suspended: false, reason: 'Resume external' }, { 'if-match': `"${on.body.version}"` });
+    expect(off.status).toBe(200);
+    expect(off.body.suspended).toBe(false);
   });
 });

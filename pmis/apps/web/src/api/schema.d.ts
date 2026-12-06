@@ -8213,6 +8213,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/marketplace/external-suspended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getExternalSuspended"];
+        put: operations["setExternalSuspended"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/nav-layout": {
         parameters: {
             query?: never;
@@ -26513,7 +26529,8 @@ export interface components {
                 off: number;
                 /** @description Live, but grants limit who may use it (0.15.5071). */
                 restricted: number;
-            };
+                external_suspended: components["schemas"]["ExternalSuspended"];
+        };
         };
         /** @description 0.15.5070 (FT-32 slice 1; the review-completion fields from 0.15.5071). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace. */
         MarketplaceCard: {
@@ -26567,6 +26584,26 @@ export interface components {
             } | null;
             /** @description The grants a built-in module offers in the permission grid; null for the other kinds. */
             actions: string[] | null;
+            external: boolean;
+            suspended: boolean;
+            permissions_en: string;
+            permissions_ar: string;
+            data_policy_en: string;
+            data_policy_ar: string;
+            depends_on: string[];
+            approval_en: string;
+            approval_ar: string;
+            security_en: string;
+            security_ar: string;
+            rollback_en: string;
+            rollback_ar: string;
+            release_en: string;
+            release_ar: string;
+        };
+        ExternalSuspended: {
+            suspended: boolean;
+            version: number;
+            can_edit: boolean;
         };
         /** @description 0.15.1. The layout of the side menu with who changed it and when. */
         NavLayoutSetting: {
@@ -46510,6 +46547,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getExternalSuspended: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExternalSuspended: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    suspended: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getNavLayout: {

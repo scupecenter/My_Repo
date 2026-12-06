@@ -10,7 +10,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /**
- * Settings, Screens, App Marketplace (FT-32, contract 0.15.5071): the catalogue screen lists the merged cards with their states, filters them by kind,
+ * Settings, Screens, App Marketplace (FT-32, contract 0.15.5072): the catalogue screen lists the merged cards with their states, filters them by kind,
  * state and search, shows the read-only note where the caller may not change the owning setting, and links each card to its owning screen.
  */
 const page = (locale: 'en' | 'ar' = 'en') => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/marketplace', locale });
@@ -184,5 +184,27 @@ describe('Settings, Marketplace (FT-32)', () => {
     const grid = screen.getByTestId('mp-grid');
     expect(grid.className).toContain('md:grid-cols-2');
     expect(grid.className).toContain('xl:grid-cols-3');
+  });
+
+  it('shows external chip, permissions, data policy, dependencies and toggles the kill switch', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('mp-external-switch-outbound')).toHaveTextContent('External');
+    expect(screen.getByTestId('mp-permissions-switch-outbound')).toHaveTextContent('Permission');
+    expect(screen.getByTestId('mp-datapolicy-switch-outbound')).toHaveTextContent('never deleted');
+    expect(screen.getByTestId('mp-depends-switch-weather')).toHaveTextContent('module:sites');
+    expect(screen.getByTestId('mp-approval-switch-ocr')).toHaveTextContent('System Admin');
+    expect(screen.getByTestId('mp-security-switch-weather')).toHaveTextContent('vulnerability');
+    expect(screen.getByTestId('mp-killswitch')).toHaveTextContent('not suspended');
+    await u.click(screen.getByTestId('mp-killswitch-toggle'));
+    await u.type(screen.getByTestId('mp-killswitch-dialog-reason'), 'Suspend external');
+    await u.click(screen.getByTestId('mp-killswitch-dialog-submit'));
+    expect(await screen.findByTestId('mp-suspended-switch-outbound')).toHaveTextContent('Suspended');
+    // resume so later suites start clean
+    await u.click(screen.getByTestId('mp-killswitch-toggle'));
+    await u.type(screen.getByTestId('mp-killswitch-dialog-reason'), 'Resume external');
+    await u.click(screen.getByTestId('mp-killswitch-dialog-submit'));
+    expect(await screen.findByTestId('mp-killswitch')).toHaveTextContent('not suspended');
   });
 });

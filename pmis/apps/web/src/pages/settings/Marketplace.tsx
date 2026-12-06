@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister } from '@/api/customRegisters';
 import { useDocumentSearchIndex, useSetDocumentSearchOcr } from '@/api/documentSearchIndex';
-import { useMarketplace, type MarketplaceCard } from '@/api/marketplace';
+import { useMarketplace, useSetExternalSuspended, type MarketplaceCard } from '@/api/marketplace';
 import { useOutbound, useSetOutboundEnabled } from '@/api/outbound';
 import { useSaveUiFeatures, useUiFeaturesSetting, type UiFeaturesPatch } from '@/api/uiFeatures';
 import { useSetWeatherConfig, useWeatherConfig } from '@/api/weather';
@@ -17,7 +17,7 @@ const KINDS = ['module', 'custom_register', 'ui_feature', 'module_switch'] as co
 const STATES = ['on', 'off', 'restricted'] as const;
 
 /**
- * Settings, Screens, App Marketplace / سوق الإضافات (FT-32, contract 0.15.5071, spec docs/specs/ft32-app-marketplace.md): every optional part of
+ * Settings, Screens, App Marketplace / سوق الإضافات (FT-32, contract 0.15.5072, spec docs/specs/ft32-app-marketplace.md): every optional part of
  * the system as a card, read live from the owning mechanisms. Turning a card on or off calls the owning setting through its existing route (reason,
  * If-Match and the audit row stay with the owner; rule 1 of the spec). A card the caller may not change is shown read only with the right the
  * owning route checks (rule 3 of the spec), never hidden. The grid holds one column on a narrow screen, two from md and three from xl: a card is a
@@ -137,6 +137,27 @@ function CardSwitch({ card }: { card: MarketplaceCard }) {
   return null;
 }
 
+/** E3: the global external kill switch; only a System Admin sees the toggle (can_edit), everyone with catalogue view sees the state. */
+function KillSwitch({ suspended, version, canEdit }: { suspended: boolean; version: number; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const save = useSetExternalSuspended();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="mp-killswitch">
+      <span className={`chip ${suspended ? 'bg-lateBg text-lateInk' : 'bg-card2'}`}>{t(suspended ? 'marketplace.external_suspended_on' : 'marketplace.external_suspended_off')}</span>
+      {canEdit && <button type="button" className="btn px-2 py-1 text-xs" data-testid="mp-killswitch-toggle" onClick={() => setOpen(true)}>{t(suspended ? 'marketplace.external_resume' : 'marketplace.external_suspend')}</button>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="mp-killswitch-dialog" title={t(suspended ? 'marketplace.external_resume' : 'marketplace.external_suspend')}
+          busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ version, body: { suspended: !suspended, reason } },
+            { onSuccess: () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); setOpen(false); } })} />
+      )}
+    </div>
+  );
+}
+
 export function Marketplace() {
   const { t, i18n } = useTranslation();
   const q = useMarketplace();
@@ -177,6 +198,7 @@ export function Marketplace() {
           ))}
         </div>
         <p className="text-xs text-mute" data-testid="mp-counts">{t('marketplace.counts', { on: q.data.counts.on, off: q.data.counts.off, restricted: q.data.counts.restricted, total: q.data.counts.total })}</p>
+        <KillSwitch suspended={q.data.external_suspended.suspended} version={q.data.external_suspended.version} canEdit={q.data.external_suspended.can_edit} />
       </section>
       {cards.length === 0 ? (
         <p className="card p-4 text-sm text-mute" data-testid="mp-empty">{t('marketplace.empty')}</p>
@@ -197,6 +219,22 @@ export function Marketplace() {
                 {(ar ? c.compat_ar : c.compat_en) && <p className="text-xs text-mute" data-testid={`mp-compat-${id}`}>{(ar ? c.compat_ar : c.compat_en) ?? ''}</p>}
                 {c.last_change && <p className="text-xs text-mute" data-testid={`mp-lastchange-${id}`}>{t('marketplace.last_change', { at: fmtDateTime(c.last_change.at, i18n.language), by: c.last_change.by, action: c.last_change.action })}</p>}
                 {c.gated && <p className="text-xs text-mute">{t('marketplace.gated')}</p>}
+                <div className="flex flex-wrap gap-1">
+                  {c.external && <span className="chip bg-waitBg text-waitInk" data-testid={`mp-external-${id}`}>{t('marketplace.external')}</span>}
+                  {c.suspended && <span className="chip bg-lateBg text-lateInk" data-testid={`mp-suspended-${id}`}>{t('marketplace.suspended')}</span>}
+                </div>
+                <p className="text-xs text-mute" data-testid={`mp-permissions-${id}`}>{ar ? c.permissions_ar : c.permissions_en}</p>
+                <p className="text-xs text-mute" data-testid={`mp-datapolicy-${id}`}>{ar ? c.data_policy_ar : c.data_policy_en}</p>
+                {c.depends_on.length > 0 && (
+                  <p className="text-xs text-mute" data-testid={`mp-depends-${id}`}>
+                    {t('marketplace.depends_on', { deps: c.depends_on.join(', ') })}
+                    {c.depends_on.some((d) => { const dep = q.data.cards.find((x) => x.key === d); return dep && dep.state === 'off'; }) && ` ${t('marketplace.depends_warning')}`}
+                  </p>
+                )}
+                <p className="text-xs text-mute" data-testid={`mp-approval-${id}`}>{ar ? c.approval_ar : c.approval_en}</p>
+                <p className="text-xs text-mute" data-testid={`mp-security-${id}`}>{ar ? c.security_ar : c.security_en}</p>
+                <p className="text-xs text-mute" data-testid={`mp-rollback-${id}`}>{ar ? c.rollback_ar : c.rollback_en}</p>
+                <p className="text-xs text-mute" data-testid={`mp-release-${id}`}>{ar ? c.release_ar : c.release_en}</p>
                 {!c.can_edit && (
                   <p className="text-xs text-mute" data-testid={`mp-readonly-${id}`}>
                     {c.owner_right ? t('marketplace.readonly_right', { right: t(`marketplace.right_${c.owner_right.replace(':', '_').replace('.', '_')}`) }) : t('marketplace.readonly')}
