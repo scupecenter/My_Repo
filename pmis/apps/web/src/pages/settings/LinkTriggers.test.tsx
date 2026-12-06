@@ -11,7 +11,7 @@ import { SettingsRoutes } from './Settings';
 
 /** 0.15.488 (migration 0629): link triggers propose, never write. */
 describe('Link triggers (0.15.488)', () => {
-  afterEach(() => resetLinkTriggers());
+  afterEach(resetLinkTriggers);
   it('adds a trigger that starts switched off, then shows the dry run without writing', async () => {
     const u = userEvent.setup();
     await signIn('pm');

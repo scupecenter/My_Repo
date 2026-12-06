@@ -3885,6 +3885,7 @@
     "t_new_photo_on_a_followed_site": "New photo on a followed site",
     "t_your_photo_export_is_ready": "Your photo export is ready",
     "t_a_followed_record_changed": "A followed record changed",
+    "t_a_linked_record_needs_your_attention": "A linked record needs your attention",
     "t_a_snag_waits_for_photos_of_the_fix": "A snag waits for photos of the fix",
     "t_photos_of_a_snag_fix_wait_for_your_approval": "Photos of a snag fix wait for your approval",
     "t_a_snag_you_fixed_was_approved_and_closed": "A snag you fixed was approved and closed",
