@@ -1,10 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { sha256Hex } from '../src/auth/session.service';
 import { UserStateService } from '../src/auth/user-state.service';
-import { Api, NEW_PASSWORD, PASSWORD, loggedIn, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { Api, NEW_PASSWORD, PASSWORD, loggedIn, makeAdmin, makeUser, startApp, superDb, tokenFromSetCookie } from './helpers';
 
 let app: NestExpressApplication;
 let db: Pg;
@@ -70,26 +72,26 @@ describe('GET /auth/session and POST /auth/logout', () => {
   });
 });
 
-describe('session lifetime (8 h idle sliding, 12 h absolute, revoke)', () => {
-  it('expires after 8 hours without activity', async () => {
+describe('session lifetime (1 h idle sliding, 8 h absolute, revoke)', () => {
+  it('expires after 1 hour without activity', async () => {
     const api = await loggedIn(app, await makeUser(db, { assigned: true }));
-    await db.query("UPDATE user_sessions SET last_activity_at = now() - interval '7 hours 59 minutes' WHERE token_hash = $1", [sha256Hex(api.token!)]);
+    await db.query("UPDATE user_sessions SET last_activity_at = now() - interval '59 minutes' WHERE token_hash = $1", [sha256Hex(api.token!)]);
     expect((await api.call('get', '/auth/session')).status).toBe(200);
-    await db.query("UPDATE user_sessions SET last_activity_at = now() - interval '8 hours 1 minute' WHERE token_hash = $1", [sha256Hex(api.token!)]);
+    await db.query("UPDATE user_sessions SET last_activity_at = now() - interval '1 hour 1 minute' WHERE token_hash = $1", [sha256Hex(api.token!)]);
     const res = await api.call('get', '/auth/session');
     expect(res.status).toBe(401);
     expect(res.body.code).toBe('unauthenticated');
   });
 
-  it('expires after 12 hours however active the user is', async () => {
+  it('expires after 8 hours however active the user is', async () => {
     const api = await loggedIn(app, await makeUser(db, { assigned: true }));
-    await db.query("UPDATE user_sessions SET created_at = now() - interval '12 hours 1 minute', expires_at = now() - interval '1 minute' WHERE token_hash = $1", [sha256Hex(api.token!)]);
+    await db.query("UPDATE user_sessions SET created_at = now() - interval '8 hours 1 minute', expires_at = now() - interval '1 minute' WHERE token_hash = $1", [sha256Hex(api.token!)]);
     expect((await api.call('get', '/me')).status).toBe(401);
   });
 
   it('real activity slides the idle window; X-PMIS-Live: 1 does not', async () => {
     const api = await loggedIn(app, await makeUser(db, { assigned: true }));
-    const old = "UPDATE user_sessions SET last_activity_at = now() - interval '3 hours' WHERE token_hash = $1";
+    const old = "UPDATE user_sessions SET last_activity_at = now() - interval '30 minutes' WHERE token_hash = $1";
     await db.query(old, [sha256Hex(api.token!)]);
     expect((await api.call('get', '/auth/session', undefined, { 'X-PMIS-Live': '1' })).status).toBe(200);
     expect((await sessionRow(api)).fresh).toBe(false);
@@ -299,5 +301,74 @@ describe('step-up (password)', () => {
     const res = await api.call('patch', `/users/${target.id}`, { status: 'suspended', reason: 'no rights' }, { 'If-Match': '"1"' });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('action_forbidden');
+  });
+});
+
+describe('token rotation, cookie prefix and disabled M365 link', () => {
+  it('step-up rotates the session and CSRF tokens; the old cookie is dead', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const oldToken = api.token;
+    const oldCsrf = api.csrf;
+    const res = await api.stepUp(u.password);
+    expect(res.status).toBe(200);
+    expect(api.token).not.toBe(oldToken);
+    expect(api.csrf).not.toBe(oldCsrf);
+    const stale = new Api(app);
+    stale.token = oldToken;
+    stale.csrf = oldCsrf;
+    expect((await stale.call('get', '/auth/session')).status).toBe(401);
+    expect((await api.call('get', '/auth/session')).status).toBe(200);
+  });
+
+  it('password change rotates the session token; the old cookie is dead', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const oldToken = api.token;
+    const res = await api.call('post', '/auth/local/password', { current_password: u.password, new_password: NEW_PASSWORD });
+    expect(res.status).toBe(200);
+    const fresh = tokenFromSetCookie(res);
+    expect(fresh).toBeTruthy();
+    expect(fresh).not.toBe(oldToken);
+    const stale = new Api(app);
+    stale.token = oldToken;
+    expect((await stale.call('get', '/auth/session')).status).toBe(401);
+  });
+
+  it('the M365 employee-ID link stays disabled: every local session answers the same 409', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const res = await api.call('post', '/auth/employee-id', { employee_id: '1234' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('invalid_transition');
+  });
+
+  it('auth_local_result refuses a caller whose verified context names another user (or nobody)', async () => {
+    const u = await makeUser(db, { assigned: true });
+    await db.query('BEGIN');
+    try {
+      await db.query("SELECT set_config('app.user_id', '', true)");
+      await expect(db.query('SELECT auth_local_result($1, true)', [u.id])).rejects.toThrow(/only your own/);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    await db.query('BEGIN');
+    try {
+      await db.query("SELECT set_config('app.user_id', $1, true)", [u.id]);
+      await db.query('SELECT auth_local_result($1, true)', [u.id]);
+      await db.query('COMMIT');
+    } catch (e) {
+      await db.query('ROLLBACK');
+      throw e;
+    }
+  });
+});
+
+describe('per-account two-factor limit', () => {
+  it('every per-user 2FA/device-code limiter uses the per-identifier value, never the per-IP value', () => {
+    const src = readFileSync(join(__dirname, '..', 'src', 'auth', 'auth.service.ts'), 'utf8');
+    const perUser = [...src.matchAll(/hit\(`(?:2fa|devcode):user:[^`]+`, loginLimits\(\)\.(\w+)\)/g)].map((m) => m[1]);
+    expect(perUser.length).toBe(6);
+    expect(new Set(perUser)).toEqual(new Set(['perIdentifier']));
   });
 });

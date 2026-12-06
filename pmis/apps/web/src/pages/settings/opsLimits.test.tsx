@@ -15,8 +15,8 @@ describe('Settings, Limits', () => {
     const u = userEvent.setup();
     page();
     expect(await screen.findByTestId('page-ops-limits')).toBeInTheDocument();
-    expect(screen.getByTestId('oplimits-session_idle_hours')).toHaveValue('8');
-    expect(screen.getByTestId('oplimits-session_absolute_hours')).toHaveValue('12');
+    expect(screen.getByTestId('oplimits-session_idle_hours')).toHaveValue('1');
+    expect(screen.getByTestId('oplimits-session_absolute_hours')).toHaveValue('8');
     expect(screen.getByTestId('oplimits-stepup_seconds')).toHaveValue('300');
     expect(screen.getByTestId('oplimits-export_max_rows')).toHaveValue('100000');
     expect(screen.getByTestId('oplimits-save')).toBeDisabled();

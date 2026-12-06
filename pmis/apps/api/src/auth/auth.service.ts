@@ -273,7 +273,7 @@ export class AuthService {
   }
 
   /** POST /auth/local/step-up: re-enter the password. A wrong password counts toward the lockout. */
-  async localStepUp(auth: AuthContext, rawBody: unknown): Promise<SessionBody> {
+  async localStepUp(auth: AuthContext, rawBody: unknown): Promise<{ token: string; body: SessionBody }> {
     const body = parse(stepUpSchema, rawBody);
     // Two-factor on: the password and a code (TOTP, or a recovery code once) together. Nothing is counted while the code is missing.
     const tf = await this.twoFactor.state(auth.user.id);
@@ -298,15 +298,16 @@ export class AuthService {
         throw this.twoFactor.problem(r.reason, true);
       }
     }
-    const at = await this.sessions.markStepUp(auth.session.id);
+    const rotated = await this.sessions.rotate(auth.session.id, true);
+    const at = rotated.stepupAt as Date;
     await this.securityLog.write({ event: 'step_up_passed', outcome: 'success', userId: auth.user.id, detail: { two_factor: needCode },
       ctx: { ip: auth.ip, userAgent: null, requestId: null, sessionId: auth.session.id, authMethod: 'local' } }, { inTx: true });
-    const next: AuthContext = { ...auth, session: { ...auth.session, stepupAt: at, dbNow: new Date(Math.max(at.getTime(), auth.session.dbNow.getTime())) } };
-    return this.sessionBody(next);
+    const next: AuthContext = { ...auth, session: { ...auth.session, csrfToken: rotated.csrf, stepupAt: at, dbNow: new Date(Math.max(at.getTime(), auth.session.dbNow.getTime())) } };
+    return { token: rotated.token, body: await this.sessionBody(next) };
   }
 
   /** POST /auth/local/password. Needs the current password; ends the user's other sessions. */
-  async changePassword(auth: AuthContext, rawBody: unknown): Promise<SessionBody> {
+  async changePassword(auth: AuthContext, rawBody: unknown): Promise<{ token: string; body: SessionBody }> {
     const body = parse(changePasswordSchema, rawBody);
     const wait = await this.limiter.hit(`pwchange:${auth.user.id}`, PASSWORD_CHANGE_LIMIT);
     if (wait) throw problems.rateLimited(wait);
@@ -321,10 +322,11 @@ export class AuthService {
     const hash = await this.passwords.hash(body.new_password);
     await this.db.tx.$executeRaw`SELECT auth_local_set_own_password(${auth.user.id}::uuid, ${hash})`;
     const ended = await this.sessions.revokeOthers(auth.user.id, auth.session.id, auth.user.id, 'password_changed');
+    const rotated = await this.sessions.rotate(auth.session.id, false);
     this.states.invalidate(auth.user.id);
     await this.syslog.write('info', 'local_password_changed', { other_sessions_ended: ended }, auth.user.id, undefined);
-    const next: AuthContext = { ...auth, state: { ...auth.state, mustChange: false } };
-    return this.sessionBody(next);
+    const next: AuthContext = { ...auth, session: { ...auth.session, csrfToken: rotated.csrf }, state: { ...auth.state, mustChange: false } };
+    return { token: rotated.token, body: await this.sessionBody(next) };
   }
 
   /** Runs `fn` in one transaction for a user who is not signed in yet (pending sign-in): the signed context names the user, ambient transaction on. */
@@ -358,7 +360,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIdentifier);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {
@@ -389,7 +391,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIdentifier);
     if (userWait) throw problems.rateLimited(userWait);
     const options = await this.asUser(userId, () => this.passkeys.signInOptions(userId), signInCtx(ip, undefined, requestId));
     return { available: options !== null, options };
@@ -401,7 +403,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIdentifier);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const r = await this.passkeys.signInVerify(userId, body.response);
@@ -438,7 +440,7 @@ export class AuthService {
     const found = await this.newDevice.loadChallenge(pendingToken);
     if (!found || !pendingToken) throw problems.unauthenticated('This sign-in has expired. Enter your password again.');
     const userId = found.userId;
-    const userWait = await this.limiter.hit(`devcode:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`devcode:user:${userId}`, loginLimits().perIdentifier);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const r = await this.newDevice.verify(userId, pendingToken, body.data.code, ip);
@@ -467,7 +469,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIdentifier);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const rows = await this.db.tx.$queryRaw<{ email: string }[]>`SELECT email FROM users WHERE id = ${userId}::uuid`;
@@ -490,7 +492,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIdentifier);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {
