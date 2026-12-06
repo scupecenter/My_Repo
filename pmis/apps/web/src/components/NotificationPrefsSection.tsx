@@ -106,6 +106,19 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
         <p className="text-xs text-mute">{t('npp.crosses')}</p>
       </fieldset>
 
+      {(p.recipient_channels ?? []).length > 0 && (
+        <fieldset className="space-y-1 rounded-md border border-line p-3" disabled={off || save.isPending} data-testid="npp-phone">
+          <legend className="px-1 text-sm font-semibold">{t('npp.phone')}</legend>
+          <p className="text-xs text-mute">{t('npp.phone_note')}</p>
+          {(p.recipient_channels ?? []).map((c) => (
+            <label key={c} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid={`npp-phone-${c}`} checked={!(p.channel_optout ?? []).includes(c)}
+                onChange={(e) => save.mutate({ version: p.version, body: { channel_optout: e.target.checked ? (p.channel_optout ?? []).filter((x) => x !== c) : [...(p.channel_optout ?? []), c] } }, { onSuccess: () => toast(t('profile.saved')) })} />
+              {t(`npp.phone_${c}`)}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <fieldset className="space-y-1 rounded-md border border-line p-3" disabled={off || save.isPending} data-testid="npp-digest">
         <legend className="px-1 text-sm font-semibold">{t('npp.digest')}</legend>
         <p className="text-xs text-mute">{t('npp.digest_note')}</p>

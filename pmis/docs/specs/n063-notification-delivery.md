@@ -1,6 +1,6 @@
 # N-063: notification delivery foundation (WhatsApp, SMS, Telegram, webhook)
 
-Status: spec for review, then built in small draft batches in this PR chain. Decision of 30 Nov 2026 (user decision, relayed): build it complete with all options, ending at activation.
+Status: spec for review, then built in small draft batches in this PR chain. Scope as assigned on 1 Dec 2026: the full foundation with all options, ending at activation.
 
 Carrier check (2026-12-04, against main and open PR heads): no migration 1005 exists on main or in any open PR head. Related outbound work: migration 612 on main, kinds extended in #1615 and #1649 (open), chat webhooks in #1812 (open). The delivery foundation described here is not built.
 
@@ -24,14 +24,14 @@ Everything needed to send a notification through a messenger channel is built, t
 ```ts
 interface ProviderAdapter {
   readonly channel: 'whatsapp' | 'sms' | 'telegram' | 'mock';
-  validate(cfg: ChannelConfig): string | null;                  // settings errors, shown on save
-  send(m: { to: string; text: string; key: string }, cfg: ChannelConfig, secret: string): Promise<{ ok: boolean; id?: string; retry: boolean; error?: string }>;
+  validateSecret(secret: string): string | null;               // key shape, checked when it is saved
+  send(m: { to: string; text: string; key: string }, cfg: { sender: string }, secret: string): Promise<{ ok: boolean; id?: string; retry: boolean; error?: string }>;
 }
 ```
 - One registry maps a channel key to its adapter. The worker never names a channel.
 - `mock` records the message in memory and answers ok (or an error when the target says so), so every path is tested without a network.
 - `whatsapp`, `sms`, `telegram` are real adapters over `fetch` (https only, 10 s timeout, no redirects, the host fixed per adapter, the key in a header, never in a log or an error text). They are written and unit-tested against a stubbed `fetch` (request shape, answer mapping, retry or dead). They are not live-tested; nothing calls them while the channel is off.
-- Answer mapping: 2xx ok; 429 and 5xx retry; other 4xx dead at once (a wrong key or number is not retried).
+- Answer mapping: 2xx ok; 408, 429 and 5xx retry; other 4xx dead at once (a wrong key or number is not retried).
 
 ## Templates
 Text is built from a template per channel: `templates.default` and an override per event kind. Placeholders: `{title}`, `{event}`, `{link}`, `{at}`. Built-in defaults exist; the Settings editor shows them and a preview. No recipient name, no body of the notice. Length is cut to the channel limit (SMS 480, others 1000).
@@ -43,10 +43,10 @@ At claim time a delivery whose `recipient_id` is in quiet time (snooze or the sc
 Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with the provider message id), `dead` (attempts used, or a permanent answer) or stays `queued`. Settings shows per channel: queued, held, sent, dead (last 24 h), and the last error text (cut, no secret). A dead delivery is retried by one admin action (`requeue`, reason, audited), not automatically.
 
 ## Settings (admin.settings, a reason, audited, If-Match)
-- `GET /settings/integrations/channels`: the four rows (no secret, `has_key` only), the built-in templates, counts.
-- `PUT /settings/integrations/channels/{key}`: enabled, provider, sender, templates, attempts, backoff, and `secret` (write-only, optional on update). Turning a channel on needs the key (except mock) and a valid config; the answer says what is missing.
-- `POST /settings/integrations/channels/{key}/test`: sends one test message to a target through the real queue and adapter path (so the mock proves the path); it refuses while the channel is off.
-- `POST /settings/integrations/deliveries/{id}/requeue`.
+- `GET /settings/integrations/outbound/channels`: the four rows (no secret, `has_key` only), the built-in templates, counts.
+- `PUT /settings/integrations/outbound/channels/{key}`: enabled, provider, sender, templates, attempts, backoff, and `secret` (write-only, optional on update). Turning a channel on needs the key (except mock) and a valid config; the answer says what is missing.
+- `POST /settings/integrations/outbound/destinations/{id}/test`: sends one test message to a destination through the real queue and adapter path (so the mock proves the path); it refuses while the channel is off.
+- `POST /settings/integrations/outbound/deliveries/{id}/requeue`.
 - Web: a "Channels" card in Settings > Alerts > Outbound, destination form with the new kinds, deliveries list with status and last error.
 
 ## Not in this work
@@ -57,11 +57,20 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - No change to permissions, roles, grants, the master switch default or the webhook behaviour.
 
 ## Data and rollout
-- One additive migration (1005): `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
+- One additive migration (3813): `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
 - Everything is off after deploy. Activation order for the owner: master switch, channel key and settings, a destination, test message, channel on.
 
 ## Batches (draft PRs, each with tests)
 1. This spec.
-2. Migration 1005, the API adapters, registry, worker changes, Settings doors, API tests (mock path, quiet hold, retry, dead, secret never returned, off by default).
+2. Migration 3813, the API adapters, registry, worker changes, Settings doors, API tests (mock path, quiet hold, retry, dead, secret never returned, off by default).
 3. Web Channels card, destination kinds, deliveries view, mocks, i18n en and ar, tests.
 4. Docs: HANDOVER, ops page, Arabic changelog fragments.
+
+## Send to the recipient (per-person numbers), scope as assigned on 1 Dec 2026 12:59
+- Number: the phone already on the user profile (`users.phone`). No new phone field, no new screen for it, no change to who may see or edit it.
+- Admin switch per channel (whatsapp, sms): `to_recipient`, off by default. It lives on `outbound_channels` (column `to_recipient boolean NOT NULL DEFAULT false`). Telegram and mock have no per-person number and ignore it.
+- Per-person opt-out in My Notifications: `notification_user_prefs.channel_optout text[] NOT NULL DEFAULT '{}'` (values `whatsapp`, `sms`). Written by the person for themselves through the existing personal-settings door, no one else can set it.
+- Queue: when the channel is on and `to_recipient` is on, one delivery per notice and person is queued for the recipient of the notice (destination kinds `whatsapp` and `sms` with no target, or a built-in recipient route). A person with no phone, an invalid number, or an opt-out gets none. Quiet time, snooze, templates, retry and dead follow the same rules as the destination path.
+- The number is read inside the database door at send time and is never put in the payload, the audit row, the list of deliveries or any API answer.
+- Migration 3814 (additive only), contract 0.15.1008, tests for: off by default, opt-out, no phone, quiet time, number absent from every answer.
+- Order: spec (this section), migration and API with tests, then My Notifications opt-out and the Settings switch (batch 3).

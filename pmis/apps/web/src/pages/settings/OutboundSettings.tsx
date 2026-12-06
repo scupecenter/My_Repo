@@ -2,20 +2,28 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useArchiveOutboundDestination,
+  useRequeueOutboundDelivery,
+  useTestOutboundDestination,
   useOutbound,
   useOutboundDeliveries,
   useSaveOutboundDestination,
   useSetOutboundEnabled,
   type OutboundDestination,
+  type OutboundKind,
 } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { OutboundChannelsCard } from "./OutboundChannelsCard";
+
+const KINDS: OutboundKind[] = ["webhook", "email", "chat", "whatsapp", "sms", "telegram", "mock"];
 
 type Dlg =
   | { t: "enabled"; value: boolean }
   | { t: "dest"; dest: OutboundDestination | null }
-  | { t: "archive"; dest: OutboundDestination };
+  | { t: "archive"; dest: OutboundDestination }
+  | { t: "test"; dest: OutboundDestination }
+  | { t: "requeue"; id: string };
 
 /**
  * Settings, Alerts, Outbound (contract 0.15.475, D8): sends chosen in-app notification kinds to an https webhook (HMAC-signed) or an email address. OFF by default and
@@ -31,8 +39,10 @@ export function OutboundSettings() {
   const setEnabled = useSetOutboundEnabled();
   const save = useSaveOutboundDestination();
   const archive = useArchiveOutboundDestination();
+  const test = useTestOutboundDestination();
+  const requeue = useRequeueOutboundDelivery();
   const [dlg, setDlg] = useState<Dlg | null>(null);
-  const [kind, setKind] = useState<"webhook" | "email" | "chat">("webhook");
+  const [kind, setKind] = useState<OutboundKind>("webhook");
   const [label, setLabel] = useState("");
   const [target, setTarget] = useState("");
   const [secret, setSecret] = useState("");
@@ -61,16 +71,7 @@ export function OutboundSettings() {
   const toggle = (e: string) => setEvents((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
   return (
     <div className="space-y-4" data-testid="outbound-settings">
-      {/* N-063 (first part): messenger channels today go through a webhook destination of the owner's own gateway; no provider key lives in the app. */}
-      <section className="rounded-md border border-line p-3 text-sm" data-testid="outbound-channels">
-        <h3 className="font-semibold">{t("outbound.channels_title")}</h3>
-        <p className="text-xs text-mute">{t("outbound.channels_note")}</p>
-        <ul className="mt-2 list-disc ps-5">
-          {(["whatsapp", "sms", "telegram"] as const).map((c) => (
-            <li key={c} data-testid={`outbound-channel-${c}`}>{t(`outbound.channel_${c}`)}</li>
-          ))}
-        </ul>
-      </section>
+      <OutboundChannelsCard />
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.title")}</legend>
         <p className="text-xs text-mute">{t("outbound.note")}</p>
@@ -117,6 +118,11 @@ export function OutboundSettings() {
                   <button className="btn" aria-label={t("outbound.edit")} data-testid={`outbound-edit-${d.id}`} onClick={() => openDest(d)}>
                     {t("outbound.edit")}
                   </button>
+                  {d.kind !== "webhook" && d.kind !== "email" && d.active && (
+                    <button className="btn" aria-label={t("outbound.test")} data-testid={`outbound-test-${d.id}`} onClick={() => setDlg({ t: "test", dest: d })}>
+                      {t("outbound.test")}
+                    </button>
+                  )}
                   <button className="btn" aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
                     {t("outbound.archive")}
                   </button>
@@ -145,8 +151,13 @@ export function OutboundSettings() {
                 <td>{r.destination}</td>
                 <td>{t(`outbound.event_${r.event}`, { defaultValue: r.event })}</td>
                 <td>
-                  {t(`outbound.status_${r.status}`)}
+                  {r.status === "queued" && r.held_since ? t("outbound.status_held") : t(`outbound.status_${r.status}`)}
                   {r.last_error ? ` (${r.last_error})` : ""}
+                  {r.status === "dead" && (
+                    <button className="btn ms-2" aria-label={t("outbound.requeue")} data-testid={`outbound-requeue-${r.id}`} onClick={() => setDlg({ t: "requeue", id: r.id })}>
+                      {t("outbound.requeue")}
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -182,6 +193,34 @@ export function OutboundSettings() {
         </FormDialog>
       )}
 
+      {dlg?.t === "test" && (
+        <FormDialog
+          open
+          onClose={close}
+          testid="outbound-test-dialog"
+          title={t("outbound.test")}
+          busy={test.isPending}
+          error={test.isError ? errText(test.error, t) : null}
+          onSubmit={(reason) => test.mutate({ id: dlg.dest.id, reason }, { onSuccess: done })}
+        >
+          <p className="text-sm">{t("outbound.confirm_test", { label: dlg.dest.label })}</p>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "requeue" && (
+        <FormDialog
+          open
+          onClose={close}
+          testid="outbound-requeue-dialog"
+          title={t("outbound.requeue")}
+          busy={requeue.isPending}
+          error={requeue.isError ? errText(requeue.error, t) : null}
+          onSubmit={(reason) => requeue.mutate({ id: dlg.id, reason }, { onSuccess: done })}
+        >
+          <p className="text-sm">{t("outbound.confirm_requeue")}</p>
+        </FormDialog>
+      )}
+
       {dlg?.t === "dest" && (
         <FormDialog
           open
@@ -201,10 +240,10 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value === "email" ? "email" : e.target.value === "chat" ? "chat" : "webhook"; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
-                <option value="webhook">{t("outbound.kind_webhook")}</option>
-                <option value="email">{t("outbound.kind_email")}</option>
-                <option value="chat" data-testid="outbound-kind-chat">{t("outbound.kind_chat")}</option>
+              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value as OutboundKind; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+                {KINDS.map((k) => (
+                  <option key={k} value={k} data-testid={k === "chat" ? "outbound-kind-chat" : undefined}>{t(`outbound.kind_${k}`)}</option>
+                ))}
               </select>
             </label>
             <label className="block text-sm">
@@ -212,7 +251,7 @@ export function OutboundSettings() {
               <input className="input mt-1 w-full" data-testid="outbound-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
             </label>
             <label className="block text-sm">
-              {kind === "webhook" ? t("outbound.url") : kind === "chat" ? t("outbound.chat_url") : t("outbound.address")}
+              {kind === "webhook" ? t("outbound.url") : kind === "chat" ? t("outbound.chat_url") : kind === "email" ? t("outbound.address") : kind === "telegram" ? t("outbound.target_chat") : t("outbound.target_number")}
               <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-target" value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} />
               {kind === "chat" && <span className="text-xs text-mute">{dlg.dest ? t("outbound.chat_keep") : t("outbound.chat_hint")}</span>}
             </label>

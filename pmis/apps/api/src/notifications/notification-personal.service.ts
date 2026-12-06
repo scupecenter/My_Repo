@@ -13,6 +13,8 @@ const typeChoice = z.object({ in_app: z.boolean().optional(), email: z.boolean()
 const prefsSchema = z
   .object({
     types: z.record(z.string().min(1).max(80), typeChoice).optional(),
+    /** channels the person does not want on their own phone (N-063): whatsapp, sms */
+    channel_optout: z.array(z.enum(['whatsapp', 'sms'])).max(2).optional(),
     /** the personal digest choice (FINAL-T5): default, daily, weekly, off */
     digest_frequency: z.enum(['default', 'daily', 'weekly', 'off']).optional(),
     dnd: z
@@ -38,6 +40,8 @@ const orgSchema = z
   })
   .strict();
 
+const quietSchema = z
+  .object({ quiet_summary: z.boolean().optional(), channel_digest: z.boolean().optional(), reason: z.string().min(3).max(500) })
 const escSchema = z
   .object({
     steps: z
@@ -87,6 +91,8 @@ export class NotificationPersonalService {
     const b = parse(prefsSchema, raw);
     const types = b.types === undefined ? null : JSON.stringify(b.types);
     const dnd = b.dnd === undefined ? null : JSON.stringify(b.dnd);
+    const optout = b.channel_optout === undefined ? null : `{${b.channel_optout.join(',')}}`;
+    if (optout !== null) await this.run<unknown>(Prisma.sql`SELECT notif_my_channel_optout_set(${optout}::text[]) AS r`);
     if (b.digest_frequency !== undefined) await this.run<unknown>(Prisma.sql`SELECT notif_my_digest_set(${b.digest_frequency}::text) AS r`);
     return this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
   }
@@ -118,6 +124,11 @@ export class NotificationPersonalService {
     return this.run<Json>(Prisma.sql`SELECT notif_personal_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 
+  quietSummary(_auth: AuthContext): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    return this.run<Json>(Prisma.sql`SELECT notif_quiet_summary_get() AS r`);
+  }
+
   escalation(_auth: AuthContext): Promise<Json> {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     return this.run<Json>(Prisma.sql`SELECT notif_escalation_get() AS r`);
@@ -127,5 +138,11 @@ export class NotificationPersonalService {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     const { steps, reason } = parse(escSchema, raw);
     return this.run<Json>(Prisma.sql`SELECT notif_escalation_set(${JSON.stringify(steps)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
+  }
+
+  saveQuietSummary(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    const { reason, ...cfg } = parse(quietSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT notif_quiet_summary_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 }

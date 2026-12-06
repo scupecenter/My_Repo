@@ -7,6 +7,9 @@ export interface NotificationDnd { enabled: boolean; start: number; end: number;
 export type DigestFrequency = 'default' | 'daily' | 'weekly' | 'off';
 export interface NotificationPrefs {
   version: number; digest_frequency?: DigestFrequency; types: NotificationTypePref[]; dnd: NotificationDnd; snooze_until: string | null; quiet_now: boolean;
+  /** 0.15.1008: channels this person does not want on their own phone; and the channels the organisation sends to the recipient on */
+  channel_optout?: ('whatsapp' | 'sms')[]; recipient_channels?: ('whatsapp' | 'sms')[];
+
   org: { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number };
 }
 export interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail'; title: string | null; link: string | null; created_at: string }
@@ -14,6 +17,7 @@ export interface NotificationPersonalSettings { allow_personal: boolean; allow_d
 export interface NotificationPrefsInput {
   digest_frequency?: DigestFrequency;
   types?: Record<string, { in_app?: boolean; email?: boolean }>;
+  channel_optout?: ('whatsapp' | 'sms')[];
   dnd?: { enabled?: boolean; start?: number; end?: number; days?: number[]; timezone?: string | null };
 }
 
@@ -49,6 +53,17 @@ export const useSetNotificationPersonalSettings = () => {
   return useMutation<NotificationPersonalSettings, ApiError, { version: number; body: Partial<Omit<NotificationPersonalSettings, 'version'>> & { reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/admin/notification-personal', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationPersonalSettings'] }); void qc.invalidateQueries({ queryKey: KEY }); },
+  });
+};
+
+/** Contract 0.15.1011: the quiet-time summary and the channel digest (System Admin, audited, both off by default). */
+export interface NotificationQuietSummary { version: number; quiet_summary: boolean; channel_digest: boolean }
+export const useNotificationQuietSummary = () => useQuery({ queryKey: ['notificationQuietSummary'], queryFn: () => api.get<NotificationQuietSummary>('/admin/notification-quiet-summary') });
+export const useSetNotificationQuietSummary = () => {
+  const qc = useQueryClient();
+  return useMutation<NotificationQuietSummary, ApiError, { version: number; body: { quiet_summary: boolean; channel_digest: boolean; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/admin/notification-quiet-summary', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationQuietSummary'] }); },
   });
 };
 
