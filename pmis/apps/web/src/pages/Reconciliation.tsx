@@ -15,6 +15,7 @@ import { BatchProgress } from '@/components/BatchProgress';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { HistoricalLoadOption, historicalReady, NO_HISTORICAL, type HistoricalChoice } from '@/components/HistoricalLoadOption';
 import { PageHeader } from '@/components/PageHeader';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -38,6 +39,16 @@ export function ReconciliationPage() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<{ text: string; detail?: string; reason?: string } | null>(null);
   const open = (id: string) => setSp((p) => { const n = new URLSearchParams(p); n.set('run', id); return n; }, { replace: true });
+  type ImportRun = MasterImportRun;
+  const runCols: StdCol<ImportRun>[] = [
+    { id: 'file', label: t('mi.col_file'), w: 240, pinned: true, card: 'title', text: (r) => r.file_name, cell: (r) => <span className="font-semibold">{r.file_name}</span> },
+    { id: 'hash', label: t('mi.col_hash'), w: 130, text: (r) => r.file_sha256.slice(0, 12), cell: (r) => <span className="mono text-mute">{r.file_sha256.slice(0, 12)}</span> },
+    { id: 'status', label: t('mi.col_status'), w: 130, card: 'status', text: (r) => t(`mi.status_${r.status}`), cell: (r) => <span className={`chip ${r.status === 'applied' ? 'bg-doneBg text-doneInk' : r.status === 'failed' ? 'bg-lateBg text-lateInk' : r.status === 'staging' || r.status === 'applying' ? 'bg-openBg text-openInk' : 'bg-waitBg text-waitInk'}`}>{t(`mi.status_${r.status}`)}</span> },
+    { id: 'rows', label: t('mi.col_rows'), w: 80, card: 'line', num: (r) => num(r.summary, 'rows'), text: (r) => String(num(r.summary, 'rows')), cell: (r) => num(r.summary, 'rows') },
+    { id: 'diffs', label: t('mi.col_diffs'), w: 80, card: 'line', num: (r) => num(r.summary, 'diffs'), text: (r) => String(num(r.summary, 'diffs')), cell: (r) => num(r.summary, 'diffs') },
+    { id: 'exceptions', label: t('mi.col_exceptions'), w: 100, num: (r) => num(r.summary, 'exceptions'), text: (r) => String(num(r.summary, 'exceptions')), cell: (r) => num(r.summary, 'exceptions') },
+    { id: 'uploaded', label: t('mi.col_uploaded'), w: 200, text: (r) => `${r.created_by?.display_name ?? '—'} · ${r.created_at.slice(0, 10)}`, cell: (r) => <span className="text-mute">{r.created_by?.display_name ?? '—'} · {r.created_at.slice(0, 10)}</span> },
+  ];
   const send = () => {
     if (!file) return;
     setError(null);
@@ -84,23 +95,7 @@ export function ReconciliationPage() {
           <section className="mb-4" aria-labelledby="mi-runs">
             <h2 id="mi-runs" className="mb-2 text-lg font-bold">{t('mi.runs')}</h2>
             <div className="card overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm" data-testid="mi-runs-table">
-                <thead className="bg-card2 text-mute"><tr>{['file', 'hash', 'status', 'rows', 'diffs', 'exceptions', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`mi.col_${c}`)}</th>)}</tr></thead>
-                <tbody>
-                  {(runs.data?.items ?? []).map((r) => (
-                    <tr key={r.id} data-testid={`mi-run-${r.id}`} data-status={r.status} tabIndex={0} className={`cursor-pointer border-t border-line hover:bg-hover ${r.id === runId ? 'bg-accentSoft' : ''}`}
-                      onClick={() => open(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') open(r.id); }}>
-                      <td className="p-2 font-semibold">{r.file_name}</td>
-                      <td className="mono p-2 text-mute">{r.file_sha256.slice(0, 12)}</td>
-                      <td className="p-2"><span className={`chip ${r.status === 'applied' ? 'bg-doneBg text-doneInk' : r.status === 'failed' ? 'bg-lateBg text-lateInk' : r.status === 'staging' || r.status === 'applying' ? 'bg-openBg text-openInk' : 'bg-waitBg text-waitInk'}`}>{t(`mi.status_${r.status}`)}</span></td>
-                      <td className="p-2">{num(r.summary, 'rows')}</td>
-                      <td className="p-2">{num(r.summary, 'diffs')}</td>
-                      <td className="p-2">{num(r.summary, 'exceptions')}</td>
-                      <td className="p-2 text-mute">{r.created_by?.display_name ?? '—'} · {r.created_at.slice(0, 10)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {(runs.data?.items ?? []).length > 0 && <StandardTable<ImportRun> screen="master-import-runs" testid="mi-runs-table" cols={runCols} rows={runs.data?.items ?? []} rowId={(r) => r.id} rowTestId={(r) => `mi-run-${r.id}`} rowAttrs={(r) => ({ 'data-status': r.status })} onOpen={(r) => open(r.id)} activeId={runId} noun="items" exportName="master-import-runs" />}
               {runs.isLoading && <LoadingSkeleton />}
               {runs.isSuccess && !runs.data.items.length && <EmptyState testid="mi-no-runs" title={t('mi.no_runs')} />}
               {runs.isError && !forbidden && <ErrorState onRetry={() => void runs.refetch()} />}
@@ -214,6 +209,49 @@ function RunDetail({ id }: { id: string }) {
   const missing = (s.missing as { header: string }[] | undefined) ?? [];
   const sheetsMissing = (s.register_sheets_missing as string[] | undefined) ?? [];
   const down = (p: Promise<string>) => p.then((n) => toast(t('grid.downloaded', { name: n })), (e) => toast(registerErrorMessage(t, e), 'err'));
+  const diffCols: StdCol<NonNullable<typeof diffs.data>['items'][number]>[] = [
+    { id: 'site', label: t('mi.col_site'), w: 110, pinned: true, card: 'title', text: (d) => d.site_code ?? '—', cell: (d) => (
+<>
+{d.site_code ?? '—'}
+</>) },
+    { id: 'source', label: t('mi.col_source'), w: 130, card: 'line', text: (d) => d.source_ref ?? '—', cell: (d) => (
+<>
+{d.source_ref ?? '—'}
+</>) },
+    { id: 'column', label: t('mi.col_column'), w: 90, card: 'line', text: (d) => d.master_col ?? '—', cell: (d) => (
+<>
+{d.master_col ?? '—'}
+</>) },
+    { id: 'field', label: t('mi.col_field'), w: 180, card: 'line', text: (d) => d.header ?? d.field ?? '—', cell: (d) => (
+<>
+{d.header ?? d.field ?? '—'}
+</>) },
+    { id: 'master', label: t('mi.col_master'), w: 160, card: 'line', text: (d) => String(d.master_value ?? '—'), cell: (d) => (
+<>
+{d.master_value ?? '—'}
+</>) },
+    { id: 'pmis', label: t('mi.col_pmis'), w: 160, card: 'line', text: (d) => String(d.pmis_value ?? '—'), cell: (d) => (
+<>
+{d.pmis_value ?? '—'}
+</>) },
+    { id: 'kind', label: t('mi.col_kind'), w: 130, card: 'status', text: (d) => t(`mi.kind_${d.kind}`), cell: (d) => (
+<>
+<span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span>
+</>) },
+    { id: 'reason', label: t('mi.col_reason'), w: 240, card: 'line', text: (d) => t(`mi.reason_${d.reason}`, { defaultValue: d.reason }), cell: (d) => (
+<>
+{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
+                  {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}
+</>) },
+    { id: 'resolution', label: t('mi.col_resolution'), w: 200, card: 'line', text: (d) => t(`mi.res_${d.resolution}`), cell: (d) => (
+<>
+{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}
+</>) },
+    { id: 'resolve', label: '', w: 110, card: 'line', action: true, text: () => '', cell: (d) => (
+<>
+<button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button>
+</>) },
+  ];
   return (
     <section className="space-y-3" aria-labelledby="mi-run-title" data-testid="mi-run-detail">
       <div className="flex flex-wrap items-center gap-2">
@@ -259,28 +297,9 @@ function RunDetail({ id }: { id: string }) {
         <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f.site_code} onChange={(e) => setF({ ...f, site_code: e.target.value })} />
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
-          <thead className="bg-card2 text-mute"><tr>{['site', 'source', 'column', 'field', 'master', 'pmis', 'kind', 'reason', 'resolution', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`mi.col_${c}`) : ''}</th>)}</tr></thead>
-          <tbody>
-            {(diffs.data?.items ?? []).map((d) => (
-              <tr key={d.id} className="border-t border-line" data-testid={`mi-diff-${d.id}`} data-kind={d.kind} data-reason={d.reason}>
-                <td className="mono p-2">{d.site_code ?? '—'}</td>
-                <td className="mono p-2 text-mute">{d.source_ref ?? '—'}</td>
-                <td className="mono p-2">{d.master_col ?? '—'}</td>
-                <td className="p-2">{d.header ?? d.field ?? '—'}</td>
-                <td className="p-2">{d.master_value ?? '—'}</td>
-                <td className="p-2">{d.pmis_value ?? '—'}</td>
-                <td className="p-2"><span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span></td>
-                <td className="p-2 text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
-                  {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</td>
-                <td className="p-2">{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}</td>
-                <td className="p-2"><button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<NonNullable<typeof diffs.data>['items'][number]> screen="master-import-diffs" testid="mi-diffs-table" cols={diffCols} rows={diffs.data?.items ?? []} rowId={(d) => String(d.id)} rowTestId={(d) => `mi-diff-${d.id}`} rowAttrs={(d) => ({ 'data-kind': d.kind, 'data-reason': d.reason })} noun="items" exportName="master-import-diffs" empty={t('mi.no_diffs')} />
+
         {diffs.isLoading && <LoadingSkeleton />}
-        {diffs.isSuccess && !diffs.data.items.length && <EmptyState testid="mi-no-diffs" title={t('mi.no_diffs')} />}
       </div>
       {/* 0.15.4 (migration 0085): every site of the file with its status and its missing data; the sites opened by a historical load are locked again here */}
       {r.status === 'applied' && <ImportSitesPanel source="run" id={r.id} canManage />}
@@ -297,6 +316,29 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
   const skipped = ((o.skipped ?? []) as { sheet?: string; ref?: string; reason?: string; detail?: string }[]).filter((s) => s.sheet !== 'Master');
   const cs = o.create_sites;
   if (!batches.length && !skipped.length && !cs) return null;
+  const outCols: StdCol<(typeof batches)[number]>[] = [
+    { id: 'part', label: t('mi.outcome_part'), w: 260, pinned: true, card: 'title', text: (b) => b.kind === 'register' ? t('mi.outcome_register', { sheet: b.sheet ?? b.ref }) : t('mi.outcome_stream', { ref: b.ref }), cell: (b) => (
+<>
+{b.kind === 'register' ? t('mi.outcome_register', { sheet: b.sheet ?? b.ref }) : t('mi.outcome_stream', { ref: b.ref })}
+                {b.queued && <span className="ms-1 chip">{t('mi.outcome_queued')}</span>}
+</>) },
+    { id: 'rows', label: t('mi.outcome_rows'), w: 90, card: 'line', text: (b) => String(b.rows ?? '—'), cell: (b) => (
+<>
+{b.rows ?? '—'}
+</>) },
+    { id: 'approved', label: t('mi.outcome_approved'), w: 100, card: 'line', text: (b) => String(b.approved ?? 0), cell: (b) => (
+<>
+{b.approved ?? 0}
+</>) },
+    { id: 'errors', label: t('mi.outcome_errors'), w: 90, card: 'status', text: (b) => String(b.errors ?? 0), cell: (b) => (
+<>
+{b.errors ?? 0}
+</>) },
+    { id: 'skipped', label: t('mi.outcome_skipped'), w: 90, card: 'line', text: (b) => String(b.skipped ?? 0), cell: (b) => (
+<>
+{b.skipped ?? 0}
+</>) },
+  ];
   return (
     <section className="card p-3 text-sm" aria-labelledby="mi-outcome-title" data-testid="mi-outcome">
       <h3 id="mi-outcome-title" className="mb-2 font-semibold">{t('mi.outcome_title')}</h3>
@@ -312,21 +354,8 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
           )}
         </div>
       )}
-      <table className="w-full text-sm">
-        <thead className="text-mute"><tr>{['part', 'rows', 'approved', 'errors', 'skipped'].map((c) => <th key={c} className="p-1 text-start">{t(`mi.outcome_${c}`)}</th>)}</tr></thead>
-        <tbody>
-          {batches.map((b) => (
-            <tr key={b.id} className="border-t border-line" data-testid={`mi-outcome-${b.kind === 'register' ? b.ref : `stream-${b.ref}`}`}>
-              <td className="p-1">{b.kind === 'register' ? t('mi.outcome_register', { sheet: b.sheet ?? b.ref }) : t('mi.outcome_stream', { ref: b.ref })}
-                {b.queued && <span className="ms-1 chip">{t('mi.outcome_queued')}</span>}</td>
-              <td className="p-1">{b.rows ?? '—'}</td>
-              <td className="p-1">{b.approved ?? 0}</td>
-              <td className="p-1">{b.errors ?? 0}</td>
-              <td className="p-1">{b.skipped ?? 0}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandardTable<(typeof batches)[number]> screen="master-import-outcome" testid="mi-outcome-table" cols={outCols} rows={batches} rowId={(b) => String(b.id)} rowTestId={(b) => `mi-outcome-${b.kind === 'register' ? b.ref : `stream-${b.ref}`}`} noun="items" exportName="master-import-outcome" />
+
       {skipped.length > 0 && (
         <ul className="mt-2 list-disc ps-5 text-mute" data-testid="mi-outcome-skipped">
           {skipped.map((s, i) => <li key={i}>{t('mi.outcome_sheet_skipped', { sheet: s.sheet ?? s.ref ?? '', reason: s.detail ?? s.reason ?? '' })}</li>)}
