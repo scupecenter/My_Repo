@@ -1077,6 +1077,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // Contract 0.15.3150 (migration 9113; apps/api: client-errors, settings-coverage): the client error receiver and the settings coverage doors.
+  ['post', '/client-errors'],
+  ['get', '/settings/coverage'],
+  ['post', '/settings/coverage/backend-doors'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

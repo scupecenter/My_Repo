@@ -482,6 +482,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| client_error_reports | KEEP | The client error receiver store (migration 9113): sanitised reports from signed-in sessions, fingerprinted and counted for the threshold alerts. Operational evidence, never deleted. |
+| client_error_alerts | KEEP | The deduplicated client error alerts and their acknowledgements (migration 9113). Operational evidence, never deleted. |
 
 ### MIXED
 
