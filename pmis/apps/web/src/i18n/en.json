@@ -9018,6 +9018,10 @@
     "cadence_weekly": "Every week"
   },
   "tstd": {
+    "group_by": "Group by",
+    "group_none": "No grouping",
+    "group_hint": "Group the rows by a column; each group can be folded and shows its count and sums",
+    "group_blank": "(blank)",
     "empty": "Nothing to show.",
     "search_table": "Search this table",
     "count_all": "{{total}} {{noun}}",

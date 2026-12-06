@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { loadPref, savePref } from '@/lib/localPref';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
@@ -29,6 +30,10 @@ export type StdCol<T> = {
   action?: boolean;
   /** the cell holds several lines (chips, details): it is not cut to one line */
   multi?: boolean;
+  /** a number for the group subtotal (TA-2); a column without it shows no sum */
+  num?: (r: T) => number | null;
+  /** the column can be grouped by: its text is the group name */
+  groupable?: boolean;
 };
 
 export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
@@ -81,6 +86,28 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const byId = useMemo(() => new Map(cols.map((c) => [c.id, c])), [cols]);
   const needle = server ? '' : q.trim().toLowerCase();
   const shown = useMemo(() => (needle ? rows.filter((r) => cols.some((c) => !c.action && c.text(r).toLowerCase().includes(needle))) : rows), [rows, cols, needle]);
+  // TA-2: group by one column (kept per screen on this device), each group collapsible with its count and the sum of the numeric columns
+  const gKey = `tbl-group:${screen}`;
+  const [groupId, setGroupId] = useState<string>(() => loadPref<string>(gKey, ''));
+  const [folded, setFolded] = useState<Set<string>>(() => new Set());
+  const groupCol = cols.find((c) => c.id === groupId && !c.action);
+  const pickGroup = (id: string) => { setGroupId(id); setFolded(new Set()); savePref(gKey, id); };
+  const groups = useMemo(() => {
+    if (!groupCol) return null;
+    const m = new Map<string, T[]>();
+    for (const r of shown) { const k = groupCol.text(r).trim(); m.set(k, [...(m.get(k) ?? []), r]); }
+    return [...m.entries()];
+  }, [shown, groupCol]);
+  const groupable = cols.filter((c) => !c.action);
+  const groupMenu = (
+    <label className="flex items-center gap-1 text-xs text-mute" title={t('tstd.group_hint')}>
+      <span>{t('tstd.group_by')}</span>
+      <select className="input w-auto py-1" data-testid={`${testid}-group`} aria-label={t('tstd.group_by')} value={groupCol ? groupCol.id : ''} onChange={(e) => pickGroup(e.target.value)}>
+        <option value="">{t('tstd.group_none')}</option>
+        {groupable.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+      </select>
+    </label>
+  );
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
@@ -88,7 +115,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       views={views}
       filter={filter}
       search={<SearchBox value={q} onChange={setQ} testid={searchTestId ?? `${testid}-search`} placeholder={t('tstd.search_table')} />}
-      extra={extra}
+      extra={<>{extra}{groupMenu}</>}
       count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle ? shown.length : total ?? rows.length} active={!!q.trim()} onClear={() => setQ('')} />}
       primary={primary}
       layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
@@ -105,7 +132,21 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
         <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
-          {shown.map((r) => {
+          {(groups ?? [['', shown] as [string, T[]]]).map(([g, list]) => {
+            const isFolded = !!groups && folded.has(g);
+            return (
+            <Fragment key={`g:${g}`}>
+            {groups && (
+              <div role="row" data-testid={`${testid}-group-${g}`} className="flex items-center gap-2 border-b border-line bg-card2 px-2 py-1 text-sm font-medium" style={{ minWidth: totalWidth(tbl.cols, false) }}>
+                <button type="button" className="flex items-center gap-1" aria-expanded={!isFolded} data-testid={`${testid}-group-toggle-${g}`} onClick={() => setFolded((f) => { const n = new Set(f); if (n.has(g)) n.delete(g); else n.add(g); return n; })}>
+                  <span aria-hidden>{isFolded ? (document.dir === 'rtl' ? '◂' : '▸') : '▾'}</span>
+                  <span dir="auto">{g || t('tstd.group_blank')}</span>
+                </button>
+                <span className="chip" data-testid={`${testid}-group-count-${g}`}>{list.length}</span>
+                {cols.filter((c) => c.num && tbl.cols.some((v) => v.id === c.id)).map((c) => <span key={c.id} className="text-xs text-mute">{c.label}: <span className="mono">{list.reduce((a, r) => a + (c.num?.(r) ?? 0), 0)}</span></span>)}
+              </div>
+            )}
+            {!isFolded && list.map((r) => {
             const id = rowId(r), on = id === activeId;
             return (
               <Fragment key={id}>
@@ -120,6 +161,9 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
               </div>
               {rowExpand?.(r)}
               </Fragment>
+            );
+          })}
+            </Fragment>
             );
           })}
         </div>
