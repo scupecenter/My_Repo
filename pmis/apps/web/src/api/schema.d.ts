@@ -18331,6 +18331,16 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.1940 (LP): count-up numbers and skeleton loading (Settings > Screens > Interface). The reduced-motion choice always wins. */
+        UiLoading: {
+            /** @description Count-up and skeleton loading on (default) or off. */
+            enabled?: boolean;
+            /**
+             * @description full (default): shimmer sweep and a 600 ms count-up; subtle: static blocks and a 300 ms count-up.
+             * @enum {string}
+             */
+            level?: "full" | "subtle";
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
@@ -23426,6 +23436,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             field_first: components["schemas"]["UiFieldFirst"];
+            loading: components["schemas"]["UiLoading"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -23451,6 +23462,7 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            loading?: components["schemas"]["UiLoading"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
+import { setLoadingPolish } from '@/lib/loadingPolish';
 import type { components } from './schema';
 
 /** Contract 0.15.185 (migration 0280): the interface features, a general setting (Administration > Settings > Screens > Interface). */
@@ -32,6 +33,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true },
   my_day: { enabled: true, change_days: 3 },
   field_first: { tab_bar: false, pull_refresh: false, one_hand: false },
+  loading: { enabled: true, level: 'full' },
   // 0.15.849 (B-025): refresh intervals, the recent-records count and the timeline colour row (were constants in the code).
   polling: { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 },
   records: { recent_max: 6 },
@@ -39,13 +41,24 @@ export const UI_FEATURES_SEED: UiFeatures = {
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>
-  useQuery({ queryKey: ['ui-features'], enabled, staleTime: 300_000, retry: false, queryFn: () => api.get<UiFeaturesSetting>('/settings/ui-features') });
+  useQuery({
+    queryKey: ['ui-features'],
+    enabled,
+    staleTime: 300_000,
+    retry: false,
+    queryFn: () =>
+      api.get<UiFeaturesSetting>('/settings/ui-features').then((r) => {
+        setLoadingPolish(r.sections?.loading ?? null); // UX-14: the shared loading pieces read lib/loadingPolish
+        return r;
+      }),
+  });
 
 /** 0.15.849 (B-025): the polling intervals in ms (the setting ui.features, section polling; the seed until the setting loads). */
 export function usePollMs(): { menu: number; presence: number; dataHub: number } {
   const p = useUiFeatures().polling;
   return { menu: (p?.menu_seconds ?? 60) * 1000, presence: (p?.presence_seconds ?? 30) * 1000, dataHub: (p?.data_hub_seconds ?? 60) * 1000 };
 }
+
 
 /** Every section, each one complete; the seed fills what the server did not send. */
 export function useUiFeatures(): UiFeatures {
@@ -59,6 +72,9 @@ export function useSaveUiFeatures() {
   return useMutation({
     mutationFn: (v: { sections: UiFeaturesPatch; reason: string; version: number }) =>
       api.put<UiFeaturesSetting>('/settings/ui-features', { version: v.version, body: { sections: v.sections, reason: v.reason } }),
-    onSuccess: (r) => qc.setQueryData(['ui-features'], r),
+    onSuccess: (r) => {
+      qc.setQueryData(['ui-features'], r);
+      setLoadingPolish(r.sections?.loading ?? null);
+    },
   });
 }
