@@ -38,6 +38,35 @@ const visibilityBody = z
   })
   .strict();
 
+/** StaffMemberInput (9102): the create body. Status starts active and hidden_fields empty; both change afterwards through people_save_staff. */
+const createBody = z
+  .object({
+    employee_id: z.string().regex(EMPLOYEE_ID, 'Four digits.'),
+    name_en: z.string().trim().min(2).max(200),
+    name_ar: z.string().trim().min(2).max(200),
+    email: z.string().trim().max(254).email(),
+    phone: z.string().regex(STAFF_PHONE_RE, 'The registry format is +218 9X XXX XXXX.'),
+    position: z.string().trim().min(1).max(200),
+    team: z.enum(['cw', 'te', 'both', 'none']).default('none'),
+    main_role: z.string().trim().max(200).nullable().optional(),
+    region: z.enum(['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All']),
+    notes: z.string().trim().max(2000).nullable().optional(),
+    reason,
+  })
+  .strict();
+
+/** The list query (9102): q matches the ID, either name, the email or the phone; team, region and status filter exactly. */
+const listQuery = z
+  .object({
+    q: z.string().trim().max(200).optional(),
+    team: z.enum(['cw', 'te', 'both', 'none']).optional(),
+    region: z.enum(['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All']).optional(),
+    status: z.enum(['active', 'inactive']).optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    cursor: z.coerce.number().int().min(0).default(0),
+  })
+  .strict();
+
 /** StaffMemberPatch: StaffMemberFields + reason, at least one field. The employee ID and the status never change here. */
 const patchBody = z
   .object({
@@ -88,6 +117,23 @@ export class StaffRegistryService {
     const r = await this.one(Prisma.sql`SELECT people_staff_card(${employeeId}::text) AS r`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('staff'::text, ${employeeId}::text, NULL::uuid, NULL::int)`);
     return r;
+  }
+
+  /** GET /staff-registry (9102): the paged, filtered list. The 403 comes before any data, as with the visibility door. */
+  async list(rawQuery: unknown): Promise<Json> {
+    const q = parse(listQuery, rawQuery);
+    await this.requireAdmin();
+    return this.one(
+      Prisma.sql`SELECT people_staff_list(${q.q ?? null}::text, ${q.team ?? null}::text, ${q.region ?? null}::text, ${q.status ?? null}::text, ${q.limit}::int, ${q.cursor}::int) AS r`,
+    );
+  }
+
+  /** POST /staff-registry (9102): one new row. Duplicates are the function's 409; the step-up precedes the write. */
+  async create(auth: AuthContext, raw: unknown): Promise<Json> {
+    const { reason: why, ...row } = parse(createBody, raw);
+    await this.requireAdmin();
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT people_create_staff(${JSON.stringify(row)}::jsonb, ${why}::text) AS r`);
   }
 
   /** GET /staff-registry/visibility */

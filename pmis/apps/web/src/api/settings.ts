@@ -485,6 +485,30 @@ export const useHideStaffFields = () => {
   });
 };
 
+// ---------------------------------------------------------------- staff registry admin (list/create/edit, 9102)
+export type StaffRow = StaffCard & { notes?: string | null; main_role?: string | null };
+export type StaffListQuery = { q?: string; team?: string; region?: string; status?: string; limit?: number; cursor?: number };
+export const useStaffRegistry = (p: StaffListQuery) =>
+  useQuery({ queryKey: ['staff-registry', p], queryFn: () => api.get<Page<StaffRow> & { page: { total?: number } }>('/staff-registry', { query: { q: p.q || undefined, team: p.team || undefined, region: p.region || undefined, status: p.status || undefined, limit: p.limit ?? 50, cursor: p.cursor || undefined } }) });
+export const useCreateStaff = () => {
+  const qc = useQueryClient();
+  return useMutation<StaffRow, ApiError, Record<string, unknown> & { reason: string }>({
+    mutationFn: (body) => api.post('/staff-registry', { body }),
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+export const useSaveStaff = () => {
+  const qc = useQueryClient();
+  // PATCH /staff-registry/{employee_id} needs If-Match (contract): the row version is read from the card first.
+  return useMutation<unknown, ApiError, { employee_id: string; patch: Record<string, unknown>; reason: string }>({
+    mutationFn: async ({ employee_id, patch, reason }) => {
+      const card = await api.get<StaffCard>(`/staff-registry/${employee_id}`);
+      return api.patch(`/staff-registry/${employee_id}`, { version: card.version, body: { ...patch, reason } });
+    },
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+
 // ---------------------------------------------------------------- security log, integrity, sessions
 export type SecFilter = { from: string; to: string; event: string[]; outcome: string; q: string };
 export const useSecurityLog = (f: SecFilter, adv?: string) =>

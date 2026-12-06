@@ -2403,6 +2403,7 @@
   "peopleAdmin": {
     "tab_roles_profiles": "Roles and profiles",
     "tab_users": "Users",
+    "tab_registry": "Staff registry",
     "tab_assignments": "Assignments",
     "tab_profiles": "Permission profiles"
   },
@@ -11864,6 +11865,32 @@
     "missing_docs": "Missing documents",
     "none": "\u2014",
     "footer": "Telecom Site Delivery Workspace \u00b7 Printed {{date}} \u00b7 {{code}}"
+  },
+  "sreg": {
+    "note": "Every employee of the registry. Adding or changing a row is audited and asks for the step-up; the card visibility rules decide what everyone else sees.",
+    "q": "Search the registry",
+    "q_hint": "ID, name, email or phone",
+    "search": "Search",
+    "all_teams": "Every team",
+    "all_regions": "Every region",
+    "all_statuses": "Every status",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "add": "Add employee",
+    "add_title": "Add an employee",
+    "edit": "Edit",
+    "edit_title": "Edit the employee",
+    "created": "Employee added.",
+    "duplicate": "Another registry row has this employee ID, email or phone.",
+    "count": "{{count}} employee(s)",
+    "col_id": "ID",
+    "col_name": "Name",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "empty": "No employee matches.",
+    "prev": "Previous",
+    "next": "Next"
   },
   "reports": {
     "title": "Report builder",

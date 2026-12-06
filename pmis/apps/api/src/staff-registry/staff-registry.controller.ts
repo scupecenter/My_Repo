@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Patch, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -18,6 +18,18 @@ export class StaffRegistryController {
   private tag(res: Response, v: Json): Json {
     if (typeof v.version === 'number') res.setHeader('ETag', etagHeader(v.version));
     return v;
+  }
+
+  /** GET /staff-registry (9102): the admin list, paged and filtered. Declared before `:employee_id` so the bare path is never read as an ID. */
+  @Get()
+  async list(@Query() query: unknown): Promise<Json> {
+    return this.svc.list(query);
+  }
+
+  /** POST /staff-registry (9102): one new row, ETag of version 1. */
+  @Post()
+  async create(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.svc.create(auth, body));
   }
 
   @Get('visibility')
