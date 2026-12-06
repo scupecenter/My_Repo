@@ -1,4 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
+import { RateLimiter } from '../auth/rate-limiter';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 
@@ -12,6 +15,11 @@ export interface BackendDoorInput {
 }
 
 const KINDS = new Set(['api', 'sql', 'job']);
+
+/** Read cap per signed-in user for the coverage view (three definer aggregations per call). */
+const COVERAGE_PER_USER_PER_MINUTE = 60;
+/** Write cap per signed-in user for the registry (one audited row per call). */
+const BACKEND_DOORS_PER_USER_PER_MINUTE = 10;
 
 /**
  * Report2 F5/F6/F7 input door: one registry row, fully checked before the SQL
@@ -44,14 +52,24 @@ export function parseBackendDoor(body: unknown): BackendDoorInput {
  * badges, settings-page coverage (including SQL-only keys) and the
  * backend-doors-without-UI registry, for Settings > Data > Coverage. The
  * database checks settings view/edit rights inside each definer door; this
- * controller adds no right of its own. Merge order: #3420 before this PR.
+ * controller adds no right of its own. Auth is required explicitly on both
+ * routes (the global guard already refuses unauthenticated calls, this is the
+ * second lock, and it keeps personal API tokens and guest accounts out: tokens
+ * are read-only and guests are read-only). Both routes are rate limited per
+ * signed-in user. Merge order: #3420 before this PR.
  */
 @Controller('settings/coverage')
 export class SettingsCoverageController {
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly limiter: RateLimiter,
+  ) {}
 
   @Get()
-  async coverage(): Promise<{ switches: unknown; settings: unknown; backend: unknown }> {
+  async coverage(@Auth() auth: AuthContext): Promise<{ switches: unknown; settings: unknown; backend: unknown }> {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    const wait = await this.limiter.hit(`settings-coverage:user:${auth.user.id}`, COVERAGE_PER_USER_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
     const rows = await this.db.tx.$queryRaw<{ switches: unknown; settings: unknown; backend: unknown }[]>`
       SELECT feature_switch_status_json() AS switches,
              settings_coverage_json() AS settings,
@@ -62,8 +80,11 @@ export class SettingsCoverageController {
 
   @Post('backend-doors')
   @HttpCode(200)
-  async registerBackendDoor(@Body() body: unknown): Promise<{ backend: unknown }> {
+  async registerBackendDoor(@Auth() auth: AuthContext, @Body() body: unknown): Promise<{ backend: unknown }> {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
     const v = parseBackendDoor(body);
+    const wait = await this.limiter.hit(`settings-coverage:backend-doors:user:${auth.user.id}`, BACKEND_DOORS_PER_USER_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`
       SELECT admin_register_backend_door(${v.door}::text, ${v.kind}::text, ${v.ui_route}::text,
         ${v.label_en}::text, ${v.label_ar}::text, ${v.reason}::text) AS j`;
