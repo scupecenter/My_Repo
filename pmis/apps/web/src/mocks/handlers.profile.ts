@@ -12,6 +12,7 @@ const navOk = (v: unknown): boolean => {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
   const r = v as Record<string, unknown>;
   for (const [k, x] of Object.entries(r)) {
+    if (k === 'mode') { if (x !== 'pinned' && x !== 'autohide') return false; continue; }
     if (k === 'badge_style') { if (x !== 'full' && x !== 'dot' && x !== 'none') return false; continue; }
     if (k === 'hidden' || k === 'order' || k === 'pins') {
       if (!Array.isArray(x) || x.length > (k === 'pins' ? 20 : 200) || x.some((e) => typeof e !== 'string' || !NAV_KEY.test(e))) return false;

@@ -21,9 +21,18 @@ export const TOGGLE_LEGACY: Record<ToggleKey, string> = {
 
 const subs = new Set<() => void>();
 export const subscribeToggles = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
-let push: ((k: ToggleKey, on: boolean) => void) | null = null;
+/** The appearance dimensions the web changes itself and sends to the profile: the toggles, the motion choice and the side menu style. */
+export type PushKey = ToggleKey | 'motion' | 'menu_style';
+let push: ((k: PushKey, value: string) => void) | null = null;
 /** Set by the signed-in shell: sends a change to the profile. */
-export const setTogglePush = (fn: ((k: ToggleKey, on: boolean) => void) | null) => { push = fn; };
+export const setTogglePush = (fn: ((k: PushKey, value: string) => void) | null) => { push = fn; };
+
+/** Applies one appearance value at once on this device (the cached effective set), then sends it to the profile. */
+export function setAppearancePref(k: PushKey, value: string): void {
+  applyAppearance({ ...savedAppearance(), [k]: value } as Parameters<typeof applyAppearance>[0]);
+  subs.forEach((f) => f());
+  push?.(k, value);
+}
 
 /** The switch now: the server value (cached appearance), else this browser's old value, else on. */
 export function toggleOn(k: ToggleKey): boolean {
@@ -33,13 +42,8 @@ export function toggleOn(k: ToggleKey): boolean {
   return loadPref<boolean>(TOGGLE_LEGACY[k], true) !== false;
 }
 
-/** Changes the switch: at once on this device (cache and old key), then on the server. */
-export function setToggle(k: ToggleKey, on: boolean): void {
-  savePref(TOGGLE_LEGACY[k], on);
-  applyAppearance({ ...savedAppearance(), [k]: on ? 'on' : 'off' });
-  subs.forEach((f) => f());
-  push?.(k, on);
-}
+/** Changes the switch: at once on this device (cached appearance and the old key, a dual-write during the migration window), then on the server. */
+export function setToggle(k: ToggleKey, on: boolean): void { savePref(TOGGLE_LEGACY[k], on); setAppearancePref(k, on ? 'on' : 'off'); }
 
 /** The switches this browser still holds as off. Never sent automatically (the keys carry no user id); for the future explicit migration choice. */
 export function legacyOffToggles(): ToggleKey[] {
