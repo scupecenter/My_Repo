@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ReactElement } from 'react';
+import type { KeyboardEvent, ReactElement, Ref } from 'react';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
@@ -9,7 +9,7 @@ import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
-export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
+export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; raw?: boolean; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
 
 export type Person = { id: string; display_name: string; employee_id?: string | null };
 
@@ -41,8 +41,8 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
     return <DateInput className="input mono" min={DATE_MIN} max={DATE_MAX} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   },
   number: (p: InputProps) => {
-    const { value, onChange, common } = p;
-    return <input type="number" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
+    const { value, onChange, common, raw } = p;
+    return <input type="number" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : raw ? e.target.value : Number(e.target.value))} {...common} />;
   },
   yes_no: (p: InputProps) => {
     const { value, onChange, common, t } = p;
@@ -113,6 +113,13 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
 FIELD_INPUTS.external_party = FIELD_INPUTS.list!;
 const TEXT_INPUT = (p: InputProps) => {
     const { field, value, onChange, common, id, ro } = p;
+    // main: a scannable text field gets a scan button next to the input
+    if (field.scan && !ro) return (
+      <div className="flex items-center gap-2">
+        <input className="input flex-1" dir="ltr" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />
+        <ScanButton testId={`${id}-scan`} onScan={(v) => onChange(v)} />
+      </div>
+    );
     if (field.scan && !ro) {
       return (
         <div className="flex items-center gap-2">
@@ -129,10 +136,51 @@ export const FIELD_TYPE_CODES = Object.keys(FIELD_INPUTS);
 
 
 /** One input for one register field, from its contract type. `has_expiry` and other yes/no fields are switches (Q63c). */
-export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: { field: RegisterField; value: unknown; onChange: (v: unknown) => void; disabled?: boolean; invalid?: boolean; ctx?: FieldCtx }) {
+/** R3-1: what a screen may add to the input of one field without leaving the library: its own test id and id, the limits and the hint of the control. Nothing here changes the type or the stored value. */
+export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string; inputMode?: string; dir?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'data-input'?: string; autoComplete?: string; accept?: string; tabIndex?: number; name?: string; rows?: number; list?: string; title?: string; 'aria-required'?: boolean; 'aria-describedby'?: string; onKeyDown?: (e: KeyboardEvent) => void;
+  /** a number control keeps the text as typed (a screen that holds the text, so a half-typed 0.0 is not turned into 0) */
+  raw?: boolean };
+
+export function FieldInput({ field, value, onChange, disabled, invalid, ctx, extra }: { field: RegisterField; value: unknown; onChange: (v: unknown) => void; disabled?: boolean; invalid?: boolean; ctx?: FieldCtx; extra?: FieldExtra }) {
   const { t, i18n } = useTranslation();
-  const id = `reg-field-${field.code}`;
+  const id = extra?.id ?? `reg-field-${field.code}`;
   const ro = disabled || field.read_only;
-  const common = { id, 'data-testid': id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined };
-  return fieldInputFor(field.type)({ field, value, onChange, ctx, id, ro, common, t, i18n });
+  const limits: Omit<FieldExtra, 'id' | 'testid'> = { ...extra };
+  delete (limits as FieldExtra).id;
+  delete (limits as FieldExtra).testid;
+  delete (limits as FieldExtra).raw;
+  const testid = extra?.testid;
+  const common = { id, 'data-testid': testid ?? id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined, ...limits };
+  return fieldInputFor(field.type)({ field, value, onChange, ctx, id, ro, common, t, i18n, raw: extra?.raw });
+}
+
+/** R3-1: the library input of a plain type for a screen that holds its own values (a dialog, an inline form): same input, the screen's own limits and test ids in `extra`. The value is text.
+ *  `longtext` (a text area), `yes_no` (a checkbox, the value is 'true' or '') and `list` (the screen's own options, no empty option added) are screen-level kinds: they are not contract field types and the register inputs do not change. */
+/** `group` puts the option under an optgroup of that label (options of one group are kept together, in the order given). */
+export type PlainOption = { value: string; label: string; testid?: string; title?: string; group?: string };
+const optionEl = (o: PlainOption) => <option key={o.value} value={o.value} title={o.title} data-testid={o.testid}>{o.label}</option>;
+function PlainOptions({ options }: { options: PlainOption[] }) {
+  const groups = [...new Set(options.filter((o) => o.group).map((o) => o.group as string))];
+  return <>{options.filter((o) => !o.group).map(optionEl)}{groups.map((g) => <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map(optionEl)}</optgroup>)}</>;
+}
+type PlainKind = 'text' | 'number' | 'date' | 'longtext' | 'yes_no' | 'list' | 'radio' | 'time' | 'search';
+export function PlainInput({ type, code, value, onChange, extra, options, disabled }: { type: PlainKind; code: string; value: string; onChange: (v: string) => void; extra?: FieldExtra; options?: PlainOption[]; disabled?: boolean }) {
+  if (type === 'longtext' || type === 'yes_no' || type === 'list' || type === 'radio' || type === 'time' || type === 'search') {
+    const e = extra ?? {};
+    const attrs = { id: e.id, 'data-testid': e.testid ?? e.id, disabled, required: e.required, dir: e.dir, title: e.title, 'aria-label': e['aria-label'], 'aria-invalid': e['aria-invalid'], 'aria-required': e['aria-required'], 'aria-describedby': e['aria-describedby'], 'data-input': e['data-input'], autoComplete: e.autoComplete, onKeyDown: e.onKeyDown };
+    if (type === 'yes_no') return <input type="checkbox" {...attrs} className={e.className} checked={value === 'true'} onChange={(ev) => onChange(ev.target.checked ? 'true' : '')} />;
+    if (type === 'radio') return <input type="radio" {...attrs} className={e.className} name={e.name} checked={value === 'true'} onChange={(ev) => { if (ev.target.checked) onChange('true'); }} />;
+    if (type === 'list') return <select className={e.className ?? 'input'} {...attrs} value={value} onChange={(ev) => onChange(ev.target.value)}><PlainOptions options={options ?? []} /></select>;
+    if (type === 'time' || type === 'search') return <input type={type} className={e.className ?? 'input'} {...attrs} placeholder={e.placeholder} maxLength={e.maxLength} list={e.list} value={value} onChange={(ev) => onChange(ev.target.value)} />;
+    return <textarea className={e.className ?? 'input'} {...attrs} rows={e.rows} maxLength={e.maxLength} minLength={e.minLength} placeholder={e.placeholder} value={value} onChange={(ev) => onChange(ev.target.value)} />;
+  }
+  const field = { code, label_en: code, type } as RegisterField;
+  return <FieldInput field={field} value={value} disabled={disabled} onChange={(v) => onChange(v === null || v === undefined ? '' : String(v))} extra={type === 'number' ? { raw: true, ...extra } : extra} />;
+}
+
+/** R3-1: the library file control for a screen that holds its own file. `onFile` gets the chosen file (or null) and a reset that clears the control so the same file can be chosen again. */
+export function PlainFile({ onFile, extra, disabled, inputRef }: { onFile: (f: File | null, reset: () => void) => void; extra?: FieldExtra; disabled?: boolean; inputRef?: Ref<HTMLInputElement> }) {
+  const e = extra ?? {};
+  return <input ref={inputRef} type="file" id={e.id} data-testid={e.testid ?? e.id} className={e.className} accept={e.accept} tabIndex={e.tabIndex} disabled={disabled} aria-label={e['aria-label']}
+    onChange={(ev) => { const el = ev.target; onFile(el.files?.[0] ?? null, () => { el.value = ''; }); }} />;
 }
