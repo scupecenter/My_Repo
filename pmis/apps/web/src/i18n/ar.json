@@ -491,6 +491,7 @@
     "tools_equipment": "الأدوات والمعدات",
     "contract_boq": "كميات العقد (BOQ)",
     "warranty_dlp": "متابعة الضمان وفترة العيوب",
+    "material_reconciliation": "تسوية المواد",
     "incidents": "الحوادث والأمن"
   },
   "toast": {
