@@ -1,7 +1,12 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { API_BASE } from '@/api/client';
+import { UI_FEATURES_SEED } from '@/api/uiFeatures';
+import { UI_TREE_SEED } from '@/api/uiTree';
+import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { ArchiveList } from './library/Archive';
 
@@ -41,5 +46,12 @@ describe('the Archive side tree', () => {
     const shown = Number(screen.getByTestId('lib-archive-count').textContent?.match(/^(\d+)/)?.[1]);
     expect(shown).toBeGreaterThan(0);
     expect(shown).toBeLessThan(8);
+  });
+  it('stays hidden when the screen switch of Settings > Screens is off (batch 1c)', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/settings/ui-features`, () => HttpResponse.json({ sections: { ...UI_FEATURES_SEED, tree: { ...UI_TREE_SEED, archive: false } }, version: 0 })));
+    page();
+    expect(await screen.findByTestId('lib-archive-count')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('lib-tree')).toBeNull());
   });
 });

@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { SideTree, type SideTreeNode } from '@/components/SideTree';
+import { useUiTree } from '@/api/uiTree';
 import { SearchBox, TableToolbar } from '@/components/TableStandard';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
@@ -152,7 +153,7 @@ export function LibraryMedia() {
   const set = (p: Partial<MediaFilter>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(p)) { if (v) n.set(k, v); else n.delete(k); } setSp(n, { replace: true }); };
   const q = useMediaItems(f), facets = useMediaFacets();
   const [viewing, setViewing] = useState<MediaItem | null>(null);
-  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data]);
   const off = q.data?.pages[0] && !q.data.pages[0].enabled;
   const active = KEYS.filter((k) => f[k]).length;
   const mode: Mode = isMode(sp.get('layout') ?? '') ? (sp.get('layout') as Mode) : 'grid';
@@ -190,6 +191,7 @@ export function LibraryMedia() {
     // the download starts once per finished job
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.status, jobId]);
+  const treeOn = useUiTree().media;
   // L-Tree batch 1b (spec docs/plans/specs/library-tree-view.md): the side tree site > year > month, from the items already
   // listed; a site filters through the site_id parameter (contract 0.15.292), a year/month through uploaded_from/uploaded_to.
   const treeNodes = useMemo<SideTreeNode[]>(() => {
@@ -276,7 +278,7 @@ export function LibraryMedia() {
       {!q.data ? <QueryFallback queries={[q]} /> : off ? <EmptyState testid="media-off" title={t('media.off')} /> : !items.length ? <EmptyState testid="media-empty" title={t('media.empty')} /> : (
         <div className="md:flex md:items-start">
           {/* the map mode stays map-only: a geographic view, not a list (spec) */}
-          {mode !== 'map' && <SideTree testid="media-tree" storageKey="library-media" nodes={treeNodes} selected={treeSelected} onSelect={onTreeSelect} defaultExpanded={f.site_id ? [`s:${f.site_id}`] : []} />}
+          {mode !== 'map' && treeOn && <SideTree testid="media-tree" storageKey="library-media" nodes={treeNodes} selected={treeSelected} onSelect={onTreeSelect} defaultExpanded={f.site_id ? [`s:${f.site_id}`] : []} />}
           <div className="min-w-0 flex-1">
             {body}
             {q.hasNextPage && <div className="mt-3 text-center"><button type="button" className="btn" data-testid="media-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('media.more')}</button></div>}
