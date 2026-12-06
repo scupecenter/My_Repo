@@ -16449,6 +16449,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/whiteboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own whiteboards (FT-37, 0.15.8075, migration 8075)
+         * @description Personal. Newest change first. `enabled` is the feature switch; while off the list still reads so a saved board is not hidden by the switch.
+         */
+        get: operations["listWhiteboards"];
+        put?: never;
+        /**
+         * Create or update a whiteboard (FT-37, 0.15.8075)
+         * @description No `id` creates; with `id` updates the caller's own board. A title has 1 to 80 characters and is unique per person among the active boards (409 `duplicate`). At most 60 active boards. While the feature is off, 409 `feature_disabled`.
+         */
+        post: operations["saveWhiteboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/whiteboards/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The whiteboard feature switch (FT-37, 0.15.8075)
+         * @description The setting `whiteboard.enabled`. Every signed-in user reads it; `can_edit` is true only for who may change it.
+         */
+        get: operations["getWhiteboardSettings"];
+        /**
+         * Switch the whiteboard on or off (reason, step-up, If-Match, audited) (FT-37, 0.15.8075)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Saving the state in force is 409 `invalid_transition`. Audited `whiteboard_enabled_update` with before and after. The boards stay stored either way.
+         */
+        put: operations["setWhiteboardSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/whiteboards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open one of the caller's own whiteboards (FT-37, 0.15.8075) */
+        get: operations["openWhiteboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/whiteboards/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a whiteboard (FT-37, 0.15.8075)
+         * @description Stays stored, drops out of the list. Never deleted.
+         */
+        post: operations["archiveWhiteboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/labels": {
         parameters: {
             query?: never;
@@ -17166,6 +17251,63 @@ export interface components {
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
+        };
+        /** @description One drawn element: pen (freehand points), line, arrow, rect, ellipse (bounding box x1,y1..x2,y2) or text (x,y,size,text). Coordinates of the 1200x800 canvas, -4000 to 4000 tolerated; color #RRGGBB; width 1 to 24. */
+        WhiteboardElement: {
+            /** @enum {string} */
+            kind: "pen" | "line" | "arrow" | "rect" | "ellipse" | "text";
+            color: string;
+            width?: number;
+            points?: {
+                x: number;
+                y: number;
+            }[];
+            x1?: number;
+            y1?: number;
+            x2?: number;
+            y2?: number;
+            x?: number;
+            y?: number;
+            size?: number;
+            text?: string;
+        };
+        WhiteboardDoc: {
+            elements: components["schemas"]["WhiteboardElement"][];
+        };
+        Whiteboard: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            doc: components["schemas"]["WhiteboardDoc"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WhiteboardList: {
+            items: components["schemas"]["Whiteboard"][];
+            enabled: boolean;
+        };
+        WhiteboardInput: {
+            /**
+             * Format: uuid
+             * @description Update this board of the caller; absent or null creates.
+             */
+            id?: string | null;
+            title: string;
+            doc: components["schemas"]["WhiteboardDoc"];
+        };
+        WhiteboardSettings: {
+            enabled: boolean;
+            /** @description The ETag value. */
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            can_edit: boolean;
+        };
+        WhiteboardSettingsInput: {
+            enabled: boolean;
+            reason: string;
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
         StructurePolicy: {
@@ -18289,7 +18431,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "feature_disabled" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -61163,6 +61305,161 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWhiteboards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's active whiteboards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhiteboardList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveWhiteboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhiteboardInput"];
+            };
+        };
+        responses: {
+            /** @description The saved whiteboard. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Whiteboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhiteboardSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch with the ETag version. */
+            200: {
+                headers: {
+                    /** @description The settings version */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhiteboardSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhiteboardSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhiteboardSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The switch as saved. */
+            200: {
+                headers: {
+                    /** @description The new settings version */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhiteboardSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    openWhiteboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whiteboard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Whiteboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    archiveWhiteboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archived whiteboard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Whiteboard"];
                 };
             };
             401: components["responses"]["Unauthorized"];

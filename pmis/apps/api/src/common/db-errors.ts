@@ -74,6 +74,9 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(403, 'not_eligible_holder', { detail: detail ?? 'You are not a holder of the level the task is at.' });
     case 'already_claimed':
       return new ProblemException(409, 'already_claimed', { detail: 'Another holder has claimed this level.', extra: { claimed_by: { id: extra.claimed_by } } });
+    case 'feature_disabled':
+      // 0.15.8075 (FT-37): a feature an administrator switched off (the whiteboard)
+      return new ProblemException(409, 'feature_disabled', { detail: detail ?? 'This feature is off.' });
     case 'invalid_transition':
       return new ProblemException(409, 'invalid_transition', {
         detail: detail ?? 'This is not possible in the current state.',

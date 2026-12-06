@@ -386,6 +386,7 @@
     "w_admin": "الإدارة",
     "admin_note": "تفتح شاشات الإعدادات الحالية."
   },
+  "wb": {"page_title": "السبورة", "personal": "لوحاتك الخاصة. لا يراها أحد غيرك.", "none": "لا توجد سبورات بعد.", "new": "سبورة جديدة", "title_ph": "عنوان اللوحة", "save": "حفظ", "saved": "تم الحفظ", "save_failed": "تعذر الحفظ", "archive": "أرشفة", "undo": "تراجع", "clear": "مسح", "width": "السماكة {{n}}", "tool_pen": "قلم", "tool_line": "خط", "tool_arrow": "سهم", "tool_rect": "مستطيل", "tool_ellipse": "قطع ناقص", "tool_text": "نص", "text_value": "النص المراد وضعه", "disabled": "السبورة متوقفة. يمكن للمسؤول إعادة تشغيلها؛ لوحاتك محفوظة.", "admin_title": "السبورة للجميع", "reason": "السبب", "enable": "تشغيل", "disable": "إيقاف", "switch_failed": "تعذر تغيير الحالة"},
   "nav": {
     "group_home": "لوحة المؤشرات",
     "group_work": "العمل",
@@ -405,6 +406,7 @@
     "sites": "ماستر المواقع",
     "dashboard": "لوحة المؤشرات",
     "templates": "القوالب",
+    "whiteboard": "السبورة",
     "admin.users": "المستخدمين والأدوار",
     "admin.matrix": "مصفوفة المسؤوليات",
     "admin.settings": "الإعدادات",
