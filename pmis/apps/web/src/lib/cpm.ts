@@ -4,7 +4,7 @@
  * a working-day calendar (weekend days and holidays), baseline variance and
  * what-if delay analysis. Display and analysis only: nothing is saved and no
  * workflow date changes. Behaviour is governed by the `planning.cpm` setting
- * (migration 8101); the defaults below mirror the seeded setting.
+ * (migration 8107); the defaults below mirror the seeded setting.
  *
  * Time is counted in abstract day units from the project start (day 0). A
  * task occupies [earlyStart, earlyFinish) where earlyFinish = earlyStart +
