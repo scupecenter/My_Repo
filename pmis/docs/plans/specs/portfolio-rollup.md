@@ -11,10 +11,11 @@ Settings > Dashboard > Portfolio with an on/off switch, default OFF, so nothing 
 
 ## Foundation (migration 2640, mirror db/sql/2640_portfolio_rollup.sql)
 
-- `projects`: a reference table like `regions` (code, name_en, name_ar, is_active). No row-level security (no site data, as
-  `regions`), read by the application role, rows managed by migration while the multi-project programme is set up.
+- `projects`: the carrier of the project as an access scope (code, name_en, name_ar, is_active). Row-level security is on and forced:
+  every row stays readable by every role (`projects_read`), writes are the migration role only (`rls_seed_write`). No
+  membership or scope yet. Rows are managed by migration. It is KEEP in the data reset.
 - `sites.project_id`: nullable, ON DELETE RESTRICT (a project with sites cannot be dropped by mistake), indexed.
-- One seeded project `program` takes every existing site, so the rollup shows real figures from day one.
+- One seeded project `PMIS` (name EN and AR "PMIS") takes every existing site, so the rollup shows real figures from day one.
 - The setting `dashboard.portfolio` (enabled; default off) with a guarded reader and writer in the shape of
   progress_rag_json / admin_save_progress_rag (0573): admin.settings edit for all regions, reason, If-Match, audit
   `portfolio_update` with before and after.
@@ -57,5 +58,5 @@ their plain figures.
 ## Owner review items (listed in the pull request)
 
 New table `projects`, new column `sites.project_id`, GRANT SELECT on `projects`, three new functions (portfolio_json,
-admin_save_portfolio, portfolio_rollup) with EXECUTE granted to the application role, the seed and backfill of `program`, the
+admin_save_portfolio, portfolio_rollup) with EXECUTE granted to the application role, the seed and backfill of `PMIS`, the
 setting key `dashboard.portfolio`.

@@ -1,5 +1,5 @@
 /**
- * Migration 2640 / N-133 (Portfolio rollup, Pkg F): GET /portfolio/rollup rolls the sites of the one seeded project 'program'
+ * Migration 2640 / N-133 (Portfolio rollup, Pkg F): GET /portfolio/rollup rolls the sites of the one seeded project 'PMIS'
  * up into the figures the dashboard functions compute per site. This file runs in its own database (TEST_DATABASE_URL_PF):
  * the rollup counts every visible site it holds, like the dashboard suite.
  *
@@ -33,7 +33,7 @@ describe('portfolio rollup (N-133)', () => {
     reader = await actor(app, db, { grants: [['dashboard', 'view']] });
     await buildFixture(db, admin.user.id, viewer.user.id);
     // The fixture sites join the one seeded project; T5 is cancelled (it counts nowhere).
-    await db.query(`UPDATE sites SET project_id = (SELECT id FROM projects WHERE code = 'program')`);
+    await db.query(`UPDATE sites SET project_id = (SELECT id FROM projects WHERE code = 'PMIS')`);
     // The hub setting is opened, so the screen and the rollup are on.
     const settings = await admin.api.call('get', '/settings/dashboard/portfolio');
     expect(settings.status).toBe(200);
@@ -46,10 +46,18 @@ describe('portfolio rollup (N-133)', () => {
     await app.close();
   });
 
+  it('keeps projects behind forced row-level security with every row still readable, and the seeded project is PMIS', async () => {
+    const c = (await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.projects'::regclass`)).rows[0];
+    expect(c).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+    const p = (await db.query(`SELECT code, name_en, name_ar FROM projects WHERE code = 'PMIS'`)).rows;
+    expect(p).toEqual([{ code: 'PMIS', name_en: 'PMIS', name_ar: 'PMIS' }]);
+    expect((await db.query(`SELECT count(*)::int AS n FROM projects WHERE code = 'program'`)).rows[0].n).toBe(0);
+  });
+
   it('rolls every visible site of the project up for an all-regions caller', async () => {
     const res = await admin.api.call('get', '/portfolio/rollup');
     expect(res.status).toBe(200);
-    const row = (res.body.projects as RollupRow[]).find((p) => p.project.code === 'program');
+    const row = (res.body.projects as RollupRow[]).find((p) => p.project.code === 'PMIS');
     expect(row).toBeTruthy();
     // 8 sites: 6 in region 1 (T5 cancelled counts nowhere) and 3 in region 5.
     expect(row!.sites).toBe(8);
