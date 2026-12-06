@@ -71,7 +71,7 @@ Task codes and gates are defined in `task-catalogue.csv` and `rules.md`.
 - **Given** any task
   **When** a user with access posts a comment (with optional @mentions)
   **Then** it is appended to the thread with author and time, and the mentioned users are notified in-app and by email.
-- Comments cannot be edited after 15 minutes and cannot be deleted. (ASSUMPTION)
+- The author can edit a comment for 15 minutes after writing it; every replaced text is kept in the comment's history; comments cannot be deleted. (Owner decision 2026-12-05: 15 minutes with the edit history kept; spec `docs/spec/comment-edit-15min.md`.)
 
 ## WF-08 Batch approval, row by row or all at once
 - **Given** an upload batch in review
