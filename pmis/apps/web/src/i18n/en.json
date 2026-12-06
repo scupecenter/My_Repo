@@ -1171,7 +1171,9 @@
   "picker": {
     "search": "Search by name or ID (2+ characters)",
     "results": "Search results",
-    "none": "No match"
+    "none": "No match",
+    "me": "(me)",
+    "no_team": "No team"
   },
   "userStatus": {
     "active": "Active",

@@ -512,7 +512,7 @@ export const adminHandlers = [
   http.get(`${B}/reassignments/eligible-users`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams, q = (u.get('q') ?? '').toLowerCase(), from = u.get('from_user_id'), away = absentOn(TODAY);
-    return page(A().users.filter((x) => x.status === 'active' && !away.has(x.employee_id) && (x.local ? x.local.id : uid(x.employee_id)) !== from && prof(x).name_en.toLowerCase().includes(q)).map(uref));
+    return page(A().users.filter((x) => x.status === 'active' && !away.has(x.employee_id) && (x.local ? x.local.id : uid(x.employee_id)) !== from && prof(x).name_en.toLowerCase().includes(q)).map((x) => { const d = O().departments.find((y) => y.id === O().deptOf[uref(x).id]); return { ...uref(x), department: d ? { name_en: d.name_en, name_ar: d.name_ar ?? null } : null }; }));
   }),
   http.get(`${B}/reassignments/alerts`, ({ request }) => {
     const g = guard(); if (g) return g;
