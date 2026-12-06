@@ -128,6 +128,15 @@ export const boardHandlers = [
       });
       return HttpResponse.json({ key: 'kanban.wip_limits', columns, newly_over: columns.filter((c) => c.over_after && !c.over_now).length, no_longer_over: columns.filter((c) => c.over_now && !c.over_after).length, over_after: columns.filter((c) => c.over_after).length });
     }
+    if (b.key === 'gecol.order_warnings') {
+      const gb = b.body as { enabled?: boolean; chains?: string[][]; billing_after?: string | null } | undefined;
+      const chains = gb?.chains ?? [];
+      if (chains.some((c) => !Array.isArray(c) || c.length < 2 || c.length > 20) || chains.length > 10) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/chains', code: 'out_of_range' }] });
+      const en = gb?.enabled !== false;
+      const after = !en ? 0 : chains.length > 0 ? 4 : 0;
+      return HttpResponse.json({ key: 'gecol.order_warnings', current: { enabled: false, chains: [], billing_after: null }, proposed: { enabled: en, chains, billing_after: gb?.billing_after ?? null }, records: 12, warn_now: 0, warn_after: after, newly_warned: after, cleared: 0,
+        samples: after > 0 ? [{ record_id: '00000000-0000-4000-8000-0000000000b1', label: 'GECOL-0001', before: 0, after: 1 }] : [] });
+    }
     if (b.key === 'contractors.performance') {
       return HttpResponse.json({ key: 'contractors.performance', contractors: 6, now: { red: 1, amber: 2, ok: 2, insufficient: 1 }, after: { red: 2, amber: 2, ok: 1, insufficient: 1 }, changed: 1,
         samples: [{ party_id: 'p-1', name: 'Contractor A', from: 'ok', to: 'red' }] });
