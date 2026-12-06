@@ -400,6 +400,19 @@ BEGIN
   EXECUTE def;
 END $$;
 
+-- The delete order of data_reset_core lists every table once (children before parents); record_pages has no child and no parent, so it goes before the documents. Patched in place (idempotent, 0255 pattern).
+DO $$
+DECLARE r record; def text; marker text := '''document_files'', ''document_record_snapshots'',';
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('record_pages' IN def) = 0 THEN
+      IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete order anchor was not found'; END IF;
+      EXECUTE replace(def, marker, '''record_pages'', ' || marker);
+    END IF;
+  END LOOP;
+END $$;
+
 GRANT SELECT, UPDATE ON public.goals, public.goal_key_results, public.goal_links TO pmis_reset_owner;
 GRANT SELECT, DELETE ON public.record_pages TO pmis_reset_owner;
 ALTER TABLE public.goals OWNER TO pmis_definer;
