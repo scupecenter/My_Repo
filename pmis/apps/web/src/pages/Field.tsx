@@ -13,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -168,7 +169,7 @@ export function Field() {
         <div className="flex items-center gap-2">
           <h2 className="font-bold">{t('field.queue_title')}</h2>
           <span className="chip bg-card text-ink" data-testid="field-waiting">{waiting}</span>
-          <button type="button" className="btn ms-auto" disabled={!online || !waiting} onClick={() => void sync()} data-testid="field-sync"><RefreshCw size={14} aria-hidden />{t('field.sync_now')}</button>
+          <Button type="button" className="ms-auto" disabled={!online || !waiting} onClick={() => void sync()} data-testid="field-sync"><RefreshCw size={14} aria-hidden />{t('field.sync_now')}</Button>
         </div>
         {queue.filter((a) => a.state !== 'done').length === 0 && <p className="text-sm text-mute">{t('field.queue_empty')}</p>}
         {queue.filter((a) => a.state !== 'done').map((a) => (
@@ -177,8 +178,8 @@ export function Field() {
             <span className="text-mute">{labelOf(a)}</span>
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}
-            {a.state === 'attention' && <button type="button" className="btn ms-auto" onClick={() => void retryAction(a)} data-testid="field-retry"><RotateCcw size={14} aria-hidden />{t('field.retry')}</button>}
-            {a.state === 'attention' && <button type="button" className="btn" onClick={() => void discard(a)} data-testid="field-discard"><Trash2 size={14} aria-hidden />{t('field.discard')}</button>}
+            {a.state === 'attention' && <Button type="button" className="ms-auto" onClick={() => void retryAction(a)} data-testid="field-retry"><RotateCcw size={14} aria-hidden />{t('field.retry')}</Button>}
+            {a.state === 'attention' && <Button type="button"  onClick={() => void discard(a)} data-testid="field-discard"><Trash2 size={14} aria-hidden />{t('field.discard')}</Button>}
           </div>
         ))}
       </section>}
@@ -206,7 +207,7 @@ export function Field() {
             <option value="">{t('field.pick_site')}</option>
             {sitesByDistance.map((s) => <option key={s.id} value={s.id}>{s.km === null ? s.code : `${s.code} · ${t('field.site_away', { distance: formatDistance(s.km, cfg.distance_unit ?? 'km') })}`}</option>)}
           </select>
-          {showDistance && <button type="button" className="btn text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</button>}
+          {showDistance && <Button type="button" className="text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</Button>}
         </div>
         {snags.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').map((s) => {
@@ -214,7 +215,7 @@ export function Field() {
           const mine = pendingOf(s.id);
           return (
             <article key={s.id} className="space-y-2 border-t border-line pt-2" data-testid="field-snag">
-              <div className="flex flex-wrap items-center gap-2"><b>{s.title ?? s.snag_type.code}</b><span className="chip bg-card text-ink">{s.state}</span>{mine.length > 0 && <span className="chip bg-waitBg text-waitInk">{t('field.pending', { count: mine.length })}</span>}</div>
+              <div className="flex flex-wrap items-center gap-2"><b>{s.title ?? s.snag_type.code}</b><span className="chip bg-card text-ink">{s.state}</span>{mine.length > 0 && <StatusChip tone="wait" >{t('field.pending', { count: mine.length })}</StatusChip>}</div>
               {(s.photos_missing ?? []).length > 0 && <p className="text-sm text-mute">{t('field.photos_missing', { count: (s.photos_required ?? 0) - (s.photos?.length ?? 0) })}</p>}
               {can && <p className="text-xs text-mute" data-testid="field-photo-limits">{t('field.photo_limits', { mb: cfg.max_photo_mb })}</p>}
               {can ? (
@@ -223,7 +224,7 @@ export function Field() {
                     <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, true); }} /></label>
                   <label className="btn cursor-pointer" data-testid="field-gallery"><ImageIcon size={14} aria-hidden />{t('field.from_gallery')}
                     <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, false); }} /></label>
-                  <button type="button" className="btn btn-accent" data-testid="field-submit" onClick={() => void add(s, 'submit')}><Send size={14} aria-hidden />{t('field.submit_fix')}</button>
+                  <Button type="button" className="btn-accent" data-testid="field-submit" onClick={() => void add(s, 'submit')}><Send size={14} aria-hidden />{t('field.submit_fix')}</Button>
                 </div>
               ) : <p className="text-sm text-mute">{t('field.no_rights')}</p>}
             </article>
