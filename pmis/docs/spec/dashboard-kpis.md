@@ -264,7 +264,7 @@ The config is at LD L917–L930.
 | PX-03 | Health index | 6 factors, each ≤ 100, with weights from the `health_index` weight set (rules.md §9; DB-11) | `GET /dashboard/health-index` | Replaces the legacy pill. Factors D and I approved (Q121, migration 0046): no draft label. Bands Q35 |
 | PX-04 | No holder | Tasks with no eligible holder (CLAUDE.md B10) | `RegionKpi.no_holder` | |
 | PX-05 | Overrides flagged | Admin-override tasks are flagged in, or excluded from, every KPI (CLAUDE.md) | `KpiMeta.override_flagged_count`, `exclude_overrides` | |
-| PX-06 | Exceptions & Alerts | Area · Indicator · Base · Count · % of Base, exceptions only (D66, D67; DB-05) | **none** | G-D18 |
+| PX-06 | Exceptions & Alerts | Area · Indicator · Base · Count · % of Base, exceptions only (D66, D67; DB-05) | `GET /dashboard/exceptions` (card `exceptions`, 0.15.7215) | G-D18 closed |
 | PX-07 | WH Complete Units | Need, Dispatched, Remaining Need, Available, Shortfall; Cambium and Intracom separate; project-wide, ignores the filters (D58, D72; rules.md §7; DB-06) | `/warehouse/stock` (Available only) | **Built: `GET /dashboard/wh-units` (migration 7211), card `whunits`.** Shortfall is the rules.md §7 assumption (G-D19 closed) |
 | PX-08 | Weekly snapshots and trends | Frozen weekly and month-end values, with trend arrows (BP §06; DB-12) | `/project-status/snapshots` (Project Status only) | Other KPIs have no snapshot read (G-D03) |
 | PX-09 | Cluster progress | "6 of 9 sites at TE PAC", shown as information (CLAUDE.md; DB-13) | `SiteDetail` | |

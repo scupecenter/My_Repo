@@ -15021,6 +15021,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exceptions and Alerts (0.15.7215)
+         * @description PX-06 and DB-05. Area, Indicator, Base, Count and the percent of the base, exceptions only (a zero count is not listed). Sites On Hold and Cancelled, open and aged issues, permits expiring and expired, contracts expiring (needs the contractors view) and the data quality count (only when the data quality check is switched on). The windows (expiry 30 days, aged 30 days) are returned in `rules`. The caller's own regions apply. Read only.
+         */
+        get: operations["getDashboardExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/wh-units": {
         parameters: {
             query?: never;
@@ -58447,6 +58467,42 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardExceptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exception rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rules: {
+                            expiry_days: number;
+                            aged_days: number;
+                        };
+                        items: {
+                            key: string;
+                            area: string;
+                            indicator: string;
+                            base: number;
+                            count: number;
+                            pct: number | null;
+                            link: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getDashboardWhUnits: {
