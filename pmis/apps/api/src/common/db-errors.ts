@@ -238,6 +238,9 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'conflict', { detail: detail ?? 'This was already done.' });
     case 'unauthenticated':
       return new ProblemException(401, 'unauthenticated', { detail: detail ?? 'Sign in to continue.' });
+    case 'feature_disabled':
+      // 2400 (PM-1): a feature whose ui.features switch is off; the plan functions raise it before anything else runs
+      return new ProblemException(422, 'feature_disabled', { detail: detail ?? 'This feature is off. A System Admin turns it on in Settings.' });
     default:
       return null;
   }
