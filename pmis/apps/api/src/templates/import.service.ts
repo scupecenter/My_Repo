@@ -15,6 +15,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { limit } from '../ops/ops-limits';
 import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ImportJobsService } from './import-jobs.service';
@@ -903,7 +904,7 @@ export class ImportService {
     const b = await this.getBatch(auth, id) as { template_id: string; register_key: string | null; entity: string | null; stream: string | null };
     const rows = await this.db.tx.$queryRaw<ErrorReportRow[]>(Prisma.sql`
       SELECT r.sheet, r.row_no, r.row_key, r.site_code, r.record_type, r.payload, r.errors, r.task_code
-      FROM v_import_rows r WHERE r.batch_id = ${id}::uuid AND r.action = 'error' ORDER BY r.ord, r.row_no, r.id LIMIT 5000`);
+      FROM v_import_rows r WHERE r.batch_id = ${id}::uuid AND r.action = 'error' ORDER BY r.ord, r.row_no, r.id LIMIT ${limit('import.error_rows_max')}`);
     const errorsSheet = (wb: ExcelJS.Workbook) => {
       const ws = wb.addWorksheet('Errors', { properties: { tabColor: { argb: 'FFB3261E' } } });
       ws.addRow(['Row in the file', 'Sheet', 'Key', 'Site ID', 'Task', 'Column', 'Reason code', 'Reason']);
