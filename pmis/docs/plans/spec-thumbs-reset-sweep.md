@@ -2,6 +2,8 @@
 
 Status: DRAFT-SPEC. This PR holds the agreed details only. Code is built into this same PR later.
 
+Carrier check (2026-12-04, against main and open PR heads): built and merged, #497 (data-reset sweep of thumbs/ and removal on withdrawal).
+
 ## Agreed requirements
 - Generated thumbnails live under the thumbs/ key prefix beside the originals (derived data, never a source of truth).
 - The data-reset plan must sweep thumbs/ so a reset leaves no orphan thumbnail.
