@@ -11016,6 +11016,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/impact-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a proposed value of a setting would change, before it is saved (0.15.941)
+         * @description A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`) or `kanban.wip_limits` (body `{limits}`). 422 for a value out of range or an unknown key.
+         */
+        post: operations["previewSettingImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/change-log": {
         parameters: {
             query?: never;
@@ -31720,6 +31740,73 @@ export interface components {
                 items: components["schemas"]["DashboardRegion"][];
             };
         };
+        SettingImpactRequest: {
+            /** @enum {string} */
+            key: "tasks.idle_alert" | "kanban.wip_limits" | "contractors.performance";
+            body: {
+                [key: string]: unknown;
+            };
+        };
+        IdleImpactPreview: {
+            /** @enum {string} */
+            key: "tasks.idle_alert";
+            current?: {
+                [key: string]: unknown;
+            };
+            proposed?: {
+                [key: string]: unknown;
+            };
+            open_tasks: number;
+            idle_now: number;
+            idle_after: number;
+            newly_idle: number;
+            no_longer_idle: number;
+            samples: {
+                /** Format: uuid */
+                task_id: string;
+                label: string;
+                working_days: number;
+            }[];
+        };
+        WipImpactPreview: {
+            /** @enum {string} */
+            key: "kanban.wip_limits";
+            newly_over: number;
+            no_longer_over: number;
+            over_after: number;
+            columns: {
+                key: string;
+                name_en: string;
+                name_ar: string | null;
+                count: number;
+                limit_now: number | null;
+                limit_after: number | null;
+                over_now: boolean;
+                over_after: boolean;
+            }[];
+        };
+        ContractorImpactPreview: {
+            /** @enum {string} */
+            key: "contractors.performance";
+            contractors: number;
+            now: components["schemas"]["ContractorLevelCounts"];
+            after: components["schemas"]["ContractorLevelCounts"];
+            changed: number;
+            samples: {
+                party_id: string;
+                name: string;
+                /** @enum {string} */
+                from: "ok" | "amber" | "red" | "insufficient";
+                /** @enum {string} */
+                to: "ok" | "amber" | "red" | "insufficient";
+            }[];
+        };
+        ContractorLevelCounts: {
+            red: number;
+            amber: number;
+            ok: number;
+            insufficient: number;
+        };
         TaskSourceRule: {
             register_key: string;
             task_code: string;
@@ -51221,6 +51308,33 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    previewSettingImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingImpactRequest"];
+            };
+        };
+        responses: {
+            /** @description The counts the proposed value would change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getSettingsChangeLog: {

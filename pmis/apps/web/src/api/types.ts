@@ -309,4 +309,8 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type SettingImpactRequest = S['SettingImpactRequest'];
+export type IdleImpactPreview = S['IdleImpactPreview'];
+export type WipImpactPreview = S['WipImpactPreview'];
+export type ContractorImpactPreview = S['ContractorImpactPreview'];
 export type SiteCompare = S['SiteCompare'];
