@@ -376,6 +376,8 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-12-03 (U-09 first slice, migration 4814, contract 0.15.4814): view `locks_open` (every open lock, security invoker) and door `lock_set` routing to the existing lock doors. No table or data move, no key. Remaining: one table and one check for all kinds.
 - 2026-12-03 (U-09 fold step 1, migration 4819, contract 0.15.4819): register record locks mirrored into entity_locks (kind register_record, trigger, `lock_parity()`); no check or door changed, no key. Remaining: re-point the checks, column locks, site setting.
 - 2026-12-03 (U-09 re-pointing step 1, migration 4824, contract 0.15.4824): reg_lock_check and the register list `locked` flag read entity_locks for the record lock (patched in place, refuses to run if not in parity with the 4819 mirror). Same answers, no key.
+- 2026-12-03 (U-09 step 3, migration 4830, contract 0.15.4830): register column locks mirrored into entity_column_locks (kind register_column), parity, reg_lock_check reads them there. No key or widening.
+- 2026-12-03 (U-09 step 4, migration 4837, contract 0.15.4837): `locks_open` lists an Open site (sequencing locks lifted) as the kind `site_workflow_open`; the setting stays in `sites` behind `site_workflow_locks_set`. No new key, role or widening (spec `docs/plans/specs/u09-locks-one-view.md`).
 
 - 2026-12-03 (DAY1-1 step 2, contract 0.15.4636): docs only - the system is the reference for the Master layout and the import templates, not an Excel file.
 - 2026-12-03 (DAY1-3, contract 0.15.4635): On-Air sites pulse on the map. 1 test file.
