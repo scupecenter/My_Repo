@@ -16,6 +16,7 @@ CREATE TABLE company_status_policy (
 );
 INSERT INTO company_status_policy (id, status_block) VALUES (1, 'block');
 
+REVOKE ALL ON company_status_policy FROM PUBLIC;
 GRANT SELECT, UPDATE ON company_status_policy TO pmis_definer;
 GRANT SELECT, UPDATE ON external_parties TO pmis_definer;
 GRANT SELECT ON register_records TO pmis_definer;
