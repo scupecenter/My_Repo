@@ -116,7 +116,7 @@ describe('GET /settings/marketplace (FT-32, slice 1)', () => {
     const r = await read(admin);
     const cards = r.body.cards as Record<string, unknown>[];
     expect(r.body.external_suspended).toMatchObject({ suspended: false, can_edit: true });
-    expect(cards.find((c) => c.key === 'switch:outbound')).toMatchObject({ external: true, suspended: false, depends_on: ['module:announcements'] });
+    expect(cards.find((c) => c.key === 'switch:outbound')).toMatchObject({ external: true, suspended: false, depends_on: [] });
     expect(cards.find((c) => c.key === 'switch:weather')).toMatchObject({ external: true, depends_on: ['module:sites'] });
     expect(cards.find((c) => c.key === 'switch:ocr')).toMatchObject({ external: false, depends_on: ['module:library'] });
     for (const c of cards) {
