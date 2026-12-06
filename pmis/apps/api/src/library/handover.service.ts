@@ -13,7 +13,8 @@ import { sanitizeHtml } from './sanitize';
 const ruleSchema = z.object({
   template_code: z.string().trim().min(2).max(41),
   on: z.enum(['task_close', 'movement_posted']),
-  streams: z.array(z.enum(['CW', 'TE'])).min(1).max(2),
+  // "TI" (the name in the original request) is accepted as TE: the repo has no stream code TI. It is stored as TE, so the database sees CW and TE only.
+  streams: z.array(z.enum(['CW', 'TE', 'TI'])).min(1).max(3).transform((a) => [...new Set(a.map((x) => (x === 'TI' ? 'TE' : x)))]),
   kinds: z.array(z.enum(['issue', 'receipt', 'return'])).min(1).max(3).optional(),
 }).strict();
 const settingSchema = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), rules: z.array(ruleSchema).max(20) }).strict();

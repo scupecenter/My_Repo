@@ -19,7 +19,7 @@ The Library forms engine already exists (migration 150/151, 711): `library_form_
 
 ## Open questions for the owner (not decided; built with the default shown)
 1. PDF templates. Question: "Should an uploaded PDF layout be converted to an HTML layout, as the approved CW forms are, or should the PDF itself be filled?" Default built: HTML layout only. No decision from the owner is on record in this repo; an earlier version of this file said one was made, and that line is removed.
-2. Stream "TI". Question: "In the handover package request, does TI mean the TE stream (Tower Installation)?" Default built: TE (the repo has no stream code TI). Rules name streams in a list, so adding another stream later is a setting change.
+2. Stream "TI". Question: "In the handover package request, does TI mean the TE stream (Tower Installation)?" Default built: TE (the repo has no stream code TI). Follow-up: a rule may name TI; it is accepted as an alias and stored as TE (the Settings card labels the stream "TE (TI)"). The owner's answer is still open; if TI turns out to be a different stream, it is a setting and database change. Rules name streams in a list, so adding another stream later is a setting change.
 3. Timing. The hourly run means a package appears within an hour of the close; an immediate run after the closing request can be added if wanted.
 
 ## Tests

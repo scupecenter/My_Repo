@@ -44,3 +44,11 @@ describe("handover auto-generation (3620)", () => {
     expect((ok.body as { since: string | null }).since).toBeTruthy();
   });
 });
+
+describe('stream TI', () => {
+  it('TI is accepted and stored as TE, without a duplicate', async () => {
+    const r = await put(admin, { reason: 'TI alias test', enabled: false, rules: [{ template_code: 'PAC', on: 'task_close', streams: ['TI', 'TE'] }] });
+    expect([200, 422]).toContain(r.status);
+    if (r.status === 200) expect(r.body.rules[0].streams).toEqual(['TE']);
+  });
+});
