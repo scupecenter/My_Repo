@@ -23515,6 +23515,57 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/slips:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardSlips
+      summary: Biggest slips (migration 7202)
+      description: 'The (site, milestone) pairs achieved after their baseline or still open past it, sorted by slip in calendar days (the top 200 by default, up to 1000). Read-only, the same dashboard region, tab and filter path as GET /dashboard. Baseline and actual are those of the pipeline.'
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: cluster_code, in: query, schema: {type: string}}
+      - {name: scenario, in: query, schema: {type: string}}
+      - {name: stream, in: query, schema: {type: string}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 200}}
+      responses:
+        '200':
+          description: The slips, largest first, and the total number of slipped pairs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref_date, limit, total, items]
+                properties:
+                  ref_date: {type: string, format: date}
+                  limit: {type: integer}
+                  total: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [site_id, site_code, region_id, milestone, baseline, slip_days]
+                      properties:
+                        site_id: {type: string, format: uuid}
+                        site_code: {type: string}
+                        site_name: {type: [string, 'null']}
+                        site_name_ar: {type: [string, 'null']}
+                        region_id: {type: integer}
+                        region_name: {type: string}
+                        region_name_ar: {type: [string, 'null']}
+                        milestone: {type: string}
+                        milestone_name: {type: [string, 'null']}
+                        milestone_name_ar: {type: [string, 'null']}
+                        baseline: {type: string, format: date}
+                        actual: {type: [string, 'null'], format: date, description: 'Null while the milestone is still open.'}
+                        slip_days: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/flow:
     get:
       tags: [settings]

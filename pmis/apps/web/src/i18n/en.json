@@ -4107,6 +4107,20 @@
     "reset": "Reset view"
   },
   "dash": {
+    "slips": {
+      "title": "Biggest slips",
+      "empty": "No milestone is behind its baseline.",
+      "hint": "Slip in calendar days: the achieved date (or today, while open) minus the baseline date. Largest first.",
+      "hint_site": "Site code",
+      "total": "Showing {{shown}} of {{total}} slipped milestones",
+      "site": "Site",
+      "region": "Region",
+      "milestone": "Milestone",
+      "baseline": "Baseline",
+      "actual": "Actual",
+      "open": "Open",
+      "slip": "Slip (days)"
+    },
     "kpis": {
       "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",
