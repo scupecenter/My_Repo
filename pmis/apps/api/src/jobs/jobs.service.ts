@@ -31,6 +31,8 @@ export interface DailyJobResult {
   dailyDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
+  /** 8026: automation rule notifications (in-app only) written by this run */
+  automationRules?: number;
   linkProposals?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
@@ -152,6 +154,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (escalated > 0) result.slaEscalations = escalated;
         const ruleNotes = await this.alertRules();
         if (ruleNotes > 0) result.alertRules = ruleNotes;
+        const automated = await this.automationRules();
+        if (automated > 0) result.automationRules = automated;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
         const noGrants = await this.noGrantNotices();
@@ -334,6 +338,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0342: the generic alert rules, in-app notifications only; alert_rules_run finds the targets of the day and writes one notification per
    * recipient per rule per period and target (deduped), so a second run the same day adds nothing. A failure is logged and leaves the other steps alone. */
+  /** 8026: the automation builder rules (docs/specs/i1-automation-builder.md), in their own transaction and lock; a failure leaves the other steps alone. */
+  private async automationRules(): Promise<number> {
+    const n = await this.runs.run('automation_rules', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_rules_run() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('automation rules failed');
+      await this.syslog.write('error', 'automation rules failed', {});
+      return 0;
+    }
+    return n;
+  }
+
   private async alertRules(): Promise<number> {
     const n = await this.runs.run('alert_rules', async (tx) => {
       const base = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_run() AS n`)[0]?.n ?? 0);

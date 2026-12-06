@@ -279,6 +279,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/partial-credit'],
   ['put', '/settings/partial-credit'],
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
+  // Contract 0.15.8026: the automation builder (apps/api: settings; migration 8026).
+  ['get', '/settings/automations'],
+  ['post', '/settings/automations'],
+  ['put', '/settings/automations/:id'],
+  ['get', '/settings/automations/:id/preview'],
+  ['get', '/settings/automations/:id/log'],
+  ['get', '/register-records/:record_id/automations'],
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
   ['get', '/settings/alert-rules/runs'],

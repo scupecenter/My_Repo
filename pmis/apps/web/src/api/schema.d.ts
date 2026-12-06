@@ -6546,6 +6546,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The automation builder list (I-1)
+         * @description 0.15.8026. System Admin. The automation rules, the alert rules and link triggers read through (not migrated) and the catalogues of the form.
+         */
+        get: operations["listAutomations"];
+        put?: never;
+        /**
+         * Create an automation rule (reason, audited)
+         * @description 0.15.8026. System Admin. A new rule is OFF unless `enabled` is true; switching a rule on arms it (state and version triggers only look at versions changed afterwards).
+         */
+        post: operations["createAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update an automation rule (If-Match, reason, audited)
+         * @description 0.15.8026. System Admin. The code does not change.
+         */
+        put: operations["updateAutomation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automations/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Dry run of an automation rule (writes nothing)
+         * @description 0.15.8026. System Admin. How many records the rule would act on now (already-fired ones excluded) and the first 20.
+         */
+        get: operations["previewAutomation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automations/{id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The latest fires of an automation rule
+         * @description 0.15.8026. System Admin. At most 50 fires, newest first.
+         */
+        get: operations["getAutomationLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/register-records/{record_id}/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The Automations tab of a record (I-1)
+         * @description 0.15.8026. Runs as the caller: a record the caller cannot read answers 404. `fired` is what the automation rules did for the record, `watching` the enabled rules that match its register now.
+         */
+        get: operations["getRecordAutomations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/sla-master-columns": {
         parameters: {
             query?: never;
@@ -20734,6 +20846,132 @@ export interface components {
             /** @description The Master value is kept for compatibility only and does not measure a real cycle (B-6, Q13). */
             inherited: boolean;
             note?: string | null;
+        };
+        /** @description 0.15.8026 (I-1). trigger + conditions + a notify action. */
+        AutomationRule: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            label_en: string;
+            label_ar: string;
+            /** @enum {string} */
+            trigger_kind: "state_reached" | "version_created" | "date_reached" | "record_idle" | "weekly_status_missing";
+            /** @description `state_reached` {state}; `record_idle` {state, days 1..3650}; `date_reached` {field, days -365..365}; the others none. */
+            trigger_params: {
+                [key: string]: unknown;
+            };
+            /** @description {register_key?, record_type?, region_id?, fields?: [{code, op eq with a text value | in with a list, value}]}. `date_reached` needs register_key; `weekly_status_missing` takes only region_id. */
+            conditions: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            action_kind: "notify";
+            /** @description {type: system_admin | module (+ module) | entry_holders | ball_holder | group (+ group_id)}. entry_holders and ball_holder need a record trigger. */
+            audience: {
+                [key: string]: unknown;
+            };
+            title_en: string;
+            title_ar: string;
+            body_en: string;
+            body_ar: string;
+            link?: string | null;
+            enabled: boolean;
+            /** @description A starter rule seeded OFF for the owner to review (G-C10). */
+            is_starter: boolean;
+            version: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: date-time */
+            last_fired_at?: string | null;
+        };
+        AutomationRuleInput: {
+            code: string;
+            label_en: string;
+            label_ar: string;
+            trigger_kind: string;
+            trigger_params?: {
+                [key: string]: unknown;
+            };
+            conditions?: {
+                [key: string]: unknown;
+            };
+            audience: {
+                [key: string]: unknown;
+            };
+            title_en: string;
+            title_ar: string;
+            body_en: string;
+            body_ar: string;
+            link?: string | null;
+            enabled?: boolean;
+            reason: components["schemas"]["Reason"];
+        };
+        AutomationSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        AutomationList: {
+            rules: components["schemas"]["AutomationRule"][];
+            /** @description Read through from the alert rules (0.15.242). Edited on their own screen. */
+            alert_rules: {
+                code: string;
+                kind: string;
+                enabled: boolean;
+                title_en: string;
+                title_ar: string;
+            }[];
+            /** @description Read through from the link triggers (0.15.629). They only propose. */
+            link_triggers: {
+                [key: string]: unknown;
+            }[];
+            /** @description triggers, states, audiences, placeholders, registers, date_fields, groups, modules. */
+            catalogue: {
+                [key: string]: unknown;
+            };
+        };
+        AutomationPreview: {
+            would_fire: number;
+            armed: boolean;
+            targets: {
+                target: string;
+                label?: string | null;
+                state?: string | null;
+                register_key?: string | null;
+                /** Format: uuid */
+                record_id?: string | null;
+                region_id?: number | null;
+            }[];
+        };
+        AutomationFire: {
+            period_key: string;
+            target: string;
+            notified: number;
+            /** Format: date-time */
+            fired_at: string;
+        };
+        RecordAutomations: {
+            fired: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                trigger_kind: string;
+                period_key: string;
+                notified: number;
+                /** Format: date-time */
+                fired_at: string;
+            }[];
+            watching: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                trigger_kind: string;
+                trigger_params: {
+                    [key: string]: unknown;
+                };
+            }[];
         };
         ScenarioRule: {
             /** Format: uuid */
@@ -43446,6 +43684,166 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listAutomations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    previewAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAutomationLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fires. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fires: components["schemas"]["AutomationFire"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getRecordAutomations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tab. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordAutomations"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listSlaMasterColumns: {
