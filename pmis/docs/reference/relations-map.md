@@ -273,6 +273,7 @@ Team overlay: the Sites calendar reads task_instances (planned date, claimant) t
 **Activity heat calendar (0803, dashboard item 9).** `GET /dashboard/activity-calendar` counts `wh_movements` (kind receipt, status posted, by `posted_at`), `task_instances` (state approved, by `approved_date`) and `issues` (by `raised_date`) per day for 12 months. Regions: `dashboard.view` for approvals, intersected with `issues.view` and `warehouse.view` for the other two. The card `activity_calendar` is in `dashboard_settings_catalogue()`.
 **Shared row padding (N-121).** `components/TableKit.tsx` `rowPad(density)` is the one place that maps density to row padding. `StandardTable`, `LogTable`, `Register`, `MyWork` and `Archive` already used it; `WideTable.tsx` and `DocumentsGrid.tsx` now do too (the documents grid reads the density from Settings > Display defaults). No setting, no API.
 
+**Dashboard card registry (N-025/N-055).** No new relations; `Dashboard.tsx` now only lays out tabs and card order, each card is a function in `dashboardCards1..3.tsx` registered in `dashboardCards.tsx` and fed by `useDashCtx()` (`dashboardCtx.tsx`). Behaviour unchanged.
 **Report builder (`/reports`).** No new relations; a report is a saved view (`register-<key>`) run through `POST /exports/master` (`view` block) or scheduled through `PUT /exports/schedules` (`spec.view`); the Data hub links to it. Export grant, regions and field rules are re-checked on every run.
 
 
