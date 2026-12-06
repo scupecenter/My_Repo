@@ -475,7 +475,7 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     expect((await noStep.api.call('post', '/staff-registry', body)).status).toBe(401);
     const made = await admin.api.call('post', '/staff-registry', body);
     expect(made.status).toBe(201);
-    expect(made.body).toMatchObject({ employee_id: newId, status: 'active', version: 1, main_role: 'CW' });
+    expect(made.body).toMatchObject({ employee_id: newId, status: 'active', version: 1, main_role: 'CW', notes: 'n', hidden_fields: ['phone'] });
     expect((await admin.api.call('post', '/staff-registry', body)).status).toBe(409);
   });
 });

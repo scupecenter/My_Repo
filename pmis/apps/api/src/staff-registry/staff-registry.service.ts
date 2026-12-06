@@ -295,7 +295,7 @@ export class StaffRegistryService {
     data.getRow(1).font = { bold: true };
     data.getRow(1).eachCell((c) => { c.protection = { locked: true }; });
     data.columns.forEach((c) => { c.width = 18; });
-    for (let row = 2; row <= 1001; row++) {
+    for (let row = 2; row <= 2001; row++) {
       for (let col = 1; col <= STAFF_IMPORT_HEADERS.length; col++) data.getCell(row, col).protection = { locked: false };
       data.getCell(row, 1).numFmt = '@';
       data.getCell(row, 7).dataValidation = { type: 'list', allowBlank: true, formulae: ['"cw,te,both,none"'] };
