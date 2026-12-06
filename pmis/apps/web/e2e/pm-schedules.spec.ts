@@ -14,9 +14,9 @@ for (const c of [{ locale: 'en', theme: 'light', title: 'Preventive maintenance'
     await page.getByTestId('pm-add').click();
     await page.getByTestId('pm-name-en-schedule').fill('Monthly check');
     await page.getByTestId('pm-add-field-schedule').click();
-    await page.getByTestId('pm-save').click();
-    await page.getByTestId('pm-save-dialog-reason').fill('Plan');
-    await page.getByTestId('pm-save-dialog-submit').click();
+    await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+    await page.getByTestId('settings-save-bar-reason').fill('Plan');
+    await page.getByTestId('settings-save-bar-save').click();
     await expect(page.getByTestId('pm-version')).toContainText('1');
     await expect(page.getByTestId('pm-create-schedule')).toBeVisible();
     await page.getByTestId('page-pm-settings').screenshot({ path: `test-results/pm-settings-${c.locale}.png` });

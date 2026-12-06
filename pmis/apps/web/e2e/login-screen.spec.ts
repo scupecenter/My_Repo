@@ -16,9 +16,9 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('lp-prev-theme-dark').click();
     await expect(page.getByTestId('lp-prev-frame')).toHaveAttribute('data-theme', 'dark');
     await page.getByTestId('lp-preview-submit').click();
-    await page.getByTestId('lp-save').click();
-    await page.getByTestId('lp-dialog-reason').fill('Login screen');
-    await page.getByTestId('lp-dialog-submit').click();
+    await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+    await page.getByTestId('settings-save-bar-reason').fill('Login screen');
+    await page.getByTestId('settings-save-bar-save').click();
     await stepUp(page);
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await page.evaluate(() => { history.pushState({}, '', '/login'); dispatchEvent(new PopStateEvent('popstate')); });
