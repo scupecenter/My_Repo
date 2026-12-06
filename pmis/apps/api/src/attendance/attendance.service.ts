@@ -39,6 +39,8 @@ const configSchema = z
     shifts: z.array(shift).min(1).max(6).optional(),
     shift_assign: z.record(z.string().uuid(), z.string().regex(/^[a-z][a-z0-9_]{0,23}$/)).optional(),
     holiday_clock_in: z.enum(['allow', 'flag']).optional(),
+    approval_sla_hours: z.number().int().min(1).max(720).optional(),
+    approval_notify: z.boolean().optional(),
     reason: z.string().min(3).max(500),
   })
   .strict();
@@ -47,6 +49,8 @@ const adjustSchema = z
   .object({ in_at: z.string().datetime({ offset: true }).optional(), out_at: z.string().datetime({ offset: true }).optional(), reason: z.string().min(3).max(500) })
   .strict()
   .refine((b) => b.in_at !== undefined || b.out_at !== undefined, { message: 'in_at or out_at is required' });
+const decideManySchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(50), approve: z.boolean(), note: z.string().min(3).max(500) }).strict();
+const statusSchema = z.enum(['pending', 'decided', 'all']);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const yearSchema = z.string().regex(/^(20\d{2}|2100)$/);
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -110,6 +114,18 @@ export class AttendanceService {
     const d = parse(dateSchema, date);
     const s = site === undefined || site === '' ? null : parse(z.string().uuid(), site);
     return this.run<Json>(Prisma.sql`SELECT attendance_daily(${d}::date, ${s}::uuid) AS r`);
+  }
+
+  approvals(status: unknown, from: unknown, to: unknown): Promise<Json> {
+    const st = status === undefined || status === '' ? 'pending' : parse(statusSchema, status);
+    const f = from === undefined || from === '' ? null : parse(dateSchema, from);
+    const t = to === undefined || to === '' ? null : parse(dateSchema, to);
+    return this.run<Json>(Prisma.sql`SELECT attendance_approvals(${st}::text, ${f}::date, ${t}::date) AS r`);
+  }
+
+  decideMany(raw: unknown): Promise<Json> {
+    const b = parse(decideManySchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT attendance_decide_many(${b.ids}::uuid[], ${b.approve}::boolean, ${b.note}::text) AS r`);
   }
 
   holidays(year: unknown): Promise<Json> {
