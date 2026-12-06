@@ -4,8 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
 /**
- * Migration 8201 (GAP2-01): an alert rule can also run actions when it fires: email to its audience and a webhook delivery. The actions run once per fire
- * (the journal dedupes), change no record, and a rule without actions behaves as before.
+ * Migration 8201 (GAP2-01): an alert rule can also run actions when it fires: email/webhook plus assign/transition/create/fill (Report2 Opp2). Every type is OFF in automation.rule_actions by default; actions run once per fire (the journal dedupes) only when master + type are enabled, and are audited.
  */
 const PREFIX = `ara${randomBytes(3).toString('hex')}`;
 let db: PgClient;
@@ -30,7 +29,7 @@ const rule = (code: string, over: Record<string, unknown> = {}): Record<string, 
 
 describe('alert rule actions (8201)', () => {
   it('checks the closed action list with a field error', async () => {
-    for (const actions of [[{ type: 'delete' }], [{ type: 'email' }, { type: 'email' }], 'email', [{ type: 'email', to: 'x@example.test' }], [{ type: 'email' }, { type: 'webhook' }, { type: 'email' }]]) {
+    for (const actions of [[{ type: 'delete' }], [{ type: 'email' }, { type: 'email' }], 'email', [{ type: 'email', to: 'x@example.test' }], [ { type: 'transition', to_state: 'approved' }], [{ type: 'fill', field: 'x' }], [{ type: 'assign', user_id: 'nope' }]]) {
       await db.query('BEGIN');
       await beginAs(db, adminId);
       await expect(save(rule(`${PREFIX}-bad`, { actions }), 'try bad actions')).rejects.toThrow(/actions/);
@@ -67,6 +66,11 @@ describe('alert rule actions (8201)', () => {
       `INSERT INTO outbound_destinations (id, kind, label, target, events, secret_enc) VALUES (gen_random_uuid(), 'webhook', $1, 'https://hooks.example.test/x', ARRAY['alert_rule'], 'enc-test') RETURNING id`, [`${PREFIX}-hook`]);
     const destId = dest.rows[0].id as string;
     await db.query(`UPDATE alert_rules SET enabled = false WHERE id <> $1`, [acted.rows[0].j.id]);
+    // defaults OFF: nothing queues until master + type are enabled
+    await db.query(`SELECT alert_rules_run('2031-03-28'::date)`);
+    expect(Number((await db.query(`SELECT count(*)::int AS n FROM outbound_deliveries WHERE destination_id = $1`, [destId])).rows[0].n)).toBe(0);
+    await db.query(`SELECT admin_set_automation_action_settings($1::jsonb, 'enable email and webhook for the test')`,
+      [JSON.stringify({ enabled: true, assign: false, transition: false, create: false, fill: false, email: true, webhook: true })]);
     await db.query(`SELECT alert_rules_run('2031-04-04'::date)`);
     const mails = async () => Number((await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE kind = 'alert_rule.action' AND to_address = $1`, [`${PREFIX}@example.test`])).rows[0].n);
     const hooks = async () => Number((await db.query(`SELECT count(*)::int AS n FROM outbound_deliveries WHERE destination_id = $1 AND event = 'alert_rule'`, [destId])).rows[0].n);
@@ -101,10 +105,47 @@ describe('alert rule actions (8201)', () => {
     await db.query(`UPDATE users SET email = $2 WHERE id = $1`, [adminId, `${PREFIX}d@example.test`]);
     await db.query(`UPDATE settings SET value = '["alert_rule"]'::jsonb WHERE key = 'mail.notification_kinds'`);
     await db.query(`UPDATE alert_rules SET enabled = false WHERE id <> $1`, [acted.rows[0].j.id]);
+    await db.query(`SELECT admin_set_automation_action_settings($1::jsonb, 'enable email for the test')`,
+      [JSON.stringify({ enabled: true, assign: false, transition: false, create: false, fill: false, email: true, webhook: false })]);
     await db.query(`SELECT alert_rules_run('2031-05-02'::date)`);
     const n = await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE kind = 'alert_rule.action' AND to_address = $1`, [`${PREFIX}d@example.test`]);
     expect(n.rows[0].n).toBe(0);
     await db.query('ROLLBACK');
     await makeUser(db, { status: 'active' });
+  });
+
+  it('assign/transition/create/fill run only when enabled, on the target record, audited (Opp2)', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const rec = await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, is_global, is_current, state, created_by, data)
+       VALUES (gen_random_uuid(), 'issues', NULL, true, true, 'entry', $1, $2::jsonb) RETURNING id`,
+      [adminId, JSON.stringify({ pending_issue: `${PREFIX} target` })]);
+    const target = rec.rows[0].id as string;
+    const actions = [
+      { type: 'assign', user_id: adminId }, { type: 'transition', to_state: 'review' },
+      { type: 'fill', field: 'root_cause', value: `${PREFIX} filled` },
+      { type: 'create', register_key: 'risks', fields: { risk_statement: `${PREFIX} created` } },
+    ];
+    const made = await save(rule(`${PREFIX}-rec`, { kind: 'record_idle', params: { register_key: 'issues', state: 'entry', days: 1 }, actions }), 'rule with record actions');
+    const id = made.rows[0].j.id as string;
+    const fire = (period: string) => db.query(
+      `SELECT alert_rule_notify($1::uuid, $2, $3, NULL, '{"en":"t","ar":"t"}'::jsonb, '{"en":"b","ar":"b"}'::jsonb, NULL, NULL) AS n`, [id, period, target]);
+    await fire('opp2-off');
+    let cur = await db.query('SELECT state, ball_in_court_user_id, data FROM register_records WHERE id = $1', [target]);
+    expect(cur.rows[0].state).toBe('entry');
+    expect(cur.rows[0].data.root_cause).toBeUndefined();
+    await db.query(`SELECT admin_set_automation_action_settings($1::jsonb, 'enable record actions for the test')`,
+      [JSON.stringify({ enabled: true, assign: true, transition: true, create: true, fill: true, email: false, webhook: false })]);
+    await fire('opp2-on');
+    cur = await db.query('SELECT state, ball_in_court_user_id, data FROM register_records WHERE id = $1', [target]);
+    expect(cur.rows[0].state).toBe('review');
+    expect(cur.rows[0].ball_in_court_user_id).toBe(adminId);
+    expect(cur.rows[0].data.root_cause).toBe(`${PREFIX} filled`);
+    const created = await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = 'risks' AND state = 'entry' AND data ->> 'risk_statement' = $1`, [`${PREFIX} created`]);
+    expect(created.rows[0].n).toBe(1);
+    const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE entity_id = $1 AND action = 'automation_action'`, [id]);
+    expect(audit.rows[0].n).toBe(4);
+    await db.query('ROLLBACK');
   });
 });
