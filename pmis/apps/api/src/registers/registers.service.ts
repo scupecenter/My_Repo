@@ -597,6 +597,14 @@ export class RegistersService {
       const dv = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT derive_values(${rows.map((r) => r.id)}::uuid[]) AS j`);
       for (const [id, o] of Object.entries(dv[0]?.j ?? {})) derivedBy.set(id, o);
     }
+    // 5135 (RG-RDY): the calculated columns of Readiness & Handover (Open Controls, Ops Acceptance Valid Date, HOTO Package Valid Date,
+    // Closure Ready, Final Closure), computed on read by readiness_calcs(); never stored, never typed.
+    const rdyCalcs = new Map<string, Record<string, unknown>>();
+    const rdyIds = rows.filter((r) => r.register_key === 'readiness_handover').map((r) => r.id);
+    if (rdyIds.length) {
+      const rc = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT public.readiness_calcs(${rdyIds}::uuid[]) AS j`);
+      for (const [id, o] of Object.entries(rc[0]?.j ?? {})) rdyCalcs.set(id, o);
+    }
     const byCell = new Map<string, MatrixAssigneeDto[]>();
     for (const a of assignees) {
       const dto: MatrixAssigneeDto = { kind: a.kind as MatrixAssigneeDto['kind'], ref_id: a.ref_id, label: a.label, employee_id: a.kind === 'user' ? (a.employee_id?.trim() ?? null) : null };
@@ -713,6 +721,8 @@ export class RegistersService {
       // 0063 (Q150): the HLC purchase requests the record covers, and whether all are approved by HLC (C3)
       if (r.purchase_requests) dto.purchase_requests = r.purchase_requests;
       if (party) dto.external_party = party;
+      const rdy = rdyCalcs.get(r.id);
+      if (rdy) dto.data = { ...(dto.data as Record<string, unknown>), ...rdy };
       const derived = derivedBy.get(r.id);
       if (derived) {
         dto.derived = derived;
