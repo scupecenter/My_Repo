@@ -1572,7 +1572,12 @@
     "action_reject": "Reject",
     "note": "Rejection note",
     "on_behalf_note": "Logged as lead on behalf of the assignee. The SLA is not reset and data stays. Approval needs step-up.",
-    "alerts_holder_deactivated": "Deactivated or deleted holders"
+    "alerts_holder_deactivated": "Deactivated or deleted holders",
+    "suggest_skill": "Task skill: {{skill}}",
+    "suggest_empty": "No suggestion for this level.",
+    "suggest_skill_match": "skill match",
+    "suggested": "Suggested",
+    "suggest_load": "{{count}} open"
   },
   "export": {
     "open": "Export",
@@ -10924,7 +10929,14 @@
     "assign_tip": "A rule only chooses among people who already hold the step; it never gives anyone access.",
     "assign_sum": "{{applies}} · {{region}} · {{key}} · {{kind}} → {{person}}",
     "when_link_conflict": "at least {{min}} approved row(s) of a register link still point to an open record",
-    "when_link_orphans": "at least {{min}} row(s) of a register link point to a missing record"
+    "when_link_orphans": "at least {{min}} row(s) of a register link point to a missing record",
+    "skills_title": "Dispatch skills",
+    "skills_tip": "The skills a person has; the smart suggestion matches them first, then the lightest open load.",
+    "skills_note": "Skill codes use the capacity-plan catalogue when it exists. Saving replaces the whole list at once and is written to the Audit Log.",
+    "skills_empty": "No skills listed yet. Add a person below.",
+    "skills_codes_ph": "skill codes, comma separated",
+    "skills_save": "Save skills",
+    "skills_saved": "Skills saved."
   },
   "alertRules": {
     "title": "Alert rules",

@@ -16579,6 +16579,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/assignment-rules/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dispatch skills (0.15.827)
+         * @description 0.15.827 (migration 2070). System Admin only. The guarded setting `dispatch.skills`: the skills a person has, {"user_skills": {user_id: [skill_code, ...]}}; skill codes reuse the capacity-plan catalogue when it exists.
+         */
+        get: operations["getDispatchSkills"];
+        /**
+         * Set the dispatch skills (0.15.827)
+         * @description System Admin only. Replaces the whole map at once (up to 200 people, up to 30 codes each, a code is 1..40 characters, people must be active users). If-Match is the `version` (412 when it moved), `reason` is required. Audit `dispatch_skills_update`.
+         */
+        put: operations["putDispatchSkills"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/assignment-rules/suggest/task/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Suggest who a task level should go to (0.15.827)
+         * @description 0.15.827 (migration 2070). The people eligible for this level right now, ranked by skill (the task's capacity-plan effort skill against `dispatch.skills`) then lightest open load; at most 5, the first flagged `suggested`. The caller must be eligible for the level or a System Admin. Read-only: a suggestion never assigns.
+         */
+        get: operations["suggestTaskAssignee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/assignment-rules/suggest/record/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Suggest who a register level should go to (0.15.827)
+         * @description 0.15.827 (migration 2070). The people eligible for this level right now, ranked by lightest open load (records carry no skill); at most 5, the first flagged `suggested`. The caller must be eligible for the level or a System Admin. Read-only: a suggestion never assigns.
+         */
+        get: operations["suggestRecordAssignee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/assignment-rules/{rule_id}": {
         parameters: {
             query?: never;
@@ -19140,6 +19208,38 @@ export interface components {
             default_module_keys?: "all" | components["schemas"]["ModuleKey"][];
             can_hold_matrix_levels: boolean;
             reason: components["schemas"]["Reason"];
+        };
+        DispatchSkillsState: {
+            /** @description user id to the skill codes the person has (2070). */
+            user_skills: {
+                [key: string]: string[];
+            };
+            updated_at?: string;
+            updated_by?: string;
+            version: number;
+        };
+        DispatchSkillsInput: {
+            user_skills: {
+                [key: string]: string[];
+            };
+            reason: string;
+        };
+        AssignSuggestion: {
+            /** @description The skill the task's capacity-plan effort row names (2070); null for records and when no effort row exists. */
+            task_skill?: string | null;
+            candidates: {
+                /** Format: uuid */
+                user_id: string;
+                user_name: string;
+                /** @description The person lists the task skill; null when no skill is known. */
+                skill_match?: boolean | null;
+                open_load: number;
+                suggested: boolean;
+            }[];
+            description_en?: string;
+            description_ar?: string;
+            default_region_ids?: "all" | unknown[];
+            default_module_keys?: "all" | unknown[];
         };
         RolePatch: {
             /** @description 0.15.500 (0500, D51). Changes the code; built-in codes are locked (422), a duplicate is 409. */
@@ -61508,6 +61608,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssignmentRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDispatchSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skills map with its version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchSkillsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putDispatchSkills: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchSkillsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved; the new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchSkillsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    suggestTaskAssignee: {
+        parameters: {
+            query: {
+                kind: "entry" | "review" | "approve";
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranked candidates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignSuggestion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    suggestRecordAssignee: {
+        parameters: {
+            query: {
+                kind: "entry" | "review" | "approve";
+            };
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranked candidates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignSuggestion"];
                 };
             };
             401: components["responses"]["Unauthorized"];

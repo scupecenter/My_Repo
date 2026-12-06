@@ -50,6 +50,25 @@ describe('Settings, automation centre', () => {
     await waitFor(() => expect(screen.getByTestId('assign-empty')).toBeTruthy());
   });
 
+  it('edits the dispatch skills of people, with a reason, and saves the whole map at once', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('skills-empty')).toBeTruthy();
+    await u.type(screen.getByTestId('skills-search'), '10');
+    const pick = await screen.findAllByTestId(/^skills-pick-/);
+    await u.click(pick[0]!);
+    const rows = await screen.findAllByTestId(/^skills-codes-/);
+    expect(rows).toHaveLength(1);
+    await u.type(rows[0]!, 'fiber_splice, civil');
+    await u.click(screen.getByTestId('skills-save-open'));
+    const dialog = await screen.findByTestId('skills-save');
+    expect(dialog).toBeTruthy();
+    await u.type(screen.getByTestId('skills-save-reason'), 'list the skills');
+    await u.click(screen.getByTestId('skills-save-submit'));
+    await waitFor(() => expect(screen.getByTestId(/^skills-codes-/)).toHaveValue('fiber_splice, civil'));
+  });
+
   it('previews a rule without sending and shows its log', async () => {
     const u = userEvent.setup();
     await signIn('pm');

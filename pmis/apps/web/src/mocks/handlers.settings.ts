@@ -122,6 +122,8 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 export const ASSIGN_RULES: { id: string; applies_to: string; region_id: number | null; item_key: string | null; level_kind: string | null; user_id: string; user_name: string; enabled: boolean; note: string | null; version: number; removed?: boolean }[] = [];
+let DISPATCH_SKILLS: { user_skills: Record<string, string[]>; version: number; updated_at: string | null; updated_by: string | null } = { user_skills: {}, version: 1, updated_at: null, updated_by: null };
+const SUGGEST_U1 = '00000000-0000-4000-8000-0000000000a1', SUGGEST_U2 = '00000000-0000-4000-8000-0000000000a2';
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -2777,6 +2779,33 @@ export const settingsHandlers = [
     const id = `00000000-0000-4000-8000-${String(900000000000 + ASSIGN_RULES.length + 1)}`;
     ASSIGN_RULES.push({ id, applies_to: b.applies_to as string, region_id: (b.region_id as number | null) ?? null, item_key: (b.item_key as string | null) ?? null, level_kind: (b.level_kind as string | null) ?? null, user_id: b.user_id as string, user_name: 'Picked user', enabled: b.enabled !== false, note: (b.note as string | null) ?? null, version: 1 });
     return HttpResponse.json({ id, version: 1 }, { status: 201 });
+  }),
+  // ---------------------------------------------------- dispatch skills + assign suggestions (0.15.827, migration 0827)
+  http.get(`${B}/settings/assignment-rules/skills`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ user_skills: DISPATCH_SKILLS.user_skills, updated_at: DISPATCH_SKILLS.updated_at ?? null, updated_by: DISPATCH_SKILLS.updated_by ?? null, version: DISPATCH_SKILLS.version });
+  }),
+  http.put(`${B}/settings/assignment-rules/skills`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, DISPATCH_SKILLS.version); if (p) return p;
+    const b = await body<{ user_skills?: Record<string, string[]>; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    DISPATCH_SKILLS.user_skills = b.user_skills ?? {};
+    DISPATCH_SKILLS.version += 1;
+    DISPATCH_SKILLS.updated_at = new Date().toISOString();
+    return HttpResponse.json({ user_skills: DISPATCH_SKILLS.user_skills, updated_at: DISPATCH_SKILLS.updated_at, updated_by: null, version: DISPATCH_SKILLS.version }, tag(DISPATCH_SKILLS.version));
+  }),
+  http.get(`${B}/settings/assignment-rules/suggest/task/:taskId`, ({ params }) => {
+    return HttpResponse.json({ task_skill: 'fiber_splice', candidates: [
+      { user_id: SUGGEST_U1, user_name: 'Mona Splice', skill_match: true, open_load: 1, suggested: true },
+      { user_id: SUGGEST_U2, user_name: 'Omar Field', skill_match: false, open_load: 3, suggested: false },
+    ] });
+  }),
+  http.get(`${B}/settings/assignment-rules/suggest/record/:recordId`, () => {
+    return HttpResponse.json({ task_skill: null, candidates: [
+      { user_id: SUGGEST_U1, user_name: 'Mona Splice', skill_match: null, open_load: 1, suggested: true },
+    ] });
   }),
   http.patch(`${B}/settings/assignment-rules/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;

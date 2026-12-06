@@ -49,6 +49,7 @@ info:
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
+    - 0.15.827 (2026-11-28): the dispatch suggestion (work list N-098; migration 2070, mirror `db/sql/2070_dispatch_suggest.sql`; spec `docs/specs/dispatch-suggest.md`), stacked on the assignment rules of 0.15.481. Additive, read-only doors, no state change. `GET`/`PUT /settings/assignment-rules/skills` (System Admin; the guarded setting `dispatch.skills` = {"user_skills": {user_id: [skill_code, ...]}}, If-Match, reason, audit `dispatch_skills_update`; skill codes reuse the capacity-plan catalogue when it exists): the skills a person has. `GET /settings/assignment-rules/suggest/task/{task_id}` and `GET /settings/assignment-rules/suggest/record/{record_id}` (kind query): the people eligible for that level right now (region, matrix and grants already applied), each with `skill_match` (the person lists the skill the task's effort row names; null when no skill is known, records never carry one) and `open_load` (open balls pinned to the person), ranked skill first then lightest load, the first flagged `suggested`; at most 5. The caller must be eligible for the level or a System Admin. A suggestion never assigns: the rule pick stays the only automatic pin. No grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
@@ -25289,6 +25290,84 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/assignment-rules/skills:
+    get:
+      tags: [settings]
+      operationId: getDispatchSkills
+      summary: Dispatch skills (0.15.827)
+      description: "0.15.827 (migration 2070). System Admin only. The guarded setting `dispatch.skills`: the skills a person has, {\"user_skills\": {user_id: [skill_code, ...]}}; skill codes reuse the capacity-plan catalogue when it exists."
+      x-db-path: dispatch_skills_state
+      responses:
+        '200':
+          description: The skills map with its version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DispatchSkillsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putDispatchSkills
+      summary: Set the dispatch skills (0.15.827)
+      description: System Admin only. Replaces the whole map at once (up to 200 people, up to 30 codes each, a code is 1..40 characters, people must be active users). If-Match is the `version` (412 when it moved), `reason` is required. Audit `dispatch_skills_update`.
+      x-db-path: admin_set_dispatch_skills
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DispatchSkillsInput'}
+      responses:
+        '200':
+          description: Saved; the new state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DispatchSkillsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/assignment-rules/suggest/task/{task_id}:
+    parameters:
+      - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: suggestTaskAssignee
+      summary: Suggest who a task level should go to (0.15.827)
+      description: "0.15.827 (migration 2070). The people eligible for this level right now, ranked by skill (the task's capacity-plan effort skill against `dispatch.skills`) then lightest open load; at most 5, the first flagged `suggested`. The caller must be eligible for the level or a System Admin. Read-only: a suggestion never assigns."
+      x-db-path: assign_suggest_task
+      parameters:
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [entry, review, approve]}}
+      responses:
+        '200':
+          description: The ranked candidates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignSuggestion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/assignment-rules/suggest/record/{record_id}:
+    parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: suggestRecordAssignee
+      summary: Suggest who a register level should go to (0.15.827)
+      description: "0.15.827 (migration 2070). The people eligible for this level right now, ranked by lightest open load (records carry no skill); at most 5, the first flagged `suggested`. The caller must be eligible for the level or a System Admin. Read-only: a suggestion never assigns."
+      x-db-path: assign_suggest_record
+      parameters:
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [entry, review, approve]}}
+      responses:
+        '200':
+          description: The ranked candidates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignSuggestion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/assignment-rules/{rule_id}:
     parameters:
       - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -28477,6 +28556,61 @@ components:
               items: { $ref: '#/components/schemas/ModuleKey' }
         can_hold_matrix_levels: { type: boolean }
         reason: { $ref: '#/components/schemas/Reason' }
+    DispatchSkillsState:
+      type: object
+      required: [user_skills, version]
+      properties:
+        user_skills:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}
+          description: user id to the skill codes the person has (2070).
+        updated_at: {type: string}
+        updated_by: {type: string}
+        version: {type: integer}
+    DispatchSkillsInput:
+      type: object
+      required: [user_skills, reason]
+      properties:
+        user_skills:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}
+        reason: {type: string, maxLength: 300}
+    AssignSuggestion:
+      type: object
+      required: [candidates]
+      properties:
+        task_skill:
+          type: [string, 'null']
+          description: The skill the task's capacity-plan effort row names (2070); null for records and when no effort row exists.
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [user_id, user_name, open_load, suggested]
+            properties:
+              user_id: {type: string, format: uuid}
+              user_name: {type: string}
+              skill_match:
+                type: [boolean, 'null']
+                description: The person lists the task skill; null when no skill is known.
+              open_load: {type: integer}
+              suggested: {type: boolean}
+        description_en: { type: string }
+        description_ar: { type: string }
+        default_region_ids:
+          oneOf:
+            - type: string
+              const: all
+            - type: array
+        default_module_keys:
+          oneOf:
+            - type: string
+              const: all
+            - type: array
     RolePatch:
       type: object
       minProperties: 1

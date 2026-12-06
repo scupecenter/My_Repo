@@ -24,6 +24,32 @@ export class AssignmentRulesService {
     return this.call(Prisma.sql`SELECT assignment_rule_save(${id}::uuid, ${version}::integer, ${JSON.stringify(body ?? null)}::jsonb) AS j`);
   }
 
+  /** 0.15.827 (migration 2070): the guarded `dispatch.skills` setting with its version. */
+  skills(): Promise<unknown> {
+    return this.call(Prisma.sql`SELECT dispatch_skills_state() AS j`);
+  }
+
+  saveSkills(ifMatch: string | undefined, body: unknown): Promise<unknown> {
+    const version = parseIfMatch(ifMatch);
+    return this.call(Prisma.sql`SELECT admin_set_dispatch_skills(${JSON.stringify(body ?? null)}::jsonb, NULL::text, ${version}::integer) AS j`);
+  }
+
+  suggestTask(taskId: string, kind: string | undefined): Promise<unknown> {
+    if (!/^[0-9a-f-]{36}$/i.test(taskId)) throw problems.notFound();
+    if (!kind || !['entry', 'review', 'approve'].includes(kind)) {
+      throw problems.badRequest('The `kind` query is required: entry, review or approve.');
+    }
+    return this.call(Prisma.sql`SELECT assign_suggest_task(${taskId}::uuid, ${kind}) AS j`);
+  }
+
+  suggestRecord(recordId: string, kind: string | undefined): Promise<unknown> {
+    if (!/^[0-9a-f-]{36}$/i.test(recordId)) throw problems.notFound();
+    if (!kind || !['entry', 'review', 'approve'].includes(kind)) {
+      throw problems.badRequest('The `kind` query is required: entry, review or approve.');
+    }
+    return this.call(Prisma.sql`SELECT assign_suggest_record(${recordId}::uuid, ${kind}) AS j`);
+  }
+
   private async call(sql: Prisma.Sql): Promise<unknown> {
     try {
       const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
