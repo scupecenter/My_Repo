@@ -88,3 +88,31 @@ describe('ENG-12 time tracking', () => {
     expect([403, 404]).toContain(decide.status);
   });
 });
+
+describe('ENG-12 follow-up (8310): per-entry edit and void, the edit window and the day cap', () => {
+  it('edits and voids an own entry by id with audit; edit_days and max_day_minutes hold', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'E1', 'open');
+    const admin = await plainAdmin(app, db);
+    await setting(admin, { enabled: true, edit_days: 30, max_day_minutes: 300 });
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    const day = new Date().toISOString().slice(0, 10);
+    expect((await a.api.call('put', '/time/entries', { task_id: tid, day, minutes: 60 })).status).toBe(200);
+    const id = (await db.query('SELECT id::text AS id FROM time_entries WHERE task_id = $1 AND day = $2', [tid, day])).rows[0].id;
+    const ok = await a.api.call('patch', `/time/entries/${id}`, { minutes: 120, note: 'field work' });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ id, minutes: 120, note: 'field work' });
+    expect((await a.api.call('patch', `/time/entries/${id}`, { minutes: 301 })).status).toBe(422);
+    await db.query('UPDATE time_entries SET day = current_date - 40 WHERE id = $1', [id]);
+    expect((await a.api.call('patch', `/time/entries/${id}`, { minutes: 60 })).status).toBe(409);
+    expect((await a.api.call('post', `/time/entries/${id}/void`, {})).status).toBe(409);
+    await db.query('UPDATE time_entries SET day = current_date WHERE id = $1', [id]);
+    const stranger = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    expect((await stranger.api.call('patch', `/time/entries/${id}`, { minutes: 30 })).status).toBe(404);
+    expect((await a.api.call('post', `/time/entries/${id}/void`, {})).status).toBe(200);
+    const wk = (await a.api.call('get', `/time/week?start=${day}`)).body;
+    expect(wk.entries.map((e: { task_id: string }) => e.task_id)).not.toContain(tid);
+    const al = await db.query('SELECT action FROM audit_log WHERE entity_id = $1::uuid ORDER BY 1', [id]);
+    expect(al.rows.map((r: { action: string }) => r.action)).toEqual(['time_entry_updated', 'time_entry_voided']);
+  });
+});
