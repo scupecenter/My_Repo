@@ -35,9 +35,15 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
     const cur = await admin.api.call("get", "/settings/rag-thresholds");
     expect(cur.status).toBe(200);
     expect(cur.body.items.length).toBe(26);
-    for (const it of cur.body.items as { enabled: boolean }[]) {
-      expect(it.enabled).toBe(false);
+    // the carry-over seeds the contexts that already had thresholds (contractor_*, progress_*, kpi_*) as enabled;
+    // every other context starts off
+    const enabledCodes = (cur.body.items as { code: string; enabled: boolean }[]).filter((x) => x.enabled).map((x) => x.code);
+    for (const code of enabledCodes) {
+      expect(code).toMatch(/^(contractor_|progress_|kpi_)/);
     }
+    expect(enabledCodes).toEqual(expect.arrayContaining([
+      "contractor_snag_overdue_pct", "contractor_snag_return_pct", "contractor_quality_fail_pct", "contractor_contract_expiry_days",
+    ]));
     const byCode = new Map(
       (cur.body.items as { code: string; green: number; amber: number; direction: string }[]).map((x) => [x.code, x]),
     );
