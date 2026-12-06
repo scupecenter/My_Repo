@@ -48,7 +48,7 @@ function EntityRelatedBody({ kind, id }: { kind: EntityKind; id: string }) {
   const { t } = useTranslation();
   const q = useEntityRelated(kind, id);
   if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
-  if (q.isError) return <p className="text-mute" data-testid="entity-related-error">{t('related.error')}</p>;
+  if (q.isError) return <p role="alert" className="text-mute" data-testid="entity-related-error">{t('related.error')}</p>;
   if (!q.data?.length) return <p className="text-mute" data-testid="entity-related-empty">{t('related.empty')}</p>;
   return <div className="text-sm" data-testid={`entity-related-${kind}`}><Groups groups={q.data} /></div>;
 }
