@@ -33,6 +33,24 @@ const change = z
   .strict();
 const mappingBody = z.object({ changes: z.array(change).min(1).max(200), reason: z.string().max(500), dry_run: z.boolean().default(false) }).strict();
 
+const stageBody = z
+  .object({
+    kind: z.enum(['site', 'contractor', 'user']),
+    values: z.array(z.union([z.string().max(200), z.object({ value: z.string().max(200), source: z.string().max(200).optional() }).strict()])).min(1).max(500),
+    batch: z.string().trim().max(80).optional(),
+  })
+  .strict();
+
+const decideBody = z
+  .object({
+    action: z.enum(['accept', 'reject']),
+    ids: z.array(z.string().uuid()).min(1).max(500).optional(),
+    target: z.string().trim().max(120).optional(),
+    batch: z.string().trim().max(80).optional(),
+    reason: z.string().max(500),
+  })
+  .strict();
+
 const ALIAS_KINDS = ['region', 'role', 'site', 'contractor', 'user'] as const;
 
 const aliasBody = z
@@ -142,5 +160,30 @@ export class MappingService {
     const item = list.items.find((x) => (x as { alias: string }).alias === key);
     if (!item) throw problems.notFound();
     return item as Record<string, unknown>;
+  }
+
+  /** GET /import-intake?status=&kind=&batch=&limit= : the review queue of the data intake (DI-3). */
+  async intakeQueue(auth: AuthContext, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    const limit = Number(oneParam(q, 'limit') ?? 100);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT intake_queue(${oneParam(q, 'status') ?? 'pending'}::text, ${oneParam(q, 'kind') ?? null}::text, ${oneParam(q, 'batch') ?? null}::text,
+        ${Number.isFinite(limit) ? Math.trunc(limit) : 100}::int) AS r`);
+  }
+
+  /** POST /import-intake/stage : names from a file, scored by the match engine and put in the queue. Links nothing. */
+  async intakeStage(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    const b = parse(stageBody, raw);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT intake_stage(${b.kind}::text, ${JSON.stringify(b.values)}::jsonb, ${b.batch ?? null}::text) AS r`);
+  }
+
+  /** POST /import-intake/decide : accept (an entity alias and the decision, nothing else) or reject rows; no ids means every pre-selected row. */
+  async intakeDecide(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    const b = parse(decideBody, raw);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT intake_decide(${b.action}::text, ${b.ids ?? null}::uuid[], ${b.reason}::text, ${b.target ?? null}::text, ${b.batch ?? null}::text) AS r`);
   }
 }
