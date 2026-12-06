@@ -13,6 +13,7 @@ Three ops limits, each per person per minute, 0 = no limit:
 | `rate.search_per_minute` | 60 | 0-6000 | The global search (`GET /search`, `POST /search/site-ids`) |
 
 Over the limit the API answers 429 `rate_limited` with `Retry-After` and writes a System Log row (`export_rate_limited`, `import_rate_limited`, `search_rate_limited`). The limiter keeps its windows in the PostgreSQL database (table `rate_limit_events`, migration 1380; no Redis): a restart of the API does not reset them and several API processes share them. See "Where the counters live" below. Ordinary reads are not limited.
+Over the limit the API answers 429 `rate_limited` with `Retry-After` and writes a System Log row (`export_rate_limited`, `import_rate_limited`, `search_rate_limited`). The limiter is in memory in the one API process: it resets on restart and does not share state across processes. The deployment is one server, so that is accepted; if the API ever runs as several processes, the limiter must move to shared state. Ordinary reads are not limited.
 
 ## Per address, in nginx (installer)
 

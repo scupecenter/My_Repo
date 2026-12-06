@@ -6,4 +6,4 @@ Three ops limits guard the expensive authenticated routes, per person per minute
 
 nginx gains the outer layer in the installer: per-address zones (general API 30 r/s burst 60, 50 connections; sign-in, email-in and public intake 10/minute burst 20) written to `conf.d/gsdn-pmis-limits.conf`.
 
-No new table; the ops-limit value rows are part of the settings kept by a reset. The in-memory limiter (one process, resets on restart) matches the one-server deployment and is documented in `docs/ops/rate-limits.md`.
+No new table; the ops-limit value rows are part of the settings kept by a reset. The limiter stores its windows in PostgreSQL (migration 1380, `docs/spec/rate-limit-store.md`).
