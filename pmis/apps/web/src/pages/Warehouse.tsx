@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
@@ -113,7 +114,7 @@ function Items() {
   };
   const Fld = ({ k, label, dir, disabled }: { k: 'code' | 'name_en' | 'name_ar' | 'uom' | 'category'; label: string; dir?: string; disabled?: boolean }) => (
     <label className="block text-sm font-semibold">{label}
-      <input className="input mt-1 font-normal" dir={dir} data-testid={`wh-f-${k}`} disabled={disabled} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
+      <PlainInput type="text" code={k} disabled={disabled} value={f[k]} onChange={set(k)} extra={{ testid: `wh-f-${k}`, className: 'input mt-1 font-normal', dir }} />
       {fe[k] && <span role="alert" data-testid={`wh-error-${k}`} className="mt-1 block font-normal text-lateInk">{fe[k]}</span>}
     </label>
   );
@@ -148,7 +149,7 @@ function Items() {
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-items" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
-        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
+        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="inactive" value={inactive ? 'true' : ''} onChange={(v) => setInactive(v === 'true')} extra={{ testid: 'wh-show-inactive' }} />{t('wh.show_inactive')}</label></>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
@@ -179,12 +180,10 @@ function Items() {
             {Fld({ k: 'name_ar', label: t('wh.name_ar'), dir: 'rtl' })}
             {Fld({ k: 'uom', label: t('wh.uom') })}
             {Fld({ k: 'category', label: t('wh.category') })}
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-f-serial" checked={f.serial_tracked} onChange={(e) => set('serial_tracked')(e.target.checked)} />{t('wh.serial')}</label>
+            <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="serial_tracked" value={f.serial_tracked ? 'true' : ''} onChange={(v) => set('serial_tracked')(v === 'true')} extra={{ testid: 'wh-f-serial' }} />{t('wh.serial')}</label>
             {fe.serial_tracked && <p role="alert" data-testid="wh-error-serial_tracked" className="text-lateInk">{fe.serial_tracked}</p>}
             <label className="block text-sm font-semibold">{t('wh.code_source')}
-              <select className="input mt-1 font-normal" data-testid="wh-f-code_source" value={f.code_source} onChange={(e) => set('code_source')(e.target.value)}>
-                {['master', 'internal_provisional'].map((c) => <option key={c} value={c}>{t(`wh.cs_${c}`)}</option>)}
-              </select>
+              <PlainInput type="list" code="code_source" value={f.code_source} onChange={set('code_source')} extra={{ testid: 'wh-f-code_source', className: 'input mt-1 font-normal' }} options={['master', 'internal_provisional'].map((c) => ({ value: c, label: t(`wh.cs_${c}`) }))} />
             </label>
             <label className="block text-sm font-semibold">{t('wh.expiry_date')}
               <DateInput className="input mt-1 font-normal" data-testid="wh-f-expiry_date" value={f.expiry_date} onChange={(e) => set('expiry_date')(e.target.value)} />
@@ -193,13 +192,11 @@ function Items() {
             {cols.map((c) => (
               <label key={c.code} className="block text-sm font-semibold">{colLabel(c)}
                 {c.data_type === 'bool' ? (
-                  <select className="input mt-1 font-normal" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))}>
-                    <option value="" />{['true', 'false'].map((b) => <option key={b} value={b}>{t(b === 'true' ? 'wh.yes' : 'wh.no')}</option>)}
-                  </select>
+                  <PlainInput type="list" code={c.code} value={cv[c.code] ?? ''} onChange={(v) => setCv((x) => ({ ...x, [c.code]: v }))} extra={{ testid: `wh-f-cv-${c.code}`, className: 'input mt-1 font-normal' }} options={[{ value: '', label: '' }, ...['true', 'false'].map((b) => ({ value: b, label: t(b === 'true' ? 'wh.yes' : 'wh.no') }))]} />
                 ) : (
                   c.data_type === 'date'
                     ? <DateInput className="input mt-1 font-normal" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))} />
-                    : <input className="input mt-1 font-normal" type={c.data_type === 'number' ? 'number' : 'text'} step="any" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))} />
+                    : <PlainInput type={c.data_type === 'number' ? 'number' : 'text'} code={c.code} value={cv[c.code] ?? ''} onChange={(v) => setCv((x) => ({ ...x, [c.code]: v }))} extra={{ testid: `wh-f-cv-${c.code}`, className: 'input mt-1 font-normal', step: 'any' }} />
                 )}
               </label>
             ))}
@@ -208,12 +205,8 @@ function Items() {
                 {f.rules.map((r, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`wh-f-rule-${i}`}>
                     <span className="min-w-28">{r.need_unit}</span>
-                    <input type="number" min={0} step="any" className="input w-24" aria-label={`${t('wh.need')} ${r.need_unit}`} data-testid={`wh-f-rule-qty-${i}`} value={r.quantity ?? ''}
-                      onChange={(e) => setRule(i, { quantity: e.target.value === '' ? null : Number(e.target.value) })} />
-                    <select className="input w-auto" aria-label={t('wh.status')} data-testid={`wh-f-rule-status-${i}`} value={r.status ?? 'pending_configuration'}
-                      onChange={(e) => setRule(i, { status: e.target.value as Rule['status'] })}>
-                      {['confirmed', 'pending_configuration'].map((c) => <option key={c} value={c}>{t(`wh.rs_${c}`)}</option>)}
-                    </select>
+                    <PlainInput type="number" code="quantity" value={String(r.quantity ?? '')} onChange={(v) => setRule(i, { quantity: v === '' ? null : Number(v) })} extra={{ testid: `wh-f-rule-qty-${i}`, className: 'input w-24', min: 0, step: 'any', 'aria-label': `${t('wh.need')} ${r.need_unit}` }} />
+                    <PlainInput type="list" code="status" value={r.status ?? 'pending_configuration'} onChange={(v) => setRule(i, { status: v as Rule['status'] })} extra={{ testid: `wh-f-rule-status-${i}`, className: 'input w-auto', 'aria-label': t('wh.status') }} options={['confirmed', 'pending_configuration'].map((c) => ({ value: c, label: t(`wh.rs_${c}`) }))} />
                   </div>
                 ))}
                 {fe.need_rules && <p role="alert" data-testid="wh-error-need_rules" className="text-lateInk">{fe.need_rules}</p>}
@@ -254,9 +247,7 @@ function Movements() {
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
         filter={<UnifiedFilter screen="warehouse-movements" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />}
-        extra={<select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
-        </select>}
+        extra={<PlainInput type="list" code="status" value={status} onChange={setStatus} extra={{ testid: 'wh-filter-status', className: 'input w-auto', 'aria-label': t('wh.status') }} options={[{ value: '', label: t('wh.all_statuses') }, ...['pending', 'posted', 'cancelled'].map((x) => ({ value: x, label: t(`wh.st_${x}`) }))]} />}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
     </div>
@@ -282,7 +273,7 @@ function MovementEdit({ recordId, doc, onClose }: { recordId: string; doc: strin
       <label className="block text-sm font-semibold">{t('wh.mv_doc_date')}
         <DateInput className="input mt-1 font-normal" data-testid="wh-mv-edit-date" value={val('doc_date')} onChange={(e) => setF({ ...f, doc_date: e.target.value })} /></label>
       <label className="block text-sm font-semibold">{t('wh.mv_remark')}
-        <input className="input mt-1 font-normal" data-testid="wh-mv-edit-remark" value={val('remark')} onChange={(e) => setF({ ...f, remark: e.target.value })} /></label>
+        <PlainInput type="text" code="remark" value={val('remark')} onChange={(v) => setF({ ...f, remark: v })} extra={{ testid: 'wh-mv-edit-remark', className: 'input mt-1 font-normal' }} /></label>
       <p className="text-xs text-mute">{t('wh.mv_lines_note')}</p>
     </InlinePanel>
   );
@@ -342,15 +333,13 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
       <p className="text-sm"><b className="mono">{row.item_code}</b> {row.item_name}</p>
       <p className="text-sm text-mute" data-testid="wh-qx-free">{t('wh.qx_available', { count: free })}</p>
       <label className="block text-sm font-semibold">{t('wh.qx_kind')}
-        <select className="input mt-1 font-normal" data-testid="wh-qx-kind" value={kind} onChange={(e) => setKind(e.target.value as ExitKind)}>
-          {EXIT_KINDS.map((k) => <option key={k} value={k}>{t(`wh.qx_${k}`)}</option>)}
-        </select>
+        <PlainInput type="list" code="kind" value={kind} onChange={(v) => setKind(v as ExitKind)} extra={{ testid: 'wh-qx-kind', className: 'input mt-1 font-normal' }} options={EXIT_KINDS.map((k) => ({ value: k, label: t(`wh.qx_${k}`) }))} />
       </label>
       <label className="block text-sm font-semibold">{t('wh.qx_qty')}
-        <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-qx-qty" value={qty} onChange={(e) => setQty(e.target.value)} />
+        <PlainInput type="number" code="qty" value={qty} onChange={setQty} extra={{ testid: 'wh-qx-qty', className: 'input mt-1 font-normal', min: 0, step: 'any' }} />
       </label>
       <label className="block text-sm font-semibold">{t('wh.qx_serials')}
-        <textarea className="input mt-1 min-h-16 font-normal" dir="ltr" data-testid="wh-qx-serials" value={serials} onChange={(e) => setSerials(e.target.value)} />
+        <PlainInput type="longtext" code="serials" value={serials} onChange={setSerials} extra={{ testid: 'wh-qx-serials', className: 'input mt-1 min-h-16 font-normal', dir: 'ltr' }} />
       </label>
       <ScanButton testId="wh-qx-scan" onScan={(v) => setSerials((x) => (x.split('\n').map((l) => l.trim()).includes(v) ? x : `${x.trimEnd()}${x.trim() ? '\n' : ''}${v}\n`))} />
     </FormDialog>
@@ -404,9 +393,7 @@ function Dispatch() {
       <StandardTable<(typeof items)[number]> screen="warehouse-dispatch" testid="wh-dispatch-table" cols={stdCols} rows={items} rowId={(d) => d.site_id} rowTestId={(d) => `wh-dispatch-${d.site_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-dispatch" noun="items"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-dispatch" value={{ status }} empty={{ status: '' }} onApply={(v) => setStatus(String(v.status ?? ''))} />}
-        extra={<select className="input w-auto" aria-label={t('wh.need_status')} data-testid="wh-dispatch-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">{t('wh.all_statuses')}</option>{['complete', 'short', 'pending_configuration'].map((x) => <option key={x} value={x}>{t(`wh.ns_${x}`)}</option>)}
-        </select>} />
+        extra={<PlainInput type="list" code="status" value={status} onChange={setStatus} extra={{ testid: 'wh-dispatch-filter', className: 'input w-auto', 'aria-label': t('wh.need_status') }} options={[{ value: '', label: t('wh.all_statuses') }, ...['complete', 'short', 'pending_configuration'].map((x) => ({ value: x, label: t(`wh.ns_${x}`) }))]} />} />
     </div>
   );
 }
@@ -447,9 +434,7 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
           <InlinePanel testid="wh-vendor-panel" title={t('wh.vendor_edit', { region: rn(edit.region_id) })} onClose={() => setEdit(null)} busy={save.isPending}
             error={save.isError ? registerErrorMessage(t, save.error) : null}
             onSubmit={(reason) => save.mutate({ region_id: edit.region_id, version: edit.version, wl_vendor: v === '' ? null : (v as 'Cambium' | 'Intracom'), reason }, { onSuccess: () => setEdit(null) })}>
-            <select className="input w-auto" aria-label={t('wh.vendor_pick')} data-testid="wh-vendor-select" value={v} onChange={(e) => setV(e.target.value)}>
-              <option value="">{t('wh.vendor_unset')}</option><option value="Cambium">Cambium</option><option value="Intracom">Intracom</option>
-            </select>
+            <PlainInput type="list" code="vendor" value={v} onChange={setV} extra={{ testid: 'wh-vendor-select', className: 'input w-auto', 'aria-label': t('wh.vendor_pick') }} options={[{ value: '', label: t('wh.vendor_unset') }, { value: 'Cambium', label: 'Cambium' }, { value: 'Intracom', label: 'Intracom' }]} />
           </InlinePanel>
         </div>
       )}
@@ -517,16 +502,13 @@ function GateLog() {
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
           onSubmit={() => add.mutate({ movement_id: mv, direction: dir, ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}), ...(driver.trim() ? { driver: driver.trim() } : {}) }, { onSuccess: () => { setOpen(false); setMv(''); setVehicle(''); setDriver(''); } })}>
           <label className="block text-sm font-semibold">{t('wh.gate_movement')}
-            <select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
-              <option value="">{t('wh.gate_pick')}</option>
-              {siteDocs.map((m) => <option key={m.id} value={m.id}>{m.doc_no ?? m.id.slice(0, 8)} · {m.site_code ?? ''} · {(m.record_type ?? m.kind).toUpperCase()}</option>)}
-            </select>
+            <PlainInput type="list" code="movement" value={mv} onChange={setMv} extra={{ testid: 'wh-gate-movement', className: 'input mt-1 w-full font-normal' }} options={[{ value: '', label: t('wh.gate_pick') }, ...siteDocs.map((m) => ({ value: m.id, label: `${m.doc_no ?? m.id.slice(0, 8)} · ${m.site_code ?? ''} · ${(m.record_type ?? m.kind).toUpperCase()}` }))]} />
           </label>
           <div className="flex gap-1" role="radiogroup" aria-label={t('wh.gate_direction')}>
             {(['in', 'out'] as const).map((x) => <button key={x} type="button" role="radio" aria-checked={dir === x} data-testid={`wh-gate-dir-${x}`} onClick={() => setDir(x)} className={`btn px-2 py-1 text-xs ${dir === x ? 'btn-accent' : ''}`}>{t(`wh.gate_${x}`)}</button>)}
           </div>
-          <label className="block text-sm font-semibold">{t('wh.gate_vehicle')}<input className="input mt-1 w-full font-normal" data-testid="wh-gate-vehicle" value={vehicle} onChange={(e) => setVehicle(e.target.value)} /></label>
-          <label className="block text-sm font-semibold">{t('wh.gate_driver')}<input className="input mt-1 w-full font-normal" data-testid="wh-gate-driver" value={driver} onChange={(e) => setDriver(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('wh.gate_vehicle')}<PlainInput type="text" code="vehicle" value={vehicle} onChange={setVehicle} extra={{ testid: 'wh-gate-vehicle', className: 'input mt-1 w-full font-normal' }} /></label>
+          <label className="block text-sm font-semibold">{t('wh.gate_driver')}<PlainInput type="text" code="driver" value={driver} onChange={setDriver} extra={{ testid: 'wh-gate-driver', className: 'input mt-1 w-full font-normal' }} /></label>
         </FormDialog>
       )}
     </div>
@@ -543,9 +525,7 @@ function Demand() {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm text-mute">{t('wh.demand_note')}</p>
         <label className="ms-auto flex items-center gap-2 text-sm">{t('wh.demand_days')}
-          <select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          <PlainInput type="list" code="days" value={String(days)} onChange={(v) => setDays(Number(v))} extra={{ testid: 'wh-demand-days', className: 'input w-auto py-1' }} options={[30, 60, 90, 180, 365].map((d) => ({ value: String(d), label: String(d) }))} />
         </label>
       </div>
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (
