@@ -1,4 +1,5 @@
 import { History, Pencil, Plus, Upload } from 'lucide-react';
+import { LoadMore } from '@/components/LoadMore';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -255,6 +256,7 @@ export function DocumentLibrary() {
           </tbody>
         </table>
       </div>
+      <LoadMore list={q} testid="lib-types-load-more" />
       {dlg && (dlg.kind === 'edit' || dlg.kind === 'new') && <Edit key={dlg.id ?? 'new'} id={dlg.id} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'publish' && dlg.id && <Publish id={dlg.id} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'versions' && dlg.id && <Versions id={dlg.id} onClose={() => setDlg(null)} />}
