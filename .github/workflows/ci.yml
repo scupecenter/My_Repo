@@ -249,6 +249,12 @@ jobs:
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
 
+      - name: Register read-visibility guard (strict)
+        working-directory: pmis
+        run: |
+          node tools/test-check-register-visibility.mjs
+          node tools/check-register-visibility.mjs --strict
+
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
         run: bash infra/backup/test-files-backup.sh
