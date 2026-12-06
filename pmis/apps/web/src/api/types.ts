@@ -144,6 +144,7 @@ export type NavLayoutT = S['NavLayout'];
 export type NavHeadingT = S['NavHeading'];
 export type NavSubHeadingT = S['NavSubHeading'];
 export type Calendar = S['Calendar'];
+export type CalendarEngine = S['CalendarEngine'];
 export type WeekendDaysResult = S['WeekendDaysResult'];
 export type SlaRule = S['SlaRule'];
 export type WeightSet = S['WeightSet'];
@@ -345,3 +346,4 @@ export interface AiCallRow {
   user: { id: string; display_name: string; employee_id: string | null } | null;
   prompt_text: string | null; response_text: string | null;
 }
+export type SiteCompare = S['SiteCompare'];
