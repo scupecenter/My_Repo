@@ -8197,7 +8197,7 @@ export interface paths {
          * @description 0.15.5070 (2026-12-06, FT-32 slice 1; no migration, no table; spec `docs/specs/ft32-app-marketplace.md`). View on `admin.settings` (403
          *     `action_forbidden` otherwise), like the System values screen. One read-only catalogue of every optional part of the system, merged live from the
          *     four sources that already exist: the built-in modules of the permission catalogue (`kind` `module`, always on, `gated` - the grants decide who may
-         *     use them, so they have no switch), the custom registers (`kind` `custom_register`, `is_active` is the state), the interface features of `ui.features`
+         *     use them, so they have no switch), the custom registers (`kind` `custom_register`, `enabled` is the live switch and a hidden one, `is_active` false, reads off), the interface features of `ui.features`
          *     (`kind` `ui_feature`, one card per section; a section with an `enabled` flag reads it, every other section is on) and the module switches of the
          *     settings table (`kind` `module_switch`: the weather overlay `weather.config`, scanned-document text `documents.ocr_enabled` and outbound
          *     integrations `integrations.outbound_enabled`, all off by default). The marketplace stores no state of its own. Each card names the Settings screen
@@ -26503,36 +26503,68 @@ export interface components {
         NavLayout: {
             headings: components["schemas"]["NavHeading"][];
         };
-        /** @description 0.15.5070 (FT-32 slice 1). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms. */
+        /** @description 0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms. */
         MarketplaceCatalogue: {
             cards: components["schemas"]["MarketplaceCard"][];
             counts: {
                 total: number;
+                /** @description Live for everyone. */
                 on: number;
                 off: number;
+                /** @description Live, but grants limit who may use it (0.15.5071). */
+                restricted: number;
             };
         };
-        /** @description 0.15.5070 (FT-32 slice 1). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace. */
+        /** @description 0.15.5070 (FT-32 slice 1; the review-completion fields from 0.15.5071). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace. */
         MarketplaceCard: {
             /** @description Stable identity: `module:<key>`, `register:<module_key>`, `ui:<section>` or `switch:<key>`. */
             key: string;
             /** @enum {string} */
             kind: "module" | "custom_register" | "ui_feature" | "module_switch";
             name_en: string;
-            /** @description The Arabic name when the source keeps one (custom registers); built-in names are translated in the web. */
+            /** @description The Arabic name; null only for an interface-feature section the code has not named yet. */
             name_ar: string | null;
             /** @description A one-line purpose. */
             summary_en: string | null;
-            /** @enum {string} */
-            state: "on" | "off";
+            /** @description 0.15.5071. The one-line purpose in Arabic. */
+            summary_ar: string | null;
+            /**
+             * @description restricted (0.15.5071): live, but grants limit who may use the part (built-in modules and live custom registers).
+             * @enum {string}
+             */
+            state: "on" | "off" | "restricted";
             /** @description true: grants, not a switch, decide who may use the part (built-in modules, custom registers). */
             gated: boolean;
             /** @description true: the part has an owning switch; turning it stays with the owning screen and its existing route. */
             switchable: boolean;
             /** @description The web route of the Settings screen that owns and configures the part. */
             settings_link: string | null;
-            /** @description The caller may change the owning setting (a System Admin or a delegate of admin.settings edit for all regions). A card with false is shown read only, never hidden. */
+            /** @description 0.15.5071: the caller holds the right the owning route itself checks (see `owner_right`). A card with false is shown read only, never hidden. */
             can_edit: boolean;
+            /**
+             * @description 0.15.5071. The right the owning route checks; null where there is nothing to change (built-in modules).
+             * @enum {string|null}
+             */
+            owner_right: "admin.settings:edit" | "fields:edit" | "system_admin" | null;
+            /** @description 0.15.5071. Who may use the part, read from how the owner gates it. */
+            audience_en: string | null;
+            /** @description 0.15.5071. The audience in Arabic. */
+            audience_ar: string | null;
+            /** @description 0.15.5071. The owning setting's live version (its If-Match counter); null where the owner keeps none (built-in modules). */
+            version: number | null;
+            /** @description 0.15.5071. What the part works with; every part here is built into this system. */
+            compat_en: string | null;
+            /** @description 0.15.5071. The compatibility note in Arabic. */
+            compat_ar: string | null;
+            /** @description 0.15.5071. The last change through the owning route, from the audit log; null for built-in modules and parts never changed. */
+            last_change: {
+                /** Format: date-time */
+                at: string;
+                /** @description The display name of who changed it (empty when the actor row is gone). */
+                by: string;
+                /** @description The audit action, for example `weather_config_update` or `register_enable`. */
+                action: string;
+            } | null;
             /** @description The grants a built-in module offers in the permission grid; null for the other kinds. */
             actions: string[] | null;
         };

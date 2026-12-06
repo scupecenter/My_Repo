@@ -21,7 +21,7 @@ import { customRegistersList } from './handlers.customRegisters';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
-import { ocrEnabledNow } from './handlers.documents';
+import { ocrEnabledNow, ocrVersionNow } from './handlers.documents';
 
 const B = API_BASE;
 const TODAY = '2026-10-25';
@@ -2352,23 +2352,30 @@ export const settingsHandlers = [
       { key: 'reports', name_en: 'Reports', actions: ['view', 'export'] },
       { key: 'admin', name_en: 'Administration', screens: [{ key: 'admin.users', name_en: 'Users and roles' }, { key: 'admin.roles', name_en: 'Roles and permission profiles' }], actions: ['view', 'create', 'edit', 'delete', 'administer'] },
     ];
-    type MpCard = { key: string; kind: string; name_en: string; name_ar: string | null; summary_en: string | null; state: 'on' | 'off'; gated: boolean; switchable: boolean; settings_link: string | null; can_edit: boolean; actions: string[] | null };
+    type MpCard = { key: string; kind: string; name_en: string; name_ar: string | null; summary_en: string | null; summary_ar: string | null; state: 'on' | 'off' | 'restricted'; gated: boolean; switchable: boolean; settings_link: string | null; can_edit: boolean; owner_right: 'admin.settings:edit' | 'fields:edit' | 'system_admin' | null; audience_en: string | null; audience_ar: string | null; version: number | null; compat_en: string | null; compat_ar: string | null; last_change: { at: string; by: string; action: string } | null; actions: string[] | null };
     const cards: MpCard[] = [];
-    for (const m of mods) cards.push({ key: `module:${m.key}`, kind: 'module', name_en: m.name_en, name_ar: null, summary_en: m.screens?.length ? `Screens: ${m.screens.map((x) => x.name_en).join(', ')}.` : null, state: 'on', gated: true, switchable: false, settings_link: '/admin/roles', can_edit: false, actions: m.actions });
-    for (const r of customRegistersList()) cards.push({ key: `register:${r.module_key}`, kind: 'custom_register', name_en: r.name_en, name_ar: r.name_ar, summary_en: 'A custom register.', state: r.enabled && r.is_active ? 'on' : 'off', gated: true, switchable: true, settings_link: '/admin/settings/registers/custom', can_edit: !mpReadOnly, actions: null });
-    const uiNames: Record<string, string> = { avatars: 'Avatars', new_badge: 'New badge' };
+    const BUILTIN = { compat_en: 'Built into this system; nothing to install.', compat_ar: 'مدمج في هذا النظام؛ لا يحتاج تثبيتًا.' };
+    const modsAr: Record<string, string> = { sites: 'ماستر المواقع', approvals: 'الموافقات', my_work: 'عملي', dashboard: 'لوحة المؤشرات', procurement: 'المشتريات', warehouse: 'المخزن', quality: 'ضبط الجودة', issues: 'سجل المشاكل', risks: 'سجل المخاطر', admin: 'الإدارة' };
+    for (const m of mods) cards.push({ key: `module:${m.key}`, kind: 'module', name_en: m.name_en, name_ar: modsAr[m.key] ?? null, summary_en: m.screens?.length ? `Screens: ${m.screens.map((x) => x.name_en).join(', ')}.` : 'A built-in module.', summary_ar: m.screens?.length ? `الشاشات: ${m.screens.map((x) => x.name_en).join(', ')}.` : 'وحدة مدمجة.', state: 'restricted', gated: true, switchable: false, settings_link: '/admin/roles', can_edit: false, owner_right: null, audience_en: `People with a ${m.name_en} grant.`, audience_ar: `من لديهم صلاحية «${modsAr[m.key] ?? m.name_en}».`, version: null, ...BUILTIN, last_change: null, actions: m.actions });
+    for (const r of customRegistersList()) {
+      const live = r.enabled && r.is_active;
+      cards.push({ key: `register:${r.module_key}`, kind: 'custom_register', name_en: r.name_en, name_ar: r.name_ar, summary_en: 'A custom register.', summary_ar: 'سجل مخصص.', state: live ? 'restricted' : 'off', gated: true, switchable: true, settings_link: '/admin/settings/registers/custom', can_edit: !mpReadOnly, owner_right: 'fields:edit', audience_en: 'People with a grant on its module.', audience_ar: 'من لديهم صلاحية على وحدته.', version: r.version, ...BUILTIN, last_change: { at: r.created_at, by: 'System Admin', action: r.enabled ? 'register_enable' : 'register_create' }, actions: null });
+    }
+    const uiNames: Record<string, [string, string]> = { avatars: ['Avatars', 'الصور الرمزية'], new_badge: ['New badge', 'شارة «جديد»'] };
     for (const [section, v] of Object.entries(UF().sections as unknown as Record<string, Record<string, unknown>>)) {
       const enabled = typeof v?.enabled === 'boolean' ? v.enabled : true;
-      cards.push({ key: `ui:${section}`, kind: 'ui_feature', name_en: uiNames[section] ?? section.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '), name_ar: null, summary_en: null, state: enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: '/admin/settings/screens/interface', can_edit: !mpReadOnly, actions: null });
+      const known = uiNames[section];
+      cards.push({ key: `ui:${section}`, kind: 'ui_feature', name_en: known?.[0] ?? section.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '), name_ar: known?.[1] ?? null, summary_en: null, summary_ar: null, state: enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: '/admin/settings/screens/interface', can_edit: !mpReadOnly, owner_right: 'admin.settings:edit', audience_en: 'Everyone signed in.', audience_ar: 'كل من سجّل دخوله.', version: UF().version, ...BUILTIN, last_change: UF().version > 0 ? { at: '2026-12-06T06:00:00.000Z', by: 'System Admin', action: 'ui_features_update' } : null, actions: null });
     }
-    const switches: [string, string, string, boolean][] = [
-      ['weather', 'Weather overlay', '/admin/settings/screens/weather', wxState.enabled],
-      ['ocr', 'Scanned-document text (OCR)', '/admin/settings/documents/search', ocrEnabledNow()],
-      ['outbound', 'Outbound integrations', '/admin/settings/alerts/outbound', obState.enabled],
+    const switches: [string, string, string, string, string, string, string, string, boolean, number, 'admin.settings:edit' | 'system_admin', string][] = [
+      ['weather', 'Weather overlay', 'تراكب الطقس', 'A weather forecast per site on the map and the site page.', 'توقّع الطقس لكل موقع على الخريطة وصفحة الموقع.', 'Everyone signed in.', 'كل من سجّل دخوله.', '/admin/settings/screens/weather', wxState.enabled, wxState.version, 'admin.settings:edit', 'weather_config_update'],
+      ['ocr', 'Scanned-document text (OCR)', 'قراءة نص المستندات الممسوحة (OCR)', 'Reads the text of scanned documents so search finds them.', 'تقرأ نص المستندات الممسوحة ضوئيًّا ليجدها البحث.', 'Everyone who searches documents.', 'كل من يبحث في المستندات.', '/admin/settings/documents/search', ocrEnabledNow(), ocrVersionNow(), 'system_admin', 'document_ocr_update'],
+      ['outbound', 'Outbound integrations', 'التكاملات الصادرة', 'Sends notices to outside systems (webhooks, Slack or Teams).', 'ترسل التنبيهات إلى الأنظمة الخارجية (webhooks وSlack وTeams).', 'The connected outside systems.', 'الأنظمة الخارجية الموصولة.', '/admin/settings/alerts/outbound', obState.enabled, obState.version, 'admin.settings:edit', 'outbound_enabled_update'],
     ];
-    for (const [key, name, link, onState] of switches) cards.push({ key: `switch:${key}`, kind: 'module_switch', name_en: name, name_ar: null, summary_en: null, state: onState ? 'on' : 'off', gated: false, switchable: true, settings_link: link, can_edit: !mpReadOnly, actions: null });
+    for (const [key, name, nameAr, sumEn, sumAr, audEn, audAr, link, onState, ver, right, action] of switches) cards.push({ key: `switch:${key}`, kind: 'module_switch', name_en: name, name_ar: nameAr, summary_en: sumEn, summary_ar: sumAr, state: onState ? 'on' : 'off', gated: false, switchable: true, settings_link: link, can_edit: !mpReadOnly, owner_right: right, audience_en: audEn, audience_ar: audAr, version: ver, ...BUILTIN, last_change: ver > 0 ? { at: '2026-12-06T06:00:00.000Z', by: 'System Admin', action } : null, actions: null });
     const onCount = cards.filter((c) => c.state === 'on').length;
-    return HttpResponse.json({ cards, counts: { total: cards.length, on: onCount, off: cards.length - onCount } });
+    const restrictedCount = cards.filter((c) => c.state === 'restricted').length;
+    return HttpResponse.json({ cards, counts: { total: cards.length, on: onCount, off: cards.length - onCount - restrictedCount, restricted: restrictedCount } });
   }),
   http.put(`${B}/settings/ui-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

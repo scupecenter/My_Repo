@@ -11,27 +11,28 @@ import { useSetWeatherConfig, useWeatherConfig } from '@/api/weather';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { fmtDateTime } from '@/lib/time';
 
 const KINDS = ['module', 'custom_register', 'ui_feature', 'module_switch'] as const;
-const STATES = ['on', 'off'] as const;
+const STATES = ['on', 'off', 'restricted'] as const;
 
 /**
- * Settings, Screens, Marketplace (FT-32, contract 0.15.5070, spec docs/specs/ft32-app-marketplace.md): every optional part of the system as a card,
- * read live from the owning mechanisms. Turning a card on or off calls the owning setting through its existing route (reason, If-Match and the audit
- * row stay with the owner; rule 1 of the spec). A card the caller may not change is shown read only, never hidden.
+ * Settings, Screens, App Marketplace / سوق الإضافات (FT-32, contract 0.15.5071, spec docs/specs/ft32-app-marketplace.md): every optional part of
+ * the system as a card, read live from the owning mechanisms. Turning a card on or off calls the owning setting through its existing route (reason,
+ * If-Match and the audit row stay with the owner; rule 1 of the spec). A card the caller may not change is shown read only with the right the
+ * owning route checks (rule 3 of the spec), never hidden. The grid holds one column on a narrow screen, two from md and three from xl: a card is a
+ * short summary meant to be scanned, and wider rows stretch the text past a comfortable line length.
  */
 
-/** One reason dialog drives the owning route of the card. */
-function Toggle({ card, busy, error, onFlip }: { card: MarketplaceCard; busy: boolean; error: string | null; onFlip: (reason: string, done: () => void) => void }) {
-  const { t } = useTranslation();
+/** One reason dialog drives the owning route of the card. The verb is the owner's own action name, never a generic "install". */
+function Toggle({ card, verb, busy, error, onFlip }: { card: MarketplaceCard; verb: string; busy: boolean; error: string | null; onFlip: (reason: string, done: () => void) => void }) {
   const [open, setOpen] = useState(false);
   const id = card.key.replace(':', '-');
-  const label = t(card.state === 'on' ? 'marketplace.turn_off' : 'marketplace.turn_on');
   return (
     <>
-      <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mp-toggle-${id}`} onClick={() => setOpen(true)}>{label}</button>
+      <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mp-toggle-${id}`} onClick={() => setOpen(true)}>{verb}</button>
       {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid={`mp-dialog-${id}`} title={`${label}: ${card.name_en}`} busy={busy} error={error}
+        <FormDialog open onClose={() => setOpen(false)} testid={`mp-dialog-${id}`} title={`${verb}: ${card.name_en}`} busy={busy} error={error}
           onSubmit={(reason) => onFlip(reason, () => setOpen(false))} />
       )}
     </>
@@ -49,7 +50,7 @@ function UiToggle({ card }: { card: MarketplaceCard }) {
   const cur = q.data?.sections?.[section] as Record<string, unknown> | undefined;
   if (!q.data || typeof cur?.enabled !== 'boolean') return null; // a section without an on/off flag is changed on its own screen only
   return (
-    <Toggle card={card} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+    <Toggle card={card} verb={t(card.state === 'on' ? 'marketplace.turn_off' : 'marketplace.turn_on')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
       onFlip={(reason, done) => save.mutate(
         { sections: { [section]: { ...cur, enabled: !cur.enabled } } as unknown as UiFeaturesPatch, reason, version: q.data.version },
         { onSuccess: () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); done(); } })} />
@@ -66,7 +67,7 @@ function WeatherToggle({ card }: { card: MarketplaceCard }) {
   const s = q.data;
   const body = (reason: string) => ({ enabled: card.state !== 'on', provider: s.provider, days: s.days, refresh_minutes: s.refresh_minutes, rain_mm: s.rain_mm, wind_kmh: s.wind_kmh, heat_c: s.heat_c, reason });
   return (
-    <Toggle card={card} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+    <Toggle card={card} verb={t(card.state === 'on' ? 'marketplace.turn_off' : 'marketplace.turn_on')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
       onFlip={(reason, done) => save.mutate({ version: s.version, body: body(reason) },
         { onSuccess: () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); done(); } })} />
   );
@@ -80,7 +81,7 @@ function OutboundToggle({ card }: { card: MarketplaceCard }) {
   const save = useSetOutboundEnabled();
   if (!q.data) return null;
   return (
-    <Toggle card={card} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+    <Toggle card={card} verb={t(card.state === 'on' ? 'marketplace.turn_off' : 'marketplace.turn_on')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
       onFlip={(reason, done) => save.mutate({ version: q.data.version, body: { enabled: card.state !== 'on', reason } },
         { onSuccess: () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); done(); } })} />
   );
@@ -94,7 +95,7 @@ function OcrToggle({ card }: { card: MarketplaceCard }) {
   const save = useSetDocumentSearchOcr();
   if (!q.data) return null;
   return (
-    <Toggle card={card} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+    <Toggle card={card} verb={t(card.state === 'on' ? 'marketplace.turn_off' : 'marketplace.turn_on')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
       onFlip={(reason, done) => save.mutate({ version: q.data.ocr_version, body: { enabled: card.state !== 'on', reason } },
         { onSuccess: () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); done(); } })} />
   );
@@ -113,8 +114,10 @@ function RegisterToggle({ card }: { card: MarketplaceCard }) {
   const busy = update.isPending || enable.isPending;
   const error = update.isError ? errText(update.error, t) : enable.isError ? errText(enable.error, t) : null;
   const done = () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); };
+  // the owner's own action names: show a hidden register, enable a draft, hide a live one
+  const verb = t(!r.is_active ? 'marketplace.show' : !r.enabled ? 'marketplace.enable' : 'marketplace.hide');
   return (
-    <Toggle card={card} busy={busy} error={error}
+    <Toggle card={card} verb={verb} busy={busy} error={error}
       onFlip={(reason, close) => {
         const ok = { onSuccess: () => { done(); close(); } };
         if (!r.is_active) update.mutate({ key: r.register_key, version: r.version, patch: { is_active: true, reason } }, ok);
@@ -140,15 +143,6 @@ export function Marketplace() {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<string>('all');
   const [state, setState] = useState<string>('all');
-  const cards = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return (q.data?.cards ?? []).filter((c) =>
-      (kind === 'all' || c.kind === kind)
-      && (state === 'all' || c.state === state)
-      && (!needle || c.name_en.toLowerCase().includes(needle) || (c.name_ar ?? '').includes(search.trim()) || (c.summary_en ?? '').toLowerCase().includes(needle) || c.key.toLowerCase().includes(needle)));
-  }, [q.data, search, kind, state]);
-  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="marketplace-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <QueryFallback queries={[q]} testid="marketplace-loading" />;
   const ar = i18n.language.startsWith('ar');
   const name = (c: MarketplaceCard): string => {
     if (c.kind === 'module') {
@@ -157,6 +151,15 @@ export function Marketplace() {
     }
     return ar && c.name_ar ? c.name_ar : c.name_en;
   };
+  const cards = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return (q.data?.cards ?? []).filter((c) =>
+      (kind === 'all' || c.kind === kind)
+      && (state === 'all' || c.state === state)
+      && (!needle || c.name_en.toLowerCase().includes(needle) || (c.name_ar ?? '').includes(search.trim()) || (c.summary_en ?? '').toLowerCase().includes(needle) || (c.summary_ar ?? '').includes(search.trim()) || c.key.toLowerCase().includes(needle)));
+  }, [q.data, search, kind, state]);
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="marketplace-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="marketplace-loading" />;
   return (
     <div className="space-y-3" data-testid="page-marketplace">
       <section className="card space-y-3 p-4">
@@ -173,25 +176,33 @@ export function Marketplace() {
             <button key={s} type="button" className={`btn px-2 py-1 text-xs ${state === s ? 'btn-accent' : ''}`} data-testid={`mp-state-${s}`} onClick={() => setState(s)}>{t(`marketplace.state_${s}`)}</button>
           ))}
         </div>
-        <p className="text-xs text-mute" data-testid="mp-counts">{t('marketplace.counts', { on: q.data.counts.on, off: q.data.counts.off, total: q.data.counts.total })}</p>
+        <p className="text-xs text-mute" data-testid="mp-counts">{t('marketplace.counts', { on: q.data.counts.on, off: q.data.counts.off, restricted: q.data.counts.restricted, total: q.data.counts.total })}</p>
       </section>
       {cards.length === 0 ? (
         <p className="card p-4 text-sm text-mute" data-testid="mp-empty">{t('marketplace.empty')}</p>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="mp-grid">
           {cards.map((c) => {
             const id = c.key.replace(':', '-');
             return (
-              <li key={c.key} className="card space-y-1 p-4" data-testid={`mp-card-${id}`}>
+              <li key={c.key} className="card flex h-full flex-col space-y-1 p-4" data-testid={`mp-card-${id}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-bold">{name(c)}</h3>
-                  <span className={`chip ${c.state === 'on' ? 'bg-doneBg text-doneInk' : 'bg-card2'}`} data-testid={`mp-badge-${id}`}>{t(`marketplace.${c.state}`)}</span>
+                  <h3 className="min-w-0 break-words font-bold">{name(c)}</h3>
+                  <span className={`chip shrink-0 whitespace-nowrap ${c.state === 'on' ? 'bg-doneBg text-doneInk' : c.state === 'restricted' ? 'bg-waitBg text-waitInk' : 'bg-card2'}`} data-testid={`mp-badge-${id}`}>{t(`marketplace.${c.state}`)}</span>
                 </div>
                 <p className="text-xs text-mute">{t(`marketplace.kind_${c.kind}`)}</p>
-                {c.summary_en && <p className="text-sm text-mute">{c.summary_en}</p>}
+                {(ar ? c.summary_ar : c.summary_en) && <p className="text-sm text-mute" data-testid={`mp-summary-${id}`}>{(ar ? c.summary_ar : c.summary_en) ?? ''}</p>}
+                {(ar ? c.audience_ar : c.audience_en) && <p className="text-xs text-mute" data-testid={`mp-audience-${id}`}>{t('marketplace.audience', { who: (ar ? c.audience_ar : c.audience_en) ?? '' })}</p>}
+                {c.version !== null && <p className="text-xs text-mute" data-testid={`mp-version-${id}`}>{t('marketplace.version_line', { version: c.version })}</p>}
+                {(ar ? c.compat_ar : c.compat_en) && <p className="text-xs text-mute" data-testid={`mp-compat-${id}`}>{(ar ? c.compat_ar : c.compat_en) ?? ''}</p>}
+                {c.last_change && <p className="text-xs text-mute" data-testid={`mp-lastchange-${id}`}>{t('marketplace.last_change', { at: fmtDateTime(c.last_change.at, i18n.language), by: c.last_change.by, action: c.last_change.action })}</p>}
                 {c.gated && <p className="text-xs text-mute">{t('marketplace.gated')}</p>}
-                {!c.can_edit && <p className="text-xs text-mute" data-testid={`mp-readonly-${id}`}>{t('marketplace.readonly')}</p>}
-                <div className="flex flex-wrap gap-2">
+                {!c.can_edit && (
+                  <p className="text-xs text-mute" data-testid={`mp-readonly-${id}`}>
+                    {c.owner_right ? t('marketplace.readonly_right', { right: t(`marketplace.right_${c.owner_right.replace(':', '_').replace('.', '_')}`) }) : t('marketplace.readonly')}
+                  </p>
+                )}
+                <div className="mt-auto flex flex-wrap gap-2 pt-1">
                   {c.settings_link && <NavLink to={c.settings_link} className="btn px-2 py-1 text-xs" data-testid={`mp-open-${id}`}>{t('marketplace.open')}</NavLink>}
                   {c.switchable && c.can_edit && <CardSwitch card={c} />}
                 </div>

@@ -10,7 +10,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /**
- * Settings, Screens, Marketplace (FT-32, contract 0.15.5070): the catalogue screen lists the merged cards with their states, filters them by kind,
+ * Settings, Screens, App Marketplace (FT-32, contract 0.15.5071): the catalogue screen lists the merged cards with their states, filters them by kind,
  * state and search, shows the read-only note where the caller may not change the owning setting, and links each card to its owning screen.
  */
 const page = (locale: 'en' | 'ar' = 'en') => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/marketplace', locale });
@@ -29,7 +29,7 @@ describe('Settings, Marketplace (FT-32)', () => {
     // Built-in module: on, gated, read only (no switch), links to the roles screen.
     const wh = await screen.findByTestId('mp-card-module-warehouse');
     expect(wh).toHaveTextContent('Warehouse');
-    expect(screen.getByTestId('mp-badge-module-warehouse')).toHaveTextContent('On');
+    expect(screen.getByTestId('mp-badge-module-warehouse')).toHaveTextContent('Restricted');
     expect(screen.getByTestId('mp-readonly-module-warehouse')).toBeInTheDocument();
     expect(screen.getByTestId('mp-open-module-warehouse')).toHaveAttribute('href', '/admin/roles');
     // Interface features from the ui.features seed: on.
@@ -39,7 +39,7 @@ describe('Settings, Marketplace (FT-32)', () => {
     expect(screen.getByTestId('mp-badge-switch-weather')).toHaveTextContent('Off');
     expect(screen.getByTestId('mp-open-switch-weather')).toHaveAttribute('href', '/admin/settings/screens/weather');
     expect(screen.getByTestId('mp-badge-switch-outbound')).toHaveTextContent('Off');
-    expect(screen.getByTestId('mp-counts')).toHaveTextContent(/parts: \d+ on, \d+ off/);
+    expect(screen.getByTestId('mp-counts')).toHaveTextContent(/parts: \d+ on, \d+ restricted, \d+ off/);
   });
 
   it('filters by kind, state and search', async () => {
@@ -55,6 +55,9 @@ describe('Settings, Marketplace (FT-32)', () => {
     await u.click(screen.getByTestId('mp-state-off'));
     expect(screen.queryByTestId('mp-card-module-warehouse')).toBeNull();
     expect(screen.getByTestId('mp-card-switch-weather')).toBeInTheDocument();
+    await u.click(screen.getByTestId('mp-state-restricted'));
+    expect(screen.getByTestId('mp-card-module-warehouse')).toBeInTheDocument();
+    expect(screen.queryByTestId('mp-card-switch-weather')).toBeNull();
     await u.click(screen.getByTestId('mp-state-all'));
     await u.type(screen.getByTestId('mp-search'), 'warehouse');
     expect(screen.getByTestId('mp-card-module-warehouse')).toBeInTheDocument();
@@ -101,14 +104,18 @@ describe('Settings, Marketplace (FT-32)', () => {
     page();
     const card = await screen.findByTestId('mp-card-register-custom_market_probe');
     expect(card).toHaveTextContent('Off');
-    await u.click(await screen.findByTestId('mp-toggle-register-custom_market_probe'));
+    // the toggle uses the owner's own action names: enable a draft, hide a live register, show a hidden one
+    expect(await screen.findByTestId('mp-toggle-register-custom_market_probe')).toHaveTextContent('Enable');
+    await u.click(screen.getByTestId('mp-toggle-register-custom_market_probe'));
     await u.type(screen.getByTestId('mp-dialog-register-custom_market_probe-reason'), 'Columns are ready');
     await u.click(screen.getByTestId('mp-dialog-register-custom_market_probe-submit'));
-    expect(await screen.findByTestId('mp-badge-register-custom_market_probe')).toHaveTextContent('On');
-    await u.click(await screen.findByTestId('mp-toggle-register-custom_market_probe'));
+    expect(await screen.findByTestId('mp-badge-register-custom_market_probe')).toHaveTextContent('Restricted');
+    expect(screen.getByTestId('mp-toggle-register-custom_market_probe')).toHaveTextContent('Hide');
+    await u.click(screen.getByTestId('mp-toggle-register-custom_market_probe'));
     await u.type(screen.getByTestId('mp-dialog-register-custom_market_probe-reason'), 'Hide it again');
     await u.click(screen.getByTestId('mp-dialog-register-custom_market_probe-submit'));
     expect(await screen.findByTestId('mp-badge-register-custom_market_probe')).toHaveTextContent('Off');
+    expect(screen.getByTestId('mp-toggle-register-custom_market_probe')).toHaveTextContent('Show');
   });
 
   it('renders Arabic names and RTL', async () => {
@@ -117,6 +124,10 @@ describe('Settings, Marketplace (FT-32)', () => {
     const wh = await screen.findByTestId('mp-card-module-warehouse');
     expect(wh).toHaveTextContent('المخزن');
     expect(screen.getByTestId('mp-badge-switch-weather')).toHaveTextContent('موقوف');
+    expect(screen.getByTestId('page-marketplace')).toHaveTextContent('سوق الإضافات');
+    expect(screen.getByTestId('mp-badge-module-warehouse')).toHaveTextContent('مقيّد');
+    expect(screen.getByTestId('mp-summary-switch-weather')).toHaveTextContent('توقّع الطقس');
+    expect(screen.getByTestId('mp-audience-switch-weather')).toHaveTextContent('كل من سجّل دخوله');
   });
 
   it('turns the outbound integrations switch on through its own route', async () => {
@@ -144,11 +155,34 @@ describe('Settings, Marketplace (FT-32)', () => {
     setMarketplaceReadOnly(true);
     await signIn('pm');
     page();
-    expect(await screen.findByTestId('mp-readonly-switch-weather')).toBeInTheDocument();
+    expect(await screen.findByTestId('mp-readonly-switch-weather')).toHaveTextContent('admin.settings edit');
     expect(screen.queryByTestId('mp-toggle-switch-weather')).toBeNull();
     expect(screen.queryByTestId('mp-toggle-ui-new_badge')).toBeNull();
     expect(screen.getByTestId('mp-readonly-ui-new_badge')).toBeInTheDocument();
     // the links to the owning screens stay
     expect(screen.getByTestId('mp-open-switch-weather')).toHaveAttribute('href', '/admin/settings/screens/weather');
+  });
+
+  it('shows who may use it, version, compatibility and the last change per card; the grid holds 1/2/3 columns', async () => {
+    setCustomRegisterColumns('custom_market_probe_two', 1, 1);
+    await signIn('pm');
+    const c = await api.post<{ register_key: string }>('/custom-registers', { body: { name_en: 'Market probe two', site_scoped: false, reason: 'Marketplace test' } });
+    page();
+    await screen.findByTestId('mp-card-module-warehouse');
+    const regId = `register-${c.register_key}`;
+    // who may use it
+    expect(screen.getByTestId('mp-audience-module-warehouse')).toHaveTextContent('Who may use it: People with a Warehouse grant.');
+    expect(screen.getByTestId('mp-audience-switch-weather')).toHaveTextContent('Who may use it: Everyone signed in.');
+    // version and compatibility
+    expect(screen.getByTestId('mp-version-switch-weather')).toHaveTextContent(/Version \d+/);
+    expect(screen.getByTestId(`mp-version-${regId}`)).toHaveTextContent('Version 1');
+    expect(screen.getByTestId('mp-compat-switch-weather')).toHaveTextContent('Built into this system; nothing to install.');
+    // the last change through the owning route, from the audit trail
+    expect(screen.getByTestId(`mp-lastchange-${regId}`)).toHaveTextContent(/Last change: .+ by System Admin \(register_create\)/);
+    expect(screen.queryByTestId('mp-lastchange-module-warehouse')).toBeNull(); // a built-in module has no switch, so no change is tracked
+    // the grid: one column on narrow screens, two from md, three from xl
+    const grid = screen.getByTestId('mp-grid');
+    expect(grid.className).toContain('md:grid-cols-2');
+    expect(grid.className).toContain('xl:grid-cols-3');
   });
 });

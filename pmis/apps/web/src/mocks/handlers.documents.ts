@@ -82,6 +82,7 @@ const jobs = new Map<string, { polls: number; scope: unknown; name: string }>();
 let ocrState = { enabled: false, version: 0 };
 /** FT-32: the marketplace catalogue reads the same switch the PUT writes (one truth, no drift). */
 export const ocrEnabledNow = () => ocrState.enabled;
+export const ocrVersionNow = () => ocrState.version;
 const searchIndexView = () => ({ indexed: 12, empty: 1, unsupported: 0, too_large: 0, failed: 0, pending: 0, last_extracted_at: '2026-11-28T08:00:00Z', ocr_enabled: ocrState.enabled, ocr_version: ocrState.version });
 
 export const documentHandlers = [

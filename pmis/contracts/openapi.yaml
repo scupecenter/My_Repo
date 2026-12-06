@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5071 (2026-12-06): FT-32 app marketplace (App Marketplace / سوق الإضافات), the review completion (no migration, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. `MarketplaceCard` gains the restricted state (on but grants limit who may use it), Arabic names and summaries, the audience (who may use it), the last change through the owning route (from the audit log), the owning setting's live version, a compatibility note, and the card's own edit right checked against the card owner's permission (`owner_right`: `admin.settings:edit`, `fields:edit` or `system_admin`); `MarketplaceCatalogue.counts` gains `restricted`.
     - 0.15.5070 (2026-12-06): FT-32 app marketplace, slice 1 (no migration, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. New `GET /settings/marketplace` (`getMarketplace`; View on `admin.settings`): the read-only catalogue of every optional part of the system - built-in modules, custom registers, interface features and module switches - merged live from the sources that already exist, each card with kind, names, a one-line purpose, state, the owning Settings screen and the caller's edit right. The marketplace stores no state; a switch acts through its own existing route. Schemas `MarketplaceCatalogue`, `MarketplaceCard`.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -35594,32 +35595,50 @@ components:
           items: { $ref: '#/components/schemas/NavHeading' }
     MarketplaceCatalogue:
       type: object
-      description: '0.15.5070 (FT-32 slice 1). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms.'
+      description: '0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms.'
       required: [cards, counts]
       properties:
         cards: { type: array, items: { $ref: '#/components/schemas/MarketplaceCard' } }
         counts:
           type: object
-          required: [total, on, off]
+          required: [total, on, off, restricted]
           properties:
             total: { type: integer }
-            on: { type: integer }
+            on: { type: integer, description: 'Live for everyone.' }
             off: { type: integer }
+            restricted: { type: integer, description: 'Live, but grants limit who may use it (0.15.5071).' }
     MarketplaceCard:
       type: object
-      description: '0.15.5070 (FT-32 slice 1). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace.'
-      required: [key, kind, name_en, name_ar, summary_en, state, gated, switchable, settings_link, can_edit, actions]
+      description: '0.15.5070 (FT-32 slice 1; the review-completion fields from 0.15.5071). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace.'
+      required: [key, kind, name_en, name_ar, summary_en, summary_ar, state, gated, switchable, settings_link, can_edit, owner_right, audience_en, audience_ar, version, compat_en, compat_ar, last_change, actions]
       properties:
         key: { type: string, description: 'Stable identity: `module:<key>`, `register:<module_key>`, `ui:<section>` or `switch:<key>`.' }
         kind: { type: string, enum: [module, custom_register, ui_feature, module_switch] }
         name_en: { type: string }
-        name_ar: { type: [string, 'null'], description: 'The Arabic name when the source keeps one (custom registers); built-in names are translated in the web.' }
+        name_ar: { type: [string, 'null'], description: 'The Arabic name; null only for an interface-feature section the code has not named yet.' }
         summary_en: { type: [string, 'null'], description: 'A one-line purpose.' }
-        state: { type: string, enum: [on, off] }
+        summary_ar: { type: [string, 'null'], description: '0.15.5071. The one-line purpose in Arabic.' }
+        state: { type: string, enum: [on, off, restricted], description: 'restricted (0.15.5071): live, but grants limit who may use the part (built-in modules and live custom registers).' }
         gated: { type: boolean, description: 'true: grants, not a switch, decide who may use the part (built-in modules, custom registers).' }
         switchable: { type: boolean, description: 'true: the part has an owning switch; turning it stays with the owning screen and its existing route.' }
         settings_link: { type: [string, 'null'], description: 'The web route of the Settings screen that owns and configures the part.' }
-        can_edit: { type: boolean, description: 'The caller may change the owning setting (a System Admin or a delegate of admin.settings edit for all regions). A card with false is shown read only, never hidden.' }
+        can_edit: { type: boolean, description: '0.15.5071: the caller holds the right the owning route itself checks (see `owner_right`). A card with false is shown read only, never hidden.' }
+        owner_right: { type: [string, 'null'], enum: ['admin.settings:edit', 'fields:edit', 'system_admin', null], description: '0.15.5071. The right the owning route checks; null where there is nothing to change (built-in modules).' }
+        audience_en: { type: [string, 'null'], description: '0.15.5071. Who may use the part, read from how the owner gates it.' }
+        audience_ar: { type: [string, 'null'], description: '0.15.5071. The audience in Arabic.' }
+        version: { type: [integer, 'null'], description: "0.15.5071. The owning setting's live version (its If-Match counter); null where the owner keeps none (built-in modules)." }
+        compat_en: { type: [string, 'null'], description: '0.15.5071. What the part works with; every part here is built into this system.' }
+        compat_ar: { type: [string, 'null'], description: '0.15.5071. The compatibility note in Arabic.' }
+        last_change:
+          description: '0.15.5071. The last change through the owning route, from the audit log; null for built-in modules and parts never changed.'
+          oneOf:
+            - type: object
+              required: [at, by, action]
+              properties:
+                at: { type: string, format: date-time }
+                by: { type: string, description: 'The display name of who changed it (empty when the actor row is gone).' }
+                action: { type: string, description: 'The audit action, for example `weather_config_update` or `register_enable`.' }
+            - type: 'null'
         actions: { oneOf: [{ type: array, items: { type: string } }, { type: 'null' }], description: 'The grants a built-in module offers in the permission grid; null for the other kinds.' }
     NavLayoutSetting:
       type: object
