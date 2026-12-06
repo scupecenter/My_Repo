@@ -24559,6 +24559,7 @@ export interface components {
             /** @enum {string} */
             value_type?: "text" | "number" | "date" | "person" | "site" | "vendor";
             multi_select?: boolean;
+            kind?: "list" | "state";
             parent_catalogue?: string | null;
             dependent_lists?: string[];
             is_active: boolean;
@@ -24582,6 +24583,7 @@ export interface components {
             /** @enum {string} */
             value_type?: "text" | "number" | "date" | "person" | "site" | "vendor";
             multi_select?: boolean;
+            kind?: "list" | "state";
             parent_catalogue?: string | null;
             reason: string;
         };
@@ -24596,6 +24598,7 @@ export interface components {
             /** @enum {string} */
             value_type?: "text" | "number" | "date" | "person" | "site" | "vendor";
             multi_select?: boolean;
+            kind?: "list" | "state";
             parent_catalogue?: string | null;
             is_active?: boolean;
             reason: string;
