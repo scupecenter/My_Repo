@@ -42,7 +42,7 @@ function StandInPrompt({ waiting }: { waiting: number }) {
     <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-3 text-sm" data-testid="standin-prompt">
       <span className="me-auto">{t('approvals.standin_text', { count: waiting })}</span>
       <Link className="btn btn-accent" data-testid="standin-open" to="/admin/delegation?grant=1">{t('approvals.standin_open')}</Link>
-      <button className="btn" data-testid="standin-dismiss" onClick={() => { try { localStorage.setItem(standInKey(), '1'); } catch { /* no storage */ } setGone(true); }}>{t('approvals.standin_dismiss')}</button>
+      <button type="button" className="btn" data-testid="standin-dismiss" onClick={() => { try { localStorage.setItem(standInKey(), '1'); } catch { /* no storage */ } setGone(true); }}>{t('approvals.standin_dismiss')}</button>
     </div>
   );
 }
@@ -113,7 +113,7 @@ export function Approvals() {
           <div className="flex flex-wrap items-center border-b border-line">
           <div role="tablist" className="flex">
             {TABS.map((k) => (
-              <button key={k} role="tab" aria-selected={tab === k} data-testid={`approvals-tab-${k}`} onClick={() => setTab(k)}
+              <button type="button" key={k} role="tab" aria-selected={tab === k} data-testid={`approvals-tab-${k}`} onClick={() => setTab(k)}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-accentText' : 'text-mute'}`}>
                 {t(`approvals.tab_${k}`)}
               </button>
@@ -132,13 +132,13 @@ export function Approvals() {
           {picked.length > 0 && (
             <div className="flex items-center gap-2 border-b border-line bg-accentSoft p-3" data-testid="bulk-bar">
               <span className="flex-1 text-sm font-semibold">{t('approvals.selected', { count: picked.length })}</span>
-              {kindOfPicked === 'review' && <button className="btn" data-testid="bulk-pass" onClick={() => runBulk('pass')}>{t('approvals.bulk_pass', { count: picked.length })}</button>}
-              {kindOfPicked === 'approve' && <button className="btn btn-primary" data-testid="bulk-approve" onClick={() => runBulk('approve')}>{t('approvals.bulk_approve', { count: picked.length })}</button>}
+              {kindOfPicked === 'review' && <button type="button" className="btn" data-testid="bulk-pass" onClick={() => runBulk('pass')}>{t('approvals.bulk_pass', { count: picked.length })}</button>}
+              {kindOfPicked === 'approve' && <button type="button" className="btn btn-primary" data-testid="bulk-approve" onClick={() => runBulk('approve')}>{t('approvals.bulk_approve', { count: picked.length })}</button>}
             </div>
           )}
           {report.length > 0 && (
             <div className="border-b border-line bg-waitBg p-3 text-sm text-waitInk" data-testid="bulk-report">
-              <div className="flex items-center"><b className="flex-1">{t('approvals.bulk_issues')}</b><button className="btn px-2 py-0.5 text-xs" onClick={() => setReport([])}>{t('common.close')}</button></div>
+              <div className="flex items-center"><b className="flex-1">{t('approvals.bulk_issues')}</b><button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => setReport([])}>{t('common.close')}</button></div>
               <ul>{report.map((r) => <li key={r.ref} data-testid={`bulk-issue-${r.code}`}><b className="mono">{r.site}</b> · {t(r.kind === 'failed' ? 'approvals.bulk_failed' : 'approvals.bulk_skipped')}: {r.message}</li>)}</ul>
             </div>
           )}
@@ -155,7 +155,7 @@ export function Approvals() {
                 <span data-col="rowno" className="w-6 shrink-0"><RowNo n={k + 1} /></span>
                 <input type="checkbox" aria-label={i.task.site_code} data-testid={`approval-check-${i.task.id}`} checked={checked.has(i.task.id)}
                   onChange={() => setChecked((c) => { const n = new Set(c); if (n.has(i.task.id)) n.delete(i.task.id); else n.add(i.task.id); return n; })} />
-                <button className="flex-1 text-start" data-testid={`approval-open-${i.task.id}`} onClick={() => setSel(i.task.id)}>
+                <button type="button" className="flex-1 text-start" data-testid={`approval-open-${i.task.id}`} onClick={() => setSel(i.task.id)}>
                   <div><b className="mono">{i.task.site_code}</b> {i.task.task_code} {i.task.name_en}</div>
                   <div className="text-sm text-mute">{t('approvals.entered_by')} {i.submitted_by?.display_name}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-1"><SlaOverrun task={i.task} /><BallSince task={i.task} /><StaleBadge task={i.task} /></div>
@@ -196,8 +196,8 @@ function Detail({ item, onAct, onReject, busy }: { item: ApprovalItem; onAct: (i
         <ul data-testid="approval-docs">{item.documents_summary?.map((s) => <li key={s.slot_id} className="mono py-1">{s.name} <span className="chip bg-waitBg text-waitInk">{s.status}</span> <span className="text-mute">×{s.file_count}</span></li>)}</ul>
       </div>
       <div className="flex gap-2 p-4">
-        <button className="btn btn-danger ms-auto" data-testid="approval-reject" onClick={onReject} disabled={busy}><Undo2 size={16} />{t('approvals.reject')}</button>
-        <button className="btn btn-primary" data-testid={op === 'approve' ? 'approval-approve' : 'approval-pass'} onClick={() => onAct(item, op)} disabled={busy}><Check size={16} />{t(op === 'approve' ? 'approvals.approve' : 'approvals.pass')}</button>
+        <button type="button" className="btn btn-danger ms-auto" data-testid="approval-reject" onClick={onReject} disabled={busy}><Undo2 size={16} />{t('approvals.reject')}</button>
+        <button type="button" className="btn btn-primary" data-testid={op === 'approve' ? 'approval-approve' : 'approval-pass'} onClick={() => onAct(item, op)} disabled={busy}><Check size={16} />{t(op === 'approve' ? 'approvals.approve' : 'approvals.pass')}</button>
       </div>
     </div>
   );

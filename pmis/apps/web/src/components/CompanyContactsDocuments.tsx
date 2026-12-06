@@ -64,7 +64,7 @@ function Contacts({ party, canEdit }: { party: string; canEdit: boolean }) {
             {errs['/email'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/email']}`, { defaultValue: errs['/email'] })}</span>}</label>
           <div className="flex items-end gap-2">
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="cc-primary" checked={f.is_primary} onChange={(e) => setF({ ...f, is_primary: e.target.checked })} />{t('companyDocs.primary')}</label>
-            <button className="btn btn-accent" data-testid="cc-add" disabled={!f.name.trim() || save.isPending}>{t('companyDocs.add')}</button>
+            <button type="button" className="btn btn-accent" data-testid="cc-add" disabled={!f.name.trim() || save.isPending}>{t('companyDocs.add')}</button>
           </div>
         </form>
       )}
@@ -117,7 +117,7 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
           <label className="text-sm font-semibold">{t('companyDocs.expiry')}<input type="date" className="input mt-1 font-normal" data-testid="cd-expiry" value={f.expires_on} onChange={(e) => setF({ ...f, expires_on: e.target.value })} />
             {errs['/expires_on'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/expires_on']}`, { defaultValue: errs['/expires_on'] })}</span>}</label>
           <label className="text-sm font-semibold">{t('companyDocs.file')}<input type="file" className="mt-1 block w-full text-sm font-normal" data-testid="cd-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-          <div className="flex items-end"><button className="btn btn-accent" data-testid="cd-add" disabled={!f.type_code || save.isPending}>{t('companyDocs.add')}</button></div>
+          <div className="flex items-end"><button type="button" className="btn btn-accent" data-testid="cd-add" disabled={!f.type_code || save.isPending}>{t('companyDocs.add')}</button></div>
         </form>
       )}
       {save.isError && !Object.keys(errs).length && <p role="alert" className="text-lateInk">{errText(save.error, t)}</p>}

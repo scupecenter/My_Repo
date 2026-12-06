@@ -292,7 +292,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
         </h2>
         {draft && (
           <>
-            <button
+            <button type="button"
               className="btn"
               data-testid="sla-save"
               disabled={!dirty || localBad || save.isPending}
@@ -300,7 +300,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("common.save")}
             </button>
-            <button
+            <button type="button"
               className="btn"
               data-testid="sla-preview"
               disabled={dirty}
@@ -309,7 +309,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("slaSet.preview")}
             </button>
-            <button
+            <button type="button"
               className="btn btn-accent"
               data-testid="sla-publish"
               disabled={dirty}
@@ -568,7 +568,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 }
                               />
                               {draft && (
-                                <button
+                                <button type="button"
                                   className="btn"
                                   aria-label={t("common.remove")}
                                   data-testid={`sla-ovr-remove-${r.task_code}-${j}`}
@@ -607,7 +607,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                         })}
                       </ul>
                       {draft && (
-                        <button
+                        <button type="button"
                           className="btn mt-1"
                           data-testid={`sla-ovr-add-${r.task_code}`}
                           onClick={() =>
@@ -695,7 +695,7 @@ export function SlaRules() {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="me-auto font-bold">{t("slaSet.title")}</h2>
           {draft ? (
-            <button
+            <button type="button"
               className="btn"
               data-testid="sla-open-draft"
               onClick={() => setSel(draft.id)}
@@ -703,7 +703,7 @@ export function SlaRules() {
               {t("slaSet.open_draft")}
             </button>
           ) : (
-            <button
+            <button type="button"
               className="btn btn-accent"
               data-testid="sla-create-draft"
               disabled={!active}
@@ -767,7 +767,7 @@ export function SlaRules() {
                       : t("slaSet.not_applied")}
                 </td>
                 <td className="p-2 text-end">
-                  <button
+                  <button type="button"
                     className="btn"
                     data-testid={`sla-view-${s.version}`}
                     onClick={() => setSel(s.id)}

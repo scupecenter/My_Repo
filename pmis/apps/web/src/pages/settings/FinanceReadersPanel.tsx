@@ -59,7 +59,7 @@ export function FinanceReadersPanel() {
           {t("dashSettings.fr_readonly")}
         </p>
       ) : (
-        <button className="btn" data-testid="dsettings-finance-save" disabled={same} onClick={() => setOpen(true)}>
+        <button type="button" className="btn" data-testid="dsettings-finance-save" disabled={same} onClick={() => setOpen(true)}>
           {t("dashSettings.fr_save")}
         </button>
       )}

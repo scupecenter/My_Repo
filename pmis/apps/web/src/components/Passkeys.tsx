@@ -41,7 +41,7 @@ export function MyPasskeysSection() {
         {d.items.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line p-2 text-sm" data-testid={`pf-passkey-${p.id}`}>
             <span><span className="font-semibold">{p.label}</span> <span className="text-xs text-mute">{t('passkeys.added', { when: fmtDateTime(p.created_at, i18n.language === 'ar' ? 'ar' : 'en') })}{p.last_used_at ? ` · ${t('passkeys.last_used', { when: fmtDateTime(p.last_used_at, i18n.language === 'ar' ? 'ar' : 'en') })}` : ''}</span></span>
-            <button className="btn" data-testid={`pf-passkey-remove-${p.id}`} onClick={() => setGone(p.id)}><Trash2 size={14} />{t('passkeys.remove')}</button>
+            <button type="button" className="btn" data-testid={`pf-passkey-remove-${p.id}`} onClick={() => setGone(p.id)}><Trash2 size={14} />{t('passkeys.remove')}</button>
           </li>
         ))}
       </ul>
@@ -53,7 +53,7 @@ export function MyPasskeysSection() {
           <label className="text-sm font-semibold">{t('passkeys.label')}
             <input className="input mt-1 block w-56 font-normal" data-testid="pf-passkey-label" maxLength={80} placeholder={t('passkeys.label_ph')} value={label} onChange={(e) => setLabel(e.target.value)} />
           </label>
-          <button className="btn btn-accent" data-testid="pf-passkey-add" disabled={!label.trim() || busy} onClick={() => void add()}><Fingerprint size={16} />{t('passkeys.add')}</button>
+          <button type="button" className="btn btn-accent" data-testid="pf-passkey-add" disabled={!label.trim() || busy} onClick={() => void add()}><Fingerprint size={16} />{t('passkeys.add')}</button>
         </div>
       )}
       {err && <p role="alert" className="text-sm text-lateInk" data-testid="pf-passkeys-error">{err}</p>}

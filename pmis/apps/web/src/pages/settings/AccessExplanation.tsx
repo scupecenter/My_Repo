@@ -53,7 +53,7 @@ export function AccessExplanationSettings() {
             {(catalogue.data.actions ?? []).map((a) => <option key={a} value={a}>{a}</option>)}
           </select></div>
       </div>
-      <button className="btn btn-accent" data-testid="accex-run" disabled={!mod || (isAdmin && !uid)} onClick={ask}>{t('accex.run')}</button>
+      <button type="button" className="btn btn-accent" data-testid="accex-run" disabled={!mod || (isAdmin && !uid)} onClick={ask}>{t('accex.run')}</button>
       {asked && !picked && <QueryFallback queries={[q]} testid="accex-result-loading" />}
       {picked && (
         <div className="space-y-3" data-testid="accex-result">

@@ -22,7 +22,7 @@ describe('swipe on cards', () => {
   it('forward runs the main control if enabled; back opens the menu; the mouse and the switch are respected', () => {
     const act = vi.fn(); const menu = vi.fn();
     window.addEventListener('contextmenu', menu);
-    render(<div><CardSwipe /><div data-swipe data-testid="c"><button data-swipe-action onClick={act}>go</button><span data-testid="t">x</span></div></div>);
+    render(<div><CardSwipe /><div data-swipe data-testid="c"><button type="button" data-swipe-action onClick={act}>go</button><span data-testid="t">x</span></div></div>);
     swipe(screen.getByTestId('t'), 90);
     expect(act).toHaveBeenCalledTimes(1);
     swipe(screen.getByTestId('t'), -90);
@@ -36,7 +36,7 @@ describe('swipe on cards', () => {
   });
   it('a disabled main control does not run', () => {
     const act = vi.fn();
-    render(<div><CardSwipe /><div data-swipe data-testid="c"><button data-swipe-action disabled onClick={act}>go</button></div></div>);
+    render(<div><CardSwipe /><div data-swipe data-testid="c"><button type="button" data-swipe-action disabled onClick={act}>go</button></div></div>);
     swipe(screen.getByTestId('c'), 90);
     expect(act).not.toHaveBeenCalled();
   });

@@ -21,7 +21,7 @@ export function AccessGuide() {
   const steps = ['role', 'profile', 'scope', 'result'] as const;
   return (
     <section className="card mb-4 p-3" data-testid="access-guide">
-      <button className="flex items-center gap-1 font-semibold" data-testid="access-guide-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="flex items-center gap-1 font-semibold" data-testid="access-guide-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? <ChevronDown size={16} /> : <ChevronRight size={16} className="rtl:rotate-180" />}{t('access_guide.title')}
       </button>
       {open && (
