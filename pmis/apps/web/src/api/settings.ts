@@ -819,4 +819,5 @@ export const useSetCalendarEngine = () => {
   return useMutation<CalendarEngine, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/calendar/engine', { version, body }),
     onSettled: () => refresh(qc, 'calendar-engine'),
+  });
 };
