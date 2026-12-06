@@ -1,4 +1,6 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
+import { MoreMenu } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
@@ -588,6 +590,7 @@ function Demand() {
 
 export function Warehouse() {
   const { t } = useTranslation();
+  const printer = usePrintAction();
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
   // A-08: a related-records link may name one movement (?movement=) without a tab; open the movements tab.
@@ -597,7 +600,7 @@ export function Warehouse() {
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
         <h1 className="text-2xl font-bold">{t('wh.title')}</h1>
-        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
+        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><MoreMenu items={[printer.view(`${t('wh.title')} - ${t(`wh.tab_${tab}`)}`)]} /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
