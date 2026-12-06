@@ -1,6 +1,29 @@
 import { generateKeyPairSync, createSign, randomBytes } from 'node:crypto';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { authorizeUrl, pkceChallenge, pkceVerifier, verifyIdToken, type OidcDiscovery } from '../src/auth/oidc';
+import { describe, expect, it, vi } from 'vitest';
+import { authorizeUrl, exchangeCode, fetchDiscovery, pkceChallenge, pkceVerifier, verifyIdToken, type OidcDiscovery } from '../src/auth/oidc';
+
+// The guarded transport resolves and pins the host, then speaks https directly: stub DNS to a public address and
+// https to an in-memory JWKS answer (the real jwk is handed over through globalThis once it exists below).
+vi.mock('node:dns/promises', () => ({ lookup: async () => [{ address: '93.184.216.34', family: 4 }] }));
+vi.mock('node:https', async () => {
+  const { EventEmitter } = await import('node:events');
+  return {
+    request: (_opts: unknown, cb: (res: unknown) => void) => {
+      const req = new EventEmitter() as InstanceType<typeof EventEmitter> & { end: () => void; destroy: (e: Error) => void };
+      req.end = () => {
+        const res = new EventEmitter() as InstanceType<typeof EventEmitter> & { statusCode: number };
+        res.statusCode = 200;
+        cb(res);
+        queueMicrotask(() => {
+          res.emit('data', Buffer.from(JSON.stringify({ keys: [(globalThis as Record<string, unknown>).__oidcJwk] })));
+          res.emit('end');
+        });
+      };
+      req.destroy = (e: Error) => { req.emit('error', e); };
+      return req;
+    },
+  };
+});
 
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', use: 'sig', alg: 'RS256' };
@@ -16,9 +39,8 @@ function token(over: Record<string, unknown>, disc = ISS): string {
   return `${h}.${p}.${sig}`;
 }
 
-afterEach(() => vi.unstubAllGlobals());
 function stubJwks(): void {
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ keys: [jwk] }) })));
+  (globalThis as Record<string, unknown>).__oidcJwk = jwk;
 }
 
 describe('OIDC identity token', () => {
@@ -47,6 +69,17 @@ describe('OIDC identity token', () => {
     await expect(verifyIdToken(token({}), DISC, 'cid', 'other')).rejects.toThrow('nonce');
     await expect(verifyIdToken(token({ aud: 'x' }), DISC, 'cid', 'n1')).rejects.toThrow('aud');
     await expect(verifyIdToken(token({ iss: 'https://evil.example/' }), DISC, 'cid', 'n1')).rejects.toThrow('iss');
+  });
+});
+
+describe('OIDC outbound SSRF guard', () => {
+  it('refuses a non-https, private, metadata or credentialled issuer/token endpoint before any request', async () => {
+    await expect(fetchDiscovery('http://idp.example')).rejects.toThrow('oidc: url not allowed');
+    await expect(fetchDiscovery('https://127.0.0.1')).rejects.toThrow('oidc: host not allowed');
+    await expect(fetchDiscovery('https://169.254.169.254')).rejects.toThrow('oidc: host not allowed');
+    await expect(fetchDiscovery('https://user:pass@idp.example')).rejects.toThrow('oidc: url not allowed');
+    await expect(fetchDiscovery('https://idp.example:8443')).rejects.toThrow('oidc: port not allowed');
+    await expect(exchangeCode('https://10.0.0.5/token', 'cid', 'secret', 'code', 'https://app/cb')).rejects.toThrow('oidc: host not allowed');
   });
 });
 
