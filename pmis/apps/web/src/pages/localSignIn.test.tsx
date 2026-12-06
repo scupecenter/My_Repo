@@ -343,6 +343,7 @@ describe('hybrid mode list', () => {
       'POST /warehouse/quarantine-exits', 'GET /settings/job-registry', 'PUT /settings/job-registry', 'GET /settings/registry', 'GET /number-sequences',
       'POST /number-sequences', 'PATCH /number-sequences/:id', 'POST /snags/:id/photos/:photoId/evidence', 'GET /snag-severities', 'PUT /snag-severities',
       'GET /settings/documents-qc', 'PUT /settings/documents-qc',
+      'PUT /warehouse/store-bins/:item/:store',
       // contract 0.12.5 (P5): the list catalogue and the conversion of the old text of a meeting
       'GET /list-catalogues', 'POST /list-catalogues', 'GET /list-catalogues/:code', 'PATCH /list-catalogues/:code', 'POST /list-catalogues/:code/values',
       'PATCH /list-catalogues/:code/values/:valueId', 'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion', 'POST /registers/:key/records/:id/legacy-conversion',

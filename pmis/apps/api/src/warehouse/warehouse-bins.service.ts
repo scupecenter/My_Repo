@@ -49,6 +49,14 @@ export class WarehouseBinsService {
     return this.run(Prisma.sql`SELECT warehouse_item_bin_save(${item}::uuid, ${site}::uuid, ${b.bin_location}::text, ${b.reason}::text) AS r`);
   }
 
+  /** Migration 1602: the bin of an item in one wh_stores store. The database decides (warehouse_item_store_bin_save). */
+  async saveStoreBin(itemRaw: string, storeRaw: string, raw: unknown) {
+    const item = parse(uuidSchema, itemRaw);
+    const store = parse(uuidSchema, storeRaw);
+    const b = parse(putBin, raw);
+    return this.run(Prisma.sql`SELECT warehouse_item_store_bin_save(${item}::uuid, ${store}::uuid, ${b.bin_location}::text, ${b.reason}::text) AS r`);
+  }
+
   async setting() {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin sets the bin setting." });
     return this.run<{ enabled: boolean; version: number; updated_at: string | null; updated_by: string | null }>(Prisma.sql`SELECT wh_bins_settings_json() AS r`);
