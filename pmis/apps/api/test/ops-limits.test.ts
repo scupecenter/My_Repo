@@ -120,6 +120,21 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('Ops dashboard materials top-10 sizes (migration 4014)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['dashboard.top_shortages_max', 'dashboard.by_contractor_max'].map((k) => byKey[k]?.value)).toEqual([10, 10]);
+    expect(limit('dashboard.top_shortages_max')).toBe(10);
+    expect(limit('dashboard.by_contractor_max')).toBe(10);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'dashboard.top_shortages_max': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'dashboard.top_shortages_max': 25, 'dashboard.by_contractor_max': 5 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
