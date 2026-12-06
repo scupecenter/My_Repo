@@ -5,6 +5,7 @@ import { Check, Copy, Link2, Share2, Trash2 } from 'lucide-react';
 import { useCreateShareLink, useResolveShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
 import { Dashboard } from '@/pages/Dashboard';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
 const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
@@ -38,10 +39,10 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
 
   return (
     <>
-      <button className={inMenu ? "btn justify-start" : "btn"} data-testid="dash-share-link" onClick={() => setOpen(true)}>
+      <Button className={inMenu ? "justify-start" : undefined} data-testid="dash-share-link" onClick={() => setOpen(true)}>
         <Share2 size={16} />
         {t('dashshare.share')}
-      </button>
+      </Button>
       {open && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t('dashshare.share')} data-testid="dashshare-dialog">
           <div className="card w-full max-w-md space-y-3 p-4">
@@ -61,23 +62,23 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
                   <input id="dsh-reason" data-testid="dashshare-reason" className="input mt-1 w-full" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </label>
                 <div className="flex justify-end gap-2">
-                  <button className="btn" data-testid="dashshare-cancel" onClick={close}>{t('common.cancel')}</button>
-                  <button className="btn btn-primary" data-testid="dashshare-create" disabled={reason.trim().length < 3 || create.isPending} onClick={submit}>{t('dashshare.create')}</button>
+                  <Button data-testid="dashshare-cancel" onClick={close}>{t('common.cancel')}</Button>
+                  <Button priority="primary" data-testid="dashshare-create" disabled={reason.trim().length < 3 || create.isPending} onClick={submit}>{t('dashshare.create')}</Button>
                 </div>
               </>
             ) : (
               <>
                 <div className="flex items-center gap-2">
                   <input className="input w-full" dir="ltr" readOnly value={made.url} data-testid="dashshare-url" onFocus={(e) => e.target.select()} />
-                  <button
-                    className="btn" data-testid="dashshare-copy" aria-label={t('dashshare.copy')}
+                  <Button
+                    data-testid="dashshare-copy" aria-label={t('dashshare.copy')}
                     onClick={() => void navigator.clipboard?.writeText(made.url).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); })}
                   >
                     {copied ? <Check size={16} /> : <Copy size={16} />}
-                  </button>
+                  </Button>
                 </div>
                 <p className="text-sm text-mute">{t('dashshare.made_hint')}</p>
-                <div className="flex justify-end"><button className="btn" data-testid="dashshare-done" onClick={close}>{t('common.close')}</button></div>
+                <div className="flex justify-end"><Button data-testid="dashshare-done" onClick={close}>{t('common.close')}</Button></div>
               </>
             )}
           </div>
@@ -161,9 +162,9 @@ export function ShareLinksCard() {
                 <td className="p-1">{stateOf(l)}</td>
                 <td className="p-1">
                   {!l.revoked_at && (
-                    <button className="btn btn-ghost p-1" aria-label={t('dashshare.revoke')} data-testid={`dsettings-share-revoke-${l.id}`} onClick={() => { setAsk(l); setReason(''); }}>
+                    <Button priority="ghost" className="p-1" aria-label={t('dashshare.revoke')} data-testid={`dsettings-share-revoke-${l.id}`} onClick={() => { setAsk(l); setReason(''); }}>
                       <Trash2 size={14} />
-                    </button>
+                    </Button>
                   )}
                 </td>
               </tr>
@@ -179,11 +180,11 @@ export function ShareLinksCard() {
               <input id="dsh-rev-reason" data-testid="dashshare-revoke-reason" className="input mt-1 w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
             </label>
             <div className="flex justify-end gap-2">
-              <button className="btn" data-testid="dashshare-revoke-cancel" onClick={() => setAsk(null)}>{t('common.cancel')}</button>
-              <button
-                className="btn btn-primary" data-testid="dashshare-revoke-confirm" disabled={reason.trim().length < 3 || revoke.isPending}
+              <Button data-testid="dashshare-revoke-cancel" onClick={() => setAsk(null)}>{t('common.cancel')}</Button>
+              <Button
+                priority="primary" data-testid="dashshare-revoke-confirm" disabled={reason.trim().length < 3 || revoke.isPending}
                 onClick={() => revoke.mutate({ id: ask.id, reason: reason.trim() }, { onSuccess: () => setAsk(null), onError: () => toast(t('dashshare.revoke_failed')) })}
-              >{t('dashshare.revoke')}</button>
+              >{t('dashshare.revoke')}</Button>
             </div>
           </div>
         </div>
