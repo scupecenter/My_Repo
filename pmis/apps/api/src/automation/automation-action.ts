@@ -20,7 +20,7 @@ export interface AutomationEvent {
 /** The condition: all clauses must hold (a rule that needs "any" is two rules). A field of the record, or `state`. */
 export interface AutomationClause { field: string; op: 'eq' | 'ne' | 'in' | 'gt' | 'lt' | 'filled' | 'empty' | 'changed'; value?: unknown }
 
-export type AutomationActionKind = 'notify' | 'set_field' | 'create_task' | 'propose_version';
+export type AutomationActionKind = 'notify' | 'set_field' | 'create_task' | 'propose_version' | 'assign' | 'transition' | 'create_record' | 'webhook';
 
 export interface AutomationRule {
   id: string;
@@ -30,6 +30,9 @@ export interface AutomationRule {
   on: AutomationEvent['kind'];
   when: AutomationClause[];
   actions: { kind: AutomationActionKind; params: Record<string, unknown> }[];
+  /** Optional scope: only run for this region / role code when set (checked again in the database). */
+  scope_region_id?: number | null;
+  scope_role?: string | null;
 }
 
 /** One thing an action would do. `summary` is the sentence shown in the dry run and in the log; `effect` is the opaque payload `apply` takes back. */
