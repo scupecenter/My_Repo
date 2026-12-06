@@ -12,6 +12,7 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { SmtpError, smtpSend } from './smtp';
+import { GraphError, OutlookMail } from './outlook';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -42,7 +43,7 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
  * Both write into the caller's request transaction, so a change that rolls back sends nothing. Mails leave the server from the worker (every minute
  * when JOBS_ENABLED is on, `processQueue()` in tests), with retry and back-off (setting `mail.retry_minutes`), then `dead` and an in-app notice to the
  * System Admins. Security alerts are queued by the database itself (sec_alert_raise) to every active System Admin.
- * With no SMTP_HOST the worker marks each mail `logged`: the System Log records the kind, the masked address and the subject (never the body).
+ * With mail not configured the worker marks each mail `logged`: the System Log records the kind, the masked address and the subject (never the body).
  */
 @Injectable()
 export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -50,19 +51,22 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
   private readonly cfg: MailConfig;
+  private readonly outlook: OutlookMail | null;
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
-    this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'pmis.localdomain' };
+    this.cfg = config.mail ?? { enabled: false, provider: 'smtp', host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'pmis.localdomain' };
+    this.outlook = this.cfg.provider === 'outlook' && this.cfg.outlook ? new OutlookMail(this.cfg.outlook) : null;
   }
 
   get enabled(): boolean {
     return this.cfg.enabled;
   }
 
-  /** Identifies the settings a test mail was sent with (host, port, TLS mode, sender, whether it authenticates); never a secret. */
+  /** Identifies the settings a test mail was sent with (provider, host, port, TLS mode, sender, whether it authenticates); never a secret. */
   fingerprint(): string {
     if (!this.cfg.enabled) return 'disabled';
-    return createHash('sha256').update([this.cfg.host, this.cfg.port, this.cfg.tls, this.cfg.fromAddress, this.cfg.user ?? '', this.cfg.rejectUnauthorized].join('|')).digest('hex').slice(0, 32);
+    return createHash('sha256').update([this.cfg.provider, this.cfg.host, this.cfg.port, this.cfg.tls, this.cfg.fromAddress, this.cfg.user ?? '',
+      this.cfg.outlook?.tenantId ?? '', this.cfg.outlook?.clientId ?? '', this.cfg.rejectUnauthorized].join('|')).digest('hex').slice(0, 32);
   }
 
   onApplicationBootstrap(): void {
@@ -131,30 +135,35 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
       else out.failed++;
     }
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 && out.logged === 0 ? 'failed' : 'ok', out.claimed, out.failed > 0 ? `${out.failed} mail(s) not delivered` : null,
-      { sent: out.sent, failed: out.failed, logged: out.logged, smtp: this.cfg.enabled });
+      { sent: out.sent, failed: out.failed, logged: out.logged, provider: this.cfg.provider, smtp: this.cfg.enabled });
     return out;
   }
 
   /** One attempt. Never throws; the outcome goes to mail_mark. */
   private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected'; error: string | null; messageId: string | null }> {
     if (!this.cfg.enabled) {
-      this.log.log(`mail not sent (SMTP not configured): ${m.kind} to ${maskAddress(m.to_address)}`);
+      this.log.log(`mail not sent (mail not configured): ${m.kind} to ${maskAddress(m.to_address)}`);
       return { outcome: 'logged', error: null, messageId: null };
     }
     try {
       const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
+      if (this.cfg.provider === 'outlook') {
+        if (!this.outlook) return { outcome: 'failed', error: 'Outlook mail is not configured', messageId: null };
+        await this.outlook.send({ to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'pmis'}` });
+        return { outcome: 'sent', error: null, messageId: null };
+      }
       const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'pmis'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
-      return { outcome: e instanceof SmtpError && e.permanent ? 'rejected' : 'failed', error: this.scrub(msg), messageId: null };
+      return { outcome: (e instanceof SmtpError || e instanceof GraphError) && e.permanent ? 'rejected' : 'failed', error: this.scrub(msg), messageId: null };
     }
   }
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
   private scrub(s: string): string {
     let out = s.slice(0, 300);
-    for (const secret of [this.cfg.pass, this.cfg.user]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
+    for (const secret of [this.cfg.pass, this.cfg.user, this.cfg.outlook?.clientSecret]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
     return out;
   }
 
@@ -171,10 +180,13 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     const verifiedAt = (s.verified_at as string | null) ?? null;
     return {
       enabled: this.cfg.enabled,
+      provider: this.cfg.provider,
       // the channel is described as working only after a test mail went out with these settings (owner answer Q167)
       state: !this.cfg.enabled ? 'disabled' : n('dead_24h') > 0 ? 'failing' : verifiedAt ? 'verified' : 'unverified',
       settings: this.cfg.enabled
-        ? { host: this.cfg.host, port: this.cfg.port, tls: this.cfg.tls, from: this.cfg.fromHeader, auth: !!this.cfg.user, verify_certificate: this.cfg.rejectUnauthorized }
+        ? this.cfg.provider === 'outlook'
+          ? { host: 'graph.microsoft.com', port: 443, tls: 'tls' as const, from: this.cfg.fromHeader, auth: true, verify_certificate: true }
+          : { host: this.cfg.host, port: this.cfg.port, tls: this.cfg.tls, from: this.cfg.fromHeader, auth: !!this.cfg.user, verify_certificate: this.cfg.rejectUnauthorized }
         : null,
       verified_at: verifiedAt,
       counts: { queued: n('queued'), retrying: n('retrying'), sending: n('sending'), dead: n('dead'), dead_24h: n('dead_24h'), sent_24h: n('sent_24h'),
@@ -187,9 +199,12 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
   /** Sends a test mail to the caller now, inside the request, and answers the outcome (System Admin; audited). */
   async test(auth: AuthContext) {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
-    if (!this.cfg.enabled) throw new ProblemException(422, 'mail_not_configured', { detail: 'SMTP is not configured on the server (SMTP_HOST and SMTP_FROM in the env file).' });
+    if (!this.cfg.enabled) throw new ProblemException(422, 'mail_not_configured', { detail: this.cfg.provider === 'outlook'
+      ? 'Outlook mail is not configured on the server (OUTLOOK_TENANT_ID, OUTLOOK_CLIENT_ID, OUTLOOK_CLIENT_SECRET and OUTLOOK_SENDER in the env file).'
+      : 'SMTP is not configured on the server (SMTP_HOST and SMTP_FROM in the env file).' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
-    const text = `This is a test mail of GSDN Workspace, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام GSDN Workspace.\n\nServer: ${this.cfg.host}:${this.cfg.port} (${this.cfg.tls})\nTime: ${new Date().toISOString()}`;
+    const server = this.cfg.provider === 'outlook' ? `Outlook (Microsoft 365, sender ${this.cfg.fromAddress})` : `${this.cfg.host}:${this.cfg.port} (${this.cfg.tls})`;
+    const text = `This is a test mail of GSDN Workspace, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام GSDN Workspace.\n\nServer: ${server}\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint()}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);

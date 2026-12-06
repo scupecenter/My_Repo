@@ -141,11 +141,16 @@ never the body).
 | `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `/etc/gsdn-pmis/relay-ca.pem` |
 | `SMTP_ALLOW_PLAIN_AUTH` | `true` allows a password over `SMTP_TLS=none` (a relay on the same host only) | (empty) |
 | `SMTP_TIMEOUT_MS`, `SMTP_HELO_NAME` | Optional: time-out per step (15000) and the EHLO name | `pmis.aljeel.local` |
+| `MAIL_PROVIDER` | `smtp` (the internal relay, the default) or `outlook` (Microsoft 365: the outbox worker sends through Microsoft Graph sendMail instead of the relay) | `outlook` |
+| `OUTLOOK_TENANT_ID`, `OUTLOOK_CLIENT_ID`, `OUTLOOK_CLIENT_SECRET` | The Microsoft Entra app registration (application permission `Mail.Send`); all three are required when `MAIL_PROVIDER=outlook`. The secret is never logged and never shown on screen | |
+| `OUTLOOK_SENDER` | The mailbox the mail is sent as (address or `Name <address>`) | `GSDN Workspace <pmis-noreply@aljeel.ly>` |
+| `OUTLOOK_TIMEOUT_MS` | Optional: time-out per Graph call (15000) | |
 | `APP_BASE_URL` | Base of the links in mails; empty = `APP_URL` | `https://pmis.aljeel.local` |
 | `LOG_ANCHOR_DIR` | Where the nightly integrity check appends the chain heads (written by the installer: `/var/lib/gsdn-pmis/log-anchors`) | |
 
 After filling them: `sudo systemctl restart gsdn-pmis-api`, then **Logs → Mail delivery → Send a test mail to me**. The channel reads
-"Verified" only after a test mail went out with the current settings. A failed mail is retried after 1, 5, 15, 60 and 240 minutes (setting
+"Verified" only after a test mail went out with the current settings. The screen shows which provider is in use (SMTP relay or Outlook); switching
+provider changes the fingerprint, so the channel reads "Not yet verified" again until a test mail goes out with the new settings. A failed mail is retried after 1, 5, 15, 60 and 240 minutes (setting
 `mail.retry_minutes`), then given up; the System Admins are told in-app and `GET /api/v1/health` reports `mail: failing` for an external monitor.
 
 The files in `LOG_ANCHOR_DIR` are the reference that shows a rewrite of the whole Audit Log or security log chain by someone with database
