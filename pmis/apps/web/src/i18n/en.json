@@ -4169,6 +4169,9 @@
       }
     },
     "no_access": "No access to this.",
+    "na_short": "n/a",
+    "na_hint": "Not available: there is no data for this figure. This is not 0.",
+    "empty_filtered": "No sites match the filters of this view.",
     "card_tools": {
       "csv": "Export this card as CSV",
       "note": "Card note",
