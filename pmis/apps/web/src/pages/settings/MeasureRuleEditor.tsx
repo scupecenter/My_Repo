@@ -4,6 +4,7 @@ import { useStartEvents } from '@/api/settings';
 import { EMPTY_RULE, parseRule, RULE_METHODS, ruleErrors, serializeRule, type Rule, type RuleMethod } from '@/lib/measureRule';
 import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 /**
  * The measure rule of one weight item as fields (Gap 1 of the Settings review): how the dashboard counts the item, which tasks of the workflow in force it
@@ -43,12 +44,10 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
               </li>
             ))}
           </ul>
-          <label className="block text-xs font-semibold">{label('plan')}
-            <Select className="input mt-1 font-normal" data-testid={`weights-item-plan-${code}`} value={rule.plan} disabled={disabled} onChange={(e) => set({ plan: e.target.value })}>
-              <option value="">{label('plan_none')}</option>
-              {milestones.map((m) => <option key={m.code} value={m.code}>{m.code}</option>)}
-            </Select>
-          </label>
+          <span className="block text-xs font-semibold">{label('plan')}
+            <span className="mt-1 block"><ChooserSelect testid={`weights-item-plan-${code}`} label={label('plan')} value={rule.plan} disabled={disabled} onChange={(v) => set({ plan: v })} placeholder={label('plan_none')} noneLabel={label('plan_none')}
+              options={milestones.map((m) => ({ id: m.code, label: m.code }))} /></span>
+          </span>
         </>
       )}
       {rule?.method === 'register' && (

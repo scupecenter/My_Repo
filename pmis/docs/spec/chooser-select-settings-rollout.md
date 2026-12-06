@@ -13,3 +13,26 @@ As-built record of draft PR #1862 (branch `feat/select-chooser-settings-1-r`), w
 
 - This is slice 1 only. The DS-4 stage-2b note (see `docs/spec/ds4-e3-one-choice-controls.md`, the HANDOVER entry of 2026-11-29) counts about 246 data-driven native selects on 115 screens to move to the Chooser; five screens are converted here, the rest remain on `Select`.
 - Everything listed as unfinished in the base branch carries over, including the 37 raw `<select` elements that the new lint rule flags.
+
+# Slice 2 (rollout PR A): general settings screens
+
+As-built record of rollout PR A (branch `feat/select-chooser-rollout-a`), stacked on #1862. It moves every remaining data-driven select on these screens to `ChooserSelect`; fixed short lists keep the plain `Select`, unchanged.
+
+- `Chooser` and `ChooserSelect` gain an optional `disabled` prop, drawn as a disabled input that does not open (needed by locked choices, for example the kind of a saved alert rule and the list-column picker before a register is chosen).
+- `settings/AlertRules.tsx`: kind, module, register (three conditional variants), date field and KPI become `ChooserSelect`. The comparison operator and auto-snag scope keep `Select` (fixed lists). Two raw `<select` stragglers on this screen move with it: the result_failed register becomes `ChooserSelect`, the auto-snag scope becomes the shared `Select`.
+- `settings/DeriveRules.tsx`: target register, source register, source field (the external-party entry stays its first option) and link field become `ChooserSelect`.
+- `settings/GecolOrderWarnings.tsx`: the add-step picker and the billing-after field become `ChooserSelect`.
+- `settings/GoalsSettings.tsx`: metric and region become `ChooserSelect`; the period keeps `Select` (fixed list).
+- `settings/HomeScreenCard.tsx`: the home-screen picker (choices come from the signed-in user's navigation) becomes `ChooserSelect`.
+- `settings/IssueTaskMap.tsx`: category and blocker reason become `ChooserSelect`.
+- `settings/Lists.tsx`: the bind-panel register and field pickers and the parent-list / parent-value fields become `ChooserSelect`; value type and status keep `Select` (fixed lists).
+- `settings/PmSchedulesSettings.tsx`: the register and template-field pickers become `ChooserSelect`; the unit keeps `Select` (fixed list).
+- `settings/MatrixCoverage.tsx`: the module filter becomes `ChooserSelect`.
+- `settings/MatrixSimulate.tsx`: the site and what-to-check pickers become `ChooserSelect`; the task/register kind keeps `Select` (fixed list).
+- `settings/MeasureRuleEditor.tsx`: the milestone plan becomes `ChooserSelect`; the rule method keeps `Select` (fixed list).
+- Tests updated to the Chooser interaction (open, then click the option): `settings/AlertRules.test.tsx`, `settings/Lists.panels.test.tsx`, `pages/p4c.test.tsx`, `pages/matrixSimulate.test.tsx`.
+
+## Unfinished at this head
+
+- The remaining groups of the rollout (settings rules/studio/workflow, register and grid screens, sites/tasks/warehouse, dashboard/people/library) stay on `Select` for their data-driven lists and land as rollout PRs B to E.
+- Everything listed as unfinished in the base branches carries over, including the raw `<select` elements outside the screens above.

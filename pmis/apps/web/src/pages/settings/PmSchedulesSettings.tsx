@@ -12,6 +12,7 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { DateInput } from '@/components/DateInput';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 import { Switch } from '@/components/ui';
 
 const UNITS = ["week", "month"] as const;
@@ -76,10 +77,9 @@ export function PmSchedulesSettings() {
                   <input className="input w-full" dir="rtl" data-testid={`pm-name-ar-${g.id}`} value={g.name_ar ?? ""} maxLength={120} onChange={(e) => change(i, { name_ar: e.target.value || null })} /></label>
               </div>
               <div className="grid gap-2 md:grid-cols-4">
-                <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.register")}</span>
-                  <Select className="input w-full" data-testid={`pm-register-${g.id}`} value={g.register_key} onChange={(e) => change(i, { register_key: e.target.value, data: {}, record_type: null })}>
-                    {s.catalogue.registers.map((r) => <option key={r.key} value={r.key}>{(ar && r.name_ar) || r.name_en}</option>)}
-                  </Select></label>
+                <div className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.register")}</span>
+                  <ChooserSelect testid={`pm-register-${g.id}`} label={t("pm.register")} value={g.register_key} onChange={(v) => change(i, { register_key: v, data: {}, record_type: null })} placeholder={t("pm.register")}
+                    options={s.catalogue.registers.map((r) => ({ id: r.key, label: (ar && r.name_ar) || r.name_en }))} /></div>
                 <div className="block space-y-1 md:col-span-1"><span className="text-xs font-semibold text-mute">{t("pm.site")}{siteScoped ? " *" : ""}</span>
                   <SiteCell id={g.site_id} onChange={(x) => change(i, { site_id: x?.id ?? null })} /></div>
                 <div className="flex items-end gap-2">
@@ -96,10 +96,8 @@ export function PmSchedulesSettings() {
                 <div className="text-xs font-semibold text-mute">{t("pm.template")}</div>
                 {entries.map(([code, v]) => (
                   <div key={code} className="flex flex-wrap items-center gap-2" data-testid={`pm-field-${g.id}-${code}`}>
-                    <Select className="input" aria-label={t("pm.field")} value={code} onChange={(e) => { const d = { ...g.data }; delete d[code]; d[e.target.value] = v; change(i, { data: d }); }}>
-                      {fields.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
-                      {!fields.some((f) => f.code === code) && <option value={code}>{code}</option>}
-                    </Select>
+                    <ChooserSelect testid={`pm-field-sel-${g.id}-${code}`} label={t("pm.field")} value={code} onChange={(nc) => { const d = { ...g.data }; delete d[code]; d[nc] = v; change(i, { data: d }); }} placeholder={t("pm.field")}
+                      options={[...fields.map((f) => ({ id: f.code, label: fieldLabel(f, i18n.language) })), ...(!fields.some((f) => f.code === code) ? [{ id: code, label: code }] : [])]} />
                     <input className="input min-w-40 flex-1" aria-label={t("pm.value")} value={typeof v === "string" ? v : String(v ?? "")} onChange={(e) => change(i, { data: { ...g.data, [code]: e.target.value } })} />
                     <button className="btn" aria-label={t("pm.remove_field")} onClick={() => { const d = { ...g.data }; delete d[code]; change(i, { data: d }); }}><Trash2 size={14} aria-hidden="true" /></button>
                   </div>

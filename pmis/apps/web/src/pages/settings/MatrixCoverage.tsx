@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { useMatrixCoverage } from '@/api/sites';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { QueryFallback } from '@/components/States';
-import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
@@ -40,9 +39,10 @@ export function MatrixCoverageScreen() {
         <label className="flex items-center gap-1">{t('matrixCoverage.region')}
 <ChooserSelect testid="mc-region" label={t('matrixCoverage.region')} value={region} onChange={setRegion} placeholder={t('matrixCoverage.all')} noneLabel={t('matrixCoverage.all')} options={d.regions.map((r) => ({ id: String(r.id), label: regionName(r.id) }))} />
         </label>
-        <label className="flex items-center gap-1">{t('matrixCoverage.module')}
-          <Select className="input" value={mod} onChange={(e) => setMod(e.target.value)} data-testid="mc-module"><option value="">{t('matrixCoverage.all')}</option>{modules.map((m) => <option key={m} value={m}>{m}</option>)}</Select>
-        </label>
+        <span className="flex items-center gap-1">{t('matrixCoverage.module')}
+          <ChooserSelect testid="mc-module" label={t('matrixCoverage.module')} value={mod} onChange={setMod} placeholder={t('matrixCoverage.all')} noneLabel={t('matrixCoverage.all')}
+            options={modules.map((m) => ({ id: m, label: m }))} />
+        </span>
         <Link className="link ms-auto" to="/admin/matrix" data-testid="mc-open-matrix">{t('matrixCoverage.open_matrix')}</Link>
       </div>
       {rows.length === 0 ? <p className="text-sm text-mute" data-testid="mc-none">{t('matrixCoverage.none')}</p> : (
