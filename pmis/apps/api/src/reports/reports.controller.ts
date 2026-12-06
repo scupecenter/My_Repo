@@ -4,6 +4,7 @@ import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import type { AuthContext } from '../auth/auth.types';
 import { PdfService } from '../pdf/pdf.service';
 import { ExportAction } from '../security/export-lock';
@@ -117,9 +118,7 @@ export class ReportsController {
   @Post('reports/:key/send-contacts/preview-file')
   async previewContactsFile(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const f = await this.svc.previewContactsFile(auth, key, body);
-    res.setHeader('Content-Type', f.mime);
-    res.setHeader('Content-Disposition', `inline; filename="${f.filename}"`);
-    res.setHeader('Cache-Control', 'no-store');
+    downloadHeaders(res, { name: f.filename, contentType: f.mime, inline: true });
     return new StreamableFile(f.buffer);
   }
 
@@ -137,9 +136,7 @@ export class ReportsController {
     await this.svc.requireFormat('pdf');
     const run = await this.svc.run(auth, key, body);
     const buf = await this.pdf.renderHtml(reportHtml(run, await this.svc.logoDataUri(run)), { orientation: 'landscape', title: run.title_en });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.pdf"`);
-    res.setHeader('Cache-Control', 'no-store');
+    downloadHeaders(res, { name: `${run.key}-${run.as_of.slice(0, 10)}.pdf`, contentType: 'application/pdf' });
     return new StreamableFile(buf);
   }
 }
