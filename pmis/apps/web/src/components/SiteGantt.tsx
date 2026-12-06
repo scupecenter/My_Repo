@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
-import { buildGantt, linkModel, pos, whatIf } from '@/lib/gantt';
+import { buildGantt, linkModel, pos, rowDay, whatIf } from '@/lib/gantt';
+import { computeCpm, type CpmDep } from '@/lib/cpm';
 import { useProposeMilestoneDate, useProposeStageLink, useSiteStageLinks } from '@/api/sites';
 import { downloadGantt, ganttSvg, ZOOMS, zoomWidth, type GanttZoom } from '@/lib/ganttExport';
 import { loadPref, savePref } from '@/lib/localPref';
@@ -72,6 +73,23 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const depOf = (code: string) => m.deps.find((d) => d.to === code);
   const crit = m.critical;
   const isCrit = (code: string) => crit.codes.includes(code);
+  // CPM float (migration 8107): each dated stage is a finish point (zero duration, not before its
+  // date); stages wait for the one before (FS) and drawn links add their stored type and lag.
+  // Total float is then the days a stage may slip before it pushes its successor or the finish.
+  // Display only: nothing is saved and no date changes.
+  const datedRows = m.rows.filter((r) => rowDay(r) !== null);
+  const origin = datedRows.length ? Math.min(...datedRows.map((r) => rowDay(r)!)) : 0;
+  const cpmDeps: CpmDep[] = datedRows.slice(1).map((r, i) => ({ from: datedRows[i]!.code, to: r.code, type: 'FS' as const, lagDays: 0 }));
+  for (const l of linksQ.data ?? []) {
+    if (datedRows.some((r) => r.code === l.from_code) && datedRows.some((r) => r.code === l.to_code)) {
+      cpmDeps.push({ from: l.from_code, to: l.to_code, type: l.dep_type ?? 'FS', lagDays: l.lag_days ?? 0 });
+    }
+  }
+  const cpm = computeCpm(
+    datedRows.map((r) => ({ code: r.code, durationDays: 0, notBefore: rowDay(r)! - origin, baselineFinish: r.baseline === null ? null : r.baseline - origin })),
+    cpmDeps,
+  );
+  const floatOf = (code: string) => (cpm.cycle ? undefined : cpm.rows.find((x) => x.code === code));
   const width = zoomWidth(sm, zoom);
   const iso = (d: number) => new Date(d * 86_400_000).toISOString().slice(0, 10);
   const driverRow = crit.driver ? m.rows.find((r) => r.code === crit.driver) : null;
@@ -222,6 +240,12 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                     <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, wi.moved[r.code]!)}%` }} />
                   )}
                 </span>
+                {floatOf(r.code) && (
+                  <span data-testid={`gantt-float-${r.code}`} data-total-float={floatOf(r.code)!.totalFloat} data-free-float={floatOf(r.code)!.freeFloat}
+                    title={t('gantt.cpm_free_float', { days: floatOf(r.code)!.freeFloat })} className="shrink-0 text-xs text-mute">
+                    {t('gantt.cpm_total_float', { days: floatOf(r.code)!.totalFloat })}
+                  </span>
+                )}
               </li>
             );
           })}
