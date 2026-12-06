@@ -54,4 +54,3 @@ export function initAdmin() {
     ] as MockDeleted[],
   };
 }
-export type AdminDb = ReturnType<typeof initAdmin>;

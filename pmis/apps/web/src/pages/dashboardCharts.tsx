@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { EChart, type Palette } from "@/components/EChart";
-import { Card, num } from "./dashboardBits";
+import { num } from "./dashboardBits";
 import type { components } from "@/api/schema";
 
 type Dash = components["schemas"]["Dashboard"];
@@ -10,16 +10,6 @@ const STATUSES = ["completed", "in_progress", "on_hold", "not_started"] as const
 /** A tile too small for its text shows no label (the tooltip still names it): below this share of all sites. Text that is wider than its tile is cut with an ellipsis. */
 export const TREEMAP_MIN_LABEL_SHARE = 0.04;
 export const treemapLabelText = (name: string, value: number, total: number): string => (total > 0 && value / total >= TREEMAP_MIN_LABEL_SHARE ? name : "");
-
-/** Treemap (sites by region and status) and funnel (sites per milestone): two views of the numbers the dashboard already returns (no new request). */
-export function SitesTreemapCard({ d }: { d: Dash }) {
-  const { t } = useTranslation();
-  return (
-    <Card title={t("dash.charts.treemap_title")} testid="dash-treemap" aside={<span className="text-xs text-mute" title={t("dash.charts.treemap_hint")}>ⓘ</span>}>
-      <SitesTreemapBody d={d} />
-    </Card>
-  );
-}
 
 /** The treemap without its card, so it can sit inside Region health as one of its styles (DB-M). */
 export function SitesTreemapBody({ d }: { d: Dash }) {
@@ -63,15 +53,6 @@ export function SitesTreemapBody({ d }: { d: Dash }) {
         </>
       )}
     </>
-  );
-}
-
-export function PipelineFunnelCard({ d }: { d: Dash }) {
-  const { t } = useTranslation();
-  return (
-    <Card title={t("dash.charts.funnel_title")} testid="dash-funnel" aside={<span className="text-xs text-mute" title={t("dash.charts.funnel_hint")}>ⓘ</span>}>
-      <PipelineFunnelBody d={d} />
-    </Card>
   );
 }
 

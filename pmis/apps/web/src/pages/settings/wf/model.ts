@@ -7,7 +7,6 @@ export type G = { code: string; name_en: string; name_ar?: string | null; from_m
 
 /** What the signed-in user may do on the shown version, and why not (a banner text), plus whether a write is in flight. */
 export type Can = { edit: boolean; struct: boolean; why: string | null; busy: boolean };
-export type Sel = { kind: 'task' | 'gate'; code: string } | null;
 
 /** The tasks that wait for `code`. */
 export const successorsOf = (all: P[], code: string): string[] => all.filter((x) => (x.predecessors ?? []).includes(code)).map((x) => x.task_code);

@@ -27,8 +27,6 @@ export const useSetMediaSettings = () => {
 export type MediaGeoSettings = S['MediaGeoSettings'];
 export type MediaGeoSettingsInput = S['MediaGeoSettingsInput'];
 export type MediaGeoStatus = S['MediaGeoStatus'];
-/** The location block of a gallery item (contract 0.15.539); null until the image is scanned. */
-export type MediaGeo = NonNullable<MediaItem['geo']>;
 export type MediaSite = { id: string; code?: string | null; name?: string | null; region_id?: number | null; latitude?: number | null; longitude?: number | null };
 export const useMediaGeoSettings = () => useQuery({ queryKey: ['media-geo-settings'], queryFn: () => api.get<MediaGeoSettings>('/media/geo/settings') });
 export const useSetMediaGeoSettings = () => {

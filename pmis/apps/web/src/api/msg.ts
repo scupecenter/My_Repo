@@ -8,8 +8,6 @@ import type {
 } from './types';
 
 const LIVE = { 'X-PMIS-Live': '1' };
-/** Fallback of the menu polling interval (the setting ui.features polling.menu_seconds, 0.15.849). Timer-driven polls never count as user activity. */
-export const POLL_MS = 60_000;
 type Snap = { rollback: () => void };
 
 // ------------------------------------------------------------------ messages
