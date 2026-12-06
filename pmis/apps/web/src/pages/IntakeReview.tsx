@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useDecideIntake, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { Button, StatusChip } from '@/components/ui';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
@@ -58,12 +59,12 @@ export function IntakeReview() {
         <label className="text-sm">{t('tmap.review_names')}
           <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => setNames(e.target.value)} />
         </label>
-        <button className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</button>
+        <Button type="submit" priority="primary" className="self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</Button>
       </form>
       <div role="tablist" className="flex flex-wrap items-center gap-1">
         {STATUSES.map((s) => (
-          <button key={s} role="tab" aria-selected={status === s} data-testid={`intake-status-${s}`} className={`btn px-2 py-1 text-xs ${status === s ? 'btn-primary' : ''}`}
-            onClick={() => { setStatus(s); setSel({}); }}>{t(`tmap.review_status_${s}`)} ({q.data.counts[s] ?? 0})</button>
+          <Button key={s} role="tab" aria-selected={status === s} data-testid={`intake-status-${s}`} size="sm" priority={status === s ? 'primary' : 'secondary'}
+            onClick={() => { setStatus(s); setSel({}); }}>{t(`tmap.review_status_${s}`)} ({q.data.counts[s] ?? 0})</Button>
         ))}
       </div>
       {pending && items.length > 0 && (
@@ -71,12 +72,12 @@ export function IntakeReview() {
           <label className="min-w-[14rem] flex-1 text-sm">{t('mi.reason')}
             <input className="input mt-1 w-full" data-testid="intake-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
-          <button className="btn btn-primary px-3 py-1 text-sm" data-testid="intake-accept-pre" disabled={decide.isPending || !pre.length || reason.trim().length < 3}
-            onClick={() => run({ action: 'accept', reason })}>{t('tmap.review_accept_pre', { n: pre.length })}</button>
-          <button className="btn px-3 py-1 text-sm" data-testid="intake-accept-sel" disabled={decide.isPending || !chosen.length || reason.trim().length < 3}
-            onClick={() => run({ action: 'accept', ids: chosen.map((r) => r.id), reason })}>{t('tmap.review_accept_sel', { n: chosen.length })}</button>
-          <button className="btn px-3 py-1 text-sm" data-testid="intake-reject-sel" disabled={decide.isPending || !chosen.length || reason.trim().length < 3}
-            onClick={() => run({ action: 'reject', ids: chosen.map((r) => r.id), reason })}>{t('tmap.review_reject_sel', { n: chosen.length })}</button>
+          <Button priority="primary" className="px-3 py-1 text-sm" data-testid="intake-accept-pre" disabled={decide.isPending || !pre.length || reason.trim().length < 3}
+            onClick={() => run({ action: 'accept', reason })}>{t('tmap.review_accept_pre', { n: pre.length })}</Button>
+          <Button className="px-3 py-1 text-sm" data-testid="intake-accept-sel" disabled={decide.isPending || !chosen.length || reason.trim().length < 3}
+            onClick={() => run({ action: 'accept', ids: chosen.map((r) => r.id), reason })}>{t('tmap.review_accept_sel', { n: chosen.length })}</Button>
+          <Button className="px-3 py-1 text-sm" data-testid="intake-reject-sel" disabled={decide.isPending || !chosen.length || reason.trim().length < 3}
+            onClick={() => run({ action: 'reject', ids: chosen.map((r) => r.id), reason })}>{t('tmap.review_reject_sel', { n: chosen.length })}</Button>
         </div>
       )}
       {errs.length > 0 && <ul className="text-sm text-lateInk" role="alert">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}
@@ -94,7 +95,7 @@ export function IntakeReview() {
                   <td className="p-2">{top ? `${top.label} (${top.code})` : '—'}</td>
                   <td className="p-2">{r.top_score ?? '—'}</td>
                   <td className="p-2 text-mute">{top ? t(`tmap.review_why_${top.reason}`) : ''}</td>
-                  <td className="p-2"><span className={`chip ${r.preselected ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.review_decision_${r.decision}`)}</span></td>
+                  <td className="p-2"><StatusChip tone={r.preselected ? 'done' : 'late'}>{t(`tmap.review_decision_${r.decision}`)}</StatusChip></td>
                 </tr>
               );
             })}
