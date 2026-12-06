@@ -163,7 +163,7 @@ The config is at LD L917–L930.
     - D67 sets CW 17 steps, TE 22 and Post-HOTO 3 (DF-16).
     - Done means approved (DF-01).
     - The `Scope = Done + Pending + Not Due` check applies (DB-01).
-    - No endpoint (G-D12).
+    - No endpoint (G-D12). Built as the card `checkpoints` from the pipeline the dashboard loads, with the wording mapping in dashboard-card-registry.md (migration 7206).
 - **SC-14, Regions heat:** OV-14 limited to the section milestones (G-D06).
 
 ### 4.3 Tab 3, Schedule (LD L1041)
@@ -328,7 +328,7 @@ They are listed so that the P3 backlog is complete (BP §06 dict rows 540–570)
 |---|---|
 | G-D01 | The dashboard endpoints accept only `region_id`, `scenario` and `exclude_overrides`. The legacy filters Phase, Batch, Cluster, Site Type, Tower Owner, Contractor and Vendor are missing, and so are the `from` window (Q34) and, on `/sites`, phase, site type, tower owner, contractor and vendor |
 | G-D02 | `MilestonePipelineNode` has completed, in_progress, late and not_started, but no `plan` (baseline due by today), no "in work" (gate open) vs "waiting" (gate closed) split, no overdue-open vs achieved-late split ("late" is undefined), no `period`, no avg or median variance, and no baseline-missing count |
-| G-D03 | No time series: weekly cumulative actual and baseline per milestone, forecast (ECD and rate), weekly throughput, and snapshots for KPIs other than Project Status |
+| G-D03 | No time series: weekly cumulative actual and baseline per milestone, forecast (ECD and rate), weekly throughput, and snapshots for KPIs other than Project Status | **Built for OV-10 and SC-08 by `GET /dashboard/burnup` (migration 7204); OV-07 uses the same series; SC-09, SC-16, SC-17 and the other snapshots stay open.**
 | G-D04 | No "decisions required" endpoint |
 | G-D05 | `SiteListItem` lacks latitude and longitude, site type, contractor, vendor, days in step, behind-baseline days and the open issue, all needed by the map, the register and the lists. **The map part is closed (0.14.5):** `GET /dashboard/site-map` carries coordinates, the current stream and milestone, On-Air reached, late tasks and the baseline signal; the rest stays open for the register and the lists |
 | G-D06 | `RegionKpi.by_milestone` has reached counts only. The heat needs applicable and plan counts per region × milestone |
