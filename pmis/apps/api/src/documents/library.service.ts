@@ -226,6 +226,7 @@ export class LibraryService {
   async saveDeleteSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     const version = parseIfMatch(ifMatch);
     await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
     const { reason: why, ...b } = parse(deleteSettingsBody, raw);
     const rows = await this.call(() => this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
       Prisma.sql`SELECT admin_set_document_library_delete_settings(${JSON.stringify(b)}::jsonb, ${why}::text, ${version}::int) AS r`));
@@ -247,7 +248,7 @@ export class LibraryService {
     const current = await this.read(rawId);
     if (current.version !== version) throw new ProblemException(412, 'precondition_failed', { detail: 'The document changed. Reload and try again.' });
     const settingRows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT document_library_delete_settings_json() AS r`); const settings = settingRows[0]?.r;
-    if (settings?.require_step_up !== false) await this.stepUp.require(auth);
+    await this.stepUp.require(auth); // step-up for final deletion cannot be disabled by settings
     if (settings?.require_typed_code !== false && b.confirm_code !== current.body.code) {
       throw problems.validation([{ path: '/confirm_code', code: 'invalid', message: 'Type the document code exactly to confirm.' }]);
     }
