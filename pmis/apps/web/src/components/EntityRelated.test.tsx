@@ -5,7 +5,7 @@ import '@/i18n';
 import { EntityRelated, EntityRelatedButton } from './EntityRelated';
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isError: false }));
-vi.mock('@/api/entityRelated', () => ({ useEntityRelated: () => state }));
+vi.mock('@/api/entityRelated', () => ({ useEntityRelated: () => state, useEntityRelatedGroup: () => ({ data: undefined, isLoading: false, isError: false }) }));
 
 const r = () => render(<MemoryRouter><EntityRelated kind="site" id="s1" /></MemoryRouter>);
 
@@ -33,5 +33,18 @@ describe('EntityRelated', () => {
     expect(screen.queryByTestId('rel-btn-dialog')).toBeNull();
     fireEvent.click(screen.getByTestId('rel-btn'));
     expect(screen.getByTestId('entity-related-empty')).toBeInTheDocument();
+  });
+});
+
+describe('EntityRelated show all (L-A2)', () => {
+  it('shows a Show all button only on a group with more rows than listed', () => {
+    state.isError = false;
+    state.data = [
+      { group: 'task', register_key: null, count: 7, truncated: false, items: [{ id: 't1', title: 'A1', state: null, href: null }] },
+      { group: 'snag', register_key: null, count: 1, truncated: false, items: [{ id: 's1', title: 'S1', state: null, href: null }] },
+    ];
+    r();
+    expect(screen.getByTestId('entity-related-all-task')).toBeInTheDocument();
+    expect(screen.queryByTestId('entity-related-all-snag')).toBeNull();
   });
 });
