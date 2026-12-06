@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, ClipboardList, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -9,9 +9,10 @@ import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
 import type { TaskSummary } from '@/api/types';
+import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
-import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
@@ -24,7 +25,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'forms' | 'queue';
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -147,6 +148,17 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
   }
+  /** A filled form (0.15.1506): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
+  async function addForm(d: FormDraft): Promise<boolean> {
+    if (!store || !siteId) return false;
+    const code = sites.find((s) => s.id === siteId)?.code ?? '';
+    const r = await enqueue(store, { kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, photos: d.photos, capturedAt: new Date().toISOString() }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -164,6 +176,7 @@ export function Field() {
   const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
+    { key: 'forms', label: t('field.forms_title'), icon: ClipboardList, badge: 0 },
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -190,6 +203,14 @@ export function Field() {
           </div>
         ))}
       </section>}
+
+      {tab === 'forms' && <div className="space-y-3" data-testid="field-forms-tab">
+        <select className="input" aria-label={t('field.pick_site')} data-testid="field-forms-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
+          <option value="">{t('field.pick_site')}</option>
+          {sitesByDistance.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
+        </select>
+        <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />
+      </div>}
 
       {tab === 'tasks' && <section className="card space-y-2 p-4" data-testid="field-tasks">
         <h2 className="font-bold">{t('field.tasks_title')}</h2>

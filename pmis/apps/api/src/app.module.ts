@@ -226,6 +226,8 @@ import { DataQualityController } from './data-quality/data-quality.controller';
 import { DataQualityService } from './data-quality/data-quality.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
+import { FieldFormsController } from './field-forms/field-forms.controller';
+import { FieldFormsService } from './field-forms/field-forms.service';
 import { MediaGeoController } from './media/geo.controller';
 import { GeoService } from './media/geo.service';
 import { MediaExportService } from './media/media-export.service';
@@ -375,6 +377,7 @@ GuestAccessController,
       OnAirBoardController, // 0.15.896 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
+      FieldFormsController, // field forms (own line)
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
@@ -443,6 +446,7 @@ GuestAccessService,
       DashboardFinanceService, // 0.15.206 (own line)
       MediaService, // 0.15.292
       GeoService, // 0.15.539 (own line)
+      FieldFormsService, // field forms (own line)
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)

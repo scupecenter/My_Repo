@@ -110,6 +110,8 @@ const fresh = () => ({
   identity: initIdentity(),
   /** 0.15.97 (migration 0242): Settings, Screens, Login page (setting ui.login_page). */
   loginPage: initLoginPage(),
+  fieldForms: initFieldForms(),
+  fieldFormRows: [] as FieldFormRow[],
   capacityPlan: initCapacityPlan(),
   /** ENG-12 (migration 1452): the weekly timesheet mock - weeks by start day, entries by task|day, the one running timer. Here so a page reload keeps them. */
   time12: {
@@ -214,6 +216,14 @@ function initCapacityPlan(): CapacityState {
 export const capacityPlan = () => (db().capacityPlan ??= initCapacityPlan());
 /** 0828: the background image slots (1 to 6) kept by the mock; the bytes stay in uiAssetBytes. */
 export const loginBgSlots = () => { const c = loginPage() as unknown as { bg_slots?: { slot: number; version: number; mime: string; enabled: boolean }[] }; return (c.bg_slots ??= []); }
+type FieldFormKindRec = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice' | 'check'; required: boolean; options: string[]; photo?: 'none' | 'optional' | 'required' }[] };
+export type FieldFormRow = { id: string; client_id: string; site_id: string; form_code: string; answers: Record<string, unknown>; signature: string | null; photos?: Record<string, string>; signer_name: string | null; captured_at: string; submitted_at: string; submitted_by: { id: string; display_name: string; employee_id: string | null } | null };
+function initFieldForms() {
+  return { forms: [] as FieldFormKindRec[], version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null } };
+}
+/** 0.15.1506: the field form kinds and the filled forms (older saved mock states have none). */
+export const fieldForms = () => (db().fieldForms ??= initFieldForms());
+export const fieldFormRows = () => (db().fieldFormRows ??= []);
 /** 0.15.97: the login page settings (older saved mock states have none). */
 export const loginPage = () => { const c = (db().loginPage ??= initLoginPage()); for (const [k, v] of Object.entries(initLoginCard())) if (!(k in c)) (c as Record<string, unknown>)[k] = v; return c; };
 /** 0.15.97: the public door answers only what the signed-out pages render (login_page_public). */

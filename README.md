@@ -23,6 +23,7 @@ The system models the standard telecom site-delivery pipeline:
 
 ## Key Features
 
+- **Visit checklists**: tick-list items with a photo per item in the offline field forms, set in Settings > Documents > Form templates reading of Field forms (EN/AR). Plan `pmis/docs/plans/2026-11-29-visit-checklists.md`.
 - **Workflow engine** with a three-level approval chain on every task, SLA calendars, deadline gates, and escalation.
 - **Regional, row-level security**: every query is filtered by the user's regions and role directly in the database.
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
@@ -147,3 +148,4 @@ Row-level security on every table, least-privilege database roles, audited confi
 ## License
 
 Private and proprietary. All rights reserved. No license is granted to use, copy, modify, or distribute this software without written permission from the owner.
+- **Field mode forms and visit checklists**: admin-defined offline forms with a signature and tick-list items with a photo per item, filled on site and sent once with the field queue (customer texts `pmis/docs/customer/05-field-mode.md` and `pmis/docs/customer/visit-checklists.md`).
