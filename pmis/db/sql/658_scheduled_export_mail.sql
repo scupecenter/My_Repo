@@ -68,7 +68,7 @@ BEGIN
     FROM public.settings s, jsonb_array_elements(s.value -> 'items') x
     WHERE s.key = 'master_export.schedules' AND coalesce((x ->> 'enabled')::boolean, false) AND coalesce((x ->> 'unattended')::boolean, false)
       AND now() >= public.export_schedule_next(x, coalesce((x ->> 'last_started_at')::timestamptz, (x ->> 'created_at')::timestamptz))
-      AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = (x ->> 'owner_id')::uuid AND u.status = 'active')), '[]'::jsonb);
+      AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = (x ->> 'owner_id')::uuid AND u.status = 'active' AND u.deleted_at IS NULL)), '[]'::jsonb);
 END $$;
 
 -- export_schedule_save accepts mail, unattended and spec.view (patched in place; each patch is applied once)
