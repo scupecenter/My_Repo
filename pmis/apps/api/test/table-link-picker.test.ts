@@ -37,3 +37,15 @@ describe('more table link sources (migration 1089)', () => {
     ]);
   });
 });
+
+describe('site source (migration 4087, FINAL-S3 car dispatcher)', () => {
+  it('declares the site link of the car dispatcher and keeps the field plain text', async () => {
+    const r = await db.query(`SELECT source_key FROM register_table_links WHERE register_key = 'car_dispatcher' AND field_code = 'site_id'`);
+    expect(r.rows).toEqual([{ source_key: 'site' }]);
+    const f = await db.query(`SELECT field_type FROM register_fields WHERE register_key = 'car_dispatcher' AND code = 'site_id'`);
+    expect(f.rows[0].field_type).toBe('text');
+  });
+  it('the options need a signed-in actor', async () => {
+    await expect(db.query(`SELECT table_link_options('site')`)).rejects.toThrow(/no signed-in actor/);
+  });
+});
