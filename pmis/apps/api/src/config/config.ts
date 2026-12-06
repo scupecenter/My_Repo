@@ -58,6 +58,8 @@ const schema = z.object({
   // Base of the links in mails, for example https://pmis.aljeel.local (no trailing slash). Empty: the links stay relative.
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
+  // SSO (N-065): email domains whose first SSO sign-in may create an account (comma list, for example corp.example). Empty: SSO signs in existing accounts only.
+  SSO_ALLOWED_DOMAINS: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
   LOG_ANCHOR_DIR: z.string().optional(),
 });
@@ -128,6 +130,8 @@ export interface AppConfig {
   mail?: MailConfig;
   /** Base of the links in mails. */
   appBaseUrl?: string;
+  /** Lower-case email domains whose first SSO sign-in may create an account; empty means existing accounts only. */
+  ssoAllowedDomains: string[];
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
 }
@@ -234,6 +238,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
+    ssoAllowedDomains: (v.SSO_ALLOWED_DOMAINS ?? '').split(',').map((d) => d.trim().toLowerCase().replace(/^@/, '')).filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)),
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };

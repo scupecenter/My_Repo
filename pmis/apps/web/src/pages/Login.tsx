@@ -1,7 +1,7 @@
 import { AlertTriangle, Info, LifeBuoy, LogIn } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLoginPagePublic } from '@/api/settings';
+import { useLoginPagePublic, useSsoPublic } from '@/api/settings';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isPending, useLocalLogin } from '@/api/auth';
 import { API_BASE, ApiError } from '@/api/client';
@@ -23,12 +23,23 @@ export function loginUrl(identifier: string, returnTo = '/my-work') {
   return USE_MOCKS ? `/mock-m365?${q}` : `${API_BASE}/auth/login?${q}`;
 }
 
+/** 0.15.906 (N-065): the SSO button (shown when the organization turned SSO on in Settings). The browser is sent to the
+ * API, which starts the OIDC attempt and redirects to the configured issuer. */
+export function ssoLoginUrl(identifier: string, returnTo = '/my-work') {
+  const q = new URLSearchParams({ return_to: returnTo, ...(USE_MOCKS ? { flow: 'sso' } : {}) });
+  if (identifier.trim()) q.set('identifier', identifier.trim());
+  return USE_MOCKS ? `/mock-m365?${q}` : `${API_BASE}/auth/sso/login?${q}`;
+}
+
 export function Login() {
   const { t, i18n } = useTranslation();
   // 0658: render-only card settings (Settings > Screens > Login page); until they load, and when they cannot be read, everything shows.
   const card = useLoginPagePublic().data;
   const showRemember = card?.show_remember ?? true, showHelp = card?.show_help ?? true;
   const arLang = i18n.language === 'ar';
+  // 0.15.906: the SSO button shows when SSO is on; the label is the configured one or the default.
+  const sso = useSsoPublic().data;
+  const ssoLabel = ((arLang ? sso?.button_ar : sso?.button_en) || (arLang ? sso?.button_en : sso?.button_ar) || '').trim() || t('login.sso');
   const welcomeTitle = (arLang ? card?.welcome_title_ar : card?.welcome_title_en)?.trim() || (arLang ? card?.welcome_title_en : card?.welcome_title_ar)?.trim() || t('login.title');
   const welcomeSub = (arLang ? card?.welcome_subtitle_ar : card?.welcome_subtitle_en)?.trim() || (arLang ? card?.welcome_subtitle_en : card?.welcome_subtitle_ar)?.trim() || t('login.subtitle');
   const saved = readRememberedId();
@@ -93,6 +104,12 @@ export function Login() {
         <button className="btn btn-accent w-full gap-2" data-testid="login-submit" type="submit" disabled={login.isPending || !id.trim() || !pw}>
           <LogIn size={16} aria-hidden />{login.isPending ? t('login.busy') : t('login.button')}
         </button>
+        {sso?.enabled && (
+          <>
+            <div className="flex items-center gap-2 text-xs text-faint"><span className="h-px flex-1 bg-line" />{t('login.or')}<span className="h-px flex-1 bg-line" /></div>
+            <button className="btn w-full" data-testid="login-sso" type="button" onClick={() => window.location.assign(ssoLoginUrl(id))}>{ssoLabel}</button>
+          </>
+        )}
         {M365_ENABLED && (
           <>
             <div className="flex items-center gap-2 text-xs text-faint"><span className="h-px flex-1 bg-line" />{t('login.or')}<span className="h-px flex-1 bg-line" /></div>

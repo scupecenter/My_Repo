@@ -31,6 +31,7 @@ export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
     cookieSecure: false,
     logHmacKey: 'test-only-hmac-key-0123456789abcdef',
     totpEncKey: TEST_TOTP_ENC_KEY,
+    ssoAllowedDomains: [],
     contextKey: TEST_CONTEXT_KEY,
     jobsEnabled: false,
     webPush: { enabled: false, publicKey: '', privateKey: '', subject: '' },

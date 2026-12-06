@@ -1,4 +1,4 @@
-export type AuthMethod = 'local' | 'm365' | 'break_glass';
+export type AuthMethod = 'local' | 'm365' | 'oidc' | 'break_glass';
 export type UserStatus = 'pending_assignment' | 'active' | 'suspended' | 'disabled';
 
 export interface SessionRow {
