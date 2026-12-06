@@ -11165,7 +11165,7 @@ export interface paths {
         head?: never;
         /**
          * Edit one entry by id (0.15.8310, ENG-12 follow-up)
-         * @description 0.15.8310. The caller's own entry only; a running timer answers 409 `invalid_transition` (stop it first), a submitted or approved week 409 `week_locked`, an entry older than `edit_days` 409 `invalid_transition`. 422 over a daily maximum or without a required note. Writes an audit row with before and after.
+         * @description 0.15.8310. The caller's own entry only; a running timer answers 409 `invalid_transition` (stop it first), a submitted or approved week 409 `week_locked`, an entry older than `lock_days` 409 `invalid_transition`. 422 over the daily maximum or without a required note. Writes an audit row with before and after.
          */
         patch: operations["updateTimeEntry"];
         trace?: never;

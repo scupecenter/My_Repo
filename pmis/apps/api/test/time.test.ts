@@ -89,12 +89,12 @@ describe('ENG-12 time tracking', () => {
   });
 });
 
-describe('ENG-12 follow-up (8310): per-entry edit and void, the edit window and the day cap', () => {
-  it('edits and voids an own entry by id with audit; edit_days and max_day_minutes hold', async () => {
+describe('ENG-12 follow-up (8310): per-entry edit and void with audit, lock_days enforced', () => {
+  it('edits and voids an own entry by id with audit; the lock_days window holds', async () => {
     const s = await makeSite(db, REGION);
     const tid = await makeTask(db, s, 'E1', 'open');
     const admin = await plainAdmin(app, db);
-    await setting(admin, { enabled: true, edit_days: 30, max_day_minutes: 300 });
+    await setting(admin, { enabled: true, lock_days: 30, max_hours_per_day: 2 });
     const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
     const day = new Date().toISOString().slice(0, 10);
     expect((await a.api.call('put', '/time/entries', { task_id: tid, day, minutes: 60 })).status).toBe(200);
@@ -102,7 +102,7 @@ describe('ENG-12 follow-up (8310): per-entry edit and void, the edit window and 
     const ok = await a.api.call('patch', `/time/entries/${id}`, { minutes: 120, note: 'field work' });
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ id, minutes: 120, note: 'field work' });
-    expect((await a.api.call('patch', `/time/entries/${id}`, { minutes: 301 })).status).toBe(422);
+    expect((await a.api.call('patch', `/time/entries/${id}`, { minutes: 121 })).status).toBe(422);
     await db.query('UPDATE time_entries SET day = current_date - 40 WHERE id = $1', [id]);
     expect((await a.api.call('patch', `/time/entries/${id}`, { minutes: 60 })).status).toBe(409);
     expect((await a.api.call('post', `/time/entries/${id}/void`, {})).status).toBe(409);
@@ -114,5 +114,11 @@ describe('ENG-12 follow-up (8310): per-entry edit and void, the edit window and 
     expect(wk.entries.map((e: { task_id: string }) => e.task_id)).not.toContain(tid);
     const al = await db.query('SELECT action FROM audit_log WHERE entity_id = $1::uuid ORDER BY 1', [id]);
     expect(al.rows.map((r: { action: string }) => r.action)).toEqual(['time_entry_updated', 'time_entry_voided']);
+  });
+
+  it('the setting rejects lock_days over 90', async () => {
+    const admin = await plainAdmin(app, db);
+    const bad = await setting(admin, { enabled: true, lock_days: 120 });
+    expect(bad.status).toBe(422);
   });
 });

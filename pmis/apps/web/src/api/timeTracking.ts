@@ -11,10 +11,8 @@ export interface UiTimeTracking {
   max_hours_per_day: number;
   week_start: 'sat' | 'sun' | 'mon';
   lock_days: number;
-  edit_days: number;
-  max_day_minutes: number;
 }
-export const TIME_TRACKING_SEED: UiTimeTracking = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7, edit_days: 14, max_day_minutes: 960 };
+export const TIME_TRACKING_SEED: UiTimeTracking = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7 };
 export const TIME_TRACKING_KEYS = Object.keys(TIME_TRACKING_SEED) as (keyof UiTimeTracking)[];
 
 /** The setting, complete (the seed fills what the server did not send). */
