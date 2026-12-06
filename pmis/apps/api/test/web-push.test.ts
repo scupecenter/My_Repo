@@ -44,6 +44,7 @@ describe('web push', () => {
   it('keeps browsers per person, refuses bad input and shows the admin counts to a System Admin only', async () => {
     expect((await a.api.call('get', '/me/push')).body).toMatchObject({ enabled: true, public_key: 'BTestPublicKey' });
     expect((await a.api.call('post', '/me/push/subscribe', { endpoint: 'http://insecure.example.test/x', keys: sub('y').keys })).status).toBe(422);
+    for (const bad of ['https://127.0.0.1/x', 'https://[::ffff:127.0.0.1]/x', 'https://localhost/x', 'https://localhost./x', 'https://10.0.0.5/x', 'https://push.internal/x']) expect((await a.api.call('post', '/me/push/subscribe', { endpoint: bad, keys: sub('y').keys })).status, bad).toBe(422);
     expect((await a.api.call('post', '/me/push/subscribe', sub('a1'))).status).toBe(200);
     expect((await a.api.call('get', `/me/push?endpoint=${encodeURIComponent(ep('a1'))}`)).body).toMatchObject({ count: 1, this_browser: true });
     expect((await b.api.call('get', `/me/push?endpoint=${encodeURIComponent(ep('a1'))}`)).body).toMatchObject({ count: 0, this_browser: false });
