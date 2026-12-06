@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +14,6 @@ import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
-import { Select } from '@/components/Select';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -203,10 +203,8 @@ export function Field() {
       {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-bold">{t('field.snags_title')}</h2>
-          <Select className="input" aria-label={t('field.pick_site')} data-testid="field-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
-            <option value="">{t('field.pick_site')}</option>
-            {sitesByDistance.map((s) => <option key={s.id} value={s.id}>{s.km === null ? s.code : `${s.code} · ${t('field.site_away', { distance: formatDistance(s.km, cfg.distance_unit ?? 'km') })}`}</option>)}
-          </Select>
+          <ChooserSelect testid="field-site" label={t('field.pick_site')} value={siteId ?? ''} onChange={(v) => setSiteId(v || null)} placeholder={t('field.pick_site')} noneLabel={t('field.pick_site')} width="w-auto"
+            options={sitesByDistance.map((s) => ({ id: String(s.id), label: s.km === null ? s.code : `${s.code} · ${t('field.site_away', { distance: formatDistance(s.km, cfg.distance_unit ?? 'km') })}` }))} />
           {showDistance && <button type="button" className="btn text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</button>}
         </div>
         {snags.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}

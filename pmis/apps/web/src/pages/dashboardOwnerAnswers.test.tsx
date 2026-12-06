@@ -25,15 +25,15 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
     server.events.on('request:start', ({ request }) => { if (new URL(request.url).pathname.endsWith('/dashboard')) seen.push(new URL(request.url).search); });
     page();
     await screen.findByTestId('dash-progress-value');
-    const sel = screen.getByTestId('dash-filter-view');
-    expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['All views', 'Civil Works', 'Installation (TE)', 'O&M']);
-    await u.selectOptions(sel, 'CW');
+    await u.click(screen.getByTestId('dash-filter-view'));
+    expect((await screen.findAllByTestId(/^dash-filter-view-opt-/)).map((o) => o.textContent)).toEqual(['All views', 'Civil Works', 'Installation (TE)', 'O&M']);
+    await u.click(screen.getByTestId('dash-filter-view-opt-CW'));
     await waitFor(() => expect(seen.some((s) => s.includes('view=CW'))).toBe(true));
     await waitFor(() => expect(within(screen.getByTestId('dash-pipeline')).queryByTestId('pipe-node-MS1')).toBeNull());
     expect(within(screen.getByTestId('dash-pipeline')).getByTestId('pipe-node-MS3')).toBeInTheDocument();
     expect(screen.getByTestId('dash-stream-CW').querySelector('a')!.getAttribute('href')).toBe('/sites?view=CW&stream=CW');
     await u.click(screen.getByTestId('dash-reset'));
-    await waitFor(() => expect((screen.getByTestId('dash-filter-view') as HTMLSelectElement).value).toBe(''));
+    await waitFor(() => expect(screen.getByTestId('dash-filter-view')).toHaveValue('All views'));
   });
 
   it('Q127: exports Excel by default and CSV on request', async () => {

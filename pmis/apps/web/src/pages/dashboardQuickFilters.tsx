@@ -1,7 +1,7 @@
+import { ChooserSelect } from '@/components/ui';
 import { useTranslation } from "react-i18next";
 import { useFilterFields, type FilterTree } from "@/api/views";
 import { isGroup } from "@/components/FilterBuilder";
-import { Select } from '@/components/Select';
 
 /**
  * Item 10 (contract 0.15.207): quick dropdowns for the four site filters the proposal names. The filters already exist
@@ -47,19 +47,16 @@ export function QuickSiteFilters({ tree, onChange }: { tree: FilterTree | null; 
         return (
           <label key={q.key} className="text-sm font-semibold">
             {t(q.label)}
-            <Select
-              className="input mt-1 w-auto font-normal"
-              data-testid={`dash-quick-${q.key}`}
+            <span className="mt-1 block w-auto font-normal"><ChooserSelect
+              testid={`dash-quick-${q.key}`}
+              label={t(q.label)}
               value={quickValue(tree, q.key)}
-              onChange={(e) => onChange(withQuickValue(tree, q.key, e.target.value))}
-            >
-              <option value="">{t("dash.filters.quick_all")}</option>
-              {f.options.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {(ar && o.label_ar) || o.label_en}
-                </option>
-              ))}
-            </Select>
+              onChange={(v) => onChange(withQuickValue(tree, q.key, v))}
+              placeholder={t(q.label)}
+              noneLabel={t("dash.filters.quick_all")}
+              width="w-auto"
+              options={f.options.map((o) => ({ id: o.value, label: (ar && o.label_ar) || o.label_en }))}
+            /></span>
           </label>
         );
       })}

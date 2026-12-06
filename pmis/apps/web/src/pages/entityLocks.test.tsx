@@ -26,7 +26,8 @@ describe('Warehouse locks (0565)', () => {
     await signIn('pm');
     show();
     const u = userEvent.setup();
-    await u.selectOptions(await screen.findByTestId('wh-column-locks-select'), 'uom');
+    await u.click(await screen.findByTestId('wh-column-locks-select'));
+    await u.click(await screen.findByTestId('wh-column-locks-select-opt-uom'));
     await u.click(screen.getByTestId('wh-column-locks-lock'));
     await u.type(screen.getByTestId('wh-column-locks-dialog-reason'), 'Units are fixed');
     await u.click(screen.getByTestId('wh-column-locks-dialog-submit'));

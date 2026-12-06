@@ -39,7 +39,8 @@ describe('personal labels', () => {
     renderApp(<MyLabels />, { route: '/my-labels' });
     expect(await screen.findByTestId('labels-group-Alpha')).toBeInTheDocument();
     expect(screen.getByTestId('labels-group-Beta')).toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('labels-filter'), a.id);
+    await u.click(screen.getByTestId('labels-filter'));
+    await u.click(await screen.findByTestId(`labels-filter-opt-${a.id}`));
     await waitFor(() => expect(screen.queryByTestId('labels-group-Beta')).toBeNull());
     await api.post(`/labels/${a.id}/archive`);
   });

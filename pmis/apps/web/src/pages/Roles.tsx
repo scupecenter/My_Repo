@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { roleMeaning, roleMeaningOn } from '@/lib/roleMeaning';
 import { ROLE_CODE_RE, isBuiltInRoleCode } from '@/lib/roleCodes';
 import { Copy, Plus } from 'lucide-react';
@@ -13,7 +14,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
-import { Select } from '@/components/Select';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -94,9 +94,8 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
       <div role="tabpanel" id="role-tab-panel-defaults" aria-labelledby="role-tab-btn-defaults" hidden={tab !== 'defaults'} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">{t('roles.default_profile')}
-          <Select className="input mt-1 font-normal" data-testid="role-profile" value={profile} onChange={(e) => setProfile(e.target.value)}>
-            <option value="">{t('roles.no_profile')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{(ar && p.name_ar) || p.name_en}</option>)}
-          </Select></label>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="role-profile" label={t('roles.default_profile')} value={profile} onChange={(v) => setProfile(v)} placeholder={t('roles.default_profile')} noneLabel={t('roles.no_profile')} width="w-full"
+            options={(profiles.data ?? []).map((p) => ({ id: String(p.id), label: (ar && p.name_ar) || p.name_en }))} /></span></label>
       </div>
       <ScopePicker id="role-regions" label={t('roles.default_regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="role-modules" label={t('roles.default_modules')} options={modules} value={mods} onChange={setMods} />

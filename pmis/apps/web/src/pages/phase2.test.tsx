@@ -204,8 +204,8 @@ describe('Responsibility Matrix', () => {
     renderApp(<MatrixPage />, { route: '/admin/matrix' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('matrix-overrides-empty')).toBeInTheDocument(); // no task overrides; region overrides show once a region is chosen
-    await waitFor(() => expect(within(screen.getByTestId('matrix-overrides-region')).getAllByRole('option').length).toBeGreaterThan(1));
-    await u.selectOptions(screen.getByTestId('matrix-overrides-region'), '4');
+    await u.click(screen.getByTestId('matrix-overrides-region'));
+    await u.click(await screen.findByTestId('matrix-overrides-region-opt-4'));
     const item = await screen.findByTestId(/^matrix-override-(?!delete|reason|confirm|dialog)/);
     expect(item).toHaveTextContent('L1');
     const cellId = item.getAttribute('data-testid')!.replace('matrix-override-', '');

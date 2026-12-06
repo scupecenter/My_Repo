@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
@@ -26,13 +27,15 @@ describe('Dashboard ops: comparison card and quick site filters (0.15.207, item 
 
   it('offers the four quick filters and writes the same filter tree', async () => {
     await signIn('pm');
+    const u = userEvent.setup();
     dashPage();
-    const phase = (await screen.findByTestId('dash-quick-project_phase')) as HTMLSelectElement;
+    await screen.findByTestId('dash-quick-project_phase');
     expect(screen.getByTestId('dash-quick-delivery_batch')).toBeInTheDocument();
     expect(screen.getByTestId('dash-quick-site_type')).toBeInTheDocument();
     expect(screen.getByTestId('dash-quick-tower_owner')).toBeInTheDocument();
-    fireEvent.change(phase, { target: { value: 'Phase 2' } });
-    await waitFor(() => expect((screen.getByTestId('dash-quick-project_phase') as HTMLSelectElement).value).toBe('Phase 2'));
+    await u.click(screen.getByTestId('dash-quick-project_phase'));
+    await u.click(await screen.findByTestId('dash-quick-project_phase-opt-Phase 2'));
+    await waitFor(() => expect(screen.getByTestId('dash-quick-project_phase')).toHaveValue('Phase 2'));
   }, 30_000);
 
   it('is registered in Settings > Dashboard', async () => {

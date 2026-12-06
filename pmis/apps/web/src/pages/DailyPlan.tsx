@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
@@ -31,7 +32,6 @@ import {
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
 
 const SCREEN = 'daily-plan';
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);
@@ -347,11 +347,8 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
         <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
-            <option value="">{t('dailyPlan.empty_value')}</option>
-            {types.map((v) => <option key={v.code} value={v.code}>{typeLabel(v)}</option>)}
-            {planType && !types.some((v) => v.code === planType) && <option value={planType}>{vals.plan_type ?? planType}</option>}
-          </select>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="daily-plan-field-plan_type" label={t('dailyPlan.col.plan_type')} value={planType} onChange={(v) => setPlanType(v)} placeholder={t('dailyPlan.col.plan_type')} noneLabel={t('dailyPlan.empty_value')} width="w-full"
+            options={[...types.map((v) => ({ id: v.code, label: typeLabel(v) })), ...(planType && !types.some((v) => v.code === planType) ? [{ id: planType, label: vals.plan_type ?? planType }] : [])]} /></span>
         </label>
         {planType === 'other' && (
           <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type_other')}
@@ -359,11 +356,8 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           </label>
         )}
         <label className="text-sm font-semibold">{t('dailyPlan.col.company')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>
-            <option value="">{t('dailyPlan.empty_value')}</option>
-            {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            {company && !(companies.data ?? []).some((c) => c.id === company) && <option value={company}>{vals.company ?? company}</option>}
-          </select>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="daily-plan-field-company" label={t('dailyPlan.col.company')} value={company} disabled={companies.isError} onChange={(v) => setCompany(v)} placeholder={t('dailyPlan.col.company')} noneLabel={t('dailyPlan.empty_value')} width="w-full"
+            options={[...(companies.data ?? []).map((c) => ({ id: String(c.id), label: c.name })), ...(company && !(companies.data ?? []).some((c) => c.id === company) ? [{ id: company, label: vals.company ?? company }] : [])]} /></span>
           {companies.isError && <span className="text-xs font-normal text-mute">{t('dailyPlan.company_unavailable')}</span>}
         </label>
         <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
@@ -387,9 +381,8 @@ function AddDialog({ plans, name, onClose, onAdd, busy, error }: {
     <FormDialog open withReason={false} onClose={onClose} testid="daily-plan-add-dialog" title={t('dailyPlan.add_site')} busy={busy} error={error} disabled={!code.trim() || !region}
       submitLabel={t('dailyPlan.add')} onSubmit={() => onAdd(region, code.trim())}>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-        <Select className="input mt-1 font-normal" data-testid="daily-plan-add-region" value={region} onChange={(e) => setRegion(Number(e.target.value))}>
-          {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-        </Select>
+        <span className="mt-1 block font-normal"><ChooserSelect testid="daily-plan-add-region" label={t('dailyPlan.col.region')} value={region ? String(region) : ''} onChange={(v) => setRegion(Number(v))} placeholder={t('dailyPlan.col.region')} width="w-full"
+          options={plans.map((p) => ({ id: String(p.region_id), label: name(p) }))} /></span>
       </label>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.site_code')}
         <input className="input mt-1 font-normal" data-testid="daily-plan-add-code" value={code} onChange={(e) => setCode(e.target.value)} />
@@ -436,9 +429,8 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
       <p className="text-sm text-mute">{t('dailyPlan.create_plan_hint')}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-create-region" value={region} onChange={(e) => { setRegion(Number(e.target.value)); setPicked(new Set()); setView(null); }}>
-            {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-          </select>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="daily-plan-create-region" label={t('dailyPlan.col.region')} value={region ? String(region) : ''} onChange={(v) => { setRegion(Number(v)); setPicked(new Set()); setView(null); }} placeholder={t('dailyPlan.col.region')} width="w-full"
+            options={plans.map((p) => ({ id: String(p.region_id), label: name(p) }))} /></span>
         </label>
         {q.data?.discipline.enabled && (
           <span className="flex items-center gap-1 text-sm" data-testid="daily-plan-create-view">

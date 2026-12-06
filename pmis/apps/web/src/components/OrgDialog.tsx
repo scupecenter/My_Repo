@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDepartments, useSetOrg } from '@/api/msg';
@@ -6,7 +7,6 @@ import { errorCodes } from '@/lib/time';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
-import { Select } from '@/components/Select';
 
 /** Edit manager and department of one user (`PUT /users/{id}/org`; step-up is handled by the client). */
 export function OrgDialog({ user, onClose }: { user: UserDetail; onClose: () => void }) {
@@ -31,10 +31,8 @@ export function OrgDialog({ user, onClose }: { user: UserDetail; onClose: () => 
         <p className="mt-1 text-xs text-mute">{t('org.manager_hint')}</p>
       </div>
       <label className="block text-sm font-semibold">{t('org.department')}
-        <Select className="input mt-1 font-normal" data-testid="org-department" value={dept} onChange={(e) => setDept(e.target.value)}>
-          <option value="">{t('org.no_department')}</option>
-          {list.map((d) => <option key={d.id} value={d.id}>{(ar && d.name_ar) || d.name_en}</option>)}
-        </Select>
+        <span className="mt-1 block font-normal"><ChooserSelect testid="org-department" label={t('org.department')} value={dept} onChange={(v) => setDept(v)} placeholder={t('org.department')} noneLabel={t('org.no_department')} width="w-full"
+          options={list.map((d) => ({ id: String(d.id), label: (ar && d.name_ar) || d.name_en }))} /></span>
       </label>
     </FormDialog>
   );

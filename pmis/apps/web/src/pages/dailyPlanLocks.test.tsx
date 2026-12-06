@@ -13,7 +13,8 @@ describe('Daily Plan locks (0566)', () => {
     await signIn('pm');
     renderApp(<App />, { route: '/my-work/daily-plan?date=2026-11-22' });
     const u = userEvent.setup();
-    await u.selectOptions(await screen.findByTestId('daily-plan-column-locks-select'), 'remark');
+    await u.click(await screen.findByTestId('daily-plan-column-locks-select'));
+    await u.click(await screen.findByTestId('daily-plan-column-locks-select-opt-remark'));
     await u.click(screen.getByTestId('daily-plan-column-locks-lock'));
     await u.type(screen.getByTestId('daily-plan-column-locks-dialog-reason'), 'Remarks are closed');
     await u.click(screen.getByTestId('daily-plan-column-locks-dialog-submit'));

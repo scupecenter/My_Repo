@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { Plus, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -12,7 +13,6 @@ import { PersonTag } from '@/components/PersonTag';
 import { ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
 
 export const RIGHTS: DelegableRight[] = ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'];
 const TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', scheduled: 'bg-openBg text-openInk', expired: 'bg-lockBg text-lockInk', revoked: 'bg-lateBg text-lateInk' };
@@ -46,10 +46,8 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
       </div>
       <div><b className="text-sm">{t('deleg.to')}</b>
         {kind === 'user' ? <PeoplePicker id="deleg-to" single value={to} onChange={setTo} blockId={me.data?.user.id} blockHint={t('deleg.self_blocked')} />
-          : <Select className="input mt-1" data-testid="deleg-target" aria-label={t('deleg.to')} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-            <option value="">—</option>
-            {kind === 'role' ? (roles.data ?? []).filter((r) => r.is_active).map((r) => <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>) : (groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </Select>}</div>
+          : <span className="mt-1 block"><ChooserSelect testid="deleg-target" label={t('deleg.to')} value={targetId} onChange={(v) => setTargetId(v)} placeholder={t('deleg.to')} noneLabel="—" width="w-full"
+            options={kind === 'role' ? (roles.data ?? []).filter((r) => r.is_active).map((r) => ({ id: String(r.id), label: (ar && r.name_ar) || r.name_en })) : (groups.data ?? []).map((g) => ({ id: String(g.id), label: g.name }))} /></span>}</div>
       <div className="flex gap-3 text-sm">
         {(['partial', 'full'] as const).map((s) => <label key={s} className="flex items-center gap-1"><input type="radio" name="deleg-scope" data-testid={`deleg-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`deleg.scope_${s}`)}</label>)}
       </div>

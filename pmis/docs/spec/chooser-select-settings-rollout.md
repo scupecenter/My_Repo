@@ -109,3 +109,35 @@ As-built record of rollout PR D (branch `feat/select-chooser-rollout-d`), stacke
 
 - Dashboard, people and library screens stay on `Select` for their data-driven lists and land as rollout PR E.
 - Everything listed as unfinished in the base branches carries over, including the raw `<select` elements outside the screens above.
+
+# Slice 6 (rollout PR E): dashboard, people and library
+
+As-built record of rollout PR E (branch `feat/select-chooser-rollout-e`), stacked on rollout PR D. Data-driven selects on these screens move to `ChooserSelect`; fixed short lists keep the plain `Select`, unchanged.
+
+- `pages/Dashboard.tsx`: the phase, stream and view filters become `ChooserSelect`; the export format keeps `Select` (fixed list).
+- `pages/dashboardQuickFilters.tsx`: the quick site filters become `ChooserSelect`.
+- `components/AccessGuide.tsx`: the person, module and region pickers become `ChooserSelect`.
+- `components/InviteDialog.tsx`: the per-row role and profile pickers and the department picker become `ChooserSelect`; level and team keep `Select` (fixed lists).
+- `pages/Users.tsx`: the role filter becomes `ChooserSelect`; the status filter keeps `Select` (fixed list).
+- `pages/Roles.tsx`: the default profile becomes `ChooserSelect`. `pages/Profiles.tsx`: the start-from profile becomes `ChooserSelect`.
+- `components/OrgDialog.tsx`: the department picker becomes `ChooserSelect`.
+- `pages/Templates.tsx`: the batch register filter becomes `ChooserSelect`; the status and stream filters keep `Select` (fixed lists).
+- `pages/CompaniesOnboarding.tsx`: the bulk item picker becomes `ChooserSelect`; the bulk status keeps `Select` (fixed list).
+- `pages/Workload.tsx`: the region filter becomes `ChooserSelect`. `pages/Assignments.tsx`: the role filter becomes `ChooserSelect`.
+- `pages/DailyPlan.tsx`: the add-site and create-plan region pickers become `ChooserSelect`, and the three raw `<select` field editors on the same screen (plan type, company, create region) become `ChooserSelect` too, clearing the pre-existing no-restricted-syntax lint errors on this file; the plan type and company pickers keep their missing-current-value fallback options.
+- `pages/Messages.tsx`: the new-message contacts picker becomes `ChooserSelect` (per-option test ids move from `new-message-opt-<employee_id>` to the standard `new-message-to-opt-<id>`).
+- `pages/MyLabels.tsx`: the label filter becomes `ChooserSelect`.
+- `components/EntityLocks.tsx`: the column picker becomes `ChooserSelect`.
+- `components/DocSlots.tsx`: the suggestion slot pickers become `ChooserSelect`.
+- `components/RecordTemplateBar.tsx`: the start-from picker becomes `ChooserSelect`, with the templates and recent records drawn as chooser groups.
+- `components/PhotoField.tsx`: the site picker becomes `ChooserSelect`.
+- `pages/library/Media.tsx`: the document type and snag type facet filters become `ChooserSelect` through a `data` flag on the shared filter helper; the source, geo, kind and status filters keep `Select` (fixed lists).
+- `components/logs/LogFilters.tsx`: the region filter becomes `ChooserSelect`; the via and entity-type filters keep `Select` (fixed lists).
+- `pages/Matrix.tsx`: the overrides region picker becomes `ChooserSelect`. `pages/Delegation.tsx`: the role/group target picker becomes `ChooserSelect`. `pages/Field.tsx`: the snag-site picker becomes `ChooserSelect`.
+- Checked and left unchanged (fixed short lists only): `pages/Profile.tsx` (all six selects), `pages/SecurityLog.tsx` (the outcome filter is a fixed list; the event picker is a native multi-select, the same scoped exception as rollout C), `components/NavLayoutEditor.tsx` (fixed icon list), `pages/Inbox.tsx` (fixed show modes), `pages/AnnouncementResults.tsx` (fixed decisions), `pages/Absence.tsx` (fixed kinds and cover actions), `components/DashboardShare.tsx` (fixed day counts).
+- Tests updated to the Chooser interaction: `pages/phase3b.test.tsx`, `pages/phase2.test.tsx`, `pages/accessGuide.test.tsx`, `pages/dashboard.test.tsx`, `pages/dashboardOwnerAnswers.test.tsx`, `pages/dashboardPhaseFilter.test.tsx`, `pages/dashboardCompare.test.tsx`, `pages/messagesAnnouncements.test.tsx`, `pages/labels.test.tsx`, `pages/entityLocks.test.tsx`, `pages/dailyPlanLocks.test.tsx`, `pages/peopleRealShapes.test.tsx`, `pages/invitations.test.tsx`, `pages/CompaniesOnboarding.test.tsx`, `pages/phase4b.test.tsx`, `pages/roleDialogTabs.test.tsx`.
+
+## Unfinished at this head
+
+- The scoped exceptions from slices 4 to 6 (multi-value pickers, InlineCell/WideTable inline editors) stay on the native `Select`.
+- Everything listed as unfinished in the base branches carries over, including the raw `<select` elements outside the screens above.
