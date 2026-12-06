@@ -16,6 +16,8 @@ import { isSystemAdmin, waiver } from './waiverData';
 import { deriveDismantle, gecolCfg, hlcPrView, p4cWarnings } from './p4cData';
 
 const B = API_BASE;
+// 8101: lock-code ciphertext by record id (mock only; never plaintext)
+const lockCodes = new Map<string, { ciphertext: string; key_version: number }>();
 const R = () => db().reg;
 const defOf = (key: string): RegisterDefinition | undefined => REGISTER_DEFS.find((d) => d.register_key === key);
 const levelsOf = (key: string) => rowOf(db().matrix, key)?.approval_levels ?? 2;
@@ -386,6 +388,27 @@ export const registerHandlers = [
   }),
 
   // 0103 (contract 0.15.22): lock and unlock a record and a column
+  // 8101: Site Access lock-code ciphertext (step-up and a reason; plaintext is refused by the format)
+  http.put(`${B}/registers/site_access/records/:id/lock-code`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const su = stepUp(); if (su) return su;
+    const b = await request.json().catch(() => ({})) as { ciphertext?: string; key_version?: number; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required.');
+    if (!b.key_version || !new RegExp(`^v${b.key_version}:[A-Za-z0-9+/=_-]{16,}$`).test(b.ciphertext ?? ''))
+      return problem(422, 'validation_failed', 'Ciphertext only, as v<key_version>:<base64>.');
+    lockCodes.set(String(params.id), { ciphertext: b.ciphertext!, key_version: b.key_version });
+    return HttpResponse.json({ record_id: String(params.id), present: true, key_version: b.key_version });
+  }),
+  http.post(`${B}/registers/site_access/records/:id/lock-code/reveal`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const su = stepUp(); if (su) return su;
+    const b = await request.json().catch(() => ({})) as { reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required.');
+    const s = lockCodes.get(String(params.id));
+    return HttpResponse.json(s
+      ? { record_id: String(params.id), present: true, ciphertext: s.ciphertext, key_version: s.key_version }
+      : { record_id: String(params.id), present: false });
+  }),
   http.post(`${B}/registers/:key/records/:id/lock`, ({ params, request }) => setRecordLock(params, request, true)),
   http.delete(`${B}/registers/:key/records/:id/lock`, ({ params, request }) => setRecordLock(params, request, false)),
   http.post(`${B}/registers/:key/columns/:code/lock`, ({ params, request }) => setColumnLock(params, request, true)),
