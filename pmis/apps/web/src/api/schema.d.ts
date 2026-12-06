@@ -22417,6 +22417,10 @@ export interface components {
         FinanceBudgetReportLine: {
             /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
             contract_value: number | null;
+            /** @description 0.15.1059. Committed cost: the order value (po_value) of the approved, current, not Cancelled procurement orders of the site or the contractor or supplier, in the budget currency; null when there is none or the caller does not read the Procurement register. */
+            committed: number | null;
+            /** @description 0.15.1059. The number of order groups with a value in another currency (not converted, not in committed). */
+            committed_other_currency: number;
             /** @description 0.15.1058. Party lines only: the number of active contracts with a value in another currency (not converted, not in contract_value). */
             contract_other_currency: number;
             /** @description 0.15.1056. The invoices part of the actual cost (current invoices that are not Cancelled). */
@@ -22454,6 +22458,8 @@ export interface components {
             paid: number;
         };
         FinanceBudgetReport: {
+            /** @description 0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown. */
+            committed_included: boolean;
             /** @description 0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule). */
             advances_included: boolean;
             available: boolean;
