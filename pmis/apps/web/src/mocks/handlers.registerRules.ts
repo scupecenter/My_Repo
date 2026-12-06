@@ -10,15 +10,17 @@ const CATALOGUE = [
   { register_key: 'invoices', key: 'supplier_required', type: 'boolean', default: false, label_en: 'An invoice must name its supplier company', label_ar: 'المورّد يجب أن يكون شركة في سجل المقاولين' },
   { register_key: 'financial_advances', key: 'currency', type: 'text', default: 'LYD', label_en: 'Currency of the advances', label_ar: 'عملة العهد' },
   { register_key: 'financial_advances', key: 'master_export', type: 'boolean', default: true, label_en: 'Include this register in the Master workbook (the Master template changes: download it again)', label_ar: 'تضمين هذا السجل في ملف الماستر (يتغير قالب الماستر: نزّله من جديد)' },
+  { register_key: 'permits_hse', key: 'levels_by_kind', type: 'int_map', catalogue: 'SiteRequestKind', default: { access_permit: 2, assignment_letter: 1, exploratory_visit: 1 }, label_en: 'Approval levels per request kind (applies to new requests only)', label_ar: 'مستويات الموافقة لكل نوع طلب (تسري على الطلبات الجديدة فقط)' },
 ] as const;
 const OTHER: Record<string, Record<string, unknown>> = { procurement: { scope_rows: { HLC: 'procurement_hlc' }, refused_scopes: { GECOL: 'gecol' } } };
 const fresh = (): Record<string, { rules: Record<string, unknown>; version: number }> => ({
   invoices: { rules: { currency: 'LYD', order_required: false, supplier_required: false }, version: 1 },
   financial_advances: { rules: { currency: 'LYD', master_export: false }, version: 1 },
   procurement: { rules: { scope_rows: { HLC: 'procurement_hlc' }, refused_scopes: { GECOL: 'gecol' } }, version: 1 },
+  permits_hse: { rules: { levels_by_kind: { access_permit: 2, assignment_letter: 1, exploratory_visit: 1 } }, version: 1 },
 });
 const RULES = fresh();
-const NAMES: Record<string, [string, string]> = { invoices: ['Invoices', 'الفواتير'], financial_advances: ['Financial Advances', 'العهد المالية'], procurement: ['Procurement', 'المشتريات'] };
+const NAMES: Record<string, [string, string]> = { invoices: ['Invoices', 'الفواتير'], financial_advances: ['Financial Advances', 'العهد المالية'], procurement: ['Procurement', 'المشتريات'], permits_hse: ['Site Requests', 'طلبات الموقع'] };
 const isAdmin = () => viewer()?.key === 'pm';
 const forbidden = () => problem(403, 'action_forbidden', 'You are not allowed to do this.');
 
@@ -90,6 +92,12 @@ export const registerRulesHandlers = [
     for (const [k, v] of Object.entries(b.rules ?? {})) {
       const spec = CATALOGUE.find((c) => c.register_key === params.key && c.key === k);
       if (!spec) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/rules/${k}`, code: 'unknown_rule' }] });
+      if (spec.type === 'int_map') {
+        const m = v as Record<string, unknown>;
+        const ok = typeof v === 'object' && v !== null && Object.keys(m).length > 0 && Object.entries(m).every(([c, n]) => Object.keys(spec.default as Record<string, number>).includes(c) && Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 3);
+        if (!ok) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/rules/${k}`, code: 'invalid' }] });
+        continue;
+      }
       if (typeof v !== (spec.type === 'boolean' ? 'boolean' : 'string')) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/rules/${k}`, code: 'invalid' }] });
     }
     s.rules = { ...s.rules, ...b.rules };

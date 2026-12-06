@@ -4,7 +4,7 @@ import { useRegisterRules, useSetRegisterRules, type RegisterRules, type RuleSpe
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
-type Change = { r: RegisterRules; spec: RuleSpec; value: boolean | string };
+type Change = { r: RegisterRules; spec: RuleSpec; value: boolean | string | Record<string, number> };
 
 /** Settings > Register rules: the rules the database enforces for a register (an invoice must name its order, the supplier company, the currency). A reason is asked and the change is audited (0430). */
 export function RegisterRulesPanel() {
@@ -15,6 +15,7 @@ export function RegisterRulesPanel() {
   const [chg, setChg] = useState<Change | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [text, setText] = useState<Record<string, string>>({});
+  const [lv, setLv] = useState<Record<string, string>>({});
   const ar = i18n.language === 'ar';
   const close = () => { setChg(null); setErr(null); };
   const submit = async (reason: string) => {
@@ -38,6 +39,25 @@ export function RegisterRulesPanel() {
           {(q.data?.catalogue ?? []).filter((s) => s.register_key === r.register_key).map((s) => {
             const cur = r.rules[s.key] ?? s.default;
             const label = (ar && s.label_ar) || s.label_en;
+            if (s.type === 'int_map') {
+              const map = (typeof cur === 'object' && cur !== null ? cur : {}) as Record<string, number>;
+              const kk = (code: string) => `${r.register_key}.${s.key}.${code}`;
+              const draft = (code: string) => lv[kk(code)] ?? String(map[code] ?? '');
+              const dirty = Object.keys(map).some((c) => draft(c) !== String(map[c]));
+              return (
+                <fieldset key={s.key} className="space-y-1 text-sm" data-testid={`regrule-${r.register_key}-${s.key}`}>
+                  <legend>{label}</legend>
+                  {Object.keys(map).map((code) => (
+                    <label key={code} className="flex items-center gap-2">
+                      <bdi dir="ltr" className="w-40">{code}</bdi>
+                      <input type="number" min={1} max={3} className="input w-20" data-testid={`regrule-${r.register_key}-${s.key}-${code}`} aria-label={`${label} ${code}`} value={draft(code)} onChange={(e) => setLv({ ...lv, [kk(code)]: e.target.value })} />
+                    </label>
+                  ))}
+                  <button type="button" className="btn" data-testid={`regrule-save-${r.register_key}-${s.key}`} disabled={!dirty}
+                    onClick={() => setChg({ r, spec: s, value: Object.fromEntries(Object.keys(map).map((c) => [c, Number(draft(c))])) })}>{t('common.save')}</button>
+                </fieldset>
+              );
+            }
             return s.type === 'boolean' ? (
               <label key={s.key} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" role="switch" data-testid={`regrule-${r.register_key}-${s.key}`} checked={cur === true} onChange={() => setChg({ r, spec: s, value: cur !== true })} />

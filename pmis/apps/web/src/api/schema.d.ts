@@ -41182,7 +41182,9 @@ export interface operations {
                             register_key: string;
                             key: string;
                             /** @enum {string} */
-                            type: "boolean" | "text";
+                            type: "boolean" | "text" | "int_map";
+                            /** @description 0.15.4993. For int_map: the list catalogue whose codes are the map keys. */
+                            catalogue?: string;
                             default?: unknown;
                             label_en: string;
                             label_ar?: string;
@@ -41223,7 +41225,9 @@ export interface operations {
             content: {
                 "application/json": {
                     rules: {
-                        [key: string]: boolean | string;
+                        [key: string]: boolean | string | {
+                            [key: string]: number;
+                        };
                     };
                     reason: components["schemas"]["Reason"];
                 };
