@@ -241,6 +241,8 @@ import { MediaExportService } from './media/media-export.service';
 import { SettingsScreensController } from './settings/settings-screens.controller';
 import { SettingsScreensService } from './settings/settings-screens.service';
 import { AlertRulesController } from './settings/alert-rules.controller';
+import { Gap2OpsController } from './settings/gap2-ops.controller';
+import { Gap2OpsService } from './settings/gap2-ops.service';
 import { AlertRulesService } from './settings/alert-rules.service';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
@@ -360,6 +362,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
+      Gap2OpsController, // 9121 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       WarehouseLotsController, // 3822 (own line)
@@ -437,6 +440,7 @@ GuestAccessController,
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
       WarehouseLotsService, // 3822 (own line)
+      Gap2OpsService, // 9121 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
