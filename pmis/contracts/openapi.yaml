@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.8603
+  version: 0.15.9121
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9121 (2026-12-06, GAP2-12..18): operations top-ups (migration 9121, off by default): `GET`/`PUT /settings/gap2-ops`, warehouse reorder auto purchase requests, PM auto work orders, report subscriptions, settings sandbox and retention legal routes. Contract sync for PR #3427; no behaviour change.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
+
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -26427,6 +26429,303 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap2-ops:
+    get:
+      tags: [settings]
+      operationId: getGap2OpsSettings
+      summary: The GAP2 operations setting (GAP2-12..18, 9121)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` view (403 otherwise). `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, version: {type: integer}, updated_at: {type: [string, 'null']}, updated_by: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setGap2OpsSettings
+      summary: Save the GAP2 operations setting (reason, If-Match, audited)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` edit (403 otherwise). The whole config is sent; a reason is required.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, reason: {type: string}}}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, version: {type: integer}, updated_at: {type: [string, 'null']}, updated_by: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/reorder/auto-purchase-requests:
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseAutoPurchaseRequests
+      summary: Create draft purchase requests for low-stock items (GAP2-12)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` edit. One draft purchase request per supplier group for items at or under their reorder level, created through the register's own create path as the caller; runs are deduped by day and journalled in `gap2_runs`. 409 `invalid_transition` when the switch is off or no purchase-request register is set.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, properties: {created: {type: array, items: {type: object, additionalProperties: true}}, skipped: {type: array, items: {type: string}}, low_stock_items: {type: integer}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /pm-schedules/auto-generate:
+    post:
+      tags: [registers]
+      operationId: generatePmAutoWorkOrders
+      summary: Generate due preventive-maintenance work orders (GAP2-13)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` edit. Generates the due work orders of the profiles with `auto_generate`, embedding the checklist and spare parts, one draft record per due schedule through the register's own create path as the caller; runs are deduped and journalled in `gap2_runs`. 409 `invalid_transition` when the switch is off.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, properties: {created: {type: array, items: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /settings/report-subscriptions:
+    get:
+      tags: [settings]
+      operationId: listReportSubscriptions
+      summary: Report subscriptions (extra recipients) (GAP2-14)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` view. Pass `schedule_id` to list one schedule only.
+      parameters:
+      - {name: schedule_id, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: saveReportSubscription
+      summary: Save a report subscription (GAP2-14)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. A reason is required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true, properties: {schedule_id: {type: string}, subscriber_user_id: {type: string, format: uuid}, active: {type: boolean}, reason: {type: string}}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/report-subscriptions/{scheduleId}/deliver:
+    post:
+      tags: [settings]
+      operationId: deliverReportSubscription
+      summary: Deliver a scheduled report to its subscribers (GAP2-14)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` edit. Mails the report to the active subscribers through the mail door, deduped by day. 409 `invalid_transition` when report subscriptions are switched off. A reason is required.
+      parameters:
+      - {name: scheduleId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, properties: {schedule_id: {type: string}, subscribers: {type: integer}, mailed: {type: integer}, deduped: {type: boolean}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/sandbox:
+    get:
+      tags: [settings]
+      operationId: listGap2Sandbox
+      summary: Settings sandbox drafts (GAP2-17)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` view.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createGap2Sandbox
+      summary: Draft a settings change in the sandbox (GAP2-17)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Only `gap2.ops` and `pm.schedules` may be drafted. A reason is required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true, properties: {setting_key: {type: string, enum: ['gap2.ops', 'pm.schedules']}, proposed: {type: object, additionalProperties: true}, reason: {type: string}}}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/sandbox/{id}/test:
+    post:
+      tags: [settings]
+      operationId: testGap2Sandbox
+      summary: Test a sandbox draft (GAP2-17)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` edit. A draft must pass its test before it can be promoted when `require_test_before_promote` is on.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/sandbox/{id}/promote:
+    post:
+      tags: [settings]
+      operationId: promoteGap2Sandbox
+      summary: Promote a sandbox draft to the live setting (GAP2-17)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` edit. Promotes only allow-listed keys (`gap2.ops`, `pm.schedules`) through the per-key setters. A reason is required.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/sandbox/{id}/reject:
+    post:
+      tags: [settings]
+      operationId: rejectGap2Sandbox
+      summary: Reject a sandbox draft (GAP2-17)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. A reason is required.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/retention-legal:
+    get:
+      tags: [settings]
+      operationId: getRetentionLegal
+      summary: Retention holds and the legal-deletion queue (GAP2-18)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` view.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/retention-legal/holds:
+    post:
+      tags: [settings]
+      operationId: saveRetentionLegalHold
+      summary: Save a retention legal hold (GAP2-18)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. A reason is required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true, properties: {type_key: {type: string}, entity_id: {type: string}, active: {type: boolean}, reason: {type: string}}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/retention-legal/scan:
+    post:
+      tags: [settings]
+      operationId: scanRetentionLegal
+      summary: Scan for records due for retention action (GAP2-18)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs `admin.settings` edit.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/retention-legal/queue/{id}/delete:
+    post:
+      tags: [settings]
+      operationId: deleteRetentionLegalQueueItem
+      summary: Legally delete a queued record and all its versions (GAP2-18)
+      description: GAP2-12..18 (migration 9121). Area off by default in setting `gap2.ops`; spec `docs/plans/2026-12-06-gap2-12-18-topups.md`. Needs a fresh step-up, checked in the database door. Holds are checked by record id, `entity_id` and the record's `site_id`; a held record is not deleted. Deletion is off by default (`deletion_enabled`) and removes every version of the record. A reason is required.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
