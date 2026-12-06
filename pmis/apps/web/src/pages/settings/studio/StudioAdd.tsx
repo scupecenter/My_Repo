@@ -14,7 +14,6 @@ import { AddColumn } from './StudioAddColumn';
 import { Field, OptionRow} from '@/components/ui';
 
 export type AddTab = 'task' | 'milestone' | 'gate' | 'column';
-const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 const CODE = /^[A-Z][A-Z0-9_-]{0,19}$/;
 

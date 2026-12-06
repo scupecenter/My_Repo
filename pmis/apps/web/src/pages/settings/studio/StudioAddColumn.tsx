@@ -11,7 +11,6 @@ import type { StudioSel } from './studioModel';
 import { nextColumnLetter } from './studioModel';
 import { Field, OptionRow} from '@/components/ui';
 
-const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 const CUSTOM_KEY = /^[a-z0-9_]{1,60}$/;
 
