@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useMigrateSites, usePreviewMigration, useRevertMigration, useSiteMigrations, type WorkflowVersionSummary } from '@/api/workflowEditor';
@@ -33,6 +34,32 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
   const selection = from ? { filter: { from_version: Number(from) } } : { filter: {} };
   const pv = preview.data;
   const n = pv?.sites.length ?? 0;
+  const mpCols: StdCol<NonNullable<typeof pv>['sites'][number]>[] = [
+    { id: 'site', label: t('wfe.site'), w: 120, pinned: true, card: 'title', text: (s) => s.site_code, cell: (s) => (
+<>
+{s.site_code}
+</>) },
+    { id: 'v', label: 'v', w: 70, card: 'line', text: (s) => String(s.from_version), cell: (s) => (
+<>
+{s.from_version}
+</>) },
+    { id: 'kept', label: t('wfe.kept'), w: 90, card: 'line', text: (s) => String(s.tasks_kept?.length ?? 0), cell: (s) => (
+<>
+{s.tasks_kept?.length ?? 0}
+</>) },
+    { id: 'moved', label: t('wfe.moved'), w: 90, card: 'line', text: (s) => String(s.tasks_moved?.length ?? 0), cell: (s) => (
+<>
+{s.tasks_moved?.length ?? 0}
+</>) },
+    { id: 'added', label: t('wfe.added'), w: 90, card: 'line', text: (s) => String(s.tasks_added?.length ?? 0), cell: (s) => (
+<>
+{s.tasks_added?.length ?? 0}
+</>) },
+    { id: 'retired', label: t('wfe.retired'), w: 90, card: 'line', text: (s) => String(s.tasks_retired?.length ?? 0), cell: (s) => (
+<>
+{s.tasks_retired?.length ?? 0}
+</>) },
+  ];
   return (
     <FormDialog inline open wide onClose={onClose} testid="wfe-migrate-dialog" title={t('wfe.migrate_title', { version })} busy={migrate.isPending} error={migrate.isError ? err(migrate.error) : preview.isError ? err(preview.error) : null}
       disabled={!pv || n === 0 || typed !== `v${version}` || (!!phrase && master !== phrase)} submitLabel={t('wfe.migrate')}
@@ -47,13 +74,8 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
         <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
-        <table className="w-full text-sm" data-testid="wfe-mig-table">
-          <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">v</th><th className="text-start">{t('wfe.kept')}</th><th className="text-start">{t('wfe.moved')}</th><th className="text-start">{t('wfe.added')}</th><th className="text-start">{t('wfe.retired')}</th></tr></thead>
-          <tbody>{pv.sites.map((s) => (
-            <tr key={s.site_id} data-testid={`wfe-mig-site-${s.site_code}`}>
-              <td className="mono">{s.site_code}</td><td>{s.from_version}</td><td>{s.tasks_kept?.length ?? 0}</td><td>{s.tasks_moved?.length ?? 0}</td><td>{s.tasks_added?.length ?? 0}</td><td>{s.tasks_retired?.length ?? 0}</td>
-            </tr>))}</tbody>
-        </table>
+        <StandardTable<NonNullable<typeof pv>['sites'][number]> screen="workflow-migration-preview" testid="wfe-mig-table" cols={mpCols} rows={pv.sites} rowId={(s) => String(s.site_id)} rowTestId={(s) => `wfe-mig-site-${s.site_code}`} noun="items" exportName="workflow-migration-preview" />
+
       ))}
       <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: `v${version}` })}<input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-mig-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
       {phrase && <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: phrase })}<input className="input mt-1 font-normal" dir="ltr" value={master} onChange={(e) => setMaster(e.target.value)} /></label>}
@@ -71,17 +93,33 @@ export function MigrationLog() {
   const [target, setTarget] = useState<string | null>(null);
   const items = q.data?.items ?? [];
   if (q.isError || items.length === 0) return null;
+  const mlCols: StdCol<(typeof items)[number]>[] = [
+    { id: 'site', label: t('wfe.site'), w: 120, pinned: true, card: 'title', text: (m) => m.site_code, cell: (m) => (
+<>
+{m.site_code}
+</>) },
+    { id: 'from', label: t('wfe.from_version'), w: 100, card: 'line', text: (m) => `v${m.from_version}`, cell: (m) => (
+<>
+v{m.from_version}
+</>) },
+    { id: 'to', label: t('wfe.to_version'), w: 100, card: 'line', text: (m) => `v${m.to_version}`, cell: (m) => (
+<>
+v{m.to_version}
+</>) },
+    { id: 'reason', label: t('common.reason'), w: 260, card: 'line', text: (m) => m.reason ?? '', cell: (m) => (
+<>
+{m.reason}
+</>) },
+    { id: 'actions', label: '', w: 160, card: 'status', text: (m) => m.reverted_at ? t('wfe.reverted') : '', cell: (m) => (
+<>
+{m.reverted_at ? t('wfe.reverted') : m.revertible && <button className="btn" data-testid={`wfe-revert-${m.id}`} onClick={() => { revert.reset(); setTarget(m.id); }}>{t('wfe.revert')}</button>}
+</>) },
+  ];
   return (
     <section className="space-y-2 border-t border-line pt-3" data-testid="wfe-migrations">
       <h3 className="font-bold">{t('wfe.migration_log')}</h3>
-      <table className="w-full text-sm">
-        <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">{t('wfe.from_version')}</th><th className="text-start">{t('wfe.to_version')}</th><th className="text-start">{t('common.reason')}</th><th /></tr></thead>
-        <tbody>{items.map((m) => (
-          <tr key={m.id} data-testid={`wfe-migration-${m.id}`}>
-            <td className="mono">{m.site_code}</td><td>v{m.from_version}</td><td>v{m.to_version}</td><td>{m.reason}</td>
-            <td>{m.reverted_at ? t('wfe.reverted') : m.revertible && <button className="btn" data-testid={`wfe-revert-${m.id}`} onClick={() => { revert.reset(); setTarget(m.id); }}>{t('wfe.revert')}</button>}</td>
-          </tr>))}</tbody>
-      </table>
+      <StandardTable<(typeof items)[number]> screen="workflow-migration-log" testid="wfe-migration-log" cols={mlCols} rows={items} rowId={(m) => String(m.id)} rowTestId={(m) => `wfe-migration-${m.id}`} noun="items" exportName="workflow-migration-log" />
+
       {target && <FormDialog inline open onClose={() => setTarget(null)} testid="wfe-revert-dialog" title={t('wfe.revert')} busy={revert.isPending} error={revert.isError ? err(revert.error) : null}
         onSubmit={(reason) => revert.mutate({ id: target, reason }, { onSuccess: () => { toast(t('wfe.reverted')); setTarget(null); } })}>
         <p className="text-sm text-mute">{t('wfe.revert_hint')}</p>
