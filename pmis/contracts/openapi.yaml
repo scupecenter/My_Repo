@@ -11655,6 +11655,64 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/site-access-lock-codes:
+    get:
+      tags: [settings]
+      operationId: getSiteAccessLockCodesSetting
+      summary: Site Access lock-code ciphertext setting
+      description: |
+        8101: System Admin or a delegate of `admin.settings` (view or edit). The setting gates the lock-code ciphertext doors
+        (`PUT /registers/site_access/records/{record_id}/lock-code` and its reveal); it is off by default and the plaintext lock
+        code is never stored or logged.
+      x-db-path: site_access_lock_codes_json
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteAccessLockCodesSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSiteAccessLockCodesSetting
+      summary: Set the Site Access lock-code ciphertext setting
+      description: |
+        8101: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body
+        (`unknown_key`; `max_ciphertext_chars` 64 to 16384). Audited (`site_access_lock_codes_update`, before and after).
+      x-db-path: admin_set_site_access_lock_codes
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                properties:
+                  enabled: {type: boolean}
+                  max_ciphertext_chars: {type: integer, minimum: 64, maximum: 16384}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteAccessLockCodesSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -19124,6 +19182,75 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/site_access/records/{record_id}/lock-code:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    put:
+      tags: [registers]
+      operationId: setSiteAccessLockCode
+      summary: Store the lock-code ciphertext of a Site Access record
+      description: |
+        8101: ciphertext only, as `v<key_version>:<base64>`; the plaintext lock code never reaches the server. Step-up, a reason,
+        the `site_access.lock_codes` setting on, and the register `edit` grant in the record's region are required. Stored in the
+        closed `site_access_secrets` table through a SECURITY DEFINER door; audited (`site_access_lock_code_set`, presence and key
+        version only, never the ciphertext).
+      x-step-up: true
+      x-db-path: site_access_lock_code_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ciphertext, key_version, reason]
+              properties:
+                ciphertext: {type: string, minLength: 20, maxLength: 16384, description: 'Ciphertext only, as v<key_version>:<base64>; never the plaintext lock code.'}
+                key_version: {type: integer, minimum: 1, maximum: 1000}
+                reason: {$ref: '#/components/schemas/Reason'}
+      responses:
+        '200':
+          description: Stored (presence and key version; the ciphertext is not echoed).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteAccessLockCode'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/site_access/records/{record_id}/lock-code/reveal:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: revealSiteAccessLockCode
+      summary: Read the lock-code ciphertext of a Site Access record
+      description: |
+        8101: returns the stored ciphertext (never plaintext; decryption is client-side). Step-up, a reason, the
+        `site_access.lock_codes` setting on, and the register `view` grant in the record's region are required. Audited
+        (`site_access_lock_code_read`, presence and key version only). `present: false` when no ciphertext is stored.
+      x-step-up: true
+      x-db-path: site_access_lock_code_get
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {$ref: '#/components/schemas/Reason'}
+      responses:
+        '200':
+          description: The stored ciphertext, or present false.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteAccessLockCode'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}/claim:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -33257,6 +33384,25 @@ components:
         version: { type: integer }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
+    SiteAccessLockCodesSetting:
+      type: object
+      required: [enabled, max_ciphertext_chars, version]
+      properties:
+        enabled: { type: boolean, description: 'Default false.' }
+        max_ciphertext_chars: { type: integer, minimum: 64, maximum: 16384, description: 'Default 4096.' }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time }
+        updated_by: { $ref: '#/components/schemas/UserRef' }
+    SiteAccessLockCode:
+      type: object
+      required: [record_id, present]
+      properties:
+        record_id: { type: string, format: uuid }
+        present: { type: boolean }
+        ciphertext: { type: string, description: 'Reveal only; never plaintext.' }
+        key_version: { type: integer, minimum: 1, maximum: 1000 }
+        created_at: { type: string, format: date-time }
+        rotated_at: { type: [string, 'null'], format: date-time }
     ExpiryRadarRegister:
       type: object
       required: [register_key, field, lead_days]
