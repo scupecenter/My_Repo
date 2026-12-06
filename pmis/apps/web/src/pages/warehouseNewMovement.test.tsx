@@ -26,6 +26,7 @@ describe('new Warehouse document by hand (AUD-WH-MOVEMENT-SCREEN-STEP9)', () => 
     }));
     renderApp(<Routes><Route path="/warehouse" element={<Warehouse />} /></Routes>, { route: '/warehouse?tab=movements' });
     const u = userEvent.setup();
+    await screen.findByTestId('wh-movement-table'); await waitFor(() => expect(screen.queryByText('Loading')).toBeNull()); await new Promise((r) => setTimeout(r, 500));
     await u.click(await screen.findByTestId('wh-nm-open'));
     await screen.findByTestId('wh-nm');
     expect(within(screen.getByTestId('wh-nm-type')).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']);
