@@ -1,0 +1,1 @@
+- Registers (G-C3, G-C5; migration 4202): the `counts_as_purchase_request` register rules now govern `v_purchase_requests` - GECOL requests count (as seeded), legacy HLC requests no longer count (the seeded rule sends those to Procurement). Dead `daily_plan` label keys (`matrix_only`, `l1`, `l2`) removed; `master_export` and all live keys stay.

@@ -279,8 +279,9 @@ describe('Q139: the legacy HLC requests into Procurement drafts (one-time, previ
     // the HLC team completes the draft and sends it through the usual approval
     const d = await hlc.entry.api.call('get', recPath('procurement', created.procurement_record_id));
     expect(d.body.allowed_actions).toEqual(expect.arrayContaining(['edit', 'submit']));
-    // the legacy request still counts until its replacement is approved
-    expect((await q(db, `SELECT register_key FROM v_purchase_requests WHERE site_id = $1`, [hlc.site.id])).map((r: any) => r.register_key)).toEqual(['hlc']);
+    // G-C3 (4202): hlc.counts_as_purchase_request is seeded false - the legacy request no longer counts; its procurement
+    // replacement does, even as a draft (it already holds pr_no / pr_date)
+    expect((await q(db, `SELECT register_key FROM v_purchase_requests WHERE site_id = $1`, [hlc.site.id])).map((r: any) => r.register_key)).toEqual(['procurement']);
 
     const again = await admin.api.call('post', '/registers/hlc/legacy-migration', { dry_run: false, reason: 'Q139 second run' });
     expect(mine(again.body).map((i: any) => i.outcome).sort()).toEqual(['already_migrated', 'already_migrated']);
