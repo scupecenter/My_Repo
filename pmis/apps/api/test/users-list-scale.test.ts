@@ -66,6 +66,4 @@ describe("users list at scale", () => {
     expect(res.status).toBe(200);
     expect(ms, `took ${ms} ms`).toBeLessThan(LIMIT_MS);
   });
-  // Four sequential page calls; on a busy runner each takes seconds, over the 30 s default (this file took 52 s against
-  // 27 s on a passing run). 120 s per test; the 15 s per-page budget above does not change.
-}, 120_000);
+});
