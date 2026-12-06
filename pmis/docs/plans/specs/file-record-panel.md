@@ -14,7 +14,7 @@ Problem: stored files sit in three tables (document files, snag photos, company 
 
 ## Step 3 (not built): one upload function
 
-Today (read from the FR-4 branch): document files are written by `POST /tasks/{id}/slots/{slotId}/files` and `POST /registers/{key}/records/{id}/slots/{slotId}/files` (documents.controller.ts), company documents by `POST /companies/{id}/documents` (company-records.controller.ts). The snag photo upload route was not found in the folders searched and is unverified here; it must be located before this step starts.
+Today (read from the FR-4 branch): document files are written by `POST /tasks/{id}/slots/{slotId}/files` and `POST /registers/{key}/records/{id}/slots/{slotId}/files` (documents.controller.ts), company documents by `POST /companies/{id}/documents` (company-records.controller.ts). Snag photos by `POST /snags/{id}/photos` (qc/snags.controller.ts, `SnagsService.uploadPhoto`, behind the idempotency-key wrapper of the field PWA, so a replayed queued photo returns the first answer; that wrapper stays outside the routine).
 
 Design:
 - One server routine, `storeOwnedFile(source, ownerId, file, actor)`, used by every upload endpoint of every active source. It does what the three paths already share: the upload guard checks, the stored-object envelope, SHA-256, size, scan state, then the owner row of that source's table (columns from the `file_sources` row).
@@ -25,7 +25,7 @@ Design:
 
 ## Step 4 (not built): one download path
 
-Today: `GET /files/{id}/download` (documents.controller.ts), `GET /companies/{id}/documents/{doc_id}/file` (company-records.controller.ts) and the snag photo read (unverified here).
+Today: `GET /files/{id}/download` (documents.controller.ts), `GET /companies/{id}/documents/{doc_id}/file` (company-records.controller.ts). Snag photos are already served by `GET /files/{id}/download` (documents.service.ts `downloadSnagPhoto`: Documents grant and the Quality module in the snag's region, audited as `document_file_download` with kind `snag_photo`), so only company documents sit on a separate download route. The snag photo rule (both module checks) is the one the shared check must keep.
 
 Design:
 - `GET /files/{source}/{id}/download` resolves the file through the catalogue and applies the same module and region check that `files_of` applies, then streams with the existing download headers. The storage key never leaves the server.
