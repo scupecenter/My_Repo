@@ -19660,6 +19660,7 @@ export interface components {
             /** Format: uuid */
             site_id: string;
             site_code: string;
+            site_cancelled: boolean;
             region_id?: components["schemas"]["RegionId"];
             task_code: string;
             name_en: string;
