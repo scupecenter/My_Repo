@@ -14,8 +14,6 @@ const rows = () => [
   { id: 6, setting: 'security.locks', at: '2026-11-29T10:00:00Z', actor: 'emp-42', reason: 'Sharing back on', changes: [{ field: 'block_public_sharing', before: true, after: false }], before: { block_public_sharing: true, disable_export: false }, after: { block_public_sharing: false, disable_export: false } },
 ];
 
-const seed = () => ({ settings: { enabled: true, restore: true, rows: 100 }, rows: rows() });
-
 // SL-4 (0940): the switches of the history are a System Admin's (the mock admin is the pm account). Kept across calls, so a save shows in the next read.
 const isAdmin = () => viewer()?.key === 'pm';
 const state = { enabled: true, restore: true, rows: 100, version: 7 };

@@ -123,6 +123,8 @@ BEGIN
   GRANT EXECUTE ON FUNCTION setting_history_value(), setting_history_state(), admin_set_setting_history(boolean, boolean, integer, text, integer), setting_history(text, integer) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION setting_history_state(), admin_set_setting_history(boolean, boolean, integer, text, integer), setting_history(text, integer) TO pmis_app;
+    -- the restore GET reads the guarded settings through data_reset_cfg() (0146 granted it to the definer only); the app role needs EXECUTE for the direct call.
+    GRANT EXECUTE ON FUNCTION data_reset_cfg() TO pmis_app;
   END IF;
 END $$;
 
