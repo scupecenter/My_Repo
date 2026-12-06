@@ -2861,6 +2861,11 @@ export const settingsHandlers = [
       { id: 1, rule_id: ALERT_RULES[0]?.id ?? '00000000-0000-4000-8000-000000000001', rule_code: ALERT_RULES[0]?.code ?? 'rule', kind: ALERT_RULES[0]?.kind ?? 'weekly_status_missing', run_at: '2026-11-27T03:00:00Z', fired: 0 },
     ] });
   }),
+  http.get(`${B}/settings/automation/health`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ outbound_enabled: false, gate_event_enabled: false, channels: { email: false, push: false }, outbound: {}, mail: {}, push_subscriptions: 0, push_claimed: 0, push_failing: 0, audit_fallback_pending: 0, jobs: [] }); }),
+  http.get(`${B}/settings/automation/audit-fallback`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ pending: 0, items: [] }); }),
+  http.put(`${B}/settings/automation/channels`, async ({ request }) => { const g = guard(); if (g) return g; const b = await request.json() as { email: boolean; push: boolean }; return HttpResponse.json({ email: b.email, push: b.push, push_claim_seconds: 120 }); }),
+  http.post(`${B}/settings/automation/delivery-retry`, async ({ request }) => { const g = guard(); if (g) return g; const b = await request.json() as { kind: string; id: string }; return HttpResponse.json({ kind: b.kind, id: b.id, retried: true }); }),
+  http.post(`${B}/settings/automation/audit-fallback/:id/replay`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ id: Number(params.id), replayed: true }); }),
   http.get(`${B}/settings/alert-rules`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({
