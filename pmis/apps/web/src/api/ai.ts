@@ -45,3 +45,8 @@ export const useAiSearch = () => useMutation<AiSearchAnswer, ApiError, { questio
 export const useAiDataQuality = () => useMutation<AiAnswer, ApiError, { scope: 'sites' }>({
   mutationFn: (body) => api.post('/ai/data-quality', { body }),
 });
+
+/** POST /ai/doc-reading (one image, vision model, fields out; the upload is the source; nothing is stored). */
+export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string; instruction?: string }>({
+  mutationFn: (body) => api.post('/ai/doc-reading', { body }),
+});
