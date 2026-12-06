@@ -311,14 +311,32 @@ export class SearchService {
       const contentReach = docRegions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${docRegions}::int[])`;
       const norm = pattern.slice(1, -1).replace(/\\([\\%_])/g, '$1');
       // Item 12: a file matches by its name or by its extracted text (document_texts, row level security like document_files). The same region reach applies.
-      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT f.id::text AS id, f.original_name AS title, s.site_code AS subtitle, s.region_id,
-          concat('/sites/', s.id::text) AS href, (COUNT(*) OVER())::int AS total,
+      // WH-21 part 1: generated forms and form templates join the same search through their own document_texts sources (content needs the documents view right, like a file's).
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT q.id, q.title, q.subtitle, q.region_id, q.href, (COUNT(*) OVER())::int AS total, q.snippet FROM (
+        SELECT f.id::text AS id, f.original_name AS title, s.site_code AS subtitle, s.region_id,
+          concat('/sites/', s.id::text) AS href,
           CASE WHEN search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NULL THEN NULL
             ELSE '...' || substr(dt.text_norm, greatest(1, strpos(dt.text_norm, ${norm}) - 40), 120) || '...' END AS snippet
         FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id JOIN sites s ON s.id = sl.site_id
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status = 'done' AND sl.register_key IS NULL ${contentReach} AND dt.text_norm LIKE ${pattern}
         WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NOT NULL) ${reach}
-        ORDER BY f.original_name LIMIT ${limit}`);
+        UNION ALL
+        SELECT g.id::text, g.number, s.site_code, g.region_id,
+          concat('/sites/', s.id::text, '?tab=documents'),
+          CASE WHEN search_document_text(g.number) LIKE ${pattern} OR dt.generated_id IS NULL THEN NULL
+            ELSE '...' || substr(dt.text_norm, greatest(1, strpos(dt.text_norm, ${norm}) - 40), 120) || '...' END
+        FROM library_generated_docs g JOIN sites s ON s.id = g.site_id
+        LEFT JOIN document_texts dt ON ${contentOk} AND dt.generated_id = g.id AND dt.status = 'done' ${contentReach} AND dt.text_norm LIKE ${pattern}
+        WHERE g.status = 'generated' AND s.is_active AND (search_document_text(g.number) LIKE ${pattern} OR dt.generated_id IS NOT NULL) ${reach}
+        UNION ALL
+        SELECT mt.id::text, mt.name_en, mt.code, NULL::int,
+          '/library/templates',
+          CASE WHEN search_document_text(mt.name_en) LIKE ${pattern} OR search_document_text(mt.code) LIKE ${pattern} OR dt.template_id IS NULL THEN NULL
+            ELSE '...' || substr(dt.text_norm, greatest(1, strpos(dt.text_norm, ${norm}) - 40), 120) || '...' END
+        FROM library_form_templates mt
+        LEFT JOIN document_texts dt ON ${contentOk} AND dt.template_id = mt.id AND dt.status = 'done' AND dt.text_norm LIKE ${pattern}
+        WHERE search_document_text(mt.name_en) LIKE ${pattern} OR search_document_text(mt.code) LIKE ${pattern} OR dt.template_id IS NOT NULL
+      ) q ORDER BY q.title LIMIT ${limit}`);
     }
     if (type === 'meetings') {
       const regions = await this.access.regions('meetings', 'view');

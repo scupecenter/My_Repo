@@ -85,6 +85,10 @@ export const suggestSlots = (taskId: string, file_names: string[]) =>
 
 /** Download one file; the server audits it and names it SITE_TASK_DOC_APPROVEDDATE.ext. */
 export const downloadDocument = (fileId: string) => downloadFile(`/files/${fileId}/download`);
+
+export type DocumentVerifyResult = { status: 'match' | 'mismatch' | 'unverifiable'; detail: string | null; recorded_sha256: string | null };
+/** WH-21 part 2: recompute the SHA-256 of the stored bytes and compare with the value recorded at upload (same visibility and audit as a download). */
+export const verifyDocument = (fileId: string) => api.post<DocumentVerifyResult>(`/files/${fileId}/verify`, {});
 /** Open (view) a stored file in a new tab when it is a PDF or an image; any other type is downloaded. */
 export const openDocument = (fileId: string, mime?: string | null) => viewFile(`/files/${fileId}/download`, mime);
 

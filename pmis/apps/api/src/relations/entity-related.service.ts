@@ -98,21 +98,25 @@ export class EntityRelatedService {
     const docs = (where: Prisma.Sql) => Prisma.sql`SELECT 'document' AS grp, NULL::text AS register_key, x.region_id, false AS is_global, x.id::text AS id,
         coalesce(dt.name_en, x.id::text) AS title, x.status::text AS state, '/sites/' || x.site_id::text || '?doc=' || x.id::text AS href
       FROM document_slots x JOIN document_types dt ON dt.id = x.doc_type_id WHERE ${where}`;
+    // WH-21 part 3: generated library documents, linked by their site or task (the slot panels show them per document; this group lists them as records).
+    const generated = (where: Prisma.Sql) => Prisma.sql`SELECT 'generated_document' AS grp, NULL::text AS register_key, g.region_id, false AS is_global, g.id::text AS id,
+        g.number AS title, g.status, '/sites/' || g.site_id::text || '?tab=documents' AS href
+      FROM library_generated_docs g WHERE g.status = 'generated' AND ${where}`;
     switch (kind) {
       case 'site':
-        parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`),
+        parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`), generated(Prisma.sql`g.site_id = ${id}::uuid`),
           Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
             '/warehouse?movement=' || m.id::text AS href FROM wh_movements m WHERE m.site_id = ${id}::uuid`);
         break;
       case 'task':
-        parts.push(reg(Prisma.sql`r.task_id = ${id}::uuid`), snags(Prisma.sql`s.task_id = ${id}::uuid`), docs(Prisma.sql`x.task_id = ${id}::uuid`));
+        parts.push(reg(Prisma.sql`r.task_id = ${id}::uuid`), snags(Prisma.sql`s.task_id = ${id}::uuid`), docs(Prisma.sql`x.task_id = ${id}::uuid`), generated(Prisma.sql`g.task_id = ${id}::uuid`));
         break;
       case 'snag':
         if (a.task_id) parts.push(tasks(Prisma.sql`t.id = ${a.task_id}::uuid`));
         parts.push(reg(Prisma.sql`r.entity_id = (SELECT register_entity_id FROM snags WHERE id = ${id}::uuid)`));
         break;
       case 'document':
-        if (a.task_id) parts.push(tasks(Prisma.sql`t.id = ${a.task_id}::uuid`));
+        if (a.task_id) parts.push(tasks(Prisma.sql`t.id = ${a.task_id}::uuid`), generated(Prisma.sql`g.task_id = ${a.task_id}::uuid AND g.doc_type_id = (SELECT doc_type_id FROM document_slots WHERE id = ${id}::uuid)`));
         break;
       case 'company':
         parts.push(tasks(Prisma.sql`t.external_party_id = ${id}::uuid`), snags(Prisma.sql`s.responsible_party_id = ${id}::uuid`),

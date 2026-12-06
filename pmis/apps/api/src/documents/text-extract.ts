@@ -43,3 +43,23 @@ export async function extractText(bytes: Buffer, name: string, mime: string): Pr
     return { status: 'failed', text: '' };
   }
 }
+
+/** Text of one stored HTML document (a generated form or a form template). The HTML is server-rendered and already sanitized, so a plain tag strip is enough. Never throws: a failure is a status. */
+export function extractHtmlText(html: string): ExtractResult {
+  try {
+    const text = html
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#0?39;/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+    return text ? { status: 'done', text } : { status: 'empty', text: '' };
+  } catch {
+    return { status: 'failed', text: '' };
+  }
+}
