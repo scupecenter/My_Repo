@@ -209,7 +209,7 @@ function typed(text: Prisma.Sql, t: FilterFieldType): Prisma.Sql {
   return text;
 }
 
-export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'security-log' | 'warehouse-movements' | `register-${string}` | `site-master-${string}`;
+export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'security-log' | 'warehouse-movements' | 'warehouse-items' | `register-${string}` | `site-master-${string}`;
 
 @Injectable()
 export class FilterCatalogService {
@@ -220,7 +220,7 @@ export class FilterCatalogService {
 
   /** The screens with a filter builder. Other saved-view screens (the logs) keep their simple filters. */
   static supports(screen: string): boolean {
-    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'security-log' || screen === 'warehouse-movements' || /^register-[a-z0-9_]{2,60}$/.test(screen);
+    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'security-log' || screen === 'warehouse-movements' || screen === 'warehouse-items' || /^register-[a-z0-9_]{2,60}$/.test(screen);
   }
 
   /**
@@ -229,7 +229,7 @@ export class FilterCatalogService {
    */
   static modulesOf(screen: string): string[] | null {
     if (screen === 'dashboard') return ['dashboard', 'sites'];
-    if (screen === 'warehouse-movements') return ['warehouse']; // the region scope of the list itself applies beside the compiled tree
+    if (screen === 'warehouse-movements' || screen === 'warehouse-items') return ['warehouse']; // the region scope of the list itself applies beside the compiled tree
     if (screen === 'library-media') return ['sites.documents']; // Library > Media: the Documents view right, like the gallery list itself (saved views only, no filter builder)
     return siteMasterMenu(screen) ? ['sites'] : null;
   }
@@ -530,6 +530,26 @@ export class FilterCatalogService {
         field('client_type', 'Client', 'العميل', 'text', Prisma.sql`s.client_type`, undefined, g),
         field('ip', 'IP address', 'عنوان IP', 'text', Prisma.sql`s.ip`, undefined, g),
         field('person', 'Person', 'الشخص', 'text', Prisma.sql`(SELECT u.display_name FROM users u WHERE u.id = s.user_id)`, undefined, g),
+      ],
+    };
+  }
+
+  /** Warehouse > Items (alias `i` = warehouse_items of WarehouseService ITEM_SELECT; the list keeps its active-only and text search beside the tree). */
+  private async warehouseItems(): Promise<Built> {
+    const g = { key: 'item', label_en: 'Item', label_ar: 'الصنف' };
+    return {
+      wants: new Map(),
+      fields: [
+        field('code', 'Item code', 'رمز الصنف', 'text', Prisma.sql`i.item_code`, undefined, g),
+        field('name_en', 'Name', 'الاسم', 'text', Prisma.sql`i.name`, undefined, g),
+        field('name_ar', 'Arabic name', 'الاسم بالعربية', 'text', Prisma.sql`i.name_ar`, undefined, g),
+        field('uom', 'Unit', 'الوحدة', 'text', Prisma.sql`i.unit`, undefined, g),
+        field('category', 'Category', 'الفئة', 'text', Prisma.sql`i.item_group`, undefined, g),
+        field('manufacturer', 'Manufacturer', 'المصنّع', 'text', Prisma.sql`i.manufacturer`, undefined, g),
+        field('serial_tracked', 'Serial tracked', 'يتتبع بالرقم التسلسلي', 'bool', Prisma.sql`i.serialised`, undefined, g),
+        field('is_active', 'Active', 'نشط', 'bool', Prisma.sql`i.is_active`, undefined, g),
+        field('planned_delivery_date', 'Planned delivery', 'التسليم المخطط', 'date', Prisma.sql`i.planned_delivery_date`, undefined, g),
+        field('contract_qty', 'Contract quantity', 'الكمية التعاقدية', 'number', Prisma.sql`i.contract_qty`, undefined, g),
       ],
     };
   }
@@ -849,6 +869,8 @@ export class FilterCatalogService {
                   ? await this.auditLog()
                   : screen === 'security-log'
                     ? await this.securityLog()
+                    : screen === 'warehouse-items'
+                    ? await this.warehouseItems()
                     : screen === 'warehouse-movements'
                       ? await this.warehouseMovements()
                       : await this.register(screen.slice('register-'.length));

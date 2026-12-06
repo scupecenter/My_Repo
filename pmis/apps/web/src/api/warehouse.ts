@@ -6,8 +6,8 @@ type Row = { id: string; version: number };
 type List<T> = { items: T[] };
 type Snap = { rollback: () => void };
 
-export const useWhItems = (f: { q: string; include_inactive: boolean }, enabled = true) =>
-  useQuery({ queryKey: ['wh-items', f], enabled, queryFn: () => api.get<Page<WarehouseItem>>('/warehouse/items', { query: { ...f, limit: 200 } }) });
+export const useWhItems = (f: { q: string; include_inactive: boolean; filter?: string }, enabled = true) =>
+  useQuery({ queryKey: ['wh-items', f], enabled, queryFn: () => api.get<Page<WarehouseItem>>('/warehouse/items', { query: { ...f, filter: f.filter || undefined, limit: 200 } }) });
 export const useStock = (q: string) => useQuery({ queryKey: ['wh-stock', q], queryFn: () => api.get<Page<StockLevel>>('/warehouse/stock', { query: { q, limit: 200 } }) });
 export const useMovements = (status: string, filter?: string) =>
   useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
