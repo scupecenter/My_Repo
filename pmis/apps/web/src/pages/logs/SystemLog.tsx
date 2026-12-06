@@ -17,6 +17,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
 import { csvCell } from './ActivityReport';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /**
  * System Log (owner request 2026-11-09, contract 0.15.2): errors and warnings of the server, the importer, template checks and mail, for a System Admin or
@@ -93,8 +94,8 @@ function Detail({ r, onClose }: { r: SystemLogEntry; onClose: () => void }) {
           <Dialog.Title className="flex flex-wrap items-center gap-2 font-bold"><LevelChip level={r.level} /><span className="mono" dir="ltr">{r.source}</span> <span className="text-mute">#{r.id}</span></Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-mute"><span dir="ltr">{tripoliStamp(r.at)}</span></Dialog.Description>
         </div>
-        <button className="btn" data-testid="syslog-copy" onClick={copy}><Copy size={14} aria-hidden />{t('syslog.copy')}</button>
-        <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="syslog-drawer-close" onClick={onClose}><X size={16} /></button></Dialog.Close>
+        <Button  data-testid="syslog-copy" onClick={copy}><Copy size={14} aria-hidden />{t('syslog.copy')}</Button>
+        <Dialog.Close asChild><Button className="px-2" aria-label={t('common.close')} data-testid="syslog-drawer-close" onClick={onClose}><X size={16} /></Button></Dialog.Close>
       </header>
       <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm">
         <section aria-labelledby="sd-msg-h">
@@ -191,7 +192,7 @@ export function SystemLog() {
         count={<span className="text-sm text-mute" data-testid="syslog-count">{t('syslog.shown', { count: q.items.length })}</span>}
         tools={<>
           <LayoutPanel testid="system-log-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`syslog.c_${id}`)} />
-          {canExport && <button className="btn" data-testid="syslog-export" disabled={!q.items.length || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={doExport}><Download size={14} />{t('syslog.export')}</button>}
+          {canExport && <Button  data-testid="syslog-export" disabled={!q.items.length || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={doExport}><Download size={14} />{t('syslog.export')}</Button>}
         </>} />
       <Filters f={f} set={setF} />
       <LogTable tbl={tbl} label={(id) => t(`syslog.c_${id}`)} rows={q.items} rowId={(r) => String(r.id)} cell={cell} onOpen={setSel} activeId={sel ? String(sel.id) : null} testid="syslog-table"

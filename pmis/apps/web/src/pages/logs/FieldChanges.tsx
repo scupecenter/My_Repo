@@ -13,6 +13,7 @@ import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
 import type { ColDef } from '@/lib/tablePrefs';
+import { Button } from '@/components/ui';
 
 const DEFS: ColDef[] = [
   { id: 'at', w: 160, min: 110, pinned: true }, { id: 'site', w: 90, min: 60 }, { id: 'entity', w: 170, min: 90 }, { id: 'field', w: 150, min: 80 }, { id: 'change', w: 250, min: 120 }, { id: 'actor', w: 210, min: 120 },
@@ -28,7 +29,7 @@ function Detail({ r, onClose }: { r: FieldChange; onClose: () => void }) {
     <div className="flex h-full flex-col" data-testid="fc-drawer-body">
       <header className="flex items-start gap-2 border-b border-line p-4">
         <div className="flex-1"><Dialog.Title className="font-bold">{field}</Dialog.Title><Dialog.Description className="text-sm text-mute">{r.entity_label}</Dialog.Description></div>
-        <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="fc-drawer-close" onClick={onClose}><X size={16} /></button></Dialog.Close>
+        <Dialog.Close asChild><Button className="px-2" aria-label={t('common.close')} data-testid="fc-drawer-close" onClick={onClose}><X size={16} /></Button></Dialog.Close>
       </header>
       <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
         <div className="flex items-center gap-2 text-base font-semibold" dir="auto"><span className="mono">{valueText(r.old_value)}</span><ArrowRight size={16} className="rtl:rotate-180" aria-hidden /><span className="mono">{valueText(r.new_value)}</span></div>

@@ -6,6 +6,7 @@ import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 const TONE: Record<LogIntegrityRun['status'], string> = { running: 'bg-openBg text-openInk', ok: 'bg-doneBg text-doneInk', broken: 'bg-lateBg text-lateInk', failed: 'bg-lateBg text-lateInk' };
 
@@ -23,8 +24,8 @@ export function IntegrityRuns() {
     <div data-testid="page-integrity" className="space-y-3">
       <PageHeader title={t('nav.logs.integrity')} subtitle={t('integ.subtitle')} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-accent" data-testid="integ-start-audit" disabled={start.isPending} onClick={() => go('audit')}><ShieldCheck size={14} />{t('integ.check_audit')}</button>
-        <button className="btn" data-testid="integ-start-security" disabled={start.isPending} onClick={() => go('security')}><ShieldCheck size={14} />{t('integ.check_security')}</button>
+        <Button className="btn-accent" data-testid="integ-start-audit" disabled={start.isPending} onClick={() => go('audit')}><ShieldCheck size={14} />{t('integ.check_audit')}</Button>
+        <Button  data-testid="integ-start-security" disabled={start.isPending} onClick={() => go('security')}><ShieldCheck size={14} />{t('integ.check_security')}</Button>
       </div>
       {start.isError && <p role="alert" className="text-sm text-lateInk" data-testid="integ-error">{errText(start.error, t)}</p>}
       {q.isLoading ? <LoadingSkeleton /> : (
