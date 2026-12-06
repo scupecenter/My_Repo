@@ -9,7 +9,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('due_dates.escalation',
-  '{"enabled": false, "overdue_days": [1, 3, 7], "escalate_after_days": 3, "quiet_start": 22, "quiet_end": 7, "channels": {"in_app": true, "email": false, "push": false}}'::jsonb,
+  '{"enabled": false, "overdue_days": [1, 3, 7], "escalate_after_days": 3, "quiet_start": 22, "quiet_end": 7, "channels": {"in_app": true, "email": false, "push": false}, "version": 0}'::jsonb,
   'Due-date overdue reminders and escalation (8106): ladder, quiet hours and channels. Off by default; external channels off.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -101,4 +101,116 @@ BEGIN
       EXECUTE format('REVOKE ALL ON FUNCTION %s FROM pmis_app', f);
     END IF;
   END LOOP;
+END $$;
+
+-- Settings UI exposure + hourly tick wiring (completeness): the escalation policy above is edited
+-- through GET/PUT /settings/due-date-escalation (doors below, admin.settings, reason, If-Match,
+-- audit), and due_date_escalation_scan() is called by the hourly notif_policy_tick (patched in
+-- place, the 1570 pattern). The scan stays off unless due_dates.escalation.enabled is true;
+-- email/push channels cannot be switched on here (external activation stays off), in-app only.
+CREATE OR REPLACE FUNCTION due_date_escalation_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE; v jsonb;
+BEGIN
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'due date escalation: System Admin or a delegation covering admin.settings required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'due_dates.escalation';
+  v := coalesce(s.value, '{}'::jsonb);
+  RETURN jsonb_build_object(
+    'enabled', coalesce((v ->> 'enabled')::boolean, false),
+    'overdue_days', coalesce(v -> 'overdue_days', '[1,3,7]'::jsonb),
+    'escalate_after_days', coalesce((v ->> 'escalate_after_days')::integer, 3),
+    'quiet_start', coalesce((v ->> 'quiet_start')::integer, 22),
+    'quiet_end', coalesce((v ->> 'quiet_end')::integer, 7),
+    'channels', jsonb_build_object(
+      'in_app', coalesce((v -> 'channels' ->> 'in_app')::boolean, true),
+      'email', false, 'push', false),
+    'version', coalesce((v ->> 'version')::integer, 0))
+    || CASE WHEN s.key IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('updated_at', s.updated_at) END
+    || CASE WHEN s.updated_by IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('updated_by', public.wfe_user_ref(s.updated_by)) END;
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_set_due_date_escalation(p_body jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; errs jsonb := '[]'::jsonb; k text; x jsonb; i integer; before jsonb; after jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  cur := public.due_date_escalation_json();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.') || '[]'::jsonb));
+  END IF;
+  FOR k IN SELECT jsonb_object_keys(p_body) LOOP
+    x := p_body -> k;
+    IF k = 'enabled' THEN
+      IF jsonb_typeof(x) <> 'boolean' THEN errs := errs || public.reg_err_item('/enabled', 'invalid', 'true or false.'); END IF;
+    ELSIF k = 'overdue_days' THEN
+      IF jsonb_typeof(x) <> 'array' OR jsonb_array_length(x) NOT BETWEEN 1 AND 6 THEN
+        errs := errs || public.reg_err_item('/overdue_days', 'invalid', '1 to 6 whole numbers from 1 to 90.');
+      ELSE
+        FOR i IN 0 .. jsonb_array_length(x) - 1 LOOP
+          IF jsonb_typeof(x -> i) <> 'number' OR ((x -> i) #>> '{}') !~ '^[0-9]+$' OR ((x -> i) #>> '{}')::integer NOT BETWEEN 1 AND 90 THEN
+            errs := errs || public.reg_err_item('/overdue_days/' || i, 'invalid', 'A whole number from 1 to 90.'); END IF;
+        END LOOP;
+      END IF;
+    ELSIF k = 'escalate_after_days' THEN
+      IF jsonb_typeof(x) <> 'number' OR (x #>> '{}') !~ '^[0-9]+$' OR (x #>> '{}')::integer > 90 THEN
+        errs := errs || public.reg_err_item('/escalate_after_days', 'invalid', 'A whole number from 0 to 90.'); END IF;
+    ELSIF k IN ('quiet_start', 'quiet_end') THEN
+      IF jsonb_typeof(x) <> 'number' OR (x #>> '{}') !~ '^[0-9]+$' OR (x #>> '{}')::integer > 23 THEN
+        errs := errs || public.reg_err_item('/' || k, 'invalid', 'A whole number from 0 to 23.'); END IF;
+    ELSIF k = 'channels' THEN
+      IF jsonb_typeof(x) <> 'object' THEN
+        errs := errs || public.reg_err_item('/channels', 'invalid', 'An object.');
+      ELSE
+        IF x ? 'in_app' AND jsonb_typeof(x -> 'in_app') <> 'boolean' THEN
+          errs := errs || public.reg_err_item('/channels/in_app', 'invalid', 'true or false.'); END IF;
+        IF coalesce((x ->> 'email')::boolean, false) OR coalesce((x ->> 'push')::boolean, false) THEN
+          errs := errs || public.reg_err_item('/channels', 'invalid', 'External channels stay off; in-app only.'); END IF;
+        IF EXISTS (SELECT 1 FROM jsonb_object_keys(x) kk WHERE kk NOT IN ('in_app', 'email', 'push')) THEN
+          errs := errs || public.reg_err_item('/channels', 'unknown_key', 'Unknown key.'); END IF;
+      END IF;
+    ELSE
+      errs := errs || public.reg_err_item('/' || k, 'unknown_key', 'Unknown key.');
+    END IF;
+  END LOOP;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  before := cur - 'updated_at' - 'updated_by';
+  after := (cur - 'updated_at' - 'updated_by') || p_body
+    || jsonb_build_object('channels', jsonb_build_object(
+         'in_app', coalesce((p_body -> 'channels' ->> 'in_app')::boolean, (cur -> 'channels' ->> 'in_app')::boolean, true),
+         'email', false, 'push', false),
+         'version', (cur ->> 'version')::integer + 1);
+  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+  VALUES ('due_dates.escalation', after, 'Due-date overdue reminders and escalation (8106): ladder, quiet hours and channels. Off by default; external channels off.', public.app_actor(), clock_timestamp())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+  PERFORM public.log_audit_write('due_date_escalation_update', 'setting', 'due_dates.escalation', before, after, btrim(p_reason));
+  RETURN public.due_date_escalation_json();
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['due_date_escalation_json()', 'admin_set_due_date_escalation(jsonb,text,integer)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Hourly tick: the notification policy tick calls the escalation scan (in-app only; the scan
+-- returns 0 while due_dates.escalation.enabled is false, which is the seeded default).
+DO $$
+DECLARE def text; anchor text := E'  -- a level nobody can act on:';
+BEGIN
+  def := pg_get_functiondef('public.notif_policy_tick(timestamptz)'::regprocedure);
+  IF position('due_date_escalation_scan' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_policy_tick: the no_holder anchor (0529) was not found'; END IF;
+    EXECUTE replace(def, anchor, E'  IF enabled THEN PERFORM public.due_date_escalation_scan(p_now); END IF;\n' || anchor);
+  END IF;
 END $$;
