@@ -17,11 +17,11 @@ describe('Users & Roles merge', () => {
 
   it('Permission profiles open under one Roles and profiles tab', async () => {
     renderApp(<App />, { route: '/admin/profiles' });
-    expect(await screen.findByTestId('people-sub-profiles')).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByTestId('people-sub-profiles')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('people-tab-roles')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('people-tab-roles')).toHaveTextContent('Roles and profiles');
     expect(screen.queryByTestId('people-tab-profiles')).toBeNull();
-    expect(screen.getByTestId('people-sub-roles')).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByTestId('people-sub-roles')).toHaveAttribute('aria-current', 'false');
   });
 
   it('P1: Email and Phone changes sit in the Invitations menu; Deleted is a Status value; same /admin/users URL', async () => {
