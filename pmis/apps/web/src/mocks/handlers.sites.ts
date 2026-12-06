@@ -289,7 +289,7 @@ export const siteHandlers = [
     if (!stepUpValid()) return stepUp();
     const body = (await request.json()) as MatrixPatch;
     if (!body.reason?.trim()) return invalid('/reason', 'required');
-    // the level count is fixed at 2 (owner decision 2026-11-01): the API refuses anything else with 422 and accepts 2 as a no-op
+    // the level count is fixed at 2 (decision 2026-11-01): the API refuses anything else with 422 and accepts 2 as a no-op
     for (const [i, l] of (body.stage_levels ?? []).entries()) if ((l.approval_levels as number) !== 2) return invalid(`/stage_levels/${i}/approval_levels`, 'invalid');
     for (const c of body.cells ?? []) {
       const r = rowOf(m, c.stage_code);
