@@ -137,7 +137,7 @@ export function NotificationBell({ count }: { count: number }) {
           <div ref={panelRef} role="dialog" aria-label={t('top.notifications')} tabIndex={-1} data-testid="bell-panel" data-mode={pmode} data-anchor={isDocked ? 'docked' : anchor}
             onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeFloating(); } }}
             style={!isDocked && drag ? { left: drag.x, top: drag.y, right: 'auto', bottom: 'auto', insetInlineStart: 'auto', insetInlineEnd: 'auto' } : undefined}
-            className={`card fixed z-50 flex max-w-full flex-col gap-2 p-3 shadow-xl ${WIDTH[ui.panel.width] ?? WIDTH.medium} ${isDocked ? 'inset-y-0 end-0 rounded-none' : `max-h-[70vh] ${ANCHOR_CLASS[anchor]}`}`}>
+            className={`card fixed z-50 flex max-w-full flex-col gap-2 p-3 pop ${WIDTH[ui.panel.width] ?? WIDTH.medium} ${isDocked ? 'inset-y-0 end-0 rounded-none' : `max-h-[70vh] ${ANCHOR_CLASS[anchor]}`}`}>
             <div className="flex items-center gap-2">
               {!isDocked && (
                 <button type="button" className="btn cursor-grab touch-none px-1" data-testid="bell-drag" aria-label={t('panel.move')} title={t('panel.move_hint')}
@@ -170,7 +170,7 @@ export function NotificationBell({ count }: { count: number }) {
       <Dialog.Portal>
         <Dialog.Overlay className="motion-overlay fixed inset-0 z-40 bg-black/30" />
         <Dialog.Content data-testid="bell-panel" data-mode="side_panel" aria-describedby={undefined}
-          className={`motion-slide-in card fixed inset-y-0 end-0 z-50 flex max-w-full flex-col gap-2 rounded-none p-3 ${WIDTH[ui.panel.width] ?? WIDTH.medium}`}>
+          className={`motion-slide-in card pop fixed inset-y-0 end-0 z-50 flex max-w-full flex-col gap-2 rounded-none p-3 ${WIDTH[ui.panel.width] ?? WIDTH.medium}`}>
           <div className="flex items-center gap-2">
             <Dialog.Title className="flex-1 font-bold">{t('top.notifications')}</Dialog.Title>
             <button className="btn" data-testid="bell-read-all" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
