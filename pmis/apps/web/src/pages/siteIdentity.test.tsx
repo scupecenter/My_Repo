@@ -83,9 +83,10 @@ describe('Q473: Propose a change on the site page', () => {
     renderApp(<SiteAt />, { route: `/sites/${SITE}` });
     const form = await open(u);
     expect(within(form).getByTestId('site-identity-note')).toHaveTextContent('System Admin approves');
-    const region = within(form).getByTestId('site-identity-region_id') as HTMLSelectElement;
-    expect(region.value).toBe('3');
-    await u.selectOptions(region, '5');
+    const region = within(form).getByTestId('site-identity-region_id');
+    await waitFor(() => expect(region).toHaveValue('WM'));
+    await u.click(region);
+    await u.click(await screen.findByTestId('site-identity-region_id-opt-5'));
     expect(await within(form).findByTestId('site-identity-move')).toHaveTextContent('moves from');
     await u.type(within(form).getByTestId('site-identity-reason'), 'the Master lists it in Benghazi');
     await u.click(within(form).getByTestId('site-identity-send'));

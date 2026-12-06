@@ -30,7 +30,8 @@ describe('V2 sites calendar', () => {
     await screen.findByTestId('sites-calendar');
     // the date column is chosen in the panel options; TE Access Date (78) is the one with values in the synthetic rows
     await u.click(screen.getByTestId('sites-view'));
-    await u.selectOptions(await screen.findByTestId('sites-calendar-field'), '78');
+    await u.click(await screen.findByTestId('sites-calendar-field'));
+    await u.click(await screen.findByTestId('sites-calendar-field-opt-78'));
     expect(where()).toContain('calf=78');
     expect(where()).toContain('layout=calendar');
     await toMonth(u, /March 2026/);

@@ -33,7 +33,8 @@ describe('Assignment panels (contract 0.15.0)', () => {
     let url = '';
     server.use(http.get(`${API_BASE}/fleet/availability`, ({ request }) => { url = request.url; return HttpResponse.json({ items: [{ vehicle_id: 'v1', plate_no: 'LY-123', vehicle_type: 'pickup' }] }); }));
     renderApp(<VehiclePicker value="" onChange={() => undefined} from="2026-11-10" to="2026-11-12" vehicleType="pickup" />);
-    expect(await screen.findByRole('option', { name: /LY-123/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('reg-field-vehicle_id'));
+    expect(await screen.findByTestId('reg-field-vehicle_id-opt-v1')).toHaveTextContent(/LY-123/);
     expect(url).toContain('from=2026-11-10');
     expect(url).toContain('vehicle_type=pickup');
   });

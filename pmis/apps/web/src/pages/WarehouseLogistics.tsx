@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /** Warehouse > Reorder limits (contract 0.15.342): the level under which an item is flagged, and the quantity to reorder. Admins edit; everyone with the Warehouse view reads. */
 export function ReorderLimits() {
@@ -41,10 +42,8 @@ export function ReorderLimits() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} />{t('wh.rl_only_below')}</label>
         {admin && (
-          <Select className="input ms-auto w-auto" aria-label={t('wh.rl_add')} data-testid="wh-rl-add" value="" onChange={(e) => { const i = free.find((x) => x.id === e.target.value); if (i) open(i.id, `${i.code}`); }}>
-            <option value="">{t('wh.rl_add')}</option>
-            {free.map((i) => <option key={i.id} value={i.id}>{i.code}</option>)}
-          </Select>
+          <span className="ms-auto"><ChooserSelect testid="wh-rl-add" label={t('wh.rl_add')} value="" onChange={(v) => { const i = free.find((x) => x.id === v); if (i) open(i.id, `${i.code}`); }} placeholder={t('wh.rl_add')} noneLabel={t('wh.rl_add')} width="w-auto"
+            options={free.map((i) => ({ id: i.id, label: `${i.code}` }))} /></span>
         )}
       </div>
       <div className="card overflow-x-auto">
@@ -133,9 +132,8 @@ export function SupplierReturns() {
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
           onSubmit={(reason) => create.mutate({ item_id: f.item_id, qty: Number(f.qty), supplier: f.supplier.trim(), reason, ...(f.party ? { supplier_party_id: f.party } : {}), ...(f.movement ? { movement_id: f.movement } : {}) }, { onSuccess: () => { toast(t('wh.rma_saved'), 'ok'); setAdd(false); }, onError: (e) => setErr(errText(e, t)) })}>
           <label className="block text-sm font-semibold">{t('wh.code')}
-            <Select className="input mt-1 font-normal" data-testid="wh-rma-item" value={f.item_id} onChange={(e) => pickItem(e.target.value)}>
-              <option value="" />{items.map((s) => <option key={s.item_id} value={s.item_id}>{s.item_code} ({s.quarantine})</option>)}
-            </Select></label>
+            <span className="mt-1 block font-normal"><ChooserSelect testid="wh-rma-item" label={t('wh.code')} value={f.item_id} onChange={(v) => pickItem(v)} placeholder={t('wh.code')} noneLabel="" width="w-full"
+              options={items.map((s) => ({ id: s.item_id, label: `${s.item_code} (${s.quarantine})` }))} /></span></label>
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
           {suppliers.length > 0 && (

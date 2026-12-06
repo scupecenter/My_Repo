@@ -9,6 +9,7 @@ import { ScopePicker, useModuleOptions } from './ScopePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 import { AssignTemplates, dateAfter, daysFromToday } from './AssignTemplates';
 
 export const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
@@ -87,9 +88,8 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
         <div>
           <b className="text-sm">{mode === 'role' ? t('assign.pick_role') : t('assign.pick_roles')}</b>
           {mode === 'role' ? (
-            <Select className="input mt-1" data-testid="assign-role-select" aria-label={t('assign.pick_role')} value={roleIds[0] ?? ''} onChange={(e) => { setRoleIds(e.target.value ? [e.target.value] : []); }}>
-              <option value="">—</option>{activeRoles.map((r) => <option key={r.id} value={r.id}>{rname(r)}</option>)}
-            </Select>
+            <span className="mt-1 block"><ChooserSelect testid="assign-role-select" label={t('assign.pick_role')} value={roleIds[0] ?? ''} onChange={(v) => { setRoleIds(v ? [v] : []); }} placeholder="—" noneLabel="—" width="w-full"
+              options={activeRoles.map((r) => ({ id: r.id, label: rname(r) }))} /></span>
           ) : (
             <ul className="card mt-1 max-h-44 overflow-y-auto p-1 text-sm">
               {activeRoles.map((r) => (
@@ -109,7 +109,8 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
         <label className="text-sm font-semibold">{t('assign.team')}
           <Select className="input mt-1 font-normal" data-testid="assign-team" value={team} onChange={(e) => setTeam(e.target.value as typeof team)}>{TEAMS.map((l) => <option key={l} value={l}>{t(`team.${l}`)}</option>)}</Select></label>
         <label className="text-sm font-semibold">{t('assign.profile')}
-          <Select className="input mt-1 font-normal" data-testid="assign-profile" value={profile} onChange={(e) => setProfile(e.target.value)}><option value="">{t('assign.role_default')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{(ar && p.name_ar) || p.name_en}</option>)}</Select></label>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="assign-profile" label={t('assign.profile')} value={profile} onChange={(v) => setProfile(v)} placeholder={t('assign.role_default')} noneLabel={t('assign.role_default')} width="w-full"
+            options={(profiles.data ?? []).map((p) => ({ id: p.id, label: (ar && p.name_ar) || p.name_en }))} /></span></label>
         <label className="text-sm font-semibold">{t('assign.valid_to')}
           <DateInput className="input mt-1 font-normal" data-testid="assign-valid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       </div>

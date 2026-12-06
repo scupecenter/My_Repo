@@ -10,6 +10,7 @@ import { DateInput } from '@/components/DateInput';
 import { useCreateRecord } from '@/api/registers';
 import { localToday } from '@/lib/dailyPlan';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 export type Member = { user_id: string; member_role: 'supervisor' | 'executor'; is_lead?: boolean };
 
@@ -68,11 +69,11 @@ export function VehiclePicker({ value, onChange, from, to, vehicleType, homeRegi
   const list = q.data ?? [];
   return (
     <div>
-      <Select id="reg-field-vehicle_id" data-testid="reg-field-vehicle_id" className="input" aria-invalid={invalid || undefined} disabled={disabled} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{from && to ? t('registers.choose') : t('fleet.pick_dates')}</option>
-        {typeof value === 'string' && value && !list.some((v) => v.vehicle_id === value) && <option value={value}>{value}</option>}
-        {list.map((v) => <option key={v.vehicle_id} value={v.vehicle_id}>{[v.plate_no, v.vehicle_type, v.model, v.home_region].filter(Boolean).join(' · ')}</option>)}
-      </Select>
+      <ChooserSelect testid="reg-field-vehicle_id" label="" value={(value as string) ?? ''} onChange={(v) => onChange(v)} width="w-full"
+        inputId="reg-field-vehicle_id" invalid={invalid} disabled={disabled}
+        placeholder={from && to ? t('registers.choose') : t('fleet.pick_dates')} noneLabel={from && to ? t('registers.choose') : t('fleet.pick_dates')}
+        options={[...(typeof value === 'string' && value && !list.some((v) => v.vehicle_id === value) ? [{ id: value, label: value }] : []),
+          ...list.map((v) => ({ id: v.vehicle_id, label: [v.plate_no, v.vehicle_type, v.model, v.home_region].filter(Boolean).join(' · ') }))]} />
       {q.isSuccess && !list.length && <p className="text-sm text-mute" data-testid="reg-no-vehicles">{t('fleet.none_free')}</p>}
     </div>
   );

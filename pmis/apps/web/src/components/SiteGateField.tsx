@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useSite } from '@/api/sites';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /**
  * A picker over the gates of the record's site (Deliverables "Gate"). It reads the site page (the pipeline the Site Register already shows), so the caller sees
@@ -17,10 +17,8 @@ export function SiteGateField({ id, siteId, value, onChange, disabled, invalid }
   if (!siteId) return <p className="text-sm text-mute" data-testid={`${id}-nosite`}>{t('picker.choose_site_first', { defaultValue: 'Choose the site first.' })}</p>;
   const known = gates.some((g) => g.code === current);
   return (
-    <Select id={id} data-testid={id} className="input" aria-invalid={invalid || undefined} value={current} onChange={(e) => onChange(e.target.value || null)}>
-      <option value="">{t('picker.gate_none', { defaultValue: 'None' })}</option>
-      {current && !known && <option value={current}>{current}</option>}
-      {gates.map((g) => <option key={g.code} value={g.code}>{g.code} - {g.name}</option>)}
-    </Select>
+    <ChooserSelect testid={id} label="" value={current} onChange={(v) => onChange(v || null)} width="w-full"
+      inputId={id} invalid={invalid} placeholder={t('picker.gate_none', { defaultValue: 'None' })} noneLabel={t('picker.gate_none', { defaultValue: 'None' })}
+      options={[...(current && !known ? [{ id: current, label: current }] : []), ...gates.map((g) => ({ id: g.code, label: `${g.code} - ${g.name}` }))]} />
   );
 }

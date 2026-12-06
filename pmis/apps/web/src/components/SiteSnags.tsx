@@ -15,6 +15,7 @@ import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
@@ -116,9 +117,8 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
       {can('upload') && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {shots.length > 0 && (
-            <Select className="input w-40" aria-label={t('snags.shot_type')} data-testid={`snag-shot-${snag.id}`} value={shot} onChange={(e) => setShot(e.target.value)}>
-              {shots.map((s) => <option key={s} value={s}>{s}</option>)}
-            </Select>
+            <ChooserSelect testid={`snag-shot-${snag.id}`} label={t('snags.shot_type')} value={shot} onChange={(v) => setShot(v)} placeholder={t('snags.shot_type')} width="w-40"
+              options={shots.map((s) => ({ id: s, label: s }))} />
           )}
           <label className="btn cursor-pointer text-sm" data-testid={`snag-upload-${snag.id}`}>
             <FileUp size={14} />{t('snags.add_photo')}
@@ -177,9 +177,8 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
     }}>
       <div className="grid gap-2 sm:grid-cols-4">
         <label className="text-sm">{t('snags.type')}
-          <Select className="input mt-1" data-testid="snag-raise-type" value={tid} onChange={(e) => setTypeId(e.target.value)}>
-            {(types.data ?? []).map((x) => <option key={x.id} value={x.id}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </Select>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="snag-raise-type" label={t('snags.type')} value={tid} onChange={(v) => setTypeId(v)} placeholder={t('snags.type')} width="w-full"
+            options={(types.data ?? []).map((x) => ({ id: x.id, label: (i18n.language === 'ar' && x.name_ar) || x.name_en }))} /></span>
         </label>
         <label className="text-sm">{t('snags.scope')}
           <Select className="input mt-1" data-testid="snag-raise-scope" value={scope} onChange={(e) => setScope(e.target.value as 'CW' | 'TE')}>
@@ -187,10 +186,8 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
           </Select>
         </label>
         <label className="text-sm">{t('snags.severity')}
-          <Select className="input mt-1" data-testid="snag-raise-severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
-            <option value="">{t('snags.severity_choose')}</option>
-            {activeSev.map((x) => <option key={x.code} value={x.code}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </Select>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="snag-raise-severity" label={t('snags.severity')} value={severity} onChange={(v) => setSeverity(v)} placeholder={t('snags.severity_choose')} noneLabel={t('snags.severity_choose')} width="w-full"
+            options={activeSev.map((x) => ({ id: x.code, label: (i18n.language === 'ar' && x.name_ar) || x.name_en }))} /></span>
         </label>
         <label className="text-sm">{t('snags.title')}
           <span className="mt-1 flex items-center gap-1">

@@ -5,7 +5,7 @@ import { saveSiteMasterCell, type SiteMasterMenuItem } from '@/api/siteMaster';
 import { errText } from '@/components/FormDialog';
 import { anyMissingParent, columnKind, columnOptions, editableOrds, planBulk, runBulk, SKIP_REASONS, toValue, type BulkOutcome, type BulkPlan, type BulkRow } from '@/lib/siteBulkEdit';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 type Phase = 'form' | 'running' | 'done';
 
@@ -62,10 +62,9 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
               {!fields.length ? <p data-testid="bulk-edit-none" className="text-sm">{t('sites.wide_bulk_no_fields')}</p> : (
                 <>
                   <label className="block text-sm font-semibold" htmlFor="bulk-edit-field">{t('sites.wide_bulk_field')}</label>
-                  <Select id="bulk-edit-field" data-testid="bulk-edit-field" className="input w-full" value={ord} onChange={(e) => { setOrd(Number(e.target.value)); setDraft(''); setClear(false); }}>
-                    <option value={0}>{t('sites.wide_bulk_choose')}</option>
-                    {fields.map((c) => <option key={c.ord} value={c.ord}>{c.header}</option>)}
-                  </Select>
+                  <ChooserSelect testid="bulk-edit-field" label="" value={String(ord)} onChange={(v) => { setOrd(Number(v) || 0); setDraft(''); setClear(false); }} width="w-full"
+                    inputId="bulk-edit-field" placeholder={t('sites.wide_bulk_choose')} noneLabel={t('sites.wide_bulk_choose')}
+                    options={fields.map((c) => ({ id: String(c.ord), label: c.header }))} />
                   {kind && (
                     <div>
                       <label className="flex items-center gap-2 text-sm" htmlFor="bulk-edit-clear">
@@ -75,10 +74,9 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
                       {clear ? <p className="mt-1 text-xs text-mute" data-testid="bulk-edit-clear-hint">{t('sites.wide_bulk_clear_note')}</p> : <>
                       <label className="block text-sm font-semibold" htmlFor="bulk-edit-value">{t('sites.wide_bulk_value')}</label>
                       {kind === 'list' || kind === 'boolean' ? (
-                        <Select id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)}>
-                          <option value="">{t('sites.wide_bulk_choose')}</option>
-                          {kind === 'boolean' ? <><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></> : options.map((o) => <option key={o.value} value={o.value}>{label(o)}</option>)}
-                        </Select>
+                        <span data-input={kind} className="block w-full"><ChooserSelect testid="bulk-edit-value" label="" value={draft} onChange={(v) => setDraft(v)} width="w-full"
+                          inputId="bulk-edit-value" placeholder={t('sites.wide_bulk_choose')} noneLabel={t('sites.wide_bulk_choose')}
+                          options={kind === 'boolean' ? [{ id: 'true', label: t('common.yes') }, { id: 'false', label: t('common.no') }] : options.map((o) => ({ id: o.value, label: label(o) }))} /></span>
                       ) : (
                         kind === 'date'
                           ? <DateInput id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)} />
