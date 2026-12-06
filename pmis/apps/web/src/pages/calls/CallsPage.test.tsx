@@ -30,4 +30,14 @@ describe('Calls page', () => {
     expect(callHref('agent@pbx.example.com')).toBe('sip:agent@pbx.example.com');
     expect(callHref('sip:agent@pbx.example.com')).toBe('sip:agent@pbx.example.com');
   });
+
+  it('gives the manual call fields accessible names', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/calls" element={<Calls />} /></Routes>, { route: '/calls' });
+    for (const id of ['call-number', 'call-duration', 'call-note']) {
+      const el = await screen.findByTestId(id);
+      expect(el.getAttribute('aria-label')).toBeTruthy();
+      expect(el.getAttribute('aria-label')).toBe(el.getAttribute('placeholder'));
+    }
+  });
 });
