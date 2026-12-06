@@ -8,7 +8,7 @@ import { renderApp, signIn } from '@/test/utils';
 
 function Page() {
   const [v, setV] = useState('');
-  return <DraftRegion id="page" scope="settings"><form onSubmit={(e) => e.preventDefault()}><input data-testid="f" value={v} onChange={(e) => setV(e.target.value)} /><button>save</button></form></DraftRegion>;
+  return <DraftRegion id="page" scope="settings"><form onSubmit={(e) => e.preventDefault()}><input data-testid="f" value={v} onChange={(e) => setV(e.target.value)} /><button type="button">save</button></form></DraftRegion>;
 }
 
 describe('DraftRegion (R3-6, server draft)', () => {

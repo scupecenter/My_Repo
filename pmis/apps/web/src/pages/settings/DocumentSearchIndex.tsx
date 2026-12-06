@@ -54,7 +54,7 @@ function OcrCard({ enabled, version, done, pending }: { enabled: boolean; versio
           <dd className="text-xl font-bold">{pending}</dd>
         </div>
       </dl>
-      <button className="btn" data-testid="dsi-ocr-change" onClick={() => setOpen(true)}>
+      <button type="button" className="btn" data-testid="dsi-ocr-change" onClick={() => setOpen(true)}>
         {enabled ? t('dsi.ocr_turn_off') : t('dsi.ocr_turn_on')}
       </button>
       {open && (

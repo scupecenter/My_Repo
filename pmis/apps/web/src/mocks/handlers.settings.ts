@@ -163,6 +163,7 @@ function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string)
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
 let reminderDays = 14;
+const calEngine = { enabled: false, version: 1 };
 export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
@@ -357,6 +358,10 @@ const opsView = () => ({
 const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
+/** 0.15.3822: the warehouse lots option, in memory, off by default. The warehouse mock reads it (`whLotsEnabled`). */
+const whLots: { enabled: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } = { enabled: false, version: 1, updated_at: null, updated_by: null };
+export const whLotsEnabled = () => whLots.enabled;
+const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -1184,6 +1189,20 @@ export const settingsHandlers = [
     reminderDays = b.reminder_days as number;
     return HttpResponse.json({ reminder_days: reminderDays });
   }),
+  // 0.15.3150 (ENG-28): the switch of the shared calendar engine
+  http.get(`${B}/settings/calendar/engine`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...calEngine, can_edit: true }, tag(calEngine.version)); }),
+  http.put(`${B}/settings/calendar/engine`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, calEngine.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (errs.length) return fields(...errs);
+    calEngine.enabled = b.enabled as boolean; calEngine.version += 1;
+    return HttpResponse.json({ ...calEngine, can_edit: true }, tag(calEngine.version));
+  }),
   http.get(`${B}/settings/calendar-confirmation`, () => { const g = guard(); if (g) return g; const j = confirmation(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/calendar-confirmation`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1561,6 +1580,25 @@ export const settingsHandlers = [
     secPagesBy = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
     return HttpResponse.json(secPagesView(), tag(secPages.version));
   }),
+  // ------------------------------------------------------------------ 0.15.3822: the warehouse lots option, off by default
+  http.get(`${B}/settings/warehouse-lots`, () => { const g = guard(); if (g) return g; const j = whLotsView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/warehouse-lots`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whLots.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (whLots.enabled === b.enabled) return problem(409, 'invalid_transition', 'This is already the option in force.');
+    const v = viewer()!;
+    Object.assign(whLots, { enabled: b.enabled, version: whLots.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = whLotsView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+
   http.get(`${B}/settings/security-locks`, () => { const g = guard(); if (g) return g; const j = locksView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/security-locks`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2443,6 +2481,12 @@ export const settingsHandlers = [
           else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'triage') {
+        for (const key of Object.keys(o)) if (!['keys', 'later', 'group', 'bulk_confirm'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        if (o.keys !== undefined && typeof o.keys !== 'boolean') errs.push({ path: `${path}/keys`, code: 'invalid' });
+        if (o.later !== undefined && !['tomorrow', 'next_sunday', 'in_a_week'].includes(o.later as string)) errs.push({ path: `${path}/later`, code: 'invalid' });
+        if (o.bulk_confirm !== undefined && (!Number.isInteger(o.bulk_confirm) || (o.bulk_confirm as number) < 2 || (o.bulk_confirm as number) > 500)) errs.push({ path: `${path}/bulk_confirm`, code: 'out_of_range' });
+        if (o.group !== undefined && !['none', 'record', 'kind'].includes(o.group as string)) errs.push({ path: `${path}/group`, code: 'invalid' });
       } else if (name === 'field_first') {
         for (const key of Object.keys(o)) if (!['tab_bar', 'pull_refresh', 'one_hand'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
         for (const key of ['tab_bar', 'pull_refresh', 'one_hand']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
