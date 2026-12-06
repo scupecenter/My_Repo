@@ -22,7 +22,7 @@ Sources:
 - **Given** an uploaded file without `_tpl`, with an unknown `template_id`, or with a version that is retired
   **When** it is uploaded
   **Then** it is rejected with a reason and the rejection is written to the System Log.
-- ASSUMPTION: a superseded version is still accepted for a grace period of 14 days (configurable).
+- DECIDED (owner, audit finding TI-02): there is no grace period in days. A superseded version of an issued template is accepted only when no typed (input) column changed since it was issued (decision D112, option c, built in `apps/api/src/templates/import.service.ts`). A change of a typed column refuses the file with `outdated_version` and the list of changed columns, and the user downloads the current version. The earlier 14-day assumption is withdrawn.
 
 ## TI-03 Master upload as an approved template
 - **Given** the Master file (xlsx or xlsb) that carries an embedded template ID such as `TPL-MASTER`
