@@ -62,7 +62,7 @@ function Items() {
   const [cv, setCv] = useState<Record<string, string>>({});
   const [fe, setFe] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);
-  const items = list.data?.items ?? [];
+  const items = list.data ?? [];
   const close = () => { setDlg(null); setFe({}); setErr(null); };
   const open = (d: Dlg) => {
     setF(d && d.mode === 'edit' ? { code: d.item.code, name_en: d.item.name_en ?? '', name_ar: d.item.name_ar ?? '', uom: d.item.uom ?? '', category: d.item.category ?? '', serial_tracked: !!d.item.serial_tracked, code_source: d.item.code_source ?? 'internal_provisional', expiry_date: d.item.expiry_date ?? '', rules: d.item.need_rules ?? [] } : EMPTY);
@@ -147,7 +147,7 @@ function Items() {
         ...(['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'code_source', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'progress_item_code'] as const).map((c) => ({ code: c, label: t(`wh.${c === 'serial_tracked' ? 'serial' : c}`, { defaultValue: c }) })),
         ...cols.map((c) => ({ code: c.code, label: colLabel(c) })),
       ]} />}
-      <StandardTable<WarehouseItem> headTestId={(id) => (id.startsWith('cv_') ? `wh-colh-${id.slice(3)}` : undefined)} screen="warehouse-items" testid="wh-item-table" cols={stdCols} rows={items} rowId={(x) => x.id} rowTestId={(x) => `wh-item-${x.code}`}
+      <StandardTable<WarehouseItem> headTestId={(id) => (id.startsWith('cv_') ? `wh-colh-${id.slice(3)}` : undefined)} screen="warehouse-items" testid="wh-item-table" cols={stdCols} rows={items} hasMore={list.hasMore} onMore={list.loadMore} loadingMore={list.loadingMore} total={list.total} rowId={(x) => x.id} rowTestId={(x) => `wh-item-${x.code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-items" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
@@ -238,12 +238,12 @@ function Movements({ movementId }: { movementId?: string | null }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
-  const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
+  const items = (list.data ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
   // A-08: a ?movement= link opens the movement: expand its edit form when it is editable, and bring its row into view.
   /* eslint-disable react-hooks/set-state-in-effect -- opening a linked movement is a one-shot external trigger (the URL), not derived state */
   useEffect(() => {
     if (!movementId || !list.isSuccess) return;
-    const m = (list.data?.items ?? []).find((x) => x.id === movementId);
+    const m = (list.data ?? []).find((x) => x.id === movementId);
     if (!m) return;
     if (m.status === 'pending' && m.register_record_id) setEditing(m.id);
     document.querySelector(`[data-testid="wh-mv-${m.doc_no ?? m.id}"]`)?.scrollIntoView?.({ block: 'nearest' });
@@ -263,7 +263,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   ];
   return (
     <div data-testid="wh-movements">
-      <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })} activeId={movementId ?? null}
+      <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} hasMore={list.hasMore} onMore={list.loadMore} loadingMore={list.loadingMore} total={list.total} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })} activeId={movementId ?? null}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-movements" noun="documents"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
@@ -378,7 +378,7 @@ function Stock() {
   const [q, setQ] = useState('');
   const [exit, setExit] = useState<StockLevel | null>(null);
   const list = useStock(q);
-  const items = list.data?.items ?? [];
+  const items = list.data ?? [];
   const cols = ['on_hand', 'reserved', 'pending_issue', 'pending_return', 'available', 'quarantine'] as const;
   const stdCols: StdCol<StockLevel>[] = [
     { id: 'code', label: t('wh.code'), w: 260, pinned: true, text: (s) => `${s.item_code} ${s.item_name}`, cell: (s) => <><b className="mono">{s.item_code}</b> {s.item_name}</> },
@@ -392,7 +392,7 @@ function Stock() {
   ];
   return (
     <div data-testid="wh-stock">
-      <StandardTable<StockLevel> screen="warehouse-stock" testid="wh-stock-table" cols={stdCols} rows={items} rowId={(s) => s.item_id} rowTestId={(s) => `wh-stock-${s.item_code}`}
+      <StandardTable<StockLevel> screen="warehouse-stock" testid="wh-stock-table" cols={stdCols} rows={items} hasMore={list.hasMore} onMore={list.loadMore} loadingMore={list.loadingMore} total={list.total} rowId={(s) => s.item_id} rowTestId={(s) => `wh-stock-${s.item_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-stock" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-stock-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-stock" value={{ q }} empty={{ q: '' }} onApply={(v) => setQ(String(v.q ?? ''))} />}
@@ -407,7 +407,7 @@ function Dispatch() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
   const list = useDispatchList(status);
-  const items = list.data?.items ?? [];
+  const items = list.data ?? [];
   const stdCols: StdCol<(typeof items)[number]>[] = [
     { id: 'site', label: t('wh.site'), w: 220, pinned: true, multi: true, text: (d) => d.site_code, cell: (d) => <span className="mono font-bold"><Link className="underline" to={`/sites/${d.site_id}?tab=warehouse`}>{d.site_code}</Link>{d.router_only && <span className="chip ms-2 bg-lockBg font-normal text-lockInk">{t('wh.router_only')}</span>}</span> },
     { id: 'dispatch_date', label: t('wh.dispatch_date'), w: 160, text: (d) => d.te_dispatch_complete_date ?? '', cell: (d) => <span className="mono" data-testid={`wh-dispatch-date-${d.site_code}`}>{d.te_dispatch_complete_date ?? '—'}</span> },
@@ -415,7 +415,7 @@ function Dispatch() {
   ];
   return (
     <div data-testid="wh-dispatch">
-      <StandardTable<(typeof items)[number]> screen="warehouse-dispatch" testid="wh-dispatch-table" cols={stdCols} rows={items} rowId={(d) => d.site_id} rowTestId={(d) => `wh-dispatch-${d.site_code}`}
+      <StandardTable<(typeof items)[number]> screen="warehouse-dispatch" testid="wh-dispatch-table" cols={stdCols} rows={items} hasMore={list.hasMore} onMore={list.loadMore} loadingMore={list.loadingMore} total={list.total} rowId={(d) => d.site_id} rowTestId={(d) => `wh-dispatch-${d.site_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-dispatch" noun="items"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-dispatch" value={{ status }} empty={{ status: '' }} onApply={(v) => setStatus(String(v.status ?? ''))} />}
         extra={<select className="input w-auto" aria-label={t('wh.need_status')} data-testid="wh-dispatch-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -502,7 +502,7 @@ function GateLog() {
   const [dir, setDir] = useState<'in' | 'out'>('in');
   const [vehicle, setVehicle] = useState('');
   const [driver, setDriver] = useState('');
-  const siteDocs = (posted.data?.items ?? []).filter((m) => !!m.site_id);
+  const siteDocs = (posted.data ?? []).filter((m) => !!m.site_id);
   return (
     <div className="space-y-3" data-testid="wh-gate">
       <div className="flex items-center gap-2">

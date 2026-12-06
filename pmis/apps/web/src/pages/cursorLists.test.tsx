@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -5,8 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
+import { optimisticRemove } from '@/api/hooks';
 import { SiteDocuments } from '@/components/SiteDocuments';
 import { Announcements } from './Announcements';
+import { Approvals } from './Approvals';
+import { MyWork } from './MyWork';
+import { Warehouse } from './Warehouse';
 
 const row = (n: number) => ({
   id: `99000000-0000-4000-8000-${String(n).padStart(12, '0')}`, title: `Notice ${n}`, created_at: `2026-11-${String(30 - (n % 28)).padStart(2, '0')}T10:00:00Z`,
@@ -92,5 +97,82 @@ describe('lists read in pages (200 at a time)', () => {
     await waitFor(() => expect(screen.queryByTestId('docs-table-more')).toBeNull());
     expect(screen.queryByTestId('docs-more-note')).toBeNull();
     expect(screen.getByTestId('docs-table-count')).toHaveTextContent('2');
+  });
+});
+
+describe('My Work, Approvals and the warehouse lists read in pages too', () => {
+  const task = (n: number) => ({ id: `t${n}`, site_code: `S${n}`, task_code: `T-${n}`, name_en: `Task ${n}`, name_ar: null, sla: null, ball_in_court: null, last_return_note: null });
+  const approval = (n: number) => ({ task: { ...task(n), version: 1 }, level_kind: 'approve', submitted_by: { id: 'u1', display_name: 'Sender' } });
+
+  it('a My Work bucket pages with its own Load more and keeps the final count', async () => {
+    server.use(http.get(`${API_BASE}/me/tasks`, ({ request }) => {
+      const u = new URL(request.url);
+      if (u.searchParams.get('bucket') !== 'do_now') return HttpResponse.json({ items: [], page: { limit: 200, next_cursor: null }, counts: { total: 0, filtered: 0 } });
+      const second = u.searchParams.get('cursor') === 'c2';
+      const items = second ? [task(3)] : [task(1), task(2)];
+      return HttpResponse.json({ items, page: { limit: 200, next_cursor: second ? null : 'c2' }, counts: { total: 3, filtered: 3 } });
+    }));
+    await signIn('pm');
+    renderApp(<MyWork />, { route: '/my-work' });
+    await screen.findByTestId('task-card-open-t1');
+    expect(screen.getByTestId('my-work-more-do_now-count')).toHaveTextContent('Showing 2 of 3');
+    await userEvent.click(screen.getByTestId('my-work-more-do_now'));
+    await screen.findByTestId('task-card-open-t3');
+    expect(screen.getByTestId('task-card-open-t1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('my-work-more-do_now')).toBeNull());
+    expect(screen.getByTestId('my-work-more-do_now-count')).toHaveTextContent('Showing 3 of 3');
+    expect(screen.getByTestId('my-work-count-do_now')).toHaveTextContent('3');
+  });
+
+  it('the approvals inbox pages with Load more, the toolbar count stays on the server counts', async () => {
+    server.use(http.get(`${API_BASE}/approvals`, ({ request }) => {
+      const second = new URL(request.url).searchParams.get('cursor') === 'c2';
+      const items = second ? [approval(3)] : [approval(1), approval(2)];
+      return HttpResponse.json({ items, page: { limit: 200, next_cursor: second ? null : 'c2' }, counts: { total: 3, filtered: 3 } });
+    }));
+    await signIn('pm');
+    renderApp(<Approvals />, { route: '/approvals' });
+    await screen.findByTestId('approval-row-t1');
+    expect(screen.getByTestId('approvals-more-count')).toHaveTextContent('Showing 2 of 3');
+    expect(screen.getByTestId('approvals-count-text')).toHaveTextContent(/^3 tasks$/);
+    await userEvent.click(screen.getByTestId('approvals-more'));
+    await screen.findByTestId('approval-row-t3');
+    expect(screen.getByTestId('approval-row-t1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('approvals-more')).toBeNull());
+    expect(screen.getByTestId('approvals-more-count')).toHaveTextContent('Showing 3 of 3');
+    expect(screen.getByTestId('approvals-count-text')).toHaveTextContent(/^3 tasks$/);
+  });
+
+  it('the warehouse items table pages through its one StandardTable Load more control', async () => {
+    const item = (n: number) => ({ id: `wi${n}`, code: `IT-${n}`, name_en: `Item ${n}`, name_ar: null, uom: 'pcs', is_active: true, serial_tracked: false, category: null, version: 1, deletable: true });
+    server.use(http.get(`${API_BASE}/warehouse/items`, ({ request }) => {
+      const second = new URL(request.url).searchParams.get('cursor') === 'c2';
+      return HttpResponse.json({ items: second ? [item(3)] : [item(1), item(2)], page: { limit: 200, next_cursor: second ? null : 'c2', total: 3 } });
+    }));
+    await signIn('pm');
+    renderApp(<Warehouse />, { route: '/warehouse' });
+    await screen.findByTestId('wh-item-IT-1');
+    expect(screen.getAllByTestId('wh-item-table-more')).toHaveLength(1);
+    expect(screen.getByTestId('wh-item-table-count')).toHaveTextContent('3');
+    await userEvent.click(screen.getByTestId('wh-item-table-more'));
+    await screen.findByTestId('wh-item-IT-3');
+    expect(screen.getByTestId('wh-item-IT-1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('wh-item-table-more')).toBeNull());
+    expect(screen.getByTestId('wh-item-table-count')).toHaveTextContent('3');
+  });
+
+  it('optimisticRemove drops a decided task from every cached page and rolls back', () => {
+    const qc = new QueryClient();
+    const pageOf = (items: object[]) => ({ items, page: { limit: 200, next_cursor: null }, counts: { total: items.length, filtered: items.length } });
+    qc.setQueryData(['approvals', 'all'], { pages: [pageOf([approval(1), approval(2)]), pageOf([approval(3)])], pageParams: [undefined, 'c2'] });
+    qc.setQueryData(['my-work', 'do_now'], { pages: [pageOf([task(1), task(9)])], pageParams: [undefined] });
+    const rollback = optimisticRemove(qc, ['t1']);
+    const inbox = qc.getQueryData<{ pages: { items: { task: { id: string } }[] }[] }>(['approvals', 'all'])!;
+    expect(inbox.pages.flatMap((p) => p.items.map((i) => i.task.id))).toEqual(['t2', 't3']);
+    const mine = qc.getQueryData<{ pages: { items: { id: string }[] }[] }>(['my-work', 'do_now'])!;
+    expect(mine.pages[0]!.items.map((i) => i.id)).toEqual(['t9']);
+    rollback();
+    const back = qc.getQueryData<{ pages: { items: { task: { id: string } }[] }[] }>(['approvals', 'all'])!;
+    expect(back.pages.flatMap((p) => p.items.map((i) => i.task.id))).toEqual(['t1', 't2', 't3']);
   });
 });
