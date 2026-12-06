@@ -11,6 +11,7 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
   'pages/DailyPlan.tsx': 'row selector for a FormDialog',
   'pages/TemplateMapping.tsx': 'row selector for a FormDialog',
+  'pages/StaffRegistry.tsx': 'row selector and filters for FormDialogs (add, edit); the form drafts live inside the dialogs, which are guarded',
   'pages/Warehouse.tsx': 'row selector for a FormDialog; the cell editing state is the single-cell edit below',
   'pages/NewSite.tsx': 'the draft is the create dialog and is stored as a server draft (useDraft), so nothing is lost',
   // single cell edits commit on Enter or blur and cancel on Escape: there is no pending multi-field change to lose

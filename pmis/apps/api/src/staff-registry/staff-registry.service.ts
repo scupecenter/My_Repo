@@ -39,7 +39,7 @@ function cellText(cell: ExcelJS.Cell): string | null {
 }
 
 /** Excel may store 0123 as the number 123; the registry ID is the zero-padded four digits. */
-function padEmployeeId(v: string | null): string {
+function padEmployeeId(v: string | null | undefined): string {
   const t = (v ?? '').trim();
   return /^[0-9]{1,4}$/.test(t) ? t.padStart(4, '0') : t;
 }

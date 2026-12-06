@@ -486,7 +486,7 @@ describe('password helpers', () => {
 describe('Users & Roles tabs', () => {
   it('opens the first tab the person may use and keeps the order of the tabs', async () => {
     const { firstPeopleTab, PEOPLE_TABS } = await import('@/components/PeopleAdmin');
-    expect(PEOPLE_TABS.map((p) => p.key)).toEqual(['admin.users', 'admin.online', 'admin.assignments', 'admin.roles', 'admin.profiles', 'admin.groups', 'admin.delegation', 'admin.matrix']);
+    expect(PEOPLE_TABS.map((p) => p.key)).toEqual(['admin.users', 'admin.online', 'admin.assignments', 'admin.staff_registry', 'admin.roles', 'admin.profiles', 'admin.groups', 'admin.delegation', 'admin.matrix']);
     const me = (nav: string[], grants: string[] = []) =>
       ({ is_system_admin: false, effective: { nav, grants: grants.map((action) => ({ module_key: 'admin.users', action, region_ids: 'all' })) } }) as never;
     expect(firstPeopleTab(me(['admin.users', 'admin.matrix']))).toBe('/admin/users');
