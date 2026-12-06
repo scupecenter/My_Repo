@@ -10645,6 +10645,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/invitation-expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How long an invitation link works, in hours (0.15.5155)
+         * @description 0.15.5155. The setting `invitations.expiry_hours`: the hours an invitation link works after it is sent (1 to 720, default 72). `version` is 0 until the first save and moves
+         *     on every save (the ETag). Needs `admin.settings` view (403 `action_forbidden` otherwise).
+         */
+        get: operations["getInvitationExpiry"];
+        /**
+         * Save how long an invitation link works (reason, If-Match, audited)
+         * @description 0.15.5155. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid`
+         *     (`hours` is a whole number from 1 to 720). One audit row `invitation_expiry_update` with before and after values and the reason. Invitations already sent keep their end time.
+         */
+        put: operations["setInvitationExpiry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/tab-activities": {
         parameters: {
             query?: never;
@@ -27407,6 +27433,17 @@ export interface components {
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
         SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        InvitationExpiryInput: {
+            /** @description The hours an invitation link works after it is sent. */
+            hours: number;
+        };
+        /** @description 0.15.5155. The setting invitations.expiry_hours (default 72). */
+        InvitationExpiry: components["schemas"]["InvitationExpiryInput"] & {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
@@ -50642,6 +50679,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotSchedule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getInvitationExpiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lifetime. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationExpiry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setInvitationExpiry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["InvitationExpiryInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationExpiry"];
                 };
             };
             401: components["responses"]["Unauthorized"];
