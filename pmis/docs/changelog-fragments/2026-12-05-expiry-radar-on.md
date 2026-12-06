@@ -1,0 +1,1 @@
+- Registers (G-C9; migration 4201): the five expiry-radar sources seeded off (contract end, car insurance/permit/inspection, lease-termination notice) are on, and `invoices.due_date` joins the radar with 30/14/7-day leads. All entries stay editable in Settings.
