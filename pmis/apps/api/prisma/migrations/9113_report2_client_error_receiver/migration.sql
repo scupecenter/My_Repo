@@ -6,7 +6,8 @@
 --   client_error_report(message, route, stack)  any signed-in session (app_actor()),
 --     sanitised/clipped, fingerprinted, counted in the alert window; crossing the
 --     threshold raises one deduplicated alert row + a system_log error line (visible
---     on the existing System Log screen, source 'client_error_alert').
+--     on the existing System Log screen, source 'client_error_alert'). At most 300
+--     accepted reports per user per day (definer-door cap, across API instances).
 --   client_error_settings_json() / admin_set_client_error_settings(jsonb, reason)
 --     enabled, alert_threshold, alert_window_minutes; admin settings view/edit, reason
 --     required, audited. Defaults: enabled, 5 reports / 15 minutes.
@@ -101,11 +102,18 @@ DECLARE
   msg text := left(regexp_replace(coalesce(p_message, ''), '[[:cntrl:]]', ' ', 'g'), 500);
   rte text := left(split_part(split_part(coalesce(p_route, ''), '?', 1), '#', 1), 200);
   stk text := left(coalesce(p_stack, ''), 4000);
-  fp text; n integer; raised boolean := false; bucket text;
+  fp text; n integer; d integer; raised boolean := false; bucket text;
 BEGIN
   IF public.app_actor() IS NULL THEN
     RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT (cfg ->> 'enabled')::boolean OR btrim(msg) = '' THEN
+    RETURN jsonb_build_object('accepted', false, 'alert_raised', false); END IF;
+  -- Per-user daily cap (definer-door level, so it holds across API
+  -- instances): a flood of accepted reports cannot grow the table without
+  -- bound even inside the per-minute controller limits.
+  SELECT count(*) INTO d FROM public.client_error_reports
+   WHERE user_id = public.app_actor() AND at >= date_trunc('day', clock_timestamp());
+  IF d >= 300 THEN
     RETURN jsonb_build_object('accepted', false, 'alert_raised', false); END IF;
   fp := md5(msg || '|' || rte);
   INSERT INTO public.client_error_reports (user_id, fingerprint, message, route, stack)
