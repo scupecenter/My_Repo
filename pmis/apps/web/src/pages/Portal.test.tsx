@@ -34,7 +34,7 @@ describe('Client portal', () => {
   it('never shows the portal to staff', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/portal' });
-    expect(await screen.findByTestId('page-soon')).toBeInTheDocument();
+    expect(await screen.findByTestId('page-not-found')).toBeInTheDocument();
     expect(screen.queryByTestId('portal')).toBeNull();
   });
 
