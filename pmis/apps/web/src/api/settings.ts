@@ -745,6 +745,24 @@ export const useLinkProposalOps = () => {
   };
 };
 
+// ---------------------------------------------------------------- automation recipes (0.15.4240, migration 4240): trigger -> action builder (I-1)
+export interface AutomationRecipeAction { kind: string; user_id?: string; field?: string; value?: string; target?: string | { user_id: string }; title?: string; body?: string; status?: string; text?: string; task_code?: string; register_key?: string; url?: string }
+export interface AutomationRecipe { id: string; name: string; register_key: string; trigger_event: string; trigger_field: string | null; trigger_value: string | null; schedule_every_hours: number | null; trigger_filter: Record<string, unknown>; actions: AutomationRecipeAction[]; enabled: boolean; rev: number; runs: number; last_fired: string | null }
+export interface AutomationRecipesData { recipes: AutomationRecipe[]; registers: { register_key: string; name_en: string; name_ar: string | null; fields: { code: string; field_type: string }[] }[]; states: string[]; executed_now: string[]; phase_2: string[] }
+export interface AutomationRecipeInput { name: string; register_key: string; trigger_event: string; trigger_field?: string | null; trigger_value?: string | null; schedule_every_hours?: number | null; trigger_filter?: Record<string, unknown>; actions: AutomationRecipeAction[]; enabled?: boolean; reason: string }
+export interface AutomationRecipePreview { dry_run: boolean; recipe: string; register_key: string; trigger_event: string; current_records: number; sample: { id: string; code: string }[]; executed_now: string[]; phase_2: string[] }
+export interface AutomationRecipeRun { id: string; recipe_id: string; record_id: string | null; event: string; status: string; detail: Record<string, unknown>; created_at: string }
+export const useAutomationRecipes = () => useQuery({ queryKey: ['automationRecipes'], queryFn: () => api.get<AutomationRecipesData>('/settings/automation-recipes') });
+export const useSaveAutomationRecipe = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { id: string | null; body: AutomationRecipeInput }>({
+    mutationFn: ({ id, body }) => (id ? api.put(`/settings/automation-recipes/${id}`, { body }) : api.post('/settings/automation-recipes', { body })),
+    onSettled: () => refresh(qc, 'automationRecipes'),
+  });
+};
+export const usePreviewAutomationRecipe = () => useMutation<AutomationRecipePreview, ApiError, string>({ mutationFn: (id) => api.post(`/settings/automation-recipes/${id}/preview`, { body: {} }) });
+export const useAutomationRecipeRuns = (id: string) => useQuery({ queryKey: ['automationRuns', id], queryFn: async () => (await api.get<{ items: AutomationRecipeRun[] }>(`/settings/automation-recipes/${id}/runs`)).items, enabled: id !== '' });
+
 /** 0.15.367 (migration 0524): whether the typed dashboard targets may override the derived ones (off by default). */
 export const useDashboardTargetPolicy = () => useQuery({ queryKey: ['dash-target-policy'], queryFn: () => api.get<DashboardTargetPolicy>('/settings/dashboard-target-policy') });
 export const useSetDashboardTargetPolicy = () => {
