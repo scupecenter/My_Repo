@@ -1,6 +1,7 @@
 import { Hourglass, Link2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { useRecordTimeInState } from '@/api/registers';
 import { useBlockedBy, useTimeInState } from '@/api/x';
 import { fmtDateTime } from '@/lib/time';
 import { fmtDuration } from '@/lib/x';
@@ -47,6 +48,36 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
               <span className="mono">{fmtDuration(s.seconds, units)}</span>
               <span className="text-mute">{fmtDateTime(s.started_at, i18n.language)}{s.ended_at ? ` → ${fmtDateTime(s.ended_at, i18n.language)}` : ` → ${t('tis.open')}`}</span>
               {s.handled_by && <span className="text-mute">{t('tis.by')} <PersonTag name={s.handled_by.display_name} employeeId={s.handled_by.employee_id} /></span>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/** C3-04: how long a register record has sat in its current state and the recorded transitions, oldest first. Readable by anyone who can read the record. */
+export function RecordTimeInStatePanel({ registerKey, recordId }: { registerKey: string; recordId: string }) {
+  const { t, i18n } = useTranslation();
+  const q = useRecordTimeInState(registerKey, recordId);
+  if (q.isLoading) return <LoadingSkeleton rows={2} testid="rtis-loading" />;
+  if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} testid="rtis-error" />;
+  const d = q.data;
+  return (
+    <section aria-labelledby="rg-tis" data-testid="record-time-in-state" className="mb-3">
+      <h3 id="rg-tis" className="mb-1 flex items-center gap-1 font-semibold"><Hourglass size={14} aria-hidden />{t('rtis.title')}</h3>
+      <p className="mb-1 text-sm" data-testid="rtis-current">
+        {t('rtis.now_at', { state: t(`regState.${d.current_state}`, { defaultValue: d.current_state }) })}
+        {d.since && d.working_days_in_state !== null ? <span className="text-mute" data-testid="rtis-days"> · {t('rtis.days', { count: d.working_days_in_state })} · {t('rtis.since', { date: fmtDateTime(d.since, i18n.language) })}</span> : null}
+      </p>
+      {d.transitions.length === 0 ? <p className="text-sm text-mute" data-testid="rtis-none">{t('rtis.none')}</p> : (
+        <ol className="space-y-1 text-sm" data-testid="rtis-transitions">
+          {d.transitions.map((x, i) => (
+            <li key={i} className="flex flex-wrap items-baseline gap-2">
+              <span className="chip bg-card2">{x.from_state ? t(`regState.${x.from_state}`, { defaultValue: x.from_state }) : t('rtis.created')} → {t(`regState.${x.to_state}`, { defaultValue: x.to_state })}</span>
+              <span className="text-mute">{fmtDateTime(x.at, i18n.language)}</span>
+              {x.actor && <span className="text-mute">{t('tis.by')} <PersonTag name={x.actor.display_name} employeeId={x.actor.employee_id} /></span>}
+              {x.admin_override && <span className="chip bg-waitBg text-waitInk">{t('rtis.override')}</span>}
             </li>
           ))}
         </ol>

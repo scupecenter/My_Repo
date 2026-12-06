@@ -475,6 +475,22 @@ export const registerHandlers = [
     const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
     return r ? page(r.steps) : problem(404, 'not_found', 'Record not found');
   }),
+  // C3-04: the state the record sits in, since when (working days: Sunday to Thursday) and the transitions the approval steps imply
+  http.get(`${B}/registers/:key/records/:id/time-in-state`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
+    if (!r) return problem(404, 'not_found', 'Record not found');
+    const TO: Record<string, string> = { submit: 'in_review', review: 'in_approval', approve: 'approved', reject: 'entry', void: 'voided' };
+    let from: string | null = null;
+    const transitions = r.steps.filter((x) => TO[x.action]).map((x) => {
+      const t = { from_state: from, to_state: TO[x.action]!, at: x.created_at, actor: x.acted_by ?? null, level: x.level >= 2 ? 'L2' : 'L1', admin_override: false };
+      from = t.to_state; return t;
+    });
+    const since = [...transitions].reverse().find((t) => t.to_state === r.state) ?? null;
+    let wd: number | null = null;
+    if (since) { wd = 0; for (let d = new Date(since.at); d < new Date(); d = new Date(d.getTime() + 86_400_000)) if (![5, 6].includes(d.getDay())) wd += 1; wd = Math.max(0, wd - 1); }
+    return HttpResponse.json({ record_id: r.id, register_key: r.register_key, current_state: r.state, since: since ? since.at : null, working_days_in_state: wd, transitions });
+  }),
   // every version of the logical record, newest first; and a new version of the approved one (R9, Q55)
   http.get(`${B}/registers/:key/records/:id/versions`, ({ params }) => {
     const g = guard(); if (g) return g;
