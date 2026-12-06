@@ -62,6 +62,7 @@
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
+| [field-register-entry.md](field-register-entry.md) | Register entry without a connection in Field mode |
 | [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
 | [company-ranking-by-trade.md](company-ranking-by-trade.md) | Company ranking by trade |
 | [table-paste-limit.md](table-paste-limit.md) | Paste limit for tables |
