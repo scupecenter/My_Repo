@@ -9,6 +9,7 @@ import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { ImportService } from './import.service';
+import { ImportUndoService } from './import-undo.service';
 import { TemplatesService, XLSX_MIME } from './templates.service';
 import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from './upload.interceptor';
 import { downloadHeaders } from '../documents/naming';
@@ -56,6 +57,7 @@ export class TemplatesController {
 export class ImportBatchesController {
   constructor(
     private readonly imports: ImportService,
+    private readonly importUndo: ImportUndoService,
     private readonly idem: IdempotencyService,
     private readonly locks: SiteLocksService,
   ) {}
@@ -98,6 +100,12 @@ export class ImportBatchesController {
     const { buffer, fileName } = await this.imports.errorReport(auth, id);
     downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
     return new StreamableFile(buffer);
+  }
+
+  /** DI-14 (0.15.926): what undoing the batch would do, row by row. Read only. */
+  @Get(':id/undo-plan')
+  undoPlan(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.importUndo.plan(auth, id);
   }
 
   @Get(':id/rows')
