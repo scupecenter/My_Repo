@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSaveTaskSourceRules, useTaskSourceRules, type TaskSourceRule } from '@/api/taskSourceRules';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -33,6 +34,16 @@ export function TaskSourceRules() {
   const set = (x: TaskSourceRule, p: Partial<TaskSourceRule>) => setRows(list.map((y) => (key(y) === key(x) ? { ...y, ...p } : y)));
   const body = (reason: string) => ({ version: q.data.version, body: { reason, rows: list } });
   const condText = (x: TaskSourceRule) => [...Object.entries(x.data_eq).map(([f, v]) => `${fieldName(x.register_key, f)} = ${v}`), ...Object.entries(x.data_in).map(([f, v]) => `${fieldName(x.register_key, f)}: ${v.join(', ')}`)].join('; ') || t('taskSrc.always');
+  const cols: StdCol<TaskSourceRule>[] = [
+    { id: 'register', label: t('taskSrc.register'), w: 180, pinned: true, card: 'title', text: (x) => regName(x.register_key), cell: (x) => regName(x.register_key) },
+    { id: 'task', label: t('taskSrc.task'), w: 240, card: 'line', text: (x) => taskName(x.task_code), cell: (x) => taskName(x.task_code) },
+    { id: 'when', label: t('taskSrc.when'), w: 240, multi: true, card: 'line', text: condText, cell: (x) => <span className="text-mute">{condText(x)}</span> },
+    { id: 'date', label: t('taskSrc.date_field'), w: 200, edit: true, text: (x) => fieldName(x.register_key, x.date_field), cell: (x) => (
+      <select className="input" disabled={!can} aria-label={t('taskSrc.date_field')} data-testid={`tsr-date-${key(x)}`} value={x.date_field} onChange={(e) => set(x, { date_field: e.target.value })}>
+        {fieldsOf(x.register_key).filter((f) => f.field_type === 'date' || f.code === x.date_field).map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
+      </select>) },
+    { id: 'active', label: t('taskSrc.active'), w: 90, edit: true, card: 'status', text: (x) => (x.is_active ? t('wh.yes') : t('wh.no')), cell: (x) => <input type="checkbox" disabled={!can} aria-label={t('taskSrc.active')} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /> },
+  ];
   const dates = fieldsOf(n.register_key).filter((f) => f.field_type === 'date');
   const condFields = fieldsOf(n.register_key).filter((f) => f.field_type === 'list' || f.field_type === 'yes_no' || f.field_type === 'text');
   const condOpts = condFields.find((f) => f.code === n.cond_field)?.options ?? null;
@@ -42,26 +53,7 @@ export function TaskSourceRules() {
     <section className="card space-y-3 p-4" data-testid="page-task-source-rules">
       <h2 className="font-bold">{t('taskSrc.title')}</h2>
       <p className="text-sm text-mute">{t('taskSrc.note')}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr><th className="text-start">{t('taskSrc.register')}</th><th className="text-start">{t('taskSrc.task')}</th><th className="text-start">{t('taskSrc.when')}</th><th className="text-start">{t('taskSrc.date_field')}</th><th className="text-start">{t('taskSrc.active')}</th></tr></thead>
-          <tbody>
-            {list.map((x) => (
-              <tr key={key(x)} data-testid={`tsr-row-${key(x)}`} className={x.is_active ? '' : 'opacity-60'}>
-                <td>{regName(x.register_key)}</td>
-                <td>{taskName(x.task_code)}</td>
-                <td className="text-mute">{condText(x)}</td>
-                <td>
-                  <select className="input" disabled={!can} data-testid={`tsr-date-${key(x)}`} value={x.date_field} onChange={(e) => set(x, { date_field: e.target.value })}>
-                    {fieldsOf(x.register_key).filter((f) => f.field_type === 'date' || f.code === x.date_field).map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
-                  </select>
-                </td>
-                <td><input type="checkbox" disabled={!can} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<TaskSourceRule> screen="task-source-rules" testid="tsr-table" cols={cols} rows={list} rowId={key} rowTestId={(x) => `tsr-row-${key(x)}`} rowAttrs={(x) => ({ 'data-active': String(x.is_active) })} noun="items" exportName="task-source-rules" />
       {can && (
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('taskSrc.add_title')}>
           <label className="text-sm font-semibold">{t('taskSrc.register')}

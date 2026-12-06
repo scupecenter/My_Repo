@@ -31,6 +31,8 @@ export type StdCol<T> = {
   action?: boolean;
   /** the cell holds several lines (chips, details): it is not cut to one line */
   multi?: boolean;
+  /** TA-9: the cell is an edit control (input, select, checkbox): not cut to one line, always shown on the phone card, and `text` is its current value for search and export */
+  edit?: boolean;
   /** a number for the group subtotal (TA-2); a column without it shows no sum */
   num?: (r: T) => number | null;
   /** the column can be grouped by: its text is the group name */
@@ -149,7 +151,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const cardsOff = !!cardsCfg?.off?.includes(screen);
   const chosen = (cardsCfg?.lines?.[screen] ?? []).map((id) => visCols.find((c) => c.id === id && !c.action)).filter((c): c is StdCol<T> => !!c);
   const marked = visCols.filter((c) => c.card === 'line');
-  const lineCols = (chosen.length ? chosen : marked.length ? marked : visCols.filter((c) => !c.action && c !== titleCol && c !== statusCol)).slice(0, 2);
+  const lineCols = [...(chosen.length ? chosen : marked.length ? marked : visCols.filter((c) => !c.action && c !== titleCol && c !== statusCol)).slice(0, 2), ...visCols.filter((c) => c.edit && c !== titleCol && c !== statusCol && !chosen.includes(c) && !marked.slice(0, 2).includes(c))];
   const cardMode = narrow && !fullTable && !cardsOff && !!titleCol;
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
@@ -211,7 +213,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                 className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
                 {tbl.cols.map((c) => {
                   const p = pin(c, false);
-                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
+                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi || byId.get(c.id)?.edit ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>
               )}
