@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { RichNote, RICH_CODES } from './RichNote';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
@@ -98,6 +99,7 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       // the item code; the server keeps the item's id (RegisterRecord.refs gives the name back)
       return <input className="input mono" placeholder={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
     default:
+      if (field.type === 'text' && RICH_CODES.includes(field.code)) return <RichNote id={id} value={(value as string) ?? ''} onChange={onChange} disabled={ro} invalid={invalid} />;
       if (field.scan && !ro) {
         return (
           <div className="flex items-center gap-2">
