@@ -501,7 +501,7 @@ function StockLots() {
   );
 }
 
-/** D6: per TE site, the Q65 date (latest approved TE DN) and GSDN Workspace need status, side by side. */
+/** D6: per TE site, the Q65 date (latest approved TE DN) and the workspace need status, side by side. */
 function Dispatch() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
