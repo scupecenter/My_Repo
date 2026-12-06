@@ -9566,15 +9566,6 @@ paths:
         '200': { description: The switch badges., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/coverage:
-    get:
-      tags: [settings]
-      operationId: getSettingsCoverage
-      summary: Settings page coverage including SQL-only keys
-      responses:
-        '200': { description: The coverage list., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/backend-doors:
     get:
       tags: [settings]
