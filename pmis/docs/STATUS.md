@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-06 (00:14 EET export, master version 778). One row per item: current status and the pull requests carrying it. 4165 items.
+Generated from the master list on 2026-12-06 (08:29 EET export). One row per item: current status and the pull requests carrying it. 4166 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -30,7 +30,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | AH71-G-B05 | In progress | #3026, #3039, #3104 |
 | AH71-G-B06 | In progress | #3026, #3039, #3104 |
 | AH71-G-B07 | In progress | #3104 |
-| AH71-G-B08 | In progress | #3294 (rebuild of closed #3193), #3040 |
+| AH71-G-B08 | Done | #3294 (rebuild of closed #3193), #3040 |
 | AH71-G-B09 | In progress | #2939, #3103 |
 | AH71-G-B10 | In progress | #2075, #3108, #3103 |
 | AH71-G-B11 | In progress | #3177, #3103 |
@@ -44,9 +44,9 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | AH71-G-B19 | In progress | #3044, secondary #3026-#3039 |
 | AH71-G-B20 | In progress | #3046, secondary #3026-#3039 |
 | AH71-G-B21 | In progress | #3046, secondary #3026-#3039 |
-| AH71-G-B22 | In progress | #3294 (rebuild of closed #3193), #3040 |
-| AH71-G-B23 | In progress | #3040, secondary #3026-#3039 |
-| AH71-G-B24 | In progress | #3040, secondary #3026-#3039 |
+| AH71-G-B22 | Done | #3294 (rebuild of closed #3193), #3040 |
+| AH71-G-B23 | Done | #3040, secondary #3026-#3039 |
+| AH71-G-B24 | Done | #3040, secondary #3026-#3039 |
 | AH71-G-B25 | In progress | #3066, #3068 |
 | AH71-G-B26 | In progress | #3068, #3066 |
 | AH71-G-C1 | Superseded | #3043 |
@@ -333,7 +333,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | F7-TESTS | In progress | #2229 open (ready) |
 | F8-1406-ALIGNMENT-CHECK | In progress | #2800 open |
 | F8-P1-1415 | In progress | #2803 open |
-| F8-P2-1416 | In progress | #2802 open |
+| F8-P2-1416 | Done | #2802 |
 | F8-P3-1838 | In progress | #2804 open (ready) |
 | FINAL-C1 | In progress | #771 open, #1066 open |
 | FINAL-C2 | In progress | #1117 merged, #1136 merged, #1562 open |
@@ -341,7 +341,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | FINAL-C4 | In progress | #1065 open, #1073 open, #1074 open, #1076 open, #1881 open |
 | FINAL-C5 | In progress | #414 merged, #599 closed, #876 open, #1108 open, #1120 closed, #1598 open, #1701 open, #1767 open |
 | FINAL-CHECK | In progress | #778 closed, #1209 open, #1215 open, #1709 open, #1710 open |
-| FINAL-D1 | In progress | #1258 merged, #1261 open, #1262 closed |
+| FINAL-D1 | In progress | #1258 merged, #1261 open, #1262 closed, #3338 |
 | FINAL-D1b | In progress | #987 open, #998 merged, #1168 open, #1229 open, #1258 merged |
 | FINAL-D1c | In progress | #1258 merged, #1262 closed, #1620 open |
 | FINAL-D2 | In progress | #1070 open |
@@ -435,19 +435,19 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | FT-29 | In progress | #3326 |
 | FT-30 | In progress | #3326 |
 | FT-31 | In progress | #3317 |
-| FT-32 | Plan |  |
+| FT-32 | In progress | #3345 open (ready) |
 | FT-33 | Plan |  |
-| FT-34 | In progress | #3325 |
-| FT-35 | In progress | #3320 |
-| FT-36 | In progress | #3320 |
-| FT-37 | In progress | #3320 |
+| FT-34 | In progress | #3325; #3336 |
+| FT-35 | In progress | #3320, #3332 |
+| FT-36 | In progress | #3320, #3331 |
+| FT-37 | In progress | #3320, #3339 |
 | FT-38 | In progress | #3327 |
 | FT-39 | In progress | #3325 |
-| FT-40 | In progress | #3320 |
-| FT-41 | In progress | #3320 |
-| FT-42 | In progress | #3325 |
+| FT-40 | In progress | #3320; #3335 |
+| FT-41 | In progress | #3320, #3332 |
+| FT-42 | In progress | #3325; #3334 |
 | FT-43 | In progress | #3325 |
-| FT-44 | In progress | #3320 |
+| FT-44 | In progress | #3320, #3331 |
 | FU-117 | In progress | #877 open (ready) |
 | G-11 | In progress | #1954 open |
 | G-12 | In progress | #980 open, #1143 open, #1144 open, #1984 open |
@@ -690,7 +690,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | N-007 | In progress | #787 open |
 | N-012 | In progress | #806 open |
 | N-013 | In progress | #749 open |
-| N-015 | In progress | #751 open, #3209 |
+| N-015 | Done | #751 open, #3209 |
 | N-016 | In progress | #723 open, #3205 |
 | N-019 | In progress | #619 open, #701 open, #811 open, #2340 open, #3203 |
 | N-020 | In progress | #529 closed, #794 open, #1999 open |
@@ -702,7 +702,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | N-053 | In progress | #788 open |
 | N-054 | In progress | #798 merged, #1013 open, #1774 open |
 | N-055 | In progress | #813 open |
-| N-056 | In progress | #796 open (CONTAINED), #1541 merged, #3227 open (carrier) |
+| N-056 | In progress | #796 open (CONTAINED), #1541 merged, #3227 open (carrier), #3340 |
 | N-057 | In progress | #725 open, #1974 open |
 | N-057-SITE-STAGE-LINKS-HELD | In progress | #1974 open |
 | N-060 | In progress | #806 open |
@@ -725,7 +725,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | N-092 | In progress | #831 merged, #850 open |
 | N-094-SMS-CAL | In progress | #2817 open (draft) |
 | N-096 | In progress | #708 merged, #714 open, #728 merged, #795 open, #801 open, #802 open |
-| N-097 | In progress | #753 open, #3211 |
+| N-097 | Done | #753 open, #3211 |
 | N-098 | In progress | #735 open |
 | N-100 | In progress | #740 merged, #781 closed, #1264 open, #1998 open |
 | N-102 | In progress | #752 merged, #779 open |
@@ -754,7 +754,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | P-1000 | In progress | #1000 open (ready) |
 | P-1001 | In progress | #1001 open |
 | P-1002 | In progress | #1002 open |
-| P-1003 | In progress | #1003 open |
+| P-1003 | Done | #1003 closed superseded by #1805 merged |
 | P-1004 | In progress | #1004 open (ready) |
 | P-1005 | In progress | #967 open (ready) |
 | P-1006 | In progress | #1006 open (ready) |
@@ -1587,7 +1587,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | P-2093 | In progress | #2093 open (ready) |
 | P-2094 | In progress | #2094 open (ready) |
 | P-2095 | In progress | #2095 open (ready) |
-| P-2096 | In progress | #2096 open (ready) |
+| P-2096 | Done | #2096 |
 | P-2097 | In progress | #2097 open (ready) |
 | P-2098 | In progress | #2098 open (ready) |
 | P-2099 | In progress | #2099 open (ready) |
@@ -1707,8 +1707,8 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | P-725 | In progress | #725 open (ready) |
 | P-735 | In progress | #735 open |
 | P-749 | In progress | #749 open |
-| P-751 | In progress | #751 open, #3209 |
-| P-753 | In progress | #753 open, #3211 |
+| P-751 | Done | #751 open, #3209 |
+| P-753 | Done | #753 open, #3211 |
 | P-759 | In progress | #759 open |
 | P-760 | In progress | #760 open |
 | P-766 | In progress | #766 open |
@@ -1985,7 +1985,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | PR-2309 | In progress | #2309 |
 | PR-2310 | In progress | #2819 open (ready) |
 | PR-2311 | In progress | #2311 |
-| PR-2312 | In progress | #2312 |
+| PR-2312 | In progress | #2312; #3344 open (ready) |
 | PR-2313 | In progress | #2313 |
 | PR-2314 | In progress | #2314 open |
 | PR-2315 | In progress | #2315 |
@@ -2318,7 +2318,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | PR-2659 | In progress | #2659 open |
 | PR-2660 | In progress | #2660 open |
 | PR-2661 | In progress | #2661 open |
-| PR-2662 | In progress | #2662, #3206 |
+| PR-2662 | Done | #2662, #3206 |
 | PR-2663 | In progress | #2663 open |
 | PR-2664 | In progress | #2664 open |
 | PR-2665 | In progress | #2665 open |
@@ -2406,11 +2406,11 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | PR-2767 | In progress | #2767 open |
 | PR-2768 | In progress | #2768 open |
 | PR-2769 | In progress | #2769 open |
-| PR-2770 | In progress | #2770, #3225 |
+| PR-2770 | In progress | #2770, #3225, #3337 |
 | PR-2771 | In progress | #2771 open |
 | PR-2772 | In progress | #2772 open |
 | PR-2773 | In progress | #2773 open |
-| PR-2774 | In progress | #2774, #3223 |
+| PR-2774 | Done | #2774, #3223 |
 | PR-2775 | In progress | #2775, #3240 |
 | PR-2776 | In progress | #2776 open |
 | PR-2777 | In progress | #2777 open |
@@ -2438,13 +2438,13 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | PR-2799 | In progress | #1840 open (ready) |
 | PR-2800 | In progress | #1406 open (ready), #3277 |
 | PR-2801 | In progress | #2801 open (ready) |
-| PR-2802 | In progress | #2802 open (ready) |
+| PR-2802 | Done | #2802 |
 | PR-2803 | In progress | #2803 open (ready) |
 | PR-2804 | In progress | #2804 open (ready) |
 | PR-2805 | In progress | #2805 open (ready) |
 | PR-2806 | In progress | #2806 open (ready) |
 | PR-2807 | In progress | #2807 open (ready) |
-| PR-2810 | In progress | #2810 open (ready) |
+| PR-2810 | Done | #2810 |
 | PR-2811 | In progress | #2811 open |
 | PR-2812 | In progress | #2812 open |
 | PR-2813 | In progress | #2813 open |
@@ -2526,8 +2526,8 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | PR-2911 | In progress | #2911 open |
 | PR-2913 | In progress | #2913 open (draft) |
 | PR-2914 | In progress | #2914 open (ready) |
-| PR-2915 | In progress | #2915 open (ready) |
-| PR-2916 | In progress | #2916 open (ready) |
+| PR-2915 | In progress | #2915 open (ready), #3341 open (combined API+Web carrier) |
+| PR-2916 | In progress | #2916 open (ready), #3341 open (combined API+Web carrier) |
 | PR-2917 | In progress | #2917 open (ready) |
 | PR-2918 | In progress | #2918 closed (carried by #2936 merged) |
 | PR-2919 | In progress | #2919 closed (carried by #2936 merged) |
@@ -2631,7 +2631,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | PR-3037 | In progress | #3037 |
 | PR-3038 | In progress | #3038 |
 | PR-3039 | In progress | #3039 |
-| PR-3040 | In progress | #3040 |
+| PR-3040 | Done | #3040 |
 | PR-3041 | In progress | #3041 |
 | PR-3042 | In progress | #3042 |
 | PR-3043 | In progress | #3043 |
@@ -2702,7 +2702,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | PR-3110 | In progress | #3110 |
 | PR-3111 | In progress | #3111 |
 | PR-3112 | In progress | #3112 |
-| PR-3113 | In progress | #3113, #3219 |
+| PR-3113 | In progress | #3346 open (ready), #3113, #3219 |
 | PR-3114 | In progress | #3114 |
 | PR-3115 | In progress | #3115 |
 | PR-3116 | In progress | #3116 |
@@ -2791,7 +2791,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | PR-3294 | In progress | #3294 |
 | PR-3297 | In progress | #3297 |
 | PR-3298 | In progress | #3298 |
-| PR-3306 | In progress | #3306 |
+| PR-3306 | Done | #3306 |
 | PR-3307 | In progress | #3307 |
 | PR-3308 | In progress | #3308 |
 | PR-3309 | In progress | #3309 |
@@ -2924,7 +2924,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | R3-40-FR12 | In progress | #2357 |
 | R3-5 | In progress | #1129 open, #1145 open |
 | R3-5A | In progress | #2607 open |
-| R3-6 | In progress | #1805 merged (6a015a433f git-verified ancestor of main), #1003 open |
+| R3-6 | Done | #1805 merged (6a015a433f git-verified ancestor of main), #1003 closed superseded by #1805 |
 | R3-7 | In progress | #1127 open |
 | R3-8 | In progress | #1111 open |
 | R3-8A | In progress | #2585 open |
@@ -3187,7 +3187,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | REVIEW-LEFT-19 | In progress | #440 closed, #2100 open |
 | REVIEW-LEFT-2 | In progress | #655 closed, #2086 open |
 | REVIEW-LEFT-23 | In progress | #421 open (ready) |
-| REVIEW-LEFT-23D | In progress | #3321 open |
+| REVIEW-LEFT-23D | In progress | #3333 open |
 | REVIEW-LEFT-3 | In progress | #659 closed, #2086 open |
 | REVIEW-LEFT-4 | In progress | #664 open, #2086 open |
 | REVIEW-LEFT-5 | In progress | #677 closed, #2086 open |
@@ -3397,7 +3397,7 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | U-06 | In progress | #2037 open |
 | U-07 | In progress | #2145 open (ready) |
 | U-08 | In progress | #2078 open |
-| U-09 | In progress | #2989 open |
+| U-09 | In progress | #2989 open; #3344 open (ready) |
 | U-10 | In progress | #2060 open |
 | U-11 | In progress | #2073 open |
 | U-12 | In progress | #2049 open |
@@ -3479,8 +3479,8 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | WH-4 | In progress | #1552 open, #1591 open, #1600 open, #1650 open |
 | WH-5 | In progress | #1602 merged, #1647 open, #1651 open, #1655 open, #1657 open, #1857 open, #1869 open, #1873 open, #1875 open, #1877 open |
 | WH-7 | In progress | #1569 open, #1579 open |
-| WH-8 | In progress | #1565 open |
-| WH-9 | In progress | #1565 open |
+| WH-8 | In progress | #1565 open; #3343 open draft |
+| WH-9 | In progress | #1565 open; #3343 open draft |
 | WH-ASN | In progress | #1963 open |
 | WH-B1 | In progress | #1951 open |
 | WH-B2 | In progress | #1959 open |
@@ -4169,3 +4169,4 @@ Generated from the master list on 2026-12-06 (00:14 EET export, master version 7
 | PLAN-PENETRATION-TEST | Plan |  |
 | PLAN-STAGE-DOCS-REVIEW | Plan |  |
 | PR-3330 | In progress | #3330 |
+| PR-3342 | Done | #3342 |

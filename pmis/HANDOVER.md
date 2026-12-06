@@ -199,23 +199,24 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 | Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
 
-The pending list (fixed, plan only — 13 items, not current execution):
+The pending list (fixed, plan only — 12 items, not current execution):
 
 | # | Item | When |
 |---|---|---|
 | 1 | Mobile app (FT-33) | later phase. Design note: a site engineer sees only the tasks assigned to them; the in-app camera stamps every photo, visibly and in metadata, with site ID, name, address, registered coordinates, device GPS, date/time, engineer, and task; a geofence check flags a photo taken too far from the site (configurable, the same check the snag photos already use); capture works offline and syncs later with the original timestamp. |
 | 2 | Multi-project support (HOLD-MULTI-PROJECT) | later phase |
-| 3 | App marketplace (FT-32) | later phase |
-| 4 | Final security review, ASVS level 3 (SEC-ASVS) | end of the build |
-| 5 | Final test phase and end reviews (HOLD-FINAL-TESTS) | end of the build |
-| 6 | OWASP ZAP automated scan on a local demo copy (HOLD-ZAP) | end of the build, with the final tests |
-| 7 | Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST) | end phase, after merge |
-| 8 | End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) | end of the build |
-| 9 | Identity census (IDENTITY-CENSUS) | at F-01 time |
-| 10 | Repository cleanup and standardization (PLAN-REPO-CLEANUP) | end of the build |
-| 11 | Load test on the real server (LOAD-1) | end of the build |
-| 12 | Penetration test (PLAN-PENETRATION-TEST) | end of the build |
-| 13 | Documents of stages 4 to 10: 39 seeded drafts in the Document Library, awaiting owner review before publishing; not mandatory until published (PLAN-STAGE-DOCS-REVIEW) | owner review |
+| 3 | Final security review, ASVS level 3 (SEC-ASVS) | end of the build |
+| 4 | Final test phase and end reviews (HOLD-FINAL-TESTS) | end of the build |
+| 5 | OWASP ZAP automated scan on a local demo copy (HOLD-ZAP) | end of the build, with the final tests |
+| 6 | Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST) | end phase, after merge |
+| 7 | End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) | end of the build |
+| 8 | Identity census (IDENTITY-CENSUS) | at F-01 time |
+| 9 | Repository cleanup and standardization (PLAN-REPO-CLEANUP) | end of the build |
+| 10 | Load test on the real server (LOAD-1) | end of the build |
+| 11 | Penetration test (PLAN-PENETRATION-TEST) | end of the build |
+| 12 | Documents of stages 4 to 10: 39 seeded drafts in the Document Library, awaiting owner review before publishing; not mandatory until published (PLAN-STAGE-DOCS-REVIEW) | owner review |
+
+App marketplace (FT-32) is under full execution in PR #3345 (open, ready), not a plan item above.
 
 Repository documents are updated periodically and are not deferred; that refresh is current work, not a plan item above.
 The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list. It is a generated snapshot: regenerate it from the master list to refresh it; do not hand-edit its rows.
