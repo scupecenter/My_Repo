@@ -214,7 +214,8 @@ BEGIN
     END IF;
     IF coalesce((SELECT value #>> '{}' FROM public.settings WHERE key = 'relationships.lifecycle_sync'), 'false') = 'true' THEN
       UPDATE public.register_records SET ball_in_court_user_id = NULL WHERE id = NEW.id;
-      IF NEW.task_id IS NOT NULL THEN
+      IF NEW.task_id IS NOT NULL AND coalesce((SELECT value #>> '{}' FROM public.settings
+          WHERE key = 'relationships.lifecycle_sync_task'), 'false') = 'true' THEN
         UPDATE public.task_instances SET ball_in_court_user_id = NULL WHERE id = NEW.task_id;
       END IF;
     END IF;
@@ -314,5 +315,346 @@ BEGIN
   IF position('register_link_catalogue' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no local_credentials row to patch'; END IF;
     EXECUTE replace(def, marker, marker || ' ''register_link_catalogue'',');
+  END IF;
+END $$;
+
+-- Report2 R API/UI/hooks (same carrier): settings screen doors, contractor lifecycle with
+-- notify/reassign, user reassign incl. approval voters, reciprocal value-sync proposals on
+-- write (proposal only: an approved/current target is never written in place), FK validate
+-- door/report, lifecycle propagation switches (default OFF) and the link-proposals count.
+INSERT INTO settings (key, value, description, updated_at) VALUES
+  ('relationships.lifecycle_sync_contractor', 'false'::jsonb, 'Report2: contractor deactivation also notifies owners of records linked to its open work. Off by default.', now()),
+  ('relationships.lifecycle_sync_user', 'false'::jsonb, 'Report2: user work reassignment also notifies the successor and affected holders. Off by default.', now()),
+  ('relationships.lifecycle_sync_task', 'false'::jsonb, 'Report2: record void lifecycle sync also clears the linked task ball-in-court. Off by default.', now()),
+  ('relationships.reciprocal_proposals', 'true'::jsonb, 'Report2 R5: writing a two-way link proposes the reciprocal value on the target (never writes it in place).', now())
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION relationships_setting(p_key text, p_default boolean) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = p_key), p_default)
+$$;
+
+CREATE OR REPLACE FUNCTION relationships_settings_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'view') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object(
+    'settings', jsonb_build_object(
+      'enforce_gecol_contractor', public.relationships_setting('relationships.enforce_gecol_contractor', false),
+      'cancel_notify', public.relationships_setting('relationships.cancel_notify', true),
+      'lifecycle_sync', public.relationships_setting('relationships.lifecycle_sync', false),
+      'lifecycle_sync_contractor', public.relationships_setting('relationships.lifecycle_sync_contractor', false),
+      'lifecycle_sync_user', public.relationships_setting('relationships.lifecycle_sync_user', false),
+      'lifecycle_sync_task', public.relationships_setting('relationships.lifecycle_sync_task', false),
+      'reciprocal_proposals', public.relationships_setting('relationships.reciprocal_proposals', true)),
+    'orphans', public.relationship_orphans_json(),
+    'reciprocity', public.register_link_reciprocity_json(),
+    'fk', jsonb_build_object(
+      'site_weather_site_fk', coalesce((SELECT convalidated FROM pg_constraint WHERE conname = 'site_weather_site_fk'), false),
+      'hlc_pr_links_site_fk', coalesce((SELECT convalidated FROM pg_constraint WHERE conname = 'hlc_pr_links_site_fk'), false)),
+    'contractors', coalesce((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'is_active', p.is_active,
+        'open_records', (SELECT count(*) FROM public.register_records r WHERE r.external_party_id = p.id
+                          AND r.is_current AND r.state IN ('entry', 'in_review', 'in_approval')))
+        ORDER BY p.name) FROM public.external_parties p), '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_save_relationships_settings(p_values jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE k text; v jsonb; before jsonb := '{}'::jsonb; after_j jsonb := '{}'::jsonb;
+  allowed text[] := ARRAY['enforce_gecol_contractor','cancel_notify','lifecycle_sync',
+    'lifecycle_sync_contractor','lifecycle_sync_user','lifecycle_sync_task','reciprocal_proposals'];
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    RAISE EXCEPTION 'a reason is required' USING ERRCODE = 'check_violation'; END IF;
+  IF p_values IS NULL OR jsonb_typeof(p_values) <> 'object' OR p_values = '{}'::jsonb THEN
+    RAISE EXCEPTION 'send at least one setting' USING ERRCODE = 'check_violation'; END IF;
+  FOR k, v IN SELECT * FROM jsonb_each(p_values) LOOP
+    IF NOT (k = ANY (allowed)) OR jsonb_typeof(v) <> 'boolean' THEN
+      RAISE EXCEPTION 'unknown or non-boolean relationship setting %', k USING ERRCODE = 'check_violation'; END IF;
+    before := before || jsonb_build_object(k, public.relationships_setting('relationships.' || k, k IN ('cancel_notify','reciprocal_proposals')));
+    INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+    VALUES ('relationships.' || k, v, 'Report2 relationships setting (9111).', public.app_actor(), now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+    after_j := after_j || jsonb_build_object(k, v);
+  END LOOP;
+  PERFORM public.log_audit_write('relationships_settings_update', 'setting', 'relationships', before, after_j, btrim(p_reason));
+  RETURN jsonb_build_object('settings', after_j);
+END $$;
+
+-- Contractor deactivate/reactivate with notify + optional reassign of open work to a successor party.
+CREATE OR REPLACE FUNCTION admin_set_contractor_active_v2(p_party uuid, p_active boolean, p_reason text,
+  p_force boolean DEFAULT false, p_reassign_to uuid DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur record; open_n integer; moved integer := 0; rcpts uuid[];
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    RAISE EXCEPTION 'a reason is required' USING ERRCODE = 'check_violation'; END IF;
+  SELECT id, name, is_active INTO cur FROM public.external_parties WHERE id = p_party FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'contractor not found' USING ERRCODE = 'no_data_found'; END IF;
+  IF p_reassign_to IS NOT NULL AND (p_reassign_to = p_party OR NOT EXISTS
+      (SELECT 1 FROM public.external_parties WHERE id = p_reassign_to AND is_active)) THEN
+    RAISE EXCEPTION 'successor must be another active contractor' USING ERRCODE = 'check_violation'; END IF;
+  SELECT count(*) INTO open_n FROM public.register_records
+   WHERE external_party_id = p_party AND is_current AND state IN ('entry', 'in_review', 'in_approval');
+  IF NOT p_active AND open_n > 0 AND NOT coalesce(p_force, false) AND p_reassign_to IS NULL THEN
+    RAISE EXCEPTION 'contractor has % open record(s); reassign them or pass force', open_n
+      USING ERRCODE = 'check_violation'; END IF;
+  IF NOT p_active THEN
+    SELECT array_agg(DISTINCT u) INTO rcpts FROM (
+      SELECT unnest(ARRAY[r.created_by, r.ball_in_court_user_id]) AS u FROM public.register_records r
+       WHERE r.external_party_id = p_party AND r.is_current AND r.state IN ('entry', 'in_review', 'in_approval')
+      UNION
+      SELECT x.created_by FROM public.register_records r
+        JOIN public.register_links k ON k.is_active AND k.target_register = r.register_key
+        JOIN public.register_records x ON x.register_key = k.register_key AND x.is_current AND x.state <> 'voided'
+         AND x.data ->> k.field_code IN (r.id::text, r.entity_id::text)
+       WHERE public.relationships_setting('relationships.lifecycle_sync_contractor', false)
+         AND r.external_party_id = p_party AND r.is_current AND r.state IN ('entry', 'in_review', 'in_approval')
+    ) s WHERE u IS NOT NULL;
+    IF p_reassign_to IS NOT NULL THEN
+      UPDATE public.register_records SET external_party_id = p_reassign_to
+       WHERE external_party_id = p_party AND is_current AND state IN ('entry', 'in_review', 'in_approval');
+      GET DIAGNOSTICS moved = ROW_COUNT;
+    END IF;
+  END IF;
+  UPDATE public.external_parties SET is_active = p_active WHERE id = p_party;
+  IF NOT p_active AND rcpts IS NOT NULL THEN
+    PERFORM public.notify('contractor_deactivated', 'external_party', p_party, rcpts,
+      'Contractor deactivated / تم إيقاف مقاول',
+      cur.name || CASE WHEN moved > 0 THEN ' — open work reassigned / أُعيد إسناد العمل المفتوح' ELSE '' END, NULL);
+  END IF;
+  PERFORM public.log_audit_write(CASE WHEN p_active THEN 'contractor_reactivated' ELSE 'contractor_deactivated' END,
+    'external_party', p_party::text, jsonb_build_object('is_active', cur.is_active),
+    jsonb_build_object('is_active', p_active, 'open_records', open_n, 'reassigned', moved, 'reassign_to', p_reassign_to),
+    btrim(p_reason));
+  RETURN jsonb_build_object('id', p_party, 'is_active', p_active, 'open_records', open_n, 'reassigned', moved);
+END $$;
+
+-- User deactivation hook: ball (tasks + records) and pending approval votes move to the successor.
+CREATE OR REPLACE FUNCTION admin_reassign_user_work_v2(p_from uuid, p_to uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE nt integer; nr integer; nv integer;
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    RAISE EXCEPTION 'a reason is required' USING ERRCODE = 'check_violation'; END IF;
+  IF p_from = p_to OR NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_to AND deleted_at IS NULL
+      AND status = 'active') THEN
+    RAISE EXCEPTION 'successor must be another active user' USING ERRCODE = 'check_violation'; END IF;
+  UPDATE public.task_instances SET ball_in_court_user_id = p_to
+   WHERE ball_in_court_user_id = p_from AND state IN ('open', 'entry', 'in_review', 'in_approval');
+  GET DIAGNOSTICS nt = ROW_COUNT;
+  UPDATE public.register_records SET ball_in_court_user_id = p_to
+   WHERE ball_in_court_user_id = p_from AND is_current AND state IN ('entry', 'in_review', 'in_approval');
+  GET DIAGNOSTICS nr = ROW_COUNT;
+  DELETE FROM public.task_level_voters v WHERE v.user_id = p_from AND v.voted_at IS NULL
+    AND EXISTS (SELECT 1 FROM public.task_level_voters w WHERE w.task_id = v.task_id
+                AND w.level = v.level AND w.round = v.round AND w.user_id = p_to);
+  UPDATE public.task_level_voters SET user_id = p_to WHERE user_id = p_from AND voted_at IS NULL;
+  GET DIAGNOSTICS nv = ROW_COUNT;
+  IF public.relationships_setting('relationships.lifecycle_sync_user', false) AND (nt + nr + nv) > 0 THEN
+    PERFORM public.notify('work_reassigned', 'user', p_to, ARRAY[p_to],
+      'Work reassigned to you / أُعيد إسناد عمل إليك', btrim(p_reason), NULL);
+  END IF;
+  PERFORM public.log_audit_write('user_work_reassigned', 'user', p_from::text, NULL,
+    jsonb_build_object('to', p_to, 'tasks', nt, 'records', nr, 'approval_votes', nv), btrim(p_reason));
+  RETURN jsonb_build_object('from', p_from, 'to', p_to, 'tasks', nt, 'records', nr, 'approval_votes', nv);
+END $$;
+
+-- FK validate door: validates each NOT VALID relationship FK whose orphan count is zero; reports the rest.
+CREATE OR REPLACE FUNCTION admin_validate_relationship_fks(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE orph jsonb; validated text[] := ARRAY[]::text[]; blocked jsonb := '{}'::jsonb;
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    RAISE EXCEPTION 'a reason is required' USING ERRCODE = 'check_violation'; END IF;
+  orph := jsonb_build_object(
+    'site_weather_bad_site', (SELECT count(*) FROM public.site_weather w WHERE NOT EXISTS
+      (SELECT 1 FROM public.sites s WHERE s.id = w.site_id)),
+    'gecol_bad_contractor', (SELECT count(*) FROM public.register_records r
+      WHERE r.register_key = 'gecol' AND coalesce(r.data ->> 'contractor_party', '') <> ''
+        AND NOT EXISTS (SELECT 1 FROM public.external_parties p WHERE p.id::text = r.data ->> 'contractor_party')));
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'site_weather_site_fk' AND NOT convalidated) THEN
+    IF (orph ->> 'site_weather_bad_site')::int = 0 THEN
+      ALTER TABLE public.site_weather VALIDATE CONSTRAINT site_weather_site_fk;
+      validated := validated || 'site_weather_site_fk';
+    ELSE blocked := blocked || jsonb_build_object('site_weather_site_fk', (orph ->> 'site_weather_bad_site')::int); END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hlc_pr_links_site_fk' AND NOT convalidated) THEN
+    IF EXISTS (SELECT 1 FROM public.hlc_pr_links l WHERE NOT EXISTS
+        (SELECT 1 FROM public.sites s WHERE s.id = l.site_id AND s.region_id = l.region_id)) THEN
+      blocked := blocked || jsonb_build_object('hlc_pr_links_site_fk',
+        (SELECT count(*) FROM public.hlc_pr_links l WHERE NOT EXISTS
+          (SELECT 1 FROM public.sites s WHERE s.id = l.site_id AND s.region_id = l.region_id)));
+    ELSE
+      ALTER TABLE public.hlc_pr_links VALIDATE CONSTRAINT hlc_pr_links_site_fk;
+      validated := validated || 'hlc_pr_links_site_fk';
+    END IF;
+  END IF;
+  PERFORM public.log_audit_write('relationship_fks_validated', 'setting', 'relationships', NULL,
+    jsonb_build_object('validated', to_jsonb(validated), 'blocked', blocked), btrim(p_reason));
+  RETURN jsonb_build_object('validated', to_jsonb(validated), 'blocked', blocked, 'orphans', orph);
+END $$;
+
+-- Reciprocal value sync: proposal only, respecting immutability (never writes the target in place).
+CREATE TABLE IF NOT EXISTS reciprocal_link_proposals (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  source_record uuid NOT NULL, target_record uuid NOT NULL, target_entity uuid NOT NULL,
+  target_register text NOT NULL, target_field text NOT NULL,
+  before_value text, after_value text NOT NULL,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'applied', 'dismissed')),
+  new_record uuid, created_at timestamptz NOT NULL DEFAULT now(),
+  closed_at timestamptz, closed_by uuid REFERENCES users(id),
+  UNIQUE (source_record, target_record, target_field, after_value)
+);
+CREATE INDEX IF NOT EXISTS reciprocal_link_proposals_open ON reciprocal_link_proposals (status, created_at DESC);
+REVOKE ALL ON reciprocal_link_proposals FROM PUBLIC;
+ALTER TABLE reciprocal_link_proposals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reciprocal_link_proposals FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS reciprocal_link_proposals_definer ON reciprocal_link_proposals;
+CREATE POLICY reciprocal_link_proposals_definer ON reciprocal_link_proposals FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+
+CREATE OR REPLACE FUNCTION reciprocal_link_propose() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE k record; tgt record; rcpts uuid[];
+BEGIN
+  IF NEW.state = 'voided' OR NOT NEW.is_current
+     OR NOT public.relationships_setting('relationships.reciprocal_proposals', true) THEN RETURN NEW; END IF;
+  FOR k IN SELECT * FROM public.register_links
+            WHERE is_active AND direction = 'two_way' AND reciprocal_field IS NOT NULL
+              AND register_key = NEW.register_key AND coalesce(NEW.data ->> field_code, '') <> '' LOOP
+    SELECT * INTO tgt FROM public.register_records t
+     WHERE t.register_key = k.target_register AND t.is_current AND t.state <> 'voided'
+       AND (t.id::text = NEW.data ->> k.field_code OR t.entity_id::text = NEW.data ->> k.field_code)
+     LIMIT 1;
+    IF FOUND AND coalesce(tgt.data ->> k.reciprocal_field, '') NOT IN (NEW.id::text, NEW.entity_id::text) THEN
+      INSERT INTO public.reciprocal_link_proposals (source_record, target_record, target_entity,
+        target_register, target_field, before_value, after_value)
+      VALUES (NEW.id, tgt.id, tgt.entity_id, tgt.register_key, k.reciprocal_field,
+        tgt.data ->> k.reciprocal_field, NEW.entity_id::text)
+      ON CONFLICT (source_record, target_record, target_field, after_value) DO NOTHING;
+      IF FOUND THEN
+        SELECT array_agg(DISTINCT u) INTO rcpts FROM unnest(ARRAY[tgt.created_by, tgt.ball_in_court_user_id]) u WHERE u IS NOT NULL;
+        IF rcpts IS NOT NULL THEN
+          PERFORM public.notify('link_proposal', 'register_record', tgt.id, rcpts,
+            'Reciprocal link proposed / اقتُرح رابط متبادل', k.reciprocal_field, NULL);
+        END IF;
+      END IF;
+    END IF;
+  END LOOP;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS reciprocal_link_propose ON register_records;
+CREATE TRIGGER reciprocal_link_propose AFTER INSERT OR UPDATE OF data, state, is_current ON register_records
+  FOR EACH ROW EXECUTE FUNCTION reciprocal_link_propose();
+
+CREATE OR REPLACE FUNCTION reciprocal_link_proposals_json(p_status text DEFAULT 'open') RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor();
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', q.id, 'status', q.status,
+        'target_register', q.target_register, 'target_record', q.target_record, 'target_version', q.version_no,
+        'target_code', q.tcode, 'target_field', q.target_field, 'before', q.before_value, 'after', q.after_value,
+        'created_at', q.created_at, 'closed_at', q.closed_at, 'new_record', q.new_record) ORDER BY q.created_at DESC, q.id)
+    FROM (SELECT p.*, g.version AS version_no, g.data ->> 'code' AS tcode
+            FROM public.reciprocal_link_proposals p JOIN public.register_records g ON g.id = p.target_record
+           WHERE (p_status = 'all' OR p.status = coalesce(p_status, 'open'))
+             AND (public.app_actor_is_admin('settings', 'edit')
+                  OR EXISTS (SELECT 1 FROM public.reg_entry_holders(p.target_register, g.region_id) e WHERE e.user_id = a))
+           ORDER BY p.created_at DESC LIMIT 200) q), '[]'::jsonb);
+END $$;
+
+CREATE OR REPLACE FUNCTION reciprocal_link_proposal_close(p_id uuid, p_status text, p_new_record uuid DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); p public.reciprocal_link_proposals%ROWTYPE; g public.register_records%ROWTYPE; n public.register_records%ROWTYPE;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_status NOT IN ('applied', 'dismissed') THEN
+    RAISE EXCEPTION 'applied or dismissed' USING ERRCODE = 'check_violation'; END IF;
+  SELECT * INTO p FROM public.reciprocal_link_proposals x WHERE x.id = p_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'proposal not found' USING ERRCODE = 'no_data_found'; END IF;
+  SELECT * INTO g FROM public.register_records x WHERE x.id = p.target_record;
+  IF NOT (public.app_actor_is_admin('settings', 'edit')
+          OR EXISTS (SELECT 1 FROM public.reg_entry_holders(p.target_register, g.region_id) e WHERE e.user_id = a)) THEN
+    RAISE EXCEPTION 'proposal not found' USING ERRCODE = 'no_data_found'; END IF;
+  IF p.status <> 'open' THEN RAISE EXCEPTION 'proposal already closed' USING ERRCODE = 'check_violation'; END IF;
+  IF p_status = 'applied' THEN
+    SELECT * INTO n FROM public.register_records x WHERE x.id = p_new_record;
+    IF NOT FOUND OR n.entity_id <> p.target_entity OR n.supersedes_id IS DISTINCT FROM p.target_record
+       OR n.state <> 'entry' OR n.created_by IS DISTINCT FROM a
+       OR coalesce(n.data ->> p.target_field, '') <> p.after_value THEN
+      RAISE EXCEPTION 'new version must be yours, in entry, from the target, carrying the proposed value'
+        USING ERRCODE = 'check_violation'; END IF;
+  END IF;
+  UPDATE public.reciprocal_link_proposals SET status = p_status,
+    new_record = CASE WHEN p_status = 'applied' THEN p_new_record END, closed_at = now(), closed_by = a WHERE id = p_id;
+  PERFORM public.log_audit_write('reciprocal_link_proposal_' || p_status, 'reciprocal_link_proposal', p_id::text,
+    jsonb_build_object('field', p.target_field, 'value', p.before_value),
+    jsonb_build_object('field', p.target_field, 'value', p.after_value, 'new_record', p_new_record),
+    'Reciprocal link proposal');
+  RETURN jsonb_build_object('id', p_id, 'status', p_status);
+END $$;
+
+-- Open link proposals visible to the caller (menu badge): link-trigger + reciprocal proposals.
+CREATE OR REPLACE FUNCTION link_proposals_open_count() RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); n integer;
+BEGIN
+  IF a IS NULL THEN RETURN 0; END IF;
+  SELECT (SELECT count(*) FROM public.link_trigger_proposals p
+            JOIN public.register_records g ON g.id = p.target_record
+           WHERE p.status = 'open' AND (public.app_actor_is_admin('settings', 'edit')
+             OR EXISTS (SELECT 1 FROM public.reg_entry_holders(p.target_register, g.region_id) e WHERE e.user_id = a)))
+       + (SELECT count(*) FROM public.reciprocal_link_proposals p
+            JOIN public.register_records g ON g.id = p.target_record
+           WHERE p.status = 'open' AND (public.app_actor_is_admin('settings', 'edit')
+             OR EXISTS (SELECT 1 FROM public.reg_entry_holders(p.target_register, g.region_id) e WHERE e.user_id = a)))
+    INTO n;
+  RETURN n;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['relationships_setting(text,boolean)', 'relationships_settings_json()',
+    'admin_save_relationships_settings(jsonb,text)',
+    'admin_set_contractor_active_v2(uuid,boolean,text,boolean,uuid)',
+    'admin_reassign_user_work_v2(uuid,uuid,text)', 'admin_validate_relationship_fks(text)',
+    'reciprocal_link_propose()', 'reciprocal_link_proposals_json(text)',
+    'reciprocal_link_proposal_close(uuid,text,uuid)', 'link_proposals_open_count()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  ALTER TABLE reciprocal_link_proposals OWNER TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION relationships_settings_json(),
+      admin_save_relationships_settings(jsonb, text),
+      admin_set_contractor_active_v2(uuid, boolean, text, boolean, uuid),
+      admin_reassign_user_work_v2(uuid, uuid, text), admin_validate_relationship_fks(text),
+      reciprocal_link_proposals_json(text), reciprocal_link_proposal_close(uuid, text, uuid),
+      link_proposals_open_count() TO pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.reciprocal_link_proposals TO pmis_reset_owner;
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text; marker text := '''local_credentials'',';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('reciprocal_link_proposals' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no local_credentials row to patch'; END IF;
+    EXECUTE replace(def, marker, marker || ' ''reciprocal_link_proposals'',');
   END IF;
 END $$;
