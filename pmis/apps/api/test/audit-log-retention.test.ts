@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, loggedIn, makeUser, startApp, superDb } from './helpers';
 import { LogsService } from '../src/logs/logs.service';
 import { plainAdmin } from './wf-helpers';
+import { sha256Hex } from '../src/auth/session.service';
 
 /**
  * Migration 1844: the Audit Log keeps logs.retention.audit_log_days (default and floor 365). The nightly purge archives the expired
@@ -35,10 +36,12 @@ describe('migration 1844: audit_log retention', () => {
     expect(j.audit_log_days).toBe(365);
 
     const adm = await plainAdmin(app, db);
+    // log_set_retention checks the step-up on the session row (1844): hand the context the session the step-up created
+    const sessionId = (await db.query('SELECT id FROM user_sessions WHERE token_hash = $1', [sha256Hex(adm.api.token!)])).rows[0]!.id as string;
     // the context is transaction-scoped (0069): beginAs and the guarded calls share one transaction, and the refused
     // change rides a savepoint so the transaction survives it
     await db.query('BEGIN');
-    await beginAs(db, adm.user.id, { stepupUntil: new Date(Date.now() + 600_000) });
+    await beginAs(db, adm.user.id, { sessionId, stepupUntil: new Date(Date.now() + 600_000) });
     const cur = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
     await db.query('SAVEPOINT below_floor');
     await expect(
