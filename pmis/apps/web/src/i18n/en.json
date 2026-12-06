@@ -11903,6 +11903,7 @@
     "off": "Pages is switched off. You can read pages but not write them.",
     "search": "Search pages",
     "hide_tip": "Hide page (it is kept, not deleted)",
+    "hide_confirm": "Hide this page? It is kept and can be shown again by an administrator.",
     "hidden": "Page hidden",
     "sites": "Sites:",
     "history": "Earlier versions",
