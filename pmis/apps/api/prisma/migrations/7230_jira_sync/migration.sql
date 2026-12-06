@@ -10,6 +10,7 @@
 --      (admin.settings view), writes through jira_mirror_upsert(jsonb) (the sync job). All definer-owned, closed to PUBLIC, open to pmis_app.
 --   3. jira_sync_info_json(): the mirror count and the last sync time, for the status door (admin.settings view).
 --   4. The data reset (0152) deletes the mirror with the sites part, the site_weather decision of 5067: a cache of external data.
+--   (the body also lists the `erp` group of the sibling sync migration, so whichever of the two applies last keeps both groups)
 -- Adds no trigger (the trigger budget stays), no role, no permission key, no grant on data tables.
 
 CREATE OR REPLACE FUNCTION system_values_catalogue() RETURNS jsonb
@@ -21,7 +22,10 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
     {"group": "timing", "key": "mail.retry_minutes", "kind": "int_list", "min": 1, "max": 1440, "min_items": 1, "max_items": 10, "default": [1, 5, 15, 60, 240]},
     {"group": "jira", "key": "jira.enabled", "kind": "bool", "default": false},
     {"group": "jira", "key": "jira.sync_interval_minutes", "kind": "int", "min": 5, "max": 1440, "default": 60},
-    {"group": "jira", "key": "jira.max_items_per_run", "kind": "int", "min": 1, "max": 200, "default": 50}
+    {"group": "jira", "key": "jira.max_items_per_run", "kind": "int", "min": 1, "max": 200, "default": 50},
+    {"group": "erp", "key": "erp.enabled", "kind": "bool", "default": false},
+    {"group": "erp", "key": "erp.sync_interval_minutes", "kind": "int", "min": 5, "max": 1440, "default": 60},
+    {"group": "erp", "key": "erp.max_items_per_run", "kind": "int", "min": 1, "max": 500, "default": 100}
   ]'::jsonb
 $$;
 
