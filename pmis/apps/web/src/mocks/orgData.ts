@@ -5,7 +5,9 @@ import { uid } from './ids';
 import { STAFF } from './staff';
 
 export type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
-export type MockMsg = { id: string; author: string; body: string; created_at: string };
+export type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
+export type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
+export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[] };
 export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null> };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
@@ -69,6 +71,8 @@ export function initOrg() {
     id: '99000000-0000-4000-8000-000000000001', title: 'Updated site access rules', created_at: '2026-10-24T09:00:00Z', created_by: uid('1001'), audience: { all: true }, recipients, answers,
     body: 'From Sunday every site visit needs the access permit number in the task comment.\nPlease read the rules and confirm.',
   }];
-  return { departments: DEPARTMENTS.map((d) => ({ ...d })), managers, deptOf, threads, announcements };
+  return { departments: DEPARTMENTS.map((d) => ({ ...d })), managers, deptOf, threads, announcements,
+    msgFeatures: undefined as Record<string, unknown> | undefined, msgFeaturesVersion: undefined as number | undefined,
+    msgFeaturesUpdated: undefined as { by: string; at: string } | undefined, pendingAtts: [] as MockAtt[] };
 }
 export type OrgDb = ReturnType<typeof initOrg>;
