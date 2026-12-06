@@ -175,7 +175,7 @@ export class UiIdentityService {
 
   /** GET /ui/public/product-name (no session, 0920): the product name for the sign-in tab title and the manifest. */
   async publicProductName(ip: string | null): Promise<UiProductNameDto> {
-    this.hitPublic(ip);
+    await this.hitPublic(ip);
     const rows = await this.db.tx.$queryRaw<{ r: UiProductNameDto }[]>(Prisma.sql`SELECT ui_product_name_public() AS r`);
     return rows[0]!.r;
   }
@@ -190,8 +190,6 @@ export class UiIdentityService {
     return rows[0]!.r;
   }
 
-  private hitPublic(ip: string | null): void {
-    const wait = this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
   private async hitPublic(ip: string | null): Promise<void> {
     const wait = await this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
