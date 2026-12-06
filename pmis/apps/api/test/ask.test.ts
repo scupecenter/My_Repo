@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
 /**
  * N-140 "Ask" stage A (migration 3210, contract 0.15.3210): the deterministic read-only assistant behind ask.features,
@@ -27,6 +27,8 @@ const askOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}':
 
 async function pair(): Promise<{ u: TestUser; uApi: Api; admin: TestUser; aApi: Api }> {
   const u = await makeUser(db, { assigned: true });
+  // The dashboard and the Sites list need the Site Register right as well as their own view right.
+  await grantProfile(db, u.id, [['dashboard', 'view'], ['sites', 'view']]);
   const admin = await makeAdmin(db);
   return { u, uApi: await loggedIn(app, u), admin, aApi: await loggedIn(app, admin) };
 }
