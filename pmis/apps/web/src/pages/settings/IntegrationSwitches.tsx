@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useIntegrationSwitches, useSetIntegrationSwitches } from '@/api/settings';
 import { InlinePanel } from '@/components/InlinePanel';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
 const KEYS = ['smtp', 'web_push', 'jobs'] as const;
@@ -38,6 +39,8 @@ export function IntegrationSwitches() {
           </InlinePanel>
         </div>
       )}
+      <UnsavedGuard scope="settings" dirty={open && (draft.smtp !== cur.smtp || draft.web_push !== cur.web_push || draft.jobs !== cur.jobs)} needsReason label={t('ui.guard_settings')}
+        onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: cur.version, ...draft, reason }, { onSuccess: () => { setOpen(false); res(true); }, onError: () => res(false) }))} />
     </section>
   );
 }
