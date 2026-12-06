@@ -68,7 +68,7 @@ export function Login() {
   if (step === 'device') return <AuthShell><DeviceCodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></AuthShell>;
   if (step === 'enrol') return <AuthShell><EnrolFlow onDone={finish} onExpired={() => restart('expired')} /></AuthShell>;
   const msg = err === 'expired' ? t('twoFactor.expired') : err === 'invalid' ? t('login.invalid') : err === 'rate' ? t('login.rate') : err === 'other' ? t('login.error') : params.get('error') ? t('login.error') : '';
-  const notice = !msg && params.get('reason') === 'expired' ? t('login.session_ended') : '';
+  const notice = !msg && params.get('reason') === 'session_limit' ? t('login.session_limit') : !msg && params.get('reason') === 'expired' ? t('login.session_ended') : '';
   return (
     <AuthShell>
       <form onSubmit={submit} className="card auth-card auth-enter space-y-4 p-6 sm:p-8" data-testid="login-form" aria-busy={login.isPending}>
