@@ -7294,6 +7294,11 @@
     "or_note": "يستخدم عامل التصفية هذا (أو) بين أجزائه. عدّله من الوضع المتقدم (و / أو)."
   },
   "filterBuilder": {
+    "query_title": "استعلام (اكتب المرشّح كنص)",
+    "query_hint": "مثال: Status is Open AND (Site code contains RY OR Amount >= 100). الكلمات: AND و OR والأقواس و = != < <= > >= و is و is not و contains و in (a, b) و between a and b و in last 30 days و empty و not empty و today+7.",
+    "query_apply": "تطبيق الاستعلام",
+    "query_fill": "كتابة المرشّح الحالي كنص",
+    "query_err": {"empty": "اكتب استعلامًا أولًا.", "unexpected": "\"{{detail}}\" غير متوقع عند الحرف {{at}}.", "unknown_field": "لا يوجد حقل مرشّح باسم \"{{detail}}\" عند الحرف {{at}}.", "bad_operator": "المعامل \"{{detail}}\" لا يناسب هذا الحقل (الحرف {{at}}).", "bad_value": "القيمة \"{{detail}}\" غير صالحة لهذا الحقل (الحرف {{at}}).", "too_deep": "الأقواس تصل إلى مستويين فقط.", "unclosed": "قوس أو علامة اقتباس فُتح عند الحرف {{at}} ولم يُغلق."},
     "button": "منشئ عوامل التصفية",
     "button_count_zero": "عوامل التصفية ({{count}})",
     "button_count_one": "عوامل التصفية ({{count}})",
