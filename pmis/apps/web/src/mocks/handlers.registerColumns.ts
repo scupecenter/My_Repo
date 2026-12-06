@@ -308,6 +308,63 @@ export const registerColumnHandlers = [
       return HttpResponse.json({ mode: "deleted", code: c.code });
     },
   ),
+  // 8610 (FT2-10): the form design of a register in one call, checked as admin_reg_form_save checks it
+  http.put(`${B}/registers/:key/form`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const s = state(String(params.key));
+    if (!s) return problem(404, "not_found", "This register does not exist.");
+    const b = (await request.json()) as { rules?: Record<string, Record<string, unknown>>; reason?: string };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    const rules = b.rules ?? {};
+    const codes = Object.keys(rules);
+    if (codes.length === 0) return invalid("/rules", "required");
+    const next: Record<string, { show: { field: string }[] | null }> = {};
+    for (const code of codes) {
+      const c = s.fields.find((f) => f.code === code);
+      const r = rules[code]!;
+      if (!c || !c.is_active) return invalid(`/rules/${code}`, "invalid");
+      if (typeof r.version === "number" && r.version !== c.version) return problem(412, "precondition_failed", "Precondition failed", { detail: "The column changed since you read it." });
+      for (const kind of ["show_when", "required_when"] as const) {
+        const list = r[kind] as { field: string; op: string; value?: unknown }[] | null | undefined;
+        if (!list) continue;
+        if (list.length < 1 || list.length > 5) return invalid(`/rules/${code}/${kind}`, "invalid");
+        for (const [i, x] of list.entries()) {
+          if (x.field === code || !s.fields.some((f) => f.code === x.field && f.is_active)) return invalid(`/rules/${code}/${kind}/${i}/field`, "invalid");
+          if (!["eq", "ne", "in", "filled", "empty"].includes(x.op)) return invalid(`/rules/${code}/${kind}/${i}/op`, "invalid");
+          if (["eq", "ne"].includes(x.op) && (x.value === undefined || x.value === null || Array.isArray(x.value))) return invalid(`/rules/${code}/${kind}/${i}/value`, "invalid");
+          if (x.op === "in" && (!Array.isArray(x.value) || x.value.length === 0)) return invalid(`/rules/${code}/${kind}/${i}/value`, "invalid");
+        }
+      }
+      if (r.show_when && (c.required || c.derived)) return invalid(`/rules/${code}/show_when`, "required_hidden");
+      next[code] = { show: (r.show_when as { field: string }[] | null | undefined) ?? null };
+    }
+    // no loop between show_when rules
+    const reads = (code: string): string[] => {
+      const fromNext = next[code];
+      const list = fromNext ? fromNext.show : (s.fields.find((f) => f.code === code)?.show_when as { field: string }[] | null | undefined) ?? null;
+      return (list ?? []).map((x) => x.field);
+    };
+    for (const f of s.fields) {
+      const seen = new Set<string>(); const stack = [...reads(f.code)];
+      while (stack.length) { const n = stack.pop()!; if (n === f.code) return invalid("/rules", "loop"); if (seen.has(n)) continue; seen.add(n); stack.push(...reads(n)); }
+    }
+    let changed = 0;
+    for (const code of codes) {
+      const c = s.fields.find((f) => f.code === code)!;
+      const r = rules[code]!;
+      const put = (k: string, v: unknown) => { (c as Record<string, unknown>)[k] = v ?? null; };
+      const before = JSON.stringify([c.help_en, c.help_ar, c.form_width, c.show_when, c.required_when]);
+      for (const k of ["help_en", "help_ar", "form_width", "show_when", "required_when"]) if (k in r) put(k, r[k]);
+      if (JSON.stringify([c.help_en, c.help_ar, c.form_width, c.show_when, c.required_when]) === before) continue;
+      c.version += 1; changed += 1;
+      // the register form reads the register definition: keep it in step (the real API serves it from the same column)
+      const rf = REGISTER_DEFS.find((d) => d.register_key === params.key)?.fields.find((f) => f.code === code) as Record<string, unknown> | undefined;
+      if (rf) for (const k of ["help_en", "help_ar", "form_width", "show_when", "required_when"]) { const v = (c as Record<string, unknown>)[k]; if (v === null || v === undefined) delete rf[k]; else rf[k] = v; }
+    }
+    return HttpResponse.json({ register_key: String(params.key), changed });
+  }),
   http.put(`${B}/registers/:key/fields-order`, async ({ params, request }) => {
     const g = guard();
     if (g) return g;

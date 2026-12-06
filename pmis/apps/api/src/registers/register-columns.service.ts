@@ -49,6 +49,16 @@ const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z
 const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason, ...fieldBase }).strict();
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
+const cond = z.object({
+  field: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/), op: z.enum(['eq', 'ne', 'in', 'filled', 'empty']),
+  value: z.union([z.string().max(200), z.number(), z.boolean(), z.array(z.union([z.string().max(200), z.number(), z.boolean()])).min(1).max(50)]).optional(),
+}).strict();
+const conds = z.array(cond).min(1).max(5).nullable();
+const formRule = z.object({
+  help_en: z.string().trim().max(300).nullable().optional(), help_ar: z.string().trim().max(300).nullable().optional(), form_width: z.enum(['full', 'half']).nullable().optional(),
+  show_when: conds.optional(), required_when: conds.optional(), version: z.number().int().min(1).optional(),
+}).strict();
+const formBody = z.object({ rules: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,40}$/), formRule).refine((r) => Object.keys(r).length > 0 && Object.keys(r).length <= 300, 'Give the design of 1 to 300 columns.'), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
 const sectionCreate = z.object({ name_en: label, name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
@@ -154,6 +164,13 @@ export class RegisterColumnsService {
     const b = parse(prefillBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_prefill_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** FT2-10 (8610): the form design of a register in one save (help line, width, show when, required when per column). Audited with before and after; never touches a record. */
+  async saveForm(key: string, raw: unknown): Promise<Json> {
+    const b = parse(formBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_form_save(${key}::text, ${JSON.stringify(b.rules)}::jsonb, ${b.reason}::text) AS r`);
   }
 
   /** Hard delete when no record ever held a value; otherwise the column is deactivated with the reason (the answer says which). */

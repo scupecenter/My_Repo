@@ -18,6 +18,7 @@ import { setVia, viaSchema } from '../common/via';
 import { resolveMentions } from '../common/mentions';
 import { evidenceDot } from '../site-master/site-master.service';
 import { DUPLICATE_WARNED_FIELDS, normaliseNumber } from './duplicate-numbers';
+import { formRuleIssues, type FormCond, type FormRuleField } from './form-rules';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
@@ -165,6 +166,11 @@ interface DefRow {
 interface FieldRow {
   default_value?: unknown;
   prefill_from_last?: boolean;
+  help_en?: string | null;
+  help_ar?: string | null;
+  form_width?: string | null;
+  show_when?: FormCond[] | null;
+  required_when?: FormCond[] | null;
   register_key: string;
   code: string;
   label_en: string;
@@ -323,7 +329,7 @@ export class RegistersService {
   /** The raw field rows of a register with the catalogues they read (cached for one request). */
   private async fieldRows(key: string): Promise<{ rows: FieldRow[]; cats: Map<string, CatalogueInfo> }> {
     const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`
-      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last
+      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last, rf.help_en, rf.help_ar, rf.form_width, rf.show_when, rf.required_when
       FROM register_fields rf
       LEFT JOIN register_sections rs ON rs.register_key = rf.register_key AND rs.name_en = rf.section
       WHERE rf.register_key = ${key} AND rf.is_active ORDER BY rf.sort_order, rf.code COLLATE "C"`);
@@ -369,6 +375,11 @@ export class RegistersService {
         ...(f.section_ar ? { section_ar: f.section_ar } : {}),
         ...(f.default_value !== null && f.default_value !== undefined ? { default_value: f.default_value } : {}),
         ...(f.prefill_from_last ? { prefill_from_last: true } : {}),
+        ...(f.help_en ? { help_en: f.help_en } : {}),
+        ...(f.help_ar ? { help_ar: f.help_ar } : {}),
+        ...(f.form_width ? { form_width: f.form_width } : {}),
+        ...(f.show_when?.length ? { show_when: f.show_when } : {}),
+        ...(f.required_when?.length ? { required_when: f.required_when } : {}),
         ...(options ? { options } : {}),
         ...(cat ? { list: cat.ref } : {}),
         ...(f.field_type === 'child_list'
@@ -1001,6 +1012,17 @@ export class RegistersService {
     if (site) await this.call<string>(auth, Prisma.sql`SELECT acc_refresh_site(${site}::uuid)::text AS r`);
   }
 
+  /** FT2-10: refuse a submit that leaves a "required when" column empty (shown and its conditions hold). Nothing to do for a register with no such column. */
+  private async formRulesGate(key: string, id: string): Promise<void> {
+    const fields = await this.db.tx.$queryRaw<FormRuleField[]>(Prisma.sql`
+      SELECT code, label_en, required, derived, show_when, required_when FROM register_fields
+      WHERE register_key = ${key} AND is_active AND required_when IS NOT NULL`);
+    if (fields.length === 0) return;
+    const rows = await this.db.tx.$queryRaw<{ data: Record<string, unknown> | null }[]>(Prisma.sql`SELECT data FROM register_records WHERE id = ${id}::uuid AND register_key = ${key}`);
+    const issues = formRuleIssues(fields, rows[0]?.data ?? {});
+    if (issues.length > 0) throw problems.validation(issues, 'A column the form asks for in this case is empty.');
+  }
+
   async newVersion(auth: AuthContext, key: string, id: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     await this.rowFor(auth, key, id);
@@ -1020,6 +1042,8 @@ export class RegistersService {
     if (body.rejected_slots && action !== 'reject') {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);
     }
+    // FT2-10 (8610): a column the form designer made required under a condition is needed here too, so a client that skips the form is held to it
+    if (action === 'submit') await this.formRulesGate(key, id);
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
     const info = await this.call<TransitionInfo>(

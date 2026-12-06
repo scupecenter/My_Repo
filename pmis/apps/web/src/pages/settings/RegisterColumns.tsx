@@ -14,6 +14,7 @@ import { useStructureProposals } from '@/api/structureProposals';
 import { ItemColumns } from './ItemColumns';
 import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
+import { RegisterFormBuilder } from './RegisterFormBuilder';
 import { LinkFills } from './LinkFills';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
@@ -40,10 +41,10 @@ export function RegisterColumns() {
 function RegisterColumnsTabs({ register }: { register: string }) {
   const { t } = useTranslation();
   const [sp, setSp] = useSearchParams();
-  const tab = sp.get('tab') === 'structure' ? 'structure' : 'columns';
+  const tab = sp.get('tab') === 'structure' ? 'structure' : sp.get('tab') === 'form' ? 'form' : 'columns';
   const props = useStructureProposals();
   const pending = (props.data ?? []).filter((p) => p.register_key === register && p.status === 'pending').length;
-  const go = (x: 'columns' | 'structure') => setSp(x === 'structure' ? { register, tab: 'structure' } : { register }, { replace: true });
+  const go = (x: 'columns' | 'structure' | 'form') => setSp(x === 'columns' ? { register } : { register, tab: x }, { replace: true });
   return (
     <div className="space-y-3">
       <div role="tablist" aria-label={t('regcols.title')} className="flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
@@ -51,8 +52,9 @@ function RegisterColumnsTabs({ register }: { register: string }) {
         <button type="button" role="tab" aria-selected={tab === 'structure'} className={`btn btn-ghost rounded-b-none ${tab === 'structure' ? 'border-b-2 border-accent font-bold' : ''}`} data-testid="regcols-tab-structure" onClick={() => go('structure')}>
           {t('struct.tab_structure')}{pending > 0 && <span className="ms-1 chip" data-testid="regcols-tab-structure-n">{pending}</span>}
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'form'} className={`btn btn-ghost rounded-b-none ${tab === 'form' ? 'border-b-2 border-accent font-bold' : ''}`} data-testid="regcols-tab-form" onClick={() => go('form')}>{t('regform.tab')}</button>
       </div>
-      {tab === 'structure' ? <StructureChangesTab register={register} /> : <RegisterColumnsOf />}
+      {tab === 'structure' ? <StructureChangesTab register={register} /> : tab === 'form' ? <RegisterFormBuilder register={register} /> : <RegisterColumnsOf />}
     </div>
   );
 }

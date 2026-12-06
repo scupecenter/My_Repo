@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { startApp, superDbRcols } from './helpers';
-import { Team, createRec, recPath } from './reg-helpers';
+import { Team, createRec, patch, post, recPath } from './reg-helpers';
 import { team } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { day, downloadTemplate, fillTemplate, uploadFile } from './tpl-helpers';
@@ -443,6 +443,68 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
     // a record saved without the column stays without it: the server never applies the prefill
     const r = await rec({ pr_no: `GP-${Date.now()}`, request_date: '2026-01-05' });
     expect((r.data as Record<string, unknown>).c_pfl_text).toBeUndefined();
+  });
+});
+
+describe('form builder (8610, FT2-10): help line, width, show when, required when', () => {
+  const form = (rules: Record<string, unknown>, who: Actor = admin, reason: string | undefined = REASON) => who.api.call('put', '/registers/gecol/form', { rules, ...(reason ? { reason } : {}) });
+  const cond = (field: string, op: string, value?: unknown) => ({ field, op, ...(value === undefined ? {} : { value }) });
+  const path = (r: { body: any }): string => JSON.stringify(r.body?.errors ?? r.body);
+  it('is admin only, needs a reason and refuses a wrong design', async () => {
+    expect((await add({ code: 'c_fb_a', label_en: 'Form A', field_type: 'text' })).status).toBe(201);
+    expect((await add({ code: 'c_fb_b', label_en: 'Form B', field_type: 'text' })).status).toBe(201);
+    expect((await form({ c_fb_a: { help_en: 'x' } }, plain)).status).toBe(403);
+    expect((await form({ c_fb_a: { help_en: 'x' } }, admin, undefined)).status).toBe(422);
+    expect((await form({})).status).toBe(422);
+    expect((await form({ c_fb_a: { show_when: [cond('c_fb_a', 'filled')] } })).status).toBe(422);
+    expect(path(await form({ c_fb_a: { show_when: [cond('no_such_column', 'filled')] } }))).toContain('/rules/c_fb_a/show_when/0/field');
+    expect((await form({ c_fb_a: { required_when: [cond('c_fb_b', 'eq')] } })).status).toBe(422);
+    expect((await form({ c_fb_a: { required_when: [cond('c_fb_b', 'in', [])] } })).status).toBe(422);
+    expect((await form({ c_fb_a: { form_width: 'wide' } })).status).toBe(422);
+    expect((await form({ c_fb_a: { required_when: [cond('c_fb_b', 'filled'), cond('c_fb_b', 'filled'), cond('c_fb_b', 'filled'), cond('c_fb_b', 'filled'), cond('c_fb_b', 'filled'), cond('c_fb_b', 'filled')] } })).status).toBe(422);
+    // a required column is never hidden by a condition
+    expect(path(await form({ pr_no: { show_when: [cond('c_fb_b', 'filled')] } }))).toContain('required_hidden');
+    // two columns that show each other
+    const loop = await form({ c_fb_a: { show_when: [cond('c_fb_b', 'filled')] }, c_fb_b: { show_when: [cond('c_fb_a', 'filled')] } });
+    expect(loop.status).toBe(422);
+    expect(path(loop)).toContain('loop');
+    expect((await field('c_fb_a'))?.show_when ?? null).toBeNull();
+  });
+  it('saves the design, serves it to the form and the screen, audits it and guards a stale read', async () => {
+    const before = await field('c_fb_a');
+    const ok = await form({ c_fb_a: { help_en: 'Fill this when B is set', help_ar: 'املأ هذا عند تعبئة ب', form_width: 'full', required_when: [cond('c_fb_b', 'filled')], version: before?.version } });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.changed).toBe(1);
+    const f = await field('c_fb_a');
+    expect(f).toMatchObject({ help_en: 'Fill this when B is set', form_width: 'full', required_when: [{ field: 'c_fb_b', op: 'filled' }] });
+    expect(f?.version).toBe((before?.version ?? 0) + 1);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: Record<string, any>[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((x) => x.code === 'c_fb_a')).toMatchObject({ help_en: 'Fill this when B is set', help_ar: 'املأ هذا عند تعبئة ب', form_width: 'full', required_when: [{ field: 'c_fb_b', op: 'filled' }] });
+    // the same save again changes nothing and writes no audit row
+    const n0 = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_form_save'`);
+    expect((await form({ c_fb_a: { help_en: 'Fill this when B is set' } })).body.changed).toBe(0);
+    expect((await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_form_save'`))[0]!.n).toBe(n0[0]!.n);
+    expect(n0[0]!.n).toBeGreaterThanOrEqual(1);
+    expect((await form({ c_fb_a: { help_en: 'Other', version: 999 } })).status).toBe(412);
+  });
+  it('a submit refuses a column that is required under a condition, and ignores one the form hides', async () => {
+    const r = await rec({ ...{ pr_no: `FB-${Date.now()}`, request_date: '2026-01-05' }, c_fb_b: 'set' });
+    const refused = await post(t.entry.api, 'gecol', r.id, 'submit', r.version);
+    expect(refused.status).toBe(422);
+    expect(path(refused)).toContain('/data/c_fb_a');
+    const fixed = await patch(t.entry.api, 'gecol', r.id, r.version, { data: { c_fb_a: 'value' } });
+    expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
+    expect((await post(t.entry.api, 'gecol', r.id, 'submit', fixed.body.version)).status).toBe(200);
+    // hidden by show_when: B must be "go" to show A, so a record with B = "set" is not asked for A
+    const cur = await field('c_fb_a');
+    expect((await form({ c_fb_a: { show_when: [cond('c_fb_b', 'eq', 'go')], version: cur?.version } })).status).toBe(200);
+    const r2 = await rec({ pr_no: `FB2-${Date.now()}`, request_date: '2026-01-05', c_fb_b: 'set' });
+    expect((await post(t.entry.api, 'gecol', r2.id, 'submit', r2.version)).status).toBe(200);
+    // clear the design
+    const end = await field('c_fb_a');
+    expect((await form({ c_fb_a: { help_en: null, help_ar: null, form_width: null, show_when: null, required_when: null, version: end?.version } })).status).toBe(200);
+    expect(await field('c_fb_a')).toMatchObject({ help_en: null, form_width: null, show_when: null, required_when: null });
   });
 });
 
