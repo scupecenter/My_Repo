@@ -347,7 +347,6 @@ describe('hybrid mode list', () => {
       // contract 0.12.5 (P5): the list catalogue and the conversion of the old text of a meeting
       'GET /list-catalogues', 'POST /list-catalogues', 'GET /list-catalogues/:code', 'PATCH /list-catalogues/:code', 'POST /list-catalogues/:code/values',
       'PATCH /list-catalogues/:code/values/:valueId', 'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion', 'POST /registers/:key/records/:id/legacy-conversion',
-      // contract 0.12.6 (P8): email code, phone change and its decision
       'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change',
       'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide',
       // contract 0.12.10: P4a (Q225 site change proposals)
@@ -448,12 +447,11 @@ describe('hybrid mode list', () => {
       'GET /library/form-templates/:id/html', 'POST /library/form-templates/:id/approve', 'POST /library/form-templates/:id/retire',
       'GET /settings/library-archive', 'PUT /settings/library-archive', 'GET /settings/document-marks', 'PUT /settings/document-marks/:code',
       'GET /settings/structure-policy', 'PUT /settings/structure-policy', 'GET /structure-proposals', 'POST /structure-proposals',
-      'POST /structure-proposals/upload', 'GET /structure-proposals/:id', 'GET /structure-proposals/:id/differences',
-      'POST /structure-proposals/:id/decision', 'POST /structure-proposals/:id/revert', 'GET /settings/party-type-map',
-      'PUT /settings/party-type-map', 'GET /settings/company-document-types', 'PUT /settings/company-document-types', 'GET /companies/compliance',
-      'GET /companies/:id/compliance', 'GET /companies/:id/contacts', 'POST /companies/:id/contacts', 'PATCH /companies/:id/contacts/:contact_id',
-      'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id',
-      'GET /companies/:id/documents/:doc_id/file', 'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items',
+      'POST /structure-proposals/upload', 'GET /structure-proposals/:id', 'GET /structure-proposals/:id/differences', 'POST /structure-proposals/:id/decision',
+      'POST /structure-proposals/:id/revert', 'GET /settings/party-type-map', 'PUT /settings/party-type-map', 'GET /settings/company-document-types',
+      'PUT /settings/company-document-types', 'GET /companies/compliance', 'GET /companies/:id/compliance', 'GET /companies/:id/contacts',
+      'POST /companies/:id/contacts', 'PATCH /companies/:id/contacts/:contact_id', 'GET /companies/:id/documents', 'POST /companies/:id/documents',
+      'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file', 'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items',
       'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
       'PUT /companies/:id/onboarding/:item',
     ]);
