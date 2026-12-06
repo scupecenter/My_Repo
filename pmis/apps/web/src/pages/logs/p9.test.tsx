@@ -32,6 +32,22 @@ describe('Mail delivery screen', () => {
     expect(screen.getByTestId('mail-verified-at')).not.toHaveTextContent('—');
   });
 
+  it('has the column chooser through the shared table: subject is pinned, attempts can be hidden and shown again (R3-33)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<MailDelivery />);
+    const head = await screen.findByTestId('mail-table-head');
+    expect(head.querySelector('[data-col="attempts"]')).not.toBeNull();
+    await u.click(screen.getByTestId('cols-menu'));
+    expect(await screen.findByTestId('col-toggle-subject')).toBeDisabled();
+    await u.click(screen.getByTestId('col-toggle-attempts'));
+    await waitFor(() => expect(screen.getByTestId('mail-table-head').querySelector('[data-col="attempts"]')).toBeNull());
+    expect(screen.getByTestId('mail-table-head').querySelector('[data-col="subject"]')).not.toBeNull();
+    await u.click(screen.getByTestId('col-toggle-attempts'));
+    await waitFor(() => expect(screen.getByTestId('mail-table-head').querySelector('[data-col="attempts"]')).not.toBeNull());
+    localStorage.clear();
+  });
+
   it('lists the outbox, hides a sensitive subject and sends a given-up mail again with a reason', async () => {
     await signIn('pm');
     const u = userEvent.setup();
