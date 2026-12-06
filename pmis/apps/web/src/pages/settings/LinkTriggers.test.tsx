@@ -18,9 +18,10 @@ describe('Link triggers (0.15.488)', () => {
     expect(screen.getByTestId('lt-empty')).toBeInTheDocument();
     await u.selectOptions(await screen.findByTestId('lt-link'), 'invoices.procurement_record_id');
     await u.selectOptions(screen.getByTestId('lt-src'), 'due_date');
-    const dst = screen.getByTestId('lt-dst');
-    expect(Array.from(dst.querySelectorAll('option')).map((o) => o.textContent)).not.toContain('stage (list)');
-    await u.selectOptions(dst, 'delivery_date');
+    await u.click(screen.getByTestId('lt-dst'));
+    await screen.findByTestId('lt-dst-opt-delivery_date');
+    expect(screen.queryByTestId('lt-dst-opt-stage')).toBeNull();
+    await u.click(screen.getByTestId('lt-dst-opt-delivery_date'));
     expect(screen.getByTestId('lt-add')).toBeDisabled();
     await u.type(screen.getByTestId('lt-reason'), 'keep dates in step');
     await u.click(screen.getByTestId('lt-add'));

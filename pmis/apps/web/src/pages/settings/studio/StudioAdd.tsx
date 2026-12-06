@@ -11,6 +11,7 @@ import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
 import { nextMilestone } from './studioModel';
 import { AddColumn } from './StudioAddColumn';
+import { Combobox } from '@/components/Combobox';
 
 export type AddTab = 'task' | 'milestone' | 'gate' | 'column';
 const lbl = 'block text-sm font-semibold';
@@ -118,8 +119,10 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
       <Step n={1} title={t('studio.step_where')} testid="studio-step-where">
         <div className="grid gap-3 sm:grid-cols-3">
           <label className={lbl}>{t('studio.milestone')}<select className={field} data-testid="studio-add-stage" value={stage} onChange={(e) => pickStage(e.target.value)}>{active.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
-          <label className={lbl}>{t('studio.comes_after')}<select className={field} data-testid="studio-add-after" value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t('studio.at_start')}</option>{rows.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></label>
-          <label className={lbl}>{t('studio.comes_before')}<select className={field} data-testid="studio-add-before" value={before} onChange={(e) => setBefore(e.target.value)}><option value="">{t('studio.at_end')}</option>{rows.filter((p) => p.task_code !== after).map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></label>
+          <label className={lbl}>{t('studio.comes_after')}<Combobox testid="studio-add-after" label={t('studio.at_start')} placeholder={t('studio.at_start')} emptyText={t('picker.none')} value={after}
+  options={[{ id: '', label: t('studio.at_start') }, ...rows.map((p) => ({ id: p.task_code, label: `${p.task_code} ${c.nm(p)}` }))]} onChange={(id) => setAfter(id)} /></label>
+          <label className={lbl}>{t('studio.comes_before')}<Combobox testid="studio-add-before" label={t('studio.at_end')} placeholder={t('studio.at_end')} emptyText={t('picker.none')} value={before}
+  options={[{ id: '', label: t('studio.at_end') }, ...rows.filter((p) => p.task_code !== after).map((p) => ({ id: p.task_code, label: `${p.task_code} ${c.nm(p)}` }))]} onChange={(id) => setBefore(id)} /></label>
         </div>
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-rewire" checked={rewire} onChange={(e) => setRewire(e.target.checked)} />{t('studio.rewire')}</label>
         <section aria-live="polite" className="rounded-lg border border-line bg-hover p-3 text-sm" data-testid="studio-add-chain">
@@ -191,7 +194,8 @@ function AddMilestone({ c, onClose, onAdded }: { c: Ctx; onClose: () => void; on
   return (
     <div className="space-y-4" data-testid="studio-add-milestone">
       <Step n={1} title={t('studio.step_where')} testid="studio-step-where">
-        <label className={lbl}>{t('studio.place_after')}<select className={field} data-testid="studio-add-ms-after" value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t('studio.at_start')}</option>{list.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+        <label className={lbl}>{t('studio.place_after')}<Combobox testid="studio-add-ms-after" label={t('studio.at_start')} placeholder={t('studio.at_start')} emptyText={t('picker.none')} value={after}
+  options={[{ id: '', label: t('studio.at_start') }, ...list.map((m) => ({ id: m.code, label: `${m.code} ${c.nm(m)}` }))]} onChange={(id) => setAfter(id)} /></label>
       </Step>
       <Step n={2} title={t('studio.step_what')} testid="studio-step-what"><NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add-ms" /></Step>
       <Footer onClose={onClose} onAdd={submit} disabled={!valid || !c.can.struct} why={c.can.why} />

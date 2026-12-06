@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Switch } from '@/components/ui';
+import { Combobox } from '@/components/Combobox';
 
 /**
  * Settings > Registers > Task source rules (automation item 4, migration 0770). A rule says: a record of this register that matches the condition (for example Order Status
@@ -66,20 +67,14 @@ export function TaskSourceRules() {
       {can && (
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('taskSrc.add_title')}>
           <label className="text-sm font-semibold">{t('taskSrc.register')}
-            <select className="input mt-1 font-normal" data-testid="tsr-new-register" value={n.register_key} onChange={(e) => setN({ ...n, register_key: e.target.value, date_field: '', cond_field: '', cond_values: '' })}>
-              <option value="">{t('taskSrc.pick')}</option>
-              {q.data.registers.map((r) => <option key={r.register_key} value={r.register_key}>{(ar && r.name_ar) || r.name_en}</option>)}
-            </select></label>
+            <Combobox testid="tsr-new-register" label={t('taskSrc.pick')} placeholder={t('taskSrc.pick')} emptyText={t('picker.none')} value={n.register_key}
+                options={[{ id: '', label: t('taskSrc.pick') }, ...q.data.registers.map((r) => ({ id: r.register_key, label: (ar && r.name_ar) || r.name_en }))]} onChange={(id) => setN({ ...n, register_key: id, date_field: '', cond_field: '', cond_values: '' })} /></label>
           <label className="text-sm font-semibold">{t('taskSrc.task')}
-            <select className="input mt-1 font-normal" data-testid="tsr-new-task" value={n.task_code} onChange={(e) => setN({ ...n, task_code: e.target.value })}>
-              <option value="">{t('taskSrc.pick')}</option>
-              {q.data.tasks.map((x) => <option key={x.code} value={x.code}>{x.code} {(ar && x.name_ar) || x.name_en}</option>)}
-            </select></label>
+            <Combobox testid="tsr-new-task" label={t('taskSrc.pick')} placeholder={t('taskSrc.pick')} emptyText={t('picker.none')} value={n.task_code}
+                options={[{ id: '', label: t('taskSrc.pick') }, ...q.data.tasks.map((x) => ({ id: x.code, label: `${x.code} ${(ar && x.name_ar) || x.name_en}` }))]} onChange={(id) => setN({ ...n, task_code: id })} /></label>
           <label className="text-sm font-semibold">{t('taskSrc.date_field')}
-            <select className="input mt-1 font-normal" data-testid="tsr-new-date" value={n.date_field} onChange={(e) => setN({ ...n, date_field: e.target.value })}>
-              <option value="">{t('taskSrc.pick')}</option>
-              {dates.map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
-            </select></label>
+            <Combobox testid="tsr-new-date" label={t('taskSrc.pick')} placeholder={t('taskSrc.pick')} emptyText={t('picker.none')} value={n.date_field}
+                options={[{ id: '', label: t('taskSrc.pick') }, ...dates.map((f) => ({ id: f.code, label: (ar && f.label_ar) || f.label_en }))]} onChange={(id) => setN({ ...n, date_field: id })} /></label>
           <label className="text-sm font-semibold">{t('taskSrc.cond_field')}
             <select className="input mt-1 font-normal" data-testid="tsr-new-cond" value={n.cond_field} onChange={(e) => setN({ ...n, cond_field: e.target.value, cond_values: '' })}>
               <option value="">{t('taskSrc.no_condition')}</option>

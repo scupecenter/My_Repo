@@ -113,8 +113,10 @@ describe('Workflow Studio', () => {
     await u.click(await waitForEnabled('studio-add-task-MS1'));
     expect(await screen.findByTestId('studio-add-task')).toBeInTheDocument();
     expect(screen.getByTestId('studio-add-stage')).toHaveValue('MS1');
-    await u.selectOptions(screen.getByTestId('studio-add-after'), 'A1');
-    await u.selectOptions(screen.getByTestId('studio-add-before'), 'A2');
+    await u.click(screen.getByTestId('studio-add-after'));
+    await u.click(await screen.findByTestId('studio-add-after-opt-A1'));
+    await u.click(screen.getByTestId('studio-add-before'));
+    await u.click(await screen.findByTestId('studio-add-before-opt-A2'));
     await u.click(screen.getByTestId('studio-add-rewire'));
     expect(await screen.findByTestId('studio-add-rewire-A2')).toHaveTextContent('A1 → ? → A2');
     await u.type(screen.getByTestId('studio-add-code'), 'NEW1');

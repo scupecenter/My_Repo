@@ -4,6 +4,7 @@ import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkTrigger, type LinkTr
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
+import { Combobox } from '@/components/Combobox';
 
 /**
  * Settings, Alerts, Link triggers (admin only; contract 0.15.488, migration 0629). Per declared register link, opt-in: when the approved record that holds the
@@ -80,10 +81,8 @@ export function LinkTriggers() {
             {(link?.source_fields ?? []).map((f) => <option key={f.code} value={f.code}>{f.code} ({f.field_type})</option>)}
           </select></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.target_field')}</span>
-          <select className="input" data-testid="lt-dst" value={dst} onChange={(e) => setDst(e.target.value)}>
-            <option value="">{t('registers.choose')}</option>
-            {dstOptions.map((f) => <option key={f.code} value={f.code}>{f.code} ({f.field_type})</option>)}
-          </select></label>
+          <Combobox testid="lt-dst" label={t('registers.choose')} placeholder={t('registers.choose')} emptyText={t('picker.none')} value={dst}
+              options={[{ id: '', label: t('registers.choose') }, ...dstOptions.map((f) => ({ id: f.code, label: `${f.code} (${f.field_type})` }))]} onChange={(id) => setDst(id)} /></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.reason')}</span>
           <input className="input w-64" data-testid="lt-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <button type="submit" className="btn btn-accent" disabled={!canAdd} data-testid="lt-add">{t('linkTriggers.add')}</button>
