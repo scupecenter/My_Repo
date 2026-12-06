@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Switch } from '@/components/ui/Switch';
+import { Button } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkTrigger, type LinkTriggerPreview } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
@@ -49,8 +50,8 @@ export function LinkTriggers() {
                       const r = window.prompt(t('linkTriggers.reason'));
                       if (r && r.trim().length >= 3) save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field, target_field: x.target_field, enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
                     }} label={t('linkTriggers.enabled')} /></div>
-                <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lt-preview-${x.id}`} disabled={preview.isPending}
-                  onClick={() => preview.mutate(x.id, { onSuccess: (data) => setShown({ id: x.id, data }), onError: fail })}>{t('linkTriggers.dry_run')}</button>
+                <Button size="sm" data-testid={`lt-preview-${x.id}`} disabled={preview.isPending}
+                  onClick={() => preview.mutate(x.id, { onSuccess: (data) => setShown({ id: x.id, data }), onError: fail })}>{t('linkTriggers.dry_run')}</Button>
               </div>
               {shown?.id === x.id && (
                 <div className="mt-2 rounded bg-hover p-2" data-testid={`lt-preview-result-${x.id}`}>
