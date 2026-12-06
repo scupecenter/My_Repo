@@ -81,7 +81,7 @@ import { PinnedViewsCard } from "./dashboardPins";
 import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
-import { OpsReadinessCard } from "./dashboardReadiness";
+import { OpsHlcFiberCard, OpsReadinessCard } from "./dashboardReadiness";
 import { KpiDisciplinesCard } from "./dashboardKpis";
 import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
@@ -1665,6 +1665,13 @@ export function Dashboard() {
                 <>
                   {/* 0.15.201 (owner approval 2026-11-26, item 4): GECOL/HLC readiness, the waiting sites by age, civilly ready but not electrified */}
                   <OpsReadinessCard ops={ops.data} />
+                </>
+              ),
+
+              ops_hlc_fiber: (
+                <>
+                  {/* HLC Fiber as its own card: sites in service out of the scope, with the waiting sites by age (same data as the GECOL/HLC readiness) */}
+                  <OpsHlcFiberCard ops={ops.data} />
                 </>
               ),
 
