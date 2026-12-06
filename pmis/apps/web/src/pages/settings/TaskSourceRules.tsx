@@ -76,10 +76,8 @@ export function TaskSourceRules() {
             <Combobox testid="tsr-new-date" label={t('taskSrc.pick')} placeholder={t('taskSrc.pick')} emptyText={t('picker.none')} value={n.date_field}
                 options={[{ id: '', label: t('taskSrc.pick') }, ...dates.map((f) => ({ id: f.code, label: (ar && f.label_ar) || f.label_en }))]} onChange={(id) => setN({ ...n, date_field: id })} /></label>
           <label className="text-sm font-semibold">{t('taskSrc.cond_field')}
-            <select className="input mt-1 font-normal" data-testid="tsr-new-cond" value={n.cond_field} onChange={(e) => setN({ ...n, cond_field: e.target.value, cond_values: '' })}>
-              <option value="">{t('taskSrc.no_condition')}</option>
-              {condFields.map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
-            </select></label>
+            <Combobox testid="tsr-new-cond" label={t('taskSrc.no_condition')} placeholder={t('taskSrc.no_condition')} emptyText={t('picker.none')} value={n.cond_field}
+                options={[{ id: '', label: t('taskSrc.no_condition') }, ...condFields.map((f) => ({ id: f.code, label: (ar && f.label_ar) || f.label_en }))]} onChange={(id) => setN({ ...n, cond_field: id, cond_values: '' })} /></label>
           {n.cond_field && (condOpts ? (
             <fieldset className="flex flex-wrap gap-2 text-sm" data-testid="tsr-new-values">
               {condOpts.map((o) => (

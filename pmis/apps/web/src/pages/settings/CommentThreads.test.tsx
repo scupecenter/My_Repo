@@ -30,7 +30,8 @@ describe('Comment threads', () => {
     const u = userEvent.setup();
     const onSend = vi.fn();
     renderApp(<CommentsPanel items={[]} loaded pending={false} onSend={onSend} cells={[{ key: 'due_date', label: 'Due date' }]} />);
-    await u.selectOptions(await screen.findByTestId('comment-cell'), 'due_date');
+    await u.click(await screen.findByTestId('comment-cell'));
+    await u.click(await screen.findByTestId('comment-cell-opt-due_date'));
     await u.type(screen.getByTestId('comment-input'), 'why moved');
     await u.click(screen.getByTestId('comment-send'));
     expect(onSend).toHaveBeenCalledWith('why moved', [], { cell_key: 'due_date' });

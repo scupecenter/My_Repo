@@ -14,6 +14,7 @@ import { ExportLog } from '@/components/ExportLog';
 import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Combobox } from '@/components/Combobox';
 
 const STATUSES = ['validated', 'in_approval', 'partially_approved', 'approved', 'rejected', 'discarded'];
 const STREAMS = ['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE'];
@@ -116,10 +117,8 @@ export function TemplatesPage() {
             <option value="">{t('tpl.all_statuses')}</option>
             {STATUSES.map((s) => <option key={s} value={s}>{t(`batchStatus.${s}`)}</option>)}
           </select>
-          <select className="input w-auto" aria-label={t('tpl.col_register')} data-testid="batches-filter-register" value={register} onChange={(e) => set('register', e.target.value)}>
-            <option value="">{t('tpl.all_registers')}</option>
-            {registers.map((x) => <option key={x.template_id} value={x.register_key ?? ''}>{nameOf(x)}</option>)}
-          </select>
+          <Combobox testid="batches-filter-register" label={t('tpl.col_register')} placeholder={t('tpl.all_registers')} emptyText={t('picker.none')} value={register}
+              options={[{ id: '', label: t('tpl.all_registers') }, ...registers.map((x) => ({ id: x.register_key ?? '', label: nameOf(x) }))]} onChange={(id) => set('register', id)} />
           <select className="input w-auto" aria-label={t('tpl.col_stream')} data-testid="batches-filter-stream" value={stream} onChange={(e) => set('stream', e.target.value)}>
             <option value="">{t('tpl.all_streams')}</option>
             {STREAMS.map((s) => <option key={s} value={s}>{t(`tpl.stream_${s}`)}</option>)}

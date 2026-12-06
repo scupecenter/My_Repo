@@ -114,7 +114,8 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('org-manager-value')).toContainText('1102');
       await page.getByTestId('org-edit').click();
       await page.getByTestId('org-dialog-reason').fill('Moved to civil works');
-      await page.getByTestId('org-department').selectOption({ index: 1 });
+      await page.getByTestId('org-department').click();
+      await page.getByRole('option').nth(1).click();
       await page.getByTestId('org-dialog-submit').click();
       await page.getByTestId('stepup-password').fill('Demo-Pm-2026-pass');
       await page.getByTestId('stepup-continue').click();
