@@ -122,7 +122,7 @@ describe('POST and GET /sites/:id/field-forms', () => {
     expect((await send(outsider, { client_id: uuid(4) })).status).toBe(403);
     expect((await outsider.api.call('get', `/sites/${siteId}/field-forms`)).status).toBe(403);
     const id = (await q<{ id: string }>(db, `SELECT id FROM field_form_submissions WHERE site_id = $1 AND signature IS NOT NULL LIMIT 1`, [siteId]))[0]!.id;
-    expect((await outsider.api.call('get', `/field-forms/${id}/signature`)).status).toBe(403);
+    expect((await outsider.api.call('get', `/field-forms/${id}/signature`)).status).toBe(404); // out of region: the form is hidden, not forbidden
     expect((await send(viewer, { client_id: uuid(5) }, 'not-a-uuid')).status).toBe(422);
     expect((await new Api(app).raw('post', `/sites/${siteId}/field-forms`)).status).toBe(401);
   });
