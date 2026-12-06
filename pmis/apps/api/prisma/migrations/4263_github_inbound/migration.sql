@@ -46,14 +46,14 @@ CREATE TABLE github_events (
 CREATE INDEX github_events_repo_idx ON github_events (repo_id, received_at DESC);
 
 CREATE OR REPLACE FUNCTION github_repo_json(p github_repos)
-RETURNS jsonb LANGUAGE sql STABLE AS $$
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object('id', p.id, 'full_name', p.full_name, 'active', p.active,
     'created_at', p.created_at, 'updated_at', p.updated_at, 'version', p.version,
     'links', (SELECT count(*) FROM github_links l WHERE l.repo_id = p.id))
 $$;
 
 CREATE OR REPLACE FUNCTION github_link_json(p github_links)
-RETURNS jsonb LANGUAGE sql STABLE AS $$
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object('id', p.id, 'repo_id', p.repo_id, 'pr_number', p.pr_number, 'pr_title', p.pr_title,
     'pr_url', p.pr_url, 'state', p.state, 'ci_status', p.ci_status, 'task_id', p.task_id,
     'record_register', p.record_register, 'record_id', p.record_id,
@@ -63,7 +63,7 @@ $$;
 -- POST /settings/integrations/github/repos: creates or updates a repository (the webhook secret is stored encrypted;
 -- the service encrypts it with the TOTP key before it reaches this door). A repository is a global integration setting.
 CREATE OR REPLACE FUNCTION github_repo_save(p_json jsonb, p_reason text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_name text := lower(trim(p_json->>'full_name'));
   v_row github_repos;
@@ -91,7 +91,7 @@ $$;
 
 -- DELETE /settings/integrations/github/repos/:id: refused while PR links exist (the link history is the audit trail).
 CREATE OR REPLACE FUNCTION github_repo_delete(p_id uuid, p_reason text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_row github_repos;
 BEGIN
@@ -112,7 +112,7 @@ $$;
 
 -- GET /settings/integrations/github/repos (System Admin): every repository, with its link count. The secret is never returned.
 CREATE OR REPLACE FUNCTION github_repos_json()
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
     RAISE EXCEPTION 'wf:forbidden:{"detail":"Only a System Admin reads the GitHub repositories."}';
@@ -124,7 +124,7 @@ $$;
 -- The webhook path (no session): the row for a repository name, secret included, so the service can verify the HMAC.
 -- The table itself is closed to the app role; this door is the only way the secret leaves the database.
 CREATE OR REPLACE FUNCTION github_repo_for_full_name(p_full_name text)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object('id', r.id, 'full_name', r.full_name, 'active', r.active,
     'webhook_secret_enc', r.webhook_secret_enc)
   FROM github_repos r WHERE r.full_name = lower(trim(p_full_name))
@@ -132,7 +132,7 @@ $$;
 
 -- The webhook path: records a delivery id. Returns true when this delivery was already seen (a redelivery is ignored).
 CREATE OR REPLACE FUNCTION github_event_seen(p_delivery_id text, p_repo_id uuid, p_event text, p_action text, p_pr_number integer)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_id uuid;
 BEGIN
@@ -145,14 +145,14 @@ $$;
 
 -- The webhook path: marks a delivery handled, with a note of what happened to it.
 CREATE OR REPLACE FUNCTION github_event_mark(p_delivery_id text, p_processed boolean, p_note text)
-RETURNS void LANGUAGE sql SECURITY DEFINER AS $$
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   UPDATE github_events SET processed = p_processed, note = p_note WHERE delivery_id = p_delivery_id
 $$;
 
 -- The webhook path: creates or refreshes the link for a PR. A reference that is already stored is never clobbered
 -- by a later event that carries none (COALESCE), so a PR edited to drop its reference keeps its link.
 CREATE OR REPLACE FUNCTION github_link_upsert(p_json jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_row github_links;
 BEGIN
@@ -174,7 +174,7 @@ $$;
 -- The webhook path: a CI event updates the status of the links it names. A PR with no link yet is skipped:
 -- its pull_request event creates the link when it arrives.
 CREATE OR REPLACE FUNCTION github_link_ci(p_repo_id uuid, p_pr_number integer, p_ci_status text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_row github_links;
 BEGIN
@@ -190,14 +190,14 @@ $$;
 
 -- GET /integrations/github/links?task_id=: the PRs linked to a task (the service checks the task is visible first).
 CREATE OR REPLACE FUNCTION github_links_for_task(p_task_id uuid)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT COALESCE(jsonb_agg(github_link_json(l) ORDER BY l.last_seen_at DESC), '[]'::jsonb)
   FROM github_links l WHERE l.task_id = p_task_id
 $$;
 
 -- GET /integrations/github/links?register=:&record_id=: the PRs linked to a register record.
 CREATE OR REPLACE FUNCTION github_links_for_record(p_register text, p_record_id uuid)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT COALESCE(jsonb_agg(github_link_json(l) ORDER BY l.last_seen_at DESC), '[]'::jsonb)
   FROM github_links l WHERE l.record_register = p_register AND l.record_id = p_record_id
 $$;

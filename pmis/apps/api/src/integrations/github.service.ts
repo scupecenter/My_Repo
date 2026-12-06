@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -41,6 +41,8 @@ const WEBHOOK_WINDOW_MS = 60_000;
  */
 @Injectable()
 export class GithubService {
+  private readonly log = new Logger(GithubService.name);
+
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
@@ -155,8 +157,8 @@ export class GithubService {
 
   /**
    * POST /integrations/github/webhook (no session). Unknown or inactive repositories answer 200 "ignored" — the same
-   * answer whatever the signature is, so the endpoint never confirms whether a repository is configured. A known
-   * repository with a bad signature answers 401. Every other failure after verification is a 200 with a note: GitHub
+   * answer whatever the signature is, so the endpoint never confirms whether a repository is configured; a known
+   * repository with a bad signature answers the same 200 "ignored" (the failure is logged server-side only). Every other failure after verification is a 200 with a note: GitHub
    * retries 5xx deliveries, and a redelivery of a handled event is a duplicate, not an error.
    */
   async handleWebhook(event: string, delivery: string, signature: string | undefined, rawBody: Buffer | undefined, body: Record<string, unknown>, ip: string | null): Promise<Json> {
@@ -174,7 +176,7 @@ export class GithubService {
     } catch {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored webhook secret cannot be read.' });
     }
-    if (!this.verifySignature(secret, rawBody, signature)) throw new ProblemException(401, 'unauthorized', { detail: 'The webhook signature does not match.' });
+    if (!this.verifySignature(secret, rawBody, signature)) { this.log.warn('github webhook signature mismatch'); return { ok: true, note: 'ignored' }; }
     const pr = (body.pull_request ?? body.check_run ?? body.check_suite ?? body.workflow_run) as Record<string, unknown> | undefined;
     const prNumber = typeof pr?.number === 'number' ? pr.number : typeof (body as Record<string, unknown>).number === 'number' ? ((body as Record<string, unknown>).number as number) : null;
     const action = typeof body.action === 'string' ? body.action : null;
@@ -203,7 +205,9 @@ export class GithubService {
       const taskId = taskMatch && (await this.exists(Prisma.sql`SELECT count(*) AS n FROM task_instances WHERE id = ${taskMatch[1]}::uuid`)) ? taskMatch[1] : null;
       const record = recordMatch && (await this.exists(Prisma.sql`SELECT count(*) AS n FROM register_records WHERE register_key = ${recordMatch[1]} AND id = ${recordMatch[2]}::uuid AND is_current`)) ? { register: recordMatch[1], id: recordMatch[2] } : null;
       const state = pull.merged === true ? 'merged' : pull.state === 'closed' ? 'closed' : 'open';
-      await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({ repo_id: repo.id, pr_number: pr.number, pr_title: pull.title ?? '', pr_url: pull.html_url ?? '', state, task_id: taskId, record_register: record?.register ?? null, record_id: record?.id ?? null })}::jsonb) AS r`);
+      const expectUrl = `https://github.com/${repo.full_name}/pull/${pr.number}`;
+      const prUrl = pull.html_url === expectUrl ? expectUrl : '';
+      await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({ repo_id: repo.id, pr_number: pr.number, pr_title: pull.title ?? '', pr_url: prUrl, state, task_id: taskId, record_register: record?.register ?? null, record_id: record?.id ?? null })}::jsonb) AS r`);
       note = `linked PR #${pr.number} (${state})` + (taskId ? ` to task ${taskId}` : '') + (record ? ` to ${record.register} ${record.id}` : '') + (!taskId && taskMatch ? ' (unknown task ref)' : '') + (!record && recordMatch ? ' (unknown record ref)' : '');
     } else if ((event === 'check_run' || event === 'check_suite' || event === 'workflow_run') && pr) {
       const status = this.ciStatus(pr);
