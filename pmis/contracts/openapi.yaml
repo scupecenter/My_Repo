@@ -54,6 +54,8 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.1520 (2026-12-01): WH-16, ENG-12 follow-ups (migration 1520, mirror `db/sql/1520_time_followups.sql`). Additive. (1) `GET /time/load`: logged minutes per person in a period, for the Workload and Absence pages; row level security decides the rows. (2) `GET /time/task/{task_id}`: the logged minutes of one task for the task drawer. (3) `GET /time/card`: the dashboard hours card (catalogue code `time_hours`, in no default layout); `enabled` = false while time tracking is off. (4) `GET /time/week/export`: the caller's own week as CSV through the shared export path (the download lock applies; audited). (5) `GET /time/week/suggestions`: suggested rows (touched tasks and the planned work of the week), never written. (6) `GET /time/week` gains `days`: the weekend, confirmed-holiday and recorded-leave mark of each day; a marked day counts as zero hours. (7) The daily job calls `time_week_notify()`: an in-app reminder to submit an open week with entries, and an in-app alert to the holders of `approvals.approve` in the regions of a submitted week.
+    - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1473_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
 
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
@@ -8288,7 +8290,7 @@ paths:
       summary: Save the catalogue (the whole list)
       x-db-path: admin_register_link_catalogue_save
       description: |
-        0.15.586 (migration 0713). System Admin or an all-regions delegate of `settings` edit. A reason is required, the ETag is checked, the change is audited with before and after. A link missing from the list is refused (`no_delete`): switch it off with `enabled: false`. A built-in link keeps its target.
+        0.15.586 (migration 0713). System Admin or an all-regions delegate of `settings` edit. A reason is required, the ETag is checked, the change is audited with before and after. A link missing from the list is refused (`no_delete`): switch it off with `enabled` = false. A built-in link keeps its target.
       parameters:
         - { name: If-Match, in: header, required: false, schema: { type: string } }
       requestBody:
@@ -16140,7 +16142,7 @@ paths:
       description: |
         0.12.11. Each chain lists GECOL date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
         reviewer warning `gecol_order` (never blocking). `billing_after` names the contract event the billing conversion follows (`billing_before_event`).
-        The draft order of the owner answer is seeded and off (`enabled: false`) until the GECOL team confirms it. Reading needs the Settings screen.
+        The draft order of the owner answer is seeded and off (`enabled` = false) until the GECOL team confirms it. Reading needs the Settings screen.
       responses:
         '200':
           description: The setting.
@@ -17196,6 +17198,146 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /time/week:
+    get:
+      tags: [time]
+      operationId: getTimeWeek
+      summary: My timesheet week (0.15.1452, ENG-12)
+      description: 0.15.1452. The signed-in person's entries for the week that starts on `start` (YYYY-MM-DD), the tasks they can log on, and the week state (`open`, `submitted`, `approved`, `returned`). 404 while Settings > Screens > Time tracking is off.
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The week., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/entries:
+    put:
+      tags: [time]
+      operationId: putTimeEntry
+      summary: Set the minutes of one task and day (0.15.1452, ENG-12)
+      description: 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id, day, minutes], properties: {task_id: {type: string, format: uuid}, day: {type: string, format: date}, minutes: {type: integer, minimum: 0, maximum: 1440}, note: {type: string, maxLength: 200}, billable: {type: boolean}}}}}}
+      responses:
+        '200': {description: The entry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/week/submit:
+    post:
+      tags: [time]
+      operationId: submitTimeWeek
+      summary: Submit the week (0.15.1452, ENG-12)
+      description: 0.15.1452. Locks the week for the person; 422 `empty_week` with no entries. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [week_start], properties: {week_start: {type: string, format: date}}}}}}
+      responses:
+        '200': {description: The week., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/week/decide:
+    post:
+      tags: [time]
+      operationId: decideTimeWeek
+      summary: Approve or return a submitted week (0.15.1452, ENG-12)
+      description: 0.15.1452. Needs approvals.approve in every region the entries touch. A return needs a note. Not for your own week. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [person_id, week_start, approve], properties: {person_id: {type: string, format: uuid}, week_start: {type: string, format: date}, approve: {type: boolean}, note: {type: string, maxLength: 500}}}}}}
+      responses:
+        '200': {description: Decided., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/timer/start:
+    post:
+      tags: [time]
+      operationId: startTimeTimer
+      summary: Start the timer on a task (0.15.1452, ENG-12)
+      description: 0.15.1452. Needs the setting `allow_timer`. One running timer per person; 409 `timer_running`. A manual row for the same task and day keeps its minutes; the elapsed time is added at stop. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id], properties: {task_id: {type: string, format: uuid}, note: {type: string, maxLength: 200}}}}}}
+      responses:
+        '200': {description: The entry id., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /time/timer/stop:
+    post:
+      tags: [time]
+      operationId: stopTimeTimer
+      summary: Stop the running timer (0.15.1452, ENG-12)
+      description: 0.15.1452. The elapsed whole minutes (at least 1, capped at what is left of the daily maximum) are added to the entry. 404 `timer_not_running` with no running timer.
+      responses:
+        '200': {description: Stopped., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/team:
+    get:
+      tags: [time]
+      operationId: getTimeTeam
+      summary: Submitted weeks of other people you may see (0.15.1452, ENG-12)
+      description: 0.15.1452. Rows follow row level security (the grant `time.view` in the region of the entries empty without it).
+      responses:
+        '200': {description: The weeks., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /time/load:
+    get:
+      tags: [time]
+      operationId: getTimeLoad
+      summary: Logged minutes per person in a period (0.15.1520, WH-16)
+      description: 0.15.1520. For the logged-hours columns of the Workload and Absence pages. Row level security decides the rows (own rows, or the `time.view` grant regions). 404 while time tracking is off.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+        - {name: region_id, in: query, required: false, schema: {type: integer}}
+      responses:
+        '200': {description: The per-person totals., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/task/{task_id}:
+    get:
+      tags: [time]
+      operationId: getTimeTask
+      summary: Logged minutes of one task (0.15.1520, WH-16)
+      description: 0.15.1520. The visible total under row level security, the caller's own minutes, and the caller's recent entries, for the task drawer. 404 while time tracking is off.
+      parameters:
+        - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The totals., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/card:
+    get:
+      tags: [time]
+      operationId: getTimeCard
+      summary: The dashboard hours card (0.15.1520, WH-16)
+      description: 0.15.1520. The caller's own current week, per day and in total. `enabled` = false (never an error) while time tracking is off, so the card hides itself.
+      responses:
+        '200': {description: The card data., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /time/week/suggestions:
+    get:
+      tags: [time]
+      operationId: getTimeWeekSuggestions
+      summary: Suggested rows for the week (0.15.1520, WH-16)
+      description: 0.15.1520. Tasks the caller touched in the week (acted at a level) and the planned work of the week (a planned or actual date in the week with the ball on the caller, the same signal the Daily Plan lists). Suggest only; nothing is written. 404 while time tracking is off.
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The suggestions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/week/export:
+    get:
+      tags: [time]
+      operationId: exportTimeWeek
+      summary: The caller's own week as CSV (0.15.1520, WH-16)
+      description: 0.15.1520. Through the shared export path (refused with 403 `export_locked` while the download lock is on) and audited (`time_week_exported`). 404 while time tracking is off.
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The CSV file., content: {text/csv: {schema: {type: string}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /time/week:
     get:
       tags: [time]

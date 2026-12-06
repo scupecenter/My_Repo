@@ -8,6 +8,7 @@ import { useRegions } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
 import type { UserRef } from '@/api/types';
 import { useStateDurations, useTimeReport, useWorkload } from '@/api/x';
+import { fmtHours, useTimeLoad, useTimeTrackingSettings, weekStartOf, shiftWeek } from '@/api/timeTracking';
 import { useDurationUnits } from '@/components/InsightPanels';
 import { PlanBaselines } from '@/components/PlanBaselines';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
@@ -36,6 +37,11 @@ function WorkloadTable({ region, lead }: { region: string; lead: boolean }) {
   const { t } = useTranslation();
   const q = useWorkload({ region_id: region, stage_code: '' });
   const [act, setAct] = useState<UserRef | null>(null);
+  // 0.15.1520 (item 2): the logged hours of the current week beside the planned load, only while time tracking is on; row security decides the rows
+  const tt = useTimeTrackingSettings();
+  const wkFrom = weekStartOf(new Date().toISOString().slice(0, 10), tt.week_start);
+  const logged = useTimeLoad(wkFrom, shiftWeek(wkFrom, 1), region, tt.enabled);
+  const loggedOf = (id: string) => logged.data?.items.find((x) => x.person_id === id)?.minutes ?? 0;
   if (q.isLoading) return <LoadingSkeleton testid="workload-loading" />;
   if (q.error instanceof ApiError && q.error.status === 403) return <NoPermission testid="workload-forbidden" />;
   if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} testid="workload-error" />;
@@ -45,7 +51,7 @@ function WorkloadTable({ region, lead }: { region: string; lead: boolean }) {
     <>
       {!items.length && !no_holder.open ? <EmptyState testid="workload-empty" title={t('workload.empty')} /> : (
         <table className="card w-full text-sm" data-testid="workload-table">
-          <thead><tr className="text-start text-mute"><th className="p-2 text-start font-semibold">{t('workload.person')}</th><th className="text-start font-semibold">{t('workload.team')}</th><th className="text-start font-semibold">{t('workload.open')}</th><th className="text-start font-semibold">{t('workload.late')}</th><th className="text-start font-semibold">{t('workload.by_level')}</th><th /></tr></thead>
+          <thead><tr className="text-start text-mute"><th className="p-2 text-start font-semibold">{t('workload.person')}</th><th className="text-start font-semibold">{t('workload.team')}</th><th className="text-start font-semibold">{t('workload.open')}</th><th className="text-start font-semibold">{t('workload.late')}</th><th className="text-start font-semibold">{t('workload.by_level')}</th>{tt.enabled && <th className="text-start font-semibold" title={t('workload.logged_hint')}>{t('workload.logged')}</th>}<th /></tr></thead>
           <tbody>
             {items.map((r) => (
               <tr key={r.holder.id} data-testid={`workload-row-${r.holder.employee_id ?? r.holder.id}`} className="border-t border-line">
@@ -54,11 +60,12 @@ function WorkloadTable({ region, lead }: { region: string; lead: boolean }) {
                 <td className="mono" data-testid="workload-open" data-heat={heatLevel(r.open, maxOpen)}><span className="inline-flex min-w-10 items-center gap-2"><span aria-hidden className="inline-block h-2 rounded bg-accent" style={{ width: `${Math.round((r.open / Math.max(maxOpen, 1)) * 64)}px`, opacity: 0.25 + heatLevel(r.open, maxOpen) * 0.19 }} />{r.open}</span></td>
                 <td>{r.late > 0 ? <span className="chip bg-lateBg text-lateInk mono" data-testid="workload-late">{r.late}</span> : <span className="mono text-mute" data-testid="workload-late">0</span>}</td>
                 <td className="mono text-mute">{[['entry', 'L1'], ['review', 'L2'], ['approve', 'L2']].map(([k, l]) => ((r.by_level as Record<string, number | undefined>)[k as string] ? `${l}: ${(r.by_level as Record<string, number>)[k as string]}` : null)).filter(Boolean).join(' · ') || '—'}</td>
+                {tt.enabled && <td className="mono" data-testid={`workload-logged-${r.holder.employee_id ?? r.holder.id}`}>{fmtHours(loggedOf(r.holder.id))}</td>}
                 <td className="p-2 text-end">{lead && <button className="btn px-2 py-1 text-xs" data-testid={`workload-reassign-${r.holder.employee_id ?? r.holder.id}`} onClick={() => setAct(r.holder)}><UserRoundCog size={14} aria-hidden />{t('workload.reassign')}</button>}</td>
               </tr>
             ))}
             {no_holder.open > 0 && (
-              <tr className="border-t border-line bg-lockBg/40" data-testid="workload-no-holder"><td className="p-2" colSpan={2}>{t('workload.no_holder')}</td><td className="mono">{no_holder.open}</td><td className="mono">{no_holder.late}</td><td colSpan={2} /></tr>
+              <tr className="border-t border-line bg-lockBg/40" data-testid="workload-no-holder"><td className="p-2" colSpan={2}>{t('workload.no_holder')}</td><td className="mono">{no_holder.open}</td><td className="mono">{no_holder.late}</td><td colSpan={tt.enabled ? 3 : 2} /></tr>
             )}
           </tbody>
         </table>
