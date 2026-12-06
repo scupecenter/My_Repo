@@ -17,6 +17,26 @@ export class NotificationPersonalController {
     return v;
   }
 
+  @Get('me/notification-presets')
+  async presets(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.presets(auth));
+  }
+
+  @Put('me/notification-presets')
+  async savePreset(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.savePreset(auth, parseIfMatch(ifMatch), body));
+  }
+
+  @Get('me/due-summary')
+  async dueSummary(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.dueSummary(auth));
+  }
+
+  @Put('me/due-summary')
+  async saveDueSummary(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveDueSummary(auth, parseIfMatch(ifMatch), body));
+  }
+
   @Get('me/notification-prefs')
   async mine(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.svc.mine(auth));
