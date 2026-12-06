@@ -191,7 +191,11 @@ export class SearchService {
           coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'name', ''), r.record_type, rd.name_en) AS title,
           rd.name_en AS subtitle, r.region_id, '/registers/' || r.register_key AS href, (COUNT(*) OVER())::int AS total
         FROM register_records r JOIN register_definitions rd ON rd.register_key = r.register_key
-        WHERE r.is_current AND r.voided_at IS NULL AND search_register_text(r.register_key, r.record_type, r.data) % ${norm} AND (${Prisma.join(clauses, ' OR ')})
+        WHERE r.is_current AND r.voided_at IS NULL
+          AND (search_register_text(r.register_key, r.record_type, r.data) % ${norm}
+            OR (EXISTS (SELECT 1 FROM register_fields lf WHERE lf.register_key = r.register_key AND lf.is_active AND lf.field_type = 'text' AND lf.options ->> 'format' = 'lookup')
+                AND search_register_text(r.register_key, r.record_type, reg_lookup_apply(r.register_key, r.data)) % ${norm}))
+          AND (${Prisma.join(clauses, ' OR ')})
           AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])
         ORDER BY similarity(search_register_text(r.register_key, r.record_type, r.data), ${norm}) DESC, title LIMIT ${limit}`);
     }
