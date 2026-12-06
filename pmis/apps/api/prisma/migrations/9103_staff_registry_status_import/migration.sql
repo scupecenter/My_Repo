@@ -246,6 +246,15 @@ BEGIN
   PERFORM public.idm_audit('user_status', 'user', p_user::text, jsonb_build_object('status', old), jsonb_build_object('status', p_status), p_reason);
 END $$;
 ALTER FUNCTION idm_set_user_status(uuid, "UserStatus", text) OWNER TO pmis_identity_owner;
+-- The cascade check inside idm_set_user_status runs as pmis_identity_owner: it needs EXECUTE on the registry
+-- administrator test and column SELECT on the registry status, nothing wider.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN
+    GRANT EXECUTE ON FUNCTION people_staff_can_admin() TO pmis_identity_owner;
+    GRANT SELECT (employee_id, status) ON staff_registry TO pmis_identity_owner;
+  END IF;
+END $$;
 
 -- Last-admin race across doors: the deferred check takes the same advisory lock as the staff door, held to
 -- commit, so a concurrent Users-door and staff-door deactivation of the last two admins cannot both pass.
