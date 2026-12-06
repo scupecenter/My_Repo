@@ -29499,7 +29499,7 @@ components:
         due_on: { type: [string, 'null'], format: date }
         done_at: { type: [string, 'null'], format: date-time }
         done_by: { type: [string, 'null'], format: uuid }
-        overdue: { type: boolean, description: Open, with a due date before today. }
+        overdue: { type: boolean, description: 'Open, with a due date before today.' }
         created_at: { type: string, format: date-time }
     AssignedCommentList:
       type: object
@@ -29520,7 +29520,7 @@ components:
         - type: object
           required: [done]
           properties:
-            done: { type: boolean, description: True marks done, false reopens. }
+            done: { type: boolean, description: 'True marks done, false reopens.' }
     AssignedCommentSettings:
       type: object
       description: '0.15.4286. The setting `comments.assigned` (migration 4286). On by default.'

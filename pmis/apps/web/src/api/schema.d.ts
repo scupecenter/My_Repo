@@ -20221,7 +20221,7 @@ export interface components {
             done_at?: string | null;
             /** Format: uuid */
             done_by?: string | null;
-            /** @description Open */
+            /** @description Open, with a due date before today. */
             overdue: boolean;
             /** Format: date-time */
             created_at: string;
@@ -20239,7 +20239,7 @@ export interface components {
             due_on?: string | null;
         };
         CommentAssignmentDoneInput: components["schemas"]["WithReason"] & {
-            /** @description True marks done */
+            /** @description True marks done, false reopens. */
             done: boolean;
         };
         /** @description 0.15.4286. The setting `comments.assigned` (migration 4286). On by default. */
