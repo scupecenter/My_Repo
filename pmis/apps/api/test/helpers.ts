@@ -351,9 +351,9 @@ export async function makeUser(db: PgClient, o: MakeUserOptions = {}): Promise<T
   const name = o.name ?? `Test User ${tag}`;
   const status = o.status ?? (o.assigned === false ? 'pending_assignment' : 'active');
   // Suites run in parallel on one database: another suite may take the same random employee id or phone between the check and the insert.
-  let employeeId = '';
-  let phone = '';
-  let id = '';
+  let employeeId: string;
+  let phone: string;
+  let id: string;
   for (let attempt = 0; ; attempt++) {
     employeeId = await freeEmployeeId(db);
     phone = await freePhone(db);
