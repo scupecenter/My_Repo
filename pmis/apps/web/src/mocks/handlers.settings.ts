@@ -2865,7 +2865,6 @@ export const settingsHandlers = [
     { key: 'automation.email_channel_enabled', description: 'Automation email channel', on: false, badge_en: 'Off', badge_ar: 'معطّل', default: 'off', page_route: '/admin/settings/alerts/automation' },
     { key: 'integrations.gate_passed_enabled', description: 'Gate passed event', on: true, badge_en: 'On', badge_ar: 'مفعّل', default: 'off', page_route: '/admin/settings/alerts/outbound' },
   ] }); }),
-  http.get(`${B}/settings/coverage`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ total: 2, sql_only: 0, items: [] }); }),
   http.get(`${B}/settings/backend-doors`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ total: 1, without_ui: 0, items: [] }); }),
   http.get(`${B}/settings/alert-rules`, () => {
     const g = needAdmin(); if (g) return g;
