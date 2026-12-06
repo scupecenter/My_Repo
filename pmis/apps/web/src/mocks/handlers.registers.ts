@@ -505,7 +505,7 @@ export const registerHandlers = [
   http.get(`${B}/data-hub/summary`, () => HttpResponse.json({ batches: { count: 0, items: [] }, template_changes: [], my_downloads: [] })),
   http.get(`${B}/finance-hub/summary`, () => HttpResponse.json({
     advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
-    invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 1 },
+    invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: [{ upto: 30, count: 2 }, { upto: 60, count: 1 }, { upto: null, count: 1 }], overdue_count: 1 },
     cost: { currency: 'LYD', packages: [{ package: 'Civil', budget: 120000, baseline: 100000, committed: 60000, invoiced: 20000, forecast: 100000 }], unassigned_invoiced: 0, invoiced_by_region: [{ region_id: 1, name_en: 'Tripoli', name_ar: null, invoiced: 20000 }], lines_without_price: 0 },
   })),
   http.get(`${B}/finance-hub/controls`, () => HttpResponse.json({
@@ -515,8 +515,8 @@ export const registerHandlers = [
   http.get(`${B}/finance-hub/budget`, () => HttpResponse.json({
     available: true, currency: 'LYD',
     lines: [
-      { scope: 'site', ref: '00000000-0000-4000-8000-000000000a01', label: 'TRP-001 Tripoli Central', note: null, planned: 100000, actual: 82500, paid: 40000, open: 42500, variance: 17500, used_pct: 82.5, invoices: 4, over: false },
-      { scope: 'party', ref: '00000000-0000-4000-8000-000000000b01', label: 'Al Noor Contracting', note: null, planned: 50000, actual: 61000, paid: 61000, open: 0, variance: -11000, used_pct: 122, invoices: 3, over: true },
+      { scope: 'site', ref: '00000000-0000-4000-8000-000000000a01', label: 'TRP-001 Tripoli Central', note: null, planned: 100000, actual: 82500, paid: 40000, open: 42500, variance: 17500, used_pct: 82.5, invoices: 4, over: false, progress_pct: 60, ev: 60000, cpi: 0.73, eac: 136986.3, vac: -36986.3 },
+      { scope: 'party', ref: '00000000-0000-4000-8000-000000000b01', label: 'Al Noor Contracting', note: null, planned: 50000, actual: 61000, paid: 61000, open: 0, variance: -11000, used_pct: 122, invoices: 3, over: true, progress_pct: null, ev: null, cpi: null, eac: null, vac: null },
     ],
     totals: { site: { planned: 100000, actual: 82500, paid: 40000 }, party: { planned: 50000, actual: 61000, paid: 61000 } },
   })),
