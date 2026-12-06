@@ -21,7 +21,7 @@ export function ApprovalLevelsScreen() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language.startsWith('ar');
   const q = useLevelOverview();
-  if (!q.data) return <QueryFallback queries={[q]} testid="levels-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="levels-loading" variant="table" />;
   const d = q.data;
   const row = (r: LevelOverviewRow, key: string, name: string, extra?: string) => (
     <tr key={key} className="border-t border-line" data-testid={`levels-row-${key}`}>
