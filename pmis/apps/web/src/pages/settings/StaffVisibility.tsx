@@ -9,7 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 type F = 'email' | 'phone';
 
@@ -52,7 +52,7 @@ export function StaffVisibility() {
           {!d[f].default_visible && <div><b className="text-sm">{t('sv.allow')}</b><Assignees id={`sv-${f}-allow`} list={d[f].allow} onChange={(allow) => patch(f, { allow })} /></div>}
           <div><b className="text-sm">{t('sv.deny')}</b><Assignees id={`sv-${f}-deny`} list={d[f].deny} onChange={(deny) => patch(f, { deny })} /><p className="text-xs text-mute">{t('sv.deny_wins')}</p></div>
         </section>))}
-      <button className="btn btn-accent" data-testid="sv-save" disabled={!draft} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <Button priority="accent" data-testid="sv-save" disabled={!draft} onClick={() => setOpen(true)}>{t('common.save')}</Button>
       <section className="card space-y-2 p-4" data-testid="sv-hide">
         <h2 className="font-bold">{t('sv.hide_one')}</h2>
         <label className="block max-w-48 text-sm font-semibold">{t('sv.employee_id')}<input className="input mono mt-1 font-normal" inputMode="numeric" maxLength={4} data-testid="sv-hide-emp" value={emp} onChange={(e) => setEmp(e.target.value)} /></label>

@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 type Mode = 'first' | 'last';
 
@@ -62,7 +63,7 @@ export function DuplicateRowsCard() {
       </details>
       <p className="text-xs text-mute">{t('dupRows.excluded')}</p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="duprows-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <Button priority="accent" data-testid="duprows-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</Button>
         : <p className="text-sm text-mute" data-testid="duprows-readonly">{t('importsSettings.readonly')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="duprows-dialog" title={t('dupRows.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

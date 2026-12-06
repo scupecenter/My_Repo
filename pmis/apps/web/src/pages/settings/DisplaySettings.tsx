@@ -10,7 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of
@@ -63,7 +63,7 @@ export function DisplaySettings() {
       {q.data.updated_by && <p className="text-xs text-mute" data-testid="display-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="display-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <Button priority="accent" data-testid="display-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
           <button type="button" className="btn" data-testid="display-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="display-read-only">{t('tstd.settings_read_only')}</p>}

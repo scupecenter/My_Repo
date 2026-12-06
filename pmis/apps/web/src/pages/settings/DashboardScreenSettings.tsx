@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { atDefaults, clearDashBrowserKeys, dashBrowserKeys, DASH_SECTION_SEEDS, previewLine, resetSections } from '@/lib/dashScreen';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Screens > Dashboard, top card (DB-P16): where the display options of the dashboard are gathered. It shows what the options do now (a sample line written with
@@ -53,7 +54,7 @@ export function DashboardScreenSettings() {
             <button type="button" className="btn" data-testid="dsc-reset-mine" disabled={mine === 0} onClick={() => setSure(true)}>{t('dsc.reset_mine', { n: mine })}</button>
           ) : (
             <span className="flex items-center gap-2" role="group" aria-label={t('dsc.reset_mine', { n: mine })}>
-              <button type="button" className="btn btn-accent" data-testid="dsc-reset-mine-yes" onClick={() => { clearDashBrowserKeys(); setSure(false); setRev((x) => x + 1); toast(t('dsc.mine_done')); }}>{t('dsc.confirm')}</button>
+              <Button priority="accent" data-testid="dsc-reset-mine-yes" onClick={() => { clearDashBrowserKeys(); setSure(false); setRev((x) => x + 1); toast(t('dsc.mine_done')); }}>{t('dsc.confirm')}</Button>
               <button type="button" className="btn" onClick={() => setSure(false)}>{t('common.cancel')}</button>
             </span>
           )}

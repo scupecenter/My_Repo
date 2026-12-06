@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useCreateCustomRegister, useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister, type CustomRegister } from '@/api/customRegisters';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 type Dlg = { k: 'create' } | { k: 'rename'; r: CustomRegister } | { k: 'enable'; r: CustomRegister } | { k: 'hide'; r: CustomRegister };
 
@@ -48,9 +48,9 @@ export function CustomRegisters() {
           <p className="text-sm text-mute">{t('custreg.note')}</p>
           {lim && <p className="text-xs text-mute" data-testid="custreg-limit">{t('custreg.limit', { active: lim.active, max: lim.max })}</p>}
         </div>
-        <button type="button" className="btn btn-accent" data-testid="custreg-new" disabled={atLimit} title={atLimit ? t('custreg.at_limit') : undefined} onClick={() => open({ k: 'create' })}>
+        <Button priority="accent" data-testid="custreg-new" disabled={atLimit} title={atLimit ? t('custreg.at_limit') : undefined} onClick={() => open({ k: 'create' })}>
           <Plus size={14} aria-hidden /> {t('custreg.new')}
-        </button>
+        </Button>
       </div>
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>

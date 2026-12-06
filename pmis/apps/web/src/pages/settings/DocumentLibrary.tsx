@@ -14,7 +14,7 @@ import { useStartEvents } from '@/api/settings';
 import { fieldErrors } from '@/lib/fields';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
@@ -224,7 +224,7 @@ export function DocumentLibrary() {
         <label className="text-sm">{t('docs.f_kind')}<select className="input mt-1" data-testid="lib-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">{t('common.all')}</option>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select></label>
         <label className="text-sm">{t('docs.lib.placement_filter')}<input className="input mt-1 w-32" data-testid="lib-filter-ref" value={f.placement_ref} onChange={(e) => setF({ ...f, placement_ref: e.target.value })} placeholder="B7" /></label>
         <Switch label={t('docs.lib.show_inactive')} data-testid="lib-filter-inactive" checked={f.include_inactive} onChange={(e) => setF({ ...f, include_inactive: e.target.checked })} />
-        <button className="btn btn-accent" data-testid="lib-new" onClick={() => setDlg({ kind: 'new', id: null })}><Plus size={14} />{t('docs.lib.new')}</button>
+        <Button priority="accent" data-testid="lib-new" onClick={() => setDlg({ kind: 'new', id: null })}><Plus size={14} />{t('docs.lib.new')}</Button>
       </div>
       {q.isError && <p role="alert" className="text-lateInk" data-testid="lib-error">{q.error instanceof ApiError && q.error.status === 403 ? t('errors.forbidden') : t('errors.generic')}</p>}
       <div className="overflow-x-auto">

@@ -4,6 +4,7 @@ import { useSetTabActivities, useTabActivities } from "@/api/dashboardSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Button } from '@/components/ui';
 
 const toList = (s: string) => s.split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
 
@@ -48,9 +49,9 @@ export function TabActivities() {
         {t("tabActivities.te")}
         <input className="input mt-1 w-64" data-testid="tab-activities-te" value={curTe} onChange={(e) => setTe(e.target.value)} />
       </label>
-      <button className="btn btn-accent" data-testid="tab-activities-save" disabled={!changed} onClick={() => setOpen(true)}>
+      <Button priority="accent" data-testid="tab-activities-save" disabled={!changed} onClick={() => setOpen(true)}>
         {t("scopeMatch.save")}
-      </button>
+      </Button>
       {open && (
         <FormDialog
           open

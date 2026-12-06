@@ -20,6 +20,7 @@ import { StudioTree } from './StudioTree';
 import { useAsk, useWrites, type Ctx } from './studioCtx';
 import { OldVersions } from './OldVersions';
 import { editedCodes, pendingChanges, type StudioSel, type Struct } from './studioModel';
+import { Button } from '@/components/ui';
 
 type View = 'form' | 'add' | 'review';
 
@@ -102,7 +103,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
           <span className="chip bg-accentSoft text-accentText" data-testid="studio-chip-live">{t('studio.live', { version: liveNo ?? v.version })}</span>
           {isDraft
             ? <span className="chip bg-waitBg text-waitInk" data-testid="studio-chip-draft">{t('studio.draft', { version: v.version })}</span>
-            : <button type="button" className="btn btn-accent min-h-11" data-testid="studio-create-draft" disabled={!canEdit} title={!canEdit ? t('wfe.readonly') : undefined} onClick={() => { create.reset(); setDlg('draft'); }}>{t('studio.create_draft', { version: v.version + 1 })}</button>}
+            : <Button className="min-h-11" priority="accent" data-testid="studio-create-draft" disabled={!canEdit} title={!canEdit ? t('wfe.readonly') : undefined} onClick={() => { create.reset(); setDlg('draft'); }}>{t('studio.create_draft', { version: v.version + 1 })}</Button>}
           <div className="ms-auto flex flex-wrap items-center gap-2">
             {(canEdit || v.can_publish) && <button type="button" className="btn min-h-11" data-testid="studio-sitelocks-btn" onClick={() => setDlg('sitelocks')}><Lock size={14} aria-hidden />{t('wfe.sitelocks.title')}</button>}
             {isDraft && canEdit && <button type="button" className="btn min-h-11" data-testid="studio-discard" onClick={() => { W.discard.reset(); setDlg('discard'); }}><Trash2 size={14} aria-hidden />{t('wfe.discard_draft')}</button>}
@@ -126,7 +127,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
           {isDraft && <>
             <button type="button" className="chip min-h-11 bg-hover text-ink hover:bg-line" data-testid="studio-pending" aria-expanded={panel} aria-haspopup="dialog" title={t('studioPanel.open')} onClick={() => setPanel((o) => !o)}><ListChecks size={14} aria-hidden />{t('studio.pending', { count: changes.length })}</button>
             <button type="button" className="btn min-h-11" data-testid="studio-preview" onClick={() => setDlg('preview')}><Eye size={14} aria-hidden />{t('studio.preview_impact')}</button>
-            <button type="button" className="btn btn-accent min-h-11" data-testid="studio-review-btn" disabled={!v.can_publish || unsaved > 0} title={!v.can_publish ? t('wfe.readonly') : unsaved > 0 ? t('studioLists.save_first') : undefined} onClick={() => { setView('review'); setStep('detail'); }}><Upload size={14} aria-hidden />{t('studio.review_publish')}</button>
+            <Button className="min-h-11" priority="accent" data-testid="studio-review-btn" disabled={!v.can_publish || unsaved > 0} title={!v.can_publish ? t('wfe.readonly') : unsaved > 0 ? t('studioLists.save_first') : undefined} onClick={() => { setView('review'); setStep('detail'); }}><Upload size={14} aria-hidden />{t('studio.review_publish')}</Button>
           </>}
         </div>
       </header>

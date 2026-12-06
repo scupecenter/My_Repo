@@ -5,7 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 interface Row {
   enabled: boolean;
@@ -132,14 +132,14 @@ export function ProgressRag() {
           )
         }
       />
-      <button
-        className="btn btn-accent"
+      <Button
+        priority="accent"
         data-testid="progress-rag-save"
         disabled={draft === null || !changed || invalid}
         onClick={() => setOpen(true)}
       >
         {t("scopeMatch.save")}
-      </button>
+      </Button>
       {open && (
         <FormDialog
           open

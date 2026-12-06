@@ -5,7 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 type Draft = Pick<MediaGeoSettings, 'enabled' | 'max_distance_m' | 'flag_missing' | 'panorama' | 'panorama_min_ratio' | 'panorama_min_width_px' | 'drone_makes'>;
 
@@ -49,7 +49,7 @@ export function MediaGeoSettingsCard() {
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { done(); res(true); }, onError: () => res(false) }))} />}
       {ro ? <p className="text-sm text-mute" data-testid="mg-readonly">{t('mediaGeo.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="mg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <Button priority="accent" data-testid="mg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</Button>}
       {!ro && (
         <div className="space-y-2 border-t border-line pt-3" data-testid="mg-scan-box">
           <h3 className="text-sm font-semibold">{t('mediaGeo.scan_title')}</h3>

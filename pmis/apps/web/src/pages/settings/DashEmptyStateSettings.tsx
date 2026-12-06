@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P13, migration 1072): how the dashboard shows a figure that is not available and an empty result. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_empty_state). Display only.
@@ -34,7 +35,7 @@ export function DashEmptyStateSettings() {
       <FieldErr errs={errs} path="/sections/dash_empty_state/na_label" />
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="des-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <Button priority="accent" data-testid="des-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
           <button type="button" className="btn" data-testid="des-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="des-read-only">{t('tstd.settings_read_only')}</p>}

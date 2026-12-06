@@ -23,6 +23,7 @@ import { DateInput } from '@/components/DateInput';
 import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
+import { Button } from '@/components/ui';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -340,15 +341,15 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("wtSet.preview")}
             </button>
-            <button
-              className="btn btn-accent"
+            <Button
+              priority="accent"
               data-testid={`weights-publish-${set.code}`}
               disabled={dirty}
               title={dirty ? t("slaSet.save_first") : undefined}
               onClick={() => setDlg("publish")}
             >
               {t("wtSet.publish")}
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -647,8 +648,8 @@ export function WeightSets() {
               {t("slaSet.open_draft")}
             </button>
           ) : (
-            <button
-              className="btn btn-accent"
+            <Button
+              priority="accent"
               data-testid="weights-create-draft"
               onClick={() => {
                 setBase("");
@@ -656,7 +657,7 @@ export function WeightSets() {
               }}
             >
               {t("slaSet.create_draft")}
-            </button>
+            </Button>
           )}
         </div>
         <p className="text-sm text-mute">{t("wtSet.note")}</p>

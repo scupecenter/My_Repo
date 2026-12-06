@@ -11,7 +11,7 @@ import {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -81,14 +81,14 @@ export function OutboundSettings() {
             {t("outbound.locked")}
           </p>
         )}
-        <button
-          className="btn btn-accent"
+        <Button
+          priority="accent"
           data-testid="outbound-toggle"
           aria-label={s.enabled ? t("outbound.turn_off") : t("outbound.turn_on")}
           onClick={() => setDlg({ t: "enabled", value: !s.enabled })}
         >
           {s.enabled ? t("outbound.turn_off") : t("outbound.turn_on")}
-        </button>
+        </Button>
       </fieldset>
 
       <fieldset className="space-y-2 rounded-md border border-line p-3">

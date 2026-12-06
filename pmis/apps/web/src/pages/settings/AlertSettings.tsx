@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RULES_WITH_SEVERITY, SEVERITIES, useAlertSettings, useSetAlertSettings, type AlertSettings, type Severity } from '@/api/logs';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 const rank = (s: string | undefined) => SEVERITIES.indexOf((s ?? 'low') as Severity);
 const CIDR = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$|^[0-9a-f:]+\/\d{1,3}$/i;
@@ -59,7 +60,7 @@ export function AlertSettingsPanel() {
           version: cur.version,
           body: { reason, failed_sign_ins: cur.failed_sign_ins, failed_by_ip: cur.failed_by_ip, large_export_rows: cur.large_export_rows, new_ip: cur.new_ip, severity: v.sev, email_min_severity: v.floor, trusted_networks: nets },
         }, { onSuccess: () => { setEdit(null); res(true); }, onError: () => res(false) }))} />
-      <button className="btn btn-accent" data-testid="rules-save" disabled={!edit || badNets.length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <Button priority="accent" data-testid="rules-save" disabled={!edit || badNets.length > 0} onClick={() => setOpen(true)}>{t('common.save')}</Button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="rules-dialog" title={t('rules.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({

@@ -11,6 +11,7 @@ import { fieldErrors } from '@/lib/fields';
 import { fmtDateTime } from '@/lib/time';
 import { FieldErr } from './Calendar';
 import { OtherReminders } from './OtherReminders';
+import { Button } from '@/components/ui';
 
 type Row = ExpiryRadarInput['registers'][number];
 const MAX_LEADS = 6;
@@ -133,7 +134,7 @@ export function ExpiryRadar() {
         {dup && <p role="alert" className="text-sm text-lateInk" data-testid="radar-dup">{t('radar.dup')}</p>}
         <FieldErr errs={errs} path="/registers" />
         <div className="flex gap-2">
-          <button className="btn btn-accent" data-testid="radar-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <Button priority="accent" data-testid="radar-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</Button>
           {dirty && <button className="btn" data-testid="radar-reset" onClick={() => { setF(null); setDraft({}); }}>{t('radar.undo')}</button>}
         </div>
       </section>

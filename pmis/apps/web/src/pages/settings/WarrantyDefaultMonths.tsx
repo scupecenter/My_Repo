@@ -11,6 +11,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Button } from '@/components/ui';
 
 /**
  * Settings, Registers, Contractors: the default warranty months by contractor and scope (contract 0.15.1366, GR-4, decision 4). The scope is a scope flag of Settings > Workflow;
@@ -136,9 +137,9 @@ export function WarrantyDefaultMonths() {
         >
           {t("warrantyMonths.add")}
         </button>
-        <button className="btn btn-accent" data-testid="wdm-save" disabled={draft === null || invalid} onClick={() => setOpen(true)}>
+        <Button priority="accent" data-testid="wdm-save" disabled={draft === null || invalid} onClick={() => setOpen(true)}>
           {t("scopeMatch.save")}
-        </button>
+        </Button>
       </div>
       {open && (
         <FormDialog

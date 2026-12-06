@@ -71,7 +71,7 @@ export function SiteMerge() {
             </div>
           )}
           {p.conflicts.map((c, i) => <p key={i} role="alert" className="text-xs text-lateInk" data-testid="sm-conflict">{t(`siteMerge.conflict.${c.code}`, { defaultValue: c.code })}{c.table ? ` (${c.table})` : ''}</p>)}
-          <button className="btn btn-accent" data-testid="sm-merge" disabled={!p.ok} onClick={() => setOpen(true)}>{t('siteMerge.merge')}</button>
+          <Button priority="accent" data-testid="sm-merge" disabled={!p.ok} onClick={() => setOpen(true)}>{t('siteMerge.merge')}</Button>
         </div>
       )}
       {done && <p className="text-sm text-okInk" role="status" data-testid="sm-done">{done}</p>}

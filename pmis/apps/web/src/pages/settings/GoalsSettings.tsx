@@ -9,7 +9,7 @@ import { useGoals, useSetGoals, type Goal } from "@/api/goals";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 
@@ -153,9 +153,9 @@ export function GoalsSettings() {
           <Plus size={16} aria-hidden="true" /> {t("goals.add")}
         </button>
         <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { goals: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
-        <button className="btn btn-accent" data-testid="goals-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>
+        <Button priority="accent" data-testid="goals-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>
           {t("common.save")}
-        </button>
+        </Button>
         {draft && (
           <button className="btn" data-testid="goals-discard" onClick={() => setDraft(null)}>
             {t("common.cancel")}

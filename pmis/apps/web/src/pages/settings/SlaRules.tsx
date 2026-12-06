@@ -28,7 +28,7 @@ import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -302,15 +302,15 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("slaSet.preview")}
             </button>
-            <button
-              className="btn btn-accent"
+            <Button
+              priority="accent"
               data-testid="sla-publish"
               disabled={dirty}
               title={dirty ? t("slaSet.save_first") : undefined}
               onClick={() => setDlg("publish")}
             >
               {t("slaSet.publish")}
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -686,14 +686,14 @@ export function SlaRules() {
               {t("slaSet.open_draft")}
             </button>
           ) : (
-            <button
-              className="btn btn-accent"
+            <Button
+              priority="accent"
               data-testid="sla-create-draft"
               disabled={!active}
               onClick={() => setOpen(true)}
             >
               {t("slaSet.create_draft")}
-            </button>
+            </Button>
           )}
         </div>
         <p className="text-sm text-mute">{t("slaSet.note")}</p>

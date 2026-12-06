@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
 import type { G, M, P } from '../wf/model';
 import type { Ctx } from './studioCtx';
+import { Button } from '@/components/ui';
 
 export type ListKind = 'tasks' | 'milestones' | 'gates';
 type Edit = { name_en?: string; name_ar?: string; sla_min?: number; sla_max?: number; weight?: number };
@@ -188,7 +189,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           {failed && <span role="alert" className="text-lateInk" data-testid="studio-unsaved-failed">{failed}</span>}
           <span className="ms-auto flex gap-2">
             <button type="button" className="btn min-h-9" data-testid="studio-unsaved-discard" disabled={batch.isPending} onClick={() => { setPend(EMPTY); setFailed(null); }}><RotateCcw size={14} aria-hidden />{t('studioLists.discard')}</button>
-            <button type="button" className="btn btn-accent min-h-9" data-testid="studio-unsaved-save" disabled={dis || batch.isPending || !!wrong} onClick={saveAll}><Save size={14} aria-hidden />{t('studioLists.save_all')}</button>
+            <Button className="min-h-9" priority="accent" data-testid="studio-unsaved-save" disabled={dis || batch.isPending || !!wrong} onClick={saveAll}><Save size={14} aria-hidden />{t('studioLists.save_all')}</Button>
           </span>
         </div>
       )}
