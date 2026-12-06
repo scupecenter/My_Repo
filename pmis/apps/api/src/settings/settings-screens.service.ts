@@ -51,6 +51,22 @@ export class SettingsScreensService {
     }
   }
 
+  // ------------------------------------------------------------------ Report2 A9 switch badges / coverage (9112)
+  /** GET /settings/switch-badges: every boolean/enabled setting with on/off badge labels, default off and its verified Settings page route. */
+  switchBadges(): Promise<unknown> {
+    return this.one(Prisma.sql`SELECT feature_switch_status_json() AS j`);
+  }
+
+  /** GET /settings/coverage: every setting key with its Settings page or sql_only. */
+  settingsCoverage(): Promise<unknown> {
+    return this.one(Prisma.sql`SELECT settings_coverage_json() AS j`);
+  }
+
+  /** GET /settings/backend-doors: backend doors and their UI route (null = no UI yet). */
+  backendDoors(): Promise<unknown> {
+    return this.one(Prisma.sql`SELECT backend_ui_coverage_json() AS j`);
+  }
+
   // ------------------------------------------------------------------ DLP
   /** GET /settings/dlp (the security settings pages open only for admins and allowed roles, N-050) */
   async dlp(): Promise<unknown> {

@@ -9556,6 +9556,34 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/switch-badges:
+    get:
+      tags: [settings]
+      operationId: getSwitchBadges
+      summary: Feature switch status badges (Report2 A9, migration 9112)
+      description: System Admin. Every boolean/enabled setting with on/off badge labels (EN/AR), default off, and its verified Settings page route.
+      responses:
+        '200': { description: The switch badges., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/coverage:
+    get:
+      tags: [settings]
+      operationId: getSettingsCoverage
+      summary: Settings page coverage including SQL-only keys
+      responses:
+        '200': { description: The coverage list., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/backend-doors:
+    get:
+      tags: [settings]
+      operationId: getBackendDoors
+      summary: Backend doors and their UI routes
+      responses:
+        '200': { description: The backend door registry., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/alert-rules:
     get:
       tags: [settings]

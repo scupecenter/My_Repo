@@ -2861,6 +2861,12 @@ export const settingsHandlers = [
       { id: 1, rule_id: ALERT_RULES[0]?.id ?? '00000000-0000-4000-8000-000000000001', rule_code: ALERT_RULES[0]?.code ?? 'rule', kind: ALERT_RULES[0]?.kind ?? 'weekly_status_missing', run_at: '2026-11-27T03:00:00Z', fired: 0 },
     ] });
   }),
+  http.get(`${B}/settings/switch-badges`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [
+    { key: 'automation.email_channel_enabled', description: 'Automation email channel', on: false, badge_en: 'Off', badge_ar: 'معطّل', default: 'off', page_route: '/admin/settings/alerts/automation' },
+    { key: 'integrations.gate_passed_enabled', description: 'Gate passed event', on: true, badge_en: 'On', badge_ar: 'مفعّل', default: 'off', page_route: '/admin/settings/alerts/outbound' },
+  ] }); }),
+  http.get(`${B}/settings/coverage`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ total: 2, sql_only: 0, items: [] }); }),
+  http.get(`${B}/settings/backend-doors`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ total: 1, without_ui: 0, items: [] }); }),
   http.get(`${B}/settings/alert-rules`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({

@@ -434,6 +434,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| settings_page_map | KEEP | The settings page map (migration 9112): which Settings route edits each key prefix, so SQL-only keys are named. Configuration. |
+| backend_door_registry | KEEP | The backend door registry (migration 9112): API/SQL/job doors and their UI route (NULL = no UI yet). Configuration. |
 
 ### Master data of companies, between users, preferences (KEEP)
 

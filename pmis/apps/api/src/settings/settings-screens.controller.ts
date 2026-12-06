@@ -10,6 +10,21 @@ import { SettingsScreensService } from './settings-screens.service';
 export class SettingsScreensController {
   constructor(private readonly screens: SettingsScreensService) {}
 
+  @Get('switch-badges')
+  switchBadges() {
+    return this.screens.switchBadges();
+  }
+
+  @Get('coverage')
+  settingsCoverage() {
+    return this.screens.settingsCoverage();
+  }
+
+  @Get('backend-doors')
+  backendDoors() {
+    return this.screens.backendDoors();
+  }
+
   @Get('dlp')
   dlp() {
     return this.screens.dlp();
