@@ -9916,7 +9916,7 @@
       "unknown_site": "لم يُعثر على موقع."
     }
   },
-  "activity": {"title": "النشاط", "filter": "تصفية النشاط", "kind_all": "الكل", "kind_comment": "التعليقات", "kind_step": "سير العمل", "kind_change": "تغييرات الحقول", "empty": "لا يوجد نشاط بعد."},
+  "activity": {"title": "النشاط", "filter": "تصفية النشاط", "kind_all": "الكل", "kind_comment": "التعليقات", "kind_step": "سير العمل", "kind_change": "تغييرات الحقول", "empty": "لا يوجد نشاط بعد.", "kind_link": "الروابط", "kind_history": "سير العمل", "kind_lock": "الأقفال", "link_added": "ربط بـ {{kind}}", "lock_locked": "قُفل", "lock_unlocked": "فُتح"},
   "linkOrphans": {
     "badge_clean": "بلا روابط يتيمة",
     "badge_orphans": "{{n}} رابط يتيم",
