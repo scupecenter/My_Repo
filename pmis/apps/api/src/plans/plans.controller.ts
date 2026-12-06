@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
+import { downloadHeaders } from '../documents/naming';
 import { PlansService } from './plans.service';
 
 const planUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 + 1024, files: 1, fields: 10, parts: 12 } });
@@ -33,9 +34,7 @@ export class PlansController {
   @Get('plans/:id/file')
   async file(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     const f = await this.plans.file(auth, id);
-    res.setHeader('Content-Type', f.mime);
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(f.name)}"`);
-    res.setHeader('Cache-Control', 'private, no-store');
+    downloadHeaders(res, { name: f.name, contentType: f.mime, inline: true, cacheControl: 'private, no-store' });
     return new StreamableFile(f.stream);
   }
 
