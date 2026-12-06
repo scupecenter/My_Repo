@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
+import { StatusChip } from '@/components/ui';
 
 type Ops = DashboardOps | undefined;
 type Quality = NonNullable<NonNullable<Ops>["quality"]>;
@@ -40,7 +41,7 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
         <NoAccess testid="dash-quality-unavailable" reason={t("dash.ops.unavailable_quality")} />
       ) : (
         <div className="flex flex-wrap gap-2 text-sm" data-testid="dash-quality">
-          <span className="chip border border-line" data-testid="dash-quality-snags-open">
+          <StatusChip tone="plain" data-testid="dash-quality-snags-open">
             {t("dash.ops.quality_snags_open")}{" "}
             <b className={`ms-1 tnum ${(q.snags?.open ?? 0) > 0 ? "text-waitInk" : ""}`}>
               {q.snags?.open ?? 0}
@@ -51,8 +52,8 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
                 returned: q.snags?.returned_open ?? 0,
               })}
             </span>
-          </span>
-          <span className="chip border border-line" data-testid="dash-quality-snags-avg">
+          </StatusChip>
+          <StatusChip tone="plain" data-testid="dash-quality-snags-avg">
             {t("dash.ops.quality_avg_close")}{" "}
             <b className="ms-1 tnum">
               {q.snags?.avg_close_days ?? "—"}{" "}
@@ -60,8 +61,8 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
                 ? t("dash.ops.days")
                 : ""}
             </b>
-          </span>
-          <span className="chip border border-line" data-testid="dash-quality-ncrs-open">
+          </StatusChip>
+          <StatusChip tone="plain" data-testid="dash-quality-ncrs-open">
             {t("dash.ops.quality_ncrs_open")}{" "}
             <b className={`ms-1 tnum ${(q.ncrs?.open ?? 0) > 0 ? "text-lateInk" : ""}`}>
               {q.ncrs?.open ?? 0}
@@ -69,8 +70,8 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
             <span className="ms-1 text-xs text-mute">
               {t("dash.ops.quality_ncrs_note", { closed: q.ncrs?.closed ?? 0 })}
             </span>
-          </span>
-          <span className="chip border border-line" data-testid="dash-quality-ncrs-avg">
+          </StatusChip>
+          <StatusChip tone="plain" data-testid="dash-quality-ncrs-avg">
             {t("dash.ops.quality_avg_close")}{" "}
             <b className="ms-1 tnum">
               {q.ncrs?.avg_close_days ?? "—"}{" "}
@@ -78,11 +79,11 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
                 ? t("dash.ops.days")
                 : ""}
             </b>
-          </span>
-          <span className="chip border border-line" data-testid="dash-quality-first-pass">
+          </StatusChip>
+          <StatusChip tone="plain" data-testid="dash-quality-first-pass">
             {t("dash.ops.quality_first_pass")}{" "}
             <b className="ms-1 tnum">{pctText(q.first_pass_pct)}</b>
-          </span>
+          </StatusChip>
         </div>
       )}
     </Card>

@@ -4,6 +4,7 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
+import { StatusChip } from '@/components/ui';
 
 type Ops = DashboardOps | undefined;
 
@@ -40,19 +41,19 @@ export function OpsInvoicesCard({ ops }: { ops: Ops }) {
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.inv_hint")}</p>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
-            <span className="chip border border-line" data-testid="dash-invoices-open">
+            <StatusChip tone="plain" data-testid="dash-invoices-open">
               {t("dash.ops.inv_open")} <b className="ms-1 tnum">{c.open ?? 0}</b>
-            </span>
-            <span className="chip border border-line" data-testid="dash-invoices-overdue">
+            </StatusChip>
+            <StatusChip tone="plain" data-testid="dash-invoices-overdue">
               {t("dash.ops.inv_overdue")} <b className={`ms-1 tnum ${(c.overdue ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.overdue ?? 0}</b>
-            </span>
-            <span className="chip border border-line" data-testid="dash-invoices-soon">
+            </StatusChip>
+            <StatusChip tone="plain" data-testid="dash-invoices-soon">
               {t("dash.ops.inv_soon")} <b className="ms-1 tnum">{c.due_soon ?? 0}</b>
-            </span>
+            </StatusChip>
             {(c.no_due_date ?? 0) > 0 && (
-              <span className="chip border border-line" data-testid="dash-invoices-nodue">
+              <StatusChip tone="plain" data-testid="dash-invoices-nodue">
                 {t("dash.ops.inv_nodue")} <b className="ms-1 tnum">{c.no_due_date}</b>
-              </span>
+              </StatusChip>
             )}
           </div>
           {c.overdue_aging && <AgingRow label={t("dash.ops.inv_overdue")} aging={c.overdue_aging} testid="dash-invoices-overdue-aging" />}
@@ -91,9 +92,9 @@ export function OpsWarehouseCard({ ops }: { ops: Ops }) {
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.wh_hint")}</p>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
-            <span className="chip border border-line" data-testid="dash-warehouse-pending">
+            <StatusChip tone="plain" data-testid="dash-warehouse-pending">
               {t("dash.ops.wh_pending")} <b className={`ms-1 tnum ${(c.pending ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.pending ?? 0}</b>
-            </span>
+            </StatusChip>
             {(c.by_state ?? []).map((s) => (
               <span key={s.state} className="chip border border-line" data-testid={`dash-warehouse-state-${s.state}`}>
                 {t(`dash.ops.wh_state_${s.state}`)} <b className="ms-1 tnum">{s.count}</b>
