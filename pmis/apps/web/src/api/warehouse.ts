@@ -24,7 +24,7 @@ export const useSerial = (serial: string) =>
   useQuery({ queryKey: ['wh-serial', serial], enabled: serial.trim() !== '', retry: false, queryFn: () => api.get<SerialLookup>(`/warehouse/serials/${encodeURIComponent(serial.trim())}`) });
 /** 0.15.7261: a receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. A line may carry lots while the lots option is on. */
 export type ReceiptLot = { lot_no: string; expiry_date?: string | null; qty: number };
-export type ReceiptLine = { item_id: string; qty: number; unit_cost?: number | null; lots?: ReceiptLot[] };
+export type ReceiptLine = { item_id: string; qty: number; unit_cost?: number | null; serials?: string[]; lots?: ReceiptLot[] };
 export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; lines: ReceiptLine[] };
 export function useReceive() {
   const qc = useQueryClient();

@@ -460,8 +460,8 @@ function ReceiptLineFields({ line, items, costOn, lotsOn, onChange, idx }: { lin
 
 /** One receipt line (7261): item, quantity and, while the lots option is on, the lots of the line (lot number, optional expiry date, quantity). The lots add up to at most the line quantity; the rest stays unlotted. */
 type RLot = { lot_no: string; expiry_date: string; qty: string };
-type RLine = { item_id: string; qty: string; unit_cost: string; lots: RLot[] };
-const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', lots: [] };
+type RLine = { item_id: string; qty: string; unit_cost: string; serials: string; lots: RLot[] };
+const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '', lots: [] };
 
 /** Receive stock (7261): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements; while the lots option is on, a line can name its lots with their expiry dates. */
 function ReceiveDialog({ items, lotsOn, costOn, onClose }: { items: StockLevel[]; lotsOn: boolean; costOn: boolean; onClose: () => void }) {
@@ -477,7 +477,10 @@ function ReceiveDialog({ items, lotsOn, costOn, onClose }: { items: StockLevel[]
   const ok = lines.every((l) => l.item_id && Number(l.qty) > 0 && (l.unit_cost === '' || Number(l.unit_cost) >= 0) && l.lots.every((x) => x.lot_no.trim() !== '' && Number(x.qty) > 0) && l.lots.reduce((a2, x) => a2 + Number(x.qty || 0), 0) <= Number(l.qty));
   const submit = () => save.mutate({
     record_type: type, ...(docNo.trim() ? { doc_no: docNo.trim() } : {}),
-    lines: lines.map((l) => ({ item_id: l.item_id, qty: Number(l.qty), ...(costOn && l.unit_cost !== '' ? { unit_cost: Number(l.unit_cost) } : {}), ...(lotsOn && l.lots.length ? { lots: l.lots.map((x) => ({ lot_no: x.lot_no.trim(), ...(x.expiry_date ? { expiry_date: x.expiry_date } : {}), qty: Number(x.qty) })) } : {}) })),
+    lines: lines.map((l) => {
+      const sers = l.serials.split('\n').map((x) => x.trim()).filter(Boolean);
+      return { item_id: l.item_id, qty: Number(l.qty), ...(costOn && l.unit_cost !== '' ? { unit_cost: Number(l.unit_cost) } : {}), ...(sers.length ? { serials: sers } : {}), ...(lotsOn && l.lots.length ? { lots: l.lots.map((x) => ({ lot_no: x.lot_no.trim(), ...(x.expiry_date ? { expiry_date: x.expiry_date } : {}), qty: Number(x.qty) })) } : {}) };
+    }),
   }, {
     onSuccess: (mv) => { toast(t('wh.rc_done', { doc_no: mv.doc_no ?? '' }), 'ok'); onClose(); },
     onError: (e) => setErr(errText(e, t)),
@@ -501,6 +504,7 @@ function ReceiveDialog({ items, lotsOn, costOn, onClose }: { items: StockLevel[]
             <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-rc-qty-${i}`} value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
             {costOn && <input className="input" type="number" min="0" step="any" aria-label={t('wh.unit_cost')} title={t('wh.unit_cost_hint')} placeholder={t('wh.unit_cost')} data-testid={`wh-rc-cost-${i}`} value={l.unit_cost} onChange={(e) => setLine(i, { unit_cost: e.target.value })} />}
           </div>
+          <textarea className="input min-h-10" dir="ltr" aria-label={t('wh.qx_serials')} placeholder={t('wh.qx_serials')} data-testid={`wh-rc-serials-${i}`} value={l.serials} onChange={(e) => setLine(i, { serials: e.target.value })} />
           {lotsOn && (
             <div className="space-y-2">
               {l.lots.map((x, k) => (
