@@ -35,6 +35,10 @@ export interface ChooserProps {
   tip?: string;
   width?: string;
   autoFocus?: boolean;
+  /** Off by default. `disabled` stops the input and the list; `invalid` sets aria-invalid; `inputId` lets a form label or error focus find the input. */
+  disabled?: boolean;
+  invalid?: boolean;
+  inputId?: string;
   /** Draw the list in place instead of in a popover (a picker that is the main content of a dialog). */
   inline?: boolean;
   /** Content under the list, for example an "add all" button. */
@@ -124,7 +128,7 @@ export function Chooser(p: ChooserProps) {
     <div className="relative">
       <input
         ref={input} role="combobox" aria-expanded={p.inline ? listShown : open} aria-controls={listId} aria-autocomplete="list" aria-label={p.label} title={p.tip ?? p.label}
-        aria-activedescendant={listShown && rows[active] ? optId(active) : undefined} data-testid={testid} autoComplete="off" spellCheck={false}
+        aria-activedescendant={listShown && rows[active] ? optId(active) : undefined} data-testid={testid} id={p.inputId} disabled={p.disabled} aria-invalid={p.invalid || undefined} autoComplete="off" spellCheck={false}
         className="input w-full pe-8" placeholder={current ? current.label : p.placeholder}
         value={open || multiple || p.inline ? q : (current?.label ?? '')}
         onChange={(e) => { setQ(e.target.value); p.onQuery?.(e.target.value); if (!open) setOpen(true); }} onKeyDown={onKey}
