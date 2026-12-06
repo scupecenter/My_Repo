@@ -26773,6 +26773,9 @@ components:
         last_run_at: {type: [string, 'null'], format: date-time}
         last_error: {type: [string, 'null']}
         last_delivery_id: {type: [string, 'null'], format: uuid}
+        alert: {$ref: '#/components/schemas/ReportAlert'}
+        last_alert_hit: {type: [boolean, 'null']}
+        last_alert_value: {type: [number, 'null']}
         next_due_at: {type: string, format: date-time}
     ReportSchedules:
       type: object
