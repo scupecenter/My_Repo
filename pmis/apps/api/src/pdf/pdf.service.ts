@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ProblemException } from '../common/problem';
 
 export interface PdfOptions {
@@ -82,11 +82,13 @@ export class PdfService {
     }
   }
 
+  private readonly logger = new Logger('PdfService');
+
   private noSandboxArgs(): string[] {
     if (!pdfChromiumNoSandbox()) return [];
     if (!this.warnedNoSandbox) {
       this.warnedNoSandbox = true;
-      console.warn(PDF_NO_SANDBOX_WARNING);
+      this.logger.warn(PDF_NO_SANDBOX_WARNING);
     }
     return ['--no-sandbox'];
   }
