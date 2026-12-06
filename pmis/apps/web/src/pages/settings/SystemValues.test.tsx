@@ -131,6 +131,10 @@ describe('System values, timing (Settings > Data)', () => {
     const f = await screen.findByTestId('sv-dashboard_ops_stale_days');
     expect(f).toHaveValue(30);
     expect(screen.getByTestId('sv-dashboard_ops_due_soon_days')).toHaveValue(7);
+    expect(screen.getByTestId('sv-dashboard_curve_default_weeks')).toHaveValue(12);
+    expect(screen.getByTestId('sv-dashboard_curve_max_weeks')).toHaveValue(26);
+    expect(screen.getByTestId('sv-exports_weekly_pack_scurve_weeks')).toHaveValue(26);
+    expect(screen.getByTestId('sv-exports_weekly_pack_top_risks')).toHaveValue(10);
     await u.clear(f);
     await u.type(f, '400');
     expect(screen.getByTestId('sv-dash-invalid')).toBeInTheDocument();

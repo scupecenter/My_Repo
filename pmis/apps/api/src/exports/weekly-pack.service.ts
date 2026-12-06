@@ -16,6 +16,7 @@ export type PackFormat = 'xlsx' | 'pdf';
 export interface PackResult { buffer: Buffer; rows: number; sheets: string[]; contentType: string }
 
 export const PACK_XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/** The former constants; the settings exports.weekly_pack_scurve_weeks and exports.weekly_pack_top_risks (System values, 2793) replace them when saved. */
 const SCURVE_WEEKS = 26;
 const TOP_RISKS = 10;
 
@@ -28,6 +29,7 @@ interface PackData {
   risks: { available: boolean; open_total: number | null; top: Json[] };
   stock: StockSummary | null;
   asOf: string;
+  topRisks: number;
 }
 
 /**
@@ -57,14 +59,16 @@ export class WeeklyPackService {
 
   private async gather(auth: AuthContext): Promise<PackData> {
     const d = await this.dashboard.get(auth, {});
+    const scurveWeeks = await this.settingInt('exports.weekly_pack_scurve_weeks', SCURVE_WEEKS, 4, 104);
+    const topRisks = await this.settingInt('exports.weekly_pack_top_risks', TOP_RISKS, 1, 50);
     const snaps = (await this.projectStatus.snapshots(auth, { limit: '200' })) as { items: (Json & { scope: string; kind: string })[] };
     const curve = snaps.items
       .filter((s) => s.scope === 'project' && s.kind !== 'manual')
       .map((s) => ({ taken_on: String(s.taken_on), progress_pct: Number(s.progress_pct), planned_pct: s.planned_pct === null ? null : Number(s.planned_pct), spi: s.spi === null ? null : Number(s.spi) }))
       .sort((a, b) => a.taken_on.localeCompare(b.taken_on))
-      .slice(-SCURVE_WEEKS);
+      .slice(-scurveWeeks);
     const ex = (await this.extras.get(auth, {})) as { risk_matrix: { available: boolean; open_total: number | null; top_open_risks: Json[] | null } };
-    const risks = { available: ex.risk_matrix.available === true, open_total: ex.risk_matrix.open_total, top: (ex.risk_matrix.top_open_risks ?? []).slice(0, TOP_RISKS) };
+    const risks = { available: ex.risk_matrix.available === true, open_total: ex.risk_matrix.open_total, top: (ex.risk_matrix.top_open_risks ?? []).slice(0, topRisks) };
     let stock: StockSummary | null = null;
     const wh = await this.access.regions('warehouse', 'view');
     if (wh === null || wh.length > 0) {
@@ -72,7 +76,14 @@ export class WeeklyPackService {
       stock = r[0]?.r ?? null;
     }
     const today = (await this.db.tx.$queryRaw<{ d: string }[]>(Prisma.sql`SELECT cal_today()::text AS d`))[0]?.d ?? new Date().toISOString().slice(0, 10);
-    return { d, curve, risks, stock, asOf: today };
+    return { d, curve, risks, stock, asOf: today, topRisks };
+  }
+
+  /** A whole number from the settings table (System values, 2793); the old constant when missing, not a number or out of range. */
+  private async settingInt(key: string, def: number, lo: number, hi: number): Promise<number> {
+    const r = await this.db.tx.$queryRaw<{ v: string | null }[]>(Prisma.sql`SELECT calc_setting(${key}::text, to_jsonb(${def}::int)) #>> '{}' AS v`);
+    const n = Number(r[0]?.v);
+    return Number.isInteger(n) && n >= lo && n <= hi ? n : def;
   }
 
   /** The rows of each added sheet, shared by the workbook and the PDF so the two forms always show the same numbers. */
@@ -82,7 +93,7 @@ export class WeeklyPackService {
       note: p.curve.length ? undefined : 'No weekly snapshot exists yet.' });
     t.push({ name: 'Risks', head: ['code', 'statement', 'probability', 'impact', 'band', 'owner'],
       rows: p.risks.top.map((r) => [r.risk_code, r.statement, r.probability, r.impact, r.band, r.risk_owner ?? null].map((v) => (v === undefined ? null : v)) as Cell[]),
-      note: p.risks.available ? `${p.risks.open_total ?? 0} open risks; the ${TOP_RISKS} highest are listed.` : 'Not shown: you have no view right on the risks register.' });
+      note: p.risks.available ? `${p.risks.open_total ?? 0} open risks; the ${p.topRisks} highest are listed.` : 'Not shown: you have no view right on the risks register.' });
     t.push({ name: 'Stock summary', head: ['item group', 'items', 'received', 'issued', 'returned', 'on hand', 'reserved', 'remaining (available)', 'mixed units'],
       rows: (p.stock?.groups ?? []).map((g) => [g.group, g.items, g.received, g.issued, g.returned, g.on_hand, g.reserved, g.available, g.mixed_units ? 'yes' : 'no']),
       note: p.stock ? `Period ${p.stock.from} to ${p.stock.to}. Received, issued and returned are posted movements in the period; on hand, reserved and remaining are today's stock.` : 'Not shown: you have no view right on the warehouse.' });
