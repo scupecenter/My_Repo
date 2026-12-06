@@ -49460,10 +49460,15 @@ export interface operations {
     };
     listEntityRelated: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 0.15.1219: return this one group in full (cap 200) instead of every group capped. */
+                group?: "register" | "task" | "snag" | "document" | "warehouse_movement";
+                /** @description 0.15.1219: with group=register, the one register to read. */
+                register_key?: string;
+            };
             header?: never;
             path: {
-                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item";
+                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item" | "meeting";
                 id: string;
             };
             cookie?: never;

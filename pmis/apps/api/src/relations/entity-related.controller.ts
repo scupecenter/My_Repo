@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { EntityRelatedService } from './entity-related.service';
@@ -9,7 +9,7 @@ export class EntityRelatedController {
   constructor(private readonly svc: EntityRelatedService) {}
 
   @Get(':kind/:id/related')
-  related(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string) {
-    return this.svc.related(auth, kind, id);
+  related(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string, @Query('group') group?: string, @Query('register_key') registerKey?: string) {
+    return this.svc.related(auth, kind, id, { group, register_key: registerKey });
   }
 }
