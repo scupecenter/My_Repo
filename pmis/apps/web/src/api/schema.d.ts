@@ -11037,6 +11037,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/transfer/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings bundle for another environment (0.15.2783)
+         * @description 0.15.2783. One JSON document: `kind` (pmis-settings-bundle), `version` (1), `exported_at` and `settings` (the rows, keys ordered).
+         *     The sign-in, MFA and Security-tab keys (`security.*`, `require_mfa`, `login.*`, `session.*`) are never in it.
+         *     Permission key `settings.transfer`: a System Admin acting without delegation (403 `delegate_forbidden` otherwise).
+         */
+        get: operations["getSettingsTransferExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/transfer/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Diff a settings bundle against this environment, nothing written (0.15.2783)
+         * @description 0.15.2783. Per key a status of `unchanged`, `changed`, `added` or `excluded`, with the value before and after (neither for an
+         *     excluded key), plus the counts. Permission key `settings.transfer`: a System Admin acting without delegation. 422
+         *     `validation_failed` names the path (not a bundle, a bundle version other than 1, a bad or duplicate key, more than 500 entries).
+         */
+        post: operations["postSettingsTransferPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/transfer/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a settings bundle (reason, confirm, audited) (0.15.2783)
+         * @description 0.15.2783. Preview first: `confirm` true and a reason of at least 3 characters (422 `confirm_required` / `validation_failed`).
+         *     The changed and added keys are written inside the audited definer door, one audit row `settings_transfer_import` per key with the
+         *     value before and after; unchanged and excluded keys are left alone. Permission key `settings.transfer`: a System Admin acting
+         *     without delegation (403 `delegate_forbidden` otherwise).
+         */
+        post: operations["postSettingsTransferImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/goals": {
         parameters: {
             query?: never;
@@ -18289,7 +18356,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "bundle_signature_invalid";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -27565,6 +27632,61 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description 0.15.2783. The settings bundle: every setting of the environment minus the excluded sign-in, MFA and Security-tab keys. */
+        SettingsBundle: {
+            /** @enum {string} */
+            kind: "pmis-settings-bundle";
+            /** @enum {integer} */
+            version: 1;
+            /** Format: date-time */
+            exported_at: string;
+            /** @description 0.15.2784. Present when the exporting environment holds SETTINGS_BUNDLE_SIGNING_KEY. */
+            signature?: {
+                /** @enum {string} */
+                alg: "HMAC-SHA256";
+                value: string;
+            };
+            settings: {
+                key: string;
+                /** @description Any JSON value. */
+                value: unknown;
+            }[];
+        };
+        /** @description 0.15.2783. The bundle to diff. */
+        SettingsTransferPreviewBody: {
+            bundle: components["schemas"]["SettingsBundle"];
+        };
+        /** @description 0.15.2783. The bundle to apply, with the reason and the explicit confirm. */
+        SettingsTransferImportBody: {
+            bundle: components["schemas"]["SettingsBundle"];
+            reason: string;
+            confirm: boolean;
+        };
+        /** @description 0.15.2783. The per-key diff of a bundle against this environment; the import adds `applied`. */
+        SettingsTransferDiff: {
+            /**
+             * @description 0.15.2784. Preview only. `not_required` when this environment holds no signing key; otherwise the check of the bundle signature.
+             * @enum {string}
+             */
+            signature?: "not_required" | "valid" | "invalid" | "unsigned";
+            items: {
+                key: string;
+                /** @enum {string} */
+                status: "unchanged" | "changed" | "added" | "excluded";
+                /** @description The value in force (absent for an added or excluded key). */
+                before?: unknown;
+                /** @description The value the bundle carries (absent for an excluded key). */
+                after?: unknown;
+            }[];
+            counts: {
+                unchanged: number;
+                changed: number;
+                added: number;
+                excluded: number;
+            };
+            /** @description Only on the import: the keys written. */
+            applied?: number;
         };
         /** @description 0.15.433. The change log of the Dashboard settings or the Goals settings. */
         SettingsChangeLog: {
@@ -51242,6 +51364,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsChangeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsTransferExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsBundle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    postSettingsTransferPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsTransferPreviewBody"];
+            };
+        };
+        responses: {
+            /** @description The diff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsTransferDiff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsTransferImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsTransferImportBody"];
+            };
+        };
+        responses: {
+            /** @description The diff with the count of applied keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsTransferDiff"];
                 };
             };
             401: components["responses"]["Unauthorized"];

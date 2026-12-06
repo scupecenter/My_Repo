@@ -721,6 +721,7 @@
     "action_forbidden": "You are not allowed to do this.",
     "step_up_required": "Re-authentication was not completed.",
     "confirmation_mismatch": "The typed confirmation does not match.",
+    "bundle_signature_invalid": "The bundle signature is missing or does not match the key of this environment. Nothing was imported.",
     "delegate_forbidden": "Only a System Admin acting without delegation may change this.",
     "note_required": "A note is required.",
     "invalid_transition": "This action does not fit the task's current state or level.",
@@ -1780,6 +1781,7 @@
     "section_data_health": "System health",
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
+    "section_data_transfer": "Export / import",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits"
@@ -10100,6 +10102,31 @@
     "cancel": "Cancel",
     "save": "Save"
   },
+  "settingsTransfer": {
+    "sig_valid": "The bundle signature matches the key of this environment.",
+    "sig_invalid": "The bundle signature does not match the key of this environment. The import is refused.",
+    "sig_unsigned": "This environment checks bundle signatures and this bundle is not signed. The import is refused.",
+    "export_title": "Export the settings",
+    "export_note": "One JSON file with every setting of this environment. Sign-in, MFA and Security-tab settings are never in the file.",
+    "export_btn": "Download the bundle",
+    "exported": "Bundle downloaded ({{count}} settings).",
+    "import_title": "Import the settings",
+    "import_note": "Choose a bundle from another environment, preview what would change, then confirm with a reason. The sign-in, MFA and Security-tab settings are left alone.",
+    "not_json": "That file is not a JSON bundle.",
+    "preview_btn": "Preview the changes",
+    "counts": "{{changed}} changed, {{added}} added, {{unchanged}} unchanged, {{excluded}} excluded.",
+    "col_key": "Setting",
+    "col_status": "Status",
+    "col_before": "Before",
+    "col_after": "After",
+    "status_unchanged": "Unchanged",
+    "status_changed": "Changed",
+    "status_added": "Added",
+    "status_excluded": "Excluded",
+    "confirm_label": "I previewed the changes and want to apply them.",
+    "import_btn": "Import ({{count}})",
+    "imported": "Imported: {{count}} settings written, audited."
+  },
   "recycleBin": {
     "title": "Recycle bin",
     "note": "Voided register records can be restored for {{days}} days after they were voided. A restored record returns as a draft and goes through the workflow again. Nothing is deleted.",
@@ -11873,3 +11900,4 @@
     "line": "No access"
   }
 }
+
