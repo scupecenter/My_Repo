@@ -1889,6 +1889,14 @@
     "no_columns": "No date field is defined for this screen."
   },
   "cal": {
+    "engine_title": "Shared calendar engine",
+    "engine_on": "On. Working days are counted by the one shared engine.",
+    "engine_off": "Off. Every screen counts as it did before.",
+    "engine_note": "When on, the escalation of the notification policy counts working days with the default calendar, holidays taken out, and the dashboard calendar flag is read from the same engine.",
+    "engine_turn_on": "Turn the shared engine on",
+    "engine_turn_off": "Turn the shared engine off",
+    "engine_confirm_on": "Escalation will count holidays as non-working days. Write the reason.",
+    "engine_confirm_off": "Every screen goes back to the earlier counting. Write the reason.",
     "reminder_title": "Tentative holiday reminder",
     "reminder_note_one": "The System Admins are reminded {{count}} day before a tentative holiday.",
     "reminder_note_other": "The System Admins are reminded {{count}} days before a tentative holiday.",
@@ -10672,6 +10680,14 @@
     "unsupported": "This browser cannot read barcodes. Type the code, or use a hardware scanner that types into the field.",
     "denied": "The camera is not available or was not allowed. Type the code instead.",
     "keyboard": "The camera image is read on this device and is not stored or sent."
+  },
+  "settingsHealth": {
+    "title": "Settings that point at nothing",
+    "help": "Lists settings that name a field, register, module, role, group or user that no longer exists. Read only. It runs when you press the button.",
+    "run": "Run the check",
+    "clean": "Nothing found.",
+    "area": {"register_link": "Register link", "link_trigger": "Link trigger", "alert_rule": "Alert rule", "sla_end_event": "SLA end event", "derive_rule": "Derive rule", "duplicate_rows": "Duplicate rows policy", "staff_visibility": "Staff registry visibility"},
+    "problem": {"link_field_missing": "The link field is hidden or gone", "label_field_missing": "A label field is not a field of the target register", "source_field_missing": "The source field is hidden or gone", "target_field_missing": "The target field is hidden or gone", "audience_module_unknown": "The audience module does not exist, nobody is notified", "register_key_unknown": "The register does not exist", "link_register_unknown": "The link opens a register that does not exist", "end_field_missing": "The end event field is hidden or gone", "register_unknown": "A register named here does not exist", "ref_missing": "The user, role or group no longer exists"}
   },
   "related": {
     "new_linked": "New {{register}} linked to this record",
