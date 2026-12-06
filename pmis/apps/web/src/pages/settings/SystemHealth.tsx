@@ -5,6 +5,7 @@ import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } fro
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
+import { AutomationHealth } from './AutomationHealth';
 
 const TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', degraded: 'bg-warnSoft text-warnText', down: 'bg-dangerSoft text-dangerText' };
 const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' ? 'bg-card2 text-mute' : TONE.degraded);
@@ -65,6 +66,7 @@ export function SystemHealth() {
         </div>
       </div>
 
+      <AutomationHealth />
       <div>
         <p className="mb-1 text-sm font-semibold">{t('health.jobs')}</p>
         {last.size === 0 ? <p className="text-sm text-mute" data-testid="health-jobs-empty">{t('health.jobs_empty')}</p> : (
