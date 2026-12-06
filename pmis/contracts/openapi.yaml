@@ -26522,6 +26522,16 @@ components:
       properties:
         done: { type: integer }
         total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, done, count, link]
+            properties:
+              key: { type: string, enum: [calendar, holidays, sla_rules, weights, mail_kinds, alert_rules, register_links, budgets, staff] }
+              done: { type: boolean }
+              count: { type: integer }
+              link: { type: string }
     ReportRunInput:
       type: object
       additionalProperties: false
@@ -26744,12 +26754,15 @@ components:
           type: array
           items:
             type: object
-            required: [key, done, count, link]
+            required: [key, group, title_en, title_ar, group_by, default_view]
+            additionalProperties: false
             properties:
-              key: { type: string, enum: [calendar, holidays, sla_rules, weights, mail_kinds, alert_rules, register_links, budgets, staff] }
-              done: { type: boolean }
-              count: { type: integer }
-              link: { type: string }
+              key: {type: string}
+              group: {type: string}
+              title_en: {type: string}
+              title_ar: {type: string}
+              group_by: {type: string, enum: [state, region, record_type, site_code]}
+              default_view: {type: string, enum: [table, grouped, chart, cards]}
     Label:
       type: object
       required: [id, name, colour, is_active, link_count]
@@ -26878,15 +26891,6 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
-            required: [key, group, title_en, title_ar, group_by, default_view]
-            additionalProperties: false
-            properties:
-              key: {type: string}
-              group: {type: string}
-              title_en: {type: string}
-              title_ar: {type: string}
-              group_by: {type: string, enum: [state, region, record_type, site_code]}
-              default_view: {type: string, enum: [table, grouped, chart, cards]}
     ReportRun:
       type: object
       required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart]

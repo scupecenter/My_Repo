@@ -1,4 +1,4 @@
--- 0854_report_company_contacts: scheduled reports to the saved contacts of a company, behind a switch that is OFF (Report Center step 7, contract 0.15.8404).
+-- 8404_report_company_contacts: scheduled reports to the saved contacts of a company, behind a switch that is OFF (Report Center step 7, contract 0.15.8404).
 -- Mirror: db/sql/8404_report_company_contacts.sql (kept identical to prisma/migrations/8404_report_company_contacts/migration.sql). Needs 0745 (company contacts), 8401-8403.
 --
 -- A report (a manual send or a schedule of step 4b) may also name saved contacts of a company (company_contacts, 0745). The mail to a contact is a NOTICE only: the

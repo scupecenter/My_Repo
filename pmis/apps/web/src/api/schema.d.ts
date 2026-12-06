@@ -6655,7 +6655,6 @@ export interface paths {
         /**
          * Company score ranking (computed on read)
          * @description K5 (migration 0878). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
-         * @description K5 (migration 0820). Needs `contractors` view. One row per active company: `total` 0-100 (null when no factor has data), `base`, the bounded manual `adjustment`, `manual` (true when an
          *     adjustment is applied), the eight computed `factors` (`value`, `source` computed or none, `weight`, `used_weight` after re-weighting) and the `flow` they come from (SLA tasks and late days, sites
          *     and starts within the grace after the access permit, average days assigned to access and access to start, PO value, daily rate and delay cost). Nothing is typed. Best first, no data last.
          */
@@ -6678,7 +6677,6 @@ export interface paths {
         /**
          * Score of one company with its factors
          * @description K5 (migration 0878). Needs `contractors` view. 404 when the company is not active or not visible.
-         * @description K5 (migration 0820). Needs `contractors` view. 404 when the company is not active or not visible.
          */
         get: operations["getCompanyScore"];
         put?: never;
@@ -6701,7 +6699,6 @@ export interface paths {
         /**
          * Set the bounded manual adjustment of the total (reason required, audited)
          * @description K5 (migration 0878). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
-         * @description K5 (migration 0820). Points within plus or minus `adjust_bound` of the settings; 0 clears it. System Admin, or a delegate of `settings` edit for all regions.
          */
         post: operations["setCompanyScoreAdjustment"];
         delete?: never;
@@ -6780,13 +6777,11 @@ export interface paths {
         /**
          * Weights, adjustment bound and delay ceiling of the company score
          * @description K5 (migration 0878). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
-         * @description K5 (migration 0820). Needs `contractors` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
          */
         get: operations["getCompanyScoreSettings"];
         /**
          * Save the settings (reason, If-Match, audited)
          * @description K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
-         * @description K5 (migration 0820). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 0-50; `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
          */
         put: operations["setCompanyScoreSettings"];
         post?: never;
@@ -16915,7 +16910,6 @@ export interface paths {
         trace?: never;
     };
     "/settings/api-tokens": {
-    "/reports/library": {
         parameters: {
             query?: never;
             header?: never;
@@ -16932,11 +16926,6 @@ export interface paths {
          * @description Reason (3+ characters), a step-up and `If-Match` are required. `max_days` is 1 to 365, `max_per_user` 1 to 50. Saving the values already in force is 409 `invalid_transition`. Audited `api_tokens_update`. Turning it off stops every token at once.
          */
         put: operations["setApiTokenSetting"];
-         * The ready reports the caller may run (0.15.598)
-         * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
-         */
-        get: operations["getReportLibrary"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -16969,7 +16958,6 @@ export interface paths {
         trace?: never;
     };
     "/me/api-tokens/{token_id}/revoke": {
-    "/reports/{key}/run": {
         parameters: {
             query?: never;
             header?: never;
@@ -16983,6 +16971,42 @@ export interface paths {
          * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
          */
         post: operations["revokeApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ready reports the caller may run (0.15.598)
+         * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
+         */
+        get: operations["getReportLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
          * Run a ready report (0.15.598)
          * @description 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
          */
@@ -17270,109 +17294,6 @@ export interface components {
                 link: string;
             }[];
         };
-        Label: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            colour: components["schemas"]["LabelColour"];
-            is_active: boolean;
-            link_count: number;
-        };
-        /** @enum {string} */
-        LabelColour: "red" | "orange" | "amber" | "green" | "teal" | "blue" | "purple" | "pink" | "grey";
-        LabelInput: {
-            name: string;
-            colour: components["schemas"]["LabelColour"];
-        };
-        LabelPatch: {
-            name?: string;
-            colour?: components["schemas"]["LabelColour"];
-        };
-        LabelLink: {
-            /** @enum {string} */
-            kind: "site" | "register_record" | "task" | "document";
-            /** Format: uuid */
-            ref_id: string;
-            /** @description The register key; only for a register_record. */
-            context?: string;
-        };
-        SiteMergeSite: {
-            /** Format: uuid */
-            id: string;
-            site_code: string;
-            name: string;
-            region_id: number;
-        };
-        SiteMergeCount: {
-            table: string;
-            rows: number;
-        };
-        SiteMergeChoice: {
-            /** @enum {string} */
-            table: "task_instances" | "baseline_entries";
-            key: string;
-            /** @enum {string} */
-            choice: "keep" | "duplicate" | "progress" | "newest";
-        };
-        SiteMergeClash: {
-            /** @enum {string} */
-            table: "task_instances" | "baseline_entries";
-            key: string;
-            label: string;
-            /** Format: uuid */
-            keep_row?: string;
-            /** Format: uuid */
-            duplicate_row?: string;
-            keep_state: string;
-            duplicate_state: string;
-            keep_progress: boolean;
-            duplicate_progress: boolean;
-            /** @enum {string} */
-            method: "keep" | "duplicate" | "progress" | "newest";
-            /** @enum {string|null} */
-            winner?: "keep" | "duplicate" | null;
-            needs_choice: boolean;
-        };
-        SiteMergePreview: {
-            clashes?: components["schemas"]["SiteMergeClash"][];
-            ok: boolean;
-            keep?: components["schemas"]["SiteMergeSite"];
-            duplicate?: components["schemas"]["SiteMergeSite"];
-            moves?: components["schemas"]["SiteMergeCount"][];
-            stays?: components["schemas"]["SiteMergeCount"][];
-            conflicts: {
-                code: string;
-                table?: string;
-                rows?: number;
-            }[];
-        };
-        SiteMergeResult: {
-            ok: boolean;
-            keep: components["schemas"]["SiteMergeSite"];
-            duplicate: components["schemas"]["SiteMergeSite"];
-            clashes?: components["schemas"]["SiteMergeClash"][];
-            moved: components["schemas"]["SiteMergeCount"][];
-            stays: components["schemas"]["SiteMergeCount"][];
-        };
-        RecordTemplateValue: string | number | boolean | string[] | null;
-        RecordTemplate: {
-            /** Format: uuid */
-            id: string;
-            register_key: string;
-            name: string;
-            record_type: string | null;
-            data: {
-                [key: string]: components["schemas"]["RecordTemplateValue"];
-            };
-            /** Format: date-time */
-            created_at: string;
-        };
-        RecordTemplateInput: {
-            register_key: string;
-            name: string;
-            record_type?: string | null;
-            data: {
-                [key: string]: components["schemas"]["RecordTemplateValue"];
         ReportRunInput: {
             region_id?: number;
             /** Format: date */
@@ -17578,6 +17499,111 @@ export interface components {
                 default_view: "table" | "grouped" | "chart" | "cards";
             }[];
         };
+        Label: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            colour: components["schemas"]["LabelColour"];
+            is_active: boolean;
+            link_count: number;
+        };
+        /** @enum {string} */
+        LabelColour: "red" | "orange" | "amber" | "green" | "teal" | "blue" | "purple" | "pink" | "grey";
+        LabelInput: {
+            name: string;
+            colour: components["schemas"]["LabelColour"];
+        };
+        LabelPatch: {
+            name?: string;
+            colour?: components["schemas"]["LabelColour"];
+        };
+        LabelLink: {
+            /** @enum {string} */
+            kind: "site" | "register_record" | "task" | "document";
+            /** Format: uuid */
+            ref_id: string;
+            /** @description The register key; only for a register_record. */
+            context?: string;
+        };
+        SiteMergeSite: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name: string;
+            region_id: number;
+        };
+        SiteMergeCount: {
+            table: string;
+            rows: number;
+        };
+        SiteMergeChoice: {
+            /** @enum {string} */
+            table: "task_instances" | "baseline_entries";
+            key: string;
+            /** @enum {string} */
+            choice: "keep" | "duplicate" | "progress" | "newest";
+        };
+        SiteMergeClash: {
+            /** @enum {string} */
+            table: "task_instances" | "baseline_entries";
+            key: string;
+            label: string;
+            /** Format: uuid */
+            keep_row?: string;
+            /** Format: uuid */
+            duplicate_row?: string;
+            keep_state: string;
+            duplicate_state: string;
+            keep_progress: boolean;
+            duplicate_progress: boolean;
+            /** @enum {string} */
+            method: "keep" | "duplicate" | "progress" | "newest";
+            /** @enum {string|null} */
+            winner?: "keep" | "duplicate" | null;
+            needs_choice: boolean;
+        };
+        SiteMergePreview: {
+            clashes?: components["schemas"]["SiteMergeClash"][];
+            ok: boolean;
+            keep?: components["schemas"]["SiteMergeSite"];
+            duplicate?: components["schemas"]["SiteMergeSite"];
+            moves?: components["schemas"]["SiteMergeCount"][];
+            stays?: components["schemas"]["SiteMergeCount"][];
+            conflicts: {
+                code: string;
+                table?: string;
+                rows?: number;
+            }[];
+        };
+        SiteMergeResult: {
+            ok: boolean;
+            keep: components["schemas"]["SiteMergeSite"];
+            duplicate: components["schemas"]["SiteMergeSite"];
+            clashes?: components["schemas"]["SiteMergeClash"][];
+            moved: components["schemas"]["SiteMergeCount"][];
+            stays: components["schemas"]["SiteMergeCount"][];
+        };
+        RecordTemplateValue: string | number | boolean | string[] | null;
+        RecordTemplate: {
+            /** Format: uuid */
+            id: string;
+            register_key: string;
+            name: string;
+            record_type: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
+        RecordTemplateInput: {
+            register_key: string;
+            name: string;
+            record_type?: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+        };
         ReportRun: {
             key: string;
             title_en: string;
@@ -17625,27 +17651,6 @@ export interface components {
                     label: string;
                     value: number;
                 }[];
-            };
-        };
-        RecordTemplateValue: string | number | boolean | string[] | null;
-        RecordTemplate: {
-            /** Format: uuid */
-            id: string;
-            register_key: string;
-            name: string;
-            record_type: string | null;
-            data: {
-                [key: string]: components["schemas"]["RecordTemplateValue"];
-            };
-            /** Format: date-time */
-            created_at: string;
-        };
-        RecordTemplateInput: {
-            register_key: string;
-            name: string;
-            record_type?: string | null;
-            data: {
-                [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
@@ -44299,7 +44304,6 @@ export interface operations {
                      * @enum {integer}
                      */
                     adjust_bound: 5 | 10 | 20 | 100;
-                    adjust_bound: number;
                     delay_ceiling: number;
                     grace_days: number;
                     cost_ceiling_pct: number;
@@ -62428,7 +62432,6 @@ export interface operations {
         };
     };
     getApiTokenSetting: {
-    getReportLibrary: {
         parameters: {
             query?: never;
             header?: never;
@@ -62501,7 +62504,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Tokens. */
-            /** @description The library. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -62557,13 +62559,6 @@ export interface operations {
         };
     };
     revokeApiToken: {
-                    "application/json": components["schemas"]["ReportLibrary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    runReport: {
         parameters: {
             query?: never;
             header?: never;
@@ -62579,6 +62574,46 @@ export interface operations {
         };
         responses: {
             /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getReportLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The library. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLibrary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    runReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
                 key: string;
             };
             cookie?: never;
@@ -62595,14 +62630,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiToken"];
                     "application/json": components["schemas"]["ReportRun"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };
