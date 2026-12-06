@@ -266,8 +266,6 @@ function Movements({ movementId }: { movementId?: string | null }) {
   return (
     <div data-testid="wh-movements">
       <MoreRowsNote more={!!list.hasNextPage} onMore={() => void list.fetchNextPage()} busy={list.isFetchingNextPage} shown={list.data?.items.length ?? 0} testid="wh-movements-more" />
-      <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })}
-      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-movements-more" />
       <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })} activeId={movementId ?? null}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-movements" noun="documents"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}

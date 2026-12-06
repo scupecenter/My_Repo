@@ -97,7 +97,6 @@ export const useAddGateLog = () => {
 };
 export const useWhDemand = (days: number) =>
   useQuery({ queryKey: ['wh-demand', days], queryFn: () => api.get<{ days: number; planned_sites: number; truncated?: boolean; items: DemandGroup[] }>('/warehouse/demand', { query: { days } }) });
-  useQuery({ queryKey: ['wh-demand', days], queryFn: () => api.get<{ days: number; planned_sites: number; items: DemandGroup[] }>('/warehouse/demand', { query: { days } }) });
 
 /** RG-ASB (migration 2912): where the CW PAC form takes its quantities (as_built or net), and its save. */
 export type PacSettings = { qty_source: 'as_built' | 'net'; version: number };
