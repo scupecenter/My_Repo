@@ -7736,7 +7736,13 @@
     "updated": "Last saved by {{name}}, {{when}}.",
     "never": "Never saved: no forms are defined yet.",
     "readonly": "Only a System Admin, or a delegate of Settings for all regions, can change this.",
-    "confirm": "Save the field forms? It is audited."
+    "confirm": "Save the field forms? It is audited.",
+    "type_check": "Checklist item",
+    "photo": "Photo",
+    "photo_tip": "Whether a ticked item takes a photo of the work",
+    "photo_none": "No photo",
+    "photo_optional": "Photo optional",
+    "photo_required": "Photo required when ticked"
   },
   "tstd": {
     "empty": "Nothing to show.",
@@ -9957,7 +9963,16 @@
     "queue_title": "Waiting to be sent",
     "k_form": "Form",
     "reg_pick_site": "Pick a site first.",
-    "title": "Field mode"
+    "title": "Field mode",
+    "check_done": "Done",
+    "check_photo": "Photo",
+    "check_retake": "Retake photo",
+    "check_photo_tip": "Take a photo of this item or choose one from the gallery",
+    "check_remove": "Remove the photo",
+    "check_photo_alt": "Photo of {{item}}",
+    "check_photo_required": "This item needs a photo.",
+    "check_photo_failed": "The photo could not be read. Try again.",
+    "check_photos_count": "{{count}} photo(s)"
   },
   "annNew": {
     "title": "New announcement",
