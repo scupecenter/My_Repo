@@ -22386,7 +22386,7 @@ export interface components {
         };
         ImportAlias: {
             /** @enum {string} */
-            kind: "region" | "role" | "site" | "contractor" | "user";
+            kind: "region" | "role" | "site" | "contractor" | "user" | "master_header";
             /** @description The value in lower case (site, contractor and user, the normalised name, see `alias_norm`). */
             alias: string;
             label: string;
@@ -54909,7 +54909,7 @@ export interface operations {
     listImportAliases: {
         parameters: {
             query?: {
-                kind?: "region" | "role" | "site" | "contractor" | "user";
+                kind?: "region" | "role" | "site" | "contractor" | "user" | "master_header";
             };
             header?: never;
             path?: never;
