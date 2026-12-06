@@ -34,7 +34,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
 
     await login(page, 'pm');
     await page.getByTestId('nav-announcements').click();
-    await page.getByTestId('ann-list').waitFor();
+    await page.getByTestId('ann-body').waitFor();
     await shot('announcements-list');
     await page.getByTestId('ann-new-open').click();
     await page.getByTestId('ann-title').fill('Quarterly safety briefing');
