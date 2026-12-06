@@ -2,13 +2,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { nextCustomCode, useCustomWidgets, useSetCustomWidgets, type CustomWidget } from "@/api/customWidgets";
 import { useRegisterDefs } from "@/api/registers";
-import { useFilterFields, type FilterTree } from "@/api/views";
+import { useFilterFields, useSavedViews, type FilterTree } from "@/api/views";
 import { FilterTreeEditor } from "@/components/FilterBuilder";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { kindOf, WIDGET_KINDS } from "./widgetLibrary";
 
-const MEASURES = ["count", "share", "avg_days"] as const;
-const CHARTS = ["none", "bar", "donut"] as const;
+const MEASURES = ["count", "share", "avg_days", "overdue_share"] as const;
+const CHARTS = ["none", "bar", "donut", "list", "map"] as const;
 
 /** Settings, Dashboard, custom metric widgets (contract 0.15.594): the list, "Custom metric..." (add) and Remove. Own save, reason and audit row. */
 export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAddClose: () => void }) {
@@ -24,8 +25,10 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
   const [chart, setChart] = useState<(typeof CHARTS)[number]>("none");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [sla, setSla] = useState("30");
   const [removing, setRemoving] = useState<string | null>(null);
   const fields = useFilterFields(reg ? `register-${reg}` : "", !!reg);
+  const views = useSavedViews(reg ? `register-${reg}` : "");
   if (!q.data) return null;
   const s = q.data;
   const dates = (fields.data?.items ?? []).filter((f) => f.type === "date");
@@ -33,11 +36,11 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
     const d = regs.data?.find((x) => x.register_key === k);
     return d ? (i18n.language === "ar" && d.name_ar) || d.name_en : k;
   };
-  const invalid = !name.en.trim() || !reg || (measure === "avg_days" && (!from || !to || from === to)) || s.items.length >= 30;
-  const reset = () => { setName({ en: "", ar: "" }); setReg(""); setTree({ op: "and", items: [] }); setMeasure("count"); setChart("none"); setFrom(""); setTo(""); };
+  const invalid = !name.en.trim() || !reg || (measure === "avg_days" && (!from || !to || from === to)) || (measure === "overdue_share" && !(Number.isInteger(Number(sla)) && Number(sla) >= 1 && Number(sla) <= 365)) || s.items.length >= 30;
+  const reset = () => { setName({ en: "", ar: "" }); setReg(""); setTree({ op: "and", items: [] }); setMeasure("count"); setChart("none"); setFrom(""); setTo(""); setSla("30"); };
   const item = (): CustomWidget => ({
     code: nextCustomCode(s.items), name_en: name.en.trim(), name_ar: name.ar.trim(), register_key: reg, ...(tree.items.length ? { filter: tree } : {}),
-    measure, date_from: measure === "avg_days" ? from : null, date_to: measure === "avg_days" ? to : null, chart,
+    measure, date_from: measure === "avg_days" ? from : null, date_to: measure === "avg_days" ? to : null, ...(measure === "overdue_share" ? { sla_days: Number(sla) } : {}), chart,
   });
   const save = (items: CustomWidget[], reason: string, done: () => void) =>
     set.mutate({ version: s.version, body: { items, reason } }, { onSuccess: () => { toast(t("settings.audited")); done(); } });
@@ -75,12 +78,30 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
               <input className="input mt-1" maxLength={80} dir="rtl" data-testid="custom-widget-name-ar" value={name.ar} onChange={(e) => setName({ ...name, ar: e.target.value })} />
             </label>
           </div>
+          <label className="block text-sm" title={t("customWidgets.kind_hint")}>{t("customWidgets.kind_label")}
+            <select className="input mt-1" data-testid="custom-widget-kind" value={kindOf(measure, chart)?.id ?? ""}
+              onChange={(e) => { const k = WIDGET_KINDS.find((x) => x.id === e.target.value); if (k) { setMeasure(k.measure); setChart(k.chart); } }}>
+              <option value="">{t("customWidgets.kind.custom")}</option>
+              {WIDGET_KINDS.map((k) => <option key={k.id} value={k.id}>{t(`customWidgets.kind.${k.id}`)}</option>)}
+            </select>
+          </label>
           <label className="block text-sm" title={t("customWidgets.register_hint")}>{t("customWidgets.register")}
             <select className="input mt-1" data-testid="custom-widget-register" value={reg} onChange={(e) => { setReg(e.target.value); setTree({ op: "and", items: [] }); setFrom(""); setTo(""); }}>
               <option value="">{t("customWidgets.pick")}</option>
               {(regs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language === "ar" && d.name_ar) || d.name_en}</option>)}
             </select>
           </label>
+          {reg && (views.data?.items ?? []).some((v) => v.filters.advanced) && (
+            <label className="block text-sm" title={t("customWidgets.view_hint")}>{t("customWidgets.view_label")}
+              <select className="input mt-1" data-testid="custom-widget-view" value="" onChange={(e) => {
+                const v = (views.data?.items ?? []).find((x) => x.id === e.target.value);
+                if (v?.filters.advanced) setTree(v.filters.advanced as FilterTree);
+              }}>
+                <option value="">{t("customWidgets.view_pick")}</option>
+                {(views.data?.items ?? []).filter((v) => v.filters.advanced).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+            </label>
+          )}
           {reg && fields.data && (
             <div className="space-y-1" data-testid="custom-widget-filter">
               <p className="text-sm font-semibold">{t("customWidgets.filter")}</p>
@@ -99,6 +120,11 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
               </select>
             </label>
           </div>
+          {measure === "overdue_share" && (
+            <label className="block text-sm" title={t("customWidgets.sla_days_hint")}>{t("customWidgets.sla_days")}
+              <input type="number" min={1} max={365} className="input mt-1 w-28" data-testid="custom-widget-sla-days" value={sla} onChange={(e) => setSla(e.target.value)} />
+            </label>
+          )}
           {measure === "avg_days" && (
             <div className="grid gap-3 sm:grid-cols-2">
               {([["from", from, setFrom], ["to", to, setTo]] as const).map(([k, val, fn]) => (
