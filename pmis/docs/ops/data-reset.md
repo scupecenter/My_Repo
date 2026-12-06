@@ -434,6 +434,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| inbound_sources | KEEP | Inbound integrations configuration (4084). |
+| inbound_keys | KEEP | Inbound integration keys (4084). |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -482,6 +484,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| inbound_requests | KEEP | Inbound request log (4084, append-only). |
+| inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |
 
 ### MIXED
 

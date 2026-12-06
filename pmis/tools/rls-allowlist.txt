@@ -81,3 +81,4 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC, definer functions only (4084_inbound_integrations)
 inbound_keys # inbound integration keys; definer functions only (4084_inbound_integrations)
 inbound_requests # inbound request log; definer functions only (4084_inbound_integrations)
+inbound_proposals # inbound intake proposals; definer functions only (4085_inbound_extensions)
