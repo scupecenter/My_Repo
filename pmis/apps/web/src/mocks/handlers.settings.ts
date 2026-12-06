@@ -709,7 +709,35 @@ const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 
+// Report2 F5/F6/F7 coverage mock: badges, SQL-only keys and backend doors without UI.
+const coverageDoors = [
+  { door: 'delivery_retry', kind: 'sql', ui_route: null, label_en: 'Delivery retry', label_ar: 'إعادة محاولة التسليم' },
+  { door: 'automation_health_json', kind: 'sql', ui_route: '/settings/data/health', label_en: 'Automation health', label_ar: 'صحة الأتمتة' },
+];
+const coverageView = () => ({
+  switches: { items: [
+    { key: 'observability.client_errors', description: 'Client error receiver', on: true, badge_en: 'On', badge_ar: 'مفعّل', default: 'off' },
+    { key: 'mail.enabled', description: 'Mail sending', on: false, badge_en: 'Off', badge_ar: 'معطّل', default: 'off' },
+  ] },
+  settings: { total: 2, sql_only: 1, items: [
+    { key: 'legacy.sql_only_key', description: 'SQL-only example', page_route: null, sql_only: true },
+    { key: 'mail.enabled', description: 'Mail sending', page_route: '/settings/alerts/mail', sql_only: false },
+  ] },
+  backend: { total: coverageDoors.length, without_ui: coverageDoors.filter((d) => !d.ui_route).length, items: coverageDoors },
+});
+
 export const settingsHandlers = [
+  http.get(`${B}/settings/coverage`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(coverageView()); }),
+  http.post(`${B}/settings/coverage/backend-doors`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ door?: string; kind?: string; ui_route?: string; label_en?: string; label_ar?: string; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!b.door?.trim() || !b.label_en?.trim() || !b.label_ar?.trim() || !['api', 'sql', 'job'].includes(b.kind ?? '')) return fields({ path: '/door', code: 'required' });
+    const row = { door: b.door.trim(), kind: b.kind!, ui_route: b.ui_route?.trim() || null, label_en: b.label_en.trim(), label_ar: b.label_ar.trim() };
+    const i = coverageDoors.findIndex((d) => d.door === row.door);
+    if (i >= 0) coverageDoors[i] = row; else coverageDoors.push(row);
+    return HttpResponse.json({ backend: coverageView().backend });
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
