@@ -8,7 +8,7 @@ export const RULE_TONES = ['red', 'amber', 'green', 'blue', 'grey'] as const;
 export type RuleTone = (typeof RULE_TONES)[number];
 export const RULE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'scale', 'databar'] as const;
 export type RuleOp = (typeof RULE_OPS)[number];
-export type FormatRule = { id: string; col: string; op: RuleOp; value?: string | number; tone: RuleTone; /** 0.15.1380 (grid Excel b4): the high tone of a `scale` rule (the rule's `tone` is the low one) */ tone2?: RuleTone; scope: 'cell' | 'row' };
+export type FormatRule = { id: string; col: string; op: RuleOp; value?: string | number; tone: RuleTone; /** 0.15.1381 (grid Excel b4): the high tone of a `scale` rule (the rule's `tone` is the low one) */ tone2?: RuleTone; scope: 'cell' | 'row' };
 export const MAX_RULES = 20;
 /** the kind of value a column holds, which decides the conditions offered */
 export type RuleKind = 'number' | 'date' | 'text' | 'list';
@@ -18,7 +18,7 @@ export const OPS_OF: Record<RuleKind, RuleOp[]> = {
   text: ['contains', 'eq', 'ne', 'empty', 'notempty'],
   list: ['eq', 'ne', 'empty', 'notempty'],
 };
-/** 0.15.1380 (grid Excel b4): scale and databar are column visuals, not conditions - they never gate a tone and take no value */
+/** 0.15.1381 (grid Excel b4): scale and databar are column visuals, not conditions - they never gate a tone and take no value */
 export const isVisualOp = (op: RuleOp) => op === 'scale' || op === 'databar';
 export const needsValue = (op: RuleOp) => op !== 'empty' && op !== 'notempty' && !isVisualOp(op);
 /** Tailwind classes of a tone: the app's own status backgrounds and inks */

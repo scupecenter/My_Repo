@@ -318,7 +318,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [editing, setEditing] = useState<{ id: string; col: string } | null>(
     null,
   );
-  // 0.15.1380 (grid Excel c1, XL-4): the range selection of the list (click, then shift-click), copied as spreadsheet text.
+  // 0.15.1381 (grid Excel c1, XL-4): the range selection of the list (click, then shift-click), copied as spreadsheet text.
   // Paste and fill-down land with c2/c3 on the same save path as the one-cell edit.
   const [sel, setSel] = useState<{ a: { r: number; c: number }; b: { r: number; c: number } } | null>(null);
   const [rangeNote, setRangeNote] = useState<{ done: number; skipped: number } | null>(null);
@@ -833,7 +833,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     return cellRule(liveRules, id, x.v, fmtNow, x.shown);
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
-  // 0.15.1380 (grid Excel b4): the color scales and data bars of the person's rules; the range is the loaded rows' (display only, per column)
+  // 0.15.1381 (grid Excel b4): the color scales and data bars of the person's rules; the range is the loaded rows' (display only, per column)
   const fmtRanges: Record<string, { min: number; max: number }> = {};
   for (const rule of liveRules ?? []) {
     if ((rule.op === "scale" || rule.op === "databar") && !fmtRanges[rule.col]) {
@@ -915,7 +915,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     }
   };
 
-  // 0.15.1380 (grid Excel c1): the selected rectangle (rows of the loaded page by the visible columns). The selection lives
+  // 0.15.1381 (grid Excel c1): the selected rectangle (rows of the loaded page by the visible columns). The selection lives
   // on the loaded page only: the list pages at 100, server-sorted, so there are no cross-page ranges.
   const rangeEdit = tbl.display.rangeedit;
   const rect: CellRect | null = sel
@@ -948,7 +948,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     e.clipboardData.setData("text/plain", toTsv(rectCells(items, tbl.cols.length, rect, cellText)));
     e.preventDefault();
   };
-  // 0.15.1380 (grid Excel c2/c3): paste and fill-down write through the register one-cell save, one save per record with
+  // 0.15.1381 (grid Excel c2/c3): paste and fill-down write through the register one-cell save, one save per record with
   // all its pasted fields in the one patch. A cell the person cannot edit (no edit right, a locked row or column, a
   // read-only, computed or non-field column, a text that does not parse) is skipped, never written; the footer counts
   // saved and skipped. The shared core writes `nrows` x `ncols` cells from column rect.c0, starting at row startR.

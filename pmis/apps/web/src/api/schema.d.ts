@@ -29986,7 +29986,7 @@ export interface components {
                 /** @enum {string} */
                 tone: "red" | "amber" | "green" | "blue" | "grey";
                 /**
-                 * @description 0.15.1380: the high tone of a `scale` rule (the rule`s `tone` is the low one); required with `scale`, absent otherwise. Scale and databar are column visuals, not conditions: they take no `value` and their `scope` stays `cell`.
+                 * @description 0.15.1381: the high tone of a `scale` rule (the rule`s `tone` is the low one); required with `scale`, absent otherwise. Scale and databar are column visuals, not conditions: they take no `value` and their `scope` stays `cell`.
                  * @enum {string}
                  */
                 tone2?: "red" | "amber" | "green" | "blue" | "grey";
