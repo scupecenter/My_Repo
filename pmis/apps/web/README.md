@@ -1,8 +1,29 @@
-# Workspace web (phase 1)
+# Workspace web
 
 React 18, TypeScript, Vite, Tailwind (tokens from `design/tokens.css`), TanStack Query, react-router, react-i18next (EN + AR, RTL by `dir` + logical CSS only). Auth is the backend-for-frontend session cookie (ADR 0002): no MSAL and no tokens in the browser. Sign-in is a local Workspace account now (ADR 0012); Microsoft 365 stays in the code behind `VITE_M365_ENABLED`.
 
-Phase 1 screens: app shell (sidebar by `effective.nav`, Ctrl+K palette, language, theme, notifications), one-box login (identifier + password), change password (forced after a temporary one, voluntary from the user menu), step-up by password, New user and Reset password with a show-once temporary password (Users & Roles), first-sign-in employee ID, pending assignment, My Work, Approvals (drawer pane, approve/pass/return with note, bulk with one step-up), employee hover card (`PersonTag`).
+## Screens and routes
+
+The route table is `src/App.tsx` (the source of truth; this list is a map). Each screen lives in `src/pages/` and shows only what `effective.nav` and the caller's grants allow.
+
+| Area | Routes |
+|---|---|
+| Sign-in and account | `/login`, `/forgot-password`, `/reset-password`, `/invite/:token`, `/change-password`, `/profile`, `/step-up-done`, first-sign-in employee ID and pending-assignment screens |
+| Personal | `/portal`, `/my-work`, `/my-work/daily-plan`, `/approvals`, `/inbox`, `/link-proposals`, `/field`, `/absence`, `/my-labels`, `/whats-new`, `/guide` |
+| Planning and people | `/workload`, `/capacity`, `/status-updates` |
+| Dashboard | `/dashboard`, `/dashboard/shared/:token`, `/dashboard/manual-items` |
+| Sites | `/sites`, `/sites/new`, `/sites/:siteId`, `/menu/:id` |
+| Registers | `/registers/:key`, `/registers/:key/records/:id`, `/registers/:key/batches/:batchId`, `/custom-registers`, `/warehouse`, `/as-built/items` |
+| Companies and reports | `/companies`, `/companies/:id`, `/reports`, `/reports/contractors`, `/finance-hub` |
+| Data entry | `/data-hub`, `/templates`, `/templates/batches/:batchId`, `/templates/master-import`, `/templates/mapping` |
+| Library | `/library`, `/library/forms`, `/library/templates`, `/library/archive`, `/library/archive/:docCode`, `/library/media` |
+| Messages | `/messages`, `/messages/:threadId`, `/admin/announcements`, `/admin/announcements/:id` |
+| Users and access | `/admin/users`, `/admin/users/:userId`, `/admin/online`, `/admin/assignments`, `/admin/roles`, `/admin/profiles`, `/admin/groups`, `/admin/delegation`, `/admin/matrix` |
+| Settings | `/admin/settings/*` and `/settings/*` (one Settings home, tabs in `src/pages/settings/`) |
+| Logs and audit | `/admin/security-log`, `/audit`, `/admin/logs/*` (field changes, online, alerts, job runs, deployments, activity report, mail, system, integrity) |
+
+Shared building blocks: `src/components/` (shell, sidebar, Ctrl+K palette, drawers, tables, map, announcement pop-up), `src/lib/` (helpers), `src/api/` (typed calls per area), `src/content/` (what's new text).
+
 
 ## Run
 
@@ -29,7 +50,7 @@ Hybrid details:
 - The exact method + path patterns that pass through are in one file, `src/mocks/realApi.ts` (`POST /auth/local/login`, `POST /auth/local/password`, `POST /auth/local/step-up`, `GET /auth/session`, `POST /auth/logout`, `GET /me`, `GET /users`, `POST /users`, `GET /users/:id`, `PATCH /users/:id`, `POST /users/:id/password-reset`, `GET /groups`, `GET /groups/:id`, `POST /groups/:id/members`, `DELETE /groups/:id/members/:userId`, and the contract 0.4.0 operations: `GET/POST /departments`, `PATCH /departments/:id`, `PUT /users/:id/org`, `/messages/...`, `/announcements/...`, `GET /me/announcements/pending`). Anything else, for example `/users/:id/assignments`, stays mocked. `GET /users/deleted` and `GET /users/picker` stay mocked too, so the `:id` pattern does not swallow them. MSW uses `passthrough()`.
 - While the real session is authenticated, the mock session is the demo Project Manager so the mocked screens work (`src/mocks/hybrid.ts`); signing out clears it. Mocked screens that ask for step-up are not asked twice.
 - A slim banner (EN/AR) says that other screens show sample data.
-- The service worker file stays in the build, so build with the flags: `VITE_USE_MOCKS=true VITE_REAL_API=auth-users npm run build`.
+- The service worker file stays in a hybrid build, so build with the flags: `VITE_USE_MOCKS=true VITE_REAL_API=auth-users npm run build`. The installer builds the real mode (`VITE_USE_MOCKS=false`, worker file removed, build fails if mock code is found) and builds hybrid only with `GSDN_DEMO=1`.
 - `npm run dev` with `VITE_PROXY_TARGET=https://<server>` forwards `/api` to that server (Vite dev proxy).
 - To end hybrid mode when the API is complete, set `VITE_USE_MOCKS=false`; the list in `realApi.ts` is only for the transition.
 
@@ -51,7 +72,7 @@ These are synthetic and exist only in the mock layer (a normal production build 
 ## Layout
 
 - `src/api/client.ts` typed fetch: problem+json to `ApiError`, `If-Match`, `X-CSRF-Token`, `Idempotency-Key`, and 401 `step_up_required` handling (one shared step-up, then one retry). `src/api/schema.d.ts` is generated.
-- `src/mocks/` handlers for the endpoints phase 1 uses, data from `design/prototype-v2/data.js` style sites and `db/seed/staff-registry.draft.csv`. `POST /auth/local/login` answers the same 401 for every failure (`src/mocks/handlers.auth.ts`); the Microsoft path `GET /auth/login` answers the same shape for any identifier and only echoes `login_hint` when the user typed an email.
+- `src/mocks/` handlers per area (`handlers.*.ts`, one per API area; `handlers.ts` combines them) with seeded sample data from `design/prototype-v2/data.js` style sites and `db/seed/staff-registry.draft.csv`. `POST /auth/local/login` answers the same 401 for every failure (`src/mocks/handlers.auth.ts`); the Microsoft path `GET /auth/login` answers the same shape for any identifier and only echoes `login_hint` when the user typed an email.
 - `src/i18n/{en,ar}.json` all strings. Lint bans physical direction classes (`ml-`, `pr-`, `left-`, `text-right` and so on).
 - `e2e/` Playwright: login errors, My Work, approve with step-up by password, create user + first sign-in change, in EN and AR. `e2e/helpers.ts` has `login(page, account)` and `stepUp(page)`.
 

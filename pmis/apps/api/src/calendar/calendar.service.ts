@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -44,6 +44,8 @@ const patchSchema = z.object({
 const confirmSchema = z.object({ reason, date: isoDate.optional() }).strict();
 
 const confirmationSchema = z.object({ reason, confirmed: z.boolean() }).strict();
+const reminderDaysSchema = z.object({ reason, reminder_days: z.number().int().min(1).max(90) }).strict();
+const engineSchema = z.object({ reason, enabled: z.boolean() }).strict();
 
 interface ConfirmationJson {
   confirmed: boolean;
@@ -209,6 +211,38 @@ export class CalendarService {
     const b = parse(confirmationSchema, raw);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_calendar_confirmation(${b.confirmed}::boolean, ${b.reason}::text, ${version}::int)`);
     return this.confirmation();
+  }
+
+  /** GET /settings/calendar/engine (every signed-in user): the ENG-28 switch of the shared calendar engine (3150). */
+  async getEngine(): Promise<{ enabled: boolean; version: number; can_edit: boolean }> {
+    const r = await this.db.tx.$queryRaw<{ j: { enabled: boolean; version: number; can_edit: boolean } }[]>(Prisma.sql`SELECT calendar_engine_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/calendar/engine: a calendars admin, a reason, If-Match; audited by the database (calendar_engine_update). */
+  async setEngine(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    void auth;
+    await this.access.requireAdmin('calendars', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(engineSchema, raw);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_calendar_engine(${b.enabled}::boolean, ${b.reason}::text, ${version}::int)`);
+    return this.getEngine();
+  }
+
+  /** GET /settings/calendar/reminder-days (every signed-in user): the days before a tentative holiday that the daily job reminds (0849, B-025). */
+  async reminderDays(): Promise<{ reminder_days: number }> {
+    const r = await this.db.tx.$queryRaw<{ d: number | null }[]>(Prisma.sql`
+      SELECT coalesce((calc_setting('calendar.tentative_reminder_days', '14'::jsonb) #>> '{}')::integer, 14) AS d`);
+    return { reminder_days: r[0]?.d ?? 14 };
+  }
+
+  /** PUT /settings/calendar/reminder-days: a calendars admin, a reason and an audit row (the database checks both). */
+  async setReminderDays(raw: unknown): Promise<{ reminder_days: number }> {
+    await this.access.requireAdmin('calendars', 'edit');
+    const b = parse(reminderDaysSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ r: { reminder_days: number } }[]>(Prisma.sql`
+      SELECT admin_set_cal_reminder_days(${b.reminder_days}::int, ${b.reason}::text) AS r`);
+    return r[0]!.r;
   }
 
   private async one(id: string): Promise<HolidayRow | undefined> {
