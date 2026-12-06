@@ -6,7 +6,7 @@ import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
 import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
@@ -27,7 +27,7 @@ import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
 import { applyAppearance } from '@/lib/appearance';
 import { API_BASE } from '@/api/client';
-import { PALETTE_HIDDEN_KEY, sanitizeUiNav, withoutHidden, type UiNav } from '@/lib/sidebarPrefs';
+import { PALETTE_HIDDEN_KEY, sanitizeUiNav, withOrgHidden, withoutHidden, type UiNav } from '@/lib/sidebarPrefs';
 import { useUpdateMyProfile } from '@/api/profile';
 import { applyBrand } from '@/lib/brands';
 import { ExportDialog } from './ExportDialog';
@@ -130,6 +130,9 @@ function ShellFrame() {
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
   // (pmis.nav.favs) move into the profile once, so they follow the user to every device.
   const side: UiNav = sanitizeUiNav(me.data?.user.ui_prefs?.sidebar ?? {});
+  // the screens an admin hid for everyone (ui.features menu): shown to nobody in the menu and the palette, access is unchanged (the rights filter decides)
+  const orgHidden = useUiFeatures().menu?.hidden;
+  const sideShown: UiNav = useMemo(() => withOrgHidden(side, orgHidden), [side, orgHidden]);
   const updateProfile = useUpdateMyProfile();
   const savePins = (pins: string[]) => {
     const v = me.data?.user.version;
@@ -175,7 +178,7 @@ function ShellFrame() {
   useEffect(() => { if (barOn) document.documentElement.setAttribute('data-tabbar', ''); else document.documentElement.removeAttribute('data-tabbar'); return () => document.documentElement.removeAttribute('data-tabbar'); }, [barOn]);
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
-  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'timesheet' || timeOn));
+  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), sideShown)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'timesheet' || timeOn));
   const pending = notes.data?.unread_count ?? 0;
   const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
@@ -258,7 +261,7 @@ function ShellFrame() {
         onFocus={auto ? () => setHover(true) : undefined} onBlur={auto ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false); } : undefined}
         className={`side-scope ${auto ? 'fixed start-0 z-40' : 'sticky'} top-0 hidden h-screen shrink-0 flex-col border-e border-line bg-side md:flex`}>
         {brand}
-        <SidebarBody items={sideItems} compact={rail} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} side={side} onPinsChange={savePins} />
+        <SidebarBody items={sideItems} compact={rail} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} side={sideShown} onPinsChange={savePins} />
         {/* the sample-data label only in the pure mock build (P0 of the 2026-11-17 audit: it also showed against the real server) */}
         {!rail && import.meta.env.VITE_USE_MOCKS === 'true' && !HYBRID && <div className="border-t border-line px-4 py-3 text-xs text-faint">Synthetic data</div>}
         {!rail && <SidebarSplitter width={width} onChange={resize} asideRef={asideRef} />}
@@ -272,7 +275,7 @@ function ShellFrame() {
               <div className="flex items-center gap-2 px-4 py-4 font-bold">{brandMark}{t('app.name')}</div>
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
-            <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
+            <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={sideShown} onPinsChange={savePins} />
           </div>
         </div>
       )}
