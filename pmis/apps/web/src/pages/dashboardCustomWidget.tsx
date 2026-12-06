@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { useCustomWidgetValue } from "@/api/customWidgets";
 import { QueryFallback } from "@/components/States";
 import { Card } from "./dashboardBits";
@@ -24,9 +25,12 @@ export function CustomWidgetCard({ code, title }: { code: string; title: string 
       ) : (
         <div className="space-y-3">
           <p title={t(`dash.custom.hint.${v.measure}`)}>
-            <b className="tnum text-3xl" data-testid={`dash-custom-${code}-value`}>
-              {v.value === null ? "-" : v.unit === "pct" ? `${v.value}%` : v.value}
-            </b>
+            {/* LNK-22 (0.15.4092): the number drills down to the exact records behind it (the register list with the widget filter). */}
+            <Link to={v.href} className="hover:underline" data-testid={`dash-custom-${code}-link`} title={t("dash.custom.view_records")}>
+              <b className="tnum text-3xl" data-testid={`dash-custom-${code}-value`}>
+                {v.value === null ? "-" : v.unit === "pct" ? `${v.value}%` : v.value}
+              </b>
+            </Link>
             {v.unit === "days" && v.value !== null && <span className="ms-1 text-sm text-mute">{t("dash.custom.days")}</span>}
           </p>
           <p className="text-xs text-mute">{t("dash.custom.of", { matching: v.matching, total: v.total })}</p>
@@ -38,7 +42,7 @@ export function CustomWidgetCard({ code, title }: { code: string; title: string 
             <ul className="space-y-1 text-sm" data-testid={`dash-custom-${code}-states`}>
               {v.by_state.map((x) => (
                 <li key={x.state} className="flex items-center gap-2" title={`${x.state}: ${x.count}`}>
-                  <span className="w-28 truncate">{x.state}</span>
+                  <Link to={x.href} className="flex w-28 truncate hover:underline" data-testid={`dash-custom-${code}-state-${x.state}`}>{x.state}</Link>
                   {v.chart === "bar" && <span className="h-2 rounded bg-accent" style={{ width: `${total ? (100 * x.count) / total : 0}%`, minWidth: 2 }} />}
                   <b className="tnum">{x.count}</b>
                 </li>

@@ -34,5 +34,8 @@ describe('Dashboard: custom metric widgets (0.15.594)', () => {
     renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /></Routes>, { route: '/dashboard' });
     expect(await screen.findByTestId('dash-custom-custom_1', {}, { timeout: 8000 })).toHaveTextContent('Open items');
     expect(await screen.findByTestId('dash-custom-custom_1-value')).toHaveTextContent('17');
+    // LNK-22 (0.15.4092): the number links to the register list behind it
+    const link = await screen.findByTestId('dash-custom-custom_1-link');
+    expect(link).toHaveAttribute('href', expect.stringContaining('/registers/'));
   }, 45_000);
 });

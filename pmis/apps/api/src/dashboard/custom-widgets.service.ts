@@ -87,7 +87,13 @@ export class CustomWidgetsService {
     const w = ((all.items as CustomWidget[]) ?? []).find((x) => x.code === code);
     if (!w) throw problems.notFound("The widget does not exist.");
     const def = (await this.db.tx.$queryRaw<{ module_key: string }[]>`SELECT module_key FROM register_definitions WHERE register_key = ${w.register_key} AND is_active AND enabled`)[0];
-    const head = { code: w.code, name_en: w.name_en, name_ar: w.name_ar, register_key: w.register_key, measure: w.measure, chart: w.chart };
+    // LNK-22 (0.15.4092): the drilldown. The card number links to the register list filtered by the widget's own filter tree (the
+    // register list reads the tree from the URL as `adv` and compiles it server-side against the same whitelist), each state row to
+    // the same list narrowed to its state: the click lands on the exact records behind the number.
+    const qs = w.filter ? `?adv=${encodeURIComponent(JSON.stringify(w.filter))}` : "";
+    const href = `/registers/${w.register_key}${qs}`;
+    const stateHref = (state: string) => `${href}${w.filter ? "&" : "?"}state=${encodeURIComponent(state)}`;
+    const head = { code: w.code, name_en: w.name_en, name_ar: w.name_ar, register_key: w.register_key, measure: w.measure, chart: w.chart, href };
     if (!def) return { ...head, available: false, reason: "register_unavailable", value: null, unit: null, matching: 0, total: 0, by_state: [] };
     const regs = await this.access.regions(def.module_key, "view");
     if (Array.isArray(regs) && regs.length === 0) return { ...head, available: false, reason: "no_access", value: null, unit: null, matching: 0, total: 0, by_state: [] };
@@ -121,7 +127,7 @@ export class CustomWidgetsService {
       const st = await this.db.tx.$queryRaw<{ state: string; n: bigint }[]>(Prisma.sql`
         SELECT r.state AS state, count(*) AS n FROM register_records r LEFT JOIN sites s ON s.id = r.site_id ${compiled.joins}
         WHERE ${scope} AND ${match} GROUP BY r.state ORDER BY count(*) DESC, r.state`);
-      by_state = st.map((x) => ({ state: x.state, count: Number(x.n) }));
+      by_state = st.map((x) => ({ state: x.state, count: Number(x.n), href: stateHref(x.state) }));
     }
     const round1 = (n: number) => Math.round(n * 10) / 10;
     let value: number | null;
