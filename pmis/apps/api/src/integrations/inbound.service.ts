@@ -153,7 +153,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
    */
   async receive(code: string, ip: string | null, headers: Record<string, string | string[] | undefined>, rawBody: Buffer | undefined): Promise<InboundResult> {
     const unauthorised: InboundResult = { http: 401, body: { code: "unauthenticated", detail: "Not accepted." } };
-    const wait = this.limiter.hit(`inbound:${ip ?? "unknown"}`, PER_IP_PER_MINUTE);
+    const wait = await this.limiter.hit(`inbound:${ip ?? "unknown"}`, PER_IP_PER_MINUTE);
     if (wait) return { http: 429, body: { code: "rate_limited", retry_after: wait } };
     if (!/^[a-z][a-z0-9_-]{2,39}$/.test(code) || !rawBody || rawBody.length === 0) return unauthorised;
     const h = (n: string): string | undefined => {
