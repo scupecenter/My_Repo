@@ -239,6 +239,28 @@ export const contractBoq: RegisterDefinition = {
   ],
 };
 
+// FT2-08 (migration 8262): Site Daily Log.
+export const siteDailyLog: RegisterDefinition = {
+  register_key: 'site_daily_log', name_en: 'Site Daily Log', name_ar: 'يومية الموقع', module_key: 'site_daily_log', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('log_date', 'Log Date', 'تاريخ اليومية', 'date', 'Day', { required: true, in_list: true }),
+    F('weather', 'Weather', 'الطقس', 'list', 'Day', { in_list: true, options: ['Clear', 'Cloudy', 'Rain', 'Wind', 'Dust', 'Heat'] }),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Day', { in_list: true }),
+    F('workers_count', 'Workers on Site', 'عدد العمال', 'number', 'People', { in_list: true }),
+    F('supervisors_count', 'Supervisors on Site', 'عدد المشرفين', 'number', 'People'),
+    F('equipment_on_site', 'Equipment on Site', 'المعدات في الموقع', 'text', 'People'),
+    F('work_done', 'Work Done', 'العمل المنجز', 'text', 'Work', { required: true, in_list: true }),
+    F('work_planned', 'Work Planned Next', 'العمل المخطط التالي', 'text', 'Work'),
+    F('delay_reason', 'Delay Reason', 'سبب التأخير', 'list', 'Work', { in_list: true, options: ['None', 'Weather', 'Access', 'Material', 'Manpower', 'Permit', 'Design', 'Other'] }),
+    F('delay_hours', 'Delay Hours', 'ساعات التأخير', 'number', 'Work'),
+    F('safety_note', 'Safety Note', 'ملاحظة السلامة', 'text', 'Safety'),
+    F('visitors', 'Visitors', 'الزوار', 'text', 'Safety'),
+    F('issue_record_id', 'Issue', 'المشكلة', 'text', 'Links'),
+    F('incident_record_id', 'Incident', 'الحادث', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 // GR-4 (migration 1137): Warranty / DLP Tracker.
 export const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -339,7 +361,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, siteDailyLog, invoices, deliverables, toolsEquipment,
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
@@ -358,6 +380,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+  site_daily_log: 'TPL-SITE-DAILY-LOG',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
 
