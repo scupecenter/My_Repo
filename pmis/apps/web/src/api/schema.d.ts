@@ -11512,6 +11512,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/holders/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who holds each of up to 200 things (0.15.4813)
+         * @description 0.15.4813. The answer of `getHolder` for a list, in one call. Unknown or invisible ids are left out of `items`; the caller's region rules apply per id. 400 when `refs` is empty, longer than 200 or not ids.
+         */
+        get: operations["getHolders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/holders/{kind}/{ref}": {
         parameters: {
             query?: never;
@@ -52143,6 +52163,36 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getHolders: {
+        parameters: {
+            query: {
+                /** @description Comma separated ids (1 to 200). */
+                refs: string;
+            };
+            header?: never;
+            path: {
+                kind: "task" | "register_record" | "daily_plan";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The holders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Holder"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getHolder: {

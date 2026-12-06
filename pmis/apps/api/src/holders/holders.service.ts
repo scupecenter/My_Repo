@@ -23,4 +23,13 @@ export class HoldersService {
     if (!rows[0]) throw problems.notFound('There is no such thing to hold, or it is not visible to you.');
     return rows[0];
   }
+
+  /** U-20 rest (migration 4813): the same answer for up to 200 things in one call. Things that are unknown or not visible are left out. */
+  async many(kind: string, refsCsv: string): Promise<{ items: Holder[] }> {
+    if (!(KINDS as readonly string[]).includes(kind)) throw problems.notFound('There is no such thing to hold.');
+    const refs = [...new Set(refsCsv.split(',').map((x) => x.trim()).filter(Boolean))];
+    if (refs.length === 0 || refs.length > 200 || !refs.every((r) => uuid.safeParse(r).success)) throw problems.badRequest('refs is 1 to 200 ids.');
+    const items = await this.db.tx.$queryRaw<Holder[]>(Prisma.sql`SELECT * FROM holders_of(${kind}::text, ${refs}::uuid[])`);
+    return { items };
+  }
 }
