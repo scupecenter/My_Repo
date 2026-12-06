@@ -118,7 +118,7 @@ export class MasterImportService {
   async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`import:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
@@ -378,7 +378,7 @@ export class MasterImportService {
   async apply(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`import:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });

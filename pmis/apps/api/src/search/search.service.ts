@@ -63,7 +63,7 @@ export class SearchService {
   async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[] }> {
     const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`search:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
@@ -118,7 +118,7 @@ export class SearchService {
   async lookupSiteIds(auth: AuthContext, body: unknown): Promise<{ found: unknown[]; not_found: string[] }> {
     const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`search:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });

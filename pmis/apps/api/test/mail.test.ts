@@ -279,7 +279,7 @@ describe('security alerts and notifications by mail', () => {
     const got = (await deliveredTo(admin.email)).filter((m) => m.text.includes(alert.id));
     expect(got).toHaveLength(1);
     expect(got[0]!.subject).toBe('[PMIS] HIGH security alert: The System Admins changed');
-    expect(got[0]!.text).toContain(`https://pmis.aljeel.test/admin/security-alerts?id=${alert.id}`);
+    expect(got[0]!.text).toContain(`https://pmis.aljeel.test/admin/logs/alerts?id=${alert.id}`);
     expect(got[0]!.text).toContain('Rule: admin_set_changed');
     expect(got[0]!.text).not.toContain('do-not-mail');
     const rows = await db.query(`SELECT count(*) FROM mail_outbox WHERE kind = 'security_alert' AND source ->> 'alert_id' = $1`, [alert.id]);

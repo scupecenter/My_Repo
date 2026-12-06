@@ -390,19 +390,30 @@ export class InvitationsService {
     fn: () => Promise<T | null>,
   ): Promise<T> {
     const key = `invite:ip:${ip ?? "unknown"}`;
-    const wait = this.limiter.progressiveWait(
-      key,
-      loginLimits().perIp,
-      loginLimits().windowMs,
-      loginLimits().baseSeconds,
-      loginLimits().maxSeconds,
-    );
-    if (wait) throw problems.rateLimited(wait);
+    // Reserved before the first await, so parallel attempts from one address count as failures until they end.
     const release = this.limiter.progressiveBegin(key);
+    let wait = 0;
+    try {
+      wait = await this.limiter.progressiveWait(
+        key,
+        loginLimits().perIp,
+        loginLimits().windowMs,
+        loginLimits().baseSeconds,
+        loginLimits().maxSeconds,
+        1,
+      );
+    } catch (e) {
+      release();
+      throw e;
+    }
+    if (wait) {
+      release();
+      throw problems.rateLimited(wait);
+    }
     try {
       const r = await fn();
       if (r === null) {
-        this.limiter.progressiveFail(key, loginLimits().windowMs);
+        await this.limiter.progressiveFail(key, loginLimits().windowMs);
         throw InvitationsService.invalid();
       }
       return r;

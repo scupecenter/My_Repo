@@ -75,7 +75,7 @@ export class GuestAccessService {
   /** POST /guests: creates the local account (temporary password returned once) and makes it a guest in the same transaction. */
   async create(auth: AuthContext, raw: unknown): Promise<{ guest: GuestDto; temporary_password: string }> {
     const b = parse(createBody, raw);
-    const wait = this.limiter.hit(`guest-access:${auth.user.id}`, GUESTS_PER_MINUTE);
+    const wait = await this.limiter.hit(`guest-access:${auth.user.id}`, GUESTS_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const cfg = await this.getSetting(); // refuses a caller who is not a System Admin

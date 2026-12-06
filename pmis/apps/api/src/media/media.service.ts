@@ -317,7 +317,7 @@ export class MediaService {
     // SEC-2: only making a thumbnail costs; one already made is served above without counting. Per person, per minute, set in Settings > Security > Limits (0 = no limit).
     const perMinute = limit('media.thumbnails_per_minute');
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`thumb:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`thumb:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'thumbnail_rate_limited', { limit: perMinute, kind }, auth.user.id);
         // commit: the refusal must keep its System Log row (the request ends in an error, which otherwise rolls the transaction back)
