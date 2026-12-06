@@ -20,7 +20,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
 INSERT INTO register_definitions (register_key, name_en, name_ar, module_key, kind, site_scoped, multiple_per_site, record_types, approval_levels, rules, enabled, sort_order) VALUES
-  ('rate_cards', 'Rate Cards', 'قوائم الأسعار', 'rate_cards', 'register', false, true, ARRAY[]::text[], 2, '{}'::jsonb, true, 223)
+  ('rate_cards', 'Rate Cards', 'قوائم الأسعار', 'rate_cards', 'register', false, true, ARRAY[]::text[], 2, '{}'::jsonb, true, 225)
 ON CONFLICT (register_key) DO NOTHING;
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
