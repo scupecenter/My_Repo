@@ -429,8 +429,18 @@ BEGIN
   END IF;
   SELECT * INTO row FROM public.esign_envelopes WHERE external_id = btrim(p_json->>'external_id') FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF row.status IN ('completed', 'voided', 'expired') AND row.status <> v_status THEN
+  -- Replay closure: terminal states (incl. declined) never change; status never regresses; same status is a no-op.
+  IF row.status IN ('completed', 'declined', 'voided', 'expired') AND row.status <> v_status THEN
     PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'The envelope is already closed.'));
+  END IF;
+  IF row.status = v_status
+     AND COALESCE(NULLIF(btrim(COALESCE(p_json->>'certificate_ref', '')), ''), row.certificate_ref) IS NOT DISTINCT FROM row.certificate_ref
+     AND COALESCE(NULLIF(btrim(COALESCE(p_json->>'signed_document_ref', '')), ''), row.signed_document_ref) IS NOT DISTINCT FROM row.signed_document_ref THEN
+    RETURN public.esign_envelope_json(row);
+  END IF;
+  IF (CASE row.status WHEN 'draft' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 ELSE 3 END)
+     > (CASE v_status WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 ELSE 3 END) THEN
+    PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'The envelope status cannot go backwards.'));
   END IF;
   UPDATE public.esign_envelopes SET status = v_status,
     certificate_ref = COALESCE(NULLIF(btrim(COALESCE(p_json->>'certificate_ref', '')), ''), certificate_ref),

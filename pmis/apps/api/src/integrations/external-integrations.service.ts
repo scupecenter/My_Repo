@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -399,10 +399,10 @@ export class ExternalIntegrationsService {
       external_id: body.external_id, external_key: body.external_key,
       entity_type: body.entity_type, local_id: body.local_id,
       external_version: body.external_version, base_version: body.base_version,
-      dedup_key: delivery ?? (typeof body.event_id === 'string' ? body.event_id : ''),
+      // Replay closure: the dedup key is bound to the signed bytes, never to the unsigned delivery header.
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
       payload: (body.payload as Json) ?? {},
     };
-    if (!payload.dedup_key) throw problems.badRequest('A delivery or event id is required.');
     return this.door(Prisma.sql`SELECT sync_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`);
   }
 
