@@ -14,10 +14,10 @@ async function login(page: Page, id: string, pw: string) {
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/ops-${name}.png`, fullPage: true });
 
 async function save(page: Page, reason: string) {
-  await page.getByTestId('oplimits-save').click();
-  await page.getByTestId('oplimits-dialog-reason').fill(reason);
+  await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+  await page.getByTestId('settings-save-bar-reason').fill(reason);
   await shot(page, 'dialog');
-  await page.getByTestId('oplimits-dialog-submit').click();
+  await page.getByTestId('settings-save-bar-save').click();
   // the real door asks for the password again (step-up)
   const pw = page.getByTestId('stepup-password');
   if (await pw.isVisible({ timeout: 5000 }).catch(() => false)) {
@@ -25,7 +25,7 @@ async function save(page: Page, reason: string) {
     await shot(page, 'stepup');
     await page.getByTestId('stepup-continue').click();
   }
-  await expect(page.getByTestId('oplimits-dialog')).toBeHidden({ timeout: 15000 });
+  await expect(page.getByTestId('settings-save-bar')).toHaveCount(0, { timeout: 15000 });
 }
 
 test('admin: /settings index, limits page, change, Arabic, reset; staff: read-only', async ({ page, browser }) => {
