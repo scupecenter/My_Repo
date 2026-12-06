@@ -415,6 +415,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | permit_types | KEEP | Permit types. |
 | snag_types | KEEP | Snag types and photo rules. |
 | snag_severities | KEEP | Snag severities. |
+| field_form_submissions | KEEP | The filled field forms of a site (migration 0667): answers, signature, signer. Kept by data_reset_plan() like the form kinds they follow. |
+| field_form_photos | KEEP | The photo of each ticked check item of a field form (migration 0831). Kept with its submission. |
 | doc_sequences | KEEP | Numbering sequences. |
 | doc_sequence_counters | KEEP | Counters: kept so a number is never issued twice ("Numbers are never reused"). |
 | doc_number_issues | KEEP | Every number issued, also of deleted forms: kept so a number is never reused. |
