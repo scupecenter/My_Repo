@@ -6072,6 +6072,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/entity-locks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether sites and documents can be locked (0.15.1470)
+         * @description 0.15.1470 (migration 1470): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.
+         */
+        get: operations["getEntityLockSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/entity-locks/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "site" | "document";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch locks of sites or documents on or off (0.15.1470)
+         * @description 0.15.1470 (migration 1470, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.
+         */
+        put: operations["putEntityLockSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/alert-rules/{id}/dry-run": {
         parameters: {
             query?: never;
@@ -14014,6 +14056,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/items/{item_id}/serials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Serial numbers of one item (0.15.1492)
+         * @description For per-serial QR labels. Needs the Warehouse view right; rows follow the region rules of the serials. At most 2000, ordered by serial; `truncated` says more exist.
+         */
+        get: operations["listWarehouseItemSerials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/bins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bin or shelf per item per store (0.15.1491)
+         * @description Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.
+         */
+        get: operations["listWarehouseBins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/bins/{item_id}/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the bin of an item in one store (0.15.1491)
+         * @description Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.
+         */
+        put: operations["saveWarehouseBin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/reorder-max/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Optional top stock level of an item (0.15.1491)
+         * @description Needs a reorder limit first. The suggested order quantity is the top level minus the available stock. Admin right in all regions, a reason, If-Match (the limit version), audited.
+         */
+        put: operations["saveWarehouseReorderMax"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/warehouse-bins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether bins per store are on (0.15.1491, System Admin) */
+        get: operations["getWarehouseBinsSetting"];
+        /**
+         * Switch bins per store on or off (0.15.1491, System Admin)
+         * @description A reason and If-Match (the version) are required. Audited.
+         */
+        put: operations["saveWarehouseBinsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entity-locks/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every open lock in one list (0.15.1490)
+         * @description System Admin only. Register locks (0103), entity locks (0565, 1470) and the sites whose workflow locks are switched off (0085). List only; enforcement is unchanged.
+         */
+        get: operations["getLocksOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks": {
         parameters: {
             query?: never;
@@ -14036,7 +14199,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan_row" | "site";
                 field: string;
             };
             cookie?: never;
@@ -14060,7 +14223,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
                 target_id: string;
             };
             cookie?: never;
@@ -16981,6 +17144,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        WarehouseBinsSetting: {
+            enabled: boolean;
+            version: number;
+            updated_at?: string | null;
+            updated_by?: string | null;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -23339,6 +23508,11 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1519: WH-4: QR label buttons (Settings > Screens > Records). Display only, off by default. */
+        UiQrLabels: {
+            registers?: string[];
+            warehouse?: boolean;
+        };
         /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
         UiCalendarFeed: {
             dlp_end?: boolean;
@@ -23414,6 +23588,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            qr_labels?: components["schemas"]["UiQrLabels"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
@@ -23439,6 +23614,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            qr_labels?: components["schemas"]["UiQrLabels"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
@@ -28248,6 +28424,8 @@ export interface components {
             uom: string | null;
             reorder_level: number;
             reorder_qty: number | null;
+            /** @description 0.15.1493: optional top stock level (migration 1491); the suggested order quantity is max_level minus available. Saved with PUT /warehouse/reorder-max/{itemId}. */
+            max_level?: number | null;
             available: number;
             below_reorder: boolean;
             version: number;
@@ -30734,6 +30912,10 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
+        };
+        EntityLockSettings: {
+            site: components["schemas"]["PartialCreditSettings"];
+            document: components["schemas"]["PartialCreditSettings"];
         };
         /** @description 0.12.7 (Q177): Actual / Planned over the items that have a plan, with the share of the weight they cover. */
         PartialPlanIndex: {
@@ -42443,6 +42625,67 @@ export interface operations {
                 "If-Match": components["parameters"]["IfMatch"];
             };
             path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartialCreditSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getEntityLockSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityLockSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putEntityLockSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                kind: "site" | "document";
+            };
             cookie?: never;
         };
         requestBody: {
@@ -56794,10 +57037,256 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listWarehouseItemSerials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The serials. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        truncated: boolean;
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            serial_no: string;
+                            status?: string | null;
+                            site_code?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listWarehouseBins: {
+        parameters: {
+            query?: {
+                item_id?: string;
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bins. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        items: {
+                            /** Format: uuid */
+                            item_id: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                            bin_location: string;
+                            version: number;
+                            updated_at?: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveWarehouseBin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    bin_location: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved bin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        item_id?: string;
+                        /** Format: uuid */
+                        site_id?: string;
+                        bin_location?: string | null;
+                        version?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveWarehouseReorderMax: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    max_level: number | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved top level. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        item_id?: string;
+                        max_level?: number | null;
+                        version?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarehouseBinsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting (off by default). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseBinsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveWarehouseBinsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseBinsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getLocksOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open locks, newest first (at most 1500). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            source: "register" | "entity" | "workflow";
+                            /** @enum {string} */
+                            scope: "record" | "column" | "site_open";
+                            kind: string;
+                            target_id?: string | null;
+                            field?: string | null;
+                            label?: string | null;
+                            reason: string;
+                            at: string;
+                            by?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not a System Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listEntityLocks: {
         parameters: {
             query?: {
-                kind?: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind?: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
             };
             header?: never;
             path?: never;
@@ -56812,6 +57301,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description 0.15.1470: whether locks of sites and documents are switched on in Settings. */
+                        enabled?: {
+                            site?: boolean;
+                            document?: boolean;
+                        };
                         records: {
                             /** Format: uuid */
                             id: string;
@@ -56844,7 +57338,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan_row" | "site";
                 field: string;
             };
             cookie?: never;
@@ -56879,7 +57373,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan_row" | "site";
                 field: string;
             };
             cookie?: never;
@@ -56914,7 +57408,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
                 target_id: string;
             };
             cookie?: never;
@@ -56951,7 +57445,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
                 target_id: string;
             };
             cookie?: never;

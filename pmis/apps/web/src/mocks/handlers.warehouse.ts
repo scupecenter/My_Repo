@@ -12,7 +12,7 @@ const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
 const ITEM_SUP = new Map<string, Map<string, boolean>>();
-const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
+const LIMITS = new Map<string, { level: number; qty: number | null; max?: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
@@ -240,6 +240,8 @@ export const warehouseHandlers = [
     return HttpResponse.json({ item_id: id, supplier_party_id: pid, state: b.state });
   }),
   // Contract 0.15.342: reorder limits and supplier returns.
+  // item 10 (migration 1491): bins per store are off by default
+  http.get(`${B}/warehouse/bins`, () => HttpResponse.json({ enabled: false, items: [] })),
   http.get(`${B}/warehouse/reorder-limits`, ({ request }) => {
     const g = guard(); if (g) return g;
     const below = new URL(request.url).searchParams.get('below') === 'true';
@@ -247,7 +249,7 @@ export const warehouseHandlers = [
       const st = W().stock.find((x) => x.item_id === id), it = W().items.find((x) => x.id === id);
       if (!it) return [];
       const available = st?.available ?? 0;
-      return [{ item_id: id, item_code: it.code, item_name: it.name_en, uom: null, reorder_level: l.level, reorder_qty: l.qty, available, below_reorder: available <= l.level, version: l.n }];
+      return [{ item_id: id, item_code: it.code, item_name: it.name_en, uom: null, reorder_level: l.level, reorder_qty: l.qty, max_level: l.max ?? null, available, below_reorder: available <= l.level, version: l.n }];
     });
     return HttpResponse.json({ items: rows.filter((r) => !below || r.below_reorder) });
   }),
@@ -257,8 +259,18 @@ export const warehouseHandlers = [
     const b = (await request.json()) as { reorder_level: number | null; reorder_qty?: number | null; reason?: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     const id = String(params.id), cur = LIMITS.get(id);
-    if (b.reorder_level === null) LIMITS.delete(id); else LIMITS.set(id, { level: b.reorder_level, qty: b.reorder_qty ?? null, n: (cur?.n ?? 0) + 1 });
+    if (b.reorder_level === null) LIMITS.delete(id); else LIMITS.set(id, { level: b.reorder_level, qty: b.reorder_qty ?? null, max: cur?.max ?? null, n: (cur?.n ?? 0) + 1 });
     return HttpResponse.json({ item_id: id, reorder_level: b.reorder_level, reorder_qty: b.reorder_qty ?? null, version: (cur?.n ?? 0) + 1 });
+  }),
+  http.put(`${B}/warehouse/reorder-max/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { max_level: number | null; reason?: string };
+    const id = String(params.id), cur = LIMITS.get(id);
+    if (!cur) return problem(404, 'not_found', 'Not found');
+    if (!b.reason || b.reason.trim().length < 3 || (b.max_level !== null && b.max_level < cur.level)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/max_level', code: 'out_of_range' }] });
+    LIMITS.set(id, { ...cur, max: b.max_level, n: cur.n + 1 });
+    return HttpResponse.json({ item_id: id, max_level: b.max_level, version: cur.n + 1 });
   }),
   http.get(`${B}/warehouse/rma`, ({ request }) => {
     const g = guard(); if (g) return g;
