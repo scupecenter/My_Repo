@@ -6,6 +6,7 @@ import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { useMe } from '@/api/hooks';
 import { applySidebarOverlay, sanitizeUiNav } from '@/lib/sidebarPrefs';
 import { headingName, NO_PAGE_GROUPS, resolveLayout, type NavSub } from '@/lib/navLayout';
+import { QueryError } from '@/components/States';
 
 /**
  * The page of a menu group (Registers, the Logs...): the same screens the menu lists, as cards, so a parent entry opens its own page like Site Master does. It reads the
@@ -23,7 +24,7 @@ export function MenuGroup() {
   // a group with no page of its own: an old link or bookmark opens its first screen instead
   const firstKey = head ? head.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)).find((k) => items.some((i) => i.key === k)) : undefined;
   if (head && NO_PAGE_GROUPS.includes(head.id) && firstKey) return <Navigate to={items.find((i) => i.key === firstKey)!.to} replace />;
-  if (!head) return navQ.isLoading ? null : <Navigate to="/my-work" replace />;
+  if (!head) return navQ.isLoading ? null : navQ.isError ? <QueryError error={navQ.error} onRetry={() => navQ.refetch()} testid="menu-group-error" /> : <Navigate to="/my-work" replace />;
   const byKey = (k: string) => items.find((i) => i.key === k);
   const label = (n: NavItem) => t(n.key === 'sites' ? 'nav.sites_all' : `nav.${n.key}`);
   const cards = (keys: string[]) => keys.map(byKey).filter((n): n is NavItem => !!n).map((n) => {
