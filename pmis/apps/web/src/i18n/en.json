@@ -4034,6 +4034,8 @@
     "t_approval_escalated": "Approval escalated",
     "t_task_idle": "Task idle",
     "t_due_date": "Due date",
+    "t_overdue": "Overdue",
+    "t_overdue_escalation": "Overdue escalation",
     "t_test_notification": "Test notification",
     "t_level_has_no_holder": "Level has no holder",
     "p_escalation_notice": "Escalated: {{x}}",

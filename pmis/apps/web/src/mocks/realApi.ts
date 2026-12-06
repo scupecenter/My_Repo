@@ -1075,6 +1075,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:x'],
+  ['get', '/settings/due-date-escalation'],
+  ['put', '/settings/due-date-escalation'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
 ] as const;

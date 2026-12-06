@@ -4050,6 +4050,8 @@
     "t_approval_escalated": "تم تصعيد الاعتماد",
     "t_task_idle": "مهمة بلا نشاط",
     "t_due_date": "موعد استحقاق",
+    "t_overdue": "متأخر",
+    "t_overdue_escalation": "تصعيد التأخر",
     "t_test_notification": "إشعار تجريبي",
     "t_level_has_no_holder": "مستوى بلا مسؤول",
     "p_escalation_notice": "تصعيد: {{x}}",
