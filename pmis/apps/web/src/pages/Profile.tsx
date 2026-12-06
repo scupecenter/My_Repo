@@ -237,8 +237,8 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   const revert = () => { setDraft(sanitizeAppearance(p.ui_prefs)); setTheme(p.theme); };
   const preset = (name: keyof typeof APPEARANCE_PRESETS) => {
     const pr = APPEARANCE_PRESETS[name];
-    // a look does not move the notification panel: the personal inbox_* choices stay
-    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}) });
+    // a look does not move the notification panel or the landing page: the personal inbox_* and home_screen choices stay
+    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}), ...(draft.home_screen ? { home_screen: draft.home_screen } : {}) });
     setTheme(pr.theme);
   };
   const dimLabel = (k: AppearanceKey) => t(`appearance.dim.${k}`);

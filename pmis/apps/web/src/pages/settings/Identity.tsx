@@ -6,7 +6,7 @@ import { usePutUiLogo, useSetUiIdentity, useSetUiLogoDisplay, useSetUiLogoEnable
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { BRAND_SWATCHES, BRANDS, type Brand } from '@/lib/brands';
-import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/appearance';
+import { APPEARANCE_DEFAULTS, APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/appearance';
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
@@ -93,7 +93,7 @@ export function Identity() {
             <label key={k} className="block text-sm font-semibold">{t(`appearance.dim.${k}`)}
               <select className="input mt-1 font-normal" data-testid={`identity-def-${k}`} disabled={ro}
                 value={v.defaults[k] ?? ''} onChange={(e) => setDraft({ ...v, defaults: { ...v.defaults, [k]: e.target.value === '' ? undefined : e.target.value } })}>
-                <option value="">{t('identity.defaults_builtin', { name: t(`appearance.opt.${k}.standard`) })}</option>
+                <option value="">{t('identity.defaults_builtin', { name: t(`appearance.opt.${k}.${APPEARANCE_DEFAULTS[k]}`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((opt) => <option key={opt} value={opt}>{t(`appearance.opt.${k}.${opt}`)}</option>)}
               </select>
             </label>
