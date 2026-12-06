@@ -41,6 +41,12 @@ const gecol: RegisterDefinition = {
     F('aat_acceptance_date', 'AAT Acceptance Date', 'تاريخ قبول AAT', 'date', 'Acceptance'), F('docs_approval_date', 'GECOL Docs Approval Date', 'تاريخ اعتماد مستندات GECOL', 'date', 'Acceptance'),
     F('meter_no', 'Meter No.', 'رقم العداد', 'text', 'Meter and power-on'), F('power_on_date', 'Power-On Date (Meter Charging)', 'تاريخ التشغيل (شحن العداد)', 'date', 'Meter and power-on', { in_list: true }),
     F('billing_conversion_date', 'Billing Conversion Date', 'تاريخ تحويل الفوترة', 'date', 'Meter and power-on'),
+    F('grid_sync_status', 'Grid Sync Status', 'حالة مزامنة الشبكة', 'list', 'Grid sync', { in_list: true, options: ['NotConnected', 'Waiting', 'Synced', 'Intermittent', 'OffGrid'] }),
+    F('grid_sync_date', 'First Grid Sync Date', 'تاريخ أول مزامنة للشبكة', 'date', 'Grid sync'),
+    F('grid_checked_date', 'Last Grid Check Date', 'تاريخ آخر فحص للشبكة', 'date', 'Grid sync'),
+    F('grid_supply_kind', 'Supply Type', 'نوع التغذية', 'list', 'Grid sync', { options: ['SinglePhase', 'ThreePhaseLV', 'MediumVoltage'] }),
+    F('grid_load_kva', 'Contracted Load (kVA)', 'الحمل المتعاقد عليه (kVA)', 'number', 'Grid sync'),
+    F('grid_outages', 'Outages This Month', 'عدد الانقطاعات هذا الشهر', 'number', 'Grid sync'),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark', { prefill_from_last: true }),
   ],
 };
