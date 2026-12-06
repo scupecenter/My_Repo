@@ -24,10 +24,10 @@ describe('My records (FT-26)', () => {
     await api.post(`/registers/procurement/records/${c.id}/submit`, { version: c.version });
     renderApp(<Routed />, { route: '/my-records' });
     const created = await screen.findByTestId('my-records-bucket-created');
-    expect(within(created).getByTestId(`my-rec-row-${a.id}`)).toBeInTheDocument();
+    expect(await within(created).findByTestId(`my-rec-row-${a.id}`)).toBeInTheDocument();
     expect(screen.getByTestId('my-records-count-created')).toHaveTextContent('1');
     const assigned = await screen.findByTestId('my-records-bucket-assigned');
-    expect(within(assigned).getByTestId(`my-rec-row-${b.id}`)).toBeInTheDocument();
+    expect(await within(assigned).findByTestId(`my-rec-row-${b.id}`)).toBeInTheDocument();
     expect(screen.getByTestId('my-records-count-assigned')).toHaveTextContent('1');
     const awaiting = await screen.findByTestId('my-records-bucket-awaiting');
     expect(await within(awaiting).findByTestId(`my-rec-row-${c.id}`)).toBeInTheDocument();
