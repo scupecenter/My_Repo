@@ -11358,6 +11358,12 @@
     "hint_calc_milestone_manual": "رموز معالم مثل MS4 مفصولة بفواصل. بقية المعالم تُحسب دون اعتماد خاص بها. الافتراضي {{def}}.",
     "key_calc_gate_lock_exempt_tasks": "مهام لا تقفلها بوابة مغلقة",
     "hint_calc_gate_lock_exempt_tasks": "رموز مهام مفصولة بفواصل؛ الرمز المنتهي بـ * بادئة، مثل C*. الافتراضي {{def}}.",
+    "group_logs": "تفاصيل حقول سجل التدقيق",
+    "group_logs_note": "يتأثر فقط تفصيل الحقول في سجل التدقيق. صف التدقيق وسلسلة التجزئة والقيم قبل وبعد تُكتب كما كانت.",
+    "key_logs_field_changes_ignore_actions": "إجراءات بلا تفصيل حقول",
+    "hint_logs_field_changes_ignore_actions": "أسماء إجراءات، والرمز % أي نص (مثل %export%)، مفصولة بفواصل. الافتراضي {{def}}.",
+    "key_logs_field_changes_ignore_keys": "حقول لا تُعرض كتغيير أبداً",
+    "hint_logs_field_changes_ignore_keys": "أسماء حقول، والرمز * في البداية أو النهاية أي نص (مثل *_hash)، مفصولة بفواصل. الافتراضي {{def}}.",
     "invalid": "قيمة خارج حدودها."
   },
   "fileLimits": {

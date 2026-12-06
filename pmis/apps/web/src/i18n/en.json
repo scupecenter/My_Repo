@@ -11253,6 +11253,12 @@
     "hint_calc_milestone_manual": "Milestone codes such as MS4, separated by commas. All others are calculated with no approval of their own. Default {{def}}.",
     "key_calc_gate_lock_exempt_tasks": "Tasks a closed gate does not lock",
     "hint_calc_gate_lock_exempt_tasks": "Task codes separated by commas; an entry ending in * is a prefix, for example C*. Default {{def}}.",
+    "group_logs": "Audit field details",
+    "group_logs_note": "Only the per-field detail of the Audit Log is affected. The audit row, its hash chain and its before and after values are written as before.",
+    "key_logs_field_changes_ignore_actions": "Actions without per-field detail",
+    "hint_logs_field_changes_ignore_actions": "Action names, % is any text (for example %export%), separated by commas. Default {{def}}.",
+    "key_logs_field_changes_ignore_keys": "Fields never listed as changed",
+    "hint_logs_field_changes_ignore_keys": "Field names, a * at the start or end is any text (for example *_hash), separated by commas. Default {{def}}.",
     "invalid": "A value is outside its limits."
   },
   "fileLimits": {
