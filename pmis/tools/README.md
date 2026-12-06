@@ -14,6 +14,6 @@ Scripts and small programs that support the project. Each folder or file below h
 | [`checks/`](checks/) | CI checks: package licenses, migration mirrors, neutral wording of the live docs. Report-only: `merge-batches.mjs` (check batches of the merge queue). |
 | [`precommit-scan/`](precommit-scan/) | `quick.sh` scans staged changes for secrets; `scan.sh` runs the full scan set on a worktree. |
 | `check-rls.mjs`, `rls-allowlist.txt` | Row-level security coverage guard: every table must have it, or be on the allow list. |
-| `check-register-visibility.mjs`, `register-visibility-baseline.json` | Report-only guard for the cross-register read-visibility rule. |
+| `check-register-visibility.mjs`, `register-visibility-baseline.json`, `test-check-register-visibility.mjs` | Strict CI guard for the cross-register read-visibility rule: a `register_records` reader without a visible region limit needs a baseline entry with a recorded reason; stale entries fail. |
 | `assemble-changelog.mjs` | Prints the changelog fragments, newest first. It never writes `CHANGELOG.md`. |
 | `dev-setup.sh` | Developer and cloud-session setup. |

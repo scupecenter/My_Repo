@@ -1,21 +1,38 @@
 [
-  "contractors/contractors.service.ts#gecolHlcCounts",
-  "custom-registers/custom-registers.service.ts#read",
-  "dashboard/dashboard-extras.service.ts#counterSources",
-  "dashboard/dashboard-extras.service.ts#kpiValuesForJob",
-  "documents/documents.service.ts#recordOwner",
-  "documents/documents.service.ts#syncRecordById",
-  "finance-hub/finance-controls.service.ts#custody",
-  "finance-hub/finance-controls.service.ts#duplicates",
-  "finance-hub/finance-controls.service.ts#match",
-  "logs/logs.service.ts#fieldDtos",
-  "logs/logs.service.ts#visibleChanges",
-  "qc/snags.service.ts#(top level)",
-  "registers/registers.service.ts#baseSelect",
-  "registers/registers.service.ts#comments",
-  "registers/registers.service.ts#dtos",
-  "relations/entity-related.service.ts#read",
-  "views/filter-catalog.service.ts#sites",
-  "warehouse/materials-flow.service.ts#flow",
-  "warehouse/warehouse.service.ts#(top level)"
+  {
+    "key": "custom-registers/custom-registers.service.ts#read",
+    "reason": "Private helper; every caller (list/get/create/update) first passes requireAdmin('fields','edit'). The register_records read is a count subquery per custom register, no record data."
+  },
+  {
+    "key": "documents/documents.service.ts#syncRecordById",
+    "reason": "Internal by-id sync before submit: reads the one record the caller is already submitting (id from the checked register flow) to materialise its document slots; returns nothing to the caller."
+  },
+  {
+    "key": "logs/logs.service.ts#fieldDtos",
+    "reason": "By-id label lookup (register_key only) for field-change rows already returned by log_field_changes_read, which applies the reader rules; no new rows are exposed."
+  },
+  {
+    "key": "logs/logs.service.ts#visibleChanges",
+    "reason": "Filter, not a disclosure: reads register_key/entity_id of already-returned log rows to DROP hidden fields and hidden Financial Advances amounts."
+  },
+  {
+    "key": "qc/snags.service.ts#(top level)",
+    "reason": "SNAG_SELECT SQL fragment; the register_records subqueries are by entity_id of the snag row, and every caller adds its region condition on snags (s.region_id = ANY(regions)) or the by-id region check."
+  },
+  {
+    "key": "registers/registers.service.ts#baseSelect",
+    "reason": "SQL fragment builder; the WHERE is supplied by callers, which pass visibility(regs) from requireRegions(def.module_key,'view') (list/rowFor and siblings)."
+  },
+  {
+    "key": "relations/entity-related.service.ts#read",
+    "reason": "Private reader for related(); the anchor must be readable (requireRegions + regionAllows, else 404) and every returned group is filtered by module view and regionAllows before it reaches the caller, counts included."
+  },
+  {
+    "key": "views/filter-catalog.service.ts#sites",
+    "reason": "Builds filter field definitions; the register_records counts are per-site expression fragments executed by the site list/values queries, which apply the caller's site visibility."
+  },
+  {
+    "key": "warehouse/warehouse.service.ts#(top level)",
+    "reason": "MOVEMENT_SELECT SQL fragment; the register_records subqueries are by entity_id of the movement row, and callers add visible(regs) or their region conditions on wh_movements."
+  }
 ]
