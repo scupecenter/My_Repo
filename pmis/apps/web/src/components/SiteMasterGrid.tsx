@@ -826,7 +826,7 @@ export function SiteMasterGrid({
                             picker={false}
                             aria-label={col.header}
                             data-testid={`${testid}-input-${row.site_code}-${ord}`}
-                            className="h-6 w-full bg-transparent text-xs outline-none"
+                            className="h-6 w-full bg-transparent text-xs outline-none focus-visible:outline focus-visible:outline-2"
                             value={editing.draft}
                             onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
                             onBlur={commit}
@@ -836,7 +836,7 @@ export function SiteMasterGrid({
                             }}
                           />
                         ) : (
-                          <PlainInput type="text" code="field" value={editing.draft} onChange={(nv) => setEditing({ ...editing, draft: nv })} extra={{ autoFocus: true, 'aria-label': col.header, testid: `${testid}-input-${row.site_code}-${ord}`, className: "h-6 w-full bg-transparent text-xs outline-none", onBlur: commit, onKeyDown: (e) => {
+                          <PlainInput type="text" code="field" value={editing.draft} onChange={(nv) => setEditing({ ...editing, draft: nv })} extra={{ autoFocus: true, 'aria-label': col.header, testid: `${testid}-input-${row.site_code}-${ord}`, className: "h-6 w-full bg-transparent text-xs outline-none focus-visible:outline focus-visible:outline-2", onBlur: commit, onKeyDown: (e) => {
                               if (e.key === "Enter") commit();
                               if (e.key === "Escape") setEditing(null);
                             } }} />
