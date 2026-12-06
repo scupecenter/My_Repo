@@ -232,7 +232,6 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.11.0: dashboard follow-up of the owner answers (apps/api: dashboard; migration 0046). Manual Project Status values (Q118), delay periods (Q122).
   ['get', '/project-status/manual-items'],
   ['post', '/project-status/manual-items/:code/values'],
-  ['get', '/reports/site-compare'],
   ['get', '/tasks/:id/delay-periods'],
   ['post', '/tasks/:id/delay-periods'],
   ['post', '/tasks/:id/delay-periods/:periodId/void'],
@@ -900,9 +899,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/field-trips/open'],
   ['get', '/field-trips/status'],
   ['post', '/field-trips/escalate'],
-  ['get', '/dashboard/flow'],
-  ['get', '/settings/dashboard/flow'],
-  ['put', '/settings/dashboard/flow'],
   ['get', '/registers/procurement/records/:id/readiness'],
   ['post', '/list-catalogues/:code/values/import'],
   ['get', '/entity-locks'],
