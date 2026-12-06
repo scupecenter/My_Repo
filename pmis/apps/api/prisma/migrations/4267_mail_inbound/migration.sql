@@ -253,7 +253,7 @@ BEGIN
     EXECUTE replace(def, marker, marker || '''mail_inbound_messages'', ''mail_inbound_attachments'', ');
   END IF;
 END $$;
-GRANT SELECT, DELETE ON public.mail_inbound_addresses, public.mail_inbound_messages, public.mail_inbound_attachments TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.mail_inbound_addresses, public.mail_inbound_messages, public.mail_inbound_attachments TO pmis_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('mail_inbound_applied', 'workflow', NULL,
