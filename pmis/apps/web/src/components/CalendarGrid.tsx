@@ -98,3 +98,32 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
     </div>
   );
 }
+
+/** A move offered by a drag on a CalendarGrid, waiting for the confirm step (N-061). */
+export interface CalMove { label: string; from: string; to: string }
+
+/**
+ * The confirm step of a drag move (N-061): nothing is saved until Move is pressed. With `blocked` the buttons are replaced by a note
+ * (the date of this item cannot be changed by the caller).
+ */
+export function CalendarMoveBar({ testid, move, saving, blocked, onConfirm, onCancel }: {
+  testid: string;
+  move: CalMove;
+  saving: boolean;
+  blocked: string | null;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-2 text-sm" data-testid={`${testid}-move`}>
+      <span>{t('calmove.body', { label: move.label, from: move.from, to: move.to })}</span>
+      <span className="ms-auto flex items-center gap-2">
+        {blocked !== null
+          ? <span className="text-mute" data-testid={`${testid}-move-blocked`}>{blocked}</span>
+          : <button type="button" className="btn btn-accent px-2 py-1" data-testid={`${testid}-move-confirm`} disabled={saving} onClick={onConfirm}>{t('calmove.confirm')}</button>}
+        <button type="button" className="btn px-2 py-1" data-testid={`${testid}-move-cancel`} disabled={saving} onClick={onCancel}>{t('calmove.cancel')}</button>
+      </span>
+    </div>
+  );
+}
