@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
@@ -489,7 +489,7 @@ export const useHideStaffFields = () => {
 export type StaffRow = StaffCard & { notes?: string | null; main_role?: string | null };
 export type StaffListQuery = { q?: string; team?: string; region?: string; status?: string; limit?: number; cursor?: number };
 export const useStaffRegistry = (p: StaffListQuery) =>
-  useQuery({ queryKey: ['staff-registry', p], queryFn: () => api.get<Page<StaffRow> & { page: { total?: number } }>('/staff-registry', { query: { q: p.q || undefined, team: p.team || undefined, region: p.region || undefined, status: p.status || undefined, limit: p.limit ?? 50, cursor: p.cursor || undefined } }) });
+  useQuery({ queryKey: ['staff-registry', p], placeholderData: keepPreviousData, queryFn: () => api.get<Page<StaffRow> & { page: { total?: number } }>('/staff-registry', { query: { q: p.q || undefined, team: p.team || undefined, region: p.region || undefined, status: p.status || undefined, limit: p.limit ?? 50, cursor: p.cursor || undefined } }) });
 export const useCreateStaff = () => {
   const qc = useQueryClient();
   return useMutation<StaffRow, ApiError, Record<string, unknown> & { reason: string }>({
