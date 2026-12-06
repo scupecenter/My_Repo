@@ -6879,6 +6879,28 @@
     "range": "Numbers from {{min}} to {{max}}.",
     "order": "Green must not be below amber."
   },
+  "impact": {
+    "title": "What this change affects",
+    "loading": "Counting what this change affects...",
+    "unavailable": "The preview could not be read. The save works as before.",
+    "idle_summary": "{{open}} open tasks. Idle now: {{now}}. Idle with this value: {{after}}.",
+    "idle_change": "Newly idle: {{added}}. No longer idle: {{removed}}.",
+    "idle_days": "{{count}} working days",
+    "wip_summary": "Columns newly over the limit: {{added}}. Back under the limit: {{removed}}. Over the limit after saving: {{over}}.",
+    "wip_column": "{{count}} sites, limit {{limit}}",
+    "wip_none_changed": "No column changes its over-limit state with these limits.",
+    "wip_over": "(over the limit)",
+    "wip_under": "(within the limit)",
+    "note": "Counts only. Nothing is saved or changed until you confirm.",
+    "cperf_summary": "{{total}} contractors. With these values: red {{red}}, amber {{amber}}, good {{ok}}, not enough data {{none}}.",
+    "cperf_change": "Contractors whose level changes: {{changed}}. Now: red {{red}}, amber {{amber}}.",
+    "rag_summary": "Scopes checked: {{scopes}}.",
+    "rag_figure": "{{name}}: coloured in {{colored}} of {{total}} scopes (now {{was}}); worse {{worse}}, better {{better}}.",
+    "rag_none": "no colour",
+    "rag_spi": "SPI",
+    "rag_progress_gap": "Progress vs plan",
+    "rag_velocity": "Weekly velocity"
+  },
   "changeLog": {
     "title": "Change log",
     "note": "Who changed these settings, when, why and what. Read only: it lists the audit rows the saves already write, newest first (the last 50).",
