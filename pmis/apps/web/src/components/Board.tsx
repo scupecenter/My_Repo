@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { useState, type DragEvent, type ReactNode } from 'react';
 import type { CardSize } from '@/lib/tablePrefs';
+import { FlipList } from './ListMotion';
 
 /** V6 (0.15.574): the card size of the board (Display option of the screen): the cell air and the card list's spacing and base text. */
 export const CARD_SIZE_CLASS: Record<CardSize, { cell: string; list: string }> = {
@@ -73,9 +74,9 @@ export function BoardGrid<C>({ columns, lanes, showLanes, cell, card, cardKey, t
                   data-drop={hint(c.key, l.key) ? (hint(c.key, l.key)!.ok ? 'ok' : 'refused') : undefined}
                   {...(onDropTo ? { onDragOver: (e: DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = hint(c.key, l.key)?.ok === false ? 'none' : 'move'; setOver(`${c.key}|${l.key}`); }, onDragLeave: () => setOver(null), onDrop: (e: DragEvent) => { e.preventDefault(); setOver(null); onDropTo(c.key, l.key, e); } } : {})}>
                   {hint(c.key, l.key)?.ok === false && hint(c.key, l.key)?.reason && <p role="status" className="mb-1 text-xs font-semibold text-lateInk" data-testid={`board-drop-reason-${c.key}-${l.key}`}>{hint(c.key, l.key)!.reason}</p>}
-                  <ul className={CARD_SIZE_CLASS[size].list} aria-label={label(c, l)}>
-                    {x?.cards.map((k) => <li key={cardKey(k)}>{card(k)}</li>)}
-                  </ul>
+                  <FlipList className={CARD_SIZE_CLASS[size].list} aria-label={label(c, l)}>
+                    {x?.cards.map((k) => <li key={cardKey(k)} data-flip-key={cardKey(k)}>{card(k)}</li>)}
+                  </FlipList>
                   {x?.more}
                 </div>
               );

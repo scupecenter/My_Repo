@@ -102,6 +102,7 @@ import { FinanceBudgets } from './FinanceBudgets';
 import { StartChecklist } from './StartChecklist';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
+import { ListMotionSettings } from './ListMotionSettings';
 import { ExpiryRadar } from './ExpiryRadar';
 import { AlertsOverview } from './AlertsOverview';
 import { DashNumberFormatSettings } from './DashNumberFormatSettings';
@@ -325,7 +326,7 @@ export function SettingsRoutes() {
           <Route path="motion" element={<MotionSettings />} />
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="capacity" element={<CapacitySettings />} />
-          <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
+          <Route path="interface" element={<><InterfaceSettings /><ListMotionSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="time-tracking" element={<TimeTrackingSettings />} />

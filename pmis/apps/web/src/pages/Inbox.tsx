@@ -1,3 +1,4 @@
+import { FlipList } from '@/components/ListMotion';
 import * as Popover from '@radix-ui/react-popover';
 import { AtSign, BellRing, CheckCheck, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
 import { useState } from 'react';
@@ -126,9 +127,9 @@ export function Inbox() {
         : q.isError ? <ErrorState onRetry={() => void q.refetch()} testid="inbox-error" />
         : !items.length ? <EmptyState testid="inbox-empty" title={t(priorityOnly ? 'inbox.empty_priority' : tab !== 'all' ? 'inbox.empty_tab' : filter.unread ? 'inbox.empty_unread' : 'inbox.empty')} hint={t('inbox.empty_hint')} />
         : (
-          <ul className="card divide-y divide-line" data-testid="inbox-list">
+          <FlipList className="card divide-y divide-line" data-testid="inbox-list">
             {items.map((n) => (
-              <li key={n.id} data-testid={`inbox-item-${n.id}`} data-read={n.read_at ? 'true' : 'false'} data-kind={n.kind} className={`flex flex-wrap items-start gap-3 p-3 ${n.read_at ? '' : 'bg-accentSoft/30'}`}>
+              <li key={n.id} data-flip-key={n.id} data-testid={`inbox-item-${n.id}`} data-read={n.read_at ? 'true' : 'false'} data-kind={n.kind} className={`flex flex-wrap items-start gap-3 p-3 ${n.read_at ? '' : 'bg-accentSoft/30'}`}>
                 <span className="mt-1 text-mute" aria-hidden>{n.kind === 'mention' ? <AtSign size={16} /> : n.kind === 'followed_change' ? <BellRing size={16} /> : <Info size={16} />}</span>
                 <div className="min-w-60 flex-1">
                   <button type="button" className={`text-start ${n.read_at ? '' : 'font-semibold'}`} data-testid={`inbox-open-${n.id}`} onClick={() => open(n)}>{notificationTitle(n.title, i18n.language, t)}</button>
@@ -149,7 +150,7 @@ export function Inbox() {
                 </div>
               </li>
             ))}
-          </ul>
+          </FlipList>
         )}
       {q.hasNextPage && <div className="mt-3 text-center"><button className="btn" data-testid="inbox-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('inbox.more')}</button></div>}
       <TaskDrawer taskId={taskId} onClose={() => setF({ task: '' })} />
