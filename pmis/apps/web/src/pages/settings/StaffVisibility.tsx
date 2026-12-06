@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type F = 'email' | 'phone';
 
@@ -47,15 +48,15 @@ export function StaffVisibility() {
       {(['email', 'phone'] as const).map((f) => (
         <section key={f} className="card space-y-2 p-4" data-testid={`sv-${f}`}>
           <h2 className="font-bold">{t(`card.${f}`)}</h2>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`sv-${f}-default`} checked={d[f].default_visible} onChange={(e) => patch(f, { default_visible: e.target.checked })} />{t('sv.default_visible')}</label>
+          <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="field" value={(d[f].default_visible) ? 'true' : ''} onChange={(nv) => patch(f, { default_visible: (nv === 'true') })} extra={{ testid: `sv-${f}-default` }} />{t('sv.default_visible')}</label>
           {!d[f].default_visible && <div><b className="text-sm">{t('sv.allow')}</b><Assignees id={`sv-${f}-allow`} list={d[f].allow} onChange={(allow) => patch(f, { allow })} /></div>}
           <div><b className="text-sm">{t('sv.deny')}</b><Assignees id={`sv-${f}-deny`} list={d[f].deny} onChange={(deny) => patch(f, { deny })} /><p className="text-xs text-mute">{t('sv.deny_wins')}</p></div>
         </section>))}
       <button className="btn btn-accent" data-testid="sv-save" disabled={!draft} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <section className="card space-y-2 p-4" data-testid="sv-hide">
         <h2 className="font-bold">{t('sv.hide_one')}</h2>
-        <label className="block max-w-48 text-sm font-semibold">{t('sv.employee_id')}<input className="input mono mt-1 font-normal" inputMode="numeric" maxLength={4} data-testid="sv-hide-emp" value={emp} onChange={(e) => setEmp(e.target.value)} /></label>
-        <div className="flex gap-3 text-sm">{(['email', 'phone'] as const).map((f) => <label key={f} className="flex items-center gap-1"><input type="checkbox" data-testid={`sv-hide-${f}`} checked={hidden.includes(f)} onChange={(e) => setHidden(e.target.checked ? [...hidden, f] : hidden.filter((x) => x !== f))} />{t(`card.${f}`)}</label>)}</div>
+        <label className="block max-w-48 text-sm font-semibold">{t('sv.employee_id')}<PlainInput type="text" code="sv-hide-emp" value={emp} onChange={(nv) => setEmp(nv)} extra={{ className: "input mono mt-1 font-normal", inputMode: "numeric", maxLength: 4, testid: "sv-hide-emp" }} /></label>
+        <div className="flex gap-3 text-sm">{(['email', 'phone'] as const).map((f) => <label key={f} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(hidden.includes(f)) ? 'true' : ''} onChange={(nv) => setHidden((nv === 'true') ? [...hidden, f] : hidden.filter((x) => x !== f))} extra={{ testid: `sv-hide-${f}` }} />{t(`card.${f}`)}</label>)}</div>
         <button className="btn" data-testid="sv-hide-save" disabled={!/^\d{4}$/.test(emp)} onClick={() => setHOpen(true)}>{t('common.save')}</button>
       </section>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: q.data.version, fields: d, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />

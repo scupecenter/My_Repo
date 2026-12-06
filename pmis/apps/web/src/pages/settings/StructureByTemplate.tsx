@@ -10,6 +10,7 @@ import { StructurePolicyCard } from './StructurePolicyCard';
 import { useToast } from '@/components/Toast';
 import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { fmtDateTime } from '@/lib/time';
+import { PlainFile } from '@/components/fieldTypeLibrary';
 
 const STATUS_CLS: Record<string, string> = { pending: 'text-warn', applied: 'text-ok', rejected: 'text-bad', reverted: 'text-mute', approved: 'text-ok' };
 
@@ -54,7 +55,7 @@ export function StructureByTemplate() {
             {pending.slice(0, 5).map((p) => <button key={p.id} type="button" className="btn btn-ghost" data-testid={`struct-pending-${p.id}`} onClick={() => setOpenId(p.id)}>{p.register_key}</button>)}
           </div>
         )}
-        <input ref={input} type="file" accept=".xlsx" className="hidden" data-testid="struct-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFile(f); e.target.value = ''; }} />
+        <PlainFile onFile={(f, reset) => { if (f) setFile(f); reset(); }} inputRef={input} extra={{ accept: ".xlsx", className: "hidden", testid: "struct-file" }} />
         <table className="w-full text-sm" data-testid="struct-templates">
           <thead><tr className="text-mute"><th className="text-start">{t('struct.col_template')}</th><th className="text-start">{t('struct.col_register')}</th><th className="text-start">{t('struct.col_version')}</th><th className="text-start">{t('struct.col_state')}</th><th className="text-end">{t('struct.col_actions')}</th></tr></thead>
           <tbody>

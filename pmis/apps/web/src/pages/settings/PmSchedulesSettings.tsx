@@ -11,6 +11,7 @@ import { fieldLabel, SitePicker } from "@/components/RegisterFields";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const UNITS = ["week", "month"] as const;
 /** Field types a schedule can pre-fill as plain text. */
@@ -69,9 +70,9 @@ export function PmSchedulesSettings() {
             <li key={g.id} className="space-y-2 rounded-lg border border-line p-3" data-testid={`pm-row-${g.id}`}>
               <div className="grid gap-2 md:grid-cols-2">
                 <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.name_en")}</span>
-                  <input className="input w-full" data-testid={`pm-name-en-${g.id}`} value={g.name_en} maxLength={120} onChange={(e) => change(i, { name_en: e.target.value })} /></label>
+                  <PlainInput type="text" code="field" value={g.name_en} onChange={(nv) => change(i, { name_en: nv })} extra={{ className: "input w-full", testid: `pm-name-en-${g.id}`, maxLength: 120 }} /></label>
                 <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.name_ar")}</span>
-                  <input className="input w-full" dir="rtl" data-testid={`pm-name-ar-${g.id}`} value={g.name_ar ?? ""} maxLength={120} onChange={(e) => change(i, { name_ar: e.target.value || null })} /></label>
+                  <PlainInput type="text" code="field" value={g.name_ar ?? ""} onChange={(nv) => change(i, { name_ar: nv || null })} extra={{ className: "input w-full", dir: "rtl", testid: `pm-name-ar-${g.id}`, maxLength: 120 }} /></label>
               </div>
               <div className="grid gap-2 md:grid-cols-4">
                 <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.register")}</span>
@@ -82,7 +83,7 @@ export function PmSchedulesSettings() {
                   <SiteCell id={g.site_id} onChange={(x) => change(i, { site_id: x?.id ?? null })} /></div>
                 <div className="flex items-end gap-2">
                   <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.every")}</span>
-                    <input type="number" min={1} max={52} className="input w-20" data-testid={`pm-every-${g.id}`} value={Number.isFinite(g.every) ? g.every : ""} onChange={(e) => change(i, { every: e.target.value === "" ? NaN : Number(e.target.value) })} /></label>
+                    <PlainInput type="number" code="field" value={String((Number.isFinite(g.every) ? g.every : "") ?? '')} onChange={(nv) => change(i, { every: nv === "" ? NaN : Number(nv) })} extra={{ min: 1, max: 52, className: "input w-20", testid: `pm-every-${g.id}` }} /></label>
                   <select className="input" aria-label={t("pm.unit")} data-testid={`pm-unit-${g.id}`} value={g.unit} onChange={(e) => change(i, { unit: e.target.value as PmScheduleInput["unit"] })}>
                     {UNITS.map((u) => <option key={u} value={u}>{t(`pm.unit_${u}`)}</option>)}
                   </select>
@@ -98,7 +99,7 @@ export function PmSchedulesSettings() {
                       {fields.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
                       {!fields.some((f) => f.code === code) && <option value={code}>{code}</option>}
                     </select>
-                    <input className="input min-w-40 flex-1" aria-label={t("pm.value")} value={typeof v === "string" ? v : String(v ?? "")} onChange={(e) => change(i, { data: { ...g.data, [code]: e.target.value } })} />
+                    <PlainInput type="text" code="field" value={typeof v === "string" ? v : String(v ?? "")} onChange={(nv) => change(i, { data: { ...g.data, [code]: nv } })} extra={{ className: "input min-w-40 flex-1", 'aria-label': t("pm.value") }} />
                     <button className="btn" aria-label={t("pm.remove_field")} onClick={() => { const d = { ...g.data }; delete d[code]; change(i, { data: d }); }}><Trash2 size={14} aria-hidden="true" /></button>
                   </div>
                 ))}
@@ -108,7 +109,7 @@ export function PmSchedulesSettings() {
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-3 border-t border-line pt-2 text-sm">
-                <label className="flex items-center gap-2"><input type="checkbox" data-testid={`pm-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />{t("pm.active")}</label>
+                <label className="flex items-center gap-2"><PlainInput type="yes_no" code="field" value={(g.active ?? true) ? 'true' : ''} onChange={(nv) => change(i, { active: (nv === 'true') })} extra={{ testid: `pm-active-${g.id}` }} />{t("pm.active")}</label>
                 <span className="text-mute">{regName(g.register_key)}</span>
                 {saved && <button className="btn" data-testid={`pm-create-${g.id}`} disabled={gen.isPending} onClick={() => gen.mutate(g.id, { onSuccess: () => toast(t("pm.created")), onError: (e) => toast(errText(e, t), "err") })}>{t("pm.create_draft")}</button>}
                 <Link className="text-link" to={`/registers/${g.register_key}`} data-testid={`pm-open-${g.id}`}>{t("pm.open_register")}</Link>

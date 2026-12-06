@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Registers > Task source rules (automation item 4, migration 0770). A rule says: a record of this register that matches the condition (for example Order Status
@@ -56,7 +57,7 @@ export function TaskSourceRules() {
                     {fieldsOf(x.register_key).filter((f) => f.field_type === 'date' || f.code === x.date_field).map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
                   </select>
                 </td>
-                <td><input type="checkbox" disabled={!can} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /></td>
+                <td><PlainInput type="yes_no" code="field" value={(x.is_active) ? 'true' : ''} onChange={(nv) => set(x, { is_active: (nv === 'true') })} disabled={!can} extra={{ testid: `tsr-active-${key(x)}` }} /></td>
               </tr>
             ))}
           </tbody>
@@ -87,12 +88,11 @@ export function TaskSourceRules() {
           {n.cond_field && (condOpts ? (
             <fieldset className="flex flex-wrap gap-2 text-sm" data-testid="tsr-new-values">
               {condOpts.map((o) => (
-                <label key={o} className="flex items-center gap-1"><input type="checkbox" checked={vals.includes(o)}
-                  onChange={(e) => setN({ ...n, cond_values: (e.target.checked ? [...vals, o] : vals.filter((v) => v !== o)).join(',') })} />{o}</label>
+                <label key={o} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(vals.includes(o)) ? 'true' : ''} onChange={(nv) => setN({ ...n, cond_values: ((nv === 'true') ? [...vals, o] : vals.filter((v) => v !== o)).join(',') })} />{o}</label>
               ))}
             </fieldset>
           ) : (
-            <label className="text-sm font-semibold">{t('taskSrc.values')}<input className="input mt-1 font-normal" data-testid="tsr-new-values" value={n.cond_values} onChange={(e) => setN({ ...n, cond_values: e.target.value })} /></label>
+            <label className="text-sm font-semibold">{t('taskSrc.values')}<PlainInput type="text" code="tsr-new-values" value={n.cond_values} onChange={(nv) => setN({ ...n, cond_values: nv })} extra={{ className: "input mt-1 font-normal", testid: "tsr-new-values" }} /></label>
           ))}
           <button className="btn" data-testid="tsr-new-add" disabled={!addable}
             onClick={() => {

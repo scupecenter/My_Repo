@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Draft = { on: boolean; text_en: string; text_ar: string };
 
@@ -35,14 +36,14 @@ export function TrainingModeSettings() {
         <p className="text-sm text-mute">{t('training.note')}</p>
       </div>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="training-on" disabled={ro} checked={v.on} onChange={(e) => patch({ on: e.target.checked })} />
+        <PlainInput type="yes_no" code="training-on" value={(v.on) ? 'true' : ''} onChange={(nv) => patch({ on: (nv === 'true') })} disabled={ro} extra={{ className: "mt-1", testid: "training-on" }} />
         <span><span className="font-semibold">{t('training.on')}</span><span className="block text-xs text-mute">{t('training.on_note')}</span></span>
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="block text-sm font-semibold" htmlFor="tm-en">{t('training.text_en')}</label>
-          <input id="tm-en" dir="ltr" maxLength={200} className="input mt-1 w-full" data-testid="training-text-en" disabled={ro} value={v.text_en} onChange={(e) => patch({ text_en: e.target.value })} /></div>
+          <PlainInput type="text" code="training-text-en" value={v.text_en} onChange={(nv) => patch({ text_en: nv })} disabled={ro} extra={{ id: "tm-en", dir: "ltr", maxLength: 200, className: "input mt-1 w-full", testid: "training-text-en" }} /></div>
         <div><label className="block text-sm font-semibold" htmlFor="tm-ar">{t('training.text_ar')}</label>
-          <input id="tm-ar" dir="rtl" maxLength={200} className="input mt-1 w-full" data-testid="training-text-ar" disabled={ro} value={v.text_ar} onChange={(e) => patch({ text_ar: e.target.value })} /></div>
+          <PlainInput type="text" code="training-text-ar" value={v.text_ar} onChange={(nv) => patch({ text_ar: nv })} disabled={ro} extra={{ id: "tm-ar", dir: "rtl", maxLength: 200, className: "input mt-1 w-full", testid: "training-text-ar" }} /></div>
       </div>
       <p className="text-xs text-mute">{t('training.text_note')}</p>
       <p className="text-xs text-mute" data-testid="training-updated">
