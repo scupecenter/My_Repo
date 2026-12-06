@@ -250,6 +250,8 @@
   --faint:oklch(0.5 0 0); /* 4.5:1 on the page and card surfaces (was ink-gray-5, 3.9:1) */
   --line:var(--outline-gray-2);
   --line2:var(--outline-gray-1);
+  /* Essential UI borders (WCAG 1.4.11, 3:1): --line/--line2 stay decorative dividers; controls use --lineStrong (index.css). */
+  --lineStrong:oklch(0.62 0 0);
   --side:var(--surface-sidebar);
   --sideOn:var(--surface-gray-3);
   /* Sidebar and accent hooks of the switchable designs (0130). Their defaults are the tokens the sidebar used before, so the current look is unchanged;
@@ -259,6 +261,7 @@
   --sideFaint:var(--faint);
   --sideHover:var(--hover);
   --sideLine:var(--line);
+  --sideLineStrong:var(--lineStrong);
   --sideField:var(--card);
   --sideOnInk:var(--accentText);
   --sideSel:var(--sideOn);
@@ -625,6 +628,7 @@
   --faint:oklch(0.7 0 0); /* 4.5:1 on the dark surfaces (was ink-gray-5, 2.7:1) */
   --line:var(--outline-gray-2);
   --line2:var(--outline-gray-1);
+  --lineStrong:oklch(0.58 0 0); /* essential borders, 3:1 on card/bg/hover (contrast.test.ts) */
   --side:var(--surface-sidebar);
   --sideOn:var(--surface-gray-3);
   --accent:var(--surface-teal-7);
@@ -688,6 +692,7 @@
   --sideFaint:#AAB9DD;
   --sideHover:#1A3166;
   --sideLine:#2A4580;
+  --sideLineStrong:#7E97C9;
   --sideField:#16306A;
   --sideSel:#1E3A7B;
   --sideOnInk:#FFFFFF;
@@ -708,6 +713,7 @@
   --sideFaint:#556070;
   --sideHover:#F1F3F6;
   --sideLine:#E2E6EA;
+  --sideLineStrong:#64707E;
   --sideField:#FFFFFF;
   --sideSel:#EAF0FD;
   --sideOnInk:#17337A;
@@ -730,6 +736,7 @@
   --sideFaint:#C3CCD9;
   --sideHover:#16213A;
   --sideLine:#2A3A55;
+  --sideLineStrong:#6E7F9A;
   --sideField:#131C2E;
   --sideSel:#24324F;
   --sideOnInk:#FFFFFF;
@@ -750,6 +757,7 @@
   --sideFaint:#AAB9DD;
   --sideHover:#1A3166;
   --sideLine:#2A4580;
+  --sideLineStrong:#7E97C9;
   --sideField:#16306A;
   --sideSel:#1E3A7B;
   --sideOnInk:#FFFFFF;
@@ -765,6 +773,7 @@
   --sideFaint:#C3CCD9;
   --sideHover:#16213A;
   --sideLine:#2A3A55;
+  --sideLineStrong:#6E7F9A;
   --sideField:#131C2E;
   --sideSel:#24324F;
   --sideOnInk:#FFFFFF;
@@ -780,6 +789,7 @@
   --sideFaint:#A7B0BE;
   --sideHover:#181C24;
   --sideLine:#262C38;
+  --sideLineStrong:#78828F;
   --sideField:#151922;
   --sideSel:#222833;
   --sideOnInk:#FFFFFF;
@@ -800,6 +810,7 @@
   --sideFaint:#A9C8BA;
   --sideHover:#1B4D3B;
   --sideLine:#2C6350;
+  --sideLineStrong:#8AB09A;
   --sideField:#174A38;
   --sideSel:#216049;
   --sideOnInk:#FFFFFF;
@@ -819,6 +830,7 @@
   --sideFaint:#A7B0BE;
   --sideHover:#181C24;
   --sideLine:#262C38;
+  --sideLineStrong:#78828F;
   --sideField:#151922;
   --sideSel:#222833;
   --sideOnInk:#FFFFFF;
@@ -838,6 +850,7 @@
   --sideFaint:#9DBBAE;
   --sideHover:#133026;
   --sideLine:#1F4536;
+  --sideLineStrong:#8AB09A;
   --sideField:#0F2A21;
   --sideSel:#1A4535;
   --sideOnInk:#FFFFFF;

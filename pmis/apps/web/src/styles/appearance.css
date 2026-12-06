@@ -55,6 +55,7 @@ html[data-ui-contrast=high]{
   --faint:oklch(0.36 0 0);
   --line:oklch(0.55 0 0);
   --line2:oklch(0.68 0 0);
+  --lineStrong:oklch(0.45 0 0);
 }
 html[data-theme=dark][data-ui-contrast=high]{
   --ink:oklch(0.99 0 0);
@@ -62,6 +63,7 @@ html[data-theme=dark][data-ui-contrast=high]{
   --faint:oklch(0.8 0 0);
   --line:oklch(0.62 0 0);
   --line2:oklch(0.55 0 0);
+  --lineStrong:oklch(0.72 0 0);
 }
 @media (prefers-contrast: more){
   html:not([data-ui-contrast]){
@@ -70,6 +72,7 @@ html[data-theme=dark][data-ui-contrast=high]{
     --faint:oklch(0.36 0 0);
     --line:oklch(0.55 0 0);
     --line2:oklch(0.68 0 0);
+    --lineStrong:oklch(0.45 0 0);
   }
   html[data-theme=dark]:not([data-ui-contrast]){
     --ink:oklch(0.99 0 0);
@@ -77,6 +80,7 @@ html[data-theme=dark][data-ui-contrast=high]{
     --faint:oklch(0.8 0 0);
     --line:oklch(0.62 0 0);
     --line2:oklch(0.55 0 0);
+    --lineStrong:oklch(0.72 0 0);
   }
 }
 
