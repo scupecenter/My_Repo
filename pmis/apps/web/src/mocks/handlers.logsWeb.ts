@@ -9,12 +9,13 @@ import { guard, problem, stepUp } from './handlers';
 import { buildAlerts, buildAudit, buildDeployments, buildFieldChanges, buildJobRuns, buildReport, buildSessions } from './logsWebData';
 
 const B = API_BASE;
-type State = { audit: AuditRow[]; fc: FieldChange[]; sessions: AdminSession[]; alerts: SecurityAlert[]; jobs: JobRun[]; deps: Deployment[]; reads: number; registryVersion: number };
+type ClientError = { message: string; route?: string; stack?: string; request_id?: string };
+type State = { audit: AuditRow[]; fc: FieldChange[]; sessions: AdminSession[]; alerts: SecurityAlert[]; jobs: JobRun[]; deps: Deployment[]; reads: number; registryVersion: number; clientErrors: ClientError[] };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { audit: buildAudit(), fc: buildFieldChanges(), sessions: buildSessions(), alerts: buildAlerts(), jobs: buildJobRuns(), deps: buildDeployments(), reads: 0, registryVersion: 0 }; states.set(d, s); }
+  if (!s) { s = { audit: buildAudit(), fc: buildFieldChanges(), sessions: buildSessions(), alerts: buildAlerts(), jobs: buildJobRuns(), deps: buildDeployments(), reads: 0, registryVersion: 0, clientErrors: [] }; states.set(d, s); }
   return s;
 };
 const isAdmin = () => viewer()?.key === 'pm';
@@ -48,7 +49,16 @@ function common<T extends Row>(rows: T[], u: URLSearchParams): T[] {
 }
 const monthOk = (m: string | null) => !!m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 
+/** Test hook: the client errors reported so far (POST /client-errors). */
+export const clientErrorsSeen = (): ClientError[] => S().clientErrors;
+
 export const logsWebHandlers = [
+  // The real door is open to any signed-in session (no permission key) and rate limited; the mock mirrors that with guard() only.
+  http.post(`${B}/client-errors`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    S().clientErrors.push((await request.json()) as ClientError);
+    return new HttpResponse(null, { status: 202 });
+  }),
   http.get(`${B}/audit-log/field-changes`, ({ request }) => {
     const g = needRead(); if (g) return g;
     const u = new URL(request.url).searchParams;

@@ -11865,6 +11865,12 @@
     "none": "\u2014",
     "footer": "Telecom Site Delivery Workspace \u00b7 Printed {{date}} \u00b7 {{code}}"
   },
+  "crash": {
+    "title": "Something went wrong",
+    "note": "The screen hit an unexpected error. It was reported; you can reload or go back to the portal.",
+    "reload": "Reload",
+    "home": "Back to the portal"
+  },
   "reports": {
     "title": "Report builder",
     "hub_hint": "Build, save, run and schedule a report from any register.",
