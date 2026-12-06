@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { postDownload } from '@/api/client';
 import { fetchReportSnapshot, useReportLibrary, useReportsSettings, useRunReport, type ReportRun } from '@/api/reports';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
+import { ReportCanvasPanel } from '@/components/ReportCanvasPanel';
 import { EMPTY_LAYOUT, CELL_BG, ReportLayoutPanel, layoutParams, loadLayout, type Layout } from '@/components/ReportLayoutPanel';
 import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesignsPanel';
 import { ReportDeliveryLog } from '@/components/ReportDeliveryLog';
@@ -74,7 +75,8 @@ export function ReportCenter() {
     try { await postDownload(`/reports/${key}/${fmt}`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...lp }); } catch { setPdfErr(true); }
   };
   const max = Math.max(1, ...(result?.chart.series.map((s) => s.value) ?? [1]));
-  const numeric = result?.columns.filter((c) => c.kind === 'number') ?? [];
+  const allCols = result?.available_columns ?? result?.columns ?? [];
+  const numeric = allCols.filter((c) => c.kind === 'number');
   const paint = new Map((result?.cell_colours ?? []).map((k) => [`${k.row}|${k.column}`, k.colour]));
 
   return (
@@ -112,7 +114,7 @@ export function ReportCenter() {
 
       <ReportDesignsPanel reportKey={key}
         current={() => ({ view, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp })}
-        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setLayout({ calc: o.calc ?? [], colours: o.colours ?? [], ...(o.join ? { join: o.join } : {}) }); }} />
+        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setLayout({ calc: o.calc ?? [], colours: o.colours ?? [], ...(o.join ? { join: o.join } : {}), ...(o.canvas?.length ? { canvas: o.canvas } : {}) }); }} />
       {result && (
         <PrintSheet title={title} filters={filters} orientation="landscape" testId="rc-sheet">
           <div className="flex flex-wrap items-center gap-2 print:hidden" data-testid="rc-actions">
@@ -142,7 +144,8 @@ export function ReportCenter() {
           {pdfErr && <p className="text-lateInk" role="alert" data-testid="rc-pdf-error">{t('reportCenter.pdf_failed')}</p>}
           <p className="text-sm text-mute" data-testid="rc-asof">{t('reportCenter.as_of', { when: new Date(result.as_of).toLocaleString(ar ? 'ar' : 'en-GB') })} · {t('reportCenter.freshness_live')}{result.truncated ? ` · ${t('reportCenter.truncated')}` : ''}</p>
 
-          <ReportLayoutPanel layout={layout} onChange={setLayout} sources={items.filter((i) => i.key !== key && i.key !== 'contractor_ranking').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))} numbers={numeric.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} columns={result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
+          <ReportLayoutPanel layout={layout} onChange={setLayout} sources={items.filter((i) => i.key !== key && i.key !== 'contractor_ranking').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))} numbers={numeric.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} columns={allCols.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
+          <ReportCanvasPanel canvas={layout.canvas ?? []} onChange={(c) => setLayout({ ...layout, canvas: c })} columns={allCols.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
           {view === 'table' && (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-table">
               <thead className="text-mute"><tr>{result.columns.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
@@ -169,7 +172,7 @@ export function ReportCenter() {
         </PrintSheet>
       )}
       <ReportSendDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
-      <ReportSchedulePanel reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...lp }} metrics={(result?.columns ?? []).filter((c) => c.kind === 'number').map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
+      <ReportSchedulePanel reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}), ...lp }} metrics={allCols.filter((c) => c.kind === 'number').map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
       <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
     </div>
   );

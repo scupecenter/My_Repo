@@ -11,7 +11,7 @@ import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
 import { joinRuns, joinSchema } from './report-join';
-import { applyLayout, layoutShape } from './report-layout';
+import { applyCanvas, applyLayout, layoutShape } from './report-layout';
 import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
@@ -43,7 +43,7 @@ const runShape = {
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
 
-type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
+type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date'; width?: 'narrow' | 'normal' | 'wide' };
 type Item = Record<string, unknown>;
 export interface ReportRun {
   key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live';
@@ -55,6 +55,8 @@ export interface ReportRun {
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
   /** Cells painted by the colour rules of the run (R4): row index into `rows`, column code, colour. Absent when no rule matched or none was given. */
+  /** The full column list when a canvas hides or reorders columns (R3), so the page can offer the ones left out. */
+  available_columns?: Col[];
   cell_colours?: { row: number; column: string; colour: 'red' | 'amber' | 'green' }[];
   brand: { logo: boolean; header_en: string; header_ar: string };
 }
@@ -206,7 +208,7 @@ export class ReportsService {
     const p = parse(runBody, raw ?? {});
     let base = await this.runBase(auth, key, raw);
     if (p.join) base = await this.joinRun(auth, key, base, p);
-    return applyLayout(base, p.calc, p.colours);
+    return applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
   }
 
   /** Join (R3 add-on): the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
