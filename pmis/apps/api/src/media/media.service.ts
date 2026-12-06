@@ -260,7 +260,7 @@ export class MediaService {
       /* not made yet */
     }
     // SEC-2: only the making of a thumbnail counts, per person and minute (Settings > Documents > Media); a kept thumbnail was served above
-    const wait = this.limiter.hit(`media-thumb:${auth.user.id}`, th.rate_per_min);
+    const wait = await this.limiter.hit(`media-thumb:${auth.user.id}`, th.rate_per_min);
     if (wait > 0) throw new ProblemException(429, 'rate_limited', { detail: `Too many thumbnails were made for you in the last minute (limit ${th.rate_per_min}). Try again in ${wait} s.`, headers: { 'Retry-After': String(wait) } });
     const src = await this.storage.store.get(r.storage_key);
     const chunks: Buffer[] = [];
