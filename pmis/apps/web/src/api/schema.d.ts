@@ -24065,7 +24065,14 @@ export interface components {
             /** @description 0.15.8201: what the rule does when it fires, besides the in-app notification. */
             actions: {
                 /** @enum {string} */
-                type: "email" | "webhook";
+                type: "email" | "webhook" | "assign" | "transition" | "create" | "fill";
+                user_id?: string;
+                to_state?: "entry" | "review";
+                register_key?: string;
+                record_type?: string;
+                fields?: { [key: string]: unknown };
+                field?: string;
+                value?: unknown;
             }[];
             /** @description The If-Match of PUT /settings/alert-rules/{id}. */
             version: number;
@@ -24095,7 +24102,14 @@ export interface components {
             /** @description 0.15.8201: what the rule does when it fires. Omitted keeps the stored actions on an update. */
             actions?: {
                 /** @enum {string} */
-                type: "email" | "webhook";
+                type: "email" | "webhook" | "assign" | "transition" | "create" | "fill";
+                user_id?: string;
+                to_state?: "entry" | "review";
+                register_key?: string;
+                record_type?: string;
+                fields?: { [key: string]: unknown };
+                field?: string;
+                value?: unknown;
             }[];
         };
         AlertRuleSaved: {
@@ -24135,7 +24149,9 @@ export interface components {
                     body_en: string;
                     body_ar: string;
                     link: string | null;
+                    enabled: boolean;
                 }[];
+                action_settings?: { [key: string]: unknown };
                 registers: {
                     register_key: string;
                     name_en: string;
