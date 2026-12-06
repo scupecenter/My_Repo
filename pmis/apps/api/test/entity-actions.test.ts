@@ -15,6 +15,7 @@ let db: PgClient;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  await db.query(`INSERT INTO regions (id, code, name_en, name_ar) VALUES (8, 'T8', 'T8', 'T8'), (9, 'T9', 'T9', 'T9') ON CONFLICT (id) DO NOTHING`);
 });
 afterAll(async () => {
   await db.end();
