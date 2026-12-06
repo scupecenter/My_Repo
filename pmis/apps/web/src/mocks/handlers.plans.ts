@@ -28,7 +28,7 @@ function seed(siteId: string) {
   const sheet: Sheet = { id: crypto.randomUUID(), site_id: siteId, title: 'Ground floor plan', page_count: 2, mime_type: 'image/png', ext: 'png', size_bytes: 482113, created_at: now() };
   s.sheets.push(sheet);
   const first = snagsOfSite(siteId)[0];
-  if (first?.id && first.title && first.status) s.pins.push({ id: crypto.randomUUID(), sheet_id: sheet.id, snag_id: first.id, snag_title: first.title, snag_status: first.status, snag_severity: first.severity, page_no: 1, x: 0.32, y: 0.44, note: null, created_at: now() });
+  if (first?.id && first.title && first.status) s.pins.push({ id: crypto.randomUUID(), sheet_id: sheet.id, snag_id: first.id, snag_title: first.title, snag_status: first.status, snag_severity: first.severity ?? '', page_no: 1, x: 0.32, y: 0.44, note: null, created_at: now() });
   s.markups.push({ id: crypto.randomUUID(), sheet_id: sheet.id, page_no: 1, kind: 'rect', points: [{ x: 0.6, y: 0.2 }, { x: 0.75, y: 0.35 }], color: '#e11d48', created_at: now() });
 }
 
@@ -88,7 +88,7 @@ export const plansHandlers = [
     if (typeof b.x !== 'number' || typeof b.y !== 'number' || b.x < 0 || b.x > 1 || b.y < 0 || b.y > 1) {
       return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/x', code: 'invalid' }] });
     }
-    const pin: Pin = { id: crypto.randomUUID(), sheet_id: sh.id, snag_id: sn.id, snag_title: sn.title, snag_status: sn.status, snag_severity: sn.severity, page_no: b.page_no ?? 1, x: b.x, y: b.y, note: b.note ?? null, created_at: now() };
+    const pin: Pin = { id: crypto.randomUUID(), sheet_id: sh.id, snag_id: sn.id, snag_title: sn.title, snag_status: sn.status ?? '', snag_severity: sn.severity ?? '', page_no: b.page_no ?? 1, x: b.x, y: b.y, note: b.note ?? null, created_at: now() };
     S().pins.push(pin);
     return HttpResponse.json({ id: pin.id });
   }),
