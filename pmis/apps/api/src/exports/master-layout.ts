@@ -95,7 +95,22 @@ export function masterHeaderRows(cols: { group_top: string | null; group_mid: st
 export interface TplCol { code: string; kind: string; header: string; type?: string }
 
 /** One column of a register sheet: its header and where its value comes from. */
-export interface RegisterSheetColumn { header: string; source: 'row_no' | 'site' | 'record_type' | 'record_id' | 'field' | 'custom' | 'region' | 'state' | 'none'; code: string | null; personal: boolean; type?: string }
+export interface RegisterSheetColumn { header: string; source: 'row_no' | 'site' | 'record_type' | 'record_id' | 'field' | 'custom' | 'region' | 'state' | 'none' | 'link_label'; code: string | null; personal: boolean; type?: string }
+
+/**
+ * Links review gap 21 (4331): every link column (a declared active link of the register) gets a sibling column "<header> (label)" right after it.
+ * The id column is untouched, so the sheet still pastes back into the Master import; the label column is not a template column and the import
+ * ignores it with the usual "extra column" note. Pure: the writer fills the values (export_link_label_map).
+ */
+export function withLinkLabelColumns(columns: RegisterSheetColumn[], linkFields: ReadonlySet<string>): RegisterSheetColumn[] {
+  if (!linkFields.size) return columns;
+  const out: RegisterSheetColumn[] = [];
+  for (const c of columns) {
+    out.push(c);
+    if (c.source === 'field' && c.code && linkFields.has(c.code)) out.push({ header: `${c.header} (label)`, source: 'link_label', code: c.code, personal: false });
+  }
+  return out;
+}
 
 export interface RegisterSheetLayout { sheet: string; header_row: number; first_data_row: number; columns: RegisterSheetColumn[] }
 
