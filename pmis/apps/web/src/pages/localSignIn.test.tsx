@@ -433,7 +433,6 @@ describe('hybrid mode list', () => {
       'DELETE /daily-plans/:date/regions/:regionId/claim', 'POST /daily-plans/:date/regions/:regionId/triage', 'GET /warehouse/items/:id/history',
       'POST /daily-plans/:date/regions/:regionId/sites', 'PATCH /daily-plans/:date/regions/:regionId/sites/:siteId',
       'DELETE /daily-plans/:date/regions/:regionId/sites/:siteId', 'POST /daily-plans/:date/regions/:regionId/lock',
-      'GET /settings/ai', 'PUT /settings/ai', 'PUT /settings/ai/key', 'GET /settings/ai/calls',
       'POST /daily-plans/:date/regions/:regionId/unlock', 'GET /settings/daily-plan', 'PUT /settings/daily-plan', 'GET /absences', 'POST /absences',
       'GET /absences/:id', 'PATCH /absences/:id', 'DELETE /absences/:id', 'GET /reassignments/alerts', 'GET /reassignments/eligible-users',
       'POST /tasks/reassign', 'POST /tasks/:id/act-on-behalf', 'GET /staff-registry/visibility', 'PUT /staff-registry/visibility', 'GET /staff-registry/:employeeId',
