@@ -10,7 +10,7 @@ ms = [x for x in re.finditer(r'cat > "\$SITE" <<EOF\n(.*?)\nEOF\n', s, re.S) if 
 assert ms, 'site heredoc not found'
 site = ms[-1].group(1)
 need = ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Strict-Transport-Security']
-csp = '$CSP_DIRECTIVE'  # SEC-3: the Content-Security-Policy line (empty when CSP_MODE=off)
+csp = 'include $NGX_CSP_INC;'  # SEC-3: the page policy include the systemd unit rewrites (gsdn-pmis-csp-mode)
 https = site.split('listen $HTTPS_PORT ssl;')[1]
 bad = []
 # server level: text before the first location

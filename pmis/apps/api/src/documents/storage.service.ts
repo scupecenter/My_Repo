@@ -242,6 +242,8 @@ export class ProtectedStorage implements ObjectStorage {
     private readonly scanner: Scanner | null,
     private readonly scanFailure: 'fail_closed' | 'fail_open',
     private readonly events: StorageEvents,
+    /** Settings switch (migration 1121): when it answers false an upload is stored without the scan, even though clamd is configured. Absent: always scan. */
+    private readonly scanSwitch?: () => Promise<boolean>,
   ) {
     this.driver = raw.driver;
   }
@@ -253,6 +255,7 @@ export class ProtectedStorage implements ObjectStorage {
   /** Scans an upload. Returns the scan status to store: clean, or pending_rescan when clamd was down and SCAN_FAILURE is fail_open. */
   private async scanUpload(key: string, body: Buffer): Promise<'clean' | 'pending_rescan'> {
     if (!this.scanner) return 'clean';
+    if (this.scanSwitch && !(await this.scanSwitch())) return 'clean';
     try {
       const v = await this.scanner.scan(body);
       if (!v.infected) return 'clean';
@@ -522,10 +525,20 @@ export class StorageService {
   constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
     const scanner = scannerFor(config.scan);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
+    else this.logger.log('clamd is configured: uploads are scanned only while Settings > Security > Scan and page policy has the scan switched on');
     this.meta = new DbMetaStore(db);
+    // Settings > Security > Scan and page policy (migration 1121): the scan runs only while an administrator has switched it on (off by default). If the switch cannot be read, the scan runs.
+    const scanSwitch = async (): Promise<boolean> => {
+      try {
+        const r = await db.client.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_option_active('malware_scan') AS "on"`);
+        return r[0]?.on === true;
+      } catch {
+        return true;
+      }
+    };
     this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
-    });
+    }, scanner ? scanSwitch : undefined);
   }
 }
 
