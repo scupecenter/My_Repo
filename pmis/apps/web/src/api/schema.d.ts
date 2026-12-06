@@ -193,7 +193,7 @@ export interface paths {
         };
         /**
          * Read a personal calendar feed (secret link, no session)
-         * @description 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
+         * @description 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. AI-3: an address that asks for more than 20 wrong links in a minute waits 2, 4, 8 ... up to 60 seconds and gets 429 `rate_limited` with `Retry-After` meanwhile; only wrong links count. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
          */
         get: operations["readMyCalendarFeed"];
         put?: never;
@@ -2099,7 +2099,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Module keys of current assignments that name no module (read only) */
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
         get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
@@ -5108,7 +5112,7 @@ export interface paths {
         put?: never;
         /**
          * Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
-         * @description All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
+         * @description All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
          *     Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
          *     the comparison. Starting the export is audited.
          *
@@ -5372,7 +5376,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -7566,6 +7570,30 @@ export interface paths {
          *     with the value before and after. 422 `validation_failed` (path `/reminder_days`, code `out_of_range`) outside 1 to 90.
          */
         put: operations["setCalendarReminderDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calendar/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is the shared calendar engine on (ENG-28)
+         * @description 0.15.3150. Every signed-in user may read it. The setting `calendar.engine`, default false. `can_edit` is true for a System Admin or a delegate of `calendars` edit.
+         */
+        get: operations["getCalendarEngine"];
+        /**
+         * Switch the shared calendar engine on or off (reason, If-Match, audited)
+         * @description 0.15.3150. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason and If-Match. Audited as `calendar_engine_update` with the value before and after.
+         */
+        put: operations["setCalendarEngine"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11464,6 +11492,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/fields/{code}/width": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the starting list width of a register column (2786)
+         * @description 0.15.2786. System Admin or a delegate of `fields.edit` (403 otherwise). `width` is whole pixels from 80 to 600 (422 otherwise), or null for the default of 150. The register list uses it as the starting width; a width a person dragged on their own screen still wins. No record changes. Audited as `register_field_width`.
+         */
+        put: operations["setRegisterFieldWidth"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields-order": {
         parameters: {
             query?: never;
@@ -14105,7 +14153,10 @@ export interface paths {
         };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
         put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
@@ -20437,6 +20488,8 @@ export interface components {
             sort_order: number;
             predecessors?: string[];
             counts_toward_milestone?: boolean;
+            /** @description 0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work. */
+            claim_pool?: boolean;
             /** @description Decision 4 (0090): read-only copy of the task name. */
             name_en?: string;
             name_ar?: string | null;
@@ -21064,6 +21117,8 @@ export interface components {
             has_documents?: boolean;
             is_milestone_task?: boolean;
             counts_toward_milestone?: boolean;
+            /** @description 0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work. */
+            claim_pool?: boolean;
             approval_levels?: number | null;
             condition_rule?: components["schemas"]["ConditionRule"];
             default_external_party?: string | null;
@@ -23005,7 +23060,7 @@ export interface components {
             /** @enum {string} */
             size: "sm" | "md" | "lg";
             /** @enum {string} */
-            align: "start" | "center";
+            align: "start" | "center" | "end";
             /** @enum {string} */
             density: "compact" | "normal" | "comfortable";
             wrap: boolean;
@@ -23071,6 +23126,17 @@ export interface components {
         CalendarReminderDays: {
             /** @description 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins (setting calendar.tentative_reminder_days). */
             reminder_days: number;
+        };
+        /** @description 0.15.3150 (ENG-28). The setting `calendar.engine`. */
+        CalendarEngine: {
+            enabled: boolean;
+            /** @description The ETag. */
+            version: number;
+            can_edit: boolean;
+        };
+        CalendarEngineInput: {
+            enabled: boolean;
+            reason: components["schemas"]["Reason"];
         };
         CalendarReminderDaysInput: {
             reminder_days: number;
@@ -23353,6 +23419,7 @@ export interface components {
             inline: boolean;
             composers: boolean;
             navigation: boolean;
+            pages: boolean;
         };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
@@ -24261,6 +24328,8 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 0.15.2786. Starting width in pixels of the column in the register list (absent = 150). A width dragged on a screen still wins. */
+            list_width?: number;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
@@ -24400,6 +24469,8 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 0.15.2786. Starting width in pixels of the column in the register list (absent = 150). A width dragged on a screen still wins. */
+            list_width?: number;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
             section?: string | null;
@@ -28479,6 +28550,8 @@ export interface components {
             new_version_inherit: boolean;
             /** @description Q232: tolerance of the EXIF date of a fix photo (default 24). */
             exif_tolerance_hours: number;
+            /** @description MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way. */
+            geofence_radius_m?: number;
             /** @description The time zone the EXIF wall clock is read in. */
             readonly exif_time_zone?: string;
             /** @description Q195: what the virus scan covers (set on the server: MALWARE_SCAN, SCAN_FAILURE). */
@@ -28519,7 +28592,10 @@ export interface components {
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
             distance_m?: number | null;
+            /** @description MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point. */
             geofence_ok?: boolean | null;
+            /** @description The radius in force when the photo was uploaded. */
+            geofence_radius_m?: number;
             uploaded_by?: components["schemas"]["UserRef"];
             /** Format: date-time */
             uploaded_at?: string;
@@ -29684,7 +29760,7 @@ export interface components {
                 /** @enum {string} */
                 size?: "sm" | "md" | "lg";
                 /** @enum {string} */
-                align?: "start" | "center";
+                align?: "start" | "center" | "end";
                 wrap?: boolean;
                 zebra?: boolean;
                 groupbar?: boolean;
@@ -32332,6 +32408,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     subscribeMyPush: {
@@ -34115,8 +34192,8 @@ export interface operations {
     listMyTasks: {
         parameters: {
             query?: {
-                /** @description late = over SLA max; do_now = at my level; waiting = submitted by me, at a later level. */
-                bucket?: "late" | "do_now" | "waiting";
+                /** @description late = over SLA max; do_now = at my level; waiting = submitted by me, at a later level; pool (0.15.836) = unclaimed tasks of a type flagged `claim_pool` I may claim. */
+                bucket?: "late" | "do_now" | "waiting" | "pool";
                 /** @description 0.15.30 (F2). Only tasks whose SLA colour is one of these: green (within the minimum), amber (between the minimum and the maximum), red (past the maximum), none (no measured clock). Repeat the parameter or separate with commas. */
                 sla_colour?: components["parameters"]["SlaColourFilter"];
                 /** @description 0.15.30 (F2). true = only stale tasks (idle for at least `stale_after_wd` working days); false = only tasks that are not stale. */
@@ -35034,35 +35111,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listUnknownAssignmentModules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The keys, possibly none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            module_key: string;
-                            assignments: number;
-                            users: number;
-                        }[];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listAssignments: {
         parameters: {
             query?: {
@@ -35090,6 +35138,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -38807,6 +38884,8 @@ export interface operations {
                     name_ar?: string | null;
                     counts_toward_milestone?: boolean;
                     is_active?: boolean;
+                    /** @description 0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work. */
+                    claim_pool?: boolean;
                     stage_code?: string;
                     reason: components["schemas"]["Reason"];
                     confirm_master_impact?: string;
@@ -45261,6 +45340,61 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCalendarEngine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEngine"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCalendarEngine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarEngineInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEngine"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getCalendarConfirmation: {
@@ -51957,6 +52091,42 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    setRegisterFieldWidth: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                register_key: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    width: number | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        version: number;
+                        list_width: number | null;
+                    };
+                };
+            };
+        };
+    };
     reorderRegisterColumns: {
         parameters: {
             query?: never;
@@ -57019,6 +57189,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
@@ -57044,6 +57215,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
                     qty_source: "as_built" | "net";
                 };
             };
@@ -57057,6 +57229,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
                         qty_source: "as_built" | "net";
                         version: number;
                         /** Format: date-time */
