@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { buildGantt, pos, whatIf } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
+import { Select } from '@/components/Select';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
@@ -54,10 +55,10 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
       <div className="mb-2 flex flex-wrap items-end gap-2 rounded border border-dashed border-line p-2 text-xs" data-testid="gantt-whatif" title={t('gantt.whatif_tip')}>
         <span className="font-semibold">{t('gantt.whatif')}</span>
         <label>{t('gantt.whatif_stage')}
-          <select className="input ms-1" data-testid="gantt-whatif-stage" value={wiCode} onChange={(e) => setWiCode(e.target.value)}>
+          <Select className="input ms-1" data-testid="gantt-whatif-stage" value={wiCode} onChange={(e) => setWiCode(e.target.value)}>
             <option value="" />
             {movable.map((r) => <option key={r.code} value={r.code}>{nm(r.node)}</option>)}
-          </select>
+          </Select>
         </label>
         <label>{t('gantt.whatif_days')}
           <input type="number" className="input ms-1 w-20" data-testid="gantt-whatif-days" min={-365} max={365} value={wiDays} onChange={(e) => setWiDays(Math.max(-365, Math.min(365, Math.trunc(Number(e.target.value) || 0))))} />
@@ -106,7 +107,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
         {m.today !== null && (
           <div className="pointer-events-none absolute inset-y-0 end-0 start-[10.5rem]" aria-hidden="true">
             <span data-testid="gantt-today" title={t('gantt.today')} className="absolute inset-y-0 w-px bg-late" style={{ left: `${pos(sm, m.today)}%` }}>
-              <span className="absolute -top-4 -translate-x-1/2 rounded bg-late px-1 text-[10px] leading-4 text-white">{t('gantt.today')}</span>
+              <span className="absolute -top-4 -translate-x-1/2 rounded bg-late px-1 text-xs leading-4 text-white">{t('gantt.today')}</span>
             </span>
           </div>
         )}

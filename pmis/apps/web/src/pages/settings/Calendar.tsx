@@ -11,7 +11,6 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
 import { Select } from '@/components/Select';
-import { Switch } from '@/components/ui';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
@@ -130,7 +129,7 @@ export function Calendar() {
     try {
       await change.mutateAsync({ h, patch: { date: m.date, name_en: m.name_en, ...(m.name_ar ? { name_ar: m.name_ar } : {}), kind: m.kind as Holiday['kind'], reason: inlineReason.trim() } });
       toast(t('settings.audited'));
-    } catch (e) { throw new Error(errText(e, t)); }
+    } catch (e) { throw new Error(errText(e, t), { cause: e }); }
   };
   const [importFile, setImportFile] = useState<File | null>(null);
   const file = useRef<HTMLInputElement>(null);

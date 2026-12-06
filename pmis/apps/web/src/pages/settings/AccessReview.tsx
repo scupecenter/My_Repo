@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { ClipboardList } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,11 +25,8 @@ export function AccessReviewSettings() {
         <p className="text-sm text-mute">{t('accrev.note')}</p>
       </div>
       <div className="max-w-sm">
-        <label className="block text-sm font-semibold" htmlFor="accrev-module">{t('accrev.module')}</label>
-        <select id="accrev-module" className="input mt-1 w-full" data-testid="accrev-module" value={mod ?? ''} onChange={(e) => setMod(e.target.value || null)}>
-          <option value="">{t('accrev.pick_module')}</option>
-          {catalogue.data.modules.map((m) => <option key={m.key} value={m.key}>{m.name_en}{m.key !== m.name_en ? ` (${m.key})` : ''}</option>)}
-        </select>
+        <ChooserSelect testid="accrev-module" label={t('accrev.module')} value={mod ?? ''} placeholder={t('accrev.pick_module')} noneLabel={t('accrev.pick_module')}
+          options={catalogue.data.modules.map((m) => ({ id: m.key, label: `${m.name_en}${m.key !== m.name_en ? ` (${m.key})` : ''}` }))} onChange={(v) => setMod(v || null)} />
       </div>
       {mod && !q.data && <QueryFallback queries={[q]} testid="accrev-result-loading" />}
       {q.data && (

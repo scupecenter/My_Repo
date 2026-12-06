@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRegisterLinkOptions } from "@/api/p4c";
@@ -53,7 +54,7 @@ export function WarrantyDefaultMonths() {
       {rows.length === 0 && <p className="text-sm text-mute" data-testid="wdm-empty">{t("warrantyMonths.empty")}</p>}
       {rows.map((r, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2" data-testid={`wdm-row-${i}`}>
-          <select
+          <Select
             className="input w-56"
             title={t("warrantyMonths.contractor_hint")}
             aria-label={t("warrantyMonths.contractor")}
@@ -66,8 +67,8 @@ export function WarrantyDefaultMonths() {
               <option key={c.entity_id} value={c.entity_id}>{c.label}</option>
             ))}
             {r.contractor && !people.some((c) => c.entity_id === r.contractor) && <option value={r.contractor}>{r.contractor.slice(0, 8)}</option>}
-          </select>
-          <select
+          </Select>
+          <Select
             className="input w-56"
             title={t("warrantyMonths.scope_hint")}
             aria-label={t("warrantyMonths.scope")}
@@ -80,7 +81,7 @@ export function WarrantyDefaultMonths() {
               <option key={f.code} value={f.code}>{f.label_en}</option>
             ))}
             {r.scope && !scopeList.some((f) => f.code === r.scope) && <option value={r.scope}>{r.scope}</option>}
-          </select>
+          </Select>
           <input
             type="number"
             min={1}
