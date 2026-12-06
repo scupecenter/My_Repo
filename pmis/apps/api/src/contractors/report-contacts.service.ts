@@ -13,7 +13,7 @@ import { PdfService, escapeHtml } from '../pdf/pdf.service';
 import { CompanyScoreService } from './company-score.service';
 
 const uuid = z.string().uuid();
-const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), reports: z.array(z.string().max(60)).max(20), text_enabled: z.boolean().optional(), attachments_enabled: z.boolean().optional(), allowed_types: z.array(z.string().max(10)).max(30).optional(), allow_upload: z.boolean().optional(), allow_executables: z.boolean().optional(), max_attachment_kb: z.number().int().min(100).max(10240).optional() }).strict();
+const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), reports: z.array(z.string().max(60)).max(20), text_enabled: z.boolean().optional(), attachments_enabled: z.boolean().optional(), allowed_types: z.array(z.string().max(10)).max(30).optional(), allow_upload: z.boolean().optional(), allow_executables: z.boolean().optional(), max_attachment_kb: z.number().int().min(100).max(10240).optional(), figures_in_body: z.boolean().optional() }).strict();
 const sendSchema = z.object({ party_id: uuid, report: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), contact_ids: z.array(uuid).min(1).max(10), format: z.enum(['text', 'pdf', 'xlsx', 'upload']).default('text') }).strict();
 const sendBody = sendSchema.extend({ confirm: z.literal(true) }).strict();
 
@@ -27,7 +27,7 @@ function fromForm(raw: unknown): unknown {
 }
 export interface UploadedBlob { originalname: string; buffer: Buffer; size: number }
 
-interface SettingJson { enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; file_types: Record<string, string>; catalogue: string[]; version: number; updated_at: string | null; updated_by: string | null }
+interface SettingJson { enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; figures_in_body: boolean; file_types: Record<string, string>; catalogue: string[]; version: number; updated_at: string | null; updated_by: string | null }
 interface Option { id: string; name: string; role: string | null; email: string; is_primary: boolean }
 interface Built { subject: string; body: string; file?: { filename: string; buffer: Buffer; source: 'generated' | 'upload' } }
 
@@ -59,7 +59,7 @@ export class ReportContactsService {
       const u = await this.db.tx.$queryRaw<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '' };
     }
-    return { enabled: j.enabled, reports: j.reports, text_enabled: j.text_enabled, attachments_enabled: j.attachments_enabled, allowed_types: j.allowed_types, allow_upload: j.allow_upload, allow_executables: j.allow_executables, max_attachment_kb: j.max_attachment_kb, file_types: j.file_types, catalogue: j.catalogue, version: j.version, updated_at: j.updated_at, updated_by };
+    return { enabled: j.enabled, reports: j.reports, text_enabled: j.text_enabled, attachments_enabled: j.attachments_enabled, allowed_types: j.allowed_types, allow_upload: j.allow_upload, allow_executables: j.allow_executables, max_attachment_kb: j.max_attachment_kb, figures_in_body: j.figures_in_body, file_types: j.file_types, catalogue: j.catalogue, version: j.version, updated_at: j.updated_at, updated_by };
   }
 
   private async requireSystemAdmin(): Promise<void> {
@@ -79,7 +79,7 @@ export class ReportContactsService {
     const version = parseIfMatch(ifMatch);
     const b = parse(putSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`
-      SELECT admin_save_report_contacts(${JSON.stringify({ enabled: b.enabled, reports: b.reports, ...(b.text_enabled === undefined ? {} : { text_enabled: b.text_enabled }), ...(b.attachments_enabled === undefined ? {} : { attachments_enabled: b.attachments_enabled }), ...(b.allowed_types === undefined ? {} : { allowed_types: b.allowed_types }), ...(b.allow_upload === undefined ? {} : { allow_upload: b.allow_upload }), ...(b.allow_executables === undefined ? {} : { allow_executables: b.allow_executables }), ...(b.max_attachment_kb === undefined ? {} : { max_attachment_kb: b.max_attachment_kb }) })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+      SELECT admin_save_report_contacts(${JSON.stringify({ enabled: b.enabled, reports: b.reports, ...(b.text_enabled === undefined ? {} : { text_enabled: b.text_enabled }), ...(b.attachments_enabled === undefined ? {} : { attachments_enabled: b.attachments_enabled }), ...(b.allowed_types === undefined ? {} : { allowed_types: b.allowed_types }), ...(b.allow_upload === undefined ? {} : { allow_upload: b.allow_upload }), ...(b.allow_executables === undefined ? {} : { allow_executables: b.allow_executables }), ...(b.max_attachment_kb === undefined ? {} : { max_attachment_kb: b.max_attachment_kb }), ...(b.figures_in_body === undefined ? {} : { figures_in_body: b.figures_in_body }) })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
   }
 
@@ -129,7 +129,9 @@ export class ReportContactsService {
       }
       return withFile({
         subject: `Performance report: ${one.name}`.slice(0, 200),
-        body: [`Performance report for ${one.name}`, `As of ${String(one.as_of).slice(0, 10)}`, '', `Overall score: ${one.total === null ? 'not enough data yet' : `${one.total} / 100`}`, '', ...lines, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'),
+        body: s.figures_in_body
+          ? [`Performance report for ${one.name}`, `As of ${String(one.as_of).slice(0, 10)}`, '', `Overall score: ${one.total === null ? 'not enough data yet' : `${one.total} / 100`}`, '', ...lines, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n')
+          : [`Performance report for ${one.name}, as of ${String(one.as_of).slice(0, 10)}.`, 'The score figures stay out of the mail (a System Admin can switch them on in Settings).', '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'),
       });
     }
     if (report === 'weekly_pack') {
@@ -141,7 +143,9 @@ export class ReportContactsService {
         return { subject, body: [`The executive weekly pack, as of ${asOf}.`, `The pack is attached as a ${format === 'pdf' ? 'PDF' : 'Excel'} file.`, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'), file: { filename: `weekly-pack-${asOf}.${format}`, buffer: r.buffer, source: 'generated' } };
       }
       const t = await this.pack.summaryText(auth);
-      return withFile({ subject: `${subject}, ${t.asOf}`, body: [`Executive weekly pack, as of ${t.asOf}`, '', t.text, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n').slice(0, 19000) });
+      return withFile({ subject: `${subject}, ${t.asOf}`, body: (s.figures_in_body
+        ? [`Executive weekly pack, as of ${t.asOf}`, '', t.text, '', 'Sent from Telecom Site Delivery Workspace.']
+        : [`Executive weekly pack, as of ${t.asOf}.`, 'The figures stay out of the mail (a System Admin can switch them on in Settings).', '', 'Sent from Telecom Site Delivery Workspace.']).join('\n').slice(0, 19000) });
     }
     throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/report', code: 'unknown_report', message: 'Not a report that can be sent.' }] });
   }

@@ -27762,6 +27762,8 @@ export interface components {
             allow_upload: boolean;
             allow_executables: boolean;
             max_attachment_kb: number;
+            /** @description 0.15.4125: the score figures of the report in the mail body (off: the text form is a notice without figures). */
+            figures_in_body: boolean;
             /** @description Closed catalogue: extension to group. */
             file_types: {
                 [key: string]: "document" | "image" | "archive" | "executable";
@@ -53424,6 +53426,7 @@ export interface operations {
                     allow_upload?: boolean;
                     allow_executables?: boolean;
                     max_attachment_kb?: number;
+                    figures_in_body?: boolean;
                 };
             };
         };

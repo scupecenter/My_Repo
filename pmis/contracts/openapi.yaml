@@ -5,6 +5,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4125 (2026-12-06): reports to company contacts, the mail-body figures switch (migration 4125, mirror `db/sql/4125_report_contacts_body_figures.sql`). Additive. The setting `reports.company_contacts` gains `figures_in_body` (off): with it off the text form of a send is a notice without figures (the report name and the as-of time), like the notice of a file send; a System Admin switches the figures on in Settings. The send and the preview-file routes are export actions (the export lock applies) and the preview file answers with the sanitized download headers (nosniff). No role, row-level rule or grant changes.
     - 0.15.4121 (2026-12-04): reports to company contacts, the m166 extras rebuilt on the 1871 door-table design (migration 4121, mirror `db/sql/4121_report_contact_attachments.sql`). Additive. The setting `reports.company_contacts` keeps its 1871 shape and gains `text_enabled` (on), `attachments_enabled` (off), `allowed_types` (pdf), `allow_upload` (off), `allow_executables` (off) and `max_attachment_kb` (5120); 1871's simple switch preserves the extra keys. A send can carry the report text and one attached file (generated or an upload) from a closed type catalogue, checked in the database. Every send is logged on `report_delivery_contacts`. Paths `GET`/`PUT /settings/report-contacts`, `GET /reports/company-contacts/options`, `POST /reports/company-contacts/preview`, `POST /reports/company-contacts/send` and `POST /reports/company-contacts/preview-file`. Table `mail_attachments` (no application grant). No role, row-level rule or grant changes.
     - 0.15.4122 (2026-12-04): the executive weekly pack joins the reports that may be sent to a company contact (migration 4122, mirror `db/sql/4122_report_contacts_weekly_pack.sql`). Additive. Only the catalogue changes; the pack is project-wide and is not allowed anywhere until a System Admin lists it in Settings. No table, role, row-level rule or grant changes.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -17749,6 +17750,7 @@ paths:
                   allow_upload: {type: boolean}
                   allow_executables: {type: boolean}
                   max_attachment_kb: {type: integer, minimum: 100, maximum: 10240}
+                  figures_in_body: {type: boolean}
       responses:
         '200':
           description: Saved.
@@ -37137,7 +37139,7 @@ components:
     ReportContactsSetting:
       description: '0.15.4121. The setting `reports.company_contacts`.'
       type: object
-      required: [enabled, reports, text_enabled, attachments_enabled, allowed_types, allow_upload, allow_executables, max_attachment_kb, file_types, catalogue, version]
+      required: [enabled, reports, text_enabled, attachments_enabled, allowed_types, allow_upload, allow_executables, max_attachment_kb, figures_in_body, file_types, catalogue, version]
       properties:
         enabled: {type: boolean}
         reports: {type: array, items: {type: string}}
@@ -37147,6 +37149,7 @@ components:
         allow_upload: {type: boolean}
         allow_executables: {type: boolean}
         max_attachment_kb: {type: integer}
+        figures_in_body: {type: boolean, description: '0.15.4125: the score figures of the report in the mail body (off: the text form is a notice without figures).'}
         file_types: {type: object, additionalProperties: {type: string, enum: [document, image, archive, executable]}, description: 'Closed catalogue: extension to group.'}
         catalogue: {type: array, items: {type: string}, description: 'The report codes that can be allowed.'}
         version: {type: integer, minimum: 0}

@@ -31,7 +31,7 @@ keeps 1871's shape (`enabled` is the one switch) and gains the extra keys with t
 
 ## Weekly pack (4122)
 - Catalogue change only: no table, role, row-level rule or grant changes.
-- Forms: text (headline figures), PDF and xlsx (the same file as the export). Sender upload works as for any report.
+- Forms: text, PDF and xlsx (the same file as the export). Sender upload works as for any report. The text form is a notice without figures by default (the report name and the as-of time); the setting `figures_in_body` (migration 4125, off by default) puts the score figures back in the mail body. The send and the preview file are export actions (the export lock applies); the preview file answers with the sanitized download headers (nosniff).
 - The send button sits next to the company score send button on the company score card.
 
 Migration 4123 carries the original m166 lines that 4121/4122 had to adapt for 1871 (the default setting row, the table grant, the text form of the send door with the 1871 logging, and the function grants), verbatim where safe; `docs/plans/specs/report-company-contacts.md` is the original m166 spec.

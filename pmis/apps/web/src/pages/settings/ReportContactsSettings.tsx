@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-interface Draft { enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number }
+interface Draft { enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; figures_in_body: boolean }
 
 const d0kb = (d: Draft | null, cur: number) => d?.max_attachment_kb ?? cur;
 const d0 = (d: Draft | null, base: Draft) => d ?? base;
@@ -25,7 +25,7 @@ export function ReportContactsSettings() {
   if (q.isError && q.error instanceof ApiError && q.error.status === 403) return null;
   if (!q.data) return <QueryFallback queries={[q]} testid="report-contacts-loading" />;
   const cur = q.data;
-  const base: Draft = { enabled: cur.enabled, reports: cur.reports, text_enabled: cur.text_enabled, attachments_enabled: cur.attachments_enabled, allowed_types: cur.allowed_types, allow_upload: cur.allow_upload, allow_executables: cur.allow_executables, max_attachment_kb: cur.max_attachment_kb };
+  const base: Draft = { enabled: cur.enabled, reports: cur.reports, text_enabled: cur.text_enabled, attachments_enabled: cur.attachments_enabled, allowed_types: cur.allowed_types, allow_upload: cur.allow_upload, allow_executables: cur.allow_executables, max_attachment_kb: cur.max_attachment_kb, figures_in_body: cur.figures_in_body };
   const noForm = d0(draft, base).enabled && !d0(draft, base).text_enabled && (!d0(draft, base).attachments_enabled || d0(draft, base).allowed_types.length === 0);
   const kbOk = Number.isInteger(d0kb(draft, cur.max_attachment_kb)) && d0kb(draft, cur.max_attachment_kb) >= 100 && d0kb(draft, cur.max_attachment_kb) <= 10240;
   const d = draft ?? base;
@@ -40,6 +40,7 @@ export function ReportContactsSettings() {
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-text" checked={d.text_enabled} onChange={(e) => setDraft({ ...d, text_enabled: e.target.checked })} />{t('reportContacts.text_enabled')}</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-attachments" checked={d.attachments_enabled} onChange={(e) => setDraft({ ...d, attachments_enabled: e.target.checked })} />{t('reportContacts.attachments_enabled')}</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-upload" checked={d.allow_upload} onChange={(e) => setDraft({ ...d, allow_upload: e.target.checked })} />{t('reportContacts.allow_upload')}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-figures" checked={d.figures_in_body} onChange={(e) => setDraft({ ...d, figures_in_body: e.target.checked })} />{t('reportContacts.figures_in_body')}</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="report-contacts-executables" checked={d.allow_executables} onChange={(e) => setDraft({ ...d, allow_executables: e.target.checked, allowed_types: e.target.checked ? d.allowed_types : d.allowed_types.filter((x) => cur.file_types[x] !== 'executable') })} />{t('reportContacts.allow_executables')}</label>
       <fieldset className="space-y-1" data-testid="report-contacts-types"><legend className="text-sm font-semibold">{t('reportContacts.allowed_types')}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -57,11 +58,11 @@ export function ReportContactsSettings() {
           <li key={c}><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`report-contacts-report-${c}`} checked={d.reports.includes(c)} onChange={(e) => toggle(c, e.target.checked)} />{t(`reportContacts.report_${c}`, { defaultValue: c })}</label></li>
         ))}
       </ul>
-      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, enabled: d.enabled, reports: d.reports, text_enabled: d.text_enabled, attachments_enabled: d.attachments_enabled, allowed_types: d.allowed_types, allow_upload: d.allow_upload, allow_executables: d.allow_executables, max_attachment_kb: d.max_attachment_kb }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, enabled: d.enabled, reports: d.reports, text_enabled: d.text_enabled, attachments_enabled: d.attachments_enabled, allowed_types: d.allowed_types, allow_upload: d.allow_upload, allow_executables: d.allow_executables, max_attachment_kb: d.max_attachment_kb, figures_in_body: d.figures_in_body }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <button className="btn btn-accent" data-testid="report-contacts-save" disabled={!dirty || !kbOk || noForm} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="report-contacts-dialog" title={t('reportContacts.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: cur.version, reason, enabled: d.enabled, reports: d.reports, text_enabled: d.text_enabled, attachments_enabled: d.attachments_enabled, allowed_types: d.allowed_types, allow_upload: d.allow_upload, allow_executables: d.allow_executables, max_attachment_kb: d.max_attachment_kb }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          onSubmit={(reason) => set.mutate({ version: cur.version, reason, enabled: d.enabled, reports: d.reports, text_enabled: d.text_enabled, attachments_enabled: d.attachments_enabled, allowed_types: d.allowed_types, allow_upload: d.allow_upload, allow_executables: d.allow_executables, max_attachment_kb: d.max_attachment_kb, figures_in_body: d.figures_in_body }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute">{t('reportContacts.confirm_note')}</p>
         </FormDialog>
       )}

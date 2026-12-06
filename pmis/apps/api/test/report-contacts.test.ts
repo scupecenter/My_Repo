@@ -126,7 +126,7 @@ describe('reports to company contacts', () => {
   it('attachments are off by default and the options are validated (range, closed type list, executables, at least one form)', async () => {
     await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": true, "reports": ["company_score"]}'::jsonb WHERE key = 'reports.company_contacts'`);
     const cur = await admin.api.call('get', '/settings/report-contacts');
-    expect(cur.body).toMatchObject({ text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'], allow_upload: false, allow_executables: false, max_attachment_kb: 5120 });
+    expect(cur.body).toMatchObject({ text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'], allow_upload: false, allow_executables: false, max_attachment_kb: 5120, figures_in_body: false });
     const put = (b: object) => admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled: true, reports: ['company_score'], ...b }, { 'If-Match': cur.headers.etag });
     expect((await put({ max_attachment_kb: 50 })).status).toBe(422);
     expect((await put({ max_attachment_kb: 20000 })).status).toBe(422);
@@ -141,6 +141,25 @@ describe('reports to company contacts', () => {
     const c = await contact(p, 'Pdf Off', 'pdf.off@contractor.example');
     const r = await admin.api.call('post', '/reports/company-contacts/preview', { party_id: p, report: 'company_score', contact_ids: [c], format: 'pdf' });
     expect(r.status).toBe(422);
+  });
+
+  // ---- migration 4125: the mail body is a notice without figures unless a System Admin switches figures_in_body on
+  it('the text form is a notice without figures by default; figures_in_body on puts the score figures back', async () => {
+    await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": true, "reports": ["company_score"]}'::jsonb WHERE key = 'reports.company_contacts'`);
+    const p = await party();
+    const c = await contact(p, 'Figures', 'figures@contractor.example');
+    const off = await admin.api.call('post', '/reports/company-contacts/preview', { party_id: p, report: 'company_score', contact_ids: [c] });
+    expect(off.status).toBe(200);
+    expect(off.body.body).toContain('Performance report for');
+    expect(off.body.body).not.toContain('Overall score');
+    const cur = await admin.api.call('get', '/settings/report-contacts');
+    expect(cur.body.figures_in_body).toBe(false);
+    const put = await admin.api.call('put', '/settings/report-contacts', { reason: 'm166 figures test', enabled: true, reports: ['company_score'], figures_in_body: true }, { 'If-Match': cur.headers.etag });
+    expect(put.status).toBe(200);
+    expect(put.body.figures_in_body).toBe(true);
+    const on = await admin.api.call('post', '/reports/company-contacts/preview', { party_id: p, report: 'company_score', contact_ids: [c] });
+    expect(on.status).toBe(200);
+    expect(on.body.body).toContain('Overall score');
   });
 
   it('the file check follows the Settings: type list, size, name, executables anywhere in the name, first bytes', async () => {
@@ -186,7 +205,7 @@ describe('m166 part 3: weekly pack in the catalogue (1875)', () => {
 describe('m166 part 3: the weekly pack as a text report (summaryText, 1875)', () => {
   const enable = async () => {
     const cur = await admin.api.call('get', '/settings/report-contacts');
-    const r = await admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled: true, reports: ['company_score', 'weekly_pack'] }, { 'If-Match': cur.headers.etag });
+    const r = await admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled: true, reports: ['company_score', 'weekly_pack'], figures_in_body: true }, { 'If-Match': cur.headers.etag });
     expect(r.status).toBe(200);
   };
 

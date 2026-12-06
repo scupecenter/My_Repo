@@ -122,7 +122,7 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
-const RC = { enabled: false, reports: ['company_score'] as string[], text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'] as string[], allow_upload: false, allow_executables: false, max_attachment_kb: 5120, version: 0 };
+const RC = { enabled: false, reports: ['company_score'] as string[], text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'] as string[], allow_upload: false, allow_executables: false, max_attachment_kb: 5120, figures_in_body: false, version: 0 };
 const RC_TYPES: Record<string, string> = { pdf: 'document', doc: 'document', docx: 'document', xls: 'document', xlsx: 'document', ppt: 'document', pptx: 'document', csv: 'document', txt: 'document', png: 'image', jpg: 'image', zip: 'archive', exe: 'executable', msi: 'executable', bat: 'executable', cmd: 'executable', sh: 'executable', jar: 'executable', js: 'executable', ps1: 'executable' };
 const rcJson = () => ({ ...RC, catalogue: ['company_score', 'weekly_pack'], file_types: RC_TYPES });
 const RC_CONTACTS = [{ id: '5a3d0c10-0000-4000-8000-000000000001', name: 'Sara Contact', role: 'Manager', email: 'sara@contractor.example', is_primary: true }];
@@ -2149,7 +2149,7 @@ export const settingsHandlers = [
     if (!stepUpValid()) return stepUp();
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, RC.version); if (p) return p;
-    const b = await body<{ reason?: string; enabled?: boolean; reports?: string[]; text_enabled?: boolean; attachments_enabled?: boolean; allowed_types?: string[]; allow_upload?: boolean; allow_executables?: boolean; max_attachment_kb?: number }>(request);
+    const b = await body<{ reason?: string; enabled?: boolean; reports?: string[]; text_enabled?: boolean; attachments_enabled?: boolean; allowed_types?: string[]; allow_upload?: boolean; allow_executables?: boolean; max_attachment_kb?: number; figures_in_body?: boolean }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (typeof b.enabled !== 'boolean' || (b.reports ?? []).some((x) => x !== 'company_score' && x !== 'weekly_pack')) return fields({ path: '/reports', code: 'invalid' });
     const kb = b.max_attachment_kb ?? RC.max_attachment_kb;
@@ -2158,7 +2158,7 @@ export const settingsHandlers = [
     const badType = ty.findIndex((x) => !RC_TYPES[x] || (RC_TYPES[x] === 'executable' && !ax));
     if (badType >= 0) return fields({ path: `/allowed_types/${badType}`, code: 'unknown_type' });
     if (b.enabled && !te && (!ae || ty.length === 0)) return fields({ path: '/text_enabled', code: 'format_required' });
-    Object.assign(RC, { enabled: b.enabled, reports: b.reports ?? [], text_enabled: te, attachments_enabled: ae, allowed_types: ty, allow_upload: b.allow_upload ?? RC.allow_upload, allow_executables: ax, max_attachment_kb: kb, version: RC.version + 1 });
+    Object.assign(RC, { enabled: b.enabled, reports: b.reports ?? [], text_enabled: te, attachments_enabled: ae, allowed_types: ty, allow_upload: b.allow_upload ?? RC.allow_upload, allow_executables: ax, max_attachment_kb: kb, figures_in_body: b.figures_in_body ?? RC.figures_in_body, version: RC.version + 1 });
     return HttpResponse.json(rcJson(), tag(RC.version));
   }),
   http.get(`${B}/reports/company-contacts/options`, () => {
@@ -2175,7 +2175,7 @@ export const settingsHandlers = [
     const pdf = fm === 'pdf';
     if (fm === 'text' ? !RC.text_enabled : !RC.attachments_enabled) return fields({ path: '/format', code: fm === 'text' ? 'format_off' : 'attachments_off' });
     if (pdf && !RC.allowed_types.includes('pdf')) return fields({ path: '/file', code: 'type_not_allowed' });
-    return HttpResponse.json({ format: fm, attachment: pdf ? { filename: 'performance-report.pdf', size_bytes: 20480, source: 'generated' } : null, subject: 'Performance report: Mock Company', body: 'Performance report for Mock Company\n\nOverall score: 82 / 100', recipients: rec.map(({ id, name, email }) => ({ id, name, email })) });
+    return HttpResponse.json({ format: fm, attachment: pdf ? { filename: 'performance-report.pdf', size_bytes: 20480, source: 'generated' } : null, subject: 'Performance report: Mock Company', body: RC.figures_in_body ? 'Performance report for Mock Company\n\nOverall score: 82 / 100' : 'Performance report for Mock Company, as of 2026-12-06.', recipients: rec.map(({ id, name, email }) => ({ id, name, email })) });
   }),
   http.post(`${B}/reports/company-contacts/preview-file`, async ({ request }) => {
     const g = guard(); if (g) return g;

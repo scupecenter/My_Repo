@@ -12,7 +12,7 @@ export const useReportContactsSetting = () =>
   useQuery({ queryKey: ['report-contacts-setting'], retry: false, queryFn: () => api.get<ReportContactsSetting>('/settings/report-contacts') });
 export const useSetReportContacts = () => {
   const qc = useQueryClient();
-  return useMutation<ReportContactsSetting, ApiError, { version: number; reason: string; enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number }>({
+  return useMutation<ReportContactsSetting, ApiError, { version: number; reason: string; enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; figures_in_body: boolean }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/report-contacts', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['report-contacts-setting'] }); void qc.invalidateQueries({ queryKey: ['report-contacts-options'] }); },
   });
