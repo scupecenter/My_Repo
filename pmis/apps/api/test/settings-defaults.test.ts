@@ -26,7 +26,9 @@ describe("settings defaults (contract 0.15.1391)", () => {
     const none = await admin.api.call("get", "/settings/defaults");
     expect(none.status).toBe(200);
     expect(Array.isArray(none.body.items)).toBe(true);
-    expect((none.body.items as { key: string }[]).some((i) => i.key === "dashboard.settings")).toBe(false);
+    // a setting that was never saved is not listed: use a key nothing else touches (the suite shares one database,
+    // so a real setting like dashboard.settings already has audit rows from other files)
+    expect((none.body.items as { key: string }[]).some((i) => i.key === "test.never-saved-1391")).toBe(false);
 
     // two audit rows for one setting, written the way a save writes them: the value before the first is the shipped value
     const ins = (before: object, after: object) =>
