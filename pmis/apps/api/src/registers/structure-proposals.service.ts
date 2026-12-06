@@ -156,7 +156,7 @@ export class StructureProposalsService {
   async differences(id: string): Promise<{ buffer: Buffer; fileName: string }> {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'GSDN Workspace';
+    wb.creator = 'Telecom Site Delivery Workspace';
     writeDifferences(wb, p.items);
     return { buffer: Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), fileName: `structure-differences-${p.register_key}.xlsx` };
   }

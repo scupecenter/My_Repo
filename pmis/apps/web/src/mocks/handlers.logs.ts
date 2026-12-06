@@ -111,7 +111,7 @@ export const logsHandlers = [
       result: { export_id: id, row_count: audit.length, size_bytes: 512, expires_at: new Date(Date.now() + 7 * 86400_000).toISOString(), download_path: `/audit-log/exports/${id}/download` } });
   }),
   http.get(`${B}/audit-log/exports/:id/download`, () => new HttpResponse('﻿"id","at","action"\r\n"905","2026-11-02T09:41:12.004211Z","register_record_update"\r\n',
-    { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="GSDN_AuditLog_20261102.csv"' } })),
+    { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="Telecom_Site_Delivery_Workspace_AuditLog_20261102.csv"' } })),
   http.get(`${B}/audit-log/field-changes`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url);
@@ -225,7 +225,7 @@ export const logsHandlers = [
     // 0.12.3 (Q169): the workbook; the mock answers a tiny placeholder file with the real headers
     if (new URL(request.url).searchParams.get('format') === 'xlsx') {
       return new HttpResponse(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="GSDN_ActivityReport_${month}.xlsx"` } });
+        'Content-Disposition': `attachment; filename="Telecom_Site_Delivery_Workspace_ActivityReport_${month}.xlsx"` } });
     }
     return HttpResponse.json({
       month, from: `${month}-01T00:00:00+02:00`, to: `${month}-28T00:00:00+02:00`, scope: 'all', includes_security_log: true,

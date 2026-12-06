@@ -478,7 +478,7 @@ describe('export of the current view', () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/csv/);
-    expect(res.headers['content-disposition']).toMatch(/GSDN_Dashboard_\d{4}-\d{2}-\d{2}\.csv/);
+    expect(res.headers['content-disposition']).toMatch(/Telecom_Site_Delivery_Workspace_Dashboard_\d{4}-\d{2}-\d{2}\.csv/);
     const body = (res.body as Buffer).toString('utf8');
     expect(body.charCodeAt(0)).toBe(0xfeff);
     expect(body).toContain('section,item,metric,value');

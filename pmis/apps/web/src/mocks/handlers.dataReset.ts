@@ -252,7 +252,7 @@ export const dataResetHandlers = [
     const r = st().request, a = r?.archive?.archive;
     if (!r || r.id !== params.id || !a || a.status !== 'ready') return problem(404, 'not_found', 'Not found');
     a.downloads = (a.downloads ?? 0) + 1; a.first_downloaded_at ??= now();
-    return new HttpResponse('PK-synthetic-archive', { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="GSDN_DataReset_Archive_20261127.zip"' } });
+    return new HttpResponse('PK-synthetic-archive', { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="Telecom_Site_Delivery_Workspace_DataReset_Archive_20261127.zip"' } });
   }),
   http.post(`${B}/settings/data-reset/requests/:id/retry-files`, () => admin() ?? problem(409, 'invalid_transition', 'Not possible now')),
   http.put(`${B}/settings/data-reset/settings`, async ({ request }) => {

@@ -62,7 +62,7 @@ for (const locale of ['en', 'ar'] as const) {
     await page.locator('[data-testid^="doc-pick-"]').first().check();
     const zip = page.waitForEvent('download');
     await page.getByTestId('docs-zip-picked').click();
-    expect((await zip).suggestedFilename()).toMatch(/^GSDN_Documents_\d{8}\.zip$/);
+    expect((await zip).suggestedFilename()).toMatch(/^Telecom_Site_Delivery_Workspace_Documents_\d{8}\.zip$/);
   });
 
   test(`Document Library: new document, draft, publish for open tasks too, versions (${locale})`, async ({ page }) => {
