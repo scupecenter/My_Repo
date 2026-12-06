@@ -16759,6 +16759,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own personal state, every key (0.15.4811)
+         * @description 0.15.4811 (migration 4811, U-13). Only the caller's rows. Empty object when nothing is stored.
+         */
+        get: operations["getMyState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/state/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset my view, the caller's keys under a prefix or all of them (0.15.4811)
+         * @description 0.15.4811. Removes only the caller's own keys that start with `prefix` (empty prefix removes all of the caller's keys).
+         */
+        post: operations["resetMyState"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/state/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One personal state value of the caller (0.15.4811)
+         * @description 0.15.4811. 404 `not_found` when the caller has no value for the key.
+         */
+        get: operations["getMyStateKey"];
+        /**
+         * Store one personal state value for the caller (0.15.4811)
+         * @description 0.15.4811. `version` is the version read with the value (0 for a key that has none yet); a stale version answers 412 `precondition_failed`. Value up to 64 KB; at most 200 keys per caller (422 `validation_failed`).
+         */
+        put: operations["putMyStateKey"];
+        post?: never;
+        /**
+         * Remove one personal state value of the caller (0.15.4811)
+         * @description 0.15.4811. No error when the key is absent.
+         */
+        delete: operations["deleteMyStateKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/dashboard-layout": {
         parameters: {
             query?: never;
@@ -29937,6 +30007,15 @@ export interface components {
                 [key: string]: string;
             };
             version: number;
+        };
+        /** @description 0.15.4811: one personal state value with the version to send back on the next save. */
+        UserStateEntry: {
+            key?: string;
+            /** @description Any JSON value. */
+            value: unknown;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
         };
         /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
         UserDashboardLayouts: {
@@ -61693,6 +61772,149 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getMyState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: components["schemas"]["UserStateEntry"];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    resetMyState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default  */
+                    prefix?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        prefix: string;
+                        removed: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMyStateKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserStateEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putMyStateKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Any JSON value. */
+                    value: unknown;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserStateEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteMyStateKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getMyDashboardLayouts: {
