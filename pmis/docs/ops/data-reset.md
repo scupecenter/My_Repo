@@ -512,6 +512,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
 | task_instances | Site tasks. |
+| sub_tasks | Sub-tasks of a task or a record (0626); mixed: rows of kept entities stay. |
 | task_cover_decisions | Lead decisions on a task (keep, reassign, act on behalf; migration 0140); they follow their task. |
 | daily_plans | My Work > Daily Plan: one plan header per region and day (version, lock, reminder; migration 0149). Project data. |
 | daily_plan_rows | The manual values, reasons, remarks, added and removed sites and the frozen rows of a locked day (migration 0149); they follow their plan and their site. |

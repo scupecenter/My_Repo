@@ -49,6 +49,15 @@ export function InterfaceSettings() {
   );
   return (
     <div className="space-y-4" data-testid="page-ui-settings">
+      <section className="card space-y-3 p-4" data-testid="parent-progress-settings">
+        <h2 className="font-bold">{t('parentProgress.title')}</h2>
+        <p className="text-sm text-mute">{t('parentProgress.hint')}</p>
+        {(['enabled', 'tasks', 'records'] as const).map((key) => <label key={key} className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can || (key !== 'enabled' && !v.parent_progress.enabled)} checked={v.parent_progress[key]}
+            data-testid={`parent-progress-${key}`} onChange={(e) => set('parent_progress', { [key]: e.target.checked })} />{t(`parentProgress.${key}`)}
+        </label>)}
+        <FieldErr errs={errs} path="/sections/parent_progress" />
+      </section>
       <section className="card space-y-4 p-4">
         <div>
           <h2 className="font-bold">{t('ui.avatars_title')}</h2>

@@ -9,6 +9,7 @@ export type UiFeaturesPatch = components['schemas']['UiFeaturesPatch'];
 
 /** The look before anything is saved (the seed of the migration), also used while the setting loads. */
 export const UI_FEATURES_SEED: UiFeatures = {
+  parent_progress: { enabled: false, tasks: true, records: true },
   avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true },
   new_badge: { enabled: true, days: 14 },
   data_hub: {
