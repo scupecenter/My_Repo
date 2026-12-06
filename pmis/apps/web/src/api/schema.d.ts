@@ -23357,15 +23357,6 @@ export interface components {
             center_lat: number;
             center_lon: number;
             default_zoom: number;
-            /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
-            route_link_url?: string;
-        };
-        /** @description 0.15.996 (migration 0996). The phone card mode: `off` lists the screens that keep the full table on a phone, `lines` maps a screen key to up to 2 column ids shown as the key lines of its cards. */
-        UiCards: {
-            off?: string[];
-            lines?: {
-                [key: string]: string[];
-            };
             /**
              * @description off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. forecast: the field screen shows the days of its site from the server forecast cache of the weather overlay (GET /weather/forecast, setting weather.config); the browser never contacts a weather host.
              * @enum {string}
@@ -23377,6 +23368,13 @@ export interface components {
             weather_note_ar: string;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
+        };
+        /** @description 0.15.996 (migration 0996). The phone card mode: `off` lists the screens that keep the full table on a phone, `lines` maps a screen key to up to 2 column ids shown as the key lines of its cards. */
+        UiCards: {
+            off?: string[];
+            lines?: {
+                [key: string]: unknown;
+            };
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
