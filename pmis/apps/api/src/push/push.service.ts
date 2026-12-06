@@ -12,6 +12,11 @@ import { RegistersService } from '../registers/registers.service';
 
 export const PUSH_EVERY_MS = 30_000;
 export const PUSH_BATCH = 50;
+/** Report2 A3: the claim window comes from setting automation.push_claim_seconds (default 120, clamped 10..900). */
+export function pushClaimSeconds(value: unknown): number {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(n) ? Math.max(10, Math.min(900, Math.trunc(n))) : 120;
+}
 /** The whole message a browser receives. Nothing about a site, task or record: the inbox shows the detail after sign-in, with its own filters. */
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
 
@@ -92,7 +97,9 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {
-      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n, claim_token::text AS claim_token FROM push_claim_due(${PUSH_BATCH}::int, 120::int)`);
+      const cfg = await this.db.client.$queryRaw<{ value: unknown }[]>(Prisma.sql`SELECT value FROM settings WHERE key = 'automation.push_claim_seconds'`);
+      const claimSeconds = pushClaimSeconds(cfg[0]?.value);
+      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n, claim_token::text AS claim_token FROM push_claim_due(${PUSH_BATCH}::int, ${claimSeconds}::int)`);
       if (rows.length === 0) return { sent: 0, failed: 0 };
       const id = await this.runs.start('web_push');
       let sent = 0, failed = 0;
