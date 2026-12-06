@@ -7,6 +7,7 @@ import type { SiteApplicability as Applicability } from '@/api/scenario';
 import { errText, FormDialog } from './FormDialog';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
+import { LoadingSkeleton } from '@/components/States';
 
 type Dlg = null | { kind: 'apply' } | { kind: 'exception'; task_code: string } | { kind: 'revoke'; id: string; task_code: string };
 const SRC_TONE: Record<string, string> = { exception: 'bg-openBg text-openInk', scenario: 'bg-waitBg text-waitInk', flag: 'bg-card2', none: 'bg-lockBg text-lockInk' };
@@ -31,7 +32,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
     setErr(errText(e, t));
   };
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="scope-error">{errText(q.error, t)}</p>;
-  if (!a) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!a) return <LoadingSkeleton rows={3} />;
   type TaskRow = (typeof a.tasks)[number];
   const appliesText = (x: TaskRow) => (x.applies === null ? '–' : x.applies ? t('scope.applies') : t('scope.na'));
   const taskCols: StdCol<TaskRow>[] = [

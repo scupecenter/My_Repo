@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@/components/States';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -90,7 +91,7 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
         </div>
       </StudioCard>
       <StudioCard title={t('studio.changes_title', { count: changes.length })} testid="studio-review-changes">
-        {!parentS && <p className="text-sm text-mute">{t('wfe.loading')}</p>}
+        {!parentS && <LoadingSkeleton rows={2} testid="studio-review-loading" />}
         {parentS && changes.length === 0 && <p className="text-sm text-mute" data-testid="studio-review-none">{t('wfe.prev.none')}</p>}
         <ul className="divide-y divide-line">
           {changes.map((x) => (
@@ -102,7 +103,7 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       </StudioCard>
 
       <StudioCard title={t('studio.impact_title')} testid="studio-review-impact">
-        {preview.isPending && <p className="text-sm text-mute" data-testid="studio-impact-loading">{t('wfe.loading')}</p>}
+        {preview.isPending && <LoadingSkeleton rows={2} testid="studio-impact-loading" />}
         {preview.isError && (
           <div className="space-y-2" data-testid="studio-impact-refused" data-status={refused?.status ?? ''}>
             <p className="text-sm text-waitInk" role="status">{refused?.status === 403 ? t('studioPanel.impact_forbidden') : t('studioPanel.impact_refused', { status: refused?.status ?? '-' })}</p>

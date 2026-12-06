@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './States';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -59,7 +60,7 @@ function Row({ k, v, id }: { k: string; v: string; id: string }) {
 function CardBody({ employeeId, open }: { employeeId: string; open: boolean }) {
   const { t, i18n } = useTranslation();
   const q = useStaffCard(employeeId, open);
-  if (q.isLoading) return <p>{t('card.loading')}</p>;
+  if (q.isLoading) return <LoadingSkeleton rows={2} testid="person-card-loading" />;
   if (!q.data) return <p>{t('card.unavailable')}</p>;
   const c = q.data;
   const hidden = t('card.hidden');

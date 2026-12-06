@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './States';
 import { ExternalLink, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +52,7 @@ export function SiteMasterSourcePanel({ siteId, siteCode, ord, onClose }: { site
         </h3>
         <button type="button" className="text-mute hover:text-ink" aria-label={t('siteMaster.src.close')} onClick={onClose} data-testid="site-master-source-close"><X size={14} /></button>
       </div>
-      {q.isLoading ? <p className="text-xs text-mute">{t('siteMaster.src.loading')}</p>
+      {q.isLoading ? <LoadingSkeleton rows={2} testid="site-master-src-loading" />
         : q.isError || !cell ? <p className="text-xs text-lateInk" role="alert">{t('siteMaster.src.error')}</p>
         : (
           <>

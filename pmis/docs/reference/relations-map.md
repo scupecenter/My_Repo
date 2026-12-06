@@ -251,6 +251,8 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 
 **Project start checklist (0.15.660).** Settings > Data > Project start checklist (`GET /settings/start-checklist`, admin only) lists the standard set-up of a new project with its state read live from the calendar, holidays, SLA rule sets, published weights, mail kinds, alert rules, register links, `finance.budgets` and active users, and a link to each owning screen. Read only: no table, no grant, no write, no audit entry.
 **Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
+**Skeleton loading (N-003).** The standalone "Loading..." paragraphs of the site, register and settings panels now render `LoadingSkeleton` (`role="status"`, aria-label "Loading"); no table, endpoint or setting.
+
 **Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.
 
 **Map pin clustering (dashboard item 11).** `components/TileMap.tsx` groups the marks of `GET /dashboard/site-map` by screen cell below zoom 12 (`lib/tileMapCluster.ts`) and draws the colour legend of the existing map categories. Browser only; no table, endpoint or setting.
