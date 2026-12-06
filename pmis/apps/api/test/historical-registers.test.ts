@@ -11,7 +11,7 @@ import { SITE_APPROVE_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, makeSite, makeTask, plainAdmin, setCell } from './wf-helpers';
 
 /**
- * Migration 0093 (owner decision 2026-11-12, "Everything from the one file"): the historical Master apply also loads the register sheets of the same file
+ * Migration 0093 (recorded decision 2026-11-12, "Everything from the one file"): the historical Master apply also loads the register sheets of the same file
  * (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) into their registers; with approve_directly they are approved at once
  * (admin override, no L2). Its own database (TEST_DATABASE_URL_HREG; the seeded Document Library is off). Synthetic data only. Region 4.
  */

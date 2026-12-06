@@ -1,5 +1,5 @@
 /**
- * Pure rules of GET /dashboard/extras (contract 0.15.16; F13 of the features build plan, owner decisions 2026-11-15).
+ * Pure rules of GET /dashboard/extras (contract 0.15.16; F13 of the features build plan, recorded decisions 2026-11-15).
  * No database access here, so the bands, the matrix, the decision tags and the gap totals are unit tested on their own.
  */
 

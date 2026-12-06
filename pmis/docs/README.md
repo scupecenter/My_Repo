@@ -17,7 +17,7 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`adr/`](adr/) | Architecture decision records, 0001 to 0018. A project rule changes only through an ADR. | Developers, owner |
 | [`spec/`](spec/) | Business rules, task catalogue, user stories, owner answers, technical decisions. | Developers, analysts |
 | [`specs/`](specs/) and [`plans/specs/`](plans/specs/) | Focused specs of single features. | Developers |
-| [`plans/`](plans/) | Plans and designs by date, with the owner decisions behind each. | Developers, owner |
+| [`plans/`](plans/) | Plans and designs by date, with the recorded decisions behind each. | Developers, owner |
 | [`reference/`](reference/) | The relations map between registers and tables, the rebuild decisions, the blueprint and the user manual (HTML). | Developers, analysts |
 | [`ops/`](ops/README.md) | Operations notes: deploy, update, migration recovery, backups, settings per feature. | Operators |
 | [`customer/`](customer/README.md) | Guides for the customer (Arabic and English): overview, architecture, admin guide, training. | Customer staff, IT |

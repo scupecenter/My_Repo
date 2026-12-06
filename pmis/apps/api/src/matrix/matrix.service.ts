@@ -74,7 +74,7 @@ interface AssigneeRow {
 interface PreviewRow { o_row: string; o_task: string | null; o_region: number; o_user: string; o_from: 'entry' | 'review'; o_skipped: ('review' | 'approve')[]; o_final: boolean }
 
 const LEVEL_KIND = ['entry', 'review', 'approve'] as const;
-/** Two fixed levels (owner decision 2026-11-01, converted in 0050): L1 is cell level 1 and L2 is cell level 3. Cell level 2 (the old review cell) is retired and only kept for history. */
+/** Two fixed levels (recorded decision 2026-11-01, converted in 0050): L1 is cell level 1 and L2 is cell level 3. Cell level 2 (the old review cell) is retired and only kept for history. */
 export const usedLevels = (): number[] => [1, 3];
 
 /** The people, roles and groups named in the default L1 cell (level 1) and the default L2 cell (level 3), each with the levels they hold. */

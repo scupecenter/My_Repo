@@ -60,7 +60,7 @@ function BudgetCard() {
 }
 
 /**
- * The Finance hub landing page (owner decision D57, contract 0.15.361): read-only summary cards over the two separate registers Financial Advances and
+ * The Finance hub landing page (recorded decision D57, contract 0.15.361): read-only summary cards over the two separate registers Financial Advances and
  * Invoices, quick links into them, and their templates. A card a caller cannot see (no module) is left out; advance amounts appear only where the
  * register's own amounts rule shows them. The cards can be hidden and the thresholds set in Settings > Screens > Finance hub.
  */

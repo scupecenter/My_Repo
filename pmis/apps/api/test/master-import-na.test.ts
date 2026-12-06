@@ -11,7 +11,7 @@ import { SITE_ENTRY_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, addAssignment, makeSite, makeTask, plainAdmin, setCell } from './wf-helpers';
 
 /**
- * Migration 0144 (owner decisions 2026-11-22), on the Master import only:
+ * Migration 0144 (recorded decisions 2026-11-22), on the Master import only:
  *   1. "Pending" in a date, number or list cell is an empty cell (no error), counted in the batch notes;
  *   2. "N/A" in the task's actual date column makes the task N/A when the batch is sent (admin override by rule, kind master_na, revertible, never applied
  *      again after a revert; never a task with a human step, a date, approved, or held by a gate); N/A in any other date, number or list column is empty;
@@ -19,7 +19,7 @@ import { Actor, Site, actor, addAssignment, makeSite, makeTask, plainAdmin, setC
  *   4. a PR-PO row of scope GECOL is routed into the GECOL register;
  *   5. an empty Order Status is derived from the PO / WO date with the values of the setting (off by default);
  *   6. the one candidate with a Contract Sign-off Date is Selected = Yes unless another candidate of the site is selected; an empty Selection Date then
- *      takes the Contract Sign-off Date (owner decision 2026-11-23, Q583).
+ *      takes the Contract Sign-off Date (recorded decision 2026-11-23, Q583).
  * Manual entry keeps today's rules. Its own database (TEST_DATABASE_URL_MINA). Synthetic data only. Region 3.
  */
 let app: NestExpressApplication;
@@ -300,7 +300,7 @@ describe('0144: the register sheets of the Master import', () => {
     for (const k of ['gecol', 'procurement', 'acquisition', 'hlc']) await regCell(db, k, R, 'entry', { user: [admin.user.id] });
     const r = await admin.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
     expect([200, 409]).toContain(r.status);
-    // rule 5 as seeded (owner decision 2026-11-23, Q582): Active, Completed only with a delivery / completion field, which PR-PO does not have
+    // rule 5 as seeded (recorded decision 2026-11-23, Q582): Active, Completed only with a delivery / completion field, which PR-PO does not have
     expect((await q<{ value: unknown }>(db, `SELECT value FROM settings WHERE key = 'imports.master_order_status_derived'`))[0]!.value)
       .toEqual({ open: 'Active', completed: 'Completed', completion_field: null });
     const g1 = await makeSite(db, R, { prefix: 'MRG' });

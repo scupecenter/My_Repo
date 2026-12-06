@@ -90,7 +90,7 @@ const orderBody = z.object({ task_codes: z.array(code).max(500), reason }).stric
 type Json = Record<string, unknown>;
 
 /**
- * Migration 0090 (owner decision 4 of 2026-11-12): the workflow editor. Every write is a definer door (admin_wf_*) that checks the System Admin or the all-regions
+ * Migration 0090 (recorded decision 4 of 2026-11-12): the workflow editor. Every write is a definer door (admin_wf_*) that checks the System Admin or the all-regions
  * delegation, the reason, the ETag (version_etag), the structural freeze and the audit. The API adds the step-up and the typed confirmation of the publish.
  */
 @Injectable()

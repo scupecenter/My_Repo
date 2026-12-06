@@ -296,7 +296,7 @@ export class UsersService {
   }
 
   /**
-   * POST /users/{id}/purge (0089, owner decision 3 of 2026-11-12): permanent delete of an already soft-deleted user. The row stays as a tombstone
+   * POST /users/{id}/purge (0089, recorded decision 3 of 2026-11-12): permanent delete of an already soft-deleted user. The row stays as a tombstone
    * (name and history kept); the e-mail, employee ID, phone and Entra link are released so a new account can use them. System Admin only
    * (a delegate gets 403), reason, step-up and the typed confirmation (employee ID or e-mail) are required.
    */

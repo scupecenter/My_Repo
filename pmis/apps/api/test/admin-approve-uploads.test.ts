@@ -8,7 +8,7 @@ import { filled, moreSite, streamTeam, taskRow } from "./tpl-stream-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Migration 0087 (owner decision 1 of 2026-11-12): the System Admin "approve all as is" of an upload batch of a task stream (action `admin_approve`).
+ * Migration 0087 (recorded decision 1 of 2026-11-12): the System Admin "approve all as is" of an upload batch of a task stream (action `admin_approve`).
  * Region 7 (the stream fixtures); tasks A2 and A5 of workflow v1. Dates are fixed past dates. The admin holds no cell of the Responsibility Matrix: the bypass of the
  * L2 holders is what is under test.
  */

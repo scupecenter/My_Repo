@@ -3,9 +3,9 @@ import type { SiteTasks, Stream, StreamStatus, View, ViewRef } from '@/api/types
 import { DISMANTLE_CODE, isRealStream, streamName, viewName, withDismantle } from '@/lib/streams';
 
 /**
- * One phase tab of the site page (W1, owner decision 2026-11-23: one tab row, its phases taken from the site's published
+ * One phase tab of the site page (W1, recorded decision 2026-11-23: one tab row, its phases taken from the site's published
  * workflow version). A phase is a stream of the version (a group of stages), a view of the version that is not a stream
- * (O&M), or the Dismantle placeholder (owner decision Q41) while the version has no DISMANTLE stream.
+ * (O&M), or the Dismantle placeholder (recorded decision Q41) while the version has no DISMANTLE stream.
  */
 export type SitePhase = {
   code: string;

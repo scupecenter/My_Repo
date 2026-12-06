@@ -15,7 +15,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { ReconciliationPage } from './Reconciliation';
 
 /**
- * Contract 0.15.11 (owner decision 2026-11-12, "Direct approval"): the option "Approve directly (no L2) — admin override" of the historical load on the Master import
+ * Contract 0.15.11 (recorded decision 2026-11-12, "Direct approval"): the option "Approve directly (no L2) — admin override" of the historical load on the Master import
  * apply dialog. Shown only when the historical option is on; it carries a warning; it sends `historical_load.approve_directly`. The task shows the badge.
  */
 const stepUpDone = () => api.post('/__mock/step-up');

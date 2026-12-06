@@ -10,7 +10,7 @@ import { SITE_ENTRY_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0127 (owner decisions 2026-11-19): on a site of a historical Master load approved directly, a phase gate the site moved past (a task the gate holds,
+ * Migration 0127 (recorded decisions 2026-11-19): on a site of a historical Master load approved directly, a phase gate the site moved past (a task the gate holds,
  * or a later one, approved with an actual date) is open by an admin override, and a milestone with no date of its own (every predecessor approved or N/A, none
  * dated) takes the date of the earliest later task approved with an actual date ("inferred date - historical load", admin override). Both run with the 0126
  * no-source rule until nothing changes, in the catch-up of the migration and at the end of every historical load approved directly; both are taken back by the
