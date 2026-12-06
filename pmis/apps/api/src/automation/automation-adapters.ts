@@ -8,7 +8,7 @@ import type { AppliedEffect, AutomationAction, AutomationActionKind, AutomationE
  */
 export interface AutomationDb {
   /** Calls one `automation_*` function with its positional arguments and returns its single value. */
-  call(fn: 'automation_notify' | 'automation_set_field' | 'automation_propose_version', args: unknown[]): Promise<unknown>;
+  call(fn: 'automation_notify' | 'automation_set_field' | 'automation_propose_version' | 'automation_assign' | 'automation_transition' | 'automation_create_record' | 'automation_webhook_queue', args: unknown[]): Promise<unknown>;
 }
 
 type Params = Record<string, unknown>;
@@ -99,9 +99,92 @@ export class ProposeVersionAction implements AutomationAction {
   }
 }
 
-/** The registry the runner takes: the three adapters of this change. `create_task` is registered where the Issues register adapter lives. */
+
+/** Deterministic idempotency key for one effect of one event (8105 queue). */
+export function effectKey(kind: string, ev: AutomationEvent, params: Record<string, unknown>): string {
+  const raw = `${kind}:${ev.record_id}:${JSON.stringify(params)}`;
+  let h = 5381;
+  for (let i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) >>> 0;
+  return `${kind}-${ev.record_id}-${h.toString(16)}`;
+}
+
+export class AssignAction implements AutomationAction {
+  readonly kind: AutomationActionKind = 'assign';
+  constructor(private readonly db: AutomationDb) {}
+  validate(p: Params): Err[] {
+    return str(p.user_id) && UUID.test(p.user_id) ? [] : [{ path: '/user_id', code: 'invalid' }];
+  }
+  async plan(p: Params, ev: AutomationEvent): Promise<PlannedEffect[]> {
+    if (this.validate(p).length) throw new Error('invalid_params');
+    return [{ kind: 'assign', summary: 'Assign the record to the chosen person', effect: { record_id: ev.record_id, user_id: p.user_id, key: effectKey('assign', ev, p) } }];
+  }
+  async apply(e: PlannedEffect): Promise<void> {
+    const x = e.effect as { record_id: string; user_id: string; key: string };
+    await this.db.call('automation_assign', [x.record_id, x.user_id, x.key]);
+  }
+}
+
+export class TransitionAction implements AutomationAction {
+  readonly kind: AutomationActionKind = 'transition';
+  constructor(private readonly db: AutomationDb) {}
+  validate(p: Params): Err[] {
+    // Submit only: automation never approves or rejects on a person's behalf.
+    return p.action === 'submit' ? [] : [{ path: '/action', code: 'invalid' }];
+  }
+  async plan(p: Params, ev: AutomationEvent): Promise<PlannedEffect[]> {
+    if (this.validate(p).length) throw new Error('invalid_params');
+    if (ev.after.state !== undefined && ev.after.state !== 'entry') return [];
+    return [{ kind: 'transition', summary: 'Submit the record for review', effect: { record_id: ev.record_id, action: 'submit', key: effectKey('transition', ev, p) } }];
+  }
+  async apply(e: PlannedEffect): Promise<void> {
+    const x = e.effect as { record_id: string; action: string; key: string };
+    await this.db.call('automation_transition', [x.record_id, x.action, x.key]);
+  }
+}
+
+export class CreateRecordAction implements AutomationAction {
+  readonly kind: AutomationActionKind = 'create_record';
+  constructor(private readonly db: AutomationDb) {}
+  validate(p: Params): Err[] {
+    const e: Err[] = [];
+    if (!str(p.register_key) || !/^[a-z][a-z_]{1,30}$/.test(p.register_key)) e.push({ path: '/register_key', code: 'invalid' });
+    if (p.data !== undefined && (typeof p.data !== 'object' || p.data === null || Array.isArray(p.data))) e.push({ path: '/data', code: 'invalid' });
+    return e;
+  }
+  async plan(p: Params, ev: AutomationEvent): Promise<PlannedEffect[]> {
+    if (this.validate(p).length) throw new Error('invalid_params');
+    const data: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries((p.data as Record<string, unknown> | undefined) ?? {})) {
+      data[k] = str(v) ? fillTemplate(v, ev) : v;
+    }
+    return [{ kind: 'create_record', summary: `Create a ${p.register_key as string} record`, effect: { record_id: ev.record_id, register_key: p.register_key, data, key: effectKey('create_record', ev, p) } }];
+  }
+  async apply(e: PlannedEffect): Promise<void> {
+    const x = e.effect as { record_id: string; register_key: string; data: Record<string, unknown>; key: string };
+    await this.db.call('automation_create_record', [x.record_id, x.register_key, JSON.stringify(x.data), x.key]);
+  }
+}
+
+export class WebhookAction implements AutomationAction {
+  readonly kind: AutomationActionKind = 'webhook';
+  constructor(private readonly db: AutomationDb) {}
+  validate(p: Params): Err[] {
+    // https only; the host must also be allow-listed in Settings (checked in the database). Delivery stays off by default.
+    return str(p.url) && /^https:\/\/[^/:?#]+/.test(p.url) ? [] : [{ path: '/url', code: 'invalid' }];
+  }
+  async plan(p: Params, ev: AutomationEvent): Promise<PlannedEffect[]> {
+    if (this.validate(p).length) throw new Error('invalid_params');
+    return [{ kind: 'webhook', summary: 'Queue a webhook (delivery off unless enabled in Settings)', effect: { record_id: ev.record_id, url: p.url, payload: { register_key: ev.register_key, record_id: ev.record_id, kind: ev.kind }, key: effectKey('webhook', ev, p) } }];
+  }
+  async apply(e: PlannedEffect): Promise<void> {
+    const x = e.effect as { record_id: string; url: string; payload: Record<string, unknown>; key: string };
+    await this.db.call('automation_webhook_queue', [x.record_id, x.url, JSON.stringify(x.payload), x.key]);
+  }
+}
+
+/** The registry the runner takes: notify/set_field/propose_version plus assign/transition/create_record/webhook (8105, off by default). */
 export function buildAdapters(db: AutomationDb): Map<AutomationActionKind, AutomationAction> {
-  const all: AutomationAction[] = [new NotifyAction(db), new SetFieldAction(db), new ProposeVersionAction(db)];
+  const all: AutomationAction[] = [new NotifyAction(db), new SetFieldAction(db), new ProposeVersionAction(db), new AssignAction(db), new TransitionAction(db), new CreateRecordAction(db), new WebhookAction(db)];
   return new Map(all.map((a) => [a.kind, a]));
 }
 
