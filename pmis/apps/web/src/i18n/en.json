@@ -9811,7 +9811,9 @@
     "calendar_hint": "On a month grid, by a date you choose",
     "gallery": "Gallery",
     "gallery_hint": "A grid of record cards to skim",
-    "timeline_hint": "On a date axis, by date fields you choose"
+    "timeline_hint": "On a date axis, by date fields you choose",
+    "list_detail": "List and detail",
+    "list_detail_hint": "The list with the chosen record open beside it, the same body as the drawer"
   },
   "batchedit": {
     "title": "Batch edit",
@@ -11818,6 +11820,7 @@
 },
   "listDetailTasks": {"list": "Tasks", "pane": "Task detail", "open_task": "Open the task", "view_hint": "Your tasks in a list with the chosen task open beside it"},
   "listDetailDocs": {"list": "Documents", "pane": "Document"},
+  "listDetailReg": {"list": "Records", "pane": "Record"},
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",
