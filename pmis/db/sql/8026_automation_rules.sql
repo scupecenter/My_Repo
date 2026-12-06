@@ -269,8 +269,8 @@ BEGIN
       IF NOT FOUND THEN CONTINUE; END IF;
       SELECT d.module_key, d.name_en INTO ra FROM public.register_definitions d WHERE d.register_key = t.register_key;
       mod := coalesce(ra.module_key, 'sites');
-      ti := jsonb_build_object('en', public.automation_render(r.title_en, r, t, ra.name_en), 'ar', public.automation_render(r.title_ar, r, t, ra.name_en));
-      bo := jsonb_build_object('en', public.automation_render(r.body_en, r, t, ra.name_en), 'ar', public.automation_render(r.body_ar, r, t, ra.name_en));
+      ti := jsonb_build_object('en', public.automation_render(r.title_en, r, to_jsonb(t), ra.name_en), 'ar', public.automation_render(r.title_ar, r, to_jsonb(t), ra.name_en));
+      bo := jsonb_build_object('en', public.automation_render(r.body_en, r, to_jsonb(t), ra.name_en), 'ar', public.automation_render(r.body_ar, r, to_jsonb(t), ra.name_en));
       INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
       SELECT u.user_id, 'in_app', 'alert_rule',
              coalesce(nullif(ti ->> u.loc, ''), ti ->> 'en'), coalesce(nullif(bo ->> u.loc, ''), bo ->> 'en'),
@@ -317,17 +317,18 @@ BEGIN
   RETURN n;
 END $$;
 
+-- p_t is the target row as jsonb (a SQL function cannot take a record argument).
 -- Placeholders of the templates: {{record}}, {{state}}, {{days}}, {{register}}, {{region}}, {{date}}, {{week}}. Unknown ones stay as written.
-CREATE OR REPLACE FUNCTION automation_render(p_text text, p_rule public.automation_rules, p_t record, p_register text) RETURNS text
+CREATE OR REPLACE FUNCTION automation_render(p_text text, p_rule public.automation_rules, p_t jsonb, p_register text) RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
   SELECT replace(replace(replace(replace(replace(replace(replace(p_text,
-    '{{record}}', coalesce(CASE WHEN p_t.record_id IS NOT NULL THEN p_t.label END, '')),
-    '{{state}}', coalesce(p_t.state, p_rule.trigger_params ->> 'state', '')),
+    '{{record}}', coalesce(CASE WHEN (p_t ->> 'record_id') IS NOT NULL THEN (p_t ->> 'label') END, '')),
+    '{{state}}', coalesce((p_t ->> 'state'), p_rule.trigger_params ->> 'state', '')),
     '{{days}}', coalesce(p_rule.trigger_params ->> 'days', '')),
     '{{register}}', coalesce(p_register, '')),
-    '{{region}}', CASE WHEN p_t.record_id IS NULL THEN coalesce(p_t.label, '') ELSE coalesce(p_t.region_id::text, '') END),
-    '{{date}}', coalesce(p_t.due, '')),
-    '{{week}}', CASE WHEN p_t.record_id IS NULL THEN coalesce(p_t.due, '') ELSE '' END)
+    '{{region}}', CASE WHEN (p_t ->> 'record_id') IS NULL THEN coalesce((p_t ->> 'label'), '') ELSE coalesce((p_t ->> 'region_id'), '') END),
+    '{{date}}', coalesce((p_t ->> 'due'), '')),
+    '{{week}}', CASE WHEN (p_t ->> 'record_id') IS NULL THEN coalesce((p_t ->> 'due'), '') ELSE '' END)
 $$;
 
 -- The Automations tab of a record: the rules that fired for it (the log) and the enabled rules that match its register now. Runs as the caller, so a record
@@ -391,7 +392,7 @@ BEGIN
   ALTER FUNCTION automation_rule_log(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION automation_rules_run(date) OWNER TO pmis_definer;
   ALTER FUNCTION record_automations_json(uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_render(text, public.automation_rules, record, text) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_render(text, public.automation_rules, jsonb, text) OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION automation_rule_errs(jsonb) FROM PUBLIC;
   REVOKE ALL ON FUNCTION automation_rules_json() FROM PUBLIC;
   REVOKE ALL ON FUNCTION admin_automation_rule_save(jsonb, text, uuid, integer) FROM PUBLIC;
@@ -399,10 +400,10 @@ BEGIN
   REVOKE ALL ON FUNCTION automation_rule_preview(uuid) FROM PUBLIC;
   REVOKE ALL ON FUNCTION automation_rule_log(uuid) FROM PUBLIC;
   REVOKE ALL ON FUNCTION automation_rules_run(date) FROM PUBLIC;
-  REVOKE ALL ON FUNCTION automation_render(text, public.automation_rules, record, text) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION automation_render(text, public.automation_rules, jsonb, text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION record_automations_json(uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION automation_rule_errs(jsonb), automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_targets(uuid, date, integer),
-    automation_rule_preview(uuid), automation_rule_log(uuid), automation_rules_run(date), automation_render(text, public.automation_rules, record, text), record_automations_json(uuid) TO pmis_definer;
+    automation_rule_preview(uuid), automation_rule_log(uuid), automation_rules_run(date), automation_render(text, public.automation_rules, jsonb, text), record_automations_json(uuid) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_rule_preview(uuid), automation_rule_log(uuid),
       automation_rules_run(date), record_automations_json(uuid) TO pmis_app;
