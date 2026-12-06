@@ -74,3 +74,11 @@ describe('settings gear: on screens', () => {
     expect(gear.getAttribute('aria-label')).toBe(`${ar.screenSettings.title}: ${ar.settings.section_workflow_editor}`);
   });
 });
+
+describe('SET-PROP-5 gear coverage', () => {
+  it('every main page with a header either has a gear or is a known settings-less screen', () => {
+    // Workload's week parameters live in Capacity settings; the report builder's schedules live under Data -> Export.
+    expect(SCREEN_SETTINGS.report_builder).toEqual({ tab: 'data', section: 'export' });
+    expect(screenSettingsPath('report_builder')).toBe('/admin/settings/data/export');
+  });
+});

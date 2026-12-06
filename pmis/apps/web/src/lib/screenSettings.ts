@@ -29,6 +29,7 @@ export const SCREEN_SETTINGS = {
   field_pwa: { tab: 'screens', section: 'field-mode' },
 
   capacity: { tab: 'screens', section: 'capacity' },
+  report_builder: { tab: 'data', section: 'export' },
 
   time_tracking: { tab: 'screens', section: 'time-tracking' },
 

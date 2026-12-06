@@ -153,7 +153,7 @@ export function Workload() {
   const setRegion = (v: string) => setSp((p) => { const n = new URLSearchParams(p); if (v) n.set('region_id', v); else n.delete('region_id'); return n; }, { replace: true });
   return (
     <div data-testid="page-workload" className="space-y-4">
-      <PageHeader title={t('workload.title')} subtitle={t('workload.subtitle')} />
+      <PageHeader title={t('workload.title')} subtitle={t('workload.subtitle')} settings="capacity" />
       <Toolbar filters={<RegionSelect value={region} onChange={setRegion} />} />
       <WorkloadTable region={region} lead={canReassign(me.data)} />
       <TimeReport region={region} />
