@@ -132,7 +132,7 @@ export function AlertRules() {
     <section className="card space-y-3 p-4" data-testid="page-alert-rules">
       <h2 className="font-bold">{t('alertRules.title')}</h2>
       <p className="text-sm text-mute">{t('alertRules.note')}</p>
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="text-start text-mute">
           <th className="p-1 text-start">{t('alertRules.col_code')}</th>
           <th className="p-1 text-start">{t('alertRules.col_kind')}</th>
@@ -154,7 +154,7 @@ export function AlertRules() {
           ))}
           {rules.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
         </tbody>
-      </table>
+      </table></div>
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
       {v && (
         <fieldset className="space-y-3 rounded border border-line p-3" data-testid="ar-form">

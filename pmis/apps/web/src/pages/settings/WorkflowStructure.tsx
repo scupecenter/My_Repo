@@ -47,13 +47,13 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
         <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
-        <table className="w-full text-sm" data-testid="wfe-mig-table">
+        <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="wfe-mig-table">
           <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">v</th><th className="text-start">{t('wfe.kept')}</th><th className="text-start">{t('wfe.moved')}</th><th className="text-start">{t('wfe.added')}</th><th className="text-start">{t('wfe.retired')}</th></tr></thead>
           <tbody>{pv.sites.map((s) => (
             <tr key={s.site_id} data-testid={`wfe-mig-site-${s.site_code}`}>
               <td className="mono">{s.site_code}</td><td>{s.from_version}</td><td>{s.tasks_kept?.length ?? 0}</td><td>{s.tasks_moved?.length ?? 0}</td><td>{s.tasks_added?.length ?? 0}</td><td>{s.tasks_retired?.length ?? 0}</td>
             </tr>))}</tbody>
-        </table>
+        </table></div>
       ))}
       <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: `v${version}` })}<input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-mig-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
       {phrase && <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: phrase })}<input className="input mt-1 font-normal" dir="ltr" value={master} onChange={(e) => setMaster(e.target.value)} /></label>}
@@ -74,14 +74,14 @@ export function MigrationLog() {
   return (
     <section className="space-y-2 border-t border-line pt-3" data-testid="wfe-migrations">
       <h3 className="font-bold">{t('wfe.migration_log')}</h3>
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">{t('wfe.from_version')}</th><th className="text-start">{t('wfe.to_version')}</th><th className="text-start">{t('common.reason')}</th><th /></tr></thead>
         <tbody>{items.map((m) => (
           <tr key={m.id} data-testid={`wfe-migration-${m.id}`}>
             <td className="mono">{m.site_code}</td><td>v{m.from_version}</td><td>v{m.to_version}</td><td>{m.reason}</td>
             <td>{m.reverted_at ? t('wfe.reverted') : m.revertible && <button className="btn" data-testid={`wfe-revert-${m.id}`} onClick={() => { revert.reset(); setTarget(m.id); }}>{t('wfe.revert')}</button>}</td>
           </tr>))}</tbody>
-      </table>
+      </table></div>
       {target && <FormDialog inline open onClose={() => setTarget(null)} testid="wfe-revert-dialog" title={t('wfe.revert')} busy={revert.isPending} error={revert.isError ? err(revert.error) : null}
         onSubmit={(reason) => revert.mutate({ id: target, reason }, { onSuccess: () => { toast(t('wfe.reverted')); setTarget(null); } })}>
         <p className="text-sm text-mute">{t('wfe.revert_hint')}</p>

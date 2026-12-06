@@ -119,7 +119,7 @@ function MatchSettings() {
         </div>
         {test.isError && <p role="alert" className="text-sm text-lateInk" data-testid="match-test-error">{errText(test.error, t)}</p>}
         {test.data && (
-          <table className="w-full text-sm" data-testid="match-results">
+          <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="match-results">
             <thead className="bg-card2 text-mute"><tr>{['name', 'decision', 'best'].map((c) => <th key={c} className="p-2 text-start">{t(`importsSettings.match_col_${c}`)}</th>)}</tr></thead>
             <tbody>
               {test.data.results.map((x, i) => (
@@ -130,7 +130,7 @@ function MatchSettings() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </div>
     </section>

@@ -21,7 +21,7 @@ export function SequenceSettings() {
     <section className="card space-y-3 p-4" data-testid="page-sequence">
       <h2 className="flex items-center gap-2 font-bold"><Lock size={18} aria-hidden />{t('studio.seq_title')}</h2>
       <p className="text-sm text-mute">{t('studio.seq_note')}</p>
-      <table className="w-full text-sm" data-testid="seq-versions">
+      <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="seq-versions">
         <thead><tr className="text-start text-mute"><th className="text-start">{t('studio.seq_version')}</th><th className="text-start">{t('studio.seq_status')}</th><th className="text-start">{t('studio.lock_mode')}</th></tr></thead>
         <tbody>
           {items.map((v) => (
@@ -32,7 +32,7 @@ export function SequenceSettings() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <ul className="space-y-1 text-sm">
         <li><Link className="underline" to="/admin/settings/workflow/editor" data-testid="seq-link-editor">{t('studio.seq_edit')}</Link></li>
         <li><Link className="underline" to="/admin/settings/data/historical" data-testid="seq-link-historical">{t('studio.seq_historical')}</Link></li>
