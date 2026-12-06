@@ -145,7 +145,7 @@ export const useRegisterLinkOptions = (key: string, field: string, siteId: strin
   });
 
 /** L8: GET /registers/site-relations/{site_id}: the relations map of a site (registers with records, declared links with exact counts). */
-export type SiteRelations = { nodes: { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean }[]; edges: { from: string; field: string; to: string; rows: number; resolved: number; broken: number }[] };
+export type SiteRelations = { nodes: { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean }[]; edges: { kind?: 'register' | 'table' | 'item'; from: string; field: string; to: string; to_name_en?: string; to_name_ar?: string; rows: number; resolved: number; broken: number }[] };
 export const useSiteRelations = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-relations', siteId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/site-relations/${siteId}`) });
 

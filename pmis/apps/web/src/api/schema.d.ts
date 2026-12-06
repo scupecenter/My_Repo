@@ -49048,9 +49048,19 @@ export interface operations {
                             linked: boolean;
                         }[];
                         edges: {
+                            /**
+                             * @description register: a declared register link; table: a table link (cluster, company_contact, document_slot, task_definition, phase_gate); item: a warehouse item field (0.15.3731)
+                             * @enum {string}
+                             */
+                            kind?: "register" | "table" | "item";
                             from: string;
                             field: string;
+                            /** @description the target register key, or the source key of a table or item edge */
                             to: string;
+                            /** @description only on a table or item edge */
+                            to_name_en?: string;
+                            /** @description only on a table or item edge */
+                            to_name_ar?: string;
                             rows: number;
                             resolved: number;
                             broken: number;

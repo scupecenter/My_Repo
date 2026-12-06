@@ -142,6 +142,23 @@ describe('relations map of a site (migration 0859)', () => {
   });
 });
 
+describe('relations map: table links and item fields (migration 3731)', () => {
+  it('draws the table link of a register as an edge named after its source, counts the broken value, and marks register edges with a kind', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}T`.toUpperCase() });
+    await insert('rf_design', site.id, 'approved', { hld_doc_id: '00000000-0000-4000-8000-000000000002' });
+    const r = await db.query(`SELECT site_relations_map($1::uuid) AS j`, [site.id]);
+    const m = r.rows[0].j as { edges: { kind: string; from: string; field: string; to: string; to_name_en?: string; rows: number; resolved: number; broken: number }[] };
+    expect(m.edges.find((e) => e.from === 'rf_design' && e.field === 'hld_doc_id')).toMatchObject({ kind: 'table', to: 'document_slot', to_name_en: 'Site documents', rows: 1, resolved: 0, broken: 1 });
+    expect(m.edges.filter((e) => e.kind === 'register').every((e) => e.to_name_en === undefined)).toBe(true);
+    await db.query('ROLLBACK');
+  });
+  it('the table edge function needs a signed-in actor', async () => {
+    await expect(db.query(`SELECT site_relations_table_edges('00000000-0000-4000-8000-000000000003'::uuid)`)).rejects.toThrow(/no signed-in actor/);
+  });
+});
+
 describe('orphan report of the links (migration 0660)', () => {
   it('lists every active link with its counts for a System Admin, and refuses a call without an actor', async () => {
     await db.query('BEGIN');
