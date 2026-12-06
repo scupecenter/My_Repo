@@ -122,6 +122,19 @@ export class CompanyRecordsService {
     };
   }
 
+  /** The same file by the document's own id (1702), for GET /files/{id}/download. Null when the id is not a company document with a stored file. */
+  async downloadById(auth: AuthContext, docId: string): Promise<{ file: StreamableFile; headers: Record<string, string> } | null> {
+    // a caller without the module is not told whether the id is a company document: the caller goes on to the next kind of file
+    try { await this.canRead(auth); } catch (e) { if (e instanceof ProblemException && e.getStatus() === 403) return null; throw e; }
+    const f = (await this.door(Prisma.sql`SELECT company_document_file_by_id(${this.id(docId)}::uuid) AS r`)) as { storage_key: string; original_name: string; mime_type: string; size_bytes: number } | null;
+    if (!f) return null;
+    const stream = await this.storage.store.get(f.storage_key);
+    return {
+      file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(f.original_name), length: Number(f.size_bytes) }),
+      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+    };
+  }
+
   // ----------------------------------------------------------------------------------------------------------------- compliance
   async compliance(auth: AuthContext, party: string): Promise<Json> {
     await this.canRead(auth);
