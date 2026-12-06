@@ -14,8 +14,12 @@ import { SearchService } from './search/search.service';
 import { AsBuiltItemsService } from './warehouse/as-built-items.service';
 import { AsBuiltItemsController, NumberSequencesController, WarehouseController } from './warehouse/warehouse.controller';
 import { WarehouseService } from './warehouse/warehouse.service';
+import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
+import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
+import { WarehouseBinsController } from './warehouse/warehouse-bins.controller';
+import { WarehouseBinsService } from './warehouse/warehouse-bins.service';
 import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
 import { ImportBatchesController, TemplatesController } from './templates/templates.controller';
@@ -184,6 +188,8 @@ import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
 import { PartialCreditService } from './settings/partial-credit.service';
+import { EntityLockSettingsController } from './settings/entity-lock-settings.controller';
+import { EntityLockSettingsService } from './settings/entity-lock-settings.service';
 import { MailKindsController } from './settings/mail-kinds.controller';
 import { StartChecklistController } from './settings/start-checklist.controller';
 import { StartChecklistService } from './settings/start-checklist.service';
@@ -352,6 +358,7 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
+      WarehouseLotsController, // 3822 (own line)
       FileLimitsController, // 0.15.2771 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
@@ -367,6 +374,8 @@ LinkTriggersController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
+      EntityLockSettingsController, // 0.15.1470 site and document locks
+      WarehouseBinsController, // 0.15.1491 bin per item per store
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -420,6 +429,7 @@ GuestAccessController,
     ],
     providers: [
       CustomWidgetsService, // 0.15.594 (own line)
+      WarehouseLotsService, // 3822 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
@@ -437,6 +447,8 @@ LinkTriggersService,
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
+      EntityLockSettingsService, // 0.15.1470 site and document locks
+      WarehouseBinsService, // 0.15.1491 bin per item per store
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)

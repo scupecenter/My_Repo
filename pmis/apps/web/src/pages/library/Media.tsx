@@ -1,4 +1,4 @@
-import { CalendarDays, Columns2, Download, Expand, ExternalLink, FileImage, FileText, Grid3x3, List, Map as MapIcon, MapPin, PackageOpen, Plane, RotateCw, Settings2, TriangleAlert } from 'lucide-react';
+import { CalendarDays, Columns2, Download, Expand, ExternalLink, FileImage, FileText, Grid3x3, List, Map as MapIcon, MapPin, PackageOpen, Plane, Printer, RotateCw, Settings2, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -9,6 +9,7 @@ import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { MediaGeoMap, type GeoPoint, type GeoSite } from '@/components/MediaGeoMap';
 import { fmtDistance, MediaViewer } from '@/components/MediaViewer';
 import { PageHeader } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableToolbar } from '@/components/TableStandard';
@@ -207,9 +208,10 @@ export function LibraryMedia() {
         <option value="">{t('media.all')}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
       </select>
     </label>);
+  const printer = usePrintAction();
   return (
     <div data-testid="page-library-media">
-      <PageHeader title={t('media.title')} subtitle={t('media.sub')} context={<Tip text={t('media.settings_link')}><Link className="btn ms-auto px-2 py-1" to="/admin/settings/documents/media" aria-label={t('media.settings_link')} data-testid="media-settings-link"><Settings2 size={15} aria-hidden /></Link></Tip>} />
+      <PageHeader title={t('media.title')} subtitle={t('media.sub')} context={<span className="ms-auto flex items-center gap-1"><button type="button" className="btn" data-testid="media-print" disabled={printer.locked} title={printer.locked ? printer.note : t('print.hint')} onClick={() => printer.run(t('media.title'), [f.q, f.source].filter(Boolean))}><Printer size={16} aria-hidden />{t('print.button')}</button><Tip text={t('media.settings_link')}><Link className="btn px-2 py-1" to="/admin/settings/documents/media" aria-label={t('media.settings_link')} data-testid="media-settings-link"><Settings2 size={15} aria-hidden /></Link></Tip></span>} />
       <LibraryTabs />
       <TableToolbar testid="media-toolbar" kind="list"
         views={<SavedViews screen="library-media" value={f} empty={EMPTY_MEDIA_FILTER} onApply={(v) => { const x = v as Partial<MediaFilter>; set(Object.fromEntries(KEYS.map((k) => [k, String(x[k] ?? '')])) as Partial<MediaFilter>); }} />}

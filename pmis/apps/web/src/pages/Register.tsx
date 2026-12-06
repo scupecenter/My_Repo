@@ -107,6 +107,8 @@ import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
+import { EntityQrButton, recordLabel } from "@/components/EntityQr";
+import { PrintRecord, usePrintAction } from "@/components/PrintAction";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
 import {
@@ -200,6 +202,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const nav = useNavigate();
+  const printer = usePrintAction();
   const [sp, setSp] = useSearchParams();
   const key = def.register_key;
   const recordId = sp.get("record");
@@ -1028,6 +1031,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             <MoreMenu
               settings={key === 'gecol' ? 'register_gecol' : key === 'issues' ? 'register_issues' : key === 'contractors' ? 'register_contractors' : 'register'}
               items={[
+                printer.view(name, [f.q, f.state, f.record_type].filter(Boolean)),
                 ...(key === "as_built"
                   ? [
                       {
@@ -1490,6 +1494,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.bulk_set")}
             </button>
+            <EntityQrButton
+              testid="register-labels"
+              labels={real.filter((r) => picked.has(r.id)).map((r) => recordLabel(def, r, i18n.language, t as never, r.region_id != null ? regionName(String(r.region_id)) : undefined))}
+              trigger={<button type="button" className="btn" data-testid="register-bulk-labels">{t("entity_qr.bulk")}</button>}
+            />
             <button
               type="button"
               className="btn"
@@ -1651,16 +1660,23 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
   const q = useRegisterRecord(def.register_key, id);
+  const regions = useRegions();
+  const rName = (rid?: number | null) => { const r = rid != null ? regions.data?.find((x) => x.id === rid) : undefined; return (i18n.language === "ar" && r?.name_ar) || r?.name_en || undefined; };
   const name = (i18n.language === "ar" && def.name_ar) || def.name_en;
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-4" data-testid="register-record-page">
-      <Link className="text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
-        {t("openrec.back", { name })}
-      </Link>
+      <div className="flex items-center gap-2">
+        <Link className="flex-1 text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
+          {t("openrec.back", { name })}
+        </Link>
+        {q.data && <EntityQrButton testid="register-record-qr" labels={[recordLabel(def, q.data, i18n.language, t as never, rName(q.data.region_id))]} />}
+      </div>
       {q.data ? (
         <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
           <div className="card p-4">
-            <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
+            <PrintRecord title={`${name} ${q.data.id}`}>
+              <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
+            </PrintRecord>
           </div>
         </Dialog.Root>
       ) : (
