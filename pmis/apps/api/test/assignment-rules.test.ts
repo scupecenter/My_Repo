@@ -32,7 +32,10 @@ describe('assignment rules (0622)', () => {
     expect((listed.rows[0].j.items as { id: string }[]).some((r) => r.id === id)).toBe(true);
     const off = await save(id, 1, { enabled: false });
     expect(off.rows[0].j.version).toBe(2);
+    // a refused call aborts the transaction: take a savepoint so the rest of the test (and the next test) can go on
+    await db.query('SAVEPOINT stale_version');
     await expect(save(id, 1, { enabled: true })).rejects.toThrow();
+    await db.query('ROLLBACK TO SAVEPOINT stale_version');
     await save(id, 2, { removed: true });
     const after = await db.query('SELECT removed_at FROM assignment_rules WHERE id = $1', [id]);
     expect(after.rows).toHaveLength(1);
