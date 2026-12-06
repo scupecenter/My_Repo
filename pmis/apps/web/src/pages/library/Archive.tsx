@@ -3,6 +3,7 @@ import { useDownloadGate } from '@/lib/downloadGate';
 import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EntityRelatedButton } from '@/components/EntityRelated';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { downloadFile, fetchBlob, type ApiError } from '@/api/client';
 import { useDocuments } from '@/api/documents';
@@ -168,6 +169,7 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
           {r.file_id && <Tip text={t('lib.preview_file')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.preview_file')} data-testid={`lib-row-preview-${r.key}`} onClick={() => onPreview(r)}><Eye size={14} /></button></Tip>}
           {r.file_id && <Tip text={t('lib.download')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.download')} disabled={gate.filesLocked} title={gate.note(gate.filesLocked)} onClick={() => void downloadFile(`/files/${r.file_id}/download`).catch((e) => toast((e as ApiError).message, 'err'))}><Download size={14} /></button></Tip>}
           {r.file_group_id && <Tip text={t('lib.history')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.history')} data-testid={`lib-row-history-${r.key}`} onClick={() => onHistory(r)}><History size={14} /></button></Tip>}
+          <EntityRelatedButton kind="document" id={r.slot_id} testid={`lib-row-related-${r.key}`} />
           {r.form_id && (r.status === 'due' || r.status === 'generated' || r.status === 'rejected') && (
             <Tip text={t('lib.generate')}><Link className="btn px-1.5 py-0.5" aria-label={t('lib.generate')} data-testid={`lib-row-generate-${r.key}`} to={`/library/forms?form=${r.form_id}&site=${r.site_id}&site_code=${encodeURIComponent(r.site_code)}`}><FilePlus2 size={14} /></Link></Tip>)}
         </span>
