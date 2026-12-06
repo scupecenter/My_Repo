@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowUp, Check, Diamond, Pencil, RotateCcw, Save, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStudioBatch, type StudioBatch } from '@/api/workflowEditor';
 import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
 import type { G, M, P } from '../wf/model';
 import type { Ctx } from './studioCtx';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export type ListKind = 'tasks' | 'milestones' | 'gates';
 type Edit = { name_en?: string; name_ar?: string; sla_min?: number; sla_max?: number; weight?: number };
@@ -22,14 +23,12 @@ function Cell({ value, saved, onSet, disabled, why, dir, number, testid, label, 
 }) {
   const [on, setOn] = useState(false);
   const [text, setText] = useState(value);
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (on) ref.current?.focus(); }, [on]);
   const dirty = value !== saved;
   const commit = () => { setOn(false); if (text.trim() !== value) onSet(text.trim()); };
   if (on) {
     return (
-      <input ref={ref} className="input min-h-9 w-full px-2 py-1 text-sm" type={number ? 'number' : 'text'} min={number ? 0 : undefined} step={number ? 'any' : undefined} dir={dir} aria-label={label} data-testid={`${testid}-input`}
-        value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setText(value); setOn(false); } }} />
+      <PlainInput type={number ? 'number' : 'text'} code={`${testid}-input`}
+        value={text} onChange={setText} extra={{ className: 'input min-h-9 w-full px-2 py-1 text-sm', min: number ? 0 : undefined, step: number ? 'any' : undefined, dir, 'aria-label': label, testid: `${testid}-input`, autoFocus: true, onBlur: commit, onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setText(value); setOn(false); } } }} />
     );
   }
   return (
@@ -177,7 +176,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
         <label className="text-sm"><span className="sr-only">{t('studioLists.status')}</span>
           <select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
             <option value="active">{t('studioLists.st_active')}</option><option value="inactive">{t('studioLists.st_inactive')}</option><option value="all">{t('studioLists.st_all')}</option></select></label>
-        {c.isDraft && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" data-testid="studio-filter-edited" checked={onlyEdited} onChange={(e) => setOnlyEdited(e.target.checked)} />{t('studioLists.only_edited')}</label>}
+        {c.isDraft && <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-filter-edited" value={(onlyEdited) ? 'true' : ''} onChange={(nv) => setOnlyEdited((nv === 'true'))} extra={{ className: "h-4 w-4", testid: "studio-filter-edited" }} />{t('studioLists.only_edited')}</label>}
       </div>
 
       {n > 0 && (

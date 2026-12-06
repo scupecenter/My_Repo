@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useDeleteVersion, useRestoreVersion, useVersionArchive, useWorkflowVersion, useWorkflowVersions, type ArchivedVersion, type WorkflowVersionSummary } from "@/api/workflowEditor";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Workflow Studio, old versions (contract 0.15.436): a small isolated card under the Studio. It lists the published versions that are not the one in force and lets a
@@ -128,7 +129,7 @@ function DeleteDialog({ version, onClose }: { version: number; onClose: () => vo
       <p className="text-sm text-mute">{t("oldVersions.hint")}</p>
       <label className="block text-sm">
         {t("oldVersions.confirm", { version })}
-        <input className="input mt-1 w-40" dir="ltr" data-testid="old-version-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <PlainInput type="text" code="old-version-confirm" value={typed} onChange={(nv) => setTyped(nv)} extra={{ className: "input mt-1 w-40", dir: "ltr", testid: "old-version-confirm" }} />
       </label>
     </FormDialog>
   );

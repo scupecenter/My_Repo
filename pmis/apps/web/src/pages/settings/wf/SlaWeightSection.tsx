@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRemoveSlaRule, useSaveSlaRule, useSetEstimate, useSetWeight, type SlaRuleInput, type WeightTotal } from '../../../api/workflowEditor';
 import { groupWarnings, type WeightState } from './slaWeightModel';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Props = {
   version: number; etag: number; code: string; canEdit: boolean; why?: string | null;
@@ -37,17 +38,17 @@ export function SlaWeightSection(p: Props) {
     <div className="space-y-2 rounded border border-line p-2" data-testid="wfe-sla-weight">
       <p className="text-sm font-semibold">{t('wfe.sla_section.title')}</p>
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <label>{t('wfe.sla_section.min')}<input className="input" dir="ltr" type="number" min={0} max={365} data-testid="wfe-sla-min" disabled={disabled} title={onlyWhy} value={sla.min_working_days} onChange={(e) => setSla({ ...sla, min_working_days: Number(e.target.value) })} />{was('min', p.sla?.min, p.base?.min)}</label>
-        <label>{t('wfe.sla_section.max')}<input className="input" dir="ltr" type="number" min={0} max={365} data-testid="wfe-sla-max" disabled={disabled} title={onlyWhy} value={sla.max_working_days} onChange={(e) => setSla({ ...sla, max_working_days: Number(e.target.value) })} />{was('max', p.sla?.max, p.base?.max)}</label>
+        <label>{t('wfe.sla_section.min')}<PlainInput type="number" code="wfe-sla-min" value={String((sla.min_working_days) ?? '')} onChange={(nv) => setSla({ ...sla, min_working_days: Number(nv) })} disabled={disabled} extra={{ className: "input", dir: "ltr", min: 0, max: 365, testid: "wfe-sla-min", title: onlyWhy }} />{was('min', p.sla?.min, p.base?.min)}</label>
+        <label>{t('wfe.sla_section.max')}<PlainInput type="number" code="wfe-sla-max" value={String((sla.max_working_days) ?? '')} onChange={(nv) => setSla({ ...sla, max_working_days: Number(nv) })} disabled={disabled} extra={{ className: "input", dir: "ltr", min: 0, max: 365, testid: "wfe-sla-max", title: onlyWhy }} />{was('max', p.sla?.max, p.base?.max)}</label>
         <label>{t('wfe.sla_section.unit')}<select className="input" data-testid="wfe-sla-unit" disabled={disabled} value={sla.unit} onChange={(e) => setSla({ ...sla, unit: e.target.value as 'working' | 'calendar' })}>
           <option value="working">{t('wfe.sla_section.unit_working')}</option><option value="calendar">{t('wfe.sla_section.unit_calendar')}</option></select></label>
         <label>{t('wfe.sla_section.start')}<select className="input" data-testid="wfe-sla-start" disabled={disabled} value={sla.start_event} onChange={(e) => setSla({ ...sla, start_event: e.target.value })}>
           <option value="PRED">{t('wfe.sla_section.start_pred')}</option><option value="OPEN">{t('wfe.sla_section.start_open')}</option>
           {sla.start_event !== 'PRED' && sla.start_event !== 'OPEN' && <option value={sla.start_event}>{t('wfe.sla_section.start_gate')} {sla.start_event}</option>}</select>{was('start', p.sla?.start_event, p.base?.start_event)}</label>
-        <label>{t('wfe.sla_section.warning')}<input className="input" dir="ltr" type="number" min={0} max={100} data-testid="wfe-sla-warning" disabled={disabled} value={sla.warning_pct ?? ''} onChange={(e) => setSla({ ...sla, warning_pct: e.target.value === '' ? null : Number(e.target.value) })} /></label>
-        <label>{t('wfe.sla_section.owner')}<input className="input" data-testid="wfe-sla-owner" disabled={disabled} value={sla.breach_owner_role ?? ''} onChange={(e) => setSla({ ...sla, breach_owner_role: e.target.value })} /></label>
-        <label>{t('wfe.sla_section.escalation')}<input className="input" data-testid="wfe-sla-escalation" disabled={disabled} value={sla.escalation_role ?? ''} onChange={(e) => setSla({ ...sla, escalation_role: e.target.value })} /></label>
-        <label className="flex items-center gap-2"><input type="checkbox" data-testid="wfe-sla-pause" disabled={disabled} checked={sla.pause_on_client_wait} onChange={(e) => setSla({ ...sla, pause_on_client_wait: e.target.checked })} />{t('wfe.sla_section.pause')}</label>
+        <label>{t('wfe.sla_section.warning')}<PlainInput type="number" code="wfe-sla-warning" value={String(sla.warning_pct ?? '')} onChange={(nv) => setSla({ ...sla, warning_pct: nv === '' ? null : Number(nv) })} disabled={disabled} extra={{ className: "input", dir: "ltr", min: 0, max: 100, testid: "wfe-sla-warning" }} /></label>
+        <label>{t('wfe.sla_section.owner')}<PlainInput type="text" code="wfe-sla-owner" value={sla.breach_owner_role ?? ''} onChange={(nv) => setSla({ ...sla, breach_owner_role: nv })} disabled={disabled} extra={{ className: "input", testid: "wfe-sla-owner" }} /></label>
+        <label>{t('wfe.sla_section.escalation')}<PlainInput type="text" code="wfe-sla-escalation" value={sla.escalation_role ?? ''} onChange={(nv) => setSla({ ...sla, escalation_role: nv })} disabled={disabled} extra={{ className: "input", testid: "wfe-sla-escalation" }} /></label>
+        <label className="flex items-center gap-2"><PlainInput type="yes_no" code="wfe-sla-pause" value={(sla.pause_on_client_wait) ? 'true' : ''} onChange={(nv) => setSla({ ...sla, pause_on_client_wait: (nv === 'true') })} disabled={disabled} extra={{ testid: "wfe-sla-pause" }} />{t('wfe.sla_section.pause')}</label>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" data-testid="wfe-sla-save" disabled={disabled || !valid || sla.min_working_days > sla.max_working_days}
@@ -56,21 +57,21 @@ export function SlaWeightSection(p: Props) {
       </div>
       <p className="text-sm font-semibold pt-2">{t('wfe.sla_section.weight_title')}</p>
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <label className="flex items-center gap-2 col-span-2"><input type="checkbox" data-testid="wfe-weight-counts" disabled={disabled} checked={w.counts} onChange={(e) => setW({ ...w, counts: e.target.checked })} />{t('wfe.sla_section.counts')}</label>
-        <label>{t('wfe.sla_section.weight_value')}<input className="input" dir="ltr" type="number" min={0} max={100} step={0.001} data-testid="wfe-weight-value" disabled={disabled || !w.counts} value={w.value} onChange={(e) => setW({ ...w, value: Number(e.target.value) })} />{was('weight', p.weight.counts ? p.weight.value : undefined, p.base?.weight)}</label>
-        <label>{t('wfe.sla_section.weight_group')}<input className="input" data-testid="wfe-weight-group" disabled={disabled || !w.counts} value={w.group ?? ''} onChange={(e) => setW({ ...w, group: e.target.value.toUpperCase() })} /></label>
+        <label className="flex items-center gap-2 col-span-2"><PlainInput type="yes_no" code="wfe-weight-counts" value={(w.counts) ? 'true' : ''} onChange={(nv) => setW({ ...w, counts: (nv === 'true') })} disabled={disabled} extra={{ testid: "wfe-weight-counts" }} />{t('wfe.sla_section.counts')}</label>
+        <label>{t('wfe.sla_section.weight_value')}<PlainInput type="number" code="wfe-weight-value" value={String((w.value) ?? '')} onChange={(nv) => setW({ ...w, value: Number(nv) })} disabled={disabled || !w.counts} extra={{ className: "input", dir: "ltr", min: 0, max: 100, step: 0.001, testid: "wfe-weight-value" }} />{was('weight', p.weight.counts ? p.weight.value : undefined, p.base?.weight)}</label>
+        <label>{t('wfe.sla_section.weight_group')}<PlainInput type="text" code="wfe-weight-group" value={w.group ?? ''} onChange={(nv) => setW({ ...w, group: nv.toUpperCase() })} disabled={disabled || !w.counts} extra={{ className: "input", testid: "wfe-weight-group" }} /></label>
       </div>
       {warnings.length > 0 && <ul role="alert" className="text-xs text-lateInk" data-testid="wfe-weight-warn">{warnings.map((x) => <li key={x.group}>{t('wfe.sla_section.warn_group', { group: x.group, total: x.total })}</li>)}</ul>}
       {p.estimate?.suggested != null && <p className="text-xs text-muted" data-testid="wfe-weight-suggested">{t('wfe.sla_section.suggested_weight', { value: p.estimate.suggested })}</p>}
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex-1 text-sm">{t('wfe.sla_section.reason')}<input className="input w-full" data-testid="wfe-sla-reason" disabled={disabled} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <label className="flex-1 text-sm">{t('wfe.sla_section.reason')}<PlainInput type="text" code="wfe-sla-reason" value={reason} onChange={(nv) => setReason(nv)} disabled={disabled} extra={{ className: "input w-full", testid: "wfe-sla-reason" }} /></label>
         <button type="button" className="btn" data-testid="wfe-weight-save" disabled={disabled || !valid || (w.counts && (!w.group || w.value < 0 || w.value > 100))}
           onClick={() => setWeight.mutate({ code: p.code, counts_in_weight: w.counts, weight_value: w.counts ? w.value : 0, weight_group: w.counts ? clean(w.group) : null, reason: reason.trim() })}>{t('wfe.sla_section.save_weight')}</button>
       </div>
       <p className="text-sm font-semibold pt-2">{t('wfe.sla_section.estimate_title')}</p>
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <label>{t('wfe.sla_section.est_man_days')}<input className="input" dir="ltr" type="number" min={0} step={0.5} data-testid="wfe-est-man-days" disabled={disabled} value={est.man_days ?? ''} onChange={(e) => setEst({ ...est, man_days: e.target.value === '' ? null : Number(e.target.value) })} /></label>
-        <label>{t('wfe.sla_section.planned_duration')}<input className="input" dir="ltr" type="number" min={1} data-testid="wfe-est-duration" disabled={disabled} value={est.duration ?? ''} onChange={(e) => setEst({ ...est, duration: e.target.value === '' ? null : Number(e.target.value) })} /></label>
+        <label>{t('wfe.sla_section.est_man_days')}<PlainInput type="number" code="wfe-est-man-days" value={String(est.man_days ?? '')} onChange={(nv) => setEst({ ...est, man_days: nv === '' ? null : Number(nv) })} disabled={disabled} extra={{ className: "input", dir: "ltr", min: 0, step: 0.5, testid: "wfe-est-man-days" }} /></label>
+        <label>{t('wfe.sla_section.planned_duration')}<PlainInput type="number" code="wfe-est-duration" value={String(est.duration ?? '')} onChange={(nv) => setEst({ ...est, duration: nv === '' ? null : Number(nv) })} disabled={disabled} extra={{ className: "input", dir: "ltr", min: 1, testid: "wfe-est-duration" }} /></label>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" data-testid="wfe-estimate-save" disabled={disabled || !valid || (est.duration != null && est.duration < 1) || (est.man_days != null && est.man_days < 0)}
