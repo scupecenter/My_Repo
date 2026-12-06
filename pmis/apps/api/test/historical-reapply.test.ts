@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { applyLimits, resetLimits } from '../src/ops/ops-limits';
 import { q } from './calc-helpers';
 import { Api, delegate, loggedIn, makeUser, startApp, superDbHrap } from './helpers';
 import { day } from './tpl-helpers';
@@ -23,8 +24,10 @@ const REASON = 'Historical Master of the owner, loaded again with direct approva
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_HRAP as string });
   db = await superDbHrap();
+  applyLimits({ 'rate.import_per_minute': 0 }, ['rate.import_per_minute']); // 0913 (S-3): this file starts more than ten imports in a minute
 });
 afterAll(async () => {
+  resetLimits();
   await db.end();
   await app.close();
 });

@@ -29,6 +29,7 @@ import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { LabelPicker } from './LabelPicker';
+import { RecordLinkChips } from "./RecordLinkChips";
 
 function Comments({ task }: { task: TaskDetail }) {
   const { t } = useTranslation();
@@ -122,6 +123,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {task.lock_reasons?.length ? <div className="rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid="drawer-locks">{task.lock_reasons.map((r, i) => <p key={i}>{r.message}</p>)}</div> : null}
         {task.lock_reasons?.length ? <BlockedByPanel taskId={task.id} siteId={task.site_id} /> : null}
+        <RecordLinkChips kind="task" id={task.id} />
         {task.last_return_note && task.state === 'entry' && <div className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="drawer-return-note">{t('approvals.returned_note', { note: task.last_return_note })}</div>}
         {task.historical_no_documents && (
           <div className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="drawer-historical">
