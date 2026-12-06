@@ -90,6 +90,15 @@ const reasonSchema = z.object({ reason: z.string().trim().min(1).max(2000), conf
 /** 0103 (0.15.22): a lock reason is at least 3 characters (the table checks the same). */
 const lockReasonSchema = z.object({ reason: z.string().trim().min(3).max(2000) }).passthrough();
 const cancelSnagSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
+/** 8101: lock-code ciphertext only (v<key_version>:<base64>); the plaintext never reaches the server. */
+const lockCodeSetSchema = z
+  .object({
+    ciphertext: z.string().trim().min(20).max(16384),
+    key_version: z.number().int().min(1).max(1000),
+    reason: z.string().trim().min(3).max(1000),
+  })
+  .strict();
+const lockCodeGetSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
 
 interface RecordRow {
   id: string;
@@ -1112,6 +1121,32 @@ export class RegistersService {
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     await this.call(auth, Prisma.sql`SELECT qc_cancel_snag_record(${id}::uuid, ${version}::int, ${body.reason}::text, ${stepOk}::boolean) AS r`);
     return this.get(auth, 'quality', id);
+  }
+
+  /**
+   * 8101: the Site Access lock-code ciphertext of one record. Write needs the register edit grant and read the view
+   * grant (the database door decides, with region scope and the site_access.lock_codes setting, off by default);
+   * both need a step-up here and a reason, and both are audited by the door without the ciphertext. The plaintext
+   * lock code is never sent, stored or logged: only ciphertext in site_access_secrets.
+   */
+  async setLockCode(auth: AuthContext, id: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const body = parse(lockCodeSetSchema, rawBody ?? {});
+    await this.rowFor(auth, 'site_access', id);
+    await this.stepUp.require(auth);
+    return this.call<Record<string, unknown>>(
+      auth,
+      Prisma.sql`SELECT site_access_lock_code_set(${id}::uuid, ${body.ciphertext}::text, ${body.key_version}::int, ${body.reason}::text) AS r`,
+    );
+  }
+
+  async getLockCode(auth: AuthContext, id: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const body = parse(lockCodeGetSchema, rawBody ?? {});
+    await this.rowFor(auth, 'site_access', id);
+    await this.stepUp.require(auth);
+    return this.call<Record<string, unknown>>(
+      auth,
+      Prisma.sql`SELECT site_access_lock_code_get(${id}::uuid, ${body.reason}::text) AS r`,
+    );
   }
 
   // ------------------------------------------------------------------ Q111: the explicit conversion of the old free text of a meeting
