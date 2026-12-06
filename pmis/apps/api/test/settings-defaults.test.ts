@@ -26,7 +26,7 @@ describe("settings defaults (contract 0.15.1391)", () => {
     const none = await admin.api.call("get", "/settings/defaults");
     expect(none.status).toBe(200);
     expect(Array.isArray(none.body.items)).toBe(true);
-    expect((none.body.items as { key: string }[]).some((i) => i.key === "dashboard.settings")).toBe(false);
+    expect((none.body.items as { key: string }[]).some((i) => i.key === "test.shipped")).toBe(false); // a key only this test writes: the database may already hold other settings saved by earlier tests
 
     // two audit rows for one setting, written the way a save writes them: the value before the first is the shipped value
     const ins = (before: object, after: object) =>
