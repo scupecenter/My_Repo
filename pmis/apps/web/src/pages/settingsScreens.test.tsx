@@ -174,3 +174,39 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     expect(screen.getByTestId('settings-section-alerts-mail')).toHaveTextContent('أنواع البريد');
   });
 });
+
+describe('ENG-28: the shared calendar engine switch (Settings, Work calendar)', () => {
+  it('is off by default, needs If-Match and a reason, and turns on with a reason', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ enabled: boolean; version: number }>('/settings/calendar/engine');
+    expect(cur.enabled).toBe(false);
+    expect(await errCode(api.put('/settings/calendar/engine', { body: { enabled: true, reason: 'No tag here' } }))).toBe('428:precondition_required');
+    expect(await errCode(api.put('/settings/calendar/engine', { version: cur.version + 7, body: { enabled: true, reason: 'Stale tag here' } }))).toBe('412:precondition_failed');
+    expect(await errCode(api.put('/settings/calendar/engine', { version: cur.version, body: { enabled: true } }))).toBe('422:validation_failed');
+    const u = userEvent.setup();
+    settings('calendar');
+    expect(await screen.findByTestId('cal-engine-state')).toBeInTheDocument();
+    await u.click(await screen.findByTestId('cal-engine-edit'));
+    await reasonAndSave(u, 'cal-engine-dialog', 'Count holidays in escalation');
+    await waitFor(() => expect(screen.getByTestId('cal-engine-edit')).toHaveTextContent(/off/i));
+  });
+});
+
+describe('N-070: the tentative-holiday reminder days (Settings, Work calendar)', () => {
+  it('shows the days, validates through the API, and saves them with a reason', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ reminder_days: number }>('/settings/calendar/reminder-days');
+    expect(cur.reminder_days).toBe(14);
+    expect(await errCode(api.put('/settings/calendar/reminder-days', { body: { reminder_days: 10 } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/calendar/reminder-days', { body: { reminder_days: 0, reason: 'Too small here' } }))).toBe('422:validation_failed');
+    const u = userEvent.setup();
+    settings('calendar');
+    expect(await screen.findByTestId('cal-reminder-days')).toHaveTextContent('14');
+    await u.click(await screen.findByTestId('cal-reminder-edit'));
+    const input = await screen.findByTestId('cal-reminder-input');
+    await u.clear(input);
+    await u.type(input, '21');
+    await reasonAndSave(u, 'cal-reminder-dialog', 'Remind three weeks ahead');
+    await waitFor(() => expect(screen.getByTestId('cal-reminder-days')).toHaveTextContent('21'));
+  });
+});

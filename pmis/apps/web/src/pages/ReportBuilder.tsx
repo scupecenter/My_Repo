@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowUp, CalendarClock, Download, Plus, Save } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useExportParts, useStartExport } from '@/api/admin';
+import { useStartExport } from '@/api/admin';
 import { useSaveExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
 import { decodeFilter, encodeFilter, useFilterFields, useSavedViewOps, useSavedViews, type FilterTree, type SavedView } from '@/api/views';
 import { api } from '@/api/client';
@@ -35,8 +35,8 @@ export function ReportBuilderPage() {
   const ar = i18n.language.startsWith('ar');
   const parts = usePartsWithColumns();
   const registers = useMemo(() => (parts.data ?? []).filter((p) => !NOT_REGISTERS.has(p.key) && (p.columns?.length ?? 0) > 0), [parts.data]);
-  const [source, setSource] = useState('');
-  useEffect(() => { if (!source && registers[0]) setSource(registers[0].key); }, [registers, source]);
+  const [picked, setSource] = useState('');
+  const source = picked || registers[0]?.key || '';
   const screen = source ? `register-${source}` : '';
   const part = registers.find((p) => p.key === source);
   const fields = useFilterFields(screen, !!source);
@@ -56,7 +56,9 @@ export function ReportBuilderPage() {
   const byCode = new Map(all.map((c) => [c.code, c]));
   const reset = (cs: string[] = all.filter(() => false).map((c) => c.code)) => { setOpen(null); setName(''); setTree(EMPTY_TREE); setCols(cs); setErr(null); };
   // a new source starts with the columns the screen shows by default (all of them are offered; none is hidden by the builder)
-  useEffect(() => { reset(all.slice(0, 8).map((c) => c.code)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [source, parts.data]);
+  const [seeded, setSeeded] = useState('');
+  const seedKey = `${source}|${all.length}`;
+  if (seeded !== seedKey) { setSeeded(seedKey); reset(all.slice(0, 8).map((c) => c.code)); }
   const load = (v: SavedView) => {
     setOpen(v); setName(v.name); setErr(null);
     setTree(decodeFilter(typeof (v.filters as { filter?: unknown })?.filter === 'string' ? (v.filters as { filter: string }).filter : null) ?? ((v.filters as { advanced?: FilterTree })?.advanced ?? EMPTY_TREE));

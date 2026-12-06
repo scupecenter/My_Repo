@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { StepUpService } from '../auth/step-up.service';
@@ -27,6 +27,7 @@ const photoRules = z
     formats: z.array(z.enum(['JPG', 'PNG', 'HEIC'])).max(3).optional(),
     max_size_mb: z.number().int().min(1).max(200).optional(),
     camera_only: z.boolean().optional(),
+    blocks_send: z.boolean().optional(),
   })
   .strict();
 const f = {
@@ -76,7 +77,7 @@ const SELECT = Prisma.sql`
   FROM document_types dt LEFT JOIN document_type_drafts d ON d.doc_type_id = dt.id`;
 
 /**
- * The Document Library (CLAUDE.md "Document Library (admin)"): every document is data. Edits save a draft; "publish" makes the draft live, writes an immutable
+ * The Document Library (owner-answers-2026-11-04.md "Document Library (admin)"): every document is data. Edits save a draft; "publish" makes the draft live, writes an immutable
  * version and chooses whether open tasks follow. Written by the System Admin or a delegate of documents.edit (the database checks it again), with a reason.
  */
 @Injectable()

@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { Dashboard } from './Dashboard';
+import { OpsFinanceCard } from './dashboardFinance';
 import { DashboardSettings } from './settings/DashboardSettings';
 
 // ECharts draws in the browser; here the chart is a placeholder with its text alternative.
@@ -24,7 +25,9 @@ describe('Dashboard ops: restricted financial summary card (0.15.206, item 9)', 
     expect(screen.getByTestId('dash-finance-aging')).toHaveTextContent('52');
     expect(screen.getByTestId('dash-finance-completed')).toHaveTextContent('3 (37.5%)');
     expect(screen.getByTestId('dash-finance-on-open')).toHaveTextContent('103,300');
-    expect(card).toHaveTextContent('Invoice ages are not shown');
+    expect(screen.getByTestId('dash-finance-invoices-open')).toHaveTextContent('6');
+    expect(screen.getByTestId('dash-finance-invoices-overdue')).toHaveTextContent('2');
+    expect(screen.getByTestId('dash-finance-invoices-aging')).toHaveTextContent('41');
   }, 30_000);
 
   it('is registered in Settings > Dashboard and the readers can be chosen there (off by default)', async () => {
@@ -42,4 +45,16 @@ describe('Dashboard ops: restricted financial summary card (0.15.206, item 9)', 
     fireEvent.click(on);
     expect(screen.getByTestId('dsettings-finance-save')).toBeEnabled();
   }, 30_000);
+});
+
+describe('DB-N: a withheld finance card', () => {
+  const withheld = { finance: { available: false } } as never;
+  it('renders nothing by default and one short no-access line when the saved layout lists the card', async () => {
+    await signIn('pm');
+    const none = renderApp(<OpsFinanceCard ops={withheld} />);
+    expect(screen.queryByTestId('dash-ops-finance')).toBeNull();
+    none.unmount();
+    renderApp(<OpsFinanceCard ops={withheld} listed />);
+    expect(await screen.findByTestId('dash-ops-finance-no-access')).toHaveTextContent('No access to this.');
+  });
 });
