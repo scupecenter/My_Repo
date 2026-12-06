@@ -14,6 +14,7 @@ import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, registerFieldSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { FieldNewSnag, type NewSnagInput } from '@/components/FieldNewSnag';
+import { FieldCheckin } from '@/components/FieldCheckin';
 import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
@@ -25,7 +26,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'checkin' | 'queue';
 
 // GAP2-11: a snag reported from the site is one queued action. On sync the report is raised with the action id as its Idempotency-Key (a replay after a
 // lost answer returns the first answer), then its photo goes to the snag it made. The server checks the rights again when the action is sent.
@@ -41,6 +42,15 @@ registerFieldSender('snag_create', async (a) => {
   }
   return { kind: 'ok' };
 });
+
+// GAP2-11: verified check-in/sign-off/completion payloads queue like snag reports and send to the site field-events door with the action id as Idempotency-Key.
+for (const kind of ['crew_checkin', 'customer_signoff', 'field_completion'] as const) {
+  registerFieldSender(kind, async (a) => {
+    const payload = (a.payload ?? {}) as { site_id?: string };
+    await api.post(`/sites/${payload.site_id}/field-events`, { body: { kind, payload: a.payload }, idempotencyKey: a.id });
+    return { kind: 'ok' };
+  });
+}
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -128,7 +138,7 @@ export function Field() {
   const [here, setHere] = useState<LatLon | null>(null);
   const [locating, setLocating] = useState(false);
   const coordsKey = sites.map((x) => x.id).join(',');
-  const coords = useKept<Record<string, LatLon | null>>(store, `sitecoords:${coordsKey}`, cfg.cache_hours, cfg.enabled && showDistance, async () => {
+  const coords = useKept<Record<string, LatLon | null>>(store, `sitecoords:${coordsKey}`, cfg.cache_hours, cfg.enabled && sites.length > 0, async () => {
     const out: Record<string, LatLon | null> = {};
     await Promise.all(sites.map(async (x) => {
       const d = await api.get<{ latitude?: number | null; longitude?: number | null }>(`/sites/${x.id}`);
@@ -180,6 +190,14 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
   }
+  async function addCheckin(kind: 'crew_checkin' | 'customer_signoff' | 'field_completion', payload: Record<string, unknown>, label: string) {
+    if (!store || !siteId) return;
+    const r = await enqueue(store, { kind, groupId: `site:${siteId}`, label, payload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -197,6 +215,7 @@ export function Field() {
   const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
+    { key: 'checkin', label: t('field.tab_checkin'), icon: Navigation, badge: 0 },
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -238,6 +257,19 @@ export function Field() {
             ))}
           </ul>
         ))}
+      </section>}
+
+      {tab === 'checkin' && <section className="card space-y-3 p-4" data-testid="field-checkin">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-bold">{t('field.ci_title')}</h2>
+          <select className="input" aria-label={t('field.pick_site')} data-testid="field-ci-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
+            <option value="">{t('field.pick_site')}</option>
+            {sitesByDistance.map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
+          </select>
+        </div>
+        {siteId
+          ? <FieldCheckin siteId={siteId} site={coords.data?.data[siteId] ?? null} crewSeed={me?.user.display_name ?? me?.user.id ?? ''} settings={cfg.checkin} onQueue={(kind, payload, label) => void addCheckin(kind, payload, label)} />
+          : <p className="text-sm text-mute">{t('field.pick_site')}</p>}
       </section>}
 
       {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
