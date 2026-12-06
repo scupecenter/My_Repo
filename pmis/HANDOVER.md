@@ -199,7 +199,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 | Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
 
-The pending list (fixed, plan only — 8 items, not current execution):
+The pending list (fixed, plan only — 5 items, not current execution):
 
 | # | Item | When |
 |---|---|---|
@@ -208,11 +208,8 @@ The pending list (fixed, plan only — 8 items, not current execution):
 | 3 | OWASP ZAP automated scan on a local demo copy (HOLD-ZAP) | end of the build, with the final tests |
 | 4 | Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST) | end phase, after merge |
 | 5 | End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) | end of the build |
-| 6 | Identity census (IDENTITY-CENSUS) | at F-01 time |
-| 7 | Repository cleanup and standardization (PLAN-REPO-CLEANUP) | end of the build |
-| 8 | Documents of stages 4 to 10: 39 seeded drafts in the Document Library, awaiting owner review before publishing; not mandatory until published (PLAN-STAGE-DOCS-REVIEW) | owner review |
 
-Remaining five plan items — executor detail (items 1-5 above; items 6-8 are not detailed here):
+Remaining five plan items — executor detail (items 1-5 above):
 
 Common conditions for all five: start only in the end phase on a frozen final candidate merged on `main`; record the candidate SHA in every report; take/verify a dated backup first; use synthetic/test data unless a step explicitly says otherwise; never put passwords, tokens, reset links or secret values in evidence; log every defect as a separate tracked item, fix it in a ready (non-draft) PR through checks/audit/merge, then retest on the new merged SHA; a candidate change restarts every affected check. No item below is executed, and none is removed from the plan, until its success criteria and evidence are complete and signed off.
 
@@ -256,7 +253,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
    - Success criteria: each of m102, m109, m111, m112 has a written verdict with evidence; zero unresolved fails; converted gaps merged and retested; owner sign-off recorded.
    - Evidence: dated review note listing each code, source definition, criterion, verdict, evidence links/SHA, converted items if any and sign-off.
 
-App Marketplace (سوق الإضافات, FT-32) is under full execution in PR #3345 (open, ready, head 91c793eb949a awaiting audit; Part 2 requests/releases design approved and building), SiteConnect (FT-33, slice 1 PR #3360 open ready) and Multi Project (HOLD-MULTI-PROJECT, sole carrier #2488, default project code PMIS) are under immediate full execution; name cleanup PR #3361 is open ready; none is a plan item above. Executed 575, merged 963, plan 8 (2026-12-06 10:41 EET).
+App Marketplace (سوق الإضافات, FT-32) is under full execution in PR #3345 (open, ready, awaiting audit; Part 2 requests/releases building), SiteConnect (FT-33, slice 1 PR #3360 open ready) and Multi Project (sole carrier #2488, default project code PMIS) are under immediate full execution; name cleanup PR #3361 is open ready; none is a plan item above. Executing now, not plan items: the 39 stage 4-10 documents approved and uploaded ready in PR #3364 (head 7a48d5f1c550, awaiting checks/audit/merge); identity census approved and building (unified all-status inventory, dormancy, permission summary, audited export/settings, service identities; existing access-review module, no duplicate); Document Library final delete (DOC-LIB-FINAL-DELETE) and level/point binding inside a workflow task (DOC-LIB-LEVEL-POINT), both building with full features and full settings; repository cleanup approved and executing in the order #873, #2298, rebuild #830, reverify #1461, one C-04 path only, duplicates #3200/#2805 and #1496 excluded, no deletion or closure before green 9/9 checks, auditor CLEAN and joint approval, no agreed item dropped. Unmerged review 2026-12-06: open 2219 at review (2216 live after later merges), drafts 0, main-base 1379, stacked 840, mergeable without conflict 1087, conflicting 302, conflict not yet computed 830, checks 9/9 green 23, ready on main without conflict and 9/9 green 13, real check failures 144, cancelled-only checks 1124, checks running or waiting 35, no checks 891, duplicate titles 89 groups / 178 PRs. Live totals 2026-12-06 11:05 EET: PRs 3364, merged 978, open 2216, drafts 0; master 4167 items, plan 5. One canonical master row per item; do not duplicate these builds.
 
 Repository documents are updated periodically and are not deferred; that refresh is current work, not a plan item above.
 The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list. It is a generated snapshot: regenerate it from the master list to refresh it; do not hand-edit its rows.
