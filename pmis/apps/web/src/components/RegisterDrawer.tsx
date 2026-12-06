@@ -13,6 +13,7 @@ import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
 import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
+import { ToolHeader } from '@/components/ToolLabel';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
 import type { Page, RegisterDefinition, RegisterRecord } from '@/api/types';
@@ -364,6 +365,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           <Dialog.Description className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute">
             {record ? <><span className={`chip ${STATE_TONE[record.state]}`} data-testid="reg-state">{t(`regState.${record.state}`)}</span>{t('drawer.level', { level: record.current_level ?? 1, total: n })}</> : t('registers.new_hint')}
           </Dialog.Description>
+          {record && key === 'tools_equipment' && <ToolHeader record={record as never} />}
         </div>
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="reg-close"><X size={16} /></button></Dialog.Close>

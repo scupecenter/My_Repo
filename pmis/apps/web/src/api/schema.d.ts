@@ -293,10 +293,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Switch OCR of scanned documents on or off (System Admin)
-         * @description 0.15.892 (migration 0892, `admin_save_document_ocr`): when on, the background indexing pass reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer (their pages rendered, the first 20), with OCR (English and Arabic). Off by default. A reason and If-Match (the `ocr_version` of `GET /admin/document-search-index`); audited `document_ocr_update`.
+         * Save the OCR settings of scanned documents (System Admin)
+         * @description 0.15.5068 (migration 5068, `admin_save_document_ocr`): a patch of the OCR settings (`enabled`, `langs`, `max_pages`, `max_mb`, `batch`, `dpi`). System Admin only, a reason and If-Match (the settings version). Audited `document_ocr_update`. OCR is off by default.
          */
-        put: operations["setDocumentSearchOcrEnabled"];
+        put: operations["putDocumentOcrSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -18323,6 +18323,13 @@ export interface components {
             snippet?: string | null;
         };
         DocumentSearchIndex: {
+            /** @description 0.15.5068: files whose text was read by OCR. */
+            ocr: number;
+            /** @description 0.15.5068: files OCR could not read anything from (marked ocr_none, not tried again). */
+            ocr_none: number;
+            /** @description 0.15.5068: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). */
+            ocr_pending: number;
+            ocr_settings: components["schemas"]["DocumentOcrSettings"];
             indexed: number;
             empty: number;
             unsupported: number;
@@ -18331,17 +18338,16 @@ export interface components {
             pending: number;
             /** Format: date-time */
             last_extracted_at: string | null;
-            /** @description 0.15.892: the OCR switch `documents.ocr_enabled` (default off). */
-            ocr_enabled: boolean;
-            /** @description 0.15.892: the version of the OCR switch, sent as If-Match to `PUT /admin/document-search-index/ocr-enabled`. */
-            ocr_version: number;
-            /** @description 0.15.892: files whose text came from OCR. */
-            ocr_done: number;
-            /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). */
-            ocr_pending: number;
         };
         DocumentSearchOcrSettings: {
             enabled: boolean;
+            /** @description Tesseract language codes joined by +, for example eng+ara. */
+            langs: string;
+            max_pages: number;
+            max_mb: number;
+            batch: number;
+            /** @description The resolution a PDF page is drawn at before reading. */
+            dpi: number;
             version: number;
             /** Format: date-time */
             updated_at: string | null;
@@ -32680,7 +32686,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    setDocumentSearchOcrEnabled: {
+    putDocumentOcrSettings: {
         parameters: {
             query?: never;
             header: {
@@ -32693,8 +32699,13 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    enabled: boolean;
                     reason: string;
+                    enabled?: boolean;
+                    langs?: string;
+                    max_pages?: number;
+                    max_mb?: number;
+                    batch?: number;
+                    dpi?: number;
                 };
             };
         };
@@ -32706,7 +32717,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentSearchOcrSettings"];
+                    "application/json": components["schemas"]["DocumentOcrSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
