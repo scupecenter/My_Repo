@@ -34,6 +34,10 @@ const columnsSchema = z.object({
     zebra: z.boolean().optional(),
     groupbar: z.boolean().optional(),
     rangeedit: z.boolean().optional(),
+    // DAY1-32: the personal Layout-panel options (value colours, card size, fields on a gallery card)
+    colors: z.boolean().optional(),
+    card: z.enum(['sm', 'md', 'lg']).optional(),
+    gcount: z.number().int().min(1).max(6).optional(),
   }).strict().optional(),
   // 0.15.590: the person's conditional formatting rules of the view (display only)
   rules: z.array(z.object({

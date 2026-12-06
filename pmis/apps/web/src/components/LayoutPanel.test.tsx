@@ -116,4 +116,17 @@ describe('LayoutPanel', () => {
     expect(await screen.findByTestId('lp-display')).toBeInTheDocument();
     expect(screen.queryByTestId('lp-views')).toBeNull();
   });
+
+  it('DAY1-32: the gallery options set the number of fields on a card and the value colours', async () => {
+    const u = userEvent.setup();
+    const onCount = vi.fn();
+    const onColors = vi.fn();
+    renderApp(<LayoutPanel testid="lp" views={{ value: 'gallery', options: OPTIONS, onChange: () => undefined }} gallery={{ count: 3, onCount, colors: true, onColors }} />);
+    await u.click(screen.getByTestId('lp'));
+    expect(await screen.findByTestId('display-gcount-3')).toHaveAttribute('aria-checked', 'true');
+    await u.click(screen.getByTestId('display-gcount-5'));
+    expect(onCount).toHaveBeenCalledWith(5);
+    await u.click(screen.getByTestId('display-colors-gallery'));
+    expect(onColors).toHaveBeenCalledWith(false);
+  });
 });

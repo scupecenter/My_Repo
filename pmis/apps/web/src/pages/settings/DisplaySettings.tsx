@@ -8,7 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults, displayAttrs } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
-import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
+import { DENSITIES, DISPLAY_SEED, GALLERY_FIELD_COUNTS } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
 
 /**
@@ -56,6 +56,14 @@ export function DisplaySettings() {
         <FieldErr errs={errs} path="/defaults/select_all_max" />
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-rangeedit" checked={v.rangeedit} onChange={(e) => setF({ ...v, rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>
+      <fieldset className="space-y-1" disabled={!can}>
+        <legend className="text-sm font-semibold">{t('tstd.display_gcount')}</legend>
+        <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t('tstd.display_gcount')}>
+          {GALLERY_FIELD_COUNTS.map((n) => <button key={n} type="button" role="radio" aria-checked={v.gcount === n} data-testid={`display-default-gcount-${n}`} onClick={() => setF({ ...v, gcount: n })} className={`btn px-2 py-1 text-xs ${v.gcount === n ? 'bg-accentSoft text-accentText' : ''}`}>{n}</button>)}
+        </div>
+        <p className="text-xs text-mute">{t('tstd.display_gcount_hint')}</p>
+        <FieldErr errs={errs} path="/defaults/gcount" />
+      </fieldset>
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (
