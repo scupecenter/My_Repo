@@ -45,6 +45,7 @@ import {
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
 import { Tip } from "./Tip";
 import { KIND_TONE, type StateKind } from "@/lib/stateKind";
+import { Button } from '@/components/ui';
 
 export const SEL_W = 36;
 export const HEADER_H = 37;
@@ -467,14 +468,11 @@ export function ColumnMenu({
     <Popover.Root>
       <Tip text={t("table.columns")}>
         <Popover.Trigger asChild>
-          <button
-            type="button"
-            className="btn"
-            data-testid="cols-menu"
+          <Button data-testid="cols-menu"
             aria-label={t("table.columns")}
-          >
+         >
             <Columns3 size={16} />
-          </button>
+          </Button>
         </Popover.Trigger>
       </Tip>
       <Popover.Portal>
@@ -548,29 +546,26 @@ export function ColumnMenu({
             {density && (
               <div className="flex items-center gap-2" role="radiogroup" aria-label={t("table.density")}>
                 {(["comfortable", "normal", "compact"] as const).map((d) => (
-                  <button
+                  <Button
                     key={d}
-                    type="button"
                     role="radio"
                     aria-checked={api.density === d}
                     data-testid={`density-${d}`}
-                    className={`btn ${api.density === d ? "bg-accentSoft text-accentText" : ""}`}
+                    className={api.density === d ? "bg-accentSoft text-accentText" : undefined}
                     onClick={() => api.setDensity(d)}
                   >
                     {t(`table.${d}`)}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
-            <button
-              type="button"
-              className="btn ms-auto"
+            <Button className="ms-auto"
               data-testid="cols-reset"
               onClick={api.reset}
-            >
+           >
               <RotateCcw size={14} />
               {t("table.reset")}
-            </button>
+            </Button>
           </div>
         </Popover.Content>
       </Popover.Portal>
@@ -648,15 +643,12 @@ export function BulkBar({
       </span>
       <span className="ms-auto flex flex-wrap items-center gap-2">
         {children}
-        <button
-          type="button"
-          className="btn"
-          data-testid={`${testid}-clear`}
+        <Button data-testid={`${testid}-clear`}
           onClick={onClear}
-        >
+       >
           <X size={14} />
           {t("table.clear_selection")}
-        </button>
+        </Button>
       </span>
     </div>
   );
@@ -696,14 +688,12 @@ export function ActiveChips({
           </button>
         </span>
       ))}
-      <button
-        type="button"
-        className="btn px-2 py-0.5 text-xs"
+      <Button className="px-2 py-0.5 text-xs"
         data-testid="chips-clear"
         onClick={onClear}
-      >
+     >
         {t("states.clear_filters")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -720,15 +710,14 @@ export function QuickFilter({
   testid: string;
 }) {
   return (
-    <button
-      type="button"
+    <Button
       aria-pressed={on}
       data-testid={testid}
       onClick={onClick}
-      className={`btn px-2 py-1 text-xs ${on ? "border-accent bg-accentSoft text-accentText" : ""}`}
+      className={on ? "px-2 py-1 text-xs border-accent bg-accentSoft text-accentText" : "px-2 py-1 text-xs"}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 

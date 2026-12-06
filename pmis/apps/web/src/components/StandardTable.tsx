@@ -5,6 +5,7 @@ import type { ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
+import { Button } from '@/components/ui';
 
 /**
  * The table standard for the small tables of a detail page (the tabs of the site page, and any table with a few dozen rows that is read from one
@@ -125,7 +126,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
         </div>
       </div>
       {!shown.length && <EmptyState title={empty ?? t('tstd.empty')} testid={`${testid}-empty`} />}
-      {hasMore && <div className="mt-3 text-center"><button className="btn" data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</button></div>}
+      {hasMore && <div className="mt-3 text-center"><Button data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</Button></div>}
     </div>
   );
 }
