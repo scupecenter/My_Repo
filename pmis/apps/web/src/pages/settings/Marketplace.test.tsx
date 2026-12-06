@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '@/i18n';
 import { api } from '@/api/client';
 import { setCustomRegisterColumns } from '@/mocks/handlers.customRegisters';
+import { setMarketplaceReadOnly } from '@/mocks/handlers.settings';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
@@ -15,6 +16,7 @@ import { SettingsRoutes } from './Settings';
 const page = (locale: 'en' | 'ar' = 'en') => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/marketplace', locale });
 
 afterEach(async () => {
+  setMarketplaceReadOnly(false);
   await i18n.changeLanguage('en');
   document.documentElement.dir = 'ltr';
 });
@@ -115,5 +117,38 @@ describe('Settings, Marketplace (FT-32)', () => {
     const wh = await screen.findByTestId('mp-card-module-warehouse');
     expect(wh).toHaveTextContent('المخزن');
     expect(screen.getByTestId('mp-badge-switch-weather')).toHaveTextContent('موقوف');
+  });
+
+  it('turns the outbound integrations switch on through its own route', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('mp-toggle-switch-outbound'));
+    await u.type(screen.getByTestId('mp-dialog-switch-outbound-reason'), 'Open the deliveries');
+    await u.click(screen.getByTestId('mp-dialog-switch-outbound-submit'));
+    expect(await screen.findByTestId('mp-badge-switch-outbound')).toHaveTextContent('On');
+  });
+
+  it('turns the OCR switch on through its own route, and the card state follows the switch', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('mp-badge-switch-ocr')).toHaveTextContent('Off');
+    await u.click(await screen.findByTestId('mp-toggle-switch-ocr'));
+    await u.type(screen.getByTestId('mp-dialog-switch-ocr-reason'), 'Read the scans');
+    await u.click(screen.getByTestId('mp-dialog-switch-ocr-submit'));
+    expect(await screen.findByTestId('mp-badge-switch-ocr')).toHaveTextContent('On');
+  });
+
+  it('a caller without the edit right reads every switchable card read only: no toggle, the note instead', async () => {
+    setMarketplaceReadOnly(true);
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('mp-readonly-switch-weather')).toBeInTheDocument();
+    expect(screen.queryByTestId('mp-toggle-switch-weather')).toBeNull();
+    expect(screen.queryByTestId('mp-toggle-ui-new_badge')).toBeNull();
+    expect(screen.getByTestId('mp-readonly-ui-new_badge')).toBeInTheDocument();
+    // the links to the owning screens stay
+    expect(screen.getByTestId('mp-open-switch-weather')).toHaveAttribute('href', '/admin/settings/screens/weather');
   });
 });

@@ -21,6 +21,7 @@ import { customRegistersList } from './handlers.customRegisters';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
+import { ocrEnabledNow } from './handlers.documents';
 
 const B = API_BASE;
 const TODAY = '2026-10-25';
@@ -697,6 +698,9 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 
+let mpReadOnly = false;
+/** FT-32 (slice 5 test knob): a view-only delegate of admin.settings reads every card with can_edit false (rule 3). */
+export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -2351,18 +2355,18 @@ export const settingsHandlers = [
     type MpCard = { key: string; kind: string; name_en: string; name_ar: string | null; summary_en: string | null; state: 'on' | 'off'; gated: boolean; switchable: boolean; settings_link: string | null; can_edit: boolean; actions: string[] | null };
     const cards: MpCard[] = [];
     for (const m of mods) cards.push({ key: `module:${m.key}`, kind: 'module', name_en: m.name_en, name_ar: null, summary_en: m.screens?.length ? `Screens: ${m.screens.map((x) => x.name_en).join(', ')}.` : null, state: 'on', gated: true, switchable: false, settings_link: '/admin/roles', can_edit: false, actions: m.actions });
-    for (const r of customRegistersList()) cards.push({ key: `register:${r.module_key}`, kind: 'custom_register', name_en: r.name_en, name_ar: r.name_ar, summary_en: 'A custom register.', state: r.enabled && r.is_active ? 'on' : 'off', gated: true, switchable: true, settings_link: '/admin/settings/registers/custom', can_edit: true, actions: null });
+    for (const r of customRegistersList()) cards.push({ key: `register:${r.module_key}`, kind: 'custom_register', name_en: r.name_en, name_ar: r.name_ar, summary_en: 'A custom register.', state: r.enabled && r.is_active ? 'on' : 'off', gated: true, switchable: true, settings_link: '/admin/settings/registers/custom', can_edit: !mpReadOnly, actions: null });
     const uiNames: Record<string, string> = { avatars: 'Avatars', new_badge: 'New badge' };
     for (const [section, v] of Object.entries(UF().sections as unknown as Record<string, Record<string, unknown>>)) {
       const enabled = typeof v?.enabled === 'boolean' ? v.enabled : true;
-      cards.push({ key: `ui:${section}`, kind: 'ui_feature', name_en: uiNames[section] ?? section.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '), name_ar: null, summary_en: null, state: enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: '/admin/settings/screens/interface', can_edit: true, actions: null });
+      cards.push({ key: `ui:${section}`, kind: 'ui_feature', name_en: uiNames[section] ?? section.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '), name_ar: null, summary_en: null, state: enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: '/admin/settings/screens/interface', can_edit: !mpReadOnly, actions: null });
     }
     const switches: [string, string, string, boolean][] = [
       ['weather', 'Weather overlay', '/admin/settings/screens/weather', wxState.enabled],
-      ['ocr', 'Scanned-document text (OCR)', '/admin/settings/documents/search', false],
+      ['ocr', 'Scanned-document text (OCR)', '/admin/settings/documents/search', ocrEnabledNow()],
       ['outbound', 'Outbound integrations', '/admin/settings/alerts/outbound', obState.enabled],
     ];
-    for (const [key, name, link, onState] of switches) cards.push({ key: `switch:${key}`, kind: 'module_switch', name_en: name, name_ar: null, summary_en: null, state: onState ? 'on' : 'off', gated: false, switchable: true, settings_link: link, can_edit: true, actions: null });
+    for (const [key, name, link, onState] of switches) cards.push({ key: `switch:${key}`, kind: 'module_switch', name_en: name, name_ar: null, summary_en: null, state: onState ? 'on' : 'off', gated: false, switchable: true, settings_link: link, can_edit: !mpReadOnly, actions: null });
     const onCount = cards.filter((c) => c.state === 'on').length;
     return HttpResponse.json({ cards, counts: { total: cards.length, on: onCount, off: cards.length - onCount } });
   }),
