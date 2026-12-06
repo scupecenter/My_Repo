@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -115,6 +115,30 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId('fh-ctl-custody-row')).toHaveTextContent('2 open, 1 overdue');
   });
 
+  it('FINAL-H1: the controls card lists each order with budget, committed, invoiced, advances and the remaining amount, the overrun in red', async () => {
+    await signIn('pm');
+    useSummary(full);
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-ord-table')).toBeInTheDocument();
+    expect(screen.getByTestId('fh-ord-count')).toHaveTextContent('1/2');
+    const rows = screen.getAllByTestId('fh-ord-row');
+    expect(rows[0]).toHaveTextContent('PO-7');
+    expect(rows[0]).toHaveTextContent('100,000');
+    expect(rows[0]).toHaveTextContent('-10,000');
+    expect(rows[0].innerHTML).toContain('text-lateInk');
+    expect(rows[1]).toHaveTextContent('40,000');
+    expect(within(rows[0]).getByTestId('fh-ord-new-invoices').getAttribute('href')).toMatch(/^\/registers\/invoices\?record=new&from=order&order=[^&]+$/);
+    expect(within(rows[1]).getByTestId('fh-ord-new-financial_advances').getAttribute('href')).toContain('&amount=');
+  });
+
+  it('shows the cost card: baseline, committed, invoiced and forecast per package, over-budget forecast marked', async () => {
+    await signIn('pm');
+    renderApp(<FinanceHubPage />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-cost-table')).toBeTruthy();
+    expect(screen.getByTestId('fh-cost-Civil').textContent).toContain('100,000');
+    expect(screen.getByTestId('fh-cost-region-1')).toBeTruthy();
+  });
+
   it('shows planned against actual per site and contractor, the exceeded budget in red, and nothing when the caller has no lines', async () => {
     await signIn('pm');
     useSummary(full);
@@ -130,6 +154,13 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId(`fh-budget-cpi-site-${site}`).className).toContain('text-lateInk');
     expect(screen.getByTestId(`fh-budget-eac-site-${site}`)).toHaveTextContent('136,986.3');
     expect(screen.getByTestId(`fh-budget-cpi-party-${party}`)).toHaveTextContent('—');
+    expect(screen.getByTestId(`fh-budget-contract-${party}`)).toHaveTextContent('75,000');
+    expect(screen.getByTestId(`fh-budget-committed-site-${site}`)).toHaveTextContent('90,000');
+    expect(screen.queryByTestId(`fh-budget-committed-party-${party}`)).toBeNull();
+    expect(screen.getByTestId('fh-equipment-table')).toHaveTextContent('12,800');
+    expect(screen.getByTestId(`fh-budget-labor-site-${site}`)).toHaveTextContent('6,000');
+    expect(screen.getByTestId(`fh-budget-category-site-${site}`)).toHaveTextContent('Labor');
+    expect(screen.getByTestId('fh-cat-row-Labor')).toHaveTextContent('100,000');
   });
 
   it('leaves the budget card out when the report has no lines', async () => {
