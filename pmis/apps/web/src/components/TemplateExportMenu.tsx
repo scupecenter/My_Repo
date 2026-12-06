@@ -1,9 +1,12 @@
 import { ChevronDown, Download, FileDown, FileSpreadsheet, FileUp, ListChecks } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ExportPartKey } from '@/api/types';
-import { useViewExport } from './ExportDialog';
+import { exportError } from './ExportDialog';
+import { useToast } from './Toast';
 import { Menu } from './ui';
+import { useStartExport, useExportColumns } from '@/api/admin';
+import { useViewExport } from './ExportDialog';
 
 type Item = { id: string; label: string; icon: ReactNode; testid: string; disabled?: boolean; onSelect: () => void };
 
@@ -17,6 +20,11 @@ export function TemplateExportMenu({ testid, exportTestid, source, filters, colu
   onBlank: () => void; onFilled: () => void; onUpload: () => void; onBatches?: () => void; hasTemplate: boolean;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
+  const start = useStartExport();
+  const offered = useExportColumns(source);
+  const label = (k: string) => k;
+  const [open, setOpen] = useState(false);
   const view = useViewExport(source, filters, columns, sort);
   const items: Item[] = [
     { id: 'blank', label: t('registers.template_download'), icon: <FileDown size={16} />, testid: `${testid}-blank`, disabled: !hasTemplate, onSelect: onBlank },

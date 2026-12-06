@@ -9,7 +9,8 @@ import { Tip } from '../Tip';
  *  An item with `to` is a router link (a menu of pages). With `grid` the panel is an icon grid with a search box (the "More" menu when the person chose the grid look). */
 export interface MenuItem {
   id: string;
-  label: ReactNode;
+  /** Entry text. Absent on a `text` line. */
+  label?: ReactNode;
   icon?: ReactNode;
   testid?: string;
   disabled?: boolean;
@@ -21,6 +22,12 @@ export interface MenuItem {
   /** Makes the item a router link to this path; `onSelect` (if any) still runs after the menu closes. */
   to?: string;
   onSelect?: () => void;
+  /** Not an entry: a line of text in the panel (why an entry is off, a note). It carries `id` and `testid`, is skipped by the arrow keys and cannot be chosen. */
+  text?: ReactNode;
+  /** Classes of the text line (default: a muted small line). */
+  textClass?: string;
+  /** `aria-describedby` of the entry (the id of a text line that says why it is disabled). */
+  describedBy?: string;
 }
 
 export interface MenuGrid {
@@ -66,13 +73,14 @@ export function Menu({ trigger, items, align = 'end', sideOffset = 6, width = 'm
   const listCls = (i: MenuItem) => (itemClass ? `${itemClass} ${i.danger ? 'text-late' : ''}` : `flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover focus:bg-hover disabled:opacity-50 ${i.danger ? 'text-late' : ''}`).trim();
   const cls = (i: MenuItem) => (grid ? 'flex flex-col items-center gap-1 rounded px-1 py-2 text-center text-xs hover:bg-hover disabled:opacity-50' : `${i.className ? `${i.className} ` : ''}${listCls(i)}`);
   const row = (i: MenuItem) => {
+    if (i.text !== undefined) return <p key={i.id} id={i.id} data-testid={i.testid} className={i.textClass ?? 'p-2 text-sm text-mute'}>{i.text}</p>;
     const body = grid
       ? <><span className="grid h-8 w-8 place-items-center rounded bg-accentSoft text-accentText" aria-hidden>{i.icon ?? text(i).slice(0, 1)}</span><span className="line-clamp-2 break-words">{i.label}</span></>
       : <>{i.icon}{i.label}</>;
     const title = i.title ?? (grid ? text(i) : undefined);
     return i.to
       ? <NavLink key={i.id} to={i.to} role="menuitem" data-testid={i.testid} title={title} className={cls(i)} onClick={() => pick(i)}>{body}</NavLink>
-      : <button key={i.id} type="button" role="menuitem" disabled={i.disabled} data-testid={i.testid} title={title} className={cls(i)} onClick={() => pick(i)}>{body}</button>;
+      : <button key={i.id} type="button" role="menuitem" disabled={i.disabled} aria-describedby={i.describedBy} data-testid={i.testid} title={title} className={cls(i)} onClick={() => pick(i)}>{body}</button>;
   };
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
