@@ -241,8 +241,8 @@ describe('Settings, alert rules', () => {
     page();
     await u.click(await screen.findByTestId('ar-new'));
     await u.type(screen.getByTestId('ar-code'), 'never-fired');
-    await u.selectOptions(screen.getByTestId('ar-kind'), 'record_idle');
-    await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
+    await pick(u, 'ar-kind', 'record_idle');
+    await pick(u, 'ar-register', 'issues');
     await u.type(screen.getByTestId('ar-state'), 'open');
     await u.clear(screen.getByTestId('ar-days'));
     await u.type(screen.getByTestId('ar-days'), '30');
