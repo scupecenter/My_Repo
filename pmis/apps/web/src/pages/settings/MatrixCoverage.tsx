@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMatrixCoverage } from '@/api/sites';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { QueryFallback } from '@/components/States';
 
 const TONE: Record<string, string> = { ok: 'text-ok', empty: 'text-bad font-semibold', no_active_holder: 'text-warn font-semibold' };
@@ -25,6 +26,21 @@ export function MatrixCoverageScreen() {
   const rows = d.rows.filter((r) => !mod || r.module === mod).map((r) => ({
     ...r, cells: r.cells.filter((c) => (!region || String(c.region_id) === region) && (!gapsOnly || c.status !== 'ok')),
   })).filter((r) => r.cells.length > 0);
+  type Flat = { key: string; code: string; name: string; regionId: number; region: string; level: string; source: string; assignees: number; holders: number; status: string };
+  const flat: Flat[] = rows.flatMap((r) => r.cells.map((c) => ({
+    key: `${r.kind}:${r.code}:${c.region_id}:${c.level_code}`,
+    code: r.code, name: ar && r.name_ar ? r.name_ar : r.name_en, regionId: c.region_id, region: regionName(c.region_id), level: c.level_code,
+    source: t(`matrixCoverage.source_${c.source}`), assignees: c.assignees, holders: c.holders, status: c.status,
+  })));
+  const cols: StdCol<Flat>[] = [
+    { id: 'row', label: t('matrixCoverage.row'), w: 220, pinned: true, text: (x) => `${x.code} ${x.name}`, cell: (x) => <>{x.code} · {x.name}</> },
+    { id: 'region', label: t('matrixCoverage.region'), w: 130, text: (x) => x.region, cell: (x) => x.region },
+    { id: 'level', label: 'L', w: 60, text: (x) => x.level, cell: (x) => x.level },
+    { id: 'source', label: '', w: 120, text: (x) => x.source, cell: (x) => <span className="text-mute">{x.source}</span> },
+    { id: 'assignees', label: t('matrixCoverage.assignees'), w: 90, text: (x) => String(x.assignees), cell: (x) => <span className="tabular-nums">{x.assignees}</span> },
+    { id: 'holders', label: t('matrixCoverage.holders'), w: 90, text: (x) => String(x.holders), cell: (x) => <span className="tabular-nums">{x.holders}</span> },
+    { id: 'status', label: '', w: 110, text: (x) => t(`matrixCoverage.${x.status}`), cell: (x) => <span className={TONE[x.status]}>{t(`matrixCoverage.${x.status}`)}</span> },
+  ];
   return (
     <section className="card space-y-3 p-4" data-testid="page-matrix-coverage">
       <h2 className="font-bold">{t('matrixCoverage.title')}</h2>
@@ -42,21 +58,9 @@ export function MatrixCoverageScreen() {
         </label>
         <Link className="link ms-auto" to="/admin/matrix" data-testid="mc-open-matrix">{t('matrixCoverage.open_matrix')}</Link>
       </div>
-      {rows.length === 0 ? <p className="text-sm text-mute" data-testid="mc-none">{t('matrixCoverage.none')}</p> : (
-        <table className="w-full text-sm" data-testid="mc-table">
-          <thead><tr className="text-mute"><th className="text-start">{t('matrixCoverage.row')}</th><th className="text-start">{t('matrixCoverage.region')}</th><th className="text-start">L</th><th /><th className="text-end">{t('matrixCoverage.assignees')}</th><th className="text-end">{t('matrixCoverage.holders')}</th><th className="text-start" /></tr></thead>
-          <tbody>
-            {rows.flatMap((r) => r.cells.map((c) => (
-              <tr key={`${r.kind}:${r.code}:${c.region_id}:${c.level_code}`} data-testid={`mc-row-${r.code}-${c.region_id}-${c.level_code}`}>
-                <td>{r.code} · {ar && r.name_ar ? r.name_ar : r.name_en}</td><td>{regionName(c.region_id)}</td><td>{c.level_code}</td>
-                <td className="text-mute">{t(`matrixCoverage.source_${c.source}`)}</td>
-                <td className="text-end tabular-nums">{c.assignees}</td><td className="text-end tabular-nums">{c.holders}</td>
-                <td className={TONE[c.status]}>{t(`matrixCoverage.${c.status}`)}</td>
-              </tr>
-            )))}
-          </tbody>
-        </table>
-      )}
+      <StandardTable<Flat> screen="matrix-coverage" testid="mc" cols={cols} rows={flat} rowId={(x) => x.key}
+        rowTestId={(x) => `mc-row-${x.code}-${x.regionId}-${x.level}`}
+        empty={t('matrixCoverage.none')} exportName="matrix-coverage" noun="items" />
     </section>
   );
 }
