@@ -338,7 +338,7 @@ describe('Q220 / D220b / Q221 / Q222: permits per stream', () => {
     // the stream field and its labels
     const f = cw.fields.find((x: { code: string }) => x.code === 'permit_stream');
     expect(f.options).toEqual([
-      { value: 'CW', label_en: 'Civil Works (CW)', label_ar: 'الأعمال المدنية (CW)' }, { value: 'TE', label_en: 'Installation (TE)', label_ar: 'التركيب (TE)' },
-      { value: 'ACQ', label_en: 'Acquisition / RF & Design', label_ar: 'الاستحواذ / التصميم' }, { value: 'OM', label_en: 'O&M', label_ar: 'التشغيل والصيانة' }]);
+      { value: 'CW', label_en: 'Civil Works (CW)', label_ar: 'الأعمال المدنية (CW)', kind: 'neutral' }, { value: 'TE', label_en: 'Installation (TE)', label_ar: 'التركيب (TE)', kind: 'neutral' },
+      { value: 'ACQ', label_en: 'Acquisition / RF & Design', label_ar: 'الاستحواذ / التصميم', kind: 'neutral' }, { value: 'OM', label_en: 'O&M', label_ar: 'التشغيل والصيانة', kind: 'neutral' }]);
   });
 });
