@@ -1764,6 +1764,7 @@
     "security_blocked": "The security settings are hidden from your role. A System Admin can allow a role under Settings, Security, Pages access.",
     "section_workflow_simulate": "Who approves?",
     "section_workflow_levels": "Approval levels",
+    "section_workflow_advanced-ops": "Advanced operations",
     "section_alerts_expiry": "Expiry radar",
     "section_alerts_automation": "Automation centre",
     "section_alerts_rules": "Alert rules",
@@ -9166,6 +9167,20 @@
     "sla_none": "No SLA",
     "filtered": "Showing only: {{label}}",
     "clear": "Show all"
+  },
+  "advancedOps": {
+    "title": "Advanced operations",
+    "note": "Approval quorum, vendor SLA penalties and scorecards, document version review, and incident investigation. Every area is off by default and nothing is sent outside the system.",
+    "reason": "Reason for the change",
+    "approval_quorum": "Approval quorum (N-of-M)",
+    "approval_quorum_hint": "Parallel branches and value-conditional policies; each branch must reach its quorum.",
+    "vendor_sla": "Contractor and vendor SLA",
+    "vendor_sla_hint": "Automatic penalties and deductions with caps, and periodic scorecards.",
+    "document_review": "Document version review",
+    "document_review_hint": "Version compare and redlining with multi-reviewer stamps.",
+    "incident_investigation": "Incident investigation",
+    "incident_investigation_hint": "Structured root-cause analysis, CAPA closure and safety indicators.",
+    "save_failed": "The change could not be saved."
   },
   "levelsOv": {
     "title": "Approval levels",
