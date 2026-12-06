@@ -35,3 +35,25 @@ export function buildTimeline(rows: { id: string; code: string; values: Record<s
 }
 
 export const posPct = (m: TlModel, day: number): number => ((day - m.min) / Math.max(m.max - m.min, 1)) * 100;
+
+/** R2-7: the timeline rows grouped by person, with the load of each person. Pure: rows and a person lookup in, groups out.
+    `active` = rows whose span holds today; `peak` = the most rows of the person open on one day (spans inclusive). Rows without a person go last. */
+export interface TlPersonGroup { key: string; name: string | null; rows: TlRow[]; active: number; peak: number }
+export function groupTimelineByPerson(rows: TlRow[], personOf: (id: string) => { key: string; name: string } | null, today: string): TlPersonGroup[] {
+  const by = new Map<string, TlPersonGroup>();
+  for (const r of rows) {
+    const p = personOf(r.id);
+    const key = p?.key ?? '';
+    const g = by.get(key) ?? { key, name: p?.name ?? null, rows: [], active: 0, peak: 0 };
+    g.rows.push(r);
+    by.set(key, g);
+  }
+  const t = toDay(today);
+  for (const g of by.values()) {
+    g.active = t === null ? 0 : g.rows.filter((r) => r.from <= t && t <= r.to).length;
+    const ev = g.rows.flatMap((r) => [[r.from, 1], [r.to + 1, -1]] as [number, number][]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let cur = 0;
+    for (const [, d] of ev) { cur += d; if (cur > g.peak) g.peak = cur; }
+  }
+  return [...by.values()].sort((a, b) => (a.key === '' ? 1 : b.key === '' ? -1 : (a.name ?? '').localeCompare(b.name ?? '')));
+}
