@@ -10,4 +10,4 @@ Region aliases: Settings > Template mapping > Region aliases (reason required, a
 
 The Profile page now shows the region names from the server, not a built-in list.
 
-Not changed: the staff registry region values and the fleet home-region list values (stored values with their own checks).
+Follow-ups: the staff registry region values now follow the regions table (migration 7502, STAFF-CHECK-GENERICISATION): the stored codes are unchanged and the check is `staff_region_ok` (the regions table, case-insensitive, or All), with the generic names returned as region_name_en/region_name_ar. Still not changed: the fleet home-region list values (stored values with their own checks).

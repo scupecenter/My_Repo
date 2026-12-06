@@ -15,7 +15,7 @@ Owner: `people-registry` agent. Sources: owner-answers-2026-11-04.md "Staff regi
 | `position` | Required free text (English label for now, see Open). |
 | `team` | `CW`, `TE`, `both` or `none`. |
 | `main_role` | One of the 6 main roles. A starting value only: the real role comes from the admin's assignments on Users & Roles. |
-| `region` | One of the regions, or `All`. Home region for display; it does not limit visibility (that stays in the assignments, B3). |
+| `region` | The code of a row of the regions table (the one list that Registers > Lists edits, N-109; matched case-insensitively by `staff_region_ok`, migration 7502), or `All`. Stored values are unchanged; the card also returns the generic display names of migration 0948 (`region_name_en` / `region_name_ar`). Home region for display; it does not limit visibility (that stays in the assignments, B3). |
 | `status` | `active` or `inactive`. |
 | `notes` | Optional. |
 
