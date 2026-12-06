@@ -24551,6 +24551,8 @@ export interface components {
             register_key: string;
             /** @description The link field (a key of the record data) that holds the id. */
             field: string;
+            /** @description 0.15.1900. True on a `to` group with no items: the record holds a link whose target is not available to the caller (missing, deleted, unreadable or a merge chain that does not resolve to a record the caller can read); nothing about the target is sent. */
+            no_access?: boolean;
             /** @description 0.15.1000. The records of this group the caller may read, counted before paging (the reader returns at most 200 per group). */
             total: number;
             /** @description 0.15.1000. The first item of this page. */
@@ -24563,7 +24565,13 @@ export interface components {
                 /** Format: uuid */
                 record_id: string;
                 record_type?: string;
+                /** @description The workflow state; `merged` on an item that is the live survivor of a merged duplicate (0.15.1900). */
                 state: string;
+                /**
+                 * Format: uuid
+                 * @description 0.15.1900. The merged duplicate the link names, on a survivor item.
+                 */
+                merged_from_entity_id?: string;
                 /** Format: uuid */
                 site_id?: string;
                 title: string;
@@ -29557,11 +29565,8 @@ export interface components {
             scope: "region" | "team";
             /** @description Required for a region update; optional for a team update (omitted = all regions). */
             region_id?: number;
-            /**
-             * @description Required for a team update.
-             * @enum {string}
-             */
-            team?: "cw" | "te";
+            /** @description Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists). */
+            team?: string;
             health: components["schemas"]["StatusHealth"];
             summary: string;
         };
@@ -47997,6 +48002,8 @@ export interface operations {
                             to: string;
                             rows: number;
                             resolved: number;
+                            /** @description 0.15.1900. Rows whose link names a merged duplicate that resolves to a live survivor the caller can read; not counted in broken. */
+                            merged?: number;
                             broken: number;
                         }[];
                     };
@@ -57224,7 +57231,7 @@ export interface operations {
             query?: {
                 scope?: "region" | "team";
                 region_id?: number;
-                team?: "cw" | "te";
+                team?: string;
                 week_start?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */

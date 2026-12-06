@@ -20,6 +20,7 @@ export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { re
   const [more, setMore] = useState<Record<string, Item[]>>({});
   const [busy, setBusy] = useState('');
   if (q.isError || (groups.length === 0 && incoming.length === 0)) return null;
+  const na = (g: (typeof groups)[number]) => g.no_access === true;
   const newUrl = (from: string, field: string) => {
     const p = new URLSearchParams({ record: 'new', link_field: field, link_to: entityId });
     if (siteId) { p.set('link_site', siteId); if (siteCode) p.set('link_site_code', siteCode); }
@@ -40,12 +41,14 @@ export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { re
           const left = g.total - items.length;
           return (
           <li key={gk} data-testid={`reg-related-${g.direction}-${g.register_key}`}>
-            <div className="text-mute">{t(`related.${g.direction}`)} {t(`related.register.${g.register_key}`, { defaultValue: g.register_key })} <span className="chip bg-card2 text-mute" data-testid={`reg-related-count-${g.direction}-${g.register_key}`}>{g.capped ? `${g.total}+` : g.total}</span></div>
+            {na(g) ? (
+              <div className="text-mute"><span className="chip bg-bg text-mute" data-testid="reg-related-noaccess">{t('related.no_access', { defaultValue: 'Linked record not available to you' })}</span></div>
+            ) : <div className="text-mute">{t(`related.${g.direction}`)} {t(`related.register.${g.register_key}`, { defaultValue: g.register_key })} <span className="chip bg-card2 text-mute" data-testid={`reg-related-count-${g.direction}-${g.register_key}`}>{g.capped ? `${g.total}+` : g.total}</span></div>}
             <ul className="ms-3 space-y-1">
               {items.map((i) => (
                 <li key={i.record_id} className="flex flex-wrap gap-x-3">
                   <Link className="mono underline" to={`/registers/${g.register_key}?record=${i.record_id}`}>{i.title}</Link>
-                  <span className="text-mute">{t(`regState.${i.state}`, { defaultValue: i.state })}</span>
+                  <span className="text-mute" data-testid={i.state === 'merged' ? 'reg-related-merged' : undefined}>{i.state === 'merged' ? t('related.merged', { defaultValue: 'Merged duplicate, showing the surviving record' }) : t(`regState.${i.state}`, { defaultValue: i.state })}</span>
                   {g.register_key === 'change_control' && g.direction === 'from' && ['entry', 'in_review', 'in_approval'].includes(i.state) && <span className="chip bg-waitBg text-waitInk" data-testid="reg-change-pending">{t('related.change_pending')}</span>}
                 </li>
               ))}

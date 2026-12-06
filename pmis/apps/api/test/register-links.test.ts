@@ -314,3 +314,40 @@ describe('merged links resolve at read time (migration 1001)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('merge follow in the related panel and the relations map (migration 1900)', () => {
+  it('lists the survivor as merged, gives one generic no-access group otherwise, and counts merged rows apart from broken ones', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}R`.toUpperCase() });
+    const live = await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-RSURV`, order_status: 'Active' });
+    const dup = await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data, triage_duplicate_of)
+       VALUES (gen_random_uuid(), 'procurement', $1, $2, false, true, 'voided', 1, 3, 0, $3, $4::jsonb, $5::uuid) RETURNING entity_id`,
+      [site.id, REGION, adminId, JSON.stringify({ po_wo_no: `${PREFIX}-RDUP` }), live.rows[0].entity_id]);
+    const merged = await insert('issues', site.id, 'approved', { procurement_order_id: dup.rows[0].entity_id });
+    const dangling = await insert('issues', site.id, 'approved', { procurement_order_id: '00000000-0000-4000-8000-000000000003' });
+    const rel = await db.query(`SELECT record_related('issues', $1::uuid) AS j`, [merged.rows[0].entity_id]);
+    const g = rel.rows[0].j as { direction: string; items: { entity_id: string; state: string; merged_from_entity_id?: string }[]; no_access?: boolean }[];
+    expect(g).toHaveLength(1);
+    expect(g[0].items[0]).toMatchObject({ entity_id: live.rows[0].entity_id, state: 'merged', merged_from_entity_id: dup.rows[0].entity_id });
+    const rel2 = await db.query(`SELECT record_related('issues', $1::uuid) AS j`, [dangling.rows[0].entity_id]);
+    expect(rel2.rows[0].j).toEqual([expect.objectContaining({ direction: 'to', items: [], no_access: true })]);
+    const m = (await db.query(`SELECT site_relations_map($1::uuid) AS j`, [site.id])).rows[0].j as { edges: { from: string; field: string; rows: number; resolved: number; merged: number; broken: number }[] };
+    expect(m.edges.find((e) => e.from === 'issues' && e.field === 'procurement_order_id')).toMatchObject({ rows: 2, resolved: 0, merged: 1, broken: 1 });
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('site chain links (migration 1081)', () => {
+  it('declares the five links, same site, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1081_site_chain_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links WHERE sort_order BETWEEN 1210 AND 1250 ORDER BY sort_order`);
+    expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['acquisition.permit_id', 'acquisition.rf_design_id', 'rf_design.acquisition_id', 'readiness_handover.as_built_id', 'readiness_handover.snag_record_id']);
+    expect(r.rows.every((x: { same_site: boolean; enforce: boolean }) => x.same_site && !x.enforce)).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
