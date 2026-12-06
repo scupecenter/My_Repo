@@ -83,11 +83,11 @@ BEGIN
   RETURN jsonb_build_object('items', coalesce((SELECT jsonb_agg(jsonb_build_object(
       'key', s.key, 'description', s.description,
       'on', coalesce(s.value #>> '{}', 'false') = 'true'
-            OR coalesce((s.value ->> 'enabled')::boolean, false),
+            OR coalesce(CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END, false),
       'badge_en', CASE WHEN coalesce(s.value #>> '{}', 'false') = 'true'
-            OR coalesce((s.value ->> 'enabled')::boolean, false) THEN 'On' ELSE 'Off' END,
+            OR coalesce(CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END, false) THEN 'On' ELSE 'Off' END,
       'badge_ar', CASE WHEN coalesce(s.value #>> '{}', 'false') = 'true'
-            OR coalesce((s.value ->> 'enabled')::boolean, false) THEN 'مفعّل' ELSE 'معطّل' END,
+            OR coalesce(CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END, false) THEN 'مفعّل' ELSE 'معطّل' END,
       'default', 'off') ORDER BY s.key)
     FROM public.settings s
     WHERE jsonb_typeof(s.value) = 'boolean' OR s.value ? 'enabled'), '[]'::jsonb));
