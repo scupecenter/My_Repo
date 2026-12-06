@@ -310,13 +310,6 @@ function inclusiveOf(transform: XmlElement): string[] {
   return list.split(/\s+/).filter((x) => x !== '' && x !== '#default');
 }
 
-interface ReferenceInfo {
-  uri: string;
-  digestB64: string;
-  transforms: XmlElement[];
-  inclusive: string[];
-}
-
 /** Remove the Signature child of the signed element (the enveloped-signature transform). Exported for the tests, which sign their fixtures the same way. */
 export function withoutSignature(el: XmlElement): XmlElement {
   return {
