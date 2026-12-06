@@ -2,7 +2,7 @@
 // shape the real API gives over a small fixed sample (the grouping, totals and chart are computed the same way the server does).
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ReportsSettings, ReportSchedule, ReportScheduleInput, ReportDeliveries, ReportLibrary, ReportRun, ReportSendInput } from '@/api/reports';
+import type { ReportDesign, ReportDesignInput, ReportsSettings, ReportSchedule, ReportScheduleInput, ReportDeliveries, ReportLibrary, ReportRun, ReportSendInput } from '@/api/reports';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
@@ -18,6 +18,7 @@ const GROUPS: ReportLibrary['groups'] = [
 ];
 const DELIVERIES: ReportDeliveries['items'] = [];
 let SCHEDULES: ReportSchedule[] = [];
+let DESIGNS: ReportDesign[] = [];
 const CFG = { logo: false, header_en: '', header_ar: '', formats: {} as Record<string, ('csv' | 'pdf' | 'email')[]>, row_limit: 5000, hidden: [] as string[], retention_days: 365, version: 1, updated_at: null as string | null };
 const cfgBody = (): ReportsSettings => ({ ...CFG, roles: [{ code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع' }, { code: 'CW', name_en: 'Civil Works', name_ar: 'الأعمال المدنية' }],
   reports: ITEMS.map((i) => ({ key: i.key, title_en: i.title_en, title_ar: i.title_ar })), allowed_formats: ['csv', 'pdf', 'email'], updated_by: null, can_edit: true });
@@ -103,6 +104,26 @@ export const reportsHandlers = [
       cadence: b.cadence, weekday: b.weekday ?? null, day_of_month: b.day_of_month ?? null, enabled: b.enabled ?? true, owner_id: '00000000-0000-4000-8000-0000000000aa', last_run_at: null, last_error: null, last_delivery_id: null, alert: b.alert ?? null, last_alert_hit: null, last_alert_value: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString() };
     SCHEDULES = b.id ? SCHEDULES.map((x) => (x.id === b.id ? item : x)) : [...SCHEDULES, item];
     return HttpResponse.json(item);
+  }),
+  http.get(`${B}/reports/designs`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const k = new URL(request.url).searchParams.get('report_key');
+    return HttpResponse.json({ items: DESIGNS.filter((d) => !k || d.report_key === k) });
+  }),
+  http.put(`${B}/reports/designs`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as ReportDesignInput;
+    if (!ITEMS.some((i) => i.key === b.report_key)) return problem(404, 'not_found', 'Not found');
+    if (!b.name?.trim()) return problem(422, 'validation_failed', 'A name is required.');
+    const item: ReportDesign = { id: b.id ?? `00000000-0000-4000-8000-${String(DESIGNS.length + 301).padStart(12, '0')}`, report_key: b.report_key, name: b.name.trim(), options: b.options ?? {}, shared: b.shared ?? false, mine: true, owner_name: 'Me', updated_at: new Date().toISOString() };
+    DESIGNS = b.id ? DESIGNS.map((x) => (x.id === b.id ? item : x)) : [...DESIGNS, item];
+    return HttpResponse.json(item);
+  }),
+  http.delete(`${B}/reports/designs/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!DESIGNS.some((d) => d.id === params.id)) return problem(404, 'not_found', 'Not found');
+    DESIGNS = DESIGNS.filter((d) => d.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.delete(`${B}/reports/schedules/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
