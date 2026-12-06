@@ -5215,6 +5215,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/chain-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The on-approval chain rules of the registers, with the registers and the fields to pick from
+         * @description 0.15.4116 (migration 4116, REG-PROP-8). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole set.
+         */
+        get: operations["getChainRules"];
+        /**
+         * Save on-approval chain rules (reason, If-Match, audited)
+         * @description 0.15.4116. System Admin, or a delegation of `admin.settings` edit for all regions. A rule is added or changed, hidden with `is_active` false, never deleted. A rule says
+         *     "when a record of this register gets its final approval, open one prefilled draft (entry, never an approved record) in that register". One draft per source record and
+         *     rule (register_chain_log is the idempotency key and the evidence); a failing rule never blocks the approval (`register_chain_error` audit). Seeded empty; new rules are
+         *     inactive until switched on. Field errors: `unknown_register`, `unknown_type`, `unknown_field`, `type_mismatch`, `duplicate`, `invalid`.
+         */
+        put: operations["setChainRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/site-merge/preview": {
         parameters: {
             query?: never;
@@ -17047,6 +17074,40 @@ export interface components {
                 link_field: string;
                 target_field: string;
                 source_field: string;
+                sort_order?: number;
+                is_active?: boolean;
+            }[];
+        };
+        ChainRules: {
+            rows: {
+                register_key: string;
+                target_register: string;
+                record_type?: string | null;
+                prefill: {
+                    [key: string]: string;
+                };
+                sort_order: number;
+                is_active: boolean;
+            }[];
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar?: string | null;
+                record_types: string[];
+                fields: components["schemas"]["LinkFillField"][];
+            }[];
+            version: number;
+            can_edit: boolean;
+        };
+        ChainRulesInput: {
+            reason: string;
+            rows: {
+                register_key: string;
+                target_register: string;
+                record_type?: string | null;
+                prefill?: {
+                    [key: string]: string;
+                };
                 sort_order?: number;
                 is_active?: boolean;
             }[];
@@ -40803,6 +40864,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkFills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getChainRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainRules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setChainRules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChainRulesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainRules"];
                 };
             };
             401: components["responses"]["Unauthorized"];
