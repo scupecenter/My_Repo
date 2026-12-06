@@ -77,7 +77,7 @@ export function MediaProofing({ kind, mediaId, imageSrc, isPdf }: { kind: 'docum
         )}
         {(pin || isPdf) && (
           <div className="flex gap-2">
-            <input className="input flex-1" value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('proofing.feedback_placeholder')} data-testid="proofing-body" />
+            <input className="input flex-1" aria-label={t('proofing.feedback_placeholder')} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('proofing.feedback_placeholder')} data-testid="proofing-body" />
             <button type="button" className="btn" data-testid="proofing-add" disabled={!body.trim() || add.isPending} onClick={submit}>{t('proofing.add')}</button>
             {pin && <button type="button" className="btn px-2" aria-label={t('common.cancel')} onClick={() => setPin(null)}><X size={14} aria-hidden /></button>}
           </div>
@@ -124,7 +124,7 @@ function AnnotationRow({ a, open, onToggle, note, setNote, onDecide, onResolve }
           )}
           {a.status !== 'approved' && (
             <div className="space-y-1">
-              <input className="input w-full" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('proofing.note_placeholder')} data-testid="proofing-note" />
+              <input className="input w-full" aria-label={t('proofing.note_placeholder')} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('proofing.note_placeholder')} data-testid="proofing-note" />
               <div className="flex flex-wrap gap-1">
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid="proofing-approve" onClick={() => onDecide('approve')}>{t('proofing.approve')}</button>
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid="proofing-request-changes" onClick={() => onDecide('request_changes')}>{t('proofing.request_changes')}</button>
