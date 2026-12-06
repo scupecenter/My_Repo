@@ -18331,6 +18331,16 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.1042 (LI-8): the layout switcher as icon buttons (Settings > Screens > Interface). */
+        UiLayoutSwitch: {
+            /**
+             * @description icons (default) or the old list in the Layout panel.
+             * @enum {string}
+             */
+            style?: "icons" | "menu";
+            /** @description The most view modes shown as icon buttons; the rest go under More. */
+            max_inline?: number;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
@@ -23425,6 +23435,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            layout_switch: components["schemas"]["UiLayoutSwitch"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23450,6 +23461,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            layout_switch?: components["schemas"]["UiLayoutSwitch"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
