@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { RegisterField } from '@/api/types';
 import { showValue } from './RegisterFields';
+import { StateChip } from './TableKit';
+import type { StateKind } from '@/lib/stateKind';
 
 /**
  * Cell display of a field value (item 15 of the 2026-11-27 research: coloured dropdowns and status/progress columns):
@@ -39,16 +41,20 @@ export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; 
         {(lang === 'ar' && o.label_ar) || o.label_en}
       </span>
     );
+    // WH-25: no admin colour, but a state kind: the shared StateChip colours it (the admin colour, when set, wins)
+    if (o?.kind) return <StateChip kind={o.kind as StateKind} testid={testid}>{(lang === 'ar' && o.label_ar) || o.label_en}</StateChip>;
   }
   if (colors && f.type === 'multi_list' && Array.isArray(v)) {
     const opts = v.map((x) => f.options?.find((y) => y.value === x));
-    if (opts.some((o) => o?.colour)) return (
+    if (opts.some((o) => o?.colour || o?.kind)) return (
       <span className="inline-flex flex-wrap items-center gap-1" data-testid={testid}>
         {v.map((x) => {
           const o = f.options?.find((y) => y.value === x);
           return o?.colour
             ? <span key={x} className="chip text-xs" style={{ background: o.colour, color: inkOn(o.colour) }} data-colour={o.colour}>{(lang === 'ar' && o.label_ar) || o.label_en}</span>
-            : <span key={x}>{o ? ((lang === 'ar' && o.label_ar) || o.label_en) : String(x)}</span>;
+            : o?.kind
+              ? <StateChip key={x} kind={o.kind as StateKind}>{(lang === 'ar' && o.label_ar) || o.label_en}</StateChip>
+              : <span key={x}>{o ? ((lang === 'ar' && o.label_ar) || o.label_en) : String(x)}</span>;
         })}
       </span>
     );

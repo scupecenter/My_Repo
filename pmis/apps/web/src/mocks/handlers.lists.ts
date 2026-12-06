@@ -103,7 +103,7 @@ export const listHandlers = [
     const code = b.code ?? '';
     if (!code || code !== code.trim() || code.includes(';') || code.length > 80) return invalid('/code', 'invalid');
     if (c.values.some((v) => v.code === code)) return problem(409, 'duplicate', 'This list has a value with this code already.');
-    const v = val(code, 1000 + c.values.length, { id: crypto.randomUUID(), label_en: b.label_en ?? code, label_ar: b.label_ar ?? null, aliases: b.aliases ?? [], groups: b.groups ?? [], sort_order: (c.values.length + 1) * 10 });
+    const v = val(code, 1000 + c.values.length, { id: crypto.randomUUID(), label_en: b.label_en ?? code, label_ar: b.label_ar ?? null, aliases: b.aliases ?? [], groups: b.groups ?? [], kind: b.kind ?? null, sort_order: (c.values.length + 1) * 10 });
     if (tokens(v).some((t) => c.values.some((x) => tokens(x).includes(t)))) return invalid(b.aliases?.length ? '/aliases' : '/label_en', 'duplicate');
     c.values.push(v); c.version += 1; save();
     return HttpResponse.json(c, { status: 201, headers: { ETag: `"${c.version}"` } });
@@ -118,6 +118,7 @@ export const listHandlers = [
     const b = (await request.json()) as Partial<ListValue> & { reason?: string };
     if (!reasonOk(b)) return invalid('/reason', 'required');
     if ('code' in b) return invalid('/code', 'field_read_only');
+    if (b.kind != null && !['open', 'wait', 'done', 'late', 'lock'].includes(b.kind)) return invalid('/kind', 'invalid');
     if (c.code === 'Severity') return invalid('/', 'mirrored_list');   // 0.13.2 (Q260): the list follows the snag severities
     if (c.critical && v.is_active && b.is_active === false && !c.values.some((x) => x !== v && x.is_active)) return invalid('/is_active', 'last_active_value');
     const next = { ...v, ...Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'reason')), version: v.version + 1 } as ListValue;

@@ -16,6 +16,9 @@ import { downloadFile } from "@/api/client";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { StateChip } from "@/components/TableKit";
+import { StateKindPanel } from "@/components/StateKindPanel";
+import { STATE_KINDS } from "@/lib/stateKind";
 import { fieldErrors } from "@/lib/fields";
 
 const split = (s: string) =>
@@ -251,6 +254,7 @@ export function Lists() {
           {cur.description && (
             <p className="text-sm text-mute">{cur.description}</p>
           )}
+          {!mirrored(cur) && <StateKindPanel list={cur} />}
           <p className="text-sm text-mute" data-testid="lists-type-line">
             {t("lists.value_type")}:{" "}
             {t(`lists.type_${cur.value_type ?? "text"}`)}
@@ -290,6 +294,7 @@ export function Lists() {
                 <th className="p-2 text-start">{t("lists.aliases")}</th>
                 <th className="p-2 text-start">{t("lists.groups")}</th>
                 <th className="p-2 text-start">{t("lists.colour")}</th>
+                <th className="p-2 text-start">{t("lists.kind")}</th>
                 <th className="p-2 text-start">{t("lists.parent_value")}</th>
                 <th />
               </tr>
@@ -357,6 +362,9 @@ export function Lists() {
                     ) : (
                       ", "
                     )}
+                  </td>
+                  <td className="p-2">
+                    {v.kind ? <StateChip kind={v.kind} testid={`lists-kind-${v.code}`}>{t(`stateKind.${v.kind}`)}</StateChip> : "-"}
                   </td>
                   <td className="p-2 mono text-mute">
                     {v.parent_code ?? "-"}
@@ -590,6 +598,7 @@ function ListDialog({
     multi_select: list?.multi_select ?? false,
     parent_catalogue: list?.parent_catalogue ?? "",
     colour: value?.colour ?? "",
+    kind: value?.kind ?? "",
     is_default: value?.is_default ?? false,
     parent_code: value?.parent_code ?? "",
   });
@@ -667,6 +676,7 @@ function ListDialog({
             aliases: split(f.aliases),
             groups: split(f.groups),
             colour: f.colour.trim() || null,
+            kind: (f.kind || null) as ListValue["kind"],
             is_default: f.is_default,
             parent_code: dlg.list.parent_catalogue
               ? f.parent_code || null
@@ -692,6 +702,7 @@ function ListDialog({
             sort_order: Number(f.sort_order),
             is_active: f.is_active,
             colour: f.colour.trim() || null,
+            kind: (f.kind || null) as ListValue["kind"],
             is_default: f.is_default,
             parent_code: dlg.list?.parent_catalogue
               ? f.parent_code || null
@@ -851,6 +862,14 @@ function ListDialog({
               maxLength: 7,
             })}
             {err("/colour")}
+            <label className="block text-sm font-semibold" title={t("lists.kind_hint")}>
+              {t("lists.kind")}
+              <select className="input mt-1 font-normal" data-testid="lists-in-kind" value={f.kind} onChange={(e) => set("kind")(e.target.value)}>
+                <option value="">{t("lists.kind_none")}</option>
+                {STATE_KINDS.map((k) => <option key={k} value={k}>{t(`stateKind.${k}`)}</option>)}
+              </select>
+            </label>
+            {err("/kind")}
             {check("is_default", t("lists.is_default_hint"))}
             {err("/is_default")}
             {list?.parent_catalogue && (

@@ -20,6 +20,16 @@ describe('FieldValue', () => {
     expect(screen.getByTestId('fv')).not.toHaveAttribute('data-colour');
     expect(screen.getByTestId('fv')).toHaveTextContent('Open');
   });
+  it('WH-25: a value with a kind and no colour shows as a state chip; an admin colour wins; colours off stays plain', () => {
+    const f = { code: 'status', label_en: 'Status', type: 'list', options: [{ value: 'ok', label_en: 'Approved', kind: 'done' }, { value: 'c', label_en: 'Custom', kind: 'done', colour: '#0e7490' }] } as unknown as RegisterField;
+    const { rerender } = render(<FieldValue f={f} v="ok" testid="fv" />);
+    expect(screen.getByTestId('fv')).toHaveTextContent('Approved');
+    expect(screen.getByTestId('fv').className).toContain('bg-doneBg');
+    rerender(<FieldValue f={f} v="c" testid="fv" />);
+    expect(screen.getByTestId('fv')).toHaveAttribute('data-colour', '#0e7490');
+    rerender(<FieldValue f={f} v="ok" colors={false} testid="fv" />);
+    expect(screen.getByTestId('fv').className).not.toContain('bg-doneBg');
+  });
   it('V8: colours off draws the plain text, the stored colour untouched', () => {
     render(<FieldValue f={list('#0e7490')} v="open" colors={false} testid="fv" />);
     expect(screen.getByTestId('fv')).toHaveTextContent('Open');
