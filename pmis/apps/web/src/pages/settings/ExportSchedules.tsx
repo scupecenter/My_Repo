@@ -64,7 +64,7 @@ export function ExportSchedulesScreen() {
                 onClick={() => setSkip.mutate({ version: sw.data.notify_version ?? 0, enabled: !sw.data.notify, reason: reason.trim() }, { onSuccess: () => { setReason(''); toast(t('exportSchedules.switch_saved')); } })} data-testid="es-skip-notify-toggle">
                 {sw.data.notify ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
               </button>
-              {setSkip.error && <span className="text-bad" data-testid="es-skip-notify-error">{errText(setSkip.error, t)}</span>}
+              {setSkip.error && <span role="alert" className="text-bad" data-testid="es-skip-notify-error">{errText(setSkip.error, t)}</span>}
             </div>
           )}
         </div>

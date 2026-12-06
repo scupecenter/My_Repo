@@ -323,14 +323,9 @@ export class SearchService {
     if (type === 'meetings') {
       const regions = await this.access.regions('meetings', 'view');
       if (regions !== null && regions.length === 0) return null;
-      const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
-      // 0.15.1516 (WH-29): meetings are register records now; the old table is kept for its remaining rows. A hit on the record's
-      // stored text (decisions, actions, minutes reference) deep-links to the record itself, which opens its drawer on the meetings page.
+      // 0.15.1516 (WH-29): meetings are register records (the typed meetings table is retired by migration 3991). A hit on the record's
+      // stored text (title, decisions, actions, minutes reference) deep-links to the record itself, which opens its drawer on the meetings page.
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT *, (COUNT(*) OVER())::int AS total FROM (
-          SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
-            m.region_id, '/registers/meetings' AS href, NULL::text AS snippet
-          FROM meetings m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
-          UNION ALL
           SELECT r.id::text AS id, coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'meeting_title', ''), rd.name_en) AS title,
             coalesce(nullif(r.data ->> 'meeting_date', ''), to_char(r.created_at, 'YYYY-MM-DD')) AS subtitle, r.region_id,
             '/registers/meetings?record=' || r.id::text AS href,
