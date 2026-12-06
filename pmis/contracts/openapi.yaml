@@ -21240,7 +21240,7 @@ paths:
               allOf:
               - {$ref: '#/components/schemas/NumberSequenceFields'}
               - {$ref: '#/components/schemas/WithReason'}
-              - {type: object, minProperties: 2}
+              minProperties: 2
       responses:
         '200':
           description: Updated.
@@ -22432,7 +22432,7 @@ paths:
               allOf:
               - {$ref: '#/components/schemas/SnagTypeFields'}
               - {$ref: '#/components/schemas/WithReason'}
-              - {type: object, minProperties: 2}
+              minProperties: 2
       responses:
         '200':
           description: Updated.
@@ -30962,8 +30962,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/StaffMemberFields'
         - $ref: '#/components/schemas/WithReason'
-        - type: object
-          minProperties: 2
+      minProperties: 2
     StaffCard:
       description: Hover-card payload. The server applies field visibility; a hidden field is null and named in `hidden_fields`, and the UI shows "Not visible to you".
       type: object
@@ -37436,8 +37435,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/DocumentTypeFields'
         - $ref: '#/components/schemas/WithReason'
-        - type: object
-          minProperties: 2
+      minProperties: 2
     DocumentTypeVersion:
       type: object
       required: [version_no, published_at, apply_to, spec]
@@ -37533,8 +37531,7 @@ components:
     GeneratedFormPatch:
       allOf:
         - $ref: '#/components/schemas/GeneratedFormFields'
-        - type: object
-          minProperties: 1
+      minProperties: 1
     GeneratedForm:
       allOf:
         - $ref: '#/components/schemas/GeneratedFormFields'
@@ -37746,8 +37743,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/WarehouseItemFields'
         - $ref: '#/components/schemas/WithReason'
-        - type: object
-          minProperties: 2
+      minProperties: 2
     StockLevel:
       type: object
       required: [item_id, on_hand, reserved, pending_issue, pending_return, available]
@@ -38039,8 +38035,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/AsBuiltItemFields'
         - $ref: '#/components/schemas/WithReason'
-        - type: object
-          minProperties: 2
+      minProperties: 2
     # ---------------------------------------------------------- QC snags
     SnagType:
       type: object
@@ -38476,8 +38471,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/CustomFieldFields'
         - $ref: '#/components/schemas/WithReason'
-        - type: object
-          minProperties: 2
+      minProperties: 2
     # ---------------------------------------------------------- 0.2.5: notification policy, security log, sessions, retention
     NotificationTypeCode:
       type: string
