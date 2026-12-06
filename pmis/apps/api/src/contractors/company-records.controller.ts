@@ -7,6 +7,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { CompanyRecordsService, COMPANY_FILE_MAX_BYTES } from './company-records.service';
 import { ExportAction } from '../security/export-lock';
+import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
 
 const upload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: COMPANY_FILE_MAX_BYTES + 1024, files: 1, fields: 12, parts: 14 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;
@@ -68,7 +69,7 @@ export class CompanyRecordsController {
 
   @Post('companies/:id/documents')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @UseInterceptors(upload(), UploadCapInterceptor)
   async addDocument(@Param('id') id: string, @Body() body: unknown, @UploadedFile() file: Uploaded, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.saveDocument(id, null, undefined, body, file);
     res.setHeader('ETag', etagHeader(Number(r.version)));
@@ -76,7 +77,7 @@ export class CompanyRecordsController {
   }
 
   @Patch('companies/:id/documents/:doc_id')
-  @UseInterceptors(upload())
+  @UseInterceptors(upload(), UploadCapInterceptor)
   async saveDocument(
     @Param('id') id: string, @Param('doc_id') did: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @UploadedFile() file: Uploaded,
     @Res({ passthrough: true }) res: Response,

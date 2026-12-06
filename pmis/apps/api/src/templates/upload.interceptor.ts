@@ -5,7 +5,7 @@ import type { Observable } from 'rxjs';
 import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
-import { limit } from '../ops/ops-limits';
+import { capUploadBytes, limit } from '../ops/ops-limits';
 
 export interface UploadedFile {
   originalname: string;
@@ -35,7 +35,7 @@ export class UploadInterceptor implements NestInterceptor {
     const http = context.switchToHttp();
     const req = http.getRequest<Request & { file?: UploadedFile; auth?: AuthContext; id?: string }>();
     const res = http.getResponse<Response>();
-    const max = importMaxBytes();
+    const max = capUploadBytes(importMaxBytes());
     const handler = multer({ storage: multer.memoryStorage(), limits: { fileSize: max, files: 1, fields: 10, parts: 12, fieldSize: 4096, headerPairs: 40 } }).single('file');
     try {
       await new Promise<void>((resolve, reject) => handler(req, res, (err: unknown) => (err ? reject(err as Error) : resolve())));

@@ -6,6 +6,8 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { UI_LOGO_MAX_BYTES, UiAssetDto, UiIdentityDto, UiIdentityService, UiPublicIdentityDto } from './ui-identity.service';
+
+import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
 import { downloadHeaders } from '../documents/naming';
 
 /** Contract `settings` (0.15.41, migration 0130): GET and PUT /settings/identity, the organization default UI design. */
@@ -29,7 +31,7 @@ export class UiIdentityController {
 
   /** 0243: upload the workspace logo (multipart `file` + `reason`); an upload always enables it. */
   @Put('logo')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: UI_LOGO_MAX_BYTES + 4096, files: 1, fields: 5, parts: 8 } }))
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: UI_LOGO_MAX_BYTES + 4096, files: 1, fields: 5, parts: 8 } }), UploadCapInterceptor)
   async putLogo(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @UploadedFile() file: { mimetype: string; buffer: Buffer } | undefined, @Body() body: Record<string, unknown> | undefined, @Res({ passthrough: true }) res: Response): Promise<UiAssetDto> {
     const r = await this.svc.putLogo(auth, ifMatch, file, body?.reason);
     res.setHeader('ETag', etagHeader(r.version));
