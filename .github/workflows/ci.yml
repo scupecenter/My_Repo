@@ -25,9 +25,38 @@ env:
   NODE_VERSION: '24'
 
 jobs:
+  # Docs-only pull requests (every changed file is documentation) skip the heavy steps of the
+  # api and web jobs (PostgreSQL suite, Playwright). The jobs still run and report, so required
+  # checks are never left pending. Pushes to main and every other change run everything.
+  changes:
+    name: Changed files (docs-only detection)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.scan.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          fetch-depth: 2
+      - name: Are all changed files documentation?
+        id: scan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          docs_only=false
+          if [ "$EVENT" = pull_request ]; then
+            files="$(git diff --name-only HEAD^1 HEAD)"
+            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -vE '^(pmis/docs/.*|pmis/HANDOVER\.md|pmis/CHANGELOG\.md|[^/]+\.md|\.github/PULL_REQUEST_TEMPLATE\.md)$' | grep -q .; then
+              docs_only=true
+            fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only"
+
   api:
     name: API (typecheck, lint, build, tests on PostgreSQL 16)
     runs-on: ubuntu-24.04
+    needs: changes
     timeout-minutes: 60
     services:
       postgres:
@@ -47,12 +76,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: pmis/apps/api/package-lock.json
 
       - name: Create the pmis_app role (CI test password)
+        if: needs.changes.outputs.docs_only != 'true'
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
@@ -63,18 +94,22 @@ jobs:
           SQL
 
       - name: Install dependencies
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/api
         run: npm ci
 
       - name: Typecheck
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/api
         run: npm run typecheck
 
       - name: Lint
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/api
         run: npm run lint
 
       - name: Build
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/api
         run: npm run build
 
@@ -85,6 +120,7 @@ jobs:
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
       # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
       - name: Migrations apply on an empty database
+        if: needs.changes.outputs.docs_only != 'true'
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
@@ -94,12 +130,14 @@ jobs:
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
       - name: Test (suite, dashboard-perf excluded)
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_PMIS_APP_PASSWORD }}
         run: npx vitest run --exclude test/dashboard-perf.test.ts
       - name: Test (dashboard perf, serial)
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
@@ -109,55 +147,66 @@ jobs:
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
     runs-on: ubuntu-24.04
+    needs: changes
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: pmis/apps/web/package-lock.json
 
       - name: Install dependencies
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/web
         run: npm ci
 
       - name: Typecheck
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/web
         run: npm run typecheck
 
       - name: Lint
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/web
         run: npm run lint
 
       - name: Unit tests
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/web
         run: npm test
 
       - name: Build
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/web
         run: npm run build
 
       # The browser download is cached per Playwright version; the system packages (--with-deps) are still installed on every run.
       - name: Read the Playwright version
+        if: needs.changes.outputs.docs_only != 'true'
         id: pw
         working-directory: pmis/apps/web
         run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Playwright browser
+        if: needs.changes.outputs.docs_only != 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4, pinned by commit (S-5)
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
 
       - name: Install Chromium for Playwright
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/web
         run: npx playwright install --with-deps chromium
 
       # playwright.config.ts uses PW_CHROMIUM_PATH when set, otherwise the local-only
       # /opt/pw-browsers path. Point it at the browser this job just downloaded.
       - name: Point Playwright at the downloaded Chromium
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/web
         run: |
           CHROME="$(node --input-type=module -e "import { chromium } from '@playwright/test'; console.log(chromium.executablePath());")"
@@ -166,6 +215,7 @@ jobs:
           echo "Chromium: $CHROME"
 
       - name: End-to-end tests
+        if: needs.changes.outputs.docs_only != 'true'
         working-directory: pmis/apps/web
         env:
           PLAYWRIGHT_HTML_OPEN: never
