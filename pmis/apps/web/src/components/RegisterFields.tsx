@@ -5,7 +5,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
-import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
+import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, SiteInput, WarehouseItemInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
 
@@ -93,11 +93,14 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
     case 'user':
       return <UserField id={id} value={(value as Person | null) ?? null} onChange={onChange} disabled={ro} />;
+    case 'site':
+      return <SiteInput id={id} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
     case 'multi_user':
       return <MultiUserInput id={id} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
     case 'multi_site':
       return <MultiSiteInput id={id} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
     case 'file':
+    case 'document':
       return <FileFieldInput id={id} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
     case 'child_list':
       return <ChildListInput field={field} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
@@ -113,8 +116,8 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       );
     }
     case 'warehouse_item':
-      // the item code; the server keeps the item's id (RegisterRecord.refs gives the name back)
-      return <input className="input mono" placeholder={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+      // search the item master; the server keeps the item's id (RegisterRecord.refs gives the code and name back)
+      return <WarehouseItemInput id={id} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
     default:
       if (field.scan && !ro) {
         return (
