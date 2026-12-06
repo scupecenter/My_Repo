@@ -238,9 +238,8 @@ export function DrawerFrame({
                 <Tip
                   text={size.full ? t("drawer.restore") : t("drawer.expand")}
                 >
-                  <button
-                    type="button"
-                    className={`btn px-2 py-1 ${showLink ? "" : "ms-auto"}`}
+                  <Button
+                    className={`px-2 py-1 ${showLink ? "" : "ms-auto"}`}
                     aria-pressed={size.full}
                     aria-label={
                       size.full ? t("drawer.restore") : t("drawer.expand")
@@ -253,7 +252,7 @@ export function DrawerFrame({
                     ) : (
                       <Maximize2 size={14} />
                     )}
-                  </button>
+                  </Button>
                 </Tip>
               </div>
               <div className="min-h-0 flex-1">{children}</div>

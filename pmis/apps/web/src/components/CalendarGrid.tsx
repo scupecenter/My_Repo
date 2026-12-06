@@ -67,7 +67,7 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
         <b data-testid={`${testid}-title`}>{title}</b>
         <Button className="px-2 py-1" aria-label={t('calview.next')} data-testid={`${testid}-next`} onClick={() => step(1)}><ChevronRight size={14} /></Button>
         <div className="flex gap-1" role="group" aria-label={t('calview.views')}>
-          {VIEWS.map((v) => <button key={v} type="button" className={`btn px-2 py-1 ${view === v ? 'btn-accent' : ''}`} aria-pressed={view === v} data-testid={`${testid}-view-${v}`} onClick={() => setView(v)}>{t(`calview.view_${v}`)}</button>)}
+          {VIEWS.map((v) => <Button key={v} priority={view === v ? 'accent' : 'secondary'} className="px-2 py-1" aria-pressed={view === v} data-testid={`${testid}-view-${v}`} onClick={() => setView(v)}>{t(`calview.view_${v}`)}</Button>)}
         </div>
         {undated > 0 && <span className="ms-auto text-xs text-mute" data-testid={`${testid}-undated`}>{t('calview.undated', { n: undated })}</span>}
         {head}

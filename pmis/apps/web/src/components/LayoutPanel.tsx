@@ -68,8 +68,8 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
       <div className="text-xs font-semibold text-mute">{t(`tstd.display_${name}`)}</div>
       <div className="flex flex-wrap gap-1">
         {values.map((v) => (
-          <button key={v} type="button" role="radio" aria-checked={cur === v} data-testid={`display-${name}-${v}`} onClick={() => set(v)}
-            className={`btn px-2 py-1 text-xs ${cur === v ? 'bg-accentSoft text-accentText' : ''}`}>{label(v)}</button>
+          <Button key={v} role="radio" aria-checked={cur === v} data-testid={`display-${name}-${v}`} onClick={() => set(v)}
+            className={`px-2 py-1 text-xs ${cur === v ? 'bg-accentSoft text-accentText' : ''}`}>{label(v)}</Button>
         ))}
       </div>
     </div>
@@ -110,8 +110,8 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
                   <div className="text-xs font-semibold text-mute">{t('tstd.display_card')}</div>
                   <div className="flex flex-wrap gap-1">
                     {CARD_SIZES.map((v) => (
-                      <button key={v} type="button" role="radio" aria-checked={cards.value === v} data-testid={`display-card-${v}`} onClick={() => cards.onChange(v)}
-                        className={`btn px-2 py-1 text-xs ${cards.value === v ? 'bg-accentSoft text-accentText' : ''}`}>{t(`tstd.size_${v}`)}</button>
+                      <Button key={v} role="radio" aria-checked={cards.value === v} data-testid={`display-card-${v}`} onClick={() => cards.onChange(v)}
+                        className={`px-2 py-1 text-xs ${cards.value === v ? 'bg-accentSoft text-accentText' : ''}`}>{t(`tstd.size_${v}`)}</Button>
                     ))}
                   </div>
                 </div>

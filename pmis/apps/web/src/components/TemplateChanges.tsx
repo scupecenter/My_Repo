@@ -48,7 +48,7 @@ export function WhatChangedButton({ templateId, version }: { templateId: string;
         <Dialog.Content data-testid="tpl-changes-dialog" className="card fixed inset-x-0 top-[12vh] z-[70] mx-auto max-h-[76vh] w-[min(480px,94vw)] space-y-3 overflow-y-auto p-5">
           <div className="flex items-start gap-2">
             <Dialog.Title className="flex-1 text-lg font-bold">{t('tplChanges.title', { id: templateId })}</Dialog.Title>
-            <Tip text={t('common.close')}><Dialog.Close className="btn px-2 py-1" aria-label={t('common.close')}><X size={14} aria-hidden /></Dialog.Close></Tip>
+            <Tip text={t('common.close')}><Dialog.Close asChild><Button className="px-2 py-1" aria-label={t('common.close')}><X size={14} aria-hidden /></Button></Dialog.Close></Tip>
           </div>
           <Dialog.Description className="text-mute">{q.data ? t('tplChanges.between', { from: q.data.from ?? '-', to: q.data.to, date: day(q.data.issued_at) }) : t('tplChanges.loading')}</Dialog.Description>
           {q.data?.reason && <p className="text-sm text-mute" data-testid="tpl-changes-reason">{q.data.reason}</p>}

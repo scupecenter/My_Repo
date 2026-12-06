@@ -1,6 +1,7 @@
 import { Mic, MicOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui';
 
 /**
  * Voice dictation for a short field text (item 14 of the 2026-11-27 batch): the browser's speech recognition
@@ -47,9 +48,9 @@ export function DictateButton({ onText, testid }: { onText: (text: string) => vo
     r.start();
   };
   return (
-    <button type="button" className={`btn px-2 ${listening ? 'btn-accent' : ''}`} aria-label={t(listening ? 'capture.dictate_stop' : 'capture.dictate')}
+    <Button priority={listening ? 'accent' : 'secondary'} className="px-2" aria-label={t(listening ? 'capture.dictate_stop' : 'capture.dictate')}
       title={t(listening ? 'capture.dictate_stop' : 'capture.dictate')} data-testid={testid} data-listening={listening || undefined} onClick={toggle}>
       {listening ? <MicOff size={14} /> : <Mic size={14} />}
-    </button>
+    </Button>
   );
 }

@@ -188,8 +188,8 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
           <span role="radiogroup" aria-label={t('siteMap.colour_by')} className="flex items-center gap-1 text-sm">
             <span className="text-mute">{t('siteMap.colour_by')}</span>
             {(['stream', 'milestone'] as const).map((b) => (
-              <button key={b} type="button" role="radio" aria-checked={f.by === b} data-testid={`map-by-${b}`} onClick={() => set({ by: b, hide: [] })}
-                className={`btn px-2 py-0.5 text-xs ${f.by === b ? 'border-accent bg-accentSoft text-accentText' : ''}`}>{t(`siteMap.by_${b}`)}</button>
+              <Button key={b} role="radio" aria-checked={f.by === b} data-testid={`map-by-${b}`} onClick={() => set({ by: b, hide: [] })}
+                className={`px-2 py-0.5 text-xs ${f.by === b ? 'border-accent bg-accentSoft text-accentText' : ''}`}>{t(`siteMap.by_${b}`)}</Button>
             ))}
           </span>
           <Button className="px-2 py-1 text-xs" data-testid="map-layout" aria-pressed={layout === 'list'} onClick={() => setLayout(layout === 'map' ? 'list' : 'map')}>

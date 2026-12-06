@@ -1,7 +1,7 @@
 import { CircleStop } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useDecideBatch } from '@/api/registers';
 import { batchPath, type UploadedBatch } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -34,7 +34,7 @@ export function UploadStaging({ batch: b, routeId }: { batch: UploadedBatch; rou
           <h1 className="text-2xl font-bold">{t('upload.title')}</h1>
           <p className="text-mute">{b.file_name} · {b.template_id} v{b.template_version}</p>
         </div>
-        <Link className="btn" data-testid="upload-back" to="/templates">{t('tpl.back')}</Link>
+        <Button data-testid="upload-back" to="/templates">{t('tpl.back')}</Button>
       </div>
       {b.status === 'parsing' && !staged && (
         <>

@@ -1185,18 +1185,18 @@ export function Dashboard() {
             !d ||
             (d.filters.views ?? []).some((v) => v.code === tabView(k));
           return (
-            <button
+            <Button
               key={k}
               role="tab"
               aria-selected={on}
               disabled={!available}
               title={available ? undefined : t("dash.tabs.unavailable")}
-              className={`btn ${on ? "btn-primary" : ""}`}
+              priority={on ? "primary" : "secondary"}
               data-testid={`dash-tab-${k}`}
               onClick={() => selectTab(k)}
             >
               {t(`dash.tabs.${k}`)}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -2599,16 +2599,15 @@ export function Dashboard() {
                             data-testid="dash-issues-switch"
                           >
                             {(["owner", "category", "reason", "trend"] as const).map((k) => (
-                              <button
+                              <Button
                                 key={k}
-                                type="button"
-                                className={`btn ${issuesBy === k ? "btn-primary" : ""}`}
+                                priority={issuesBy === k ? "primary" : "secondary"}
                                 aria-pressed={issuesBy === k}
                                 data-testid={`dash-issues-by-${k}`}
                                 onClick={() => setIssuesBy(k)}
                               >
                                 {t(`dash.issues.by_${k}`)}
-                              </button>
+                              </Button>
                             ))}
                           </div>
                           {d.issues.by_owner.length > 0 && (

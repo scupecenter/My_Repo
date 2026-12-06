@@ -59,8 +59,8 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
   ];
   const viewToggle = (
     <div className="mb-2 flex gap-1" role="group" aria-label={t('docsGrid.title')}>
-      <button type="button" className={`btn ${view === 'list' ? 'btn-accent' : ''}`} data-testid="docs-view-list" aria-pressed={view === 'list'} onClick={() => setView('list')}>{t('docsGrid.toggle_list')}</button>
-      <button type="button" className={`btn ${view === 'grid' ? 'btn-accent' : ''}`} data-testid="docs-view-grid" aria-pressed={view === 'grid'} onClick={() => setView('grid')}>{t('docsGrid.toggle_grid')}</button>
+      <Button priority={view === 'list' ? 'accent' : 'secondary'} data-testid="docs-view-list" aria-pressed={view === 'list'} onClick={() => setView('list')}>{t('docsGrid.toggle_list')}</Button>
+      <Button priority={view === 'grid' ? 'accent' : 'secondary'} data-testid="docs-view-grid" aria-pressed={view === 'grid'} onClick={() => setView('grid')}>{t('docsGrid.toggle_grid')}</Button>
     </div>
   );
   if (view === 'grid') return <>{viewToggle}<DocumentsGrid /></>;

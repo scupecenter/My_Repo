@@ -31,13 +31,13 @@ export function ExportMenu({ testid, view, csv, sitePack, extra }: { testid: str
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const many = [view, csv, sitePack, ...(extra ?? [])].filter(Boolean).length > 1;
-  const cls = many ? 'btn w-full justify-start' : 'btn';
+  const cls = many ? 'w-full justify-start' : undefined;
   const options = [
     view ? <ExportViewButton key="view" {...view} className={cls} /> : null,
     csv ? <ExportCsvButton key="csv" {...csv} className={cls} label={many ? t('tstd.export_view') : csv.label} /> : null,
     sitePack ? <SitePackButton key="pack" {...sitePack} className={cls} /> : null,
     ...(extra ?? []).map((x) => (
-      <button key={x.testid} type="button" className={cls} data-testid={x.testid} disabled={x.disabled || x.pending} onClick={x.onSelect}><Download size={16} />{x.label}</button>
+      <Button key={x.testid} className={cls} data-testid={x.testid} disabled={x.disabled || x.pending} onClick={x.onSelect}><Download size={16} />{x.label}</Button>
     )),
   ].filter(Boolean);
   useEffect(() => {
