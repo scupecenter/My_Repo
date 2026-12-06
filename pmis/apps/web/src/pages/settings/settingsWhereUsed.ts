@@ -43,6 +43,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'data/export': { en: 'The scheduled exports and who receives them.', ar: 'التصديرات المجدولة ومن يستلمها.' },
   'data/structure': { en: 'Editing the site structure through a template instead of one by one.', ar: 'تعديل هيكل الموقع عبر قالب بدل التعديل واحدًا واحدًا.' },
   'data/quality': { en: 'The data quality report and the checks it runs on registers and sites.', ar: 'تقرير جودة البيانات والفحوص التي يجريها على السجلات والمواقع.' },
+  'data/reports': { en: 'The report library and the report run screens: which reports are offered, their formats, and the header and logo of a printed report.', ar: 'مكتبة التقارير وشاشات تشغيلها: أي التقارير متاحة وصيغها وترويسة التقرير المطبوع وشعاره.' },
   'data/reset': { en: 'Clears test data before go-live. System administrators only.', ar: 'يمسح بيانات التجربة قبل الإطلاق. لمسؤولي النظام فقط.' },
   'data/health': { en: 'Read-only overview of system health: the health answer, the mail queue, the last run of each job and the last deployment. System administrators only.', ar: 'نظرة للقراءة فقط على صحة النظام: حالة الصحة وطابور البريد وآخر تشغيل لكل مهمة وآخر نشر. لمسؤولي النظام فقط.' },
   'data/changes': { en: 'Read-only list of changes made to the settings: who, what, when and why, with the value before and after. System administrators only.', ar: 'قائمة للقراءة فقط بالتغييرات التي جرت على الإعدادات: من ومتى ولماذا، مع القيمة قبل التغيير وبعده. لمسؤولي النظام فقط.' },
