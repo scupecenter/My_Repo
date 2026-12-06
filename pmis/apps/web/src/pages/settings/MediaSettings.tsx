@@ -72,6 +72,7 @@ export function MediaSettingsScreen() {
           {num('ms-th-quality', t('mediaSet.th_quality'), v.thumbnails.quality, (n) => th({ quality: n }), 30, 95)}
           {num('ms-th-max', t('mediaSet.th_max'), v.thumbnails.max_source_mb, (n) => th({ max_source_mb: n }), 1, 100)}
         </div>
+        <p className="text-xs text-mute" data-testid="ms-th-rate-note">{t('mediaSet.th_rate_note')} <Link className="text-link" to="/admin/settings/security/limits" data-testid="ms-th-rate-open">{t('mediaSet.th_rate_open')}</Link></p>
         <div className="flex gap-2" role="radiogroup" aria-label={t('mediaSet.th_format')}>{(['webp', 'jpeg'] as const).map((f) => (
           <label key={f} className={`chip cursor-pointer border ${v.thumbnails.format === f ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`}>
             <input type="radio" name="ms-format" className="sr-only" data-testid={`ms-format-${f}`} checked={v.thumbnails.format === f} disabled={ro} onChange={() => th({ format: f })} />{f}</label>))}</div>
