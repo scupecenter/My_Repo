@@ -21,6 +21,7 @@ import { DeriveRulesScreen } from './DeriveRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
+import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { OutboundSettings } from './OutboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
@@ -130,6 +131,8 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
   { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
+  // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
+  { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
   { key: 'alerts', sections: [{ key: 'overview' }, { key: 'policy' }, { key: 'expiry', adminOnly: true }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
   // DLP months is a data-protection rule, so it moved here from SLA
@@ -332,6 +335,12 @@ export function SettingsRoutes() {
           <Route path="map" element={<MapSettings />} />
           <Route path="weather" element={<WeatherSettings />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
+        </Route>
+        <Route path="mail" element={<TabFrame tab="mail" />}>
+          <Route index element={<Navigate to="mailbox" replace />} />
+          <Route path="mailbox" element={<MailAccountSettings />} />
+          <Route path="module" element={<MailModuleSettings />} />
+          <Route path="shared" element={<MailSharedSettings />} />
         </Route>
         <Route path="alerts" element={<TabFrame tab="alerts" />}>
           <Route index element={<Navigate to="policy" replace />} />
