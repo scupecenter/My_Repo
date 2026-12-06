@@ -131,6 +131,8 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId(`fh-budget-cpi-site-${site}`).className).toContain('text-lateInk');
     expect(screen.getByTestId(`fh-budget-eac-site-${site}`)).toHaveTextContent('136,986.3');
     expect(screen.getByTestId(`fh-budget-cpi-party-${party}`)).toHaveTextContent('—');
+    // the Earned Value header tooltips survive the move into StandardTable
+    for (const c of ['progress', 'ev', 'cpi', 'eac']) expect(screen.getByTestId(`fh-budget-head-${c}`).getAttribute('title')).toBeTruthy();
   });
 
   it('leaves the budget card out when the report has no lines', async () => {
