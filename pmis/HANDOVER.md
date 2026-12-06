@@ -298,6 +298,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-11-29 (S5 part 1, migration 1020, contract): the Finance hub invoice aging bands are a list of 2 to 6 day bounds in Settings > Screens > Finance hub. Source: `finance-hub.service.ts`, spec `docs/plans/2026-11-29-finance-aging-bands.md`.
 
 
+- 2026-12-04 (PR #1130, feat: select to Chooser rollout part 2; no migration; no contract change; en and ar strings): tests phase3b.test.tsx Lists.panels.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-04 (PR #955, Select-to-Chooser rollout part 1: ChooserSelect + first settings screens; no migration; no contract change; en and ar strings): tests chooserSelect.test.tsx matrixCoverage.test.tsx recycleBin.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-01 (N-090, OCR half): the typo-tolerant document-content match also reads OCR text (status `ocr` in `document_texts`, written by the `documents.ocr` job, off by default). No new OCR service, no migration.
 - 2026-11-28 (dashboard item 7, migration 0861, contract 0.15.861): executive weekly pack (KPIs, S-curve, risks, delays, warehouse stock summary) as Excel or PDF through the existing scheduled export. Source: `exports/weekly-pack.service.ts`, `export_schedule_save` patch, spec `docs/spec/executive-weekly-pack.md`.
