@@ -27437,6 +27437,7 @@ export interface components {
             max?: number;
             min_items?: number;
             max_items?: number;
+            pattern?: string;
             default: unknown;
             value: unknown;
             is_set: boolean;

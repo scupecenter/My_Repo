@@ -9,17 +9,22 @@ import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
-export const SYSTEM_VALUE_GROUPS = ["timing"] as const;
+export const SYSTEM_VALUE_GROUPS = ["timing", "calc"] as const;
 
 const slug = (key: string) => key.replace(/[^a-z0-9]+/gi, "_");
 
 /** A list value is edited as comma separated whole numbers. */
 const parseList = (s: string): number[] => s.split(/[,\s،]+/).filter((x) => x !== "").map(Number);
+const parseCodes = (s: string): string[] => s.split(/[,\s،]+/).filter((x) => x !== "").map((x) => x.toUpperCase());
 const intOk = (n: unknown, it: SystemValueItem) => typeof n === "number" && Number.isInteger(n) && n >= (it.min ?? -Infinity) && n <= (it.max ?? Infinity);
 
 export function itemInvalid(it: SystemValueItem, v: SystemValueData): boolean {
   if (it.kind === "int") return !intOk(v, it);
   if (it.kind === "int_list") return !Array.isArray(v) || v.length < (it.min_items ?? 1) || v.length > (it.max_items ?? 200) || v.some((n) => !intOk(n, it));
+  if (it.kind === "text_list") {
+    const re = new RegExp(it.pattern ?? ".*");
+    return !Array.isArray(v) || v.length < (it.min_items ?? 0) || v.length > (it.max_items ?? 200) || v.some((c) => typeof c !== "string" || !re.test(c)) || new Set(v).size !== v.length;
+  }
   if (it.kind === "bool") return typeof v !== "boolean";
   return false;
 }
@@ -55,6 +60,10 @@ function Group({ group }: { group: string }) {
               <span className="font-semibold">{t(`systemValues.key_${k}`)}</span>
               {it.kind === "bool" ? (
                 <input type="checkbox" className="mt-1 block" data-testid={`sv-${k}`} checked={cur === true} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.checked })} />
+              ) : it.kind === "text_list" ? (
+                <input dir="ltr" className="input mt-1 w-72" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
+                  value={text[it.key] ?? (Array.isArray(cur) ? cur.join(", ") : "")}
+                  onChange={(e) => { setText({ ...text, [it.key]: e.target.value }); setDraft({ ...draft, [it.key]: parseCodes(e.target.value) }); }} />
               ) : it.kind === "int_list" ? (
                 <input dir="ltr" className="input mt-1 w-56" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={text[it.key] ?? (Array.isArray(cur) ? cur.join(", ") : "")}
@@ -63,7 +72,7 @@ function Group({ group }: { group: string }) {
                 <input type="number" dir="ltr" className="input mt-1 w-32" min={it.min} max={it.max} step={1} aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={typeof cur === "number" && Number.isFinite(cur) ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value === "" ? NaN : Number(e.target.value) })} />
               )}
-              <span className="block max-w-xs text-xs text-mute">{t(`systemValues.hint_${k}`, { min: it.min, max: it.max, def: Array.isArray(it.default) ? it.default.join(", ") : String(it.default), min_items: it.min_items, max_items: it.max_items })}</span>
+              <span className="block max-w-xs text-xs text-mute">{t(`systemValues.hint_${k}`, { min: it.min, max: it.max, def: Array.isArray(it.default) ? (it.default.length ? it.default.join(", ") : t("systemValues.none")) : String(it.default), min_items: it.min_items, max_items: it.max_items })}</span>
               <FieldErr errs={errs} path={`/values/${it.key}`} />
             </label>
           );
