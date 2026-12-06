@@ -410,6 +410,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/serials/:serial'],
   ['get', '/warehouse/valuation'],
   ['put', '/warehouse/valuation'],
+  ['get', '/warehouse/pac-settings'],
+  ['put', '/warehouse/pac-settings'],
   ['get', '/warehouse/region-vendors'],
   ['put', '/warehouse/region-vendors/:id'],
   ['get', '/warehouse/stores'],
@@ -704,6 +706,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
   ['get', '/tasks/:task_id/checklist'],
+  // Contract 0.15.1452: time tracking (ENG-12)
+  ['get', '/time/week'], ['put', '/time/entries'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'], ['post', '/time/timer/start'], ['post', '/time/timer/stop'],
   ['post', '/tasks/:task_id/checklist'],
   ['patch', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/tasks/:task_id/checklist/:item_id'],
