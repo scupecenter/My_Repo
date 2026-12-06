@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useStageTimesReport, useSiteStageTimes } from '@/api/x';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
+import type { StageTimesReport } from '@/api/types';
 
 /**
  * Time in stage (contract 0.15.482, migration 0623). Read only. A stage runs from its first start to the approval of its last counted task that applies;
@@ -62,23 +64,16 @@ export function StageTimesRanking({ region }: { region: string }) {
     <section aria-label={t('stageTimes.rank_title')} data-testid="stage-times-ranking">
       <h2 className="mb-1 font-bold" title={t('stageTimes.tip')}>{t('stageTimes.rank_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('stageTimes.rank_note')}</p>
-      <table className="w-full text-sm">
-        <thead><tr className="text-mute">
-          <th className="p-1 text-start">#</th><th className="p-1 text-start">{t('stageTimes.col_stage')}</th><th className="p-1 text-start">{t('stageTimes.col_done')}</th>
-          <th className="p-1 text-start">{t('stageTimes.col_avg')}</th><th className="p-1 text-start">{t('stageTimes.col_p85')}</th><th className="p-1 text-start">{t('stageTimes.col_worst')}</th>
-          <th className="p-1 text-start">{t('stageTimes.col_open')}</th>
-        </tr></thead>
-        <tbody>
-          {d.stages.map((s) => (
-            <tr key={s.code} className="border-t border-line" data-testid={`str-row-${s.code}`}>
-              <td className="p-1">{s.rank ?? '—'}</td><td className="p-1">{s.code} · {nm(s)}</td><td className="p-1">{s.finished}</td>
-              <td className="p-1">{s.avg_days ?? '—'}</td><td className="p-1">{s.p85_days ?? '—'}</td><td className="p-1">{s.worst_days ?? '—'}</td>
-              <td className="p-1">{s.open}{s.open_avg_days != null ? ` (${t('stageTimes.avg_age', { days: s.open_avg_days })})` : ''}</td>
-            </tr>
-          ))}
-          {d.stages.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="str-empty">{t('stageTimes.empty')}</td></tr>}
-        </tbody>
-      </table>
+      <StandardTable screen="stage-times" testid="str" cols={([
+        { id: 'rank', label: '#', w: 50, cell: (s) => <>{s.rank ?? '—'}</>, text: (s) => String(s.rank ?? '') },
+        { id: 'stage', label: t('stageTimes.col_stage'), w: 220, cell: (s) => <>{s.code} · {nm(s)}</>, text: (s) => `${s.code} ${nm(s)}` },
+        { id: 'done', label: t('stageTimes.col_done'), w: 80, cell: (s) => <>{s.finished}</>, text: (s) => String(s.finished) },
+        { id: 'avg', label: t('stageTimes.col_avg'), w: 80, cell: (s) => <>{s.avg_days ?? '—'}</>, text: (s) => String(s.avg_days ?? '') },
+        { id: 'p85', label: t('stageTimes.col_p85'), w: 80, cell: (s) => <>{s.p85_days ?? '—'}</>, text: (s) => String(s.p85_days ?? '') },
+        { id: 'worst', label: t('stageTimes.col_worst'), w: 80, cell: (s) => <>{s.worst_days ?? '—'}</>, text: (s) => String(s.worst_days ?? '') },
+        { id: 'open', label: t('stageTimes.col_open'), w: 120, cell: (s) => <>{s.open}{s.open_avg_days != null ? ` (${t('stageTimes.avg_age', { days: s.open_avg_days })})` : ''}</>, text: (s) => String(s.open) },
+      ] as StdCol<StageTimesReport['stages'][number]>[])} rows={d.stages} rowId={(s) => s.code} rowTestId={(s) => `str-row-${s.code}`}
+        empty={t('stageTimes.empty')} exportName="stage-times" noun="records" />
       {d.slowest_sites.length > 0 && (
         <>
           <h3 className="mt-3 text-sm font-semibold">{t('stageTimes.slow_sites')}</h3>

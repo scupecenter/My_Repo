@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card, pct } from "./dashboardBits";
+import { StandardTable, type StdCol } from "@/components/StandardTable";
 
 type Ops = DashboardOps | undefined;
 
@@ -46,33 +47,14 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="dash-phase-table">
-              <thead>
-                <tr className="text-xs text-mute">
-                  <th className="py-1 pe-2 text-start font-medium">{t("dash.phase.col_phase")}</th>
-                  <th className="px-2 text-end font-medium" title={t("dash.phase.total_hint")}>{t("dash.phase.col_sites")}</th>
-                  <th className="px-2 text-end font-medium" title={t("dash.phase.onair_hint")}>{t("dash.phase.col_on_air")}</th>
-                  <th className="px-2 text-end font-medium">{t("dash.phase.col_progress")}</th>
-                  <th className="ps-2 text-end font-medium" title={t("dash.phase.target_hint")}>{t("dash.phase.col_target")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.phases.map((r, i) => (
-                  <tr key={r.phase ?? "none"} className="border-t border-line" data-testid={`dash-phase-row-${i}`}>
-                    <td className="py-1 pe-2 font-semibold">{label(r.phase)}</td>
-                    <td className="px-2 text-end tnum">{r.sites}</td>
-                    <td className="px-2 text-end tnum">{r.on_air}</td>
-                    <td className="w-40 px-2">
-                      <div className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1"><Bar value={r.progress_pct ?? 0} tone="bg-open" /></span>
-                        <b className="tnum w-14 text-end">{pct(r.progress_pct)}</b>
-                      </div>
-                    </td>
-                    <td className="ps-2 text-end tnum">{r.target_sites}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <StandardTable screen="dash-phase" testid="dash-phase-table" cols={([
+              { id: 'phase', label: t("dash.phase.col_phase"), w: 200, cell: (r) => <span className="font-semibold">{label(r.phase)}</span>, text: (r) => label(r.phase) },
+              { id: 'sites', label: t("dash.phase.col_sites"), w: 90, cell: (r) => <span className="block text-end tnum">{r.sites}</span>, text: (r) => String(r.sites) },
+              { id: 'on_air', label: t("dash.phase.col_on_air"), w: 90, cell: (r) => <span className="block text-end tnum">{r.on_air}</span>, text: (r) => String(r.on_air) },
+              { id: 'progress', label: t("dash.phase.col_progress"), w: 200, cell: (r) => <span className="flex items-center gap-2"><span className="min-w-0 flex-1"><Bar value={r.progress_pct ?? 0} tone="bg-open" /></span><b className="tnum w-14 text-end">{pct(r.progress_pct)}</b></span>, text: (r) => pct(r.progress_pct) },
+              { id: 'target', label: t("dash.phase.col_target"), w: 90, cell: (r) => <span className="block text-end tnum">{r.target_sites}</span>, text: (r) => String(r.target_sites) },
+            ] as StdCol<NonNullable<typeof p.phases>[number]>[])} rows={p.phases} rowId={(r) => r.phase ?? "none"} rowTestId={(r) => `dash-phase-row-${(p.phases ?? []).indexOf(r)}`}
+              empty={t("dash.phase.unavailable")} exportName="dash-phase" noun="sites" />
           </div>
         </>
       )}
