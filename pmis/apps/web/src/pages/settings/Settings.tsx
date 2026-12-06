@@ -206,24 +206,52 @@ export function useSettingsMode() {
   return { mode, set, busy: save.isPending };
 }
 
+/**
+ * SL-9: the left menu groups the tabs. Same routes, nothing moves: a tab only sits under a heading. A tab the list does not name falls under System.
+ */
+export const SETTINGS_GROUPS: readonly { key: string; tabs: readonly string[] }[] = [
+  { key: 'work', tabs: ['sla', 'workflow', 'registers'] },
+  { key: 'data', tabs: ['documents', 'data'] },
+  { key: 'people', tabs: ['access'] },
+  { key: 'notifications', tabs: ['alerts'] },
+  { key: 'screens', tabs: ['screens'] },
+  { key: 'security', tabs: ['security'] },
+  { key: 'system', tabs: ['identity'] },
+];
+export const settingsGroupOf = (tab: string): string => SETTINGS_GROUPS.find((g) => g.tabs.includes(tab))?.key ?? 'system';
+
 function Layout() {
   const { t } = useTranslation();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
   const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  const link = ({ isActive }: { isActive: boolean }) => `btn w-full justify-start text-start ${isActive ? 'btn-accent' : ''}`;
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
       <ChangePreviewSwitch />
       <SettingsSearch />
-      <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
-        <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
-        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
-        <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
-          {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
-        </button>
-      </nav>
-      <Outlet />
+      <div className="my-3 flex flex-col gap-4 md:flex-row">
+        <nav className="shrink-0 space-y-3 md:w-56" aria-label={t('nav.admin.settings')} data-testid="settings-nav">
+          <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={link}>{t('settings.tab_all')}</NavLink>
+          {SETTINGS_GROUPS.map((g) => {
+            const inGroup = tabs.filter((x) => settingsGroupOf(x.key) === g.key).sort((x, y) => g.tabs.indexOf(x.key) - g.tabs.indexOf(y.key));
+            if (inGroup.length === 0) return null;
+            return (
+              <div key={g.key} data-testid={`settings-group-${g.key}`}>
+                <p className="px-2 text-xs font-semibold uppercase text-mute" id={`settings-group-h-${g.key}`}>{t(`settings.group_${g.key}`)}</p>
+                <ul aria-labelledby={`settings-group-h-${g.key}`}>
+                  {inGroup.map((tab) => <li key={tab.key}><NavLink to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={link}>{t(`settings.tab_${tab.key}`)}</NavLink></li>)}
+                </ul>
+              </div>
+            );
+          })}
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
+            {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
+          </button>
+        </nav>
+        <div className="min-w-0 flex-1"><Outlet /></div>
+      </div>
     </div>
   );
 }
