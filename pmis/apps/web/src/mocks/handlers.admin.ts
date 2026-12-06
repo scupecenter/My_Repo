@@ -56,7 +56,7 @@ const profileBody = (p: MockProfile) => ({
 });
 
 /** Scheduled Master exports (contract 0.15.99): demo rows. */
-type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[]; pack?: 'weekly' | 'expiry'; format?: 'xlsx' | 'pdf' }; enabled: boolean; mail?: boolean; unattended?: boolean; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
+type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[]; pack?: 'weekly' | 'expiry' | 'overdue' | 'sla'; format?: 'xlsx' | 'pdf' }; enabled: boolean; mail?: boolean; unattended?: boolean; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
 /** The switch for unattended scheduled exports (contract 0.15.584), default OFF. */
 const UNATTENDED = { enabled: false, version: 1 };
 const SCHEDULES: MockSchedule[] = [{ id: '00000000-0000-4000-8000-0000000000b1', name: 'Weekly Master', cadence: 'weekly', weekday: 1, spec: {}, enabled: true, created_at: '2026-11-20T08:00:00.000Z', last_started_at: null, last_job_id: null, last_error: null, next_due_at: '2026-11-30T22:00:00.000Z', due: true }];

@@ -74,6 +74,22 @@ describe('Settings, Scheduled export', () => {
     expect(await screen.findByText('Expiry list (Excel)')).toBeInTheDocument();
   });
 
+  it('offers the Overdue tasks and SLA lists as xlsx schedules and lists them by name (1602)', async () => {
+    await signIn('pm');
+    page();
+    fireEvent.click(await screen.findByTestId('es-new'));
+    fireEvent.change(screen.getByTestId('es-name'), { target: { value: 'Late weekly' } });
+    fireEvent.click(screen.getByTestId('es-overdue'));
+    expect(screen.queryByTestId('es-pack-format')).toBeNull();
+    fireEvent.click(screen.getByTestId('es-save'));
+    expect(await screen.findByText('Overdue tasks (Excel)')).toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId('es-new'));
+    fireEvent.change(screen.getByTestId('es-name'), { target: { value: 'SLA weekly' } });
+    fireEvent.click(screen.getByTestId('es-sla'));
+    fireEvent.click(screen.getByTestId('es-save'));
+    expect(await screen.findByText('SLA list (Excel)')).toBeInTheDocument();
+  });
+
   it('is in Arabic too', async () => {
     await signIn('pm');
     page({ locale: 'ar' });
