@@ -281,9 +281,10 @@ export class StaffRegistryService {
       throw new ProblemException(409, 'last_admin', { detail: 'At least one active System Admin must remain.' });
     }
     const bulkActionId = randomUUID();
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT log_audit_write('staff_registry.bulk_deactivated'::text, 'bulk_action'::text, ${bulkActionId}::text,
-      ${null}::jsonb, ${JSON.stringify({ done: done.map((d) => d.employee_id), skipped: skipped.length, failed: failed.length })}::jsonb,
-      ${b.reason}::text, ${null}::uuid, ${null}::uuid, people_staff_on_behalf(), false)`);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('staff_registry.bulk_deactivated'::text, 'bulk_action', ${bulkActionId}::text, NULL,
+      ${JSON.stringify({ done: done.map((d) => d.employee_id), skipped: skipped.length, failed: failed.length })}::jsonb, ${b.reason}::text, NULL, NULL,
+      CASE WHEN app_actor_is_system_admin() THEN NULL
+           ELSE (SELECT d.from_user_id FROM app_user_delegations(app_actor()) x(id) JOIN delegations d ON d.id = x.id LIMIT 1) END)`);
     return { bulk_action_id: bulkActionId, summary: { requested: ids.length, done: done.length, skipped: skipped.length, failed: failed.length }, done, skipped, failed };
   }
 
@@ -298,6 +299,7 @@ export class StaffRegistryService {
     data.getRow(1).eachCell((c) => { c.protection = { locked: true }; });
     data.columns.forEach((c) => { c.width = 18; });
     for (let row = 2; row <= 1001; row++) {
+      for (let col = 1; col <= STAFF_IMPORT_HEADERS.length; col++) data.getCell(row, col).protection = { locked: false };
       data.getCell(row, 1).numFmt = '@';
       data.getCell(row, 7).dataValidation = { type: 'list', allowBlank: true, formulae: ['"cw,te,both,none"'] };
       data.getCell(row, 9).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Tripoli,Middle,WM,Zawia,Benghazi,GM,Sebha,All"'] };
