@@ -2926,6 +2926,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/sla-e2e": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The end-to-end CW evaluation of the site (D40)
+         * @description 0.15.5080. Needs `sites` view in the site's region. `code` is null (and `applies` false) for a site with no CW or a tower with no RT / GF value. `elapsed_wd` is null while the start date is missing; it runs to today until the CW PAC is approved (`complete` false).
+         */
+        get: operations["getSiteSlaE2e"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/change-proposals": {
         parameters: {
             query?: never;
@@ -6539,6 +6561,30 @@ export interface paths {
          * @description 0.12.0. System Admin, or a delegation of `task_definitions` edit for all regions. Old rules are retired, never deleted. A new rule reaches the tasks of a site only when its applicability is applied (`POST /sites/{site_id}/applicability/apply`).
          */
         put: operations["setScenarioRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sla-e2e-bounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40)
+         * @description 0.15.5080. Needs `admin.settings` view. Working days, the same for every site. The bound never includes a B-5 (STA / ST) share, with or without an analysis.
+         */
+        get: operations["getSlaE2eBounds"];
+        /**
+         * Save the three end-to-end CW bounds (step-up, reason, If-Match, audited)
+         * @description 0.15.5080. System Admin, or a delegation of `task_definitions` edit for all regions. The three codes are sent together; the new bounds apply to every site at once.
+         */
+        put: operations["setSlaE2eBounds"];
         post?: never;
         delete?: never;
         options?: never;
@@ -20734,6 +20780,64 @@ export interface components {
             /** @description The Master value is kept for compatibility only and does not measure a real cycle (B-6, Q13). */
             inherited: boolean;
             note?: string | null;
+        };
+        SlaE2eBound: {
+            /** @enum {string} */
+            sla_code: "E2E-B1" | "E2E-B2" | "E2E-B3";
+            name_en: string;
+            from_to: string;
+            applies_when: string;
+            min_working_days: number;
+            max_working_days: number;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        /** @description 0.15.5080 (D40). The three fixed end-to-end CW bounds, in working days. */
+        SlaE2eBounds: {
+            version: number;
+            items: components["schemas"]["SlaE2eBound"][];
+        };
+        SlaE2eBoundsInput: {
+            reason: components["schemas"]["Reason"];
+            /** @description All three codes exactly once. Errors: `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`. */
+            items: {
+                /** @enum {string} */
+                sla_code: "E2E-B1" | "E2E-B2" | "E2E-B3";
+                min_working_days: number;
+                max_working_days: number;
+            }[];
+        };
+        /** @description 0.15.5080 (D40). The end-to-end CW evaluation of one site. */
+        SlaE2eSite: {
+            /** Format: uuid */
+            site_id: string;
+            /**
+             * @description E2E-B1 for adaption only; E2E-B2 / E2E-B3 for a tower by the Master O value RT / GF; null when none applies.
+             * @enum {string|null}
+             */
+            code: "E2E-B1" | "E2E-B2" | "E2E-B3" | null;
+            applies: boolean;
+            /**
+             * Format: date
+             * @description The PR date (task B1) when the CW is outsourced, else the PO / WO date (task B2).
+             */
+            start_date: string | null;
+            /** @enum {string|null} */
+            start_source: "pr_date" | "po_wo_date" | null;
+            /**
+             * Format: date
+             * @description The CW PAC (task B13), once approved.
+             */
+            end_date: string | null;
+            complete: boolean;
+            /** @description Working days from the start (start day not counted) to the PAC, or to today while it is open. Null while the start date is missing. */
+            elapsed_wd: number | null;
+            min_working_days: number | null;
+            max_working_days: number | null;
+            /** @enum {string} */
+            colour: "none" | "green" | "amber" | "red";
+            /** @description Always false: no B-5 bound is added for a site with an analysis (D40). */
+            b5_bound_added: boolean;
         };
         ScenarioRule: {
             /** Format: uuid */
@@ -36752,6 +36856,31 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSiteSlaE2e: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The evaluation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaE2eSite"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     proposeSiteChange: {
         parameters: {
             query?: never;
@@ -43439,6 +43568,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScenarioRuleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSlaE2eBounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bounds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaE2eBounds"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSlaE2eBounds: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaE2eBoundsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaE2eBounds"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { GateEvent, ScenarioRule, SiteApplicability, SlaMasterColumn } from '@/api/scenario';
+import type { GateEvent, ScenarioRule, SiteApplicability, SlaE2eBound, SlaMasterColumn } from '@/api/scenario';
 import { db, stepUpValid } from './db';
 import { guard, problem, stepUp } from './handlers';
 import { gridOf, siteIndex, siteMeta, SITE_COUNT, TODAY } from './sites';
@@ -33,6 +33,15 @@ const RULES: ScenarioRule[] = [
   { task_code: 'MS4', scenario: null, rule: 'flag', flag_expr: 'rfi', reason: 'Site RFI applies when any of AA:AD is Yes (Master BQ)' },
 ];
 let rulesVersion = 1;
+// D40 (migration 5080): the three fixed end-to-end CW bounds
+const E2E_SEED: SlaE2eBound[] = [
+  { sla_code: 'E2E-B1', name_en: 'End to end CW, site adaption only', from_to: 'PR / PO-WO date to CW PAC', applies_when: 'Site adaption only', min_working_days: 11, max_working_days: 23 },
+  { sla_code: 'E2E-B2', name_en: 'End to end CW, tower on a rooftop', from_to: 'PR / PO-WO date to CW PAC', applies_when: 'Tower, RT', min_working_days: 22, max_working_days: 38 },
+  { sla_code: 'E2E-B3', name_en: 'End to end CW, tower on the ground', from_to: 'PR / PO-WO date to CW PAC', applies_when: 'Tower, GF', min_working_days: 38, max_working_days: 62 },
+];
+let e2e: SlaE2eBound[] = E2E_SEED.map((x) => ({ ...x }));
+let e2eVersion = 1;
+export const resetSlaE2eBounds = () => { e2e = E2E_SEED.map((x) => ({ ...x })); e2eVersion = 1; };
 let excSeq = 0;
 const excId = () => `5c000000-0000-4000-8000-${String(++excSeq).padStart(12, '0')}`;
 type Exc = SiteApplicability['exceptions'][number];
@@ -176,6 +185,27 @@ export const scenarioHandlers = [
     RULES.splice(0, RULES.length, ...(b.rules ?? []));
     rulesVersion += 1;
     return HttpResponse.json({ version: rulesVersion, items: RULES }, { headers: { ETag: `"${rulesVersion}"` } });
+  }),
+  http.get(`${B}/settings/sla-e2e-bounds`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ version: e2eVersion, items: e2e }, { headers: { ETag: `"${e2eVersion}"` } });
+  }),
+  http.put(`${B}/settings/sla-e2e-bounds`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const h = request.headers.get('If-Match');
+    if (!h) return problem(428, 'precondition_required', 'If-Match is required');
+    if (h.replace(/"/g, '') !== String(e2eVersion)) return problem(412, 'precondition_failed', 'Changed since you read it');
+    const b = (await request.json()) as { reason?: string; items?: { sla_code: string; min_working_days: number; max_working_days: number }[] };
+    if (!reasonOk(b)) return noReason();
+    if (!stepUpValid()) return stepUp();
+    for (const i of b.items ?? []) if (i.min_working_days > i.max_working_days) return problem(422, 'min_exceeds_max', 'The minimum is above the maximum');
+    e2e = e2e.map((x) => { const n = (b.items ?? []).find((i) => i.sla_code === x.sla_code); return n ? { ...x, min_working_days: n.min_working_days, max_working_days: n.max_working_days } : x; });
+    e2eVersion += 1;
+    return HttpResponse.json({ version: e2eVersion, items: e2e }, { headers: { ETag: `"${e2eVersion}"` } });
+  }),
+  http.get(`${B}/sites/:id/sla-e2e`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ site_id: String(params.id), code: null, applies: false, start_date: null, start_source: null, end_date: null, complete: false, elapsed_wd: null, min_working_days: null, max_working_days: null, colour: 'none', b5_bound_added: false });
   }),
   http.get(`${B}/settings/sla-master-columns`, () => {
     const g = guard(); if (g) return g;

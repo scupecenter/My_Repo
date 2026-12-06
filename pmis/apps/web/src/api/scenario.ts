@@ -10,6 +10,9 @@ export type GateEvent = S['GateEvent'];
 export type ScenarioRule = S['ScenarioRule'];
 export type ScenarioRuleList = S['ScenarioRuleList'];
 export type SlaMasterColumn = S['SlaMasterColumn'];
+export type SlaE2eBound = S['SlaE2eBound'];
+export type SlaE2eBounds = S['SlaE2eBounds'];
+export type SlaE2eSite = S['SlaE2eSite'];
 
 export const useSiteApplicability = (siteId: string, on = true) =>
   useQuery({ queryKey: ['site-applicability', siteId], enabled: on && !!siteId, queryFn: () => api.get<SiteApplicability>(`/sites/${siteId}/applicability`) });
@@ -67,3 +70,15 @@ export const useSaveScopeFlags = () => {
 export const useScenarioRules = () => useQuery({ queryKey: ['scenario-rules'], queryFn: () => api.get<ScenarioRuleList>('/settings/scenario-rules') });
 export const useSlaMasterColumns = () =>
   useQuery({ queryKey: ['sla-master-columns'], staleTime: 300_000, queryFn: () => api.get<{ items: SlaMasterColumn[] }>('/settings/sla-master-columns').then((r) => r.items) });
+
+/** D40 (contract 0.15.5080, migration 5080): the three fixed end-to-end CW bounds, and the per-site evaluation. */
+export const useSlaE2eBounds = () => useQuery({ queryKey: ['sla-e2e-bounds'], queryFn: () => api.get<SlaE2eBounds>('/settings/sla-e2e-bounds') });
+export const useSaveSlaE2eBounds = () => {
+  const qc = useQueryClient();
+  return useMutation<SlaE2eBounds, ApiError, { version: number; body: { reason: string; items: { sla_code: string; min_working_days: number; max_working_days: number }[] } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/sla-e2e-bounds', { body, version }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['sla-e2e-bounds'] }); void qc.invalidateQueries({ queryKey: ['site-sla-e2e'] }); },
+  });
+};
+export const useSiteSlaE2e = (siteId: string, on = true) =>
+  useQuery({ queryKey: ['site-sla-e2e', siteId], enabled: on && !!siteId, queryFn: () => api.get<SlaE2eSite>(`/sites/${siteId}/sla-e2e`) });
