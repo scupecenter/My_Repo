@@ -66,6 +66,25 @@ describe("Suppliers per item (1541)", () => {
   });
 });
 
+describe("Stores (1540)", () => {
+  it("an admin creates, changes and switches off a store; the code is unique; a viewer reads but cannot write", async () => {
+    const code = `T${Date.now().toString(36)}`.toUpperCase().slice(0, 12);
+    const made = await admin.api.call("post", "/warehouse/stores", { code, name_en: "Main store", region_id: 1, reason: "First store" });
+    expect(made.status).toBe(201);
+    expect(made.body.code).toBe(code);
+    expect((await admin.api.call("post", "/warehouse/stores", { code: code.toLowerCase(), name_en: "Again", region_id: 1, reason: "Duplicate" })).status).toBe(422);
+    expect((await admin.api.call("post", "/warehouse/stores", { code: "X-1", name_en: "No region", region_id: 999, reason: "Unknown region" })).status).toBe(422);
+    expect((await viewer.api.call("post", "/warehouse/stores", { code: "V1", name_en: "Viewer", region_id: 1, reason: "Not allowed" })).status).toBe(403);
+    const off = await admin.api.call("put", `/warehouse/stores/${made.body.id}`, { code, name_en: "Main store", region_id: 1, is_active: false, reason: "Not used" });
+    expect(off.status).toBe(200);
+    expect(off.body.is_active).toBe(false);
+    expect(off.body.version).toBe(2);
+    expect((await viewer.api.call("get", "/warehouse/stores")).body.items.some((x: { id: string }) => x.id === made.body.id)).toBe(false);
+    expect((await viewer.api.call("get", "/warehouse/stores?include_inactive=true")).body.items.some((x: { id: string }) => x.id === made.body.id)).toBe(true);
+    expect((await admin.api.call("put", `/warehouse/stores/${made.body.id}`, { code, name_en: "Stale", region_id: 1, reason: "Stale" }, { "If-Match": '"1"' })).status).toBe(412);
+  });
+});
+
 describe("Supplier returns (RMA)", () => {
   it("is created with a number, moves sent to replaced to closed, refuses a wrong step, and is refused without the create right", async () => {
     expect((await viewer.api.call("post", "/warehouse/rma", { item_id: itemId, qty: 1, supplier: "Vendor A", reason: "Faulty" })).status).toBe(403);

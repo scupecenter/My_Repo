@@ -94,6 +94,31 @@ export class WarehouseController {
     return this.cfg.putItemSupplier(itemId, partyId, body);
   }
 
+  // Contract 0.15.1540: stores of a region (configuration).
+  @Get("stores")
+  stores(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.cfg.listStores(auth, q);
+  }
+
+  @Post("stores")
+  async createStore(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.cfg.saveStore(null, undefined, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put("stores/:storeId")
+  async putStore(
+    @Param("storeId") storeId: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.cfg.saveStore(storeId, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
   // Contract 0.15.342: reorder limits and supplier returns (RMA).
   @Get("reorder-limits")
   reorderLimits(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
