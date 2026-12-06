@@ -235,6 +235,7 @@ describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
       'POST /auth/local/login', 'POST /auth/local/password', 'POST /auth/local/password-reset/request',
+      // contract 0.5.0: two-factor
       'POST /auth/local/password-reset/confirm', 'POST /auth/local/step-up', 'POST /auth/local/2fa',
       'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options', 'POST /auth/local/2fa/passkey',
       'POST /auth/local/2fa/enrol/start', 'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes',
@@ -359,6 +360,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.245 (0344): pin a saved view as a personal home card
       'GET /plan-freezes/:id/sites/:siteId',
       'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin',
+      // contract 0.15.582 (0655): a default saved view per screen
       'GET /me/default-views', 'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default',
       // contract 0.15.620 (0740): personal coloured labels on records
       'GET /labels', 'POST /labels', 'GET /labels/links', 'PATCH /labels/:id', 'POST /labels/:id/archive', 'POST /labels/:id/assign', 'POST /labels/:id/unassign',
