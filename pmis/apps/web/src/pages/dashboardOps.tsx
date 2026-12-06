@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { useMe } from "@/api/hooks";
 import { hasGrant, isAdmin } from "@/lib/perm";
+import { StatusChip } from "@/components/ui";
 import { Bar, Card, pct } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
 
@@ -113,15 +114,15 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.procurement_hint")}</p>
       <div className="mb-3 flex flex-wrap gap-2 text-sm">
-        <span className="chip border border-line" data-testid="dash-ops-open-orders">
+        <StatusChip data-testid="dash-ops-open-orders">
           {t("dash.ops.open_orders")} <b className="ms-1 tnum">{pr.open_total ?? 0}</b>
-        </span>
-        <span className="chip border border-line" data-testid="dash-ops-pr-waiting">
+        </StatusChip>
+        <StatusChip data-testid="dash-ops-pr-waiting">
           {t("dash.ops.pr_wait")} <b className="ms-1 tnum">{pr.pr_wait?.total ?? 0}</b>
-        </span>
-        <span className="chip border border-line" data-testid="dash-ops-po-waiting">
+        </StatusChip>
+        <StatusChip data-testid="dash-ops-po-waiting">
           {t("dash.ops.po_wait")} <b className="ms-1 tnum">{pr.po_wait?.total ?? 0}</b>
-        </span>
+        </StatusChip>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {pr.pr_wait && (
@@ -158,12 +159,12 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
               <span className="tnum font-semibold">{pct(m.receive_pct)}</span>
               <span className="text-mute">{t("dash.ops.receive_rate")}</span>
             </span>
-            <span className="chip border border-line" data-testid="dash-ops-sites-short">
+            <StatusChip data-testid="dash-ops-sites-short">
               {t("dash.ops.sites_short")}{" "}
               <b className={`ms-1 tnum ${(m.sites_short ?? 0) > 0 ? "text-lateInk" : ""}`}>
                 {m.sites_short ?? 0}
               </b>
-            </span>
+            </StatusChip>
           </div>
           {(m.top_shortages ?? []).length === 0 ? (
             <p className="text-sm text-mute" data-testid="dash-ops-no-shortage">
