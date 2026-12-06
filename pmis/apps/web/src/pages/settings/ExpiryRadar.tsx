@@ -11,6 +11,7 @@ import { fmtDateTime } from '@/lib/time';
 import { FieldErr } from './Calendar';
 import { ExpiryList } from './ExpiryList';
 import { OtherReminders } from './OtherReminders';
+import { LastChangedBy } from '@/components/LastChangedBy';
 
 type Row = ExpiryRadarInput['registers'][number];
 const MAX_LEADS = 6;
@@ -54,6 +55,7 @@ export function ExpiryRadar() {
   return (
     <div className="space-y-4" data-testid="page-expiry-radar">
       <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
+      <LastChangedBy settingKey="expiry.radar" />
       <section className="card space-y-3 p-4">
         <div>
           <h2 className="font-bold">{t('radar.title')}</h2>

@@ -1,4 +1,5 @@
 import { AlertTriangle, MailCheck } from 'lucide-react';
+import { LastChangedBy } from '@/components/LastChangedBy';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +35,7 @@ export function MailKinds() {
     <section className="card space-y-3 p-4" data-testid="page-mail-kinds">
       <h2 className="font-bold">{t('mailKinds.title')}</h2>
       <p className="text-sm text-mute">{t('mailKinds.note')}</p>
+      <LastChangedBy settingKey="mail.notification_kinds" />
       <p className="mono text-xs text-mute" data-testid="mail-kinds-version">{t('scopeMatch.version', { version: cur.version })}{dirty && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       {cur.unknown_kinds.length > 0 && (
         <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="mail-kinds-unknown"><AlertTriangle size={16} />{t('mailKinds.unknown', { kinds: cur.unknown_kinds.join(', ') })}</div>
