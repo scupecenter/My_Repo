@@ -31,6 +31,12 @@
     "CompletionStatus",
     "DeliveryScenario",
     "MemberRole",
+    "StaffStatus"
+  ],
+  "untyped_name_ref": [
+    "gecol.contractor",
+    "invoices.supplier",
+    "warehouse.order_contractor",
     "Regions",
     "StaffStatus",
     "StatusUpdateTeam"
