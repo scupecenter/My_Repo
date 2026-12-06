@@ -334,6 +334,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/audit-log'],
   ['post', '/audit-log/exports'],
   ['get', '/audit-log/exports/:id/download'],
+  ['get', '/audit-log/archive'],
   ['post', '/audit-log/archive/exports'],
   ['get', '/audit-log/archive/exports/:id/download'],
   ['get', '/audit-log/field-changes'],
@@ -572,6 +573,18 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/schedules/run-now'],
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
+  // Contract 0.15.5069 (migration 1843; apps/api: common/masked-fields): the masking list the AI context and the BI feed share.
+  ['get', '/settings/masked-fields'],
+  ['put', '/settings/masked-fields'],
+  // Contract 0.15.5070 (migrations 1701/1821; apps/api: bi): the BI feed settings, dictionary, datasets and OData.
+  ['get', '/settings/bi-feed'],
+  ['put', '/settings/bi-feed'],
+  ['get', '/bi/dictionary'],
+  ['get', '/bi/datasets'],
+  ['get', '/bi/datasets/:key'],
+  ['get', '/bi/odata'],
+  ['get', '/bi/odata/:set'],
+  ['get', '/bi/odata/:set/$count'],
   // Contract 0.15.1661 (migration 1661; apps/api: ai): the AI connection, provider key and per-use audit.
   ['get', '/settings/ai'],
   ['put', '/settings/ai'],
