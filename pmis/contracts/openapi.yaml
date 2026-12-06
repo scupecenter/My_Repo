@@ -270,6 +270,7 @@ info:
     - 0.15.436 (2026-11-28): an old published workflow version can be deleted after a full snapshot is archived (migration 0575, mirror `db/sql/574_workflow_version_delete.sql`). Additive. `POST /workflow/versions/{version}/delete` (`deleteWorkflowVersion`): `workflow_versions` administer for all regions (the publish right), a reason, `If-Match`, a password step-up and the typed confirmation `v<version>`; audited as `workflow_version_delete`. Allowed only for a published version that is not the one in force, has started, has no site, no site task and no site migration (409 `invalid_transition` with `reasons`: `current`, `not_started`, `sites`, `site_tasks`, `migrations`). The version and all its milestones, gates, tasks, links, matrix cells, SLA rules, placements, scenario rules, streams and views are written first as one snapshot (`workflow_version_archive`, kept on a data reset); the delete runs in the same transaction. `GET /workflow/version-archive` (`listWorkflowVersionArchive`, `administer`) lists the archived versions (no snapshot body); `POST /workflow/version-archive/{id}/restore` (`restoreWorkflowVersion`, `administer`, reason, step-up) puts one back as it was (published, same version number, same ids) in one transaction and answers 409 `invalid_transition` without changing anything when the version number or an id exists again, it was already restored, or a row it points to is gone. Drafts are still discarded with `/discard`; a published version stays immutable and tasks are still deactivated, not deleted.
     - 0.15.621 (2026-11-28): personal record templates (migration 0741, mirror `db/sql/740_personal_record_templates.sql`). Additive, personal. `GET /record-templates?register_key=` (the caller's own), `POST /record-templates` (save plain field values under a name for one register: text, number, list, yes/no, at most 200 values and 20 KB; 409 `duplicate` for a name in use, 422 `validation_failed`, at most 30 per register), `POST /record-templates/{id}/archive` (hidden, never deleted; another person's id answers 404). A template only fills the form; the normal create still checks every right and value. No grant, role or permission change.
     - 0.15.4250 (2026-12-05): wiki / knowledge base (FT-08, migration 4250). Additive. `GET /wiki` (tree, Library view), `GET /wiki/stale` (re-verification due within 14 days), `GET /wiki/{id}`, `POST /wiki`, `PUT /wiki/{id}` (If-Match; owner or System Admin, 412 on a stale version), `POST /wiki/{id}/verify` (stamp verified, 30-365 day period). New alert-rules kind `wiki_verification_due` (params days_before 0-365; {{page}} {{due}} {{days}}). No grant change: the Library view gates the API, the menu entries library.wiki/library.docs open on it.
+    - 0.15.8066 (2026-12-06): wiki history, site links, search and the section switch (FT-08, migration 8066). Additive. `GET /wiki` takes `q` (title/body search) and `site_id` (pages linked to a site); a page carries `sites` (only the sites the caller may see) and, on `GET /wiki/{id}`, its `history` (each save keeps the earlier text); `POST /wiki/{id}/hide` hides a page, never deletes; `GET/PUT /settings/wiki-pages` is the section switch (`enabled`, `max_body`, System Admin with a reason, If-Match and audit, step-up). Writing needs `documents.edit` for all regions (a region-limited holder is 403); the hidden-site links a writer cannot see survive their save. No grant change.
     - 0.15.474 (2026-11-28): the method of the dashboard forecast is editable (phase 5, program progress curve and forecast; migration 0612, mirror `db/sql/611_forecast_method.sql`). Additive. `GET /settings/dashboard/forecast-method` (`getForecastMethod`, needs `dashboard.view`) and `PUT /settings/dashboard/forecast-method` (`setForecastMethod`, `admin.settings` edit for all regions, reason, If-Match, audited as `forecast_method_update` with before and after): the new setting `dashboard.forecast_method` (`mean`, the default and the former fixed behaviour, or `linear`, a straight line fitted through the actual points). The progress curve card reads it when it is drawn and now also draws the forecast as a dashed line to the forecast date. No forecast and no snapshot is stored, so nothing already stored is recomputed or rewritten. No new table.
     - 0.15.80 (2026-11-26): what a role sees of the Dashboard (migration 0163). `Role.dashboard_tabs` (any non-empty combination of `pmo`, `cw`, `te`; default all three) and `Role.hide_messages_inbox` (default false); `RolePatch` sets them (System Admin only, 403 `delegate_forbidden` for a delegate; reason, step-up; audited as `role_dashboard_access_set`). `EffectivePermissions.dashboard_tabs` is the union over the roles held now (a System Admin or a user with no active role: all three). `GET /dashboard`, `/dashboard/extras`, `/dashboard/export` and `/project-status*` answer 403 `action_forbidden` outside the caller's tabs (`pmo` includes the others; view CW needs `cw`, view TE needs `te`, any other view or none needs `pmo`). A role that hides Messages and Inbox removes only the two menu entries of its holders (`effective.nav`); the pages and the API are unchanged. No grant, role or default changes.
     - 0.15.500 (2026-11-27): the role code is editable (owner decision D51; migration 0500; no new route). `RolePatch.code` (`^[A-Z][A-Z0-9_]{1,40}$`; reason and step-up as for any role edit; audited as `role_code_changed` with the old and the new code). 422 `validation_failed` for a bad format or for a built-in role whose code the platform uses by name (PM, CW_TL, TE_TL and the other seeded roles, plus QC_GENERAL, FLEET_DISPATCHER, FIN_OFFICER), 409 `duplicate` when the code exists. History, saved filters and exports that quote the old code are not rewritten. `Role.description_ar` and `RoleInput.description_ar` were already in the contract; the Roles dialog now edits them.
@@ -25043,7 +25044,10 @@ paths:
     get:
       tags: [wiki]
       operationId: listWikiPages
-      summary: The wiki pages, by team (0.15.4250)
+      summary: The wiki pages, by team (0.15.8066)
+      parameters:
+        - {name: q, in: query, required: false, description: 'Search the title and the text (0.15.8066; 100 characters at most).', schema: {type: string, maxLength: 100}}
+        - {name: site_id, in: query, required: false, description: 'Only the pages linked to this site (0.15.8066).', schema: {type: string, format: uuid}}
       responses:
         '200':
           description: All pages with their computed verification state.
@@ -25059,7 +25063,8 @@ paths:
     post:
       tags: [wiki]
       operationId: createWikiPage
-      summary: Create a wiki page (0.15.4250)
+      summary: Create a wiki page (0.15.8066)
+      description: Writing needs `documents.edit` for all regions; 409 while the section is switched off (0.15.8066).
       requestBody:
         required: true
         content:
@@ -25073,6 +25078,7 @@ paths:
               schema: {$ref: '#/components/schemas/WikiPage'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /wiki/stale:
     get:
@@ -25110,8 +25116,8 @@ paths:
     put:
       tags: [wiki]
       operationId: saveWikiPage
-      summary: Save a wiki page (0.15.4250)
-      description: If-Match carries the version read; a stale version is 412.
+      summary: Save a wiki page (0.15.8066)
+      description: If-Match carries the version read; a stale version is 412. Writing needs `documents.edit` for all regions; 409 while the section is switched off; the site links the caller cannot see survive the save (0.15.8066).
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -25128,6 +25134,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -25157,6 +25164,69 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki/{id}/hide:
+    post:
+      tags: [wiki]
+      operationId: hideWikiPage
+      summary: Hide a wiki page, never delete it (0.15.8066)
+      description: Needs `documents.edit` for all regions. A hidden page is 404 on every read and keeps its row, its history and its site links.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page is hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/wiki-pages:
+    get:
+      tags: [settings]
+      operationId: getWikiPagesSettings
+      summary: The wiki section switch (0.15.8066, migration 8066)
+      description: Anyone signed in reads it. The ETag is the settings version. `can_edit` says the caller is a System Admin, `can_write` that they may write pages.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPagesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setWikiPagesSettings
+      summary: Switch the wiki section (reason, If-Match, audited, step-up)
+      description: 0.15.8066. System Admin with a step-up. Audited as `wiki_pages_update` on `wiki.pages`. `enabled` false stops every write with 409; reading stays.
+      x-db-path: admin_set_wiki_pages
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPagesSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPagesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /labels:
     get:
       tags: [labels]
@@ -26474,7 +26544,7 @@ components:
         done: {type: array, maxItems: 100, items: {type: boolean}}
     WikiPage:
       type: object
-      required: [id, parent_id, team, title, slug, body, body_text, owner, last_verified_at, verified_by, reverify_days, verification_state, due_at, version, created_by, created_at, updated_at]
+      required: [id, parent_id, team, title, slug, body, body_text, owner, last_verified_at, verified_by, reverify_days, verification_state, due_at, version, created_by, created_at, updated_at, sites]
       additionalProperties: false
       properties:
         id: {type: string, format: uuid}
@@ -26494,6 +26564,46 @@ components:
         created_by: {type: [string, 'null'], format: uuid}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        sites: {type: array, description: 'The linked sites the caller may see (0.15.8066).', items: {$ref: '#/components/schemas/WikiSiteRef'}}
+        history: {type: array, description: 'Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066).', items: {$ref: '#/components/schemas/WikiHistoryRow'}}
+    WikiSiteRef:
+      type: object
+      required: [id, site_code, name]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+    WikiHistoryRow:
+      type: object
+      required: [version, title, changed_by, changed_at]
+      additionalProperties: false
+      properties:
+        version: {type: integer}
+        title: {type: string}
+        changed_by: {type: [string, 'null'], format: uuid}
+        changed_at: {type: string, format: date-time}
+    WikiPagesSettings:
+      type: object
+      description: 'The setting `wiki.pages` (0.15.8066).'
+      required: [enabled, max_body, updated_at, updated_by, version, can_edit, can_write]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        max_body: {type: integer, minimum: 1000, maximum: 100000}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: ['null', object], properties: {id: {type: string, format: uuid}, display_name: {type: string}, employee_id: {type: [string, 'null']}}}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean}
+        can_write: {type: boolean}
+    WikiPagesSettingsInput:
+      type: object
+      required: [enabled, max_body, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        max_body: {type: integer, minimum: 1000, maximum: 100000}
+        reason: {type: string, minLength: 3, maxLength: 500}
     WikiPageInput:
       type: object
       required: [team, title, body]
@@ -26505,6 +26615,7 @@ components:
         slug: {type: [string, 'null'], pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'}
         body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
         owner_id: {type: [string, 'null'], format: uuid}
+        site_ids: {type: array, maxItems: 200, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
