@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { MAP_SEED, type UiMap } from '@/api/mapSettings';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
@@ -29,7 +31,7 @@ export function MapSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="map-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiMap = f ?? { ...MAP_SEED, ...saved.map };
   const urlBad = !isSafeTileTemplate(v.tile_url);
@@ -40,10 +42,7 @@ export function MapSettings() {
     <div className="space-y-4" data-testid="page-map-settings">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-          {t('maps.enabled')}
-        </label>
+        <SwitchRow label={t('maps.enabled')} checked={v.enabled} disabled={!can} testid="maps-enabled" def={MAP_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.tile_url')}</span>
           <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="/tiles/{z}/{x}/{y}.png" data-testid="maps-tile-url" value={v.tile_url}

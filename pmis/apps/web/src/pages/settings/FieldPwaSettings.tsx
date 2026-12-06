@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { FIELD_PWA_SEED, type UiFieldPwa } from '@/api/fieldPwa';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -27,21 +29,15 @@ export function FieldPwaSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="fps-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiFieldPwa = f ?? { ...FIELD_PWA_SEED, ...saved.field_pwa };
   return (
     <div className="space-y-4" data-testid="page-fps">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fps.title')}</h2><p className="text-sm text-mute">{t('fps.note')}</p></div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="fps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-          {t('fps.enabled')}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
-          {t('fps.show_distance')}
-        </label>
+        <SwitchRow label={t('fps.enabled')} checked={v.enabled} disabled={!can} testid="fps-enabled" def={FIELD_PWA_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
+        <SwitchRow label={t('fps.show_distance')} checked={v.show_distance !== false} disabled={!can} testid="fps-show-distance" def={FIELD_PWA_SEED.show_distance !== false} onChange={(on) => setF({ ...v, show_distance: on })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
           <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>

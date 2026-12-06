@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { FINANCE_HUB_SEED, FINANCE_WIDGETS, type FinanceWidget, type UiFinanceHub } from '@/api/financeHub';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -24,7 +26,7 @@ export function FinanceHubSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="fh-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const base: UiFinanceHub = { ...FINANCE_HUB_SEED, ...saved.finance_hub, widgets: { ...FINANCE_HUB_SEED.widgets, ...saved.finance_hub?.widgets } };
   const v = f ?? base;
@@ -35,10 +37,7 @@ export function FinanceHubSettings() {
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fhs.widgets_title')}</h2><p className="text-sm text-mute">{t('fhs.widgets_note')}</p></div>
         {FINANCE_WIDGETS.map((k: FinanceWidget) => (
-          <label key={k} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" disabled={!can} data-testid={`fh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
-            {t(`fhs.widget_${k}`)}
-          </label>
+          <SwitchRow key={k} label={t(`fhs.widget_${k}`)} checked={v.widgets[k]} disabled={!can} testid={`fh-widget-${k}`} def={FINANCE_HUB_SEED.widgets[k]} onChange={(on) => setF({ ...v, widgets: { ...v.widgets, [k]: on } })} />
         ))}
       </section>
       <section className="card space-y-3 p-4">
@@ -54,6 +53,17 @@ export function FinanceHubSettings() {
           <input type="number" min={1} max={365} disabled={!can} data-testid="fh-aging-1" className="input w-24" value={v.aging_days[1]} onChange={(e) => setAging(1, e.target.value)} />
         </div>
         <FieldErr errs={errs} path="/sections/finance_hub/aging_days" />
+        <label className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t('fhs.match_tolerance')}</span>
+          <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })} />
+        </label>
+        <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
+        <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>
+          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} />
+          {t('fhs.block_payment')}
+        </label>
+        <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>
+        <FieldErr errs={errs} path="/sections/finance_hub/block_payment" />
       </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
