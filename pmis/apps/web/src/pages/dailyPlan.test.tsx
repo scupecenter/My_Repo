@@ -165,16 +165,18 @@ describe('Settings > My Work > Daily Plan', () => {
     expect(screen.getByTestId('dps-toggle-progress-site_code')).toBeDisabled();
     await u.click(screen.getByTestId('dps-toggle-progress-remark'));
     await u.click(screen.getByTestId('dps-up-progress-remark'));
-    await u.selectOptions(screen.getByTestId('dps-scope'), 'all');
-    await u.selectOptions(screen.getByTestId('dps-hour'), '16');
+    await u.click(screen.getByTestId('dps-scope'));
+    await u.click(await screen.findByTestId('dps-scope-opt-all'));
+    await u.click(screen.getByTestId('dps-hour'));
+    await u.click(await screen.findByTestId('dps-hour-opt-16'));
     await u.click(screen.getByTestId('dps-save'));
     await u.type(await screen.findByTestId('dps-dialog-reason'), 'Team asked for the remark');
     await u.click(screen.getByTestId('dps-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('dps-dialog')).toBeNull());
     const list = [...screen.getByTestId('dps-columns-progress').querySelectorAll('li[data-testid^="dps-col-progress-"]')].map((li) => li.getAttribute('data-testid')!.slice('dps-col-progress-'.length));
     expect(list.slice(-2)).toEqual(['remark', 'reason']);
-    expect(screen.getByTestId('dps-scope')).toHaveValue('all');
-    expect(screen.getByTestId('dps-hour')).toHaveValue('16');
+    expect(screen.getByTestId('dps-scope')).toHaveValue('Every region I can see');
+    expect(screen.getByTestId('dps-hour')).toHaveValue('16:00');
   });
 
   it('P10: Export, Copy for email and Settings share one More menu; no loose buttons in the toolbar', async () => {
