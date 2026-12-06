@@ -8829,6 +8829,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/identity-census-settings": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getIdentityCensusSettings"];
+        put: operations["setIdentityCensusSettings"];
+        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/identity-census": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getIdentityCensus"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/identity-census/export": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["exportIdentityCensus"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/settings/view-log-settings": {
         parameters: {
             query?: never;
@@ -23569,7 +23586,7 @@ export interface components {
             code: string;
             /** @enum {string} */
             kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365} (8035). */
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365} (8036). */
             params: {
                 [key: string]: unknown;
             };
@@ -26294,6 +26311,84 @@ export interface components {
                 user: components["schemas"]["UserRef"] | null;
                 system_admin: boolean;
                 actions: string[];
+            }[];
+        };
+        /** @description 0.15.8036. Identity census settings (setting `security.identity_census`, migration 8036). Census and export off by default. */
+        IdentityCensusSettings: {
+            enabled: boolean;
+            export_enabled: boolean;
+            dormancy_days: number;
+            include_guests: boolean;
+            include_service_identities: boolean;
+            include_support_grants: boolean;
+            max_rows: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        IdentityCensusSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            export_enabled: boolean;
+            dormancy_days: number;
+            include_guests: boolean;
+            include_service_identities: boolean;
+            include_support_grants: boolean;
+            max_rows: number;
+        };
+        IdentityCensusExportInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            format: "json" | "csv";
+        };
+        /** @description 0.15.8036. Unified identity inventory with dormancy and permission summaries (migration 8036). */
+        IdentityCensus: {
+            /** Format: date-time */
+            generated_at: string;
+            dormancy_days: number;
+            /** @enum {string} */
+            export_format?: "json" | "csv";
+            exported_by?: components["schemas"]["UserRef"];
+            totals: {
+                all: number;
+                filtered: number;
+                dormant: number;
+                by_status: {
+                    [key: string]: number;
+                };
+                by_kind: {
+                    [key: string]: number;
+                };
+            };
+            identities: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "person" | "guest" | "break_glass" | "service_token" | "support_grant";
+                name: string;
+                email?: string | null;
+                employee_id?: string | null;
+                status: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                last_seen_at?: string | null;
+                dormant: boolean;
+                permissions: {
+                    system_admin: boolean;
+                    roles: string[];
+                    groups: string[];
+                    profiles: string[];
+                    permission_count: number;
+                    modules: string[];
+                    actions: string[];
+                    delegations: number;
+                };
+                detail: {
+                    [key: string]: unknown;
+                };
             }[];
         };
         /** @description 0.15.899. Which sensitive reads the who-viewed log records (setting `security.view_log`, migration 0899). */
@@ -47678,6 +47773,26 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
+    getIdentityCensusSettings: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { ETag: components["headers"]["ETag"] }; content: { "application/json": components["schemas"]["IdentityCensusSettings"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"] };
+    };
+    setIdentityCensusSettings: {
+        parameters: { query?: never; header: { "If-Match": components["parameters"]["IfMatch"] }; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["IdentityCensusSettingsInput"] } };
+        responses: { 200: { headers: { ETag: components["headers"]["ETag"] }; content: { "application/json": components["schemas"]["IdentityCensusSettings"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["ValidationFailed"]; 428: components["responses"]["PreconditionRequired"] };
+    };
+    getIdentityCensus: {
+        parameters: { query?: { status?: string; kind?: "person" | "guest" | "break_glass" | "service_token" | "support_grant"; dormant_only?: "true" | "false"; limit?: number }; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["IdentityCensus"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"] };
+    };
+    exportIdentityCensus: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["IdentityCensusExportInput"] } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["IdentityCensus"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["ValidationFailed"] };
     };
     getViewLogSettings: {
         parameters: {

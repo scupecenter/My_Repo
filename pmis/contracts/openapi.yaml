@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8036 (2026-12-06): identity census (migration 8036, mirror `db/sql/8036_identity_census.sql`). Additive. Guarded setting `security.identity_census` (census and export off by default) with `GET`/`PUT /settings/identity-census-settings`, unified all-status `GET /settings/identity-census`, and audited `POST /settings/identity-census/export`. System Admin only; reason, step-up and If-Match on writes. No table, permission key or role.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -13840,6 +13841,96 @@ paths:
               schema: {$ref: '#/components/schemas/AccessReview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/identity-census-settings:
+    get:
+      tags: [settings]
+      operationId: getIdentityCensusSettings
+      summary: Identity census settings (System Admin only) (0.15.8036)
+      description: |
+        The guarded `security.identity_census` setting (migration 8036). Census and export are off by default.
+      x-db-path: identity_census_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityCensusSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setIdentityCensusSettings
+      summary: Change identity census settings (System Admin only) (0.15.8036)
+      description: |
+        Reason, step-up and If-Match required; audited `identity_census_update`.
+      x-db-path: admin_set_identity_census
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IdentityCensusSettingsInput'}
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityCensusSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/identity-census:
+    get:
+      tags: [settings]
+      operationId: getIdentityCensus
+      summary: Unified identity census in every status (System Admin only) (0.15.8036)
+      description: |
+        People in every status, guests, break-glass accounts, API service tokens and support grants, with dormancy and permission summaries. Refused while the census is off in Settings. Read-only.
+      x-db-path: identity_census
+      parameters:
+      - { name: status, in: query, required: false, schema: { type: string } }
+      - { name: kind, in: query, required: false, schema: { type: string, enum: [person, guest, break_glass, service_token, support_grant] } }
+      - { name: dormant_only, in: query, required: false, schema: { type: string, enum: ['true', 'false'] } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 5000 } }
+      responses:
+        '200':
+          description: The census.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityCensus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /settings/identity-census/export:
+    post:
+      tags: [settings]
+      operationId: exportIdentityCensus
+      summary: Audited identity census export (System Admin only) (0.15.8036)
+      description: |
+        Reason and step-up required; refused unless census and export are both enabled. Audited `identity_census_export`.
+      x-db-path: identity_census_export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IdentityCensusExportInput'}
+      responses:
+        '200':
+          description: The census export.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityCensus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /settings/view-log-settings:
     get:
       tags: [settings]
@@ -32777,7 +32868,7 @@ components:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
         kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
-        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365} (8035).' }
+        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365} (8036).' }
         audience: { type: object, additionalProperties: true, description: '{"type":"system_admin"} or {"type":"module","module":"<module key>"}.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -35394,6 +35485,88 @@ components:
               user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
               system_admin: { type: boolean }
               actions: { type: array, items: { type: string } }
+    IdentityCensusSettings:
+      type: object
+      description: '0.15.8036. Identity census settings (setting `security.identity_census`, migration 8036). Census and export off by default.'
+      required: [enabled, export_enabled, dormancy_days, include_guests, include_service_identities, include_support_grants, max_rows, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        export_enabled: { type: boolean }
+        dormancy_days: { type: integer, minimum: 7, maximum: 365 }
+        include_guests: { type: boolean }
+        include_service_identities: { type: boolean }
+        include_support_grants: { type: boolean }
+        max_rows: { type: integer, minimum: 50, maximum: 5000 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    IdentityCensusSettingsInput:
+      allOf:
+      - $ref: '#/components/schemas/WithReason'
+      - type: object
+        required: [enabled, export_enabled, dormancy_days, include_guests, include_service_identities, include_support_grants, max_rows]
+        properties:
+          enabled: { type: boolean }
+          export_enabled: { type: boolean }
+          dormancy_days: { type: integer, minimum: 7, maximum: 365 }
+          include_guests: { type: boolean }
+          include_service_identities: { type: boolean }
+          include_support_grants: { type: boolean }
+          max_rows: { type: integer, minimum: 50, maximum: 5000 }
+    IdentityCensusExportInput:
+      allOf:
+      - $ref: '#/components/schemas/WithReason'
+      - type: object
+        required: [format]
+        properties:
+          format: { type: string, enum: [json, csv] }
+    IdentityCensus:
+      type: object
+      description: '0.15.8036. Unified identity inventory with dormancy and permission summaries (migration 8036).'
+      required: [generated_at, dormancy_days, totals, identities]
+      properties:
+        generated_at: { type: string, format: date-time }
+        dormancy_days: { type: integer }
+        export_format: { type: string, enum: [json, csv] }
+        exported_by: { $ref: '#/components/schemas/UserRef' }
+        totals:
+          type: object
+          required: [all, filtered, dormant, by_status, by_kind]
+          properties:
+            all: { type: integer }
+            filtered: { type: integer }
+            dormant: { type: integer }
+            by_status: { type: object, additionalProperties: { type: integer } }
+            by_kind: { type: object, additionalProperties: { type: integer } }
+        identities:
+          type: array
+          items:
+            type: object
+            required: [id, kind, name, status, created_at, dormant, permissions, detail]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [person, guest, break_glass, service_token, support_grant] }
+              name: { type: string }
+              email: { type: [string, 'null'] }
+              employee_id: { type: [string, 'null'] }
+              status: { type: string }
+              created_at: { type: string, format: date-time }
+              last_seen_at: { type: [string, 'null'], format: date-time }
+              dormant: { type: boolean }
+              permissions:
+                type: object
+                required: [system_admin, roles, groups, profiles, permission_count, modules, actions, delegations]
+                properties:
+                  system_admin: { type: boolean }
+                  roles: { type: array, items: { type: string } }
+                  groups: { type: array, items: { type: string } }
+                  profiles: { type: array, items: { type: string } }
+                  permission_count: { type: integer }
+                  modules: { type: array, items: { type: string } }
+                  actions: { type: array, items: { type: string } }
+                  delegations: { type: integer }
+              detail: { type: object, additionalProperties: true }
     ViewLogSettings:
       type: object
       description: '0.15.899. Which sensitive reads the who-viewed log records (setting `security.view_log`, migration 0899).'
