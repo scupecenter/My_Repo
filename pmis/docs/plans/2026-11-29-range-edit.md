@@ -1,5 +1,7 @@
 # N-054: range copy, paste and fill-down on the Site Master grid
 
+Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
+
 Built on the Display options framework (W8 item 4, item 9): one more option, `rangeedit`, next to `groupbar`.
 
 ## What the user sees
