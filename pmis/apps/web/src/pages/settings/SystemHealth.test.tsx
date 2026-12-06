@@ -16,6 +16,9 @@ describe('Settings > Data > System health', () => {
     expect(await screen.findByTestId('health-mail')).toBeInTheDocument();
     expect(screen.getByTestId('health-refresh')).toHaveAccessibleName();
     expect(screen.queryByTestId('lp-save')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('automation-health')).toBeInTheDocument();
+    expect(screen.getByTestId('ah-channel-email')).not.toBeChecked();
+    expect(screen.getByTestId('ah-channel-push')).not.toBeChecked();
   });
 
   it('is listed under the Data tab for a System Admin', async () => {
