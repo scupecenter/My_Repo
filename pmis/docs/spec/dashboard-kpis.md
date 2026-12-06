@@ -176,7 +176,7 @@ The config is at LD L917–L930.
     - Working days (DF-02).
     - Gap G-D02.
 - **SC-16, SC-17, S-curves:** sub and prime milestone (G-D03).
-- **SC-18, Biggest slips.** The top 200 (site, milestone) pairs, achieved late or still open past baseline, sorted by slip days. Columns: Site, Region, Milestone, Baseline, Actual or "open", Slip, Contractor or Vendor. No endpoint (G-D13).
+- **SC-18, Biggest slips.** The top 200 (site, milestone) pairs, achieved late or still open past baseline, sorted by slip days. Columns: Site, Region, Milestone, Baseline, Actual or "open", Slip, Contractor or Vendor. Endpoint `GET /dashboard/slips` (migration 7202, closes G-D13); the contractor or vendor column is not built because sites hold no contractor.
 
 ### 4.4 Tab 4, Flow and SLA (LD L1073–L1106)
 - **SC-19, Work in progress by next milestone (kanban).** For each next milestone in the section:
