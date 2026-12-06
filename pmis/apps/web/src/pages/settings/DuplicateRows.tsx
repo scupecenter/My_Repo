@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 type Mode = 'first' | 'last';
 
@@ -39,10 +40,10 @@ export function DuplicateRowsCard() {
       <p className="text-sm text-mute">{t('dupRows.note')}</p>
       <div>
         <label htmlFor="duprows-default" className="text-sm font-semibold">{t('dupRows.default')}</label>
-        <select id="duprows-default" className="input ms-2 w-auto" data-testid="duprows-default" value={mode} disabled={!cur.can_edit} onChange={(e) => setDef(e.target.value as Mode)}>
+        <Select id="duprows-default" className="input ms-2 w-auto" data-testid="duprows-default" value={mode} disabled={!cur.can_edit} onChange={(e) => setDef(e.target.value as Mode)}>
           <option value="first">{t('dupRows.first')}</option>
           <option value="last">{t('dupRows.last')}</option>
-        </select>
+        </Select>
         <Tip text={t('dupRows.hint')}><span className="ms-2 inline-flex align-middle text-mute" tabIndex={0} role="img" aria-label={t('dupRows.hint')}><Info size={14} aria-hidden /></span></Tip>
       </div>
       <details data-testid="duprows-registers">
@@ -51,11 +52,11 @@ export function DuplicateRowsCard() {
           {(defs.data ?? []).map((d) => (
             <li key={d.register_key} className="flex items-center justify-between gap-2 text-sm">
               <label htmlFor={`duprows-${d.register_key}`}>{ar ? (d.name_ar || d.name_en) : d.name_en}</label>
-              <select id={`duprows-${d.register_key}`} className="input py-1" data-testid={`duprows-reg-${d.register_key}`} value={over[d.register_key] ?? 'default'} disabled={!cur.can_edit} onChange={(e) => setReg(d.register_key, e.target.value)}>
+              <Select id={`duprows-${d.register_key}`} className="input py-1" data-testid={`duprows-reg-${d.register_key}`} value={over[d.register_key] ?? 'default'} disabled={!cur.can_edit} onChange={(e) => setReg(d.register_key, e.target.value)}>
                 <option value="default">{t('dupRows.use_default')}</option>
                 <option value="first">{t('dupRows.first')}</option>
                 <option value="last">{t('dupRows.last')}</option>
-              </select>
+              </Select>
             </li>
           ))}
         </ul>

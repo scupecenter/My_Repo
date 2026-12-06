@@ -6,6 +6,7 @@ import type { SlaTaskItem } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
+import { Select } from '@/components/Select';
 
 type Filter = 'all' | 'undecided' | 'set' | 'none' | 'draft';
 
@@ -39,9 +40,9 @@ export function SlaTasksPanel() {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="me-auto font-bold">{t('slaTasks.title')}</h2>
         <label className="flex items-center gap-2 text-sm">{t('slaTasks.filter')}
-          <select className="input" data-testid="sla-tasks-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+          <Select className="input" data-testid="sla-tasks-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
             {(['all', 'undecided', 'set', 'none', 'draft'] as Filter[]).map((f) => <option key={f} value={f}>{t(`slaTasks.f_${f}`)}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       <p className="text-sm text-mute">{t('slaTasks.note')}</p>

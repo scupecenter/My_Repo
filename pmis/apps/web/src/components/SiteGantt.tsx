@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { buildGantt, pos, whatIf } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
+import { Select } from '@/components/Select';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
@@ -54,10 +55,10 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
       <div className="mb-2 flex flex-wrap items-end gap-2 rounded border border-dashed border-line p-2 text-xs" data-testid="gantt-whatif" title={t('gantt.whatif_tip')}>
         <span className="font-semibold">{t('gantt.whatif')}</span>
         <label>{t('gantt.whatif_stage')}
-          <select className="input ms-1" data-testid="gantt-whatif-stage" value={wiCode} onChange={(e) => setWiCode(e.target.value)}>
+          <Select className="input ms-1" data-testid="gantt-whatif-stage" value={wiCode} onChange={(e) => setWiCode(e.target.value)}>
             <option value="" />
             {movable.map((r) => <option key={r.code} value={r.code}>{nm(r.node)}</option>)}
-          </select>
+          </Select>
         </label>
         <label>{t('gantt.whatif_days')}
           <input type="number" className="input ms-1 w-20" data-testid="gantt-whatif-days" min={-365} max={365} value={wiDays} onChange={(e) => setWiDays(Math.max(-365, Math.min(365, Math.trunc(Number(e.target.value) || 0))))} />
