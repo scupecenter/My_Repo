@@ -528,6 +528,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
+| jira_issues | The Jira sync issue mirror (migration 7230): a copy of external Jira data, deleted with the sites part like the site_weather cache (5067). |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | baseline_entries | Baseline dates per site. |
