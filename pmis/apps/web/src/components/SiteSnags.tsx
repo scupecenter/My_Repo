@@ -3,6 +3,7 @@ import { EntityRelatedButton } from './EntityRelated';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
+import { RecordLockButton } from './RecordLockButton';
 import { downloadDocument } from '@/api/documents';
 import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto, useSnagSeverities, useSnagTypes, useWithdrawSnagPhoto, type Snag } from '@/api/qc';
 import { taskErrorMessage } from '@/lib/taskErrors';
@@ -150,6 +151,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
 
       <FormDialog open={!!deciding} onClose={() => setDeciding(null)} title={t(`snags.evidence_${deciding?.decision ?? 'accept'}_prompt`)} testid="snag-evidence-dialog" busy={ev.isPending} onSubmit={decide} />
 
+      <div className="mt-2 flex items-center gap-2"><RecordLockButton kind="snag" id={snag.id} testid={`snag-record-lock-${snag.id}`} /></div>
       <RejectDialog open={rejecting} title={t('snags.reject_title', { title: snag.title ?? '' })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', note)} />
     </li>
   );
