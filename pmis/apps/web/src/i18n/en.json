@@ -3318,6 +3318,7 @@
     "rl_saved": "Reorder limit saved.",
     "rl_clear": "Remove the limit",
     "rl_clear_reason": "Limit removed",
+    "list_truncated": "Only the first 500 entries are shown.", "rma_note": "What the supplier did with items sent back from quarantine. This only tracks the return; the stock leaves quarantine through the \"returned to supplier\" exit.",
     "sup_open": "Suppliers",
     "sup_open_hint": "The preferred supplier of this item and the other suppliers it may be bought from",
     "sup_title": "Suppliers of {{item}}",

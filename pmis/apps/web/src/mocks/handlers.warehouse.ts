@@ -263,9 +263,9 @@ export const warehouseHandlers = [
   http.get(`${B}/warehouse/rma`, ({ request }) => {
     const g = guard(); if (g) return g;
     const st = new URL(request.url).searchParams.get('status');
-    return HttpResponse.json({ items: RMAS.filter((r) => !st || r.status === st) });
+    return HttpResponse.json({ items: RMAS.filter((r) => !st || r.status === st), truncated: false });
   }),
-  http.get(`${B}/warehouse/rma/suppliers`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: RMA_SUPPLIERS }); }),
+  http.get(`${B}/warehouse/rma/suppliers`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: RMA_SUPPLIERS, truncated: false }); }),
   http.get(`${B}/warehouse/rma/prefill`, ({ request }) => {
     const g = guard(); if (g) return g;
     const item = new URL(request.url).searchParams.get('item_id');
@@ -362,7 +362,7 @@ export const warehouseHandlers = [
   }),
   http.get(`${B}/warehouse/demand`, () => {
     const g = guard(); if (g) return g;
-    return HttpResponse.json({ days: 90, planned_sites: 0, items: [] });
+    return HttpResponse.json({ days: 90, planned_sites: 0, items: [], truncated: false });
   }),
   http.get(`${B}/warehouse/movements`, ({ request }) => {
     const g = guard(); if (g) return g;
