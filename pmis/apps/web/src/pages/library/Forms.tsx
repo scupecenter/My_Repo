@@ -135,7 +135,7 @@ export function LibraryForms() {
   const forms = useLibraryForms();
   const q = sp.get('q') ?? '';
   const ar = i18n.language === 'ar';
-  const all = forms.data?.items ?? [];
+  const all = useMemo(() => forms.data?.items ?? [], [forms.data]);
   const needle = q.trim().toLowerCase();
   // L-Tree batch 2 (spec docs/plans/specs/library-tree-view.md): the side tree stream > form; the streams are the Archive groups
   // (the same /library/archive read), a form belongs to the stream of the document type it produces.

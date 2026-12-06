@@ -153,7 +153,7 @@ export function LibraryMedia() {
   const set = (p: Partial<MediaFilter>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(p)) { if (v) n.set(k, v); else n.delete(k); } setSp(n, { replace: true }); };
   const q = useMediaItems(f), facets = useMediaFacets();
   const [viewing, setViewing] = useState<MediaItem | null>(null);
-  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data]);
   const off = q.data?.pages[0] && !q.data.pages[0].enabled;
   const active = KEYS.filter((k) => f[k]).length;
   const mode: Mode = isMode(sp.get('layout') ?? '') ? (sp.get('layout') as Mode) : 'grid';
