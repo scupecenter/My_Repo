@@ -4,6 +4,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor, makeSite, Site } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * Migration 0119 (contract 0.15.33): the P0 value fixes of the read-only audit of 2026-11-17. Synthetic sites only.
@@ -36,13 +37,13 @@ describe('Site Master BW GECOL Status: the workbook formula over the GECOL scope
   it('shows N/A for a site whose GECOL scope is N/A, Done with a power-on date, Pending without one or without a record, and ignores the old status column', async () => {
     const na = await site();
     await db.query(`UPDATE sites SET scope_gecol_power = 'na' WHERE id = $1`, [na.id]);
-    await db.query(`INSERT INTO gecol_records (site_id, region_id, status) VALUES ($1, 1, 'energised')`, [na.id]);   // the unwritten column is not read
+    await regRow(db, 'gecol', na.id, 1, { status: 'energised' });   // the unwritten column is not read
     const done = await site();
     await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [done.id]);
-    await db.query(`INSERT INTO gecol_records (site_id, region_id, power_on_date) VALUES ($1, 1, DATE '2026-05-04')`, [done.id]);
+    await regRow(db, 'gecol', done.id, 1, { power_on_date: '2026-05-04' });
     const noPower = await site();
     await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [noPower.id]);
-    await db.query(`INSERT INTO gecol_records (site_id, region_id, installation_finish) VALUES ($1, 1, DATE '2026-05-01')`, [noPower.id]);
+    await regRow(db, 'gecol', noPower.id, 1, { installation_finish: '2026-05-01' });
     const noRecord = await site();
     await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [noRecord.id]);
     const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [await moduleOf('gecol'), 'view'], [await moduleOf('hlc'), 'view']] });
@@ -73,12 +74,12 @@ describe('Site Master AJ / AK: the contractor of the first CW, Tower Erection or
     const install = await party(`${name}-TEI`);
     const saParty = await party(`${name}-SA`);
     // te: an earlier rejected Site Adaption order and an earlier TE Installation order do not count; the Tower Erection order does
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id, po_wo_date) VALUES ($1, 1, 'Site Adaption', 'Rejected', $2, DATE '2026-01-02')`, [te.id, rejected]);
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id, po_wo_date) VALUES ($1, 1, 'TE Installation', 'Active', $2, DATE '2026-01-03')`, [te.id, install]);
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id, team_id, po_wo_date) VALUES ($1, 1, 'Tower Erection', 'Active', $2, $3, DATE '2026-02-01')`, [te.id, teParty, team]);
+    await regRow(db, 'procurement', te.id, 1, { scope: 'Site Adaption', order_status: 'Rejected', party_id: rejected, po_wo_date: '2026-01-02' });
+    await regRow(db, 'procurement', te.id, 1, { scope: 'TE Installation', order_status: 'Active', party_id: install, po_wo_date: '2026-01-03' });
+    await regRow(db, 'procurement', te.id, 1, { scope: 'Tower Erection', order_status: 'Active', party_id: teParty, team_id: team, po_wo_date: '2026-02-01' });
     // sa: a cancelled CW order does not count; the Site Adaption order does
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id, po_wo_date) VALUES ($1, 1, 'CW', 'Cancelled', $2, DATE '2026-01-02')`, [sa.id, rejected]);
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id, pr_date) VALUES ($1, 1, 'Site Adaption', 'Active', $2, DATE '2026-02-10')`, [sa.id, saParty]);
+    await regRow(db, 'procurement', sa.id, 1, { scope: 'CW', order_status: 'Cancelled', party_id: rejected, po_wo_date: '2026-01-02' });
+    await regRow(db, 'procurement', sa.id, 1, { scope: 'Site Adaption', order_status: 'Active', party_id: saParty, pr_date: '2026-02-10' });
     const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [await moduleOf('procurement'), 'view']] });
     const v = await rowValues(a.api, [te.code, sa.code]);
     expect(v.get(te.code)!['36']).toBe(`${name}-TE`);
@@ -93,7 +94,7 @@ describe('Site Master AJ / AK: the contractor of the first CW, Tower Erection or
 
   it('gives no contractor when the only order is rejected', async () => {
     const s = await site();
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id) VALUES ($1, 1, 'CW', 'Rejected', $2)`, [s.id, await party(`${TAG}-ONLYREJ`)]);
+    await regRow(db, 'procurement', s.id, 1, { scope: 'CW', order_status: 'Rejected', party_id: await party(`${TAG}-ONLYREJ`) });
     const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [await moduleOf('procurement'), 'view']] });
     expect((await rowValues(a.api, [s.code])).get(s.code)!['36']).toBeNull();
   });

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 
-/** F5 (migration 0882): a Quality inspection can only name a snag of its own site. Checked on insert and when snag_id or site_id changes; old rows are not touched. */
+/** F5 (relations map), register form (3991): a Quality record can only name a snag of its own site. The rule runs in reg_validate_catalog when the record is saved; like the 0882 trigger it never touches old rows. */
 let db: PgClient;
 const ids: Record<string, string> = {};
 
@@ -20,24 +20,24 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.end(); });
 
-const insert = (site: string, snag: string | null) => db.query(`INSERT INTO quality_inspections (record_code, record_type, site_id, region_id, snag_id) VALUES ('QI-' || substr(gen_random_uuid()::text, 1, 8), 'snag', $1, 5, $2) RETURNING id`, [site, snag]);
+type Err = { path: string; code: string; message: string };
+const validate = async (site: string, snag: string | null): Promise<Err[]> => {
+  const data: Record<string, unknown> = { record_code: `QI-${randomUUID().slice(0, 8)}` };
+  if (snag) data.snag_id = snag;
+  const rec = (await db.query(
+    `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, state, is_current, version_no, data) VALUES (gen_random_uuid(), 'quality', 'qc', $1, 5, 'entry', true, 1, $2::jsonb) RETURNING id`,
+    [site, JSON.stringify(data)],
+  )).rows[0]!.id as string;
+  return (await db.query(`SELECT public.reg_validate_catalog($1) AS errs`, [rec])).rows[0]!.errs as Err[];
+};
 
-describe('quality inspection snag site (0882)', () => {
+describe('quality record snag site (F5, the register form of 0882)', () => {
   it('accepts a snag of the same site and no snag', async () => {
-    expect((await insert(ids.a!, ids.snag_a!)).rowCount).toBe(1);
-    expect((await insert(ids.a!, null)).rowCount).toBe(1);
+    expect((await validate(ids.a!, ids.snag_a!)).some((e) => e.code === 'snag_other_site')).toBe(false);
+    expect((await validate(ids.a!, null)).some((e) => e.code === 'snag_other_site')).toBe(false);
   });
-  it('refuses a snag of another site, on insert and on change of snag_id', async () => {
-    await expect(insert(ids.a!, ids.snag_b!)).rejects.toThrow();
-    const ok = (await insert(ids.a!, ids.snag_a!)).rows[0].id as string;
-    await expect(db.query(`UPDATE quality_inspections SET snag_id = $2 WHERE id = $1`, [ok, ids.snag_b])).rejects.toThrow();
-  });
-  it('does not touch a row that already disagrees until snag_id or site_id changes', async () => {
-    const id = (await insert(ids.a!, ids.snag_a!)).rows[0].id as string;
-    await db.query(`ALTER TABLE quality_inspections DISABLE TRIGGER b_quality_snag_site`);
-    try { await db.query(`UPDATE quality_inspections SET snag_id = $2 WHERE id = $1`, [id, ids.snag_b]); } finally { await db.query(`ALTER TABLE quality_inspections ENABLE TRIGGER b_quality_snag_site`); }
-    expect((await db.query(`UPDATE quality_inspections SET status = 'x' WHERE id = $1`, [id])).rowCount).toBe(1);
-    expect(Number((await db.query(`SELECT quality_snag_site_report() AS n`)).rows[0].n)).toBeGreaterThanOrEqual(1);
-    await db.query(`UPDATE quality_inspections SET snag_id = NULL WHERE id = $1`, [id]);
+  it('refuses a snag of another site with the code and message of the old trigger', async () => {
+    const errs = await validate(ids.a!, ids.snag_b!);
+    expect(errs).toContainEqual({ path: '/data/snag_id', code: 'snag_other_site', message: 'The snag belongs to another site than this inspection.' });
   });
 });

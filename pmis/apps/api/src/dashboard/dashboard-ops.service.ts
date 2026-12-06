@@ -362,7 +362,7 @@ export class DashboardOpsService {
              count(*) FILTER (WHERE g.id IS NULL)::int AS no_record,
              count(*) FILTER (WHERE g.power_on_date IS NULL AND pac.approved_date IS NOT NULL)::int AS civil_ready_no_power
       FROM sites s
-      LEFT JOIN gecol_records g ON g.site_id = s.id AND g.region_id = s.region_id
+      LEFT JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'pr_no' AS pr_no, r.data ->> 'contractor' AS contractor, NULLIF(r.data ->> 'request_date', '')::date AS request_date, NULLIF(r.data ->> 'survey_date', '')::date AS survey_date, NULLIF(r.data ->> 'layout_received', '')::date AS layout_received, NULLIF(r.data ->> 'layout_approved', '')::date AS layout_approved, NULLIF(r.data ->> 'notice_date', '')::date AS notice_date, NULLIF(r.data ->> 'mos_date', '')::date AS mos_date, NULLIF(r.data ->> 'installation_finish', '')::date AS installation_finish, NULLIF(r.data ->> 'aat_acceptance_date', '')::date AS aat_acceptance_date, NULLIF(r.data ->> 'docs_approval_date', '')::date AS docs_approval_date, r.data ->> 'meter_no' AS meter_no, NULLIF(r.data ->> 'power_on_date', '')::date AS power_on_date, NULLIF(r.data ->> 'billing_conversion_date', '')::date AS billing_conversion_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'gecol' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) g ON g.site_id = s.id AND g.region_id = s.region_id
       LEFT JOIN LATERAL (
         SELECT ti.approved_date FROM task_instances ti
         JOIN task_definitions td ON td.id = ti.task_def_id
@@ -372,7 +372,7 @@ export class DashboardOpsService {
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_gecol_power = 'yes' ${where}`);
     const ages = await this.db.tx.$queryRaw<{ days: number | null }[]>(Prisma.sql`
       SELECT (CURRENT_DATE - g.request_date)::int AS days
-      FROM sites s JOIN gecol_records g ON g.site_id = s.id AND g.region_id = s.region_id
+      FROM sites s JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'pr_no' AS pr_no, r.data ->> 'contractor' AS contractor, NULLIF(r.data ->> 'request_date', '')::date AS request_date, NULLIF(r.data ->> 'survey_date', '')::date AS survey_date, NULLIF(r.data ->> 'layout_received', '')::date AS layout_received, NULLIF(r.data ->> 'layout_approved', '')::date AS layout_approved, NULLIF(r.data ->> 'notice_date', '')::date AS notice_date, NULLIF(r.data ->> 'mos_date', '')::date AS mos_date, NULLIF(r.data ->> 'installation_finish', '')::date AS installation_finish, NULLIF(r.data ->> 'aat_acceptance_date', '')::date AS aat_acceptance_date, NULLIF(r.data ->> 'docs_approval_date', '')::date AS docs_approval_date, r.data ->> 'meter_no' AS meter_no, NULLIF(r.data ->> 'power_on_date', '')::date AS power_on_date, NULLIF(r.data ->> 'billing_conversion_date', '')::date AS billing_conversion_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'gecol' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) g ON g.site_id = s.id AND g.region_id = s.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_gecol_power = 'yes'
         AND g.power_on_date IS NULL ${where}`);
     const c = counts[0] ?? { in_scope: 0, powered: 0, no_record: 0, civil_ready_no_power: 0 };
@@ -414,13 +414,13 @@ export class DashboardOpsService {
              count(*) FILTER (WHERE h.id IS NULL)::int AS no_record,
              count(*) FILTER (WHERE h.in_service_date IS NULL AND h.installation_date IS NOT NULL)::int AS installed_not_in_service
       FROM sites s
-      LEFT JOIN hlc_records h ON h.site_id = s.id AND h.region_id = s.region_id
+      LEFT JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'request_no' AS request_no, NULLIF(r.data ->> 'request_date', '')::date AS request_date, r.data ->> 'fiber_uplink' AS fiber_uplink, r.data ->> 'fiber_status' AS fiber_status, r.data ->> 'internal_fiber_team' AS internal_fiber_team, NULLIF(r.data ->> 'installation_date', '')::date AS installation_date, NULLIF(r.data ->> 'tx_link_tested_date', '')::date AS tx_link_tested_date, NULLIF(r.data ->> 'link_received_date', '')::date AS link_received_date, NULLIF(r.data ->> 'in_service_date', '')::date AS in_service_date, NULLIF(r.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'hlc' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) h ON h.site_id = s.id AND h.region_id = s.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_hlc_fiber = 'yes' ${where}`);
     const ages = await this.db.tx.$queryRaw<{ days: number | null }[]>(Prisma.sql`
       SELECT (CURRENT_DATE - coalesce(h.request_date, pr.pr_date))::int AS days
       FROM sites s
-      JOIN hlc_records h ON h.site_id = s.id AND h.region_id = s.region_id
-      LEFT JOIN procurement_records pr ON pr.id = h.procurement_record_id
+      JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'request_no' AS request_no, NULLIF(r.data ->> 'request_date', '')::date AS request_date, r.data ->> 'fiber_uplink' AS fiber_uplink, r.data ->> 'fiber_status' AS fiber_status, r.data ->> 'internal_fiber_team' AS internal_fiber_team, NULLIF(r.data ->> 'installation_date', '')::date AS installation_date, NULLIF(r.data ->> 'tx_link_tested_date', '')::date AS tx_link_tested_date, NULLIF(r.data ->> 'link_received_date', '')::date AS link_received_date, NULLIF(r.data ->> 'in_service_date', '')::date AS in_service_date, NULLIF(r.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'hlc' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) h ON h.site_id = s.id AND h.region_id = s.region_id
+      LEFT JOIN (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) pr ON pr.id = h.procurement_record_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.scope_hlc_fiber = 'yes'
         AND h.in_service_date IS NULL ${where}`);
     const c = counts[0] ?? { in_scope: 0, in_service: 0, no_record: 0, installed_not_in_service: 0 };
@@ -474,20 +474,20 @@ export class DashboardOpsService {
              count(*) FILTER (WHERE p.status = 'Approved' AND p.has_expiry
                               AND p.valid_to < CURRENT_DATE)::int AS expired,
              count(*) FILTER (WHERE p.stop_work AND p.stop_lifted_date IS NULL)::int AS stop_work_active
-      FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status, NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to, coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date, NULLIF(jsonb_strip_nulls(jsonb_build_object('jsa_tra', r.data -> 'jsa_tra', 'toolbox_talk', r.data -> 'toolbox_talk', 'work_at_height', r.data -> 'work_at_height', 'lifting_plan', r.data -> 'lifting_plan', 'loto', r.data -> 'loto', 'rescue_plan', r.data -> 'rescue_plan')), '{}'::jsonb) AS hse_checks, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' ${where}`);
     const statuses = await this.db.tx.$queryRaw<
       { status: string; count: number }[]
     >(Prisma.sql`
       SELECT t.status, t.count FROM (
         SELECT coalesce(nullif(btrim(p.status), ''), '(none)') AS status, count(*)::int AS count
-        FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status, NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to, coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date, NULLIF(jsonb_strip_nulls(jsonb_build_object('jsa_tra', r.data -> 'jsa_tra', 'toolbox_talk', r.data -> 'toolbox_talk', 'work_at_height', r.data -> 'work_at_height', 'lifting_plan', r.data -> 'lifting_plan', 'loto', r.data -> 'loto', 'rescue_plan', r.data -> 'rescue_plan')), '{}'::jsonb) AS hse_checks, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
         WHERE s.is_active AND s.overall_status <> 'cancelled' ${where}
         GROUP BY 1) t
       ORDER BY t.count DESC, t.status COLLATE "C"`);
     const ptwRows = await this.db.tx.$queryRaw<PtwChecksRow[]>(Prisma.sql`
       SELECT p.hse_checks
-      FROM permit_records p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status, NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to, coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date, NULLIF(jsonb_strip_nulls(jsonb_build_object('jsa_tra', r.data -> 'jsa_tra', 'toolbox_talk', r.data -> 'toolbox_talk', 'work_at_height', r.data -> 'work_at_height', 'lifting_plan', r.data -> 'lifting_plan', 'loto', r.data -> 'loto', 'rescue_plan', r.data -> 'rescue_plan')), '{}'::jsonb) AS hse_checks, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p JOIN sites s ON s.id = p.site_id AND s.region_id = p.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled'
         AND p.permit_type ILIKE 'PTW%' AND p.status IN ('Applied', 'Approved') ${where}`);
     const gapCounts = new Map<string, number>();
@@ -505,7 +505,7 @@ export class DashboardOpsService {
       SELECT count(*)::int AS n
       FROM sites s
       WHERE s.is_active AND s.overall_status <> 'cancelled'
-        AND NOT EXISTS (SELECT 1 FROM permit_records p WHERE p.site_id = s.id AND p.region_id = s.region_id)
+        AND NOT EXISTS (SELECT 1 FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status, NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to, coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date, NULLIF(jsonb_strip_nulls(jsonb_build_object('jsa_tra', r.data -> 'jsa_tra', 'toolbox_talk', r.data -> 'toolbox_talk', 'work_at_height', r.data -> 'work_at_height', 'lifting_plan', r.data -> 'lifting_plan', 'loto', r.data -> 'loto', 'rescue_plan', r.data -> 'rescue_plan')), '{}'::jsonb) AS hse_checks, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p WHERE p.site_id = s.id AND p.region_id = s.region_id)
         ${scope === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${scope}::int[])`}
         ${region ? Prisma.sql`AND s.region_id = ${region}` : Prisma.empty}
         ${phaseSql(phase)}`);
@@ -578,13 +578,13 @@ export class DashboardOpsService {
       SELECT count(*) FILTER (WHERE q.closed_date IS NULL)::int AS open,
              count(*) FILTER (WHERE q.closed_date IS NOT NULL)::int AS closed,
              avg((q.closed_date - q.raised_date)::int) FILTER (WHERE q.closed_date IS NOT NULL AND q.raised_date IS NOT NULL) AS avg_close_days
-      FROM quality_inspections q
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.record_type, r.external_party_id AS party_id, r.data ->> 'record_code' AS record_code, r.data ->> 'stage' AS stage, r.data ->> 'activity' AS activity, r.data ->> 'point_type' AS point_type, r.data ->> 'description' AS description, r.data ->> 'severity' AS severity, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, NULLIF(r.data ->> 'raised_date', '')::date AS raised_date, NULLIF(r.data ->> 'target_date', '')::date AS target_date, r.data ->> 'result' AS result, NULLIF(r.data ->> 'closed_date', '')::date AS closed_date, r.data ->> 'approved_by' AS approved_by, r.data ->> 'root_cause' AS root_cause, r.data ->> 'linked_record' AS linked_record, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'quality' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) q
       JOIN sites s ON s.id = q.site_id AND s.region_id = q.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND lower(btrim(q.record_type)) = 'ncr' ${where('q')}`);
     const decided = await this.db.tx.$queryRaw<{ pass: number; fail: number }[]>(Prisma.sql`
       SELECT count(*) FILTER (WHERE lower(btrim(q.result)) = 'pass')::int AS pass,
              count(*) FILTER (WHERE lower(btrim(q.result)) = 'fail')::int AS fail
-      FROM quality_inspections q
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.record_type, r.external_party_id AS party_id, r.data ->> 'record_code' AS record_code, r.data ->> 'stage' AS stage, r.data ->> 'activity' AS activity, r.data ->> 'point_type' AS point_type, r.data ->> 'description' AS description, r.data ->> 'severity' AS severity, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, NULLIF(r.data ->> 'raised_date', '')::date AS raised_date, NULLIF(r.data ->> 'target_date', '')::date AS target_date, r.data ->> 'result' AS result, NULLIF(r.data ->> 'closed_date', '')::date AS closed_date, r.data ->> 'approved_by' AS approved_by, r.data ->> 'root_cause' AS root_cause, r.data ->> 'linked_record' AS linked_record, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'quality' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) q
       JOIN sites s ON s.id = q.site_id AND s.region_id = q.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND lower(btrim(q.result)) IN ('pass', 'fail') ${where('q')}`);
     const sc = snagCounts[0] ?? { open: 0, closed: 0, returned_open: 0 };
@@ -738,8 +738,16 @@ export class DashboardOpsService {
   private async actionsSection(scope: number[] | null, region: number | null, phase: string[] | null = null) {
     const rows = await this.db.tx.$queryRaw<ActionDueRow[]>(Prisma.sql`
       SELECT a.status::text AS status, (CURRENT_DATE - a.due_date)::int AS days_overdue
-      FROM meeting_actions a JOIN meetings m ON m.id = a.meeting_id
-      WHERE a.status::text IN ('open', 'in_progress')
+      FROM (
+        SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.data
+        FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC
+      ) m
+      CROSS JOIN LATERAL (
+        SELECT coalesce(nullif(btrim(x ->> 'status'), ''), 'open') AS status, NULLIF(x ->> 'due_date', '')::date AS due_date,
+               x ->> 'closed_date' AS closed_date, m.site_id
+        FROM jsonb_array_elements(coalesce(m.data -> 'action_items_list', '[]'::jsonb)) x
+      ) a
+      WHERE a.closed_date IS NULL AND lower(a.status) IN ('open', 'in_progress')
       ${scope === null ? Prisma.empty : Prisma.sql`AND m.region_id = ANY(${scope}::int[])`}
       ${region ? Prisma.sql`AND m.region_id = ${region}` : Prisma.empty}
       ${phaseSiteSql(phase, 'a.site_id')}`);
@@ -756,7 +764,7 @@ export class DashboardOpsService {
       SELECT (CURRENT_DATE - pr.pr_date)::int AS pr_days,
              (CURRENT_DATE - pr.po_wo_date)::int AS po_days,
              (pr.po_wo_no IS NOT NULL AND btrim(pr.po_wo_no) <> '') AS has_po
-      FROM procurement_records pr
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) pr
       WHERE NOT EXISTS (SELECT 1 FROM cfg, unnest(cfg.cl) x WHERE public.p4b_norm(x) = public.p4b_norm(pr.order_status))
         ${scope === null ? Prisma.empty : Prisma.sql`AND pr.region_id = ANY(${scope}::int[])`}
         ${region ? Prisma.sql`AND pr.region_id = ${region}` : Prisma.empty}
@@ -861,7 +869,7 @@ export class DashboardOpsService {
       SELECT s.id::text AS site_id, s.site_code, i.item_code, i.name AS item_name, i.item_group,
              q.required::float8 AS required, q.dispatched::float8 AS dispatched,
              (q.required - q.dispatched)::float8 AS missing,
-             (SELECT p.party_id::text FROM procurement_records p
+             (SELECT p.party_id::text FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p
               WHERE p.site_id = s.id AND p.party_id IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM contractor_rules cr, unnest(cr.closed_order_statuses) x
                                 WHERE public.p4b_norm(x) = public.p4b_norm(p.order_status))
