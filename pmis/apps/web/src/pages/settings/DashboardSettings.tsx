@@ -26,8 +26,8 @@ import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
-import { SiteHealthWeights } from "./SiteHealthWeights";
 import { CustomWidgets } from "./CustomWidgets";
+import { SiteHealthWeights } from "./SiteHealthWeights";
 import { ShareLinksCard } from '@/components/DashboardShare';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];

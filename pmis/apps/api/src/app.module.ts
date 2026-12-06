@@ -101,7 +101,9 @@ import { LibraryMenuController } from './library/library.controller';
 import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { SnagsController } from './qc/snags.controller';
-import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller'; SiteHealthController, SiteHealthService,
+import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
+import { SiteHealthController } from './dashboard/site-health.controller';
+import { SiteHealthService } from './dashboard/site-health.service';
 import { SnagsService } from './qc/snags.service';
 import { JobsService } from './jobs/jobs.service';
 import { SchedulesController } from './schedules/schedules.controller';
@@ -369,10 +371,11 @@ GuestAccessController,
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
-      TaskChecklistController, SiteHealthController, // 0.15.887 (own line)
+      TaskChecklistController, // 0.15.887 (own line)
       TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
       OnAirBoardController, // 0.15.896 (own line)
+      SiteHealthController, // 0.15.591 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
