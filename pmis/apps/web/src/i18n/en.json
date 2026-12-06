@@ -1086,6 +1086,15 @@
     "resolved": "Resolved",
     "reopen": "Reopen"
   },
+  "pnote": {
+    "title": "Private note",
+    "tip": "A note only you can read. Nobody else sees it, whatever their role.",
+    "hint": "Only you can read this note. It stays with this record.",
+    "has": "Has a note",
+    "save": "Save note",
+    "saved": "Saved",
+    "failed": "Could not save the note"
+  },
   "drawer": {
     "actual_default": "Default: today. Change it if the work was finished on another day. It is saved when you submit.",
     "mandatory": "Mandatory",
@@ -10597,6 +10606,7 @@
     "cf_vehicle_due_hint": "A line on the inspection and insurance expiry dates of the vehicles in your bookings.",
     "cf_pm_due": "Preventive maintenance due",
     "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
+
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",
@@ -10609,6 +10619,9 @@
     "extra_relative_due_hint": "Shows the due date as tomorrow or 2 days ago, coloured, next to the exact date.",
     "extra_totals_row": "Totals row in grids",
     "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
+    "extra_private_notes": "Private notes on records",
+    "extra_private_notes_hint": "Shows a private note under a task or record drawer. Only you can read your notes, nobody else, whatever their role.",
+
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
     "extra_peek_keys": "Row keys and row peek",
