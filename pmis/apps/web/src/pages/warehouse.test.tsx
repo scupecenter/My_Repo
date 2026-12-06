@@ -139,6 +139,7 @@ describe('Warehouse movements and stock', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('wh-tab-flow'));
     expect(await screen.findByTestId('wh-flow-table')).toBeInTheDocument();
+    expect(screen.getByTestId('wh-flow-table-toolbar')).toBeInTheDocument(); // TA-1: the shared column chooser
     expect(screen.getByTestId('wh-flow-count')).toHaveTextContent('1/2');
     expect(within(screen.getByTestId('wh-flow-table')).getByText('Ordered')).toBeInTheDocument();
     const row = screen.getByTestId('wh-flow-CBL-01');

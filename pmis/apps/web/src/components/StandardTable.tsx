@@ -120,7 +120,7 @@ export function StandardTable<T>({ screen, testid, search = true, export: allowE
     <div data-testid={testid}>
       {bar}
       {children}
-      <div className="card overflow-x-auto" role="table" aria-label={ariaLabel ?? testid} {...displayAttrs(tbl.display)}>
+      <div className="card overflow-x-auto" role="table" aria-label={ariaLabel ?? testid} tabIndex={0} {...displayAttrs(tbl.display)}>
         <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} labelNode={cols.some((c) => c.head) ? (id) => byId.get(id)?.head : undefined} tall={cols.some((c) => c.head)} ariaSort={ariaSort} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {shown.map((r, ri) => {
