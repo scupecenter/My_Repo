@@ -1359,7 +1359,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               />
               <div
                 data-testid="register-list"
-                role="list"
+                role={items.length ? "list" : undefined}
                 style={{ minWidth: W }}
               >
                 {items.map((r, i) => {
