@@ -22,6 +22,10 @@ state rules are the usual homes), or raise the cap in the same PR and say why. T
 
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
+## Raises
+
+- 2026-12-05 (4160–4163, AH-71 group (a), G-B05/G-B06/G-B07/G-B03): +3 row triggers on `register_records` (total 49 → 52, insert 31 → 34, update 43 → 46, data_save 32 → 35): `b_table_link_rules` (entry-time check of the table links), `b_fa_entry_links` (entry-time check of the Car Dispatcher / Financial Advances links), `b_contractor_link_rules` (entry-time check of the contractor/company links). Each is gated to its registers (a WHEN clause, or an empty loop for other registers), so a save of any other register runs one extra indexed lookup at most; the timed save in the budget test is a Procurement record, which none of the three touches. If open PR #2939 (5068, `z_link_trigger_on_change`) merges first, rebase the cap: its +1 trigger raises the replay to 53/35/47/36.
+
 ## Real-server run (not scheduled yet)
 
 Same as `docs/ops/load-test.md`, on the production-like host after the link work is merged: seed the 1000-site database, then run saves (insert and update of
