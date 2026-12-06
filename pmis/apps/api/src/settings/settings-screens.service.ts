@@ -57,11 +57,6 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT feature_switch_status_json() AS j`);
   }
 
-  /** GET /settings/coverage: every setting key with its Settings page or sql_only. */
-  settingsCoverage(): Promise<unknown> {
-    return this.one(Prisma.sql`SELECT settings_coverage_json() AS j`);
-  }
-
   /** GET /settings/backend-doors: backend doors and their UI route (null = no UI yet). */
   backendDoors(): Promise<unknown> {
     return this.one(Prisma.sql`SELECT backend_ui_coverage_json() AS j`);
