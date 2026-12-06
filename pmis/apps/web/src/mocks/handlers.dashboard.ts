@@ -66,6 +66,14 @@ const S = (): State => {
 /** Q349: the pipeline style in force (the site page follows the same setting as the dashboard). */
 export const pipelineVariant = (): PipelineVariant => S().variant;
 
+/** FT-21: the labels of a task's checklist, and adding one — the task-template mock reads and writes the same state as the checklist handlers. */
+export const taskChecklistLabels = (taskId: string): string[] => (S().checklists[taskId] ?? []).map((i) => i.label);
+export const taskChecklistAdd = (taskId: string, label: string): void => {
+  const list = (S().checklists[taskId] ??= []);
+  if (list.some((i) => i.label === label)) return;
+  list.push({ id: crypto.randomUUID(), position: list.length, label, done: false, done_by: null, done_at: null });
+};
+
 /** The value of an item in force on a date (latest effective date on or before it, then the highest version). */
 export function manualInForce(code: string, on: string): Value | undefined {
   return S().values.filter((v) => v.item_code === code && v.effective_date <= on).sort((a, b) => (b.effective_date.localeCompare(a.effective_date)) || b.version - a.version)[0];
