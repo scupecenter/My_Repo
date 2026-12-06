@@ -1,13 +1,13 @@
--- 5072_ft32_external_suspended (contract 0.15.5072, FT-32 App Marketplace extras): the global external kill switch.
--- Mirror: db/sql/5072_ft32_external_suspended.sql (kept byte-identical).
+-- 7221_external_suspended (contract 0.15.5072, FT-32 App Marketplace extras): the global external kill switch.
+-- Mirror: db/sql/7221_external_suspended.sql (kept byte-identical).
 --
 -- Setting integrations.external_suspended = {suspended, version}, default false. System Admin only, reason + If-Match, audited
--- external_suspended_update. While suspended, outbound_enabled_now() is false, the weather due/forecast doors return no rows, and the
--- OCR pending door returns no rows (the API OCR pass reads external_suspended_now() too). No new table, no new permission key.
+-- external_suspended_update. While suspended, outbound_enabled_now() is false and the weather due/forecast doors return no rows.
+-- The OCR pass is local, not external, and is not gated. No new table, no new permission key.
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('integrations.external_suspended', '{"suspended": false, "version": 0}'::jsonb,
-        'FT-32: global external kill switch. While true, outbound, weather and OCR gates are suspended. System Admin only. Default false.', now())
+        'FT-32: global external kill switch. While true, the outbound and weather gates are suspended. System Admin only. Default false.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.external_suspended_now() RETURNS boolean
@@ -38,7 +38,7 @@ BEGIN
   IF p_suspended IS NULL THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/suspended', 'required', 'true or false.')))); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('integrations.external_suspended', '{"suspended": false, "version": 0}'::jsonb,
-          'FT-32: global external kill switch. While true, outbound, weather and OCR gates are suspended. System Admin only. Default false.', now())
+          'FT-32: global external kill switch. While true, the outbound and weather gates are suspended. System Admin only. Default false.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'integrations.external_suspended' FOR UPDATE;
   SELECT value INTO cur FROM public.settings WHERE key = 'integrations.external_suspended';
@@ -93,21 +93,6 @@ BEGIN
   RETURN jsonb_build_object('enabled', (c ->> 'enabled')::boolean, 'provider', c ->> 'provider', 'days', (c ->> 'days')::int,
     'thresholds', jsonb_build_object('rain_mm', (c ->> 'rain_mm')::int, 'wind_kmh', (c ->> 'wind_kmh')::int, 'heat_c', (c ->> 'heat_c')::int), 'sites', r);
 END
-$$;
-
--- OCR pending gate reads the kill switch (redefined from 0892 with the one added condition).
-CREATE OR REPLACE FUNCTION public.document_ocr_pending(p_limit integer)
-RETURNS TABLE (file_id uuid, storage_key text, original_name text, mime_type text, size_bytes bigint)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT f.id, f.storage_key, f.original_name, f.mime_type, f.size_bytes
-  FROM public.document_files f
-  JOIN public.stored_object_meta m ON m.storage_key = f.storage_key AND m.scan_status = 'clean'
-  JOIN public.document_texts t ON t.file_id = f.id
-  WHERE NOT public.external_suspended_now()
-    AND f.is_current AND f.storage_key IS NOT NULL AND t.ocr_at IS NULL
-    AND ((f.mime_type ILIKE 'image/%' AND t.status IN ('unsupported', 'empty'))
-         OR (f.mime_type = 'application/pdf' AND t.status = 'empty'))
-  ORDER BY f.uploaded_at DESC LIMIT greatest(1, least(p_limit, 200));
 $$;
 
 DO $$

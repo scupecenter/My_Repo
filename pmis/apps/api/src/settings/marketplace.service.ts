@@ -193,7 +193,7 @@ export class MarketplaceService {
         state: live ? 'restricted' : 'off', gated: true, switchable: true, settings_link: '/admin/settings/registers/custom',
         can_edit: can('fields:edit'), owner_right: 'fields:edit',
         audience_en: 'People with a grant on its module.', audience_ar: 'من لديهم صلاحية على وحدته.',
-        version: r.version, ...BUILT_IN, last_change: null, actions: null, ...extras(s.right, null, s.external, s.depends_on, suspended), ...extras('fields:edit', null, false, [], false),
+        version: r.version, ...BUILT_IN, last_change: null, actions: null, ...extras('fields:edit', null, false, [], false),
       });
     }
 
@@ -225,9 +225,19 @@ export class MarketplaceService {
         state: enabled ? 'on' : 'off', gated: false, switchable: true, settings_link: s.link,
         can_edit: can(s.right), owner_right: s.right,
         audience_en: s.audience_en, audience_ar: s.audience_ar,
-        version, ...BUILT_IN, last_change: null, actions: null,
+        version, ...BUILT_IN, last_change: null, actions: null, ...extras(s.right, null, s.external, s.depends_on, s.external && suspended),
       });
     }
+
+    // 5. The External access card: the global kill switch itself (E1). Display only here; the header control owns the flip through its own route.
+    cards.push({
+      key: 'switch:external', kind: 'module_switch', name_en: 'External access', name_ar: 'الوصول الخارجي',
+      summary_en: 'Suspends every external-facing part at once (the weather overlay and the outbound integrations).', summary_ar: 'يعلّق كل الأجزاء الخارجية دفعة واحدة (تراكب الطقس والتكاملات الصادرة).',
+      state: suspended ? 'off' : 'on', gated: false, switchable: false, settings_link: null,
+      can_edit: sysAdmin, owner_right: 'system_admin',
+      audience_en: 'System Admin only.', audience_ar: 'مشرف النظام فقط.',
+      version: killVersion, ...BUILT_IN, last_change: null, actions: null, ...extras('system_admin', null, false, [], false),
+    });
 
     // The last change of every card with an owner that writes audit: one query over the audit log (the owning routes already write the rows).
     const registerKeys = custom.map((r) => r.register_key);
@@ -247,6 +257,7 @@ export class MarketplaceService {
       for (const c of cards) {
         const auditKey = c.kind === 'custom_register' ? `register:${regByModule.get(c.key.slice('register:'.length))}`
           : c.kind === 'ui_feature' ? 'setting:ui.features'
+          : c.key === 'switch:external' ? 'setting:integrations.external_suspended'
           : c.kind === 'module_switch' ? `setting:${MODULE_SWITCHES.find((s) => s.key === c.key.slice('switch:'.length))?.setting}`
           : null;
         if (auditKey) c.last_change = lastBy.get(auditKey) ?? null;

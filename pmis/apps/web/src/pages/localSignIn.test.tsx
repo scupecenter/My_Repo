@@ -388,6 +388,8 @@ describe('hybrid mode list', () => {
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       // contract 0.15.5070: the app marketplace catalogue (FT-32, slice 1)
       'GET /settings/marketplace',
+      // contract 0.15.5072: the global external kill switch (FT-32 extras, migration 7221)
+      'GET /settings/marketplace/external-suspended', 'PUT /settings/marketplace/external-suspended',
       // contract 0.15.41: Settings, Identity & themes
       'GET /settings/identity', 'PUT /settings/identity',
       // contract 0.15.97: Settings, Screens, Login page and its public read

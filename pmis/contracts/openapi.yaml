@@ -4,7 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.5072 (2026-12-06): FT-32 App Marketplace (سوق الإضافات) extras (migration 5072, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. `MarketplaceCard` gains permissions disclosure, `external` (external/automatic OFF by default), `suspended`, uninstall data policy (disable/hide keeps all data), informational `depends_on`, approval/role separation, security-review/vulnerability-scan posture, rollback and release/changelog notes; `MarketplaceCatalogue` gains `external_suspended`. New System-Admin-only `GET`/`PUT /settings/marketplace/external-suspended` (`getExternalSuspended`/`setExternalSuspended`, If-Match, reason, audited) for the global kill switch `integrations.external_suspended` (default false), which gates `outbound_enabled_now()`, the weather due/forecast doors and the OCR pending/pass gates. Schema `ExternalSuspended`.
+    - 0.15.5072 (2026-12-06): FT-32 App Marketplace (سوق الإضافات) extras (migration 7221, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. `MarketplaceCard` gains permissions disclosure, `external` (external/automatic OFF by default), `suspended`, uninstall data policy (disable/hide keeps all data), informational `depends_on`, approval/role separation, security-review/vulnerability-scan posture, rollback and release/changelog notes; `MarketplaceCatalogue` gains `external_suspended`. New System-Admin-only `GET`/`PUT /settings/marketplace/external-suspended` (`getExternalSuspended`/`setExternalSuspended`, If-Match, reason, audited) for the global kill switch `integrations.external_suspended` (default false), which gates `outbound_enabled_now()` and the weather due/forecast doors (the OCR pass is local and is not gated). Schema `ExternalSuspended`.
     - 0.15.5071 (2026-12-06): FT-32 app marketplace (App Marketplace / سوق الإضافات), the review completion (no migration, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. `MarketplaceCard` gains the restricted state (on but grants limit who may use it), Arabic names and summaries, the audience (who may use it), the last change through the owning route (from the audit log), the owning setting's live version, a compatibility note, and the card's own edit right checked against the card owner's permission (`owner_right`: `admin.settings:edit`, `fields:edit` or `system_admin`); `MarketplaceCatalogue.counts` gains `restricted`.
     - 0.15.5070 (2026-12-06): FT-32 app marketplace, slice 1 (no migration, no table, no permission key; spec `docs/specs/ft32-app-marketplace.md`). Additive. New `GET /settings/marketplace` (`getMarketplace`; View on `admin.settings`): the read-only catalogue of every optional part of the system - built-in modules, custom registers, interface features and module switches - merged live from the sources that already exist, each card with kind, names, a one-line purpose, state, the owning Settings screen and the caller's edit right. The marketplace stores no state; a switch acts through its own existing route. Schemas `MarketplaceCatalogue`, `MarketplaceCard`.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -12906,8 +12906,8 @@ paths:
       operationId: getExternalSuspended
       summary: The global external kill switch (FT-32)
       description: |
-        0.15.5072 (2026-12-06, FT-32 extras; migration 5072; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
-        Reads `integrations.external_suspended` (default false): while true, outbound deliveries, weather fetching/forecast and OCR are suspended.
+        0.15.5072 (2026-12-06, FT-32 extras; migration 7221; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
+        Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
       responses:
         '200':
           description: The kill-switch state.
@@ -12924,7 +12924,7 @@ paths:
       summary: Set the global external kill switch (FT-32)
       description: |
         0.15.5072. System Admin only, If-Match required, a reason is required and the change is audited
-        (`external_suspended_update`). All-at-once: one switch suspends outbound, weather and OCR together.
+        (`external_suspended_update`). All-at-once: one switch suspends outbound and weather together (the OCR pass is local and is not gated).
       parameters:
         - name: If-Match
           in: header

@@ -8220,7 +8220,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The global external kill switch (FT-32)
+         * @description 0.15.5072 (2026-12-06, FT-32 extras; migration 7221; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
+         *     Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
+         */
         get: operations["getExternalSuspended"];
+        /**
+         * Set the global external kill switch (FT-32)
+         * @description 0.15.5072. System Admin only, If-Match required, a reason is required and the change is audited
+         *     (`external_suspended_update`). All-at-once: one switch suspends outbound and weather together (the OCR pass is local and is not gated).
+         */
         put: operations["setExternalSuspended"];
         post?: never;
         delete?: never;
@@ -26529,8 +26539,8 @@ export interface components {
                 off: number;
                 /** @description Live, but grants limit who may use it (0.15.5071). */
                 restricted: number;
-                external_suspended: components["schemas"]["ExternalSuspended"];
-        };
+            };
+            external_suspended: components["schemas"]["ExternalSuspended"];
         };
         /** @description 0.15.5070 (FT-32 slice 1; the review-completion fields from 0.15.5071). One optional part of the system. The marketplace stores no state: `state` is read from the owner, and a switch acts through the owning route, not through the marketplace. */
         MarketplaceCard: {
@@ -26584,25 +26594,43 @@ export interface components {
             } | null;
             /** @description The grants a built-in module offers in the permission grid; null for the other kinds. */
             actions: string[] | null;
+            /** @description 0.15.5072. Talks to an outside system; external and automatic options are OFF by default. */
             external: boolean;
+            /** @description 0.15.5072. The global external kill switch currently suspends this card owner gate. */
             suspended: boolean;
+            /** @description 0.15.5072. Permissions disclosure for this card. */
             permissions_en: string;
+            /** @description 0.15.5072. Permissions disclosure in Arabic. */
             permissions_ar: string;
+            /** @description 0.15.5072. Uninstall is disable/hide through the owner; all data is kept. */
             data_policy_en: string;
+            /** @description 0.15.5072. The data policy in Arabic. */
             data_policy_ar: string;
+            /** @description 0.15.5072. Informational dependencies as card keys; enforcement stays with the owners. */
             depends_on: string[];
+            /** @description 0.15.5072. Admin approval and role separation for changing this card. */
             approval_en: string;
+            /** @description 0.15.5072. Approval in Arabic. */
             approval_ar: string;
+            /** @description 0.15.5072. Security review and vulnerability-scan posture. */
             security_en: string;
+            /** @description 0.15.5072. Security posture in Arabic. */
             security_ar: string;
+            /** @description 0.15.5072. How a change is rolled back. */
             rollback_en: string;
+            /** @description 0.15.5072. Rollback in Arabic. */
             rollback_ar: string;
+            /** @description 0.15.5072. Release, compatibility and changelog note. */
             release_en: string;
+            /** @description 0.15.5072. Release note in Arabic. */
             release_ar: string;
         };
+        /** @description 0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only). */
         ExternalSuspended: {
             suspended: boolean;
+            /** @description The If-Match counter. */
             version: number;
+            /** @description The caller is a System Admin. */
             can_edit: boolean;
         };
         /** @description 0.15.1. The layout of the side menu with who changed it and when. */
@@ -46558,6 +46586,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The kill-switch state. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
@@ -46589,6 +46618,7 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The new kill-switch state. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
