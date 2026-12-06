@@ -620,7 +620,6 @@ const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
-type ObDest = { id: string; kind: 'webhook' | 'email'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 type InSrc = import('@/api/inbound').InboundSource;
 let inState = { sources: [] as InSrc[] };
 const inView = () => ({ sources: inState.sources });
