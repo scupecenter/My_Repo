@@ -222,3 +222,31 @@ INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('assigned_comments_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'comments.assigned', 'columns', jsonb_build_array('assignee_id','assignment_due_on','assignment_done_at')),
         'FT-38: assigned comments (migration 4286).');
+
+-- 10. Q441: 'assigned' is the in-app kind of comment_assign (a new kind must be added to mail_kind_catalogue, or the
+--    Settings catalogue test fails). Re-create it like 0824 did, keeping every kind earlier migrations listed.
+DO $$
+BEGIN
+  EXECUTE $sql$
+    CREATE OR REPLACE FUNCTION mail_kind_catalogue() RETURNS jsonb
+    LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $f$
+      SELECT jsonb_agg(jsonb_build_object('kind', k, 'recommended', ord <= 6) ORDER BY ord)
+      FROM unnest(ARRAY[
+        'task_assigned', 'register_assigned', 'snag_review', 'task_rejected', 'register_rejected', 'snag_rejected',
+        'email_change_decided', 'email_change_requested', 'followed_change', 'gate_closed_again', 'holiday_tentative', 'import_batch', 'levels_converted', 'mention',
+        'no_eligible_holder', 'order_team_mismatch', 'party_type_review', 'permit_transferred', 'phone_change_decided', 'phone_change_requested', 'site_draft_approved',
+        'site_draft_assigned', 'site_draft_returned', 'site_region_moved', 'sla_negative_duration', 'snag_closed', 'snag_raised', 'team_safety_cert',
+        'absence_alert', 'reassigned',
+        'mfa_exemption', 'assignment_request',
+        'daily_plan_reminder',
+        'triage_decision',
+        'trip_request', 'trip_assigned', 'trip_vehicle_issued', 'trip_advance_issued', 'trip_letter_issued', 'trip_escalation',
+        'expiry_radar', 'approval_digest', 'weekly_digest',
+        'structure_proposal', 'structure_decision', 'export_ready', 'daily_digest', 'company_document',
+        'assigned'
+      ]) WITH ORDINALITY AS t(k, ord)
+    $f$
+  $sql$;
+  EXECUTE 'ALTER FUNCTION mail_kind_catalogue() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION mail_kind_catalogue() FROM PUBLIC';
+END $$;
