@@ -460,6 +460,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| order_lines | KEEP | The lines of a Procurement order (7263): one row per item, the quantity and the unit cost; the lines are kept with the order, and the plan lists them right after intake_staged. |
 
 ### Logs (KEEP, append-only)
 
