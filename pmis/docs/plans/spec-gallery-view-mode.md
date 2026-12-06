@@ -2,6 +2,8 @@
 
 Status: DRAFT-SPEC. This PR holds the agreed details only. Code is built into this same PR later.
 
+Carrier check (2026-12-04, against main and open PR heads): built and merged, #488 (gallery view modes: grid, list, by site, by date) and #569 (gallery view on every register).
+
 ## Agreed requirements
 - The media gallery gets a view mode (grid or list) chosen in the Layout panel and kept per user.
 - Check PR #361 first for an existing Layout panel mechanism and reuse it.
