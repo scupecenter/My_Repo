@@ -10,6 +10,9 @@
 -- clash-guarded tables (daily_plan_rows, plan_freeze_rows, watches) move only rows whose
 -- unique key does not collide on the kept site, the rest are listed as stays;
 -- history/audit tables stay and are listed in preview/audit. Nothing is deleted.
+-- hlc_pr_links moves explicitly (not via site_merge_tables()): its composite FK
+-- (site_id, region_id) -> sites (id, region_id) (#3418/9111) needs region_id set to
+-- the kept site's region together with site_id, which the generic loop cannot do.
 -- site_merge_preview/admin_merge_sites are patched in place once (9115 marker), raising
 -- when an anchor is missing, so a changed upstream function fails loudly, not silently.
 SELECT set_config('app.region_ids', '*', true);
@@ -19,13 +22,13 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
   SELECT * FROM (VALUES ('register_records', false), ('procurement_records', false), ('permit_records', false), ('quality_inspections', false), ('issues', false),
     ('snags', false), ('change_requests', false), ('meeting_actions', false), ('warehouse_serials', false), ('acquisition_candidates', false), ('document_slots', false),
     ('rf_design_records', true), ('gecol_records', true), ('hlc_records', true), ('readiness_handover', true), ('as_built_records', true),
-    ('wh_movements', false), ('library_generated_docs', false), ('task_delay_periods', false), ('hlc_pr_links', false), ('site_weather', true)) v(tbl, one_per_site)
+    ('wh_movements', false), ('library_generated_docs', false), ('task_delay_periods', false), ('site_weather', true)) v(tbl, one_per_site)
 $$;
 
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['wh_movements', 'library_generated_docs', 'task_delay_periods', 'hlc_pr_links', 'site_weather',
+  FOREACH t IN ARRAY ARRAY['wh_movements', 'library_generated_docs', 'task_delay_periods', 'site_weather',
                            'daily_plan_rows', 'plan_freeze_rows'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('GRANT SELECT, UPDATE (site_id) ON public.%I TO pmis_definer', t);
@@ -33,6 +36,9 @@ BEGIN
   END LOOP;
   IF to_regclass('public.watches') IS NOT NULL THEN
     GRANT SELECT, UPDATE (site_id, entity_id) ON public.watches TO pmis_definer;
+  END IF;
+  IF to_regclass('public.hlc_pr_links') IS NOT NULL THEN
+    GRANT SELECT, UPDATE (site_id, region_id) ON public.hlc_pr_links TO pmis_definer;
   END IF;
   FOREACH t IN ARRAY ARRAY['admin_overrides', 'audit_field_changes', 'hlc_legacy_migrations', 'levels_conversions',
                            'master_reconciliation_diffs', 'master_reconciliation_rows', 'site_drafts', 'site_gate_events',
@@ -57,7 +63,12 @@ BEGIN
     anchor := '  RETURN jsonb_build_object(''ok'', jsonb_array_length(conflicts) = 0,';
     hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
     IF hits <> 1 THEN RAISE EXCEPTION 'site_merge_preview: expected one return to patch (9115), found %', hits; END IF;
-    def := replace(def, anchor, $patch$  -- 9115 clash-guarded tables: rows without a unique-key twin move, twins stay listed
+    def := replace(def, anchor, $patch$  -- 9115 hlc_pr_links moves explicitly with region_id (composite site FK, #3418)
+  IF to_regclass('public.hlc_pr_links') IS NOT NULL THEN
+    SELECT count(*) INTO n FROM public.hlc_pr_links x WHERE x.site_id = p_dup;
+    IF n > 0 THEN moving := moving || jsonb_build_object('table', 'hlc_pr_links', 'rows', n); END IF;
+  END IF;
+  -- 9115 clash-guarded tables: rows without a unique-key twin move, twins stay listed
   IF to_regclass('public.daily_plan_rows') IS NOT NULL THEN
     SELECT count(*) INTO n FROM public.daily_plan_rows x WHERE x.site_id = p_dup
       AND NOT EXISTS (SELECT 1 FROM public.daily_plan_rows y WHERE y.plan_id = x.plan_id AND y.site_id = p_keep);
@@ -96,7 +107,15 @@ BEGIN
     anchor := '  UPDATE public.sites SET is_active = false, merged_into_site_id = p_keep';
     hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
     IF hits <> 1 THEN RAISE EXCEPTION 'admin_merge_sites: expected one hide line to patch (9115), found %', hits; END IF;
-    def := replace(def, anchor, $patch$  -- 9115 clash-guarded tables move rows without a unique-key twin; twins stay on the hidden duplicate
+    def := replace(def, anchor, $patch$  -- 9115 hlc_pr_links: site_id and region_id move together to the kept site (composite FK #3418)
+  IF to_regclass('public.hlc_pr_links') IS NOT NULL THEN
+    UPDATE public.hlc_pr_links x SET site_id = p_keep,
+      region_id = (SELECT s.region_id FROM public.sites s WHERE s.id = p_keep)
+     WHERE x.site_id = p_dup;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    moved := moved || jsonb_build_object('table', 'hlc_pr_links', 'rows', n);
+  END IF;
+  -- 9115 clash-guarded tables move rows without a unique-key twin; twins stay on the hidden duplicate
   IF to_regclass('public.daily_plan_rows') IS NOT NULL THEN
     UPDATE public.daily_plan_rows x SET site_id = p_keep WHERE x.site_id = p_dup
       AND NOT EXISTS (SELECT 1 FROM public.daily_plan_rows y WHERE y.plan_id = x.plan_id AND y.site_id = p_keep);

@@ -106,9 +106,14 @@ describe('site merge', () => {
     await db.query(
       `INSERT INTO site_weather (site_id, provider, latitude, longitude, forecast)
        VALUES ($1, 'open_meteo', 32.9, 13.19, '[]'::jsonb) ON CONFLICT (site_id) DO NOTHING`, [dup.id]);
+    const hlcRec = await rec(dup.id);
+    await db.query(
+      `INSERT INTO hlc_pr_links (hlc_record_id, procurement_entity_id, site_id, region_id) VALUES ($1, gen_random_uuid(), $2, $3)`,
+      [hlcRec, dup.id, R]);
     const pv = await admin.api.call('get', `/settings/site-merge/preview?keep=${keep.id}&duplicate=${dup.id}`);
     expect(pv.status).toBe(200);
     const moves = pv.body.moves as { table: string; rows: number }[];
+    expect(moves.find((m) => m.table === 'hlc_pr_links')?.rows).toBe(1);
     expect(moves.find((m) => m.table === 'wh_movements')?.rows).toBe(1);
     expect(moves.find((m) => m.table === 'site_weather')?.rows).toBe(1);
     const res = await admin.api.call('post', '/settings/site-merge', { keep: keep.id, duplicate: dup.id, reason: 'Created twice by the import' });
@@ -116,6 +121,9 @@ describe('site merge', () => {
     expect((await db.query('SELECT site_id FROM wh_movements WHERE id = $1', [wh])).rows[0].site_id).toBe(keep.id);
     expect((await db.query('SELECT count(*)::int AS n FROM site_weather WHERE site_id = $1', [keep.id])).rows[0].n).toBe(1);
     expect((await db.query('SELECT count(*)::int AS n FROM wh_movements WHERE site_id = $1', [dup.id])).rows[0].n).toBe(0);
+    const link = (await db.query('SELECT site_id, region_id FROM hlc_pr_links WHERE hlc_record_id = $1', [hlcRec])).rows[0];
+    expect(link.site_id).toBe(keep.id);
+    expect(link.region_id).toBe(R);
   });
 
   it('a user without the Settings right can neither preview nor merge', async () => {
