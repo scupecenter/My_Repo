@@ -22,6 +22,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'registers/columns': { en: 'The columns and forms of every register, the import templates and the exports.', ar: 'أعمدة ونماذج كل سجل وقوالب الاستيراد والتصدير.' },
   'registers/custom': { en: 'Registers the administrator adds. Each one appears in the menu and in the dashboard custom metrics.', ar: 'السجلات التي يضيفها المسؤول. يظهر كل منها في القائمة وفي المؤشرات المخصصة للوحة المعلومات.' },
   'registers/lists': { en: 'The drop-down choices used by register forms, filters and imports.', ar: 'خيارات القوائم المنسدلة في نماذج السجلات والمرشحات والاستيراد.' },
+  'registers/warehouse-lots': { en: 'The warehouse lots option: a receipt records the lot and its expiry, an issue takes the earliest expiry first.', ar: 'خيار تشغيل المخزن بالدفعات: الاستلام يسجّل الدفعة وتاريخ انتهائها، والصرف يأخذ الأقرب انتهاءً أولاً.' },
   'registers/contractors': { en: 'Which order statuses close an order, used by the contractor performance report and the dashboard procurement card.', ar: 'حالات الطلب التي تُغلقه، وتستخدمها تقارير أداء المقاولين وبطاقة المشتريات.' },
   'registers/gecol': { en: 'The warnings shown on GECOL orders when a record is saved.', ar: 'التحذيرات الظاهرة على طلبات GECOL عند حفظ السجل.' },
   'registers/derive': { en: 'Values copied or calculated from one register into another when a record is saved.', ar: 'قيم تُنسخ أو تُحسب من سجل إلى آخر عند حفظ السجل.' },
