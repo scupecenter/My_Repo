@@ -10528,7 +10528,7 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
-
+  "reldue": {"title": "Due"},
   "lu": {"updated": "Updated {{when}}", "now": "just now", "refresh": "Refresh the data on this page"},
 
   "chart": {"png": "Download chart as PNG", "png_failed": "Could not make the image"},
@@ -10613,7 +10613,8 @@
 
     "extra_last_updated": "Last-updated note and refresh",
     "extra_last_updated_hint": "Shows a note like Updated 3 min ago with a refresh button in the page header.",
-
+    "extra_relative_due": "Due dates in words",
+    "extra_relative_due_hint": "Shows the due date as tomorrow or 2 days ago, coloured, next to the exact date.",
     "extra_totals_row": "Totals row in grids",
     "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
     "guard_title": "Unsaved changes",
