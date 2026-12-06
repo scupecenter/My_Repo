@@ -3,6 +3,7 @@ import { API_BASE as B } from '@/api/client';
 import { stepUpValid, viewer } from './db';
 import { guard, problem, stepUp } from './handlers';
 import { resetSiteColumnsMock } from './handlers.siteColumns';
+import { resetSlaRepoint } from './settingsData';
 
 /**
  * Decision 4 of 2026-11-12 (migration 0090): the workflow editor. A small in-memory definition (two milestones, one gate, five tasks): version 1 published,
@@ -27,7 +28,7 @@ type SlaWeightMock = { counts: boolean; value: number; group: string | null; sla
 const slaW = new Map<string, SlaWeightMock>();
 /** Test hook: set the lock mode of the live (published) version. */
 export const setLiveLockModeMock = (m: 'strict' | 'open') => { for (const v of state) if (v.status === 'published') { v.lock_mode = m; v.etag += 1; } };
-export const resetWorkflowEditorMock = () => { state = seed(); migrations = []; slaW.clear(); resetSiteColumnsMock(); };
+export const resetWorkflowEditorMock = () => { state = seed(); migrations = []; slaW.clear(); resetSiteColumnsMock(); resetSlaRepoint(); };
 /** Until someone drafts a version, the reads fall through to the settings mock that the matrix and the rules screens already use. */
 const untouched = () => state.length === 1 && state[0]!.etag === 1;
 
