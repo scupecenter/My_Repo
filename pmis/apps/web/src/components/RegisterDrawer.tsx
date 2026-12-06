@@ -168,6 +168,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   // A10: a shortage row of the dashboard opens a new Procurement record with the site, the request type and a remark that names the item; nothing is saved until the person submits
   const [shortageSp] = useSearchParams();
   const fromShortage = !record && rawDef.register_key === 'procurement' && ['shortage', 'reorder'].includes(shortageSp.get('from') ?? '');
+  const orderId = shortageSp.get('order') ?? '';
+  const fromOrder = !record && !copyOf && shortageSp.get('from') === 'order' && /^[0-9a-f-]{36}$/i.test(orderId) && ['invoices', 'financial_advances'].includes(rawDef.register_key);
   // L6: "+ New" in the Related records panel of another record opens this form with the link field already naming that record (and its site); nothing is saved until the person saves or submits
   const linkField = !record && !copyOf ? shortageSp.get('link_field') : null;
   const linkTo = linkField && /^[0-9a-f-]{8,40}$/i.test(shortageSp.get('link_to') ?? '') && rawDef.fields.some((f) => f.code === linkField && !f.read_only) && declaredLinks?.some((l) => l.field === linkField) ? shortageSp.get('link_to') : null;
@@ -176,6 +178,12 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     const base = record?.data ?? (copyOf ? copyData(rawDef, copyOf) : defaultsFor(rawDef.register_key, rawDef));
     const remark = shortageSp.get('remark');
     const withLink = linkTo && linkField ? { ...base, [linkField]: linkTo } : base;
+    if (fromOrder) {
+      // FINAL-H1: a row of the Finance hub opens a new invoice or advance for the order, with the order and the amount still open; nothing is saved until the person submits
+      const amt = Number(shortageSp.get('amount'));
+      const col = rawDef.register_key === 'invoices' ? 'amount' : 'requested_amount';
+      return { ...base, procurement_record_id: orderId, ...(Number.isFinite(amt) && amt > 0 ? { [col]: amt } : {}) };
+    }
     return fromShortage && remark ? { ...withLink, remark: remark.slice(0, 500) } : withLink;
   });
   // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)

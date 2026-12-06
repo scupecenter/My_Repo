@@ -505,7 +505,19 @@ export const registerHandlers = [
   http.get(`${B}/data-hub/summary`, () => HttpResponse.json({ batches: { count: 0, items: [] }, template_changes: [], my_downloads: [] })),
   http.get(`${B}/finance-hub/summary`, () => HttpResponse.json({
     advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
-    invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 1 },
+    invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: [{ upto: 30, count: 2 }, { upto: 60, count: 1 }, { upto: null, count: 1 }], overdue_count: 1 },
+    cost: { currency: 'LYD', packages: [{ package: 'Civil', budget: 120000, baseline: 100000, committed: 60000, invoiced: 20000, forecast: 100000 }], unassigned_invoiced: 0, invoiced_by_region: [{ region_id: 1, name_en: 'Tripoli', name_ar: null, invoiced: 20000 }], lines_without_price: 0 },
+  })),
+  http.get(`${B}/finance-hub/controls`, () => HttpResponse.json({
+    tolerance_pct: 5, grace_days: 30, currency: 'LYD',
+    match: { orders_checked: 0, flagged: 0, rows: [], truncated: false }, duplicates: { groups: 0, rows: [], truncated: false }, custody: { people: 0, rows: [] },
+  })),
+  http.get(`${B}/finance-hub/orders`, () => HttpResponse.json({
+    currency: 'LYD', orders: 2, flagged: 1, truncated: false,
+    rows: [
+      { order_id: 'o-1', po_wo_no: 'PO-7', supplier: 'Acme', budget: 90000, committed: 100000, invoiced: 70000, advances: 40000, spent: 110000, remaining: -10000, flags: ['committed_over_budget', 'spent_over_committed'] },
+      { order_id: 'o-2', po_wo_no: 'PO-8', supplier: null, budget: null, committed: 50000, invoiced: 10000, advances: 0, spent: 10000, remaining: 40000, flags: [] },
+    ],
   })),
   http.get(`${B}/finance-hub/controls`, () => HttpResponse.json({
     tolerance_pct: 5, grace_days: 30, currency: 'LYD',
