@@ -1,4 +1,5 @@
 import { ClipboardList } from 'lucide-react';
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue } from '@/api/admin';
@@ -25,10 +26,10 @@ export function AccessReviewSettings() {
       </div>
       <div className="max-w-sm">
         <label className="block text-sm font-semibold" htmlFor="accrev-module">{t('accrev.module')}</label>
-        <select id="accrev-module" className="input mt-1 w-full" data-testid="accrev-module" value={mod ?? ''} onChange={(e) => setMod(e.target.value || null)}>
+        <Select id="accrev-module" className="input mt-1 w-full" data-testid="accrev-module" value={mod ?? ''} onChange={(e) => setMod(e.target.value || null)}>
           <option value="">{t('accrev.pick_module')}</option>
           {catalogue.data.modules.map((m) => <option key={m.key} value={m.key}>{m.name_en}{m.key !== m.name_en ? ` (${m.key})` : ''}</option>)}
-        </select>
+        </Select>
       </div>
       {mod && !q.data && <QueryFallback queries={[q]} testid="accrev-result-loading" />}
       {q.data && (

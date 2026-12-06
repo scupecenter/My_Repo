@@ -1,4 +1,5 @@
 import { Plus, Trash2, X } from 'lucide-react';
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExpiryRadar, useSaveExpiryRadar, type ExpiryRadarInput } from '@/api/expiryRadar';
@@ -69,20 +70,20 @@ export function ExpiryRadar() {
               <div className="flex flex-wrap items-center gap-3">
                 <b className="min-w-40"><bdi>{regName(r.register_key)}</bdi></b>
                 <label className="flex items-center gap-2 text-sm">{t('radar.field')}
-                  <select className="input" data-testid={`radar-field-${id(r, i)}`} value={r.field} onChange={(e) => setRow(i, { field: e.target.value })}>
+                  <Select className="input" data-testid={`radar-field-${id(r, i)}`} value={r.field} onChange={(e) => setRow(i, { field: e.target.value })}>
                     {!fieldsOf(r.register_key).some((x) => x.code === r.field) && <option value={r.field}>{r.field}</option>}
                     {fieldsOf(r.register_key).map((x) => <option key={x.code} value={x.code}>{(ar && x.label_ar) || x.label_en}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm" title={t('radar.on_hint')}>
                   <input type="checkbox" data-testid={`radar-on-${id(r, i)}`} checked={r.enabled ?? true} onChange={(e) => setRow(i, { enabled: e.target.checked })} />{t('radar.on')}
                 </label>
                 <label className="flex items-center gap-2 text-sm">{t('radar.recipients')}
-                  <select className="input" data-testid={`radar-recipients-${id(r, i)}`} title={t('radar.recipients_hint')} value={r.recipients ?? 'matrix'} onChange={(e) => setRow(i, { recipients: e.target.value as 'matrix' | 'responsible' | 'both' })}>
+                  <Select className="input" data-testid={`radar-recipients-${id(r, i)}`} title={t('radar.recipients_hint')} value={r.recipients ?? 'matrix'} onChange={(e) => setRow(i, { recipients: e.target.value as 'matrix' | 'responsible' | 'both' })}>
                     <option value="matrix">{t('radar.rec_matrix')}</option>
                     <option value="responsible">{t('radar.rec_responsible')}</option>
                     <option value="both">{t('radar.rec_both')}</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm" title={t('radar.repeat_hint')}>{t('radar.repeat')}
                   <input type="number" min={0} max={365} className="input w-20" data-testid={`radar-repeat-${id(r, i)}`} value={r.repeat_days ?? 0} onChange={(e) => setRow(i, { repeat_days: Math.max(0, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} />
@@ -126,10 +127,10 @@ export function ExpiryRadar() {
         </ul>
         {free.length > 0 && (
           <label className="flex items-center gap-2 text-sm">{t('radar.add')}
-            <select className="input" data-testid="radar-add" value="" onChange={(e) => { if (e.target.value) addRow(e.target.value); }}>
+            <Select className="input" data-testid="radar-add" value="" onChange={(e) => { if (e.target.value) addRow(e.target.value); }}>
               <option value="">{t('radar.add_pick')}</option>
               {free.map((c) => <option key={c.register_key} value={c.register_key}>{(ar && c.name_ar) || c.name_en}</option>)}
-            </select>
+            </Select>
           </label>
         )}
         {dup && <p role="alert" className="text-sm text-lateInk" data-testid="radar-dup">{t('radar.dup')}</p>}

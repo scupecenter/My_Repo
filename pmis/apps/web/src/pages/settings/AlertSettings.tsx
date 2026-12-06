@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RULES_WITH_SEVERITY, SEVERITIES, useAlertSettings, useSetAlertSettings, type AlertSettings, type Severity } from '@/api/logs';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 const rank = (s: string | undefined) => SEVERITIES.indexOf((s ?? 'low') as Severity);
 const CIDR = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$|^[0-9a-f:]+\/\d{1,3}$/i;
@@ -39,16 +40,16 @@ export function AlertSettingsPanel() {
         {RULES_WITH_SEVERITY.map((r) => (
           <label key={r} className="flex items-center justify-between gap-2 text-sm">
             <span className="mono text-xs" dir="ltr">{r}</span>
-            <select className="input w-36" data-testid={`rules-sev-${r}`} value={v.sev[r] ?? 'medium'} onChange={(e) => setEdit({ ...v, sev: { ...v.sev, [r]: e.target.value as Severity } })}>
+            <Select className="input w-36" data-testid={`rules-sev-${r}`} value={v.sev[r] ?? 'medium'} onChange={(e) => setEdit({ ...v, sev: { ...v.sev, [r]: e.target.value as Severity } })}>
               {SEVERITIES.map((s) => <option key={s} value={s}>{t(`logs.sev_${s}`)}</option>)}
-            </select>
+            </Select>
           </label>))}
       </div>
       <p className="text-xs text-mute">{t('rules.mandatory')}</p>
       <label className="block text-sm font-semibold">{t('rules.floor')}
-        <select className="input mt-1 w-48 font-normal" data-testid="rules-floor" value={v.floor} onChange={(e) => setEdit({ ...v, floor: e.target.value as Severity })}>
+        <Select className="input mt-1 w-48 font-normal" data-testid="rules-floor" value={v.floor} onChange={(e) => setEdit({ ...v, floor: e.target.value as Severity })}>
           {SEVERITIES.map((s) => <option key={s} value={s}>{t(`logs.sev_${s}`)}</option>)}
-        </select></label>
+        </Select></label>
       <label className="block text-sm font-semibold">{t('rules.networks')}
         <textarea className="input mono mt-1 min-h-16 font-normal" dir="ltr" data-testid="rules-networks" value={v.nets} placeholder="10.20.0.0/16" onChange={(e) => setEdit({ ...v, nets: e.target.value })} />
         <span className="text-xs font-normal text-mute">{t('rules.networks_hint')}</span></label>

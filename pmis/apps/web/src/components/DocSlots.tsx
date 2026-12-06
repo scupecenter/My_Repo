@@ -13,6 +13,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { Select } from '@/components/Select';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -240,11 +241,11 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
               {rows.map((r, i) => (
                 <li key={`${r.file.name}-${i}`} className="flex flex-wrap items-center gap-2">
                   <span className="mono min-w-0 flex-1 truncate" title={r.file.name}>{r.file.name}</span>
-                  <select className="input w-64" aria-label={t('docs.choose_type', { name: r.file.name })} data-testid={`suggest-select-${i}`} value={r.slotId}
+                  <Select className="input w-64" aria-label={t('docs.choose_type', { name: r.file.name })} data-testid={`suggest-select-${i}`} value={r.slotId}
                     onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, slotId: e.target.value } : x)))}>
                     <option value="">{t('docs.skip')}</option>
                     {slots.map((s) => <option key={s.id} value={s.id}>{label(s)}</option>)}
-                  </select>
+                  </Select>
                 </li>
               ))}
             </ul>

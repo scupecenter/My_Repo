@@ -8,6 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Select } from '@/components/Select';
 
 const WEEKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
@@ -46,7 +47,7 @@ export function ForecastWindow() {
       </p>
       <label className="block text-sm">
         {t("forecastWindow.weeks")}
-        <select
+        <Select
           className="input mt-1 w-48"
           data-testid="forecast-window-weeks"
           value={cur}
@@ -57,7 +58,7 @@ export function ForecastWindow() {
               {d}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <UnsavedGuard
         scope="settings"

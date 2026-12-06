@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { ChoiceList } from './ChoiceList';
 import { type FilterCondition, type FilterField, type FilterOperator, type FilterSubGroup, type FilterTree, type FilterValue } from '@/api/views';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 /**
  * F3 (contract 0.15.31): the AND/OR filter builder of a list screen. Groups are combined with AND or OR, two levels at most (the root group
@@ -97,24 +98,24 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
     if (MULTI.includes(op)) {
       const sel = Array.isArray(c.value) ? c.value.map(String) : [];
       return (
-        <select multiple className="input min-h-16 w-48" aria-label={aria} data-testid={`${id}-value`} value={sel}
+        <Select multiple className="input min-h-16 w-48" aria-label={aria} data-testid={`${id}-value`} value={sel}
           onChange={(e) => onChange([...e.target.selectedOptions].map((o) => o.value))}>
           {f.options.map((o) => <option key={o.value} value={o.value}>{optLabel(f, o.value, lang)}</option>)}
-        </select>
+        </Select>
       );
     }
     return (
-      <select className="input w-44" aria-label={aria} data-testid={`${id}-value`} value={String(c.value ?? '')} onChange={(e) => onChange(e.target.value)}>
+      <Select className="input w-44" aria-label={aria} data-testid={`${id}-value`} value={String(c.value ?? '')} onChange={(e) => onChange(e.target.value)}>
         {f.options.map((o) => <option key={o.value} value={o.value}>{optLabel(f, o.value, lang)}</option>)}
-      </select>
+      </Select>
     );
   }
   if (f.type === 'bool') {
     return (
-      <select className="input w-28" aria-label={aria} data-testid={`${id}-value`} value={String(c.value ?? true)} onChange={(e) => onChange(e.target.value === 'true')}>
+      <Select className="input w-28" aria-label={aria} data-testid={`${id}-value`} value={String(c.value ?? true)} onChange={(e) => onChange(e.target.value === 'true')}>
         <option value="true">{t('filterBuilder.yes')}</option>
         <option value="false">{t('filterBuilder.no')}</option>
-      </select>
+      </Select>
     );
   }
   if (op === 'in_last_days' || op === 'in_next_days') {
@@ -125,11 +126,11 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
       const rel = !!v && typeof v === 'object';
       return (
         <span className="inline-flex items-center gap-1">
-          <select className="input w-auto" aria-label={t('filterBuilder.date_kind')} data-testid={`${id}-${sub}-kind`} value={rel ? 'rel' : 'fixed'}
+          <Select className="input w-auto" aria-label={t('filterBuilder.date_kind')} data-testid={`${id}-${sub}-kind`} value={rel ? 'rel' : 'fixed'}
             onChange={(e) => set(e.target.value === 'rel' ? { rel: 'today', offset: 0 } : '')}>
             <option value="fixed">{t('filterBuilder.fixed_date')}</option>
             <option value="rel">{t('filterBuilder.relative_date')}</option>
-          </select>
+          </Select>
           {rel
             ? <input type="number" min={-3650} max={3650} className="input w-20" aria-label={t('filterBuilder.offset_label')} data-testid={`${id}-${sub}-offset`}
                 value={(v as { offset?: number }).offset ?? 0} onChange={(e) => set({ rel: 'today', offset: Number(e.target.value) })} />
@@ -169,16 +170,16 @@ function ConditionRow({ c, fields, onChange, onRemove, id, screen }: { c: Filter
   const f = fields.find((x) => x.key === c.field);
   return (
     <li className="flex flex-wrap items-center gap-2" data-testid={id}>
-      <select className="input w-48" aria-label={t('filterBuilder.field')} data-testid={`${id}-field`} value={c.field}
+      <Select className="input w-48" aria-label={t('filterBuilder.field')} data-testid={`${id}-field`} value={c.field}
         onChange={(e) => { const nf = fields.find((x) => x.key === e.target.value); if (nf) onChange(newCondition(nf)); }}>
         {!f && <option value={c.field}>{c.field}</option>}
         {fields.map((x) => <option key={x.key} value={x.key}>{label(x, i18n.language, x.key)}</option>)}
-      </select>
+      </Select>
       {f && (
-        <select className="input w-40" aria-label={t('filterBuilder.operator')} data-testid={`${id}-operator`} value={c.operator}
+        <Select className="input w-40" aria-label={t('filterBuilder.operator')} data-testid={`${id}-operator`} value={c.operator}
           onChange={(e) => { const op = e.target.value as FilterOperator; onChange({ field: c.field, operator: op, value: defaultValue(f, op) }); }}>
           {f.operators.map((o) => <option key={o} value={o}>{t(`filterBuilder.op.${o}`)}</option>)}
-        </select>
+        </Select>
       )}
       {f && <ValueEditor c={c} f={f} id={id} screen={screen} onChange={(value) => onChange({ ...c, value })} />}
       <button type="button" className="btn px-2" aria-label={t('filterBuilder.remove_condition')} title={t('filterBuilder.remove_condition')} data-testid={`${id}-remove`} onClick={onRemove}><Trash2 size={14} aria-hidden /></button>

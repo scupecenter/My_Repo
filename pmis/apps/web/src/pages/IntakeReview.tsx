@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Select } from '@/components/Select';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { DraftRegion } from '@/components/DraftRegion';
@@ -53,9 +54,9 @@ export function IntakeReview() {
       <p className="text-sm text-mute">{t('tmap.review_hint')}</p>
       <form className="card grid gap-2 p-3 sm:grid-cols-[10rem_1fr_auto]" data-testid="intake-stage-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <label className="text-sm">{t('tmap.review_kind')}
-          <select className="input mt-1 w-full" data-testid="intake-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <Select className="input mt-1 w-full" data-testid="intake-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             {KINDS.map((k) => <option key={k} value={k}>{t(`tmap.tab_${k}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="text-sm">{t('tmap.review_names')}
           <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => setNames(e.target.value)} />

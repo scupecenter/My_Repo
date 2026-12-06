@@ -17,6 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { Select } from '@/components/Select';
 
 const split = (s: string) =>
   s
@@ -527,18 +528,18 @@ function BindColumn({ list }: { list: ListCatalogue }) {
     <div className="card space-y-2 p-4" data-testid="lists-bind">
       <h4 className="font-semibold">{t("lists.bind_title")}</h4>
       <div className="flex flex-wrap items-center gap-2">
-        <select className="input max-w-64" data-testid="lists-bind-register" aria-label={t("lists.bind_pick_register")} value={reg} onChange={(e) => { setReg(e.target.value); setField(""); }}>
+        <Select className="input max-w-64" data-testid="lists-bind-register" aria-label={t("lists.bind_pick_register")} value={reg} onChange={(e) => { setReg(e.target.value); setField(""); }}>
           <option value="">{t("lists.bind_pick_register")}</option>
           {(defs.data ?? []).map((d) => (
             <option key={d.register_key} value={d.register_key}>{d.name_en}</option>
           ))}
-        </select>
-        <select className="input max-w-64" data-testid="lists-bind-field" aria-label={t("lists.bind_pick_field")} value={field} disabled={!reg} onChange={(e) => setField(e.target.value)}>
+        </Select>
+        <Select className="input max-w-64" data-testid="lists-bind-field" aria-label={t("lists.bind_pick_field")} value={field} disabled={!reg} onChange={(e) => setField(e.target.value)}>
           <option value="">{t("lists.bind_pick_field")}</option>
           {listCols.map((c) => (
             <option key={c.code} value={c.code}>{c.label_en}</option>
           ))}
-        </select>
+        </Select>
         <input className="input max-w-64" data-testid="lists-bind-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={reason} onChange={(e) => setReason(e.target.value)} />
         <button type="button" className="btn btn-accent" data-testid="lists-bind-submit" disabled={!field || reason.trim().length < 3 || bind.isPending} onClick={submit}>
           {t("lists.bind_submit")}
@@ -782,7 +783,7 @@ function ListDialog({
             {err("/allow_other")}
             <label className="block text-sm font-semibold">
               {t("lists.value_type")}
-              <select
+              <Select
                 className="input mt-1 font-normal"
                 data-testid="lists-in-value_type"
                 value={f.value_type}
@@ -793,14 +794,14 @@ function ListDialog({
                     {t(`lists.type_${vt}`)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {err("/value_type")}
             {check("multi_select", t("lists.multi_select_hint"))}
             {err("/multi_select")}
             <label className="block text-sm font-semibold">
               {t("lists.parent_list")}
-              <select
+              <Select
                 className="input mt-1 font-normal"
                 data-testid="lists-in-parent_catalogue"
                 value={f.parent_catalogue}
@@ -812,14 +813,14 @@ function ListDialog({
                     {c.code}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {err("/parent_catalogue")}
             {dlg.kind === "edit-list" && (
               <>
                 <label className="block text-sm font-semibold">
                   {t("lists.status")}
-                  <select
+                  <Select
                     className="input mt-1 font-normal"
                     data-testid="lists-in-status"
                     value={f.status}
@@ -829,7 +830,7 @@ function ListDialog({
                     <option value="confirmed">
                       {t("lists.status_confirmed")}
                     </option>
-                  </select>
+                  </Select>
                 </label>
                 {err("/status")}
                 {check("is_active", t("lists.active"))}
@@ -856,7 +857,7 @@ function ListDialog({
             {list?.parent_catalogue && (
               <label className="block text-sm font-semibold">
                 {t("lists.parent_value")}
-                <select
+                <Select
                   className="input mt-1 font-normal"
                   data-testid="lists-in-parent_code"
                   value={f.parent_code}
@@ -868,7 +869,7 @@ function ListDialog({
                       {v.code}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             {err("/parent_code")}

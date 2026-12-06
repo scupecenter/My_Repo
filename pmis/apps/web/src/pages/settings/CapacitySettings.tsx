@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCapacitySettings, useSetCapacitySettings } from '@/api/settings';
@@ -100,9 +101,9 @@ export function CapacitySettings() {
               <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_1fr_6rem_auto]">
                 <input className="input" dir="ltr" maxLength={40} placeholder={t('capset.crew_id')} aria-label={t('capset.crew_id')} data-testid={`capset-crew-${i}-id`} disabled={ro} value={c.id} onChange={(e) => setCrew(i, { id: e.target.value })} />
                 <input className="input" maxLength={80} placeholder={t('capset.crew_name')} aria-label={t('capset.crew_name')} data-testid={`capset-crew-${i}-name`} disabled={ro} value={c.name} onChange={(e) => setCrew(i, { name: e.target.value })} />
-                <select className="input" aria-label={t('capset.region')} data-testid={`capset-crew-${i}-region`} disabled={ro} value={c.region_id} onChange={(e) => setCrew(i, { region_id: Number(e.target.value) })}>
+                <Select className="input" aria-label={t('capset.region')} data-testid={`capset-crew-${i}-region`} disabled={ro} value={c.region_id} onChange={(e) => setCrew(i, { region_id: Number(e.target.value) })}>
                   {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>)}
-                </select>
+                </Select>
                 <input type="number" min={1} max={200} className="input" aria-label={t('capset.crew_size')} title={t('capset.size_tip')} data-testid={`capset-crew-${i}-size`} disabled={ro} value={c.size} onChange={(e) => setCrew(i, { size: num(e.target.value) })} />
                 <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-crew-${i}-remove`} onClick={() => patch({ crews: v.crews.filter((_, j) => j !== i) })}><Trash2 size={15} aria-hidden /></button>
               </div>
@@ -129,9 +130,9 @@ export function CapacitySettings() {
           {v.efforts.map((e, i) => (
             <div key={i} className="grid gap-2 rounded-md border border-line p-2 sm:grid-cols-[1.4fr_1fr_6rem_auto]" data-testid={`capset-effort-${i}`}>
               <input className="input" dir="ltr" maxLength={60} placeholder={t('capset.task_code')} aria-label={t('capset.task_code')} data-testid={`capset-effort-${i}-code`} disabled={ro} value={e.task_code} onChange={(x) => setEffort(i, { task_code: x.target.value })} />
-              <select className="input" aria-label={t('capset.skill')} data-testid={`capset-effort-${i}-skill`} disabled={ro} value={e.skill} onChange={(x) => setEffort(i, { skill: x.target.value })}>
+              <Select className="input" aria-label={t('capset.skill')} data-testid={`capset-effort-${i}-skill`} disabled={ro} value={e.skill} onChange={(x) => setEffort(i, { skill: x.target.value })}>
                 {v.skills.filter((s) => CODE.test(s.code.trim())).map((s) => <option key={s.code} value={s.code}>{(ar && s.name_ar) || s.name_en}</option>)}
-              </select>
+              </Select>
               <input type="number" min={0.1} max={365} step={0.1} className="input" aria-label={t('capset.person_days')} title={t('capset.pd_tip')} data-testid={`capset-effort-${i}-days`} disabled={ro} value={e.person_days} onChange={(x) => setEffort(i, { person_days: num(x.target.value) })} />
               <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.remove')} data-testid={`capset-effort-${i}-remove`} onClick={() => patch({ efforts: v.efforts.filter((_, j) => j !== i) })}><Trash2 size={15} aria-hidden /></button>
             </div>
