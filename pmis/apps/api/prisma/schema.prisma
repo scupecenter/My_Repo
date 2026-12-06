@@ -741,6 +741,7 @@ model Site {
   QualityInspection    QualityInspection[]
   Issue                Issue[]
   ReadinessHandover    ReadinessHandover[]
+  siteReadiness        SiteReadiness?
   AsBuiltRecord        AsBuiltRecord[]
   custom               Json                   @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
@@ -2635,6 +2636,30 @@ model ReadinessHandover {
   @@index([region_id])
   @@index([custom], type: Gin)
   @@map("readiness_handover")
+}
+
+// 4273 (G10): the GECOL/HLC/handover readiness of a site, filled at write time by refresh_site_readiness (never typed by a person).
+model SiteReadiness {
+  site_id                      String    @id @db.Uuid
+  region_id                    Int
+  site                         Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade, onDelete: Cascade)
+  in_scope_gecol               Boolean   @default(false)
+  gecol_powered                Boolean   @default(false)
+  gecol_waiting_since          DateTime? @db.Date
+  gecol_no_record              Boolean   @default(false)
+  gecol_civil_ready_no_power   Boolean   @default(false)
+  in_scope_hlc                 Boolean   @default(false)
+  hlc_in_service               Boolean   @default(false)
+  hlc_waiting_since            DateTime? @db.Date
+  hlc_no_record                Boolean   @default(false)
+  hlc_installed_not_in_service Boolean   @default(false)
+  handover_ready               Boolean   @default(false)
+  handover_uplink_ready_date   DateTime? @db.Date
+  handover_power_safe          Boolean?
+  updated_at                   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([region_id])
+  @@map("site_readiness")
 }
 
 model AsBuiltRecord {
