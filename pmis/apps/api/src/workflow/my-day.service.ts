@@ -50,7 +50,7 @@ export class MyDayService {
           AND (t.ball_in_court_user_id IS NULL OR NOT wf_is_eligible(t.id, k.kind, t.ball_in_court_user_id))),
       false)`;
     const regions = await this.access.regions('sites', 'view');
-    const base: Prisma.Sql[] = [Prisma.sql`t.state IN ('open', 'entry', 'in_review', 'in_approval')`, Prisma.sql`k.kind IS NOT NULL`, mine];
+    const base: Prisma.Sql[] = [Prisma.sql`t.state IN ('open', 'entry', 'in_review', 'in_approval')`, Prisma.sql`k.kind IS NOT NULL`, mine, Prisma.sql`s.overall_status <> 'cancelled'`]; // SC-2: derived live from the site
     if (regions !== null) base.push(Prisma.sql`t.region_id = ANY(${regions}::int[])`);
     const noSites = regions !== null && regions.length === 0;
     const late = noSites ? 0 : await this.view.count(Prisma.join([...base, Prisma.sql`sl.colour = 'red'`], ' AND '));

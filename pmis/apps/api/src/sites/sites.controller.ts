@@ -82,6 +82,23 @@ export class SitesController {
     return this.sites.adminEdits(auth, id);
   }
 
+  /** Contract 0.15.4071 (migration 1591): what cancelling the site touches (SC-1, the warning on the Cancellation approval screen). */
+  @Get(':id/cancel-impact')
+  cancelImpact(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.sites.cancelImpact(auth, id);
+  }
+
+  /** Contract 0.15.4071 (migration 1591): a System Admin with the right sites.edit_site_code changes the Site ID (reason and step-up). */
+  @Post(':id/change-code')
+  @HttpCode(200)
+  async changeCode(
+    @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response,
+  ): Promise<Record<string, unknown>> {
+    const site = await this.sites.changeCode(auth, id, ifMatch, body);
+    res.setHeader('ETag', etagHeader(site.version as number));
+    return site;
+  }
+
   @Get(':id/tasks')
   tasks(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.sites.tasks(auth, id, query);
