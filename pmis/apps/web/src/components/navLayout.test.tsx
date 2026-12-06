@@ -211,14 +211,14 @@ describe('the side menu with a shared layout', () => {
     expect(screen.getByTestId('nav-editor')).toBeInTheDocument();
     expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'mail']);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals picked up: position 5 of 1111 in Work/);
+    expect(live()).toMatch(/Approvals picked up: position 5 of 12 in Work/);
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
-    expect(live()).toMatch(/Approvals: position 1 of 1111 in Work/);
+    expect(live()).toMatch(/Approvals: position 1 of 12 in Work/);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals dropped at position 1 of 11 in Work/);
+    expect(live()).toMatch(/Approvals dropped at position 1 of 12 in Work/);
     expect(editItems('work').slice(0, 4)).toEqual(['approvals', 'my_work', 'daily_plan', 'inbox']);
     expect(screen.getByTestId('nav-edit-handle-i:approvals')).toHaveFocus();
     // Escape puts a move back
