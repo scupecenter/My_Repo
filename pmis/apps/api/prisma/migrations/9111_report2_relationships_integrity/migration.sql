@@ -10,7 +10,7 @@
 -- R5 one-way relationships: direction/reciprocal columns + reciprocity report + declare door.
 -- R6 record links hardcoded VALUES: the default link catalogue moves to a table; the seed door
 --    reads the table, so adding a default link is data, not a code VALUES list.
--- R7 cancel: voiding a record notifies creator/ball holder (record_cancelled, outbound kind in
+-- R7 cancel: voiding a record notifies creator/ball holder and linked-record owners (record_cancelled, outbound kind in
 --    9110) while relationships.cancel_notify is on; orphan report door.
 -- R9 record site/task auto-link: a record with a task but no site inherits the task site/region.
 -- R10 user deactivate reassign: admin door moving open ball-in-court work to another active user
@@ -181,7 +181,32 @@ DECLARE rcpts uuid[];
 BEGIN
   IF NEW.state = 'voided' AND OLD.state <> 'voided' THEN
     IF coalesce((SELECT value #>> '{}' FROM public.settings WHERE key = 'relationships.cancel_notify'), 'true') = 'true' THEN
-      SELECT array_agg(DISTINCT u) INTO rcpts FROM unnest(ARRAY[NEW.created_by, OLD.ball_in_court_user_id]) u WHERE u IS NOT NULL;
+      -- creator/ball holder plus owners of records linked to/from the cancelled record (declared links)
+      SELECT array_agg(DISTINCT u) INTO rcpts FROM (
+        SELECT unnest(ARRAY[NEW.created_by, OLD.ball_in_court_user_id]) AS u
+        UNION
+        SELECT x.created_by FROM public.register_records x
+          JOIN public.register_links k ON k.is_active AND k.register_key = x.register_key
+         WHERE x.is_current AND x.state <> 'voided'
+           AND k.target_register = NEW.register_key
+           AND x.data ->> k.field_code IN (NEW.id::text, NEW.entity_id::text)
+        UNION
+        SELECT x.ball_in_court_user_id FROM public.register_records x
+          JOIN public.register_links k ON k.is_active AND k.register_key = x.register_key
+         WHERE x.is_current AND x.state <> 'voided'
+           AND k.target_register = NEW.register_key
+           AND x.data ->> k.field_code IN (NEW.id::text, NEW.entity_id::text)
+        UNION
+        SELECT x.created_by FROM public.register_links k
+          JOIN public.register_records x ON x.register_key = k.target_register AND x.is_current AND x.state <> 'voided'
+           AND (x.id::text = NEW.data ->> k.field_code OR x.entity_id::text = NEW.data ->> k.field_code)
+         WHERE k.is_active AND k.register_key = NEW.register_key AND coalesce(NEW.data ->> k.field_code, '') <> ''
+        UNION
+        SELECT x.ball_in_court_user_id FROM public.register_links k
+          JOIN public.register_records x ON x.register_key = k.target_register AND x.is_current AND x.state <> 'voided'
+           AND (x.id::text = NEW.data ->> k.field_code OR x.entity_id::text = NEW.data ->> k.field_code)
+         WHERE k.is_active AND k.register_key = NEW.register_key AND coalesce(NEW.data ->> k.field_code, '') <> ''
+      ) s WHERE u IS NOT NULL;
       IF rcpts IS NOT NULL THEN
         PERFORM public.notify('record_cancelled', 'register_record', NEW.id, rcpts,
           'Record cancelled / تم إلغاء سجل', NEW.void_reason, NULL);
