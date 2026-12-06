@@ -217,6 +217,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
+      // 2300 (N-125): corrective actions of incidents due soon or overdue (setting hse.incidents, off by default); same lock and transaction
+      const hse = (await tx.$queryRaw<{ n: number }[]>`SELECT hse_overdue_tick() AS n`)[0]?.n ?? 0;
+      if (hse > 0) counts = { ...counts, hseActions: Number(hse) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;
       return Object.values(counts).reduce((x, y) => x + Number(y), 0);
     });

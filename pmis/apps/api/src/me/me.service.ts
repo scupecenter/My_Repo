@@ -83,11 +83,16 @@ export class MeService {
    * Union over the active assignments (profiles of each, limited to the assignment's modules and regions) plus delegated
    * rights; scopes never cross (ADR 0003 item 1). A System Admin has everything.
    */
+  private async hseNavOn(): Promise<boolean> {
+    const r = await this.db.tx.$queryRaw<{ on: boolean }[]>`SELECT hse_enabled() AS "on"`;
+    return r[0]?.on === true;
+  }
+
   async effective(auth: AuthContext, assignments: AssignmentDto[]): Promise<EffectiveDto> {
     if (auth.state.isAdmin) {
       return {
         grants: ALL_ACTIONS.map((action) => ({ module_key: '*', action, region_ids: 'all' as const })),
-        nav: [...NAV_KEYS],
+        nav: [...NAV_KEYS, ...((await this.hseNavOn()) ? ['hse_incidents'] : [])],
         dashboard_tabs: ['cw', 'pmo', 'te'],
         matrix_levels: [{ module_key: '*', level: 'admin', region_ids: 'all' }],
       };
@@ -155,6 +160,8 @@ export class MeService {
     }
     // Messages are for every active user; Announcements for System Admins (above) and delegates of announcements.create.
     nav.add('messages');
+    // 2300 (N-125): the HSE incidents entry follows the incidents view right and shows only while the module is switched on in Settings
+    if (nav.has('incidents') && (await this.hseNavOn())) nav.add('hse_incidents');
     // Phase 4b: the inbox is for every active user; the status updates follow Sites; the workload and time-in-state view needs Reports as well as Sites.
     nav.add('inbox');
     if (nav.has('sites')) nav.add('status_updates');
