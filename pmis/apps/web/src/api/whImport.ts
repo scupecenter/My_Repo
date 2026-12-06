@@ -21,3 +21,14 @@ export const useSaveWhItemVariant = (itemId: string) => {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-variants', itemId] }); },
   });
 };
+
+// Receipt form (contract 0.15.3381)
+export type WhReceiptInput = components['schemas']['StockMovementInput'];
+export const lookupWhItem = (code: string) => api.get<{ item_id: string; item_code: string; via: 'code' | 'variant'; variant_code?: string }>('/warehouse/item-lookup', { query: { code } });
+export const useCreateWhReceipt = () => {
+  const qc = useQueryClient();
+  return useMutation<components['schemas']['StockMovement'], ApiError, WhReceiptInput>({
+    mutationFn: (body) => api.post('/warehouse/movements', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-movements'] }); void qc.invalidateQueries({ queryKey: ['wh-shipments'] }); void qc.invalidateQueries({ queryKey: ['wh-inbound-report'] }); },
+  });
+};
