@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { IntakeReview } from '@/pages/IntakeReview';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Button } from '@/components/ui';
 
 const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user', 'review'] as const;
 type Tab = (typeof TABS)[number];
@@ -49,7 +50,7 @@ function FieldsTab() {
     <section>
       <div className="mb-2 flex items-center gap-2">
         <p className="text-sm text-mute">{t('tmap.fields_hint')}</p>
-        {m.data.can_edit && <button className="btn btn-primary ms-auto px-2 py-1 text-xs" data-testid="tmap-add" onClick={() => setEdit({ field_type: 'text', read_only: false })}>{t('tmap.add')}</button>}
+        {m.data.can_edit && <Button priority="primary" className="ms-auto px-2 py-1 text-xs" data-testid="tmap-add" onClick={() => setEdit({ field_type: 'text', read_only: false })}>{t('tmap.add')}</Button>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm" data-testid="tmap-fields">
@@ -64,7 +65,7 @@ function FieldsTab() {
                 <td className="p-2 text-mute">{f.scenarios?.length ? f.scenarios.map((s) => t(`scenario.${s}`, { defaultValue: s })).join(', ') : t('tmap.all_scenarios')}</td>
                 <td className="p-2">{f.projection ? t(`tmap.proj_${f.projection}`) : '—'}</td>
                 <td className="p-2">{f.read_only ? t('tmap.grey') : t('tmap.typed')}</td>
-                <td className="p-2">{m.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-edit-${f.task_code}-${f.field_key}`} onClick={() => setEdit(f)}>{t('common.edit')}</button>}</td>
+                <td className="p-2">{m.data.can_edit && <Button className="px-2 py-1 text-xs" data-testid={`tmap-edit-${f.task_code}-${f.field_key}`} onClick={() => setEdit(f)}>{t('common.edit')}</Button>}</td>
               </tr>
             ))}
           </tbody>
@@ -128,9 +129,9 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
             </div>
           )}
           <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn" data-testid="tmap-test" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(true)}>{t('tmap.test')}</button>
-            <button className="btn btn-primary" data-testid="tmap-save" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(false)}>{t('common.save')}</button>
+            <Button  onClick={onClose}>{t('common.cancel')}</Button>
+            <Button  data-testid="tmap-test" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(true)}>{t('tmap.test')}</Button>
+            <Button priority="primary"  data-testid="tmap-save" disabled={reason.trim().length < 3 || save.isPending} onClick={() => run(false)}>{t('common.save')}</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -165,7 +166,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
                 <td className="p-2">{a.target_name ?? '—'}</td>
                 <td className="p-2"><span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span></td>
                 <td className="p-2 text-mute">{a.note ?? ''}</td>
-                <td className="p-2">{list.data.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button>}</td>
+                <td className="p-2">{list.data.can_edit && <Button className="px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</Button>}</td>
               </tr>
             ))}
           </tbody>
@@ -185,7 +186,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
           )}
           <label className="text-sm sm:col-span-2">{t('mi.reason')}<input className="input mt-1 w-full" data-testid="alias-reason" value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} /></label>
           {errs.length > 0 && <ul role="alert" className="list-disc ps-5 text-sm text-lateInk sm:col-span-2" data-testid="alias-errors">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
-          <div className="sm:col-span-2 flex justify-end"><button type="submit" className="btn btn-primary" data-testid="alias-save" disabled={!v.alias.trim() || v.reason.trim().length < 3 || save.isPending}>{t('common.save')}</button></div>
+          <div className="sm:col-span-2 flex justify-end"><Button priority="primary" type="submit"  data-testid="alias-save" disabled={!v.alias.trim() || v.reason.trim().length < 3 || save.isPending}>{t('common.save')}</Button></div>
         </form>
       )}
     </section>

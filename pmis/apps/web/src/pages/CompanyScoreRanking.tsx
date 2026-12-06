@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { useCompanyScoreRanking } from '@/api/companyScore';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
 import { MonthRanking } from '@/components/ScoreHistory';
+import { Button } from '@/components/ui';
 
 /** Company score ranking (K5): best first; a row opens the figures behind its score. A caller without the contractors view sees nothing. */
 export function CompanyScoreRanking() {
@@ -26,7 +27,7 @@ export function CompanyScoreRanking() {
                   <td className="p-2">{i + 1}</td>
                   <td className="p-2 font-semibold">{s.name}</td>
                   <td className="p-2"><span className="chip bg-card2" data-total={s.total ?? ''}>{s.total === null ? t('companyScore.no_data') : s.total}</span>{s.manual && <span className="chip ms-1 bg-card2">{t('companyScore.manual')}</span>}</td>
-                  <td className="p-2"><button className="btn" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button></td>
+                  <td className="p-2"><Button  data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</Button></td>
                 </tr>
                 {open === s.party_id && <tr><td colSpan={4} className="p-2"><CompanyScoreBody s={s} bound={q.data.adjust_bound} /></td></tr>}
               </Fragment>

@@ -6,6 +6,7 @@ import { useRegions } from "@/api/sites";
 import { ApiError } from "@/api/client";
 import { tripoliToday } from "@/lib/today";
 import { Card, num } from "./dashboardBits";
+import { StatusChip } from '@/components/ui';
 
 const PERIODS = [7, 30, 90] as const;
 const addDays = (iso: string, n: number) => new Date(new Date(`${iso}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
@@ -51,9 +52,9 @@ export function WarehouseStockCard() {
         <>
           <div className="mb-3 flex flex-wrap gap-2 text-sm" data-testid="dash-stock-totals">
             {(["received", "issued", "returned", "on_hand", "available"] as const).map((k) => (
-              <span key={k} className="chip border border-line" title={t(`dash.stock.hint_${k}`)} data-testid={`dash-stock-total-${k}`}>
+              <StatusChip tone="plain" key={k}  title={t(`dash.stock.hint_${k}`)} data-testid={`dash-stock-total-${k}`}>
                 {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(q.data.totals[k])}</b>
-              </span>
+              </StatusChip>
             ))}
           </div>
           <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.stock.title")}>
