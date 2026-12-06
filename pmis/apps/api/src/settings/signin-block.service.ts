@@ -67,7 +67,7 @@ export class SigninBlockService {
 
   /** GET /settings/signin-block/public (no session): only what the sign-in page shows while the block is on. */
   async publicConfig(ip: string | null): Promise<SigninBlockPublicDto> {
-    const wait = this.limiter.hit(`signin-block:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    const wait = await this.limiter.hit(`signin-block:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     const rows = await this.db.tx.$queryRaw<{ r: SigninBlockPublicDto }[]>(Prisma.sql`SELECT signin_block_public() AS r`);
     return rows[0]!.r;
