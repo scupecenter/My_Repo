@@ -380,7 +380,7 @@ BEGIN
   RETURN res;
 END $$;
 
--- data reset (0152): goals are company configuration (keep); a record's page is kept only when the record is kept.
+-- data reset (0152): goals are company configuration (keep); a record's page is kept only when the record is kept (the plan rows are (tbl, action, part, parts_expr) since 0152; the mixed list anchor is its closing line).
 DO $$
 DECLARE def text;
 BEGIN
@@ -393,13 +393,15 @@ BEGIN
     ELSE RAISE EXCEPTION 'data_reset_plan: the keep anchor was not found'; END IF;
   END IF;
   IF position('''record_pages''' IN def) = 0 THEN
-    IF position('  ) v(tbl, action, keep_where)' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the mixed list anchor was not found'; END IF;
-    def := replace(def, '  ) v(tbl, action, keep_where)',
-      E',\n    (''record_pages'', ''mixed'', ''entity_id IN (SELECT entity_id FROM pg_temp.reset_keep_entities)'')\n  ) v(tbl, action, keep_where)');
+    IF position('  ) m(tbl, action, part, parts_expr)' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the mixed list anchor was not found'; END IF;
+    def := replace(def, '  ) m(tbl, action, part, parts_expr)',
+      E',\n    (''record_pages'', ''mixed'', ''*'',\n     ''CASE WHEN EXISTS (SELECT 1 FROM pg_temp.reset_ent e WHERE e.entity_id = t.entity_id AND e.kept) THEN ''''{}''''::text[]''\n     '' ELSE coalesce((SELECT e.parts FROM pg_temp.reset_ent e WHERE e.entity_id = t.entity_id), ARRAY[''''sites'''']) END'')\n  ) m(tbl, action, part, parts_expr)');
   END IF;
   EXECUTE def;
 END $$;
 
+GRANT SELECT, UPDATE ON public.goals, public.goal_key_results, public.goal_links TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.record_pages TO pmis_reset_owner;
 ALTER TABLE public.goals OWNER TO pmis_definer;
 ALTER TABLE public.goal_key_results OWNER TO pmis_definer;
 ALTER TABLE public.goal_links OWNER TO pmis_definer;
