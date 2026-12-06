@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useWorkflowVersions } from '@/api/workflowEditor';
 import { RoadmapSection } from '@/components/RoadmapSection';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { QueryFallback } from '@/components/States';
 
 /**
@@ -21,18 +22,11 @@ export function SequenceSettings() {
     <section className="card space-y-3 p-4" data-testid="page-sequence">
       <h2 className="flex items-center gap-2 font-bold"><Lock size={18} aria-hidden />{t('studio.seq_title')}</h2>
       <p className="text-sm text-mute">{t('studio.seq_note')}</p>
-      <table className="w-full text-sm" data-testid="seq-versions">
-        <thead><tr className="text-start text-mute"><th className="text-start">{t('studio.seq_version')}</th><th className="text-start">{t('studio.seq_status')}</th><th className="text-start">{t('studio.lock_mode')}</th></tr></thead>
-        <tbody>
-          {items.map((v) => (
-            <tr key={v.version} data-testid={`seq-row-${v.version}`} className="border-t border-line">
-              <td className="mono py-2" dir="ltr">v{v.version}{v.is_current ? ` · ${t('studio.seq_live')}` : ''}</td>
-              <td>{v.status}</td>
-              <td data-testid={`seq-mode-${v.version}`} data-mode={(v as { lock_mode?: string }).lock_mode ?? 'strict'}>{mode((v as { lock_mode?: string }).lock_mode)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandardTable screen="settings-sequence-versions" testid="seq-versions" cols={([
+        { id: 'version', label: t('studio.seq_version'), w: 160, cell: (v) => <span className="mono" dir="ltr">v{v.version}{v.is_current ? ` · ${t('studio.seq_live')}` : ''}</span>, text: (v) => `v${v.version}` },
+        { id: 'status', label: t('studio.seq_status'), w: 120, cell: (v) => <>{v.status}</>, text: (v) => v.status },
+        { id: 'mode', label: t('studio.lock_mode'), w: 140, cell: (v) => <span data-testid={`seq-mode-${v.version}`} data-mode={(v as { lock_mode?: string }).lock_mode ?? 'strict'}>{mode((v as { lock_mode?: string }).lock_mode)}</span>, text: (v) => mode((v as { lock_mode?: string }).lock_mode) },
+      ] as StdCol<typeof items[number]>[])} rows={items} rowId={(v) => String(v.version)} rowTestId={(v) => `seq-row-${v.version}`} exportName="sequence-versions" noun="records" />
       <ul className="space-y-1 text-sm">
         <li><Link className="underline" to="/admin/settings/workflow/editor" data-testid="seq-link-editor">{t('studio.seq_edit')}</Link></li>
         <li><Link className="underline" to="/admin/settings/data/historical" data-testid="seq-link-historical">{t('studio.seq_historical')}</Link></li>
