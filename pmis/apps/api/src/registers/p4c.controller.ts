@@ -137,6 +137,12 @@ export class P4cController {
     return this.p4c.orderReceipts(auth, entityId);
   }
 
+  /** LNK-S3: the chain of one order (records linked to it, then to those, up to 3 steps). */
+  @Get('procurement/:entity_id/chain')
+  orderChain(@Auth() auth: AuthContext, @Param('entity_id') entityId: string) {
+    return this.p4c.orderChain(auth, entityId);
+  }
+
   /** 0324: the records linked to this record, in both directions. */
   @Get(':register_key/:entity_id/related')
   related(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Query() q: Record<string, unknown>) {
