@@ -51,7 +51,7 @@ export class ReportSharesController {
   @Public()
   @Get('public/reports/:token')
   async open(@Req() req: Request, @Param('token') token: string, @Res() res: Response): Promise<void> {
-    const wait = this.limiter.hit(`report-share:${req.ip ?? 'unknown'}`, PER_MINUTE);
+    const wait = await this.limiter.hit(`report-share:${req.ip ?? 'unknown'}`, PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     const html = await this.svc.open(token);
     res.setHeader('Cache-Control', 'no-store');
