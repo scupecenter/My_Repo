@@ -138,7 +138,7 @@ import type { ColDef, FitSample } from "@/lib/tablePrefs";
 import { applyRegSort, formatSort, parseSort, sortKeyOf, sortRankOf } from "@/lib/registerSort";
 import { useUiFeatures } from "@/api/uiFeatures";
 import { useGridGroups } from "@/api/uiGridGroups";
-import { buildGroupEntries, formatGroup, groupedSort, groupKeyOf, parseGroup, pathKey, rowGroupValue, type GroupEntry } from "@/lib/registerGroups";
+import { buildGroupEntries, sameGroup, formatGroup, groupedSort, groupKeyOf, parseGroup, pathKey, rowGroupValue, type GroupEntry } from "@/lib/registerGroups";
 import type { HeaderMenuItem } from "@/components/TableKit";
 import {
   EmptyState,
@@ -151,7 +151,7 @@ import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
+const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm", "grp"] as const;
 type RegisterView = RecordFilters & {
   advanced?: FilterTree;
   layout?: string;
@@ -165,6 +165,8 @@ type RegisterView = RecordFilters & {
   pvr?: string;
   pvc?: string;
   pvm?: string;
+  /** XL-7 g3: the row grouping of the list layout (`grp`, up to two column keys), kept with the view */
+  grp?: string;
 };
 const VIEW_EMPTY: RegisterView = {
   q: "",
@@ -181,6 +183,7 @@ const VIEW_EMPTY: RegisterView = {
   pvr: "",
   pvc: "",
   pvm: "",
+  grp: "",
 };
 // P10: the saved-views control (and its share dialog, people picker and role/group queries) loads on its own, after the records, so it never
 // delays the first paint of the list.
@@ -463,6 +466,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   });
   const closed = new Set(foldMap[formatGroup(grp)] ?? []);
   const setClosed = (next: Set<string>) => {
+    setSel(null); // a fold hides rows: the range selection (rows of one group) ends with it
     const m = { ...foldMap, [formatGroup(grp)]: [...next] };
     setFoldMap(m);
     try { localStorage.setItem(`reg-group:${key}`, JSON.stringify(m)); } catch { /* private mode: the fold lasts for this visit */ }
@@ -985,7 +989,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
 
   // 0.15.1380 (grid Excel c1): the selected rectangle (rows of the loaded page by the visible columns). The selection lives
   // on the loaded page only: the list pages at 100, server-sorted, so there are no cross-page ranges.
-  const rangeEdit = tbl.display.rangeedit && !grouped; // ranges stay off while rows are grouped (spec: no range across a group header)
+  const rangeEdit = tbl.display.rangeedit;
   const rect: CellRect | null = sel
     ? { r0: Math.min(sel.a.r, sel.b.r), r1: Math.max(sel.a.r, sel.b.r), c0: Math.min(sel.a.c, sel.b.c), c1: Math.max(sel.a.c, sel.b.c) }
     : null;
@@ -1147,6 +1151,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 pvm: layout === "pivot" ? (sp.get("pvm") ?? "") : "",
                 calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
                 tl: layout === "timeline" ? (sp.get("tl") ?? "") : "",
+                grp: layout === "list" ? formatGroup(grp) : "",
                 ...(advTree ? { advanced: advTree } : {}),
               }}
               empty={VIEW_EMPTY}
@@ -1268,6 +1273,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       onChange={(e) => {
                         const v = e.target.value;
                         const next = lv === 0 ? (v ? [v, ...grp.slice(1).filter((x) => x !== v)] : []) : [grp[0]!, ...(v && v !== grp[0] ? [v] : [])];
+                        setSel(null);
                         setParams({ grp: formatGroup(next) });
                       }}
                     >
@@ -1733,7 +1739,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             onMouseDown={(e) => {
                               if (!rangeEdit || e.button !== 0) return;
                               // c1: click anchors the selection, shift-click extends it; the text selection of a shift-click is suppressed
-                              if (e.shiftKey && sel) { e.preventDefault(); setSel({ a: sel.a, b: { r: i, c: ci } }); }
+                              if (e.shiftKey && sel && (!grouped || sameGroup(items[sel.a.r]!, items[i]!, grp))) { e.preventDefault(); setSel({ a: sel.a, b: { r: i, c: ci } }); }
                               else setSel({ a: { r: i, c: ci }, b: { r: i, c: ci } });
                             }}
                             className={`min-w-0 px-2 ${p.className} ${vis.bar ? "relative" : ""} ${rangeEdit && inRect(i, ci) ? "ring-1 ring-inset ring-accent bg-accent/5" : ""}`}
