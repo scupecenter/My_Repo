@@ -199,8 +199,6 @@ claude_md_line,first_words,new_location,overlap
 218,  - Partial exports keep the Master sheet and column layout ,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 220,## Still open,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 221,"- The documents for stages 4 to 10: seeded, to be reviewed i",pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
-222,- Real names per role: entered after go-live.,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
-223,- The final Company brand.,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 225,## Default stack (change only through an ADR by tech-lead),pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 226,"- Web: React 18, TypeScript, Vite, Tailwind with Radix/shadc",pmis/docs/adr/0001-stack-and-monorepo.md:17,0.62
 227,- API: NestJS (TypeScript) with a PostgreSQL 16 database thr,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
