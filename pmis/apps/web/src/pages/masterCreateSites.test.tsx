@@ -61,6 +61,21 @@ describe('the Master import apply dialog: create the missing sites (0.15.73)', (
     expect(within(out).getByTestId('mi-outcome-sites-skipped')).toHaveTextContent('Row 8 (XX-0008): The delivery scenario is required.');
   });
 
+  it('valid_rows_only: the outcome lists each skipped row with its reason code (m005)', async () => {
+    await signIn('pm'); await stepUpDone();
+    const run = await api.get<Run>('/master-import/runs/run-0001');
+    server.use(http.post(`${API_BASE}/master-import/runs/:id/apply`, async () => HttpResponse.json({ ...run, status: 'applied', version: 2, apply_mode: 'submit', apply_reason: 'Valid rows',
+      outcome: { batches: [], valid_rows_only: true, skipped_rows: [{ batch_id: 'b1', row_no: 9, key: 'XX-0009', code: 'formula_not_allowed', message: 'Cells must hold values, not formulas.' }] } })));
+    const u = userEvent.setup();
+    page();
+    await u.click(await screen.findByTestId('mi-run-run-0001'));
+    await u.click(await screen.findByTestId('mi-apply'));
+    await u.type(await screen.findByTestId('mi-apply-reason'), 'Valid rows');
+    await u.click(screen.getByTestId('mi-apply-confirm'));
+    const out = await screen.findByTestId('mi-outcome-skipped-rows');
+    expect(within(out).getByTestId('mi-outcome-skipped-row')).toHaveTextContent('Row 9 (XX-0009): formula_not_allowed');
+  });
+
   it('without the box ticked, sends the apply exactly as before', async () => {
     await signIn('pm'); await stepUpDone();
     let body: Record<string, unknown> | null = null;

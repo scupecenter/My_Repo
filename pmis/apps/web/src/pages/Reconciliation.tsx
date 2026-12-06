@@ -296,7 +296,8 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
   const batches = o.batches ?? [];
   const skipped = ((o.skipped ?? []) as { sheet?: string; ref?: string; reason?: string; detail?: string }[]).filter((s) => s.sheet !== 'Master');
   const cs = o.create_sites;
-  if (!batches.length && !skipped.length && !cs) return null;
+  const skippedRows = o.skipped_rows ?? [];
+  if (!batches.length && !skipped.length && !cs && !skippedRows.length) return null;
   return (
     <section className="card p-3 text-sm" aria-labelledby="mi-outcome-title" data-testid="mi-outcome">
       <h3 id="mi-outcome-title" className="mb-2 font-semibold">{t('mi.outcome_title')}</h3>
@@ -327,6 +328,14 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
           ))}
         </tbody>
       </table>
+      {skippedRows.length > 0 && (
+        <div className="mt-2" data-testid="mi-outcome-skipped-rows">
+          <h4 className="font-semibold">{t('mi.outcome_skipped_rows_title')}</h4>
+          <ul className="list-disc ps-5 text-mute">
+            {skippedRows.map((x, i) => <li key={i} data-testid="mi-outcome-skipped-row">{t('mi.outcome_skipped_rows_item', { row: x.row_no ?? '', key: x.key ?? '', reason: x.code ?? x.message ?? '' })}</li>)}
+          </ul>
+        </div>
+      )}
       {skipped.length > 0 && (
         <ul className="mt-2 list-disc ps-5 text-mute" data-testid="mi-outcome-skipped">
           {skipped.map((s, i) => <li key={i}>{t('mi.outcome_sheet_skipped', { sheet: s.sheet ?? s.ref ?? '', reason: s.detail ?? s.reason ?? '' })}</li>)}
