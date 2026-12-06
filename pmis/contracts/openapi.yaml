@@ -28766,6 +28766,8 @@ components:
           allOf:
             - $ref: '#/components/schemas/AssignmentPatch'
             - type: object
+              properties:
+                permission_level: { $ref: '#/components/schemas/PermissionLevel' }
               required: [permission_level]
         reason: { $ref: '#/components/schemas/Reason' }
         dry_run: { type: boolean, default: false }
