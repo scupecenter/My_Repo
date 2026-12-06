@@ -163,3 +163,23 @@ describe('register columns (0.15.103): the default value of a column', () => {
     expect(columnDefaults(REGISTER_DEFS.find((d) => d.register_key === 'gecol'))).toEqual({});
   });
 });
+
+describe('register columns (1002, UX-4): the show-if rule of a column', () => {
+  it('is admin only, is set from the column list, reaches the register definition and can be cleared', async () => {
+    await signIn('engineer');
+    expect(await errCode(api.put('/registers/gecol/fields/remark/show-if', { body: { rule: { states: ['entry'] }, reason: 'Show it in entry only' } }))).toBe('403:action_forbidden');
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await u.click(await screen.findByTestId('regcols-showif-edit-remark'));
+    const dlg = await screen.findByTestId('column-showif');
+    await u.click(within(dlg).getByTestId('showif-state-entry'));
+    await u.type(within(dlg).getByTestId('column-showif-reason'), 'Owner asked for a rule');
+    await u.click(within(dlg).getByTestId('column-showif-submit'));
+    await waitFor(() => expect(screen.getByTestId('regcols-showif-remark')).toHaveTextContent('entry'));
+    const { REGISTER_DEFS } = await import('@/mocks/registersData');
+    expect((REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields.find((f) => f.code === 'remark') as { show_if?: unknown }).show_if).toEqual({ states: ['entry'] });
+    await api.put('/registers/gecol/fields/remark/show-if', { body: { rule: null, reason: 'Not needed any more' } });
+    expect((REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields.find((f) => f.code === 'remark') as { show_if?: unknown }).show_if).toBeUndefined();
+  });
+});

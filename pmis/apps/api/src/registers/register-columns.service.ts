@@ -48,6 +48,12 @@ const fieldBase = {
 const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z.enum(COLUMN_TYPES), new_list: newList.optional(), reason }).strict();
 const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason, ...fieldBase }).strict();
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
+const showIfRule = z.object({
+  when: z.array(z.object({ field: code, op: z.enum(['eq', 'ne', 'in', 'filled', 'empty']), value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.union([z.string().max(200), z.number()])).max(50)]).optional() }).strict()).max(10).optional(),
+  states: z.array(z.enum(['new', 'entry', 'in_review', 'in_approval', 'approved', 'voided'])).min(1).optional(),
+  roles: z.array(z.string().min(1).max(100)).min(1).max(30).optional(),
+}).strict();
+const showIfBody = z.object({ rule: showIfRule.nullable(), reason }).strict();
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
@@ -147,6 +153,13 @@ export class RegisterColumnsService {
     const b = parse(defaultBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_default_set(${key}::text, ${field}::text, ${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** 1002 (UX-4): the display-only show-if rule of a column (null clears it). The server never reads it for validation, rights, saving or export. */
+  async setShowIf(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(showIfBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_show_if_set(${key}::text, ${field}::text, ${JSON.stringify(b.rule)}::jsonb, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
   /** 0.15.731 (B3): the prefill_from_last flag of a column; the register form prefills the column from the latest record of the chosen site on a new record (never applied by the server). */
