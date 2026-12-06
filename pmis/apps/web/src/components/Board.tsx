@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { useState, type DragEvent, type ReactNode } from 'react';
 import type { CardSize } from '@/lib/tablePrefs';
+import { StatusChip } from '@/components/ui';
 
 /** V6 (0.15.574): the card size of the board (Display option of the screen): the cell air and the card list's spacing and base text. */
 export const CARD_SIZE_CLASS: Record<CardSize, { cell: string; list: string }> = {
@@ -55,7 +56,7 @@ export function BoardGrid<C>({ columns, lanes, showLanes, cell, card, cardKey, t
         {columns.map((c) => (
           <div key={c.key} data-testid={`board-col-${c.key}`} data-over-wip={c.wip?.over || undefined}
             className={`sticky top-0 z-10 rounded-md border p-2 text-sm ${c.wip?.over ? 'border-waitInk bg-waitBg' : 'border-line bg-card2'}`}>
-            <div className="flex items-center gap-2 font-semibold"><span className="truncate">{c.name}</span><span className="chip ms-auto border border-line" data-testid={`board-col-count-${c.key}`}>{c.count}</span></div>
+            <div className="flex items-center gap-2 font-semibold"><span className="truncate">{c.name}</span><StatusChip className="ms-auto" data-testid={`board-col-count-${c.key}`}>{c.count}</StatusChip></div>
             {c.wip && (
               <div className={`mt-1 flex items-center gap-1 text-xs ${c.wip.over ? 'text-waitInk' : 'text-mute'}`} data-testid={`board-col-wip-${c.key}`} role={c.wip.over ? 'note' : undefined}>
                 {c.wip.over && <AlertTriangle size={12} aria-hidden />}{c.wip.text}

@@ -17,7 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { Button, Switch } from '@/components/ui';
+import { Button, StatusChip, Switch } from '@/components/ui';
 
 const split = (s: string) =>
   s
@@ -154,12 +154,11 @@ export function Lists() {
                       {t(`lists.status_${c.status}`)}
                     </span>
                     {c.critical && (
-                      <span
-                        className="chip ms-1 bg-lateBg text-lateInk"
-                        data-testid={`lists-critical-${c.code}`}
-                      >
+                      <StatusChip
+ tone="late" className="ms-1"
+ data-testid={`lists-critical-${c.code}`}>
                         {t("lists.critical")}
-                      </span>
+                      </StatusChip>
                     )}
                     {c.allow_other && (
                       <span className="chip ms-1 bg-card2">
@@ -188,9 +187,9 @@ export function Lists() {
                       </span>
                     )}
                     {!c.is_active && (
-                      <span className="chip ms-1 bg-lockBg text-lockInk">
+                      <StatusChip tone="lock" className="ms-1">
                         {t("lists.inactive")}
-                      </span>
+                      </StatusChip>
                     )}
                   </td>
                   <td className="p-2 text-end mono">
@@ -219,13 +218,12 @@ export function Lists() {
               <span className="mono text-sm text-mute">{cur.code}</span>
             </h3>
             {cur.critical && cur.values.every((v) => !v.is_active) && (
-              <span
-                role="alert"
-                className="chip bg-lateBg text-lateInk"
-                data-testid="lists-blocking"
-              >
+              <StatusChip
+ role="alert"
+ tone="late"
+ data-testid="lists-blocking">
                 {t("lists.blocking")}
-              </span>
+              </StatusChip>
             )}
             <Button className="ms-auto"
               data-testid="lists-edit"
@@ -305,9 +303,9 @@ export function Lists() {
                     {!mirrored(cur) && <span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`lists-grip-${v.code}`} onDragStart={(e) => { setDrag(v.id); const tr = e.currentTarget.closest("tr"); if (tr) e.dataTransfer.setDragImage?.(tr, 0, 0); }}><GripVertical size={14} aria-hidden /></span>}
                     {v.code}
                     {!v.is_active && (
-                      <span className="chip ms-1 bg-lockBg text-lockInk">
+                      <StatusChip tone="lock" className="ms-1">
                         {t("lists.inactive")}
-                      </span>
+                      </StatusChip>
                     )}
                     {v.is_default && (
                       <span

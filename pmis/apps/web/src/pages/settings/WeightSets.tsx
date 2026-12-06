@@ -23,7 +23,7 @@ import { DateInput } from '@/components/DateInput';
 import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -681,9 +681,9 @@ export function WeightSets() {
                     {t(`rules.status_${w.status}`)}
                   </span>
                   {w.is_active && (
-                    <span className="chip ms-1 bg-doneBg text-doneInk">
+                    <StatusChip tone="done" className="ms-1">
                       {t("rules.current")}
-                    </span>
+                    </StatusChip>
                   )}
                 </td>
                 <td className="mono p-2 text-xs">

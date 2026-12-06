@@ -5,7 +5,7 @@ import { dueSchedules, useGeneratePmDraft, usePmSchedules } from "@/api/pmSchedu
 import { useMe } from "@/api/hooks";
 import { useToast } from "@/components/Toast";
 import { errText } from "@/components/FormDialog";
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * Due preventive-maintenance schedules of one register (contract 0.15.161). Nothing is created by a timer: a person who may create records here presses
@@ -29,7 +29,7 @@ export function PmDuePanel({ registerKey, onCreated }: { registerKey: string; on
       <ul className="space-y-1.5">
         {due.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid={`pm-due-${s.id}`}>
-            <span>{(ar && s.name_ar) || s.name_en} <span className="chip bg-waitBg text-waitInk tnum" dir="ltr">{s.next_due}</span></span>
+            <span>{(ar && s.name_ar) || s.name_en} <StatusChip tone="wait" className="tnum" dir="ltr">{s.next_due}</StatusChip></span>
             <Button data-testid={`pm-create-${s.id}`} disabled={gen.isPending}
               onClick={() => gen.mutate(s.id, { onSuccess: (r) => { toast(t("pm.created")); onCreated?.(r.record_id); }, onError: (e) => toast(errText(e, t), "err") })}>
               {t("pm.create_draft")}

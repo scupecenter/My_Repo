@@ -13,7 +13,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const HEALTH = ['on_track', 'at_risk', 'off_track'] as const;
 const TONE: Record<StatusHealth, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
@@ -36,7 +36,7 @@ export function RegionHealthBoard() {
               <b>{name(r.region_id)}</b>
               {r.health
                 ? <span className={`chip ${TONE[r.health as StatusHealth]}`} data-testid={`region-health-chip-${r.region_id}`}>{t(`weekly.health_${r.health}`)}</span>
-                : <span className="chip bg-waitBg text-waitInk" data-testid={`region-health-chip-${r.region_id}`}>{t('weekly.missing_update')}</span>}
+                : <StatusChip tone="wait" data-testid={`region-health-chip-${r.region_id}`}>{t('weekly.missing_update')}</StatusChip>}
             </div>
             <p className="mt-1 line-clamp-2 text-sm text-mute" data-testid={`region-health-summary-${r.region_id}`}>{r.summary ?? t('weekly.missing_hint')}</p>
           </li>

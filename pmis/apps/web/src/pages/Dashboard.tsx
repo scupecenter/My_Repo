@@ -109,7 +109,7 @@ import {
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { NoAccess } from "./dashboardNoAccess";
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -1687,7 +1687,7 @@ export function Dashboard() {
                         <b>{t("dash.attention.title")}</b>
                         {lateN > 0 && <Link className="chip bg-lateBg text-lateInk" data-testid="dash-attn-late" to={sites({ bucket: "late" })}>{t("dash.attention.late", { n: lateN })}</Link>}
                         {issuesN > 0 && <Link className="chip bg-waitBg text-waitInk" data-testid="dash-attn-issues" to="/registers/issues">{t("dash.attention.issues", { n: issuesN })}</Link>}
-                        {actNow > 0 && <span className="chip bg-lateBg text-lateInk" data-testid="dash-attn-decisions">{t("dash.attention.decisions", { n: actNow })}</span>}
+                        {actNow > 0 && <StatusChip tone="late" data-testid="dash-attn-decisions">{t("dash.attention.decisions", { n: actNow })}</StatusChip>}
                       </section>
                     );
                   })()}
@@ -2116,18 +2116,17 @@ export function Dashboard() {
                                   ({num(Number(c.weight.toFixed(1)))}%)
                                 </span>
                                 {c.draft && (
-                                  <span
-                                    className="chip ms-1 bg-waitBg text-waitInk text-xs"
-                                    data-testid={`dash-health-draft-${c.code}`}
-                                  >
+                                  <StatusChip
+ tone="wait" className="ms-1 text-xs"
+ data-testid={`dash-health-draft-${c.code}`}>
                                     {t("dash.health.draft_factor")}
-                                  </span>
+                                  </StatusChip>
                                 )}
                               </span>
                               {c.excluded ? (
-                                <span className="chip bg-lockBg text-lockInk">
+                                <StatusChip tone="lock">
                                   {t("dash.health.excluded")}
-                                </span>
+                                </StatusChip>
                               ) : (
                                 <b className="tnum">
                                   {c.value === null
@@ -2163,9 +2162,9 @@ export function Dashboard() {
                               {a.measured ? (
                                 <b className="tnum">{pct(a.progress_pct)}</b>
                               ) : (
-                                <span className="chip bg-lockBg text-lockInk">
+                                <StatusChip tone="lock">
                                   {t("dash.ps.no_data")}
-                                </span>
+                                </StatusChip>
                               )}
                             </div>
                             <Bar
@@ -2385,26 +2384,26 @@ export function Dashboard() {
                         className="mb-2 flex flex-wrap gap-2 text-sm"
                         data-testid="dash-sla-totals"
                       >
-                        <span className="chip bg-doneBg text-doneInk">
+                        <StatusChip tone="done">
                           {t("dash.sla.on_time")}{" "}
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_on_time}
                           </b>
                           {cmpChip("dash-sla-on-time-change", d.sla.totals.open_on_time, pd?.sla.totals.open_on_time, "", true)}
-                        </span>
-                        <span className="chip bg-waitBg text-waitInk">
+                        </StatusChip>
+                        <StatusChip tone="wait">
                           {t("dash.sla.at_risk")}{" "}
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_at_risk}
                           </b>
                           {cmpChip("dash-sla-at-risk-change", d.sla.totals.open_at_risk, pd?.sla.totals.open_at_risk, "", false)}
-                        </span>
-                        <span className="chip bg-lateBg text-lateInk">
+                        </StatusChip>
+                        <StatusChip tone="late">
                           {t("dash.sla.late")}{" "}
                           <b className="ms-1 tnum">{d.sla.totals.open_late}</b>
                           {cmpChip("dash-sla-late-change", d.sla.totals.open_late, pd?.sla.totals.open_late, "", false)}
-                        </span>
-                        <span className="chip border border-line">
+                        </StatusChip>
+                        <StatusChip>
                           {t("dash.sla.completed")}{" "}
                           <b className="ms-1 tnum">
                             {d.sla.totals.completed_on_time}
@@ -2414,7 +2413,7 @@ export function Dashboard() {
                             {d.sla.totals.completed_on_time +
                               d.sla.totals.completed_late}
                           </b>
-                        </span>
+                        </StatusChip>
                       </div>
                       {d.sla.by_stage.length === 0 ? (
                         <p className="text-mute">{t("dash.sla.none")}</p>
@@ -2454,9 +2453,9 @@ export function Dashboard() {
                                 </Link>{" "}
                                 {x.task_code} · {x.task_name}
                               </span>
-                              <span className="chip bg-lateBg text-lateInk">
+                              <StatusChip tone="late">
                                 {t("dash.sla.days_late", { n: x.days_late_wd })}
-                              </span>
+                              </StatusChip>
                             </li>
                           ))}
                         </ol>
@@ -2474,13 +2473,12 @@ export function Dashboard() {
                       title={t("dash.gates.title")}
                       testid="dash-gates"
                       aside={
-                        <span
-                          className="chip border border-line tnum"
-                          data-testid="dash-gates-total"
-                        >
+                        <StatusChip
+ className="tnum"
+ data-testid="dash-gates-total">
                           {d.gates.blocked_total ?? na()}
                           {cmpChip("dash-gates-total-change", d.gates.blocked_total, pd?.gates.blocked_total, "", false)}
-                        </span>
+                        </StatusChip>
                       }
                     >
                       {d.gates.status === "historically_unavailable" ? (
@@ -2570,30 +2568,28 @@ export function Dashboard() {
                       ) : (
                         <>
                           <div className="mb-2 flex flex-wrap gap-2 text-sm">
-                            <span
-                              className="chip border border-line"
-                              data-testid="dash-issues-open"
-                            >
+                            <StatusChip
+ 
+ data-testid="dash-issues-open">
                               {t("dash.issues.open")}{" "}
                               <b className="ms-1 tnum">{num(d.issues.open_total)}</b>
                               {cmpChip("dash-issues-open-change", d.issues.open_total, pd?.issues?.open_total, "", false)}
-                            </span>
-                            <span
-                              className="chip border border-line"
-                              data-testid="dash-issues-sites"
-                            >
+                            </StatusChip>
+                            <StatusChip
+ 
+ data-testid="dash-issues-sites">
                               {t("dash.issues.sites")}{" "}
                               <b className="ms-1 tnum">
                                 {num(d.issues.sites_with_open_issue)}
                               </b>
                               {cmpChip("dash-issues-sites-change", d.issues.sites_with_open_issue, pd?.issues?.sites_with_open_issue, "", false)}
-                            </span>
+                            </StatusChip>
                             {d.issues.oldest_age_wd != null && (
-                              <span className="chip border border-line">
+                              <StatusChip>
                                 {t("dash.issues.oldest", {
                                   n: d.issues.oldest_age_wd,
                                 })}
-                              </span>
+                              </StatusChip>
                             )}
                           </div>
                           <div
@@ -2754,12 +2750,11 @@ export function Dashboard() {
                       title={t("dash.delay.title")} basisNote={basisNote("dated")}
                       testid="dash-delay"
                       aside={
-                        <span
-                          className="chip bg-waitBg text-waitInk"
-                          data-testid="dash-delay-draft"
-                        >
+                        <StatusChip
+ tone="wait"
+ data-testid="dash-delay-draft">
                           {t("dash.delay.draft")}
-                        </span>
+                        </StatusChip>
                       }
                     >
                       {d.delay.items.length === 0 ? (
@@ -2993,9 +2988,9 @@ function RegionHealthCard({ d }: { d: Dash }) {
                     {t(`weekly.health_${r.health}`)}
                   </span>
                 ) : (
-                  <span className="chip bg-waitBg text-waitInk" data-testid={`dash-region-health-chip-${r.region_id}`}>
+                  <StatusChip tone="wait" data-testid={`dash-region-health-chip-${r.region_id}`}>
                     {t("weekly.missing_update")}
-                  </span>
+                  </StatusChip>
                 )}
               </li>
             ))}

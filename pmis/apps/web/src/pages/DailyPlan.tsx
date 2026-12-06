@@ -31,7 +31,7 @@ import {
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const SCREEN = 'daily-plan';
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);
@@ -182,8 +182,8 @@ export function DailyPlan() {
               <b>{regionName(p)}</b>
               <span className="text-mute">{t('dailyPlan.count', { count: p.row_count })}</span>
               {p.locked
-                ? <span className="chip bg-lockBg text-lockInk" data-testid={`daily-plan-locked-${p.region_id}`}><Lock size={12} aria-hidden />{t(p.lock_kind === 'auto' ? 'dailyPlan.locked_auto' : 'dailyPlan.locked', { name: p.locked_by?.display_name ?? '' })}</span>
-                : p.reason_missing_count > 0 && <span className="chip bg-lateBg text-lateInk">{t('dailyPlan.reasons_missing', { count: p.reason_missing_count })}</span>}
+                ? <StatusChip tone="lock" data-testid={`daily-plan-locked-${p.region_id}`}><Lock size={12} aria-hidden />{t(p.lock_kind === 'auto' ? 'dailyPlan.locked_auto' : 'dailyPlan.locked', { name: p.locked_by?.display_name ?? '' })}</StatusChip>
+                : p.reason_missing_count > 0 && <StatusChip tone="late">{t('dailyPlan.reasons_missing', { count: p.reason_missing_count })}</StatusChip>}
               {p.can_lock && <Button className="px-2 py-1 text-xs" data-testid={`daily-plan-lock-${p.region_id}`} onClick={() => setLocking(p)}><Lock size={12} aria-hidden />{t('dailyPlan.lock')}</Button>}
               {p.can_unlock && <Button className="px-2 py-1 text-xs" data-testid={`daily-plan-unlock-${p.region_id}`} onClick={() => setUnlocking(p)}><LockOpen size={12} aria-hidden />{t('dailyPlan.unlock')}</Button>}
               {admin && p.plan_id && <EntityLockButton kind="daily_plan" id={p.plan_id} testid={`daily-plan-entity-lock-${p.region_id}`} />}
@@ -219,7 +219,7 @@ export function DailyPlan() {
                           {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
                           {id === 'site_code' && <TripDots siteId={r.site_id} testid={`daily-plan-dots-${r.site_code}`} />}
                           {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}
-                          {id === 'reason' && r.reason_missing && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`daily-plan-reason-missing-${r.site_code}`}>{t('dailyPlan.reason_needed')}</span>}
+                          {id === 'reason' && r.reason_missing && <StatusChip tone="late" className="ms-1" data-testid={`daily-plan-reason-missing-${r.site_code}`}>{t('dailyPlan.reason_needed')}</StatusChip>}
                         </td>
                       );
                     })}

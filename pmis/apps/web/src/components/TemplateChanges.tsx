@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTemplateChanges, type TemplateChanges } from '@/api/registers';
 import { Tip } from './Tip';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const day = (iso?: string | null) => (iso ? iso.slice(0, 10) : '');
 
@@ -71,7 +71,7 @@ export function TemplateVersionNotice({ templateId }: { templateId: string }) {
   return (
     <div className="rounded-md bg-card2 p-2 text-sm" data-testid="tpl-version-notice" data-version={c.to}>
       <p className="flex flex-wrap items-center gap-2">
-        <span className="chip bg-accentSoft text-accentText" data-testid="tpl-version-current">v{c.to}</span>
+        <StatusChip tone="accent" data-testid="tpl-version-current">v{c.to}</StatusChip>
         <span>{t('tplChanges.current_ok')}</span>
       </p>
       {changed && (

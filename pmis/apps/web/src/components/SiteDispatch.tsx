@@ -3,6 +3,7 @@ import { QueryFallback } from './States';
 import type { SiteDispatch as Dispatch } from '@/api/types';
 import { useSiteDispatch } from '@/api/warehouse';
 import { StandardTable, type StdCol } from './StandardTable';
+import { StatusChip } from '@/components/ui';
 
 /** D6 (migration 0053): the two values are shown side by side and never merged. */
 export const NEED_TONE: Record<string, string> = {
@@ -24,7 +25,7 @@ export function DispatchSummary({ d }: { d: Dispatch }) {
       <div className="card p-3">
         <p className="text-sm font-semibold">{t('wh.need_status')}</p>
         <p><span className={`chip ${NEED_TONE[d.need_status]}`} data-testid="dispatch-need-status" data-status={d.need_status}>{t(`wh.ns_${d.need_status}`)}</span>
-          {d.router_only && <span className="chip ms-2 bg-lockBg text-lockInk">{t('wh.router_only')}</span>}</p>
+          {d.router_only && <StatusChip tone="lock" className="ms-2">{t('wh.router_only')}</StatusChip>}</p>
         <p className="text-xs text-mute">{t('wh.need_status_hint')}</p>
       </div>
     </div>

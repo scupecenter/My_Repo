@@ -8,7 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 type Target = { session: ActiveSession } | { user: ActiveSession['user'] };
 
@@ -35,7 +35,7 @@ export function OnlineNow({ embedded = false }: { embedded?: boolean }) {
         <tbody data-testid="online-list">
           {items.map((s) => (
             <tr key={s.session_id} className="border-b border-line" data-testid={`session-${s.session_id}`} data-status={s.status}>
-              <td className="p-2"><PersonTag name={s.user.display_name} employeeId={s.user.employee_id} />{s.is_current && <span className="chip ms-2 bg-openBg text-openInk" data-testid="session-own">{t('online.you')}</span>}</td>
+              <td className="p-2"><PersonTag name={s.user.display_name} employeeId={s.user.employee_id} />{s.is_current && <StatusChip tone="open" className="ms-2" data-testid="session-own">{t('online.you')}</StatusChip>}</td>
               <td className="p-2"><span className={`chip ${s.status === 'online' ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(`online.${s.status}`)}</span></td>
               <td className="mono p-2 text-xs">{when(s.last_activity_at)}</td><td className="mono p-2 text-xs" dir="ltr">{s.current_screen ?? '—'}</td><td className="mono p-2 text-xs">{when(s.signed_in_at)}</td><td className="p-2">{t(`online.client_${s.client_type}`)}</td>
               {admin && <td className="mono p-2 text-xs" dir="ltr">{s.ip ?? '—'}</td>}

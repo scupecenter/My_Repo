@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { summarizePipeline } from '@/lib/siteSummary';
+import { StatusChip } from '@/components/ui';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
@@ -13,13 +14,13 @@ export function SiteSummaryStrip({ site }: { site: SiteDetail }) {
   const c = site.counts ?? {};
   return (
     <section className="my-3 flex flex-wrap gap-2 text-sm" data-testid="site-summary" aria-label={t('siteSummary.title')}>
-      <span className="chip border border-line" data-testid="site-summary-progress">{t('siteSummary.progress', { done: sum.done, total: sum.total })}</span>
-      {sum.current && <span className="chip border border-line" data-testid="site-summary-current">{t('siteSummary.current')}: {nm(sum.current)}</span>}
-      {sum.late.length > 0 && <span className="chip bg-lateBg text-lateInk" data-testid="site-summary-late">{t('siteSummary.late', { n: sum.late.length })}</span>}
-      {sum.nextPlanned && <span className="chip border border-line" data-testid="site-summary-next">{t('siteSummary.next')}: {nm(sum.nextPlanned.node)} · <span className="tnum" dir="ltr">{sum.nextPlanned.date}</span></span>}
-      {(c.open_snags ?? 0) > 0 && <span className="chip bg-waitBg text-waitInk" data-testid="site-summary-snags">{t('siteSummary.snags', { n: c.open_snags })}</span>}
-      {(c.open_issues ?? 0) > 0 && <span className="chip bg-waitBg text-waitInk" data-testid="site-summary-issues">{t('siteSummary.issues', { n: c.open_issues })}</span>}
-      {(c.documents_missing ?? 0) > 0 && <span className="chip bg-waitBg text-waitInk" data-testid="site-summary-docs">{t('siteSummary.docs', { n: c.documents_missing })}</span>}
+      <StatusChip data-testid="site-summary-progress">{t('siteSummary.progress', { done: sum.done, total: sum.total })}</StatusChip>
+      {sum.current && <StatusChip data-testid="site-summary-current">{t('siteSummary.current')}: {nm(sum.current)}</StatusChip>}
+      {sum.late.length > 0 && <StatusChip tone="late" data-testid="site-summary-late">{t('siteSummary.late', { n: sum.late.length })}</StatusChip>}
+      {sum.nextPlanned && <StatusChip data-testid="site-summary-next">{t('siteSummary.next')}: {nm(sum.nextPlanned.node)} · <span className="tnum" dir="ltr">{sum.nextPlanned.date}</span></StatusChip>}
+      {(c.open_snags ?? 0) > 0 && <StatusChip tone="wait" data-testid="site-summary-snags">{t('siteSummary.snags', { n: c.open_snags })}</StatusChip>}
+      {(c.open_issues ?? 0) > 0 && <StatusChip tone="wait" data-testid="site-summary-issues">{t('siteSummary.issues', { n: c.open_issues })}</StatusChip>}
+      {(c.documents_missing ?? 0) > 0 && <StatusChip tone="wait" data-testid="site-summary-docs">{t('siteSummary.docs', { n: c.documents_missing })}</StatusChip>}
     </section>
   );
 }

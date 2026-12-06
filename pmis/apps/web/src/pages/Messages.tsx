@@ -13,7 +13,7 @@ import { Chooser } from '@/components/ui/Chooser';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -46,7 +46,7 @@ function Bubble({ m, testid, label }: { m: MessageItem; testid: string; label?: 
       <header className="mb-1 flex flex-wrap items-center gap-2 text-sm">
         <PersonTag name={m.author.display_name} employeeId={m.author.employee_id} />
         <span className="text-xs text-mute">{fmtDateTime(m.created_at, i18n.language)}</span>
-        {label && <span className="chip bg-openBg text-openInk">{label}</span>}
+        {label && <StatusChip tone="open">{label}</StatusChip>}
       </header>
       {/* Plain text only: line breaks kept, nothing is rendered as HTML. */}
       <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={`${testid}-body`}>{m.body}</div>

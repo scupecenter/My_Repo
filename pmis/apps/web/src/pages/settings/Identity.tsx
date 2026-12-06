@@ -10,7 +10,7 @@ import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/a
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
-import { Button, Switch } from '@/components/ui';
+import { Button, StatusChip, Switch } from '@/components/ui';
 
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {
@@ -78,7 +78,7 @@ export function Identity() {
                   <input type="radio" name="identity-default" value={b} checked={on} disabled={ro} data-testid={`identity-default-${b}`}
                     onChange={() => setDraft({ ...v, brand: b })} />
                   <span className="font-semibold">{t(`brand.${b}`)}</span>
-                  {b === cur.default_brand && <span className="chip bg-accentSoft text-accentText" data-testid={`identity-current-${b}`}>{t('identity.in_force')}</span>}
+                  {b === cur.default_brand && <StatusChip tone="accent" data-testid={`identity-current-${b}`}>{t('identity.in_force')}</StatusChip>}
                 </span>
                 <span className="text-xs text-mute">{t(`brand.${b}_desc`)}</span>
               </label>

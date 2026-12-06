@@ -11,7 +11,7 @@ import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
 import { RequiredMark } from '@/components/RequiredMark';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -173,7 +173,7 @@ export function NewSite() {
                     <td className="mono p-2 font-semibold">{d.site_code}</td>
                     <td className="p-2"><div>{String(data.name ?? '')}</div>{!!data.name_ar && <div dir="rtl" lang="ar" className="text-mute" data-testid={`ns-draft-name-ar-${d.site_code}`}>{String(data.name_ar)}</div>}</td>
                     <td className="p-2">{rname(d.region_id)}</td>
-                    <td className="p-2"><span className={`chip ${TONE[d.status]}`} data-testid={`ns-draft-status-${d.site_code}`}>{t(`newSite.status_${d.status}`)}</span>{d.self_approval && <span className="chip ms-1 bg-card2 text-mute">{t('newSite.self_approval')}</span>}</td>
+                    <td className="p-2"><span className={`chip ${TONE[d.status]}`} data-testid={`ns-draft-status-${d.site_code}`}>{t(`newSite.status_${d.status}`)}</span>{d.self_approval && <StatusChip tone="mute" className="ms-1">{t('newSite.self_approval')}</StatusChip>}</td>
                     <td className="p-2 text-mute">{d.last_return_note && d.status === 'entry' ? <span data-testid={`ns-draft-note-${d.site_code}`}>{d.last_return_note}</span> : '—'}{!!d.warnings?.length && <div className="text-waitInk">{warnList(d.warnings, `ns-draft-warnings-${d.site_code}`)}</div>}</td>
                     <td className="p-2">
                       <span className="flex flex-wrap gap-1">

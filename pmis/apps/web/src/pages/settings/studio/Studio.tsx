@@ -20,7 +20,7 @@ import { StudioTree } from './StudioTree';
 import { useAsk, useWrites, type Ctx } from './studioCtx';
 import { OldVersions } from './OldVersions';
 import { editedCodes, pendingChanges, type StudioSel, type Struct } from './studioModel';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 type View = 'form' | 'add' | 'review';
 
@@ -100,9 +100,9 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
         <nav aria-label={t('studio.breadcrumb')} className="text-xs text-mute" data-testid="studio-breadcrumb"><span className="inline-flex items-center gap-1">{t('studio.crumb_settings')}<Chev />{t('settings.tab_workflow')}</span></nav>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="me-2 text-xl font-bold">{t('studio.title')}</h2>
-          <span className="chip bg-accentSoft text-accentText" data-testid="studio-chip-live">{t('studio.live', { version: liveNo ?? v.version })}</span>
+          <StatusChip tone="accent" data-testid="studio-chip-live">{t('studio.live', { version: liveNo ?? v.version })}</StatusChip>
           {isDraft
-            ? <span className="chip bg-waitBg text-waitInk" data-testid="studio-chip-draft">{t('studio.draft', { version: v.version })}</span>
+            ? <StatusChip tone="wait" data-testid="studio-chip-draft">{t('studio.draft', { version: v.version })}</StatusChip>
             : <Button className="min-h-11" priority="accent" data-testid="studio-create-draft" disabled={!canEdit} title={!canEdit ? t('wfe.readonly') : undefined} onClick={() => { create.reset(); setDlg('draft'); }}>{t('studio.create_draft', { version: v.version + 1 })}</Button>}
           <div className="ms-auto flex flex-wrap items-center gap-2">
             {(canEdit || v.can_publish) && <Button className="min-h-11" data-testid="studio-sitelocks-btn" onClick={() => setDlg('sitelocks')}><Lock size={14} aria-hidden />{t('wfe.sitelocks.title')}</Button>}

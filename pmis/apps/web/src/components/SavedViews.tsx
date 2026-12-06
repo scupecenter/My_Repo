@@ -15,7 +15,7 @@ import type { Prefs } from '@/lib/tablePrefs';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
 export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
@@ -156,8 +156,8 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
           {recent.map((r, i) => <option key={i} value={i}>{Object.entries(r as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : String(v)}`).join(' · ').slice(0, 80) || '…'}</option>)}
         </select>
       )}
-      {view?.stripped_columns ? <span className="chip bg-waitBg text-waitInk" data-testid="views-stripped" title={t('savedViews.stripped_hint')}>{t('savedViews.stripped', { count: view.stripped_columns })}</span> : null}
-      {view?.owner_left && <span className="chip bg-lateBg text-lateInk" data-testid="views-owner-left">{t('savedViews.owner_left')}</span>}
+      {view?.stripped_columns ? <StatusChip tone="wait" data-testid="views-stripped" title={t('savedViews.stripped_hint')}>{t('savedViews.stripped', { count: view.stripped_columns })}</StatusChip> : null}
+      {view?.owner_left && <StatusChip tone="late" data-testid="views-owner-left">{t('savedViews.owner_left')}</StatusChip>}
       {view?.can_edit && <Button className="px-2" data-testid="views-update" aria-label={t('savedViews.update')} title={t('savedViews.update')} disabled={ops.update.isPending} onClick={() => update(view)}><Save size={14} aria-hidden /></Button>}
       {view && <Button className="px-2" data-testid="views-pin-home" aria-label={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} title={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} aria-pressed={(pinsQ.data ?? []).some((p) => p.view_id === view.id)} disabled={pinOps.pin.isPending || pinOps.unpin.isPending}
         onClick={() => { const pinned = (pinsQ.data ?? []).some((p) => p.view_id === view.id); (pinned ? pinOps.unpin : pinOps.pin).mutate(view.id, { onSuccess: () => toast(t(pinned ? 'savedViews.unpinned_home' : 'savedViews.pinned_home'), 'ok', { ms: UNDO_MS, action: { label: t('common.undo'), onClick: () => (pinned ? pinOps.pin : pinOps.unpin).mutate(view.id, { onError: fail }) } }), onError: fail }); }}>

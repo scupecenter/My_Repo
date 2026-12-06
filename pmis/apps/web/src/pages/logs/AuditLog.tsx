@@ -23,7 +23,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
 import { IntegrityCard } from '../SecurityLog';
 import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLarge';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const DEFS: ColDef[] = [
   { id: 'at', w: 160, min: 110, pinned: true }, { id: 'actor', w: 210, min: 120 }, { id: 'action', w: 150, min: 90 }, { id: 'entity', w: 130, min: 80 }, { id: 'site', w: 90, min: 60 }, { id: 'region', w: 100, min: 60 },
@@ -64,8 +64,8 @@ function Detail({ r, onClose, region }: { r: AuditRow; onClose: () => void; regi
         <div className="flex-1">
           <Dialog.Title className="font-bold"><span className="mono" dir="ltr">{r.action}</span> <span className="text-mute">#{r.id}</span></Dialog.Title>
           <Dialog.Description className="mt-1 flex flex-wrap gap-1 text-sm">
-            {r.self_approval && <span className="chip bg-lateBg text-lateInk" data-testid="ad-self-approval">{t('logs.self_approval')}</span>}
-            {r.is_admin_override && <span className="chip bg-waitBg text-waitInk">{t('logs.admin_override')}</span>}
+            {r.self_approval && <StatusChip tone="late" data-testid="ad-self-approval">{t('logs.self_approval')}</StatusChip>}
+            {r.is_admin_override && <StatusChip tone="wait">{t('logs.admin_override')}</StatusChip>}
             {r.privileged && <span className="chip bg-card2">{t('logs.privileged')}</span>}
             {r.stepup_verified && <span className="chip bg-card2">{t('logs.stepup')}</span>}
           </Dialog.Description>
@@ -127,7 +127,7 @@ export function AuditLog() {
       case 'via': return <ViaChip via={r.via} />;
       case 'device': return <DeviceIcon device={r.device} />;
       case 'ip': return <span className="mono text-xs" dir="ltr">{r.ip ?? '—'}</span>;
-      case 'flags': return <span className="flex flex-wrap gap-1">{r.self_approval && <span className="chip bg-lateBg text-lateInk" data-testid={`flag-self-${r.id}`}>{t('logs.self_approval')}</span>}{r.is_admin_override && <span className="chip bg-waitBg text-waitInk">{t('logs.admin_override')}</span>}{r.on_behalf_of && <span className="chip bg-card2">{t('logs.on_behalf')}</span>}</span>;
+      case 'flags': return <span className="flex flex-wrap gap-1">{r.self_approval && <StatusChip tone="late" data-testid={`flag-self-${r.id}`}>{t('logs.self_approval')}</StatusChip>}{r.is_admin_override && <StatusChip tone="wait">{t('logs.admin_override')}</StatusChip>}{r.on_behalf_of && <span className="chip bg-card2">{t('logs.on_behalf')}</span>}</span>;
       case 'reason': return r.reason ?? '—';
       default: return <span className="mono text-xs">{r.id}</span>;
     }

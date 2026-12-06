@@ -14,7 +14,7 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 type SiteHit = { id: string; site_code: string; name: string | null };
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => x.message).join(' ') || e.problem?.detail || e.message) : '');
@@ -100,14 +100,14 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
               onClick={() => ready && gen.mutate({ templateId: form.id, ...(recordId ? { recordId } : { siteId: site?.id }), remarks }, { onSuccess: (d) => { setDone(d); toast(t('lib.generated', { number: d.number })); }, onError: (e) => toast(errText(e), 'err') })}>
               <FilePlus2 size={14} />{t('lib.generate')}</Button>}
             {done && (<>
-              <span className="chip bg-doneBg text-doneInk" data-testid="lib-generated-number">{t('lib.number')}: <b className="mono">{done.number}</b></span>
+              <StatusChip tone="done" data-testid="lib-generated-number">{t('lib.number')}: <b className="mono">{done.number}</b></StatusChip>
               <Button data-testid="lib-print" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void generatedHtml(done.id, 'print').then(printHtml, (e) => toast(errText(e as ApiError), 'err'))}><Printer size={14} />{t('lib.print')}</Button>
               <Button data-testid="lib-download" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void downloadGenerated(done.id).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.download')}</Button>
               {/* the upload needs the task's document slot: it stays disabled until the archive row of the generated copy is read, so a file chosen at once is never dropped */}
               <label className={`btn ${row?.task_id && !uploading ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`} data-testid="lib-upload-signed" aria-disabled={!row?.task_id || uploading}><Upload size={14} />{t('lib.upload_signed')}
                 <input type="file" className="sr-only" data-testid="lib-upload-input" accept=".pdf,.png,.jpg,.jpeg" disabled={uploading || !row?.task_id}
                   onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} /></label>
-              {row && <span className="chip bg-card2 text-mute" data-testid="lib-generated-status">{t(`lib.status.${row.status}`)}</span>}
+              {row && <StatusChip tone="mute" data-testid="lib-generated-status">{t(`lib.status.${row.status}`)}</StatusChip>}
             </>)}
           </div>
           {done && <p className="text-xs text-mute" data-testid="lib-upload-hint">{t('lib.upload_hint', { types: signedTypes, mb: slot?.max_size_mb ?? 20 })}{row?.needs_signature ? ` ${t('lib.signed_needed')}` : ''}</p>}
@@ -162,9 +162,9 @@ export function LibraryForms() {
               {items.map((f, i) => (
                 <tr key={`${f.kind}-${f.id}`} className="border-t border-line" data-testid={`lib-form-${f.code}`} data-kind={f.kind}>
                   <td className="mono p-2 text-mute">{i + 1}</td>
-                  <td className="p-2 font-semibold">{(ar && f.name_ar) || f.name_en}<span className="chip ms-2 bg-card2 text-mute">{t(f.kind === 'html' ? 'lib.kind_html' : 'lib.kind_blank')}</span></td>
+                  <td className="p-2 font-semibold">{(ar && f.name_ar) || f.name_en}<StatusChip tone="mute" className="ms-2">{t(f.kind === 'html' ? 'lib.kind_html' : 'lib.kind_blank')}</StatusChip></td>
                   <td className="mono p-2">{f.code}</td>
-                  <td className="p-2">{f.version ? <span className="chip bg-accentSoft text-accentText">v{f.version}</span> : ''}</td>
+                  <td className="p-2">{f.version ? <StatusChip tone="accent">v{f.version}</StatusChip> : ''}</td>
                   <td className="p-2"><span className="mono">{f.doc_code}</span> {(ar && f.doc_name_ar) || f.doc_name_en}</td>
                   <td className="p-2">{f.trigger_task_code ? <><span className="mono">{f.trigger_task_code}</span> {(ar && f.trigger_task_name_ar) || f.trigger_task_name_en}</> : ''}</td>
                   <td className="mono p-2 text-xs">{f.numbering_pattern ?? ''}</td>

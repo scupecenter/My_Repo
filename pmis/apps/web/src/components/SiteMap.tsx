@@ -22,7 +22,7 @@ import {
   activeCount, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, LIST_KEYS, marks, readFilters, token,
   type ListKey, type MapFilters, type OuterScope, type SiteMapGroup, type SiteMapItem,
 } from '@/lib/siteMap';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 // 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
 const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
@@ -311,8 +311,8 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
       <h2 className="text-lg font-bold"><span className="mono">{item.site_code}</span> · {item.name}</h2>
       {item.name_ar && <p dir="rtl" lang="ar" className="text-mute" data-testid="card-name-ar">{item.name_ar}</p>}
       <p className="mb-3 mt-1 flex flex-wrap gap-1">
-        <span className="chip border border-line" data-testid="card-light">{t(`siteMap.light.${l}`)}</span>
-        {item.late && <span className="chip bg-lateBg text-lateInk" data-testid="card-late">{t('siteMap.late_tip', { n: item.late_task_count })}{item.behind_baseline ? ` · ${t('siteMap.behind')}` : ''}</span>}
+        <StatusChip data-testid="card-light">{t(`siteMap.light.${l}`)}</StatusChip>
+        {item.late && <StatusChip tone="late" data-testid="card-late">{t('siteMap.late_tip', { n: item.late_task_count })}{item.behind_baseline ? ` · ${t('siteMap.behind')}` : ''}</StatusChip>}
       </p>
       <dl>
         {row('region', t('sites.region'), regionName(item.region_id))}

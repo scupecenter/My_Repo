@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEntityLocks, useSetEntityColumnLock, useSetEntityLock, type EntityColumnKind, type EntityLockKind } from '@/api/entityLocks';
 import { FormDialog, errText } from './FormDialog';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /** Lock or unlock one target (an item, a movement, a plan or a row). Reason and step-up as the register locks; the database decides the right. */
 export function EntityLockButton({ kind, id, testid }: { kind: EntityLockKind; id: string; testid: string }) {
@@ -15,7 +15,7 @@ export function EntityLockButton({ kind, id, testid }: { kind: EntityLockKind; i
   const locked = (locks.data?.records ?? []).some((l) => l.target_id === id);
   return (
     <>
-      {locked && <span className="chip ms-2 bg-lockBg text-lockInk" data-testid={`${testid}-badge`}>{t('entity_locks.locked_badge')}</span>}
+      {locked && <StatusChip tone="lock" className="ms-2" data-testid={`${testid}-badge`}>{t('entity_locks.locked_badge')}</StatusChip>}
       <Button data-testid={testid} onClick={() => { setErr(null); setOpen(true); }}>{locked ? <Unlock size={14} /> : <Lock size={14} />}{' '}{t(locked ? 'entity_locks.unlock' : 'entity_locks.lock')}</Button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid={`${testid}-dialog`} busy={set.isPending} error={err} title={t(locked ? 'entity_locks.unlock_title' : 'entity_locks.lock_title')}
@@ -50,7 +50,7 @@ export function EntityColumnLocks({ kind, options, testid }: { kind: EntityColum
       <ul className="mt-2 space-y-1 text-sm">
         {open.map((c) => (
           <li key={c.id} data-testid={`${testid}-open-${c.field}`} className="flex items-center gap-2">
-            <span className="chip bg-lockBg text-lockInk">{label(c.field)}</span><span className="text-mute">{c.reason}</span>
+            <StatusChip tone="lock">{label(c.field)}</StatusChip><span className="text-mute">{c.reason}</span>
             <Button className="ms-auto" onClick={() => { setErr(null); setDlg({ field: c.field, locked: false }); }}><Unlock size={14} /> {t('entity_locks.unlock')}</Button>
           </li>
         ))}

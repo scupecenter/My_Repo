@@ -14,7 +14,7 @@ import { useStartEvents } from '@/api/settings';
 import { fieldErrors } from '@/lib/fields';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
-import { Button, Switch } from '@/components/ui';
+import { Button, StatusChip, Switch } from '@/components/ui';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
@@ -241,9 +241,9 @@ export function DocumentLibrary() {
                 <td className="p-2 text-xs">{r.mandatory ? (r.condition_rule ? t('docs.conditional') : t('drawer.mandatory')) : t('docs.lib.optional')} · {(r.formats ?? []).join('/')} · {r.max_size_mb} MB · {r.min_files}–{r.max_files ?? '∞'}</td>
                 <td className="space-x-1 p-2 rtl:space-x-reverse">
                   <span className="chip bg-card2" data-testid={`lib-version-${r.code}`}>{r.published_version ? `v${r.published_version}` : t('docs.lib.unpublished')}</span>
-                  {r.has_unpublished_changes && <span className="chip bg-waitBg text-waitInk" data-testid={`lib-draft-${r.code}`}>{t('docs.lib.draft')}</span>}
-                  {r.needs_review && <span className="chip bg-openBg text-openInk" data-testid={`lib-review-${r.code}`}>{t('docs.lib.to_review')}</span>}
-                  {!r.is_active && <span className="chip bg-lockBg text-lockInk">{t('docs.lib.inactive')}</span>}
+                  {r.has_unpublished_changes && <StatusChip tone="wait" data-testid={`lib-draft-${r.code}`}>{t('docs.lib.draft')}</StatusChip>}
+                  {r.needs_review && <StatusChip tone="open" data-testid={`lib-review-${r.code}`}>{t('docs.lib.to_review')}</StatusChip>}
+                  {!r.is_active && <StatusChip tone="lock">{t('docs.lib.inactive')}</StatusChip>}
                 </td>
                 <td className="whitespace-nowrap p-2 text-end">
                   <Tip text={t('hint.docs_edit')}><Button className="px-2 py-1 text-xs" data-testid={`lib-edit-${r.code}`} onClick={() => setDlg({ kind: 'edit', id: r.id })}><Pencil size={12} />{t('common.edit')}</Button></Tip>{' '}

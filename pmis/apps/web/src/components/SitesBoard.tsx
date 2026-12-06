@@ -12,7 +12,7 @@ import type { CardSize } from '@/lib/tablePrefs';
 import { intentFor } from './TasksBoard';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * F5 (contract 0.15.32): the sites board of Site Master, read only. One column per milestone plus Closed; a site sits in the first milestone
@@ -45,7 +45,7 @@ function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; reg
             <Hourglass size={12} aria-hidden className="me-1" />{t('board.ageing', { count: c.ageing_wd })}
           </span>
           {c.sla_colour && <span className={`chip ${SLA_TONE[c.sla_colour]}`} data-testid={`board-site-sla-${c.site_code}`} data-colour={c.sla_colour}>{t(`board.sla_${c.sla_colour}`)}</span>}
-          {(c.at_l1 > 0 || c.at_l2 > 0) && <span className="chip border border-line" title={t('board.ball_title')}>{t('board.ball', { l1: c.at_l1, l2: c.at_l2 })}</span>}
+          {(c.at_l1 > 0 || c.at_l2 > 0) && <StatusChip title={t('board.ball_title')}>{t('board.ball', { l1: c.at_l1, l2: c.at_l2 })}</StatusChip>}
         </div>
     </Link>
     {column !== 'closed' && <button type="button" data-swipe-action className="mt-1 text-xs text-accentText underline" data-testid={`board-site-action-${c.site_code}`} onClick={() => onOpenAction(c, column)}>{t('board.open_action')}</button>}

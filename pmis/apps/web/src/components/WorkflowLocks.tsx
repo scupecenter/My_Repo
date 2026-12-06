@@ -8,7 +8,7 @@ import type { SiteDataGap } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * Contract 0.15.4 (migration 0085): the per-site workflow locks. Locked (the default) = a task waits for its predecessors and for the gate in front of its
@@ -54,7 +54,7 @@ export function DataGapsChip({ count, items, testid = 'site-data-gaps' }: { coun
   const { t } = useTranslation();
   if (!count) return null;
   const lines = (items ?? []).map((g) => (g.kind === 'missing_actual_date' ? t('locks.gap_task', { task: g.task_code, next: g.successor_code }) : t('locks.gap_field', { field: t(`locks.field_${g.field ?? 'other'}`, { defaultValue: g.field ?? '' }) })));
-  return <span className="chip bg-lateBg text-lateInk" data-testid={testid} title={lines.join('\n') || undefined}>{t('locks.gaps', { count })}</span>;
+  return <StatusChip tone="late" data-testid={testid} title={lines.join('\n') || undefined}>{t('locks.gaps', { count })}</StatusChip>;
 }
 
 /** The status of every site of a Master import run or of a batch, with its missing data (warnings and data gaps), a filter, and "lock them again". */
@@ -88,7 +88,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
               <td className="mono px-2">{s.done_tasks}/{s.total_tasks}</td>
               <td className="px-2" data-testid={`import-site-locks-${s.site_code}`}>{t(s.workflow_locks ? 'locks.on' : 'locks.off')}</td>
               <td className="px-2" data-testid={`import-site-missing-${s.site_code}`}>{s.warnings + s.data_gaps > 0 ? <>
-                <span className="chip bg-lateBg text-lateInk" title={gapLines(t, s.data_gap_items).join('\n') || undefined}>{t('locks.missing_n', { warnings: s.warnings, gaps: s.data_gaps })}</span>
+                <StatusChip tone="late" title={gapLines(t, s.data_gap_items).join('\n') || undefined}>{t('locks.missing_n', { warnings: s.warnings, gaps: s.data_gaps })}</StatusChip>
                 {(s.data_gap_items ?? []).length > 0 && <ul className="mt-1 list-disc ps-4 text-xs text-mute" data-testid={`import-site-gaps-${s.site_code}`}>{gapLines(t, s.data_gap_items).map((l) => <li key={l}>{l}</li>)}</ul>}
               </> : '—'}</td>
             </tr>

@@ -8,7 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * Settings, Mail kinds (Q441, contract 0.14.2): which notification kinds are also mailed. System Admin only; saving needs a reason and step-up. The list is the kinds
@@ -50,7 +50,7 @@ export function MailKinds() {
               <input type="checkbox" className="mt-1" data-testid={`mail-kind-${c.kind}`} checked={sel.includes(c.kind)} onChange={(e) => toggle(c.kind, e.target.checked)} />
               <span>
                 <span className="font-semibold">{t(`mailKinds.kind.${c.kind}`, { defaultValue: c.kind })}</span>
-                {c.recommended && <span className="chip ms-2 bg-doneBg text-doneInk" data-testid={`mail-kind-recommended-${c.kind}`}>{t('mailKinds.recommended')}</span>}
+                {c.recommended && <StatusChip tone="done" className="ms-2" data-testid={`mail-kind-recommended-${c.kind}`}>{t('mailKinds.recommended')}</StatusChip>}
                 <span className="mono block text-xs text-mute" dir="ltr">{c.kind}</span>
               </span>
             </label>

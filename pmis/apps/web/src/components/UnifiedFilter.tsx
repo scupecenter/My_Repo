@@ -22,7 +22,7 @@ import {
 import { Check, ChoiceList } from "./ChoiceList";
 import { FormDialog } from "./FormDialog";
 import { DateInput } from '@/components/DateInput';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * The unified filter (owner request 2026-11-22): ONE "+ Filter" button opens one dropdown (Radix Popover) with a search box and the fields grouped
@@ -843,12 +843,11 @@ export function UnifiedFilter({
              >
                 <Plus size={14} aria-hidden /> {t("filters.add")}
                 {nCond ? (
-                  <span
-                    className="chip bg-accentSoft text-accentText"
-                    aria-hidden
-                  >
+                  <StatusChip
+ tone="accent"
+ aria-hidden>
                     {nCond}
-                  </span>
+                  </StatusChip>
                 ) : null}
               </Button>
             </Popover.Trigger>
@@ -941,12 +940,11 @@ export function UnifiedFilter({
                               {e.label}
                             </span>
                             {on && (
-                              <span
-                                className="chip bg-accentSoft text-accentText"
-                                aria-label={t("filters.applied_mark")}
-                              >
+                              <StatusChip
+ tone="accent"
+ aria-label={t("filters.applied_mark")}>
                                 ●
-                              </span>
+                              </StatusChip>
                             )}
                           </div>
                         );

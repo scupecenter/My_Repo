@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSiteWeeklyDraft } from '@/api/sites';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * 0.15.825 (B5): the weekly status draft of the site. The server assembles it from the current data; the engineer edits the text
@@ -24,7 +24,7 @@ export function SiteWeeklyDraft({ siteId }: { siteId: string }) {
     <div className="card p-3" data-testid="weekly-draft">
       <div className="mb-2 flex items-center gap-2">
         <p className="text-sm font-semibold">{t('site.weekly_draft')}</p>
-        <span className="chip bg-waitBg text-waitInk" data-testid="weekly-draft-chip">{t('site.weekly_draft_chip')}</span>
+        <StatusChip tone="wait" data-testid="weekly-draft-chip">{t('site.weekly_draft_chip')}</StatusChip>
         <span className="text-xs text-mute">{d.week_start} → {d.week_end}</span>
         <Button className="ms-auto"
           data-testid="weekly-draft-copy"

@@ -8,7 +8,7 @@ import type { ScreenKey } from '@/lib/screenSettings';
 import { ICONS } from '@/lib/icons';
 import { ScreenSettingsLink, useScreenSettings } from './ScreenSettingsLink';
 import { Tip } from './Tip';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * "What is this page" bubble (N-116): a small ? beside the page title opens three short lines made from the title: what the page is, how to find
@@ -48,7 +48,7 @@ export function Toolbar({ filters, activeFilters = 0, count, primary, tools, act
   return (
     <div role="toolbar" className="mb-3 flex flex-wrap items-center gap-2">
       {filters}
-      {activeFilters > 0 && <span className="chip bg-accentSoft text-accentText" data-testid="toolbar-active-filters">{activeLabel ?? ''} {activeFilters}</span>}
+      {activeFilters > 0 && <StatusChip tone="accent" data-testid="toolbar-active-filters">{activeLabel ?? ''} {activeFilters}</StatusChip>}
       <span className="ms-auto flex flex-wrap items-center gap-2">
         {count}
         {primary}

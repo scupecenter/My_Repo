@@ -9,6 +9,7 @@ import { EnrolCodeDialog } from './EnrolCodeDialog';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { PasswordMode, TempPasswordDialog } from './TempPassword';
+import { StatusChip } from '@/components/ui';
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
@@ -20,8 +21,8 @@ export function LocalBadges({ user }: { user: Pick<User, 'local_sign_in' | 'must
   const k = user.employee_id ?? user.id;
   return (
     <>
-      {user.local_sign_in && <span className="chip bg-openBg text-openInk" data-testid={`local-badge-${k}`}>{t('badges.local')}</span>}
-      {user.must_change_password && <span className="chip bg-waitBg text-waitInk" data-testid={`must-change-badge-${k}`}>{t('badges.must_change')}</span>}
+      {user.local_sign_in && <StatusChip tone="open" data-testid={`local-badge-${k}`}>{t('badges.local')}</StatusChip>}
+      {user.must_change_password && <StatusChip tone="wait" data-testid={`must-change-badge-${k}`}>{t('badges.must_change')}</StatusChip>}
     </>
   );
 }

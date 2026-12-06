@@ -9,7 +9,7 @@ import { useRegions } from '@/api/sites';
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * Owner decision 2026-11-12 (2), contract 0.15.6: "Edit (admin)". A System Admin edits identity, scenario and custom fields of a site at once (reason + step-up),
@@ -88,7 +88,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
       <UnsavedGuard scope="inline" dirty={!!form && touched} needsReason label={t('siteAdminEdit.title')} onSave={(reason) => new Promise<boolean>((res) => { if (!b || !touched) { res(false); return; } edit.mutate({ ...b, reason }, { onSuccess: () => { setForm(null); res(true); }, onError: () => res(false) }); })} />
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-semibold">{t('siteAdminEdit.title')}</span>
-        {site.admin_override_active && <span className="chip bg-waitBg text-waitInk" data-testid="site-admin-badge" title={t('siteAdminEdit.badge_title')}><ShieldAlert size={12} className="me-1" aria-hidden />{t('override.badge')}</span>}
+        {site.admin_override_active && <StatusChip tone="wait" data-testid="site-admin-badge" title={t('siteAdminEdit.badge_title')}><ShieldAlert size={12} className="me-1" aria-hidden />{t('override.badge')}</StatusChip>}
         {site.can_admin_edit && !form && <Button className="ms-auto" data-testid="site-admin-open" onClick={() => { setErrors([]); setForm(initial()); }}>{t('siteAdminEdit.open')}</Button>}
       </div>
       {form && (
@@ -137,7 +137,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
               <span className="text-mute">{o.created_at.slice(0, 10)} · {o.acted_by?.display_name ?? t('adminOverride.by_rule')}</span>
               <span>{Object.keys(o.after ?? {}).join(', ')}</span>
               <span className="text-mute">{o.reason}</span>
-              {o.reverted_at && <span className="chip bg-lockBg text-lockInk">{t('adminOverride.was_reverted')}</span>}
+              {o.reverted_at && <StatusChip tone="lock">{t('adminOverride.was_reverted')}</StatusChip>}
               {o.revertible && site.can_admin_edit && <Button className="px-2 py-0.5 text-xs" data-testid={`site-admin-revert-${o.id}`} onClick={() => setRev({ id: o.id, reason: '' })}><Undo2 size={12} />{t('adminOverride.revert')}</Button>}
             </li>
           ))}

@@ -14,7 +14,7 @@ import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
@@ -71,9 +71,9 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
         <span className="chip bg-card2">{snag.scope}</span>
         <span className="chip bg-card2 text-xs">{typeName}</span>
         {snag.severity && <span className="chip bg-card2 text-xs" data-testid={`snag-severity-${snag.id}`}>{sevName}</span>}
-        {snag.severity_missing && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-severity-missing-${snag.id}`}>{t('snags.severity_missing')}</span>}
+        {snag.severity_missing && <StatusChip tone="wait" className="text-xs" data-testid={`snag-severity-missing-${snag.id}`}>{t('snags.severity_missing')}</StatusChip>}
         {snag.register_record && <span className="chip bg-card2 text-xs" data-testid={`snag-record-${snag.id}`}>{t('snags.from_record', { code: snag.register_record.record_code ?? '' })}</span>}
-        {snag.self_approval && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-self-${snag.id}`}>{t('drawer.self_approval')}</span>}
+        {snag.self_approval && <StatusChip tone="wait" className="text-xs" data-testid={`snag-self-${snag.id}`}>{t('drawer.self_approval')}</StatusChip>}
         <span className={`chip ms-auto ${STATE_TONE[snag.state] ?? ''}`} data-testid={`snag-state-${snag.id}`}>{t(`snagState.${snag.state}`)}</span>
       </div>
       {snag.description && <p className="mt-1 text-sm text-mute">{snag.description}</p>}
@@ -95,10 +95,10 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
         {photos.map((p) => (
           <li key={p.id} className={`flex flex-wrap items-center gap-2 ${p.status === 'rejected' ? 'opacity-70' : ''}`} data-testid={`snag-photo-${p.id}`}>
             <button type="button" className="text-link hover:underline" onClick={() => void downloadDocument(p.file_id)}><Download size={12} className="me-1 inline" />{p.shot_type ?? t('snags.photo')}</button>
-            {p.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-unknown-${p.id}`}>{t('docs.unknown_capture')}</span>}
+            {p.unknown_capture_date && <StatusChip tone="wait" data-testid={`snag-photo-unknown-${p.id}`}>{t('docs.unknown_capture')}</StatusChip>}
             {p.captured_at && <span className="text-xs text-mute">{t('docs.captured', { date: p.captured_at.slice(0, 10) })}</span>}
-            {p.status === 'rejected' && <span className="chip bg-lateBg text-lateInk" data-testid={`snag-photo-rejected-${p.id}`}>{t('slotStatus.rejected')}{p.reject_reason ? `: ${p.reject_reason}` : ''}</span>}
-            {p.status === 'pending_evidence' && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-pending-${p.id}`}>{t('snags.pending_evidence')}</span>}
+            {p.status === 'rejected' && <StatusChip tone="late" data-testid={`snag-photo-rejected-${p.id}`}>{t('slotStatus.rejected')}{p.reject_reason ? `: ${p.reject_reason}` : ''}</StatusChip>}
+            {p.status === 'pending_evidence' && <StatusChip tone="wait" data-testid={`snag-photo-pending-${p.id}`}>{t('snags.pending_evidence')}</StatusChip>}
             {p.status === 'pending_evidence' && can('decide_evidence') && (
               <>
                 <Button className="px-1 py-0.5 text-xs" data-testid={`snag-evidence-accept-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'accept' })}>{t('snags.evidence_accept')}</Button>

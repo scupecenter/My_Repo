@@ -7,7 +7,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RecordRefs, RegisterField, RegisterFieldColumn, SiteListItem } from '@/api/types';
 import { DateInput } from '@/components/DateInput';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * Contract 0.12.5 (work package P5): the inputs of the new register field types. Values are ids, as the API stores them; `refs` (RegisterRecord.refs)
@@ -112,8 +112,8 @@ export function CellUser({ id, value, onChange, ctx }: { id: string; value: unkn
   const [name, setName] = useState<string | null>(null);
   const res = usePicker(q);
   if (typeof value === 'string' && value) {
-    return <span className="chip bg-openBg text-openInk" data-testid={`${id}-chosen`}>{name ?? ctx?.refs?.users?.[value]?.display_name ?? value}
-      <button type="button" className="ms-1" aria-label={t('common.clear')} onClick={() => onChange(null)}><X size={12} /></button></span>;
+    return <StatusChip tone="open" data-testid={`${id}-chosen`}>{name ?? ctx?.refs?.users?.[value]?.display_name ?? value}
+      <button type="button" className="ms-1" aria-label={t('common.clear')} onClick={() => onChange(null)}><X size={12} /></button></StatusChip>;
   }
   return (
     <div className="relative">

@@ -25,7 +25,7 @@ import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const ROWS = { comfortable: 56, normal: 48, compact: 40 } as const;
 const DATE_FIELD = { plan: 'planned_date', actual: 'actual_date' } as const;
@@ -230,17 +230,17 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const cell = (id: string, task: TaskSummary, ix: number, name: string) => {
     switch (id) {
       case 'code': return <button type="button" tabIndex={-1} className={`mono text-start font-bold ${active.row === ix && active.col === 0 ? 'outline outline-2 outline-accent' : ''}`} data-testid={`grid-open-${task.id}`} onClick={() => { setActive({ row: ix, col: 0 }); onOpen(task.id); }}>{task.task_code}</button>;
-      case 'task': return <button type="button" tabIndex={-1} className="flex w-full min-w-0 items-center gap-1 text-start" onClick={() => onOpen(task.id)}><Trunc text={name} />{task.return_count ? <span className="chip shrink-0 bg-lateBg text-lateInk">{t('grid.returned')}</span> : null}</button>;
-      case 'ball': return <span className="flex flex-wrap items-center gap-1">{task.state === 'approved' || task.state === 'na' ? (task.state === 'na' ? <NotApplicable /> : <Empty />) : <><Holders holders={task.ball_in_court?.holders ?? []} /><ExternalParty task={task} /><BallSince task={task} /></>}{task.holder_absent && <span className="chip bg-waitBg text-waitInk" data-testid={`absent-${task.id}`}><UserX size={12} className="me-1" />{t('grid.absent')}</span>}</span>;
+      case 'task': return <button type="button" tabIndex={-1} className="flex w-full min-w-0 items-center gap-1 text-start" onClick={() => onOpen(task.id)}><Trunc text={name} />{task.return_count ? <StatusChip tone="late" className="shrink-0">{t('grid.returned')}</StatusChip> : null}</button>;
+      case 'ball': return <span className="flex flex-wrap items-center gap-1">{task.state === 'approved' || task.state === 'na' ? (task.state === 'na' ? <NotApplicable /> : <Empty />) : <><Holders holders={task.ball_in_court?.holders ?? []} /><ExternalParty task={task} /><BallSince task={task} /></>}{task.holder_absent && <StatusChip tone="wait" data-testid={`absent-${task.id}`}><UserX size={12} className="me-1" />{t('grid.absent')}</StatusChip>}</span>;
       case 'plan': case 'actual': return dateCell(task, id, ix);
-      case 'sla': return task.sla?.measured === false ? <span className="chip bg-lockBg text-lockInk" data-testid={`sla-not-measured-${task.id}`}>{t('sla.not_measured')}</span>
+      case 'sla': return task.sla?.measured === false ? <StatusChip tone="lock" data-testid={`sla-not-measured-${task.id}`}>{t('sla.not_measured')}</StatusChip>
         : task.sla?.max_wd != null ? <span className="inline-flex flex-wrap items-center gap-1">{task.sla.due_date && <span className="mono text-xs" data-testid={`sla-due-${task.id}`} title={t('tstd.sla_due')}>{fmtDate(task.sla.due_date, i18n.language)}</span>}<span data-testid={`sla-${task.id}`} data-colour={task.sla.colour} className={`chip ${SLA_TONE[task.sla.colour ?? 'none']}`}>{task.sla.min_wd}–{task.sla.max_wd} {t('approvals.wd')}{task.sla.colour === 'red' ? ` · ${t('grid.late')}` : ''}</span>
           <SlaOverrun task={task} />
           {/* 0.12.0 (D4b): a tentative holiday inside the period; Q135: Pending SLA Confirmation */}
-          {task.sla.due_date_tentative && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-tentative-${task.id}`} title={t('sla.tentative_title', { dates: (task.sla.tentative_holidays ?? []).join(', ') })}>{t('sla.tentative_date')}</span>}
-          {task.sla.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-${task.id}`}>{t('sla.pending_confirmation')}</span>}</span> : <Empty />;
+          {task.sla.due_date_tentative && <StatusChip tone="wait" data-testid={`sla-tentative-${task.id}`} title={t('sla.tentative_title', { dates: (task.sla.tentative_holidays ?? []).join(', ') })}>{t('sla.tentative_date')}</StatusChip>}
+          {task.sla.pending_confirmation && <StatusChip tone="wait" data-testid={`sla-pending-${task.id}`}>{t('sla.pending_confirmation')}</StatusChip>}</span> : <Empty />;
       case 'status': return <span className="flex flex-wrap items-center gap-1"><span className={`chip ${STATE_TONE[task.state]}`}>{t(`taskState.${task.state}`)}</span>{task.state === 'locked' && <WhyLocked task={task} />}<StaleBadge task={task} />{task.historical_no_documents ? <OverrideBadge taskId={task.id} /> : task.historical_direct_approved ? <OverrideBadge taskId={task.id} direct /> : task.lock_bypassed ? <OverrideBadge taskId={task.id} bypass={task.lock_bypass_reason} /> : null}</span>;
-      case 'docs': { const missing = Math.max(0, (task.slots_required ?? 0) - (task.slots_filled ?? 0)); return <span className="flex items-center gap-1"><span className={`chip ${task.slots_required && task.slots_filled === task.slots_required ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`} data-testid={`slots-${task.id}`}><FileText size={12} className="me-1" />{task.slots_filled ?? 0}/{task.slots_required ?? 0}</span>{missing > 0 && <span className="chip bg-lateBg text-lateInk" data-testid={`docs-missing-${task.id}`} title={t('tstd.docs_missing', { count: missing })}>-{missing}</span>}</span>; }
+      case 'docs': { const missing = Math.max(0, (task.slots_required ?? 0) - (task.slots_filled ?? 0)); return <span className="flex items-center gap-1"><span className={`chip ${task.slots_required && task.slots_filled === task.slots_required ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`} data-testid={`slots-${task.id}`}><FileText size={12} className="me-1" />{task.slots_filled ?? 0}/{task.slots_required ?? 0}</span>{missing > 0 && <StatusChip tone="late" data-testid={`docs-missing-${task.id}`} title={t('tstd.docs_missing', { count: missing })}>-{missing}</StatusChip>}</span>; }
       case 'updated': return task.last_activity_at ? <span className="mono text-xs" data-testid={`updated-${task.id}`} title={task.last_activity_at}>{fmtDate(task.last_activity_at.slice(0, 10), i18n.language)}</span> : <Empty />;
       default: return <TemplateButtons task={task} />;
     }

@@ -6,7 +6,7 @@ import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * Work package P4c (contract 0.12.11, migration 0063). The pieces of the register screens that the owner answers of 2026-11-04 add:
@@ -33,8 +33,8 @@ export function HlcPurchaseRequests({ record }: { record: RegisterRecord }) {
       <div className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
         {t('p4c.prs_title')}
         {pr.complete
-          ? <span className="chip bg-doneBg text-doneInk" data-testid="reg-hlc-prs-status" data-complete="true"><CheckCircle2 size={12} />{t('p4c.prs_complete', { date: pr.hlc_approval_date ?? '' })}</span>
-          : <span className="chip bg-waitBg text-waitInk" data-testid="reg-hlc-prs-status" data-complete="false"><Clock size={12} />{t('p4c.prs_incomplete', { n: pr.approved_by_hlc, total: pr.required })}</span>}
+          ? <StatusChip tone="done" data-testid="reg-hlc-prs-status" data-complete="true"><CheckCircle2 size={12} />{t('p4c.prs_complete', { date: pr.hlc_approval_date ?? '' })}</StatusChip>
+          : <StatusChip tone="wait" data-testid="reg-hlc-prs-status" data-complete="false"><Clock size={12} />{t('p4c.prs_incomplete', { n: pr.approved_by_hlc, total: pr.required })}</StatusChip>}
       </div>
       <p className="text-mute" data-testid="reg-hlc-prs-mode">{pr.linked_explicitly ? t('p4c.prs_linked') : t('p4c.prs_all_submitted')}</p>
       {pr.items.length > 0 && (
@@ -55,7 +55,7 @@ export function HlcPurchaseRequests({ record }: { record: RegisterRecord }) {
               <input type="checkbox" data-testid={`reg-hlc-prs-pick-${c.entity_id}`} checked={cur.includes(c.entity_id)} onChange={() => flip(c.entity_id)} />
               <span className="mono">{c.pr_no ?? '—'}</span>
               <span className="text-mute">{c.pr_date ?? ''}</span>
-              {c.cancelled && <span className="chip bg-lateBg text-lateInk">{t('p4c.cancelled')}</span>}
+              {c.cancelled && <StatusChip tone="late">{t('p4c.cancelled')}</StatusChip>}
             </label>
           ))}
           <Button data-testid="reg-hlc-prs-save" disabled={!changed || set.isPending}
@@ -295,7 +295,7 @@ export function HlcLegacyDialog({ open, onClose }: { open: boolean; onClose: () 
             {shown.items.map((i) => (
               <li key={i.hlc_record_id} data-testid={`hlc-legacy-item-${i.hlc_record_id}`} data-outcome={i.outcome}>
                 <span className="mono">{i.site_code ?? '—'}</span> · {i.request_no ?? '—'} · {i.request_date ?? '—'} · {t(`p4c.outcome_${i.outcome}`)}
-                {i.date_dropped && <span className="chip ms-1 bg-waitBg text-waitInk">{t('p4c.date_dropped')}</span>}
+                {i.date_dropped && <StatusChip tone="wait" className="ms-1">{t('p4c.date_dropped')}</StatusChip>}
               </li>
             ))}
             {!shown.items.length && <li className="text-mute">{t('p4c.legacy_none')}</li>}

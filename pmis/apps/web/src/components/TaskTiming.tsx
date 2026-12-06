@@ -1,6 +1,7 @@
 import { Building2, Hourglass, TimerOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaskSummary } from '@/api/types';
+import { StatusChip } from '@/components/ui';
 
 /**
  * F2 (contract 0.15.30): the timing of a task, read only. Ball in court since when and for how many working days, the SLA overrun in working
@@ -46,9 +47,9 @@ export function StaleBadge({ task, testid }: { task: TaskSummary; testid?: strin
   const { t } = useTranslation();
   if (!task.stale) return null;
   return (
-    <span className="chip bg-waitBg text-waitInk" data-testid={testid ?? `stale-${task.id}`} title={t('timing.stale_title', { count: task.idle_working_days ?? 0, limit: task.stale_after_wd ?? 2 })}>
+    <StatusChip tone="wait" data-testid={testid ?? `stale-${task.id}`} title={t('timing.stale_title', { count: task.idle_working_days ?? 0, limit: task.stale_after_wd ?? 2 })}>
       <TimerOff size={12} className="me-1" aria-hidden />{t('timing.stale')}
-    </span>
+    </StatusChip>
   );
 }
 
