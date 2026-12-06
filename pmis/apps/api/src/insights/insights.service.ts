@@ -11,6 +11,7 @@ import { TaskViewService, UserRefDto } from "../workflow/task-view.service";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS = ["entry", "review", "approve"] as const;
+const LINKED_PENDING_MAX = 50;
 type Kind = (typeof KINDS)[number];
 
 /**
@@ -530,11 +531,39 @@ export class InsightsService {
           : {}),
       };
     });
+    // LNK-S4: information only, never a blocker. The register records of this site, in the registers that take part in a declared link, that are
+    // still in entry or approval. The caller's view right and regions apply (the same test as record_related). `blocked` and `items` do not change.
+    // wf_actor_regions is read once per register of a declared link (NULL = every region), not once per row. One more row than the cap is read to know if the list was cut.
+    const pendingRows = await this.db.tx.$queryRaw<
+      { register_key: string; entity_id: string; record_id: string; state: string; title: string }[]
+    >(Prisma.sql`
+      WITH keys AS (SELECT DISTINCT x AS k FROM register_link_pairs() p, LATERAL unnest(ARRAY[p.register_key, p.target_register]) x),
+           ar AS (SELECT k, wf_actor_regions(k, 'view') AS regs FROM keys)
+      SELECT r.register_key, r.entity_id::text AS entity_id, r.id::text AS record_id, r.state::text AS state,
+             coalesce(related_item(r) ->> 'title', left(r.entity_id::text, 8)) AS title
+      FROM register_records r JOIN ar ON ar.k = r.register_key
+      WHERE r.site_id = ${row.site_id}::uuid AND r.is_current AND r.state IN ('entry', 'in_review', 'in_approval')
+        AND (ar.regs IS NULL OR r.is_global OR r.region_id = ANY (ar.regs))
+      ORDER BY r.updated_at DESC, r.id
+      LIMIT ${LINKED_PENDING_MAX + 1}`);
+    const linked_pending = pendingRows.slice(0, LINKED_PENDING_MAX);
+    const linked_pending_more = pendingRows.length > LINKED_PENDING_MAX;
+    // LNK-S4 opt-in rules (task_block_links, off by default): a task whose code has an enabled rule counts the pending records of that register on its site as
+    // a reason in this read. It only shapes this answer; no task is locked or freed by it and no approval is stopped.
+    const ruled = await this.db.tx.$queryRaw<{ register_key: string; n: number }[]>(Prisma.sql`
+      SELECT l.register_key, count(r.id)::int AS n
+      FROM task_block_links l JOIN task_definitions d ON d.code = l.task_code AND d.id = ${row.task_def_id}::uuid
+      JOIN register_records r ON r.register_key = l.register_key AND r.site_id = ${row.site_id}::uuid AND r.is_current AND r.state IN ('entry', 'in_review', 'in_approval')
+      WHERE l.enabled AND (wf_actor_regions(l.register_key, 'view') IS NULL OR r.is_global OR r.region_id = ANY (wf_actor_regions(l.register_key, 'view')))
+      GROUP BY l.register_key ORDER BY l.register_key`);
+    for (const q of ruled) items.push({ kind: "linked_register_pending", ref_code: q.register_key, count: q.n } as unknown as (typeof items)[number]);
     return {
       task_id: row.id,
       state: task?.state ?? row.state,
       blocked: items.length > 0,
       items,
+      linked_pending,
+      linked_pending_more,
     };
   }
   /** Frozen plans (0.15.480): the list, freeze now (System Admin), hide, and the variance report. The database judges every right and the regions. */

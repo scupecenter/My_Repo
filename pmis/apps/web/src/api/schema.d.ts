@@ -16635,6 +16635,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/task-block-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The opt-in rules that make a register's pending records a reason in blocked-by (0.15.4099)
+         * @description 0.15.4099 (migration 4099). System Admin. Off by default; a rule only shapes the answer of the blocked-by read.
+         */
+        get: operations["getTaskBlockLinks"];
+        put?: never;
+        /**
+         * Add a rule (0.15.4099)
+         * @description 0.15.4099 (migration 4099). System Admin, with a reason. Off unless `enabled` is true. At most 100 rules; one per register and task code (422 `duplicate`).
+         */
+        post: operations["createTaskBlockLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/task-block-links/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a rule on or off (0.15.4099)
+         * @description 0.15.4099 (migration 4099). System Admin, with a reason. Audited.
+         */
+        put: operations["updateTaskBlockLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/link-triggers": {
         parameters: {
             query?: never;
@@ -30315,6 +30359,18 @@ export interface components {
                     state?: string;
                 };
             }[];
+            /** @description LNK-S4. Information only, never a blocker (`blocked` and `items` ignore it). The current register records of the task's site, in registers that take part in a declared link, still in entry, review or approval, that the caller may read. At most 50, newest change first. */
+            linked_pending?: {
+                register_key: string;
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                state: string;
+                title: string;
+            }[];
+            /** @description LNK-S4. True when more than 50 such records exist and the list was cut. */
+            linked_pending_more?: boolean;
         };
         /** @enum {string} */
         StatusHealth: "on_track" | "at_risk" | "off_track";
@@ -61497,6 +61553,104 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getTaskBlockLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules and the registers that take part in a declared link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rules: {
+                            [key: string]: unknown;
+                        }[];
+                        registers: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createTaskBlockLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    register_key: string;
+                    task_code: string;
+                    enabled?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateTaskBlockLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getLinkTriggers: {
