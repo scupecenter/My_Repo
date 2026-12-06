@@ -1,18 +1,139 @@
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
+import { useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister } from '@/api/customRegisters';
+import { useDocumentSearchIndex, useSetDocumentSearchOcr } from '@/api/documentSearchIndex';
 import { useMarketplace, type MarketplaceCard } from '@/api/marketplace';
-import { errText } from '@/components/FormDialog';
+import { useOutbound, useSetOutboundEnabled } from '@/api/outbound';
+import { useSaveUiFeatures, useUiFeaturesSetting, type UiFeaturesPatch } from '@/api/uiFeatures';
+import { useSetWeatherConfig, useWeatherConfig } from '@/api/weather';
+import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { useToast } from '@/components/Toast';
 
 const KINDS = ['module', 'custom_register', 'ui_feature', 'module_switch'] as const;
 const STATES = ['on', 'off'] as const;
 
 /**
  * Settings, Screens, Marketplace (FT-32, contract 0.15.5070, spec docs/specs/ft32-app-marketplace.md): every optional part of the system as a card,
- * read live from the owning mechanisms. This slice is read only: a card names the Settings screen that owns the part, and turning anything on or off
- * stays with that screen (its reason, If-Match and audit row). A card the caller may not change is shown read only, never hidden.
+ * read live from the owning mechanisms. Turning a card on or off calls the owning setting through its existing route (reason, If-Match and the audit
+ * row stay with the owner; rule 1 of the spec). A card the caller may not change is shown read only, never hidden.
  */
+
+/** One reason dialog drives the owning route of the card. */
+function Toggle({ card, busy, error, onFlip }: { card: MarketplaceCard; busy: boolean; error: string | null; onFlip: (reason: string, done: () => void) => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const id = card.key.replace(':', '-');
+  const label = t(card.state === 'on' ? 'marketplace.turn_off' : 'marketplace.turn_on');
+  return (
+    <>
+      <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mp-toggle-${id}`} onClick={() => setOpen(true)}>{label}</button>
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid={`mp-dialog-${id}`} title={`${label}: ${card.name_en}`} busy={busy} error={error}
+          onSubmit={(reason) => onFlip(reason, () => setOpen(false))} />
+      )}
+    </>
+  );
+}
+
+/** A toggle child per owning route: it fetches exactly the setting it flips, so nothing else loads. */
+function UiToggle({ card }: { card: MarketplaceCard }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useUiFeaturesSetting();
+  const save = useSaveUiFeatures();
+  const section = card.key.slice('ui:'.length);
+  const cur = q.data?.sections?.[section] as Record<string, unknown> | undefined;
+  if (!q.data || typeof cur?.enabled !== 'boolean') return null; // a section without an on/off flag is changed on its own screen only
+  return (
+    <Toggle card={card} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+      onFlip={(reason, done) => save.mutate(
+        { sections: { [section]: { ...cur, enabled: !cur.enabled } } as unknown as UiFeaturesPatch, reason, version: q.data.version },
+        { onSuccess: () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); done(); } })} />
+  );
+}
+
+function WeatherToggle({ card }: { card: MarketplaceCard }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useWeatherConfig();
+  const save = useSetWeatherConfig();
+  if (!q.data) return null;
+  const s = q.data;
+  const body = (reason: string) => ({ enabled: card.state !== 'on', provider: s.provider, days: s.days, refresh_minutes: s.refresh_minutes, rain_mm: s.rain_mm, wind_kmh: s.wind_kmh, heat_c: s.heat_c, reason });
+  return (
+    <Toggle card={card} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+      onFlip={(reason, done) => save.mutate({ version: s.version, body: body(reason) },
+        { onSuccess: () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); done(); } })} />
+  );
+}
+
+function OutboundToggle({ card }: { card: MarketplaceCard }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useOutbound();
+  const save = useSetOutboundEnabled();
+  if (!q.data) return null;
+  return (
+    <Toggle card={card} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+      onFlip={(reason, done) => save.mutate({ version: q.data.version, body: { enabled: card.state !== 'on', reason } },
+        { onSuccess: () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); done(); } })} />
+  );
+}
+
+function OcrToggle({ card }: { card: MarketplaceCard }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useDocumentSearchIndex();
+  const save = useSetDocumentSearchOcr();
+  if (!q.data) return null;
+  return (
+    <Toggle card={card} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+      onFlip={(reason, done) => save.mutate({ version: q.data.ocr_version, body: { enabled: card.state !== 'on', reason } },
+        { onSuccess: () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); done(); } })} />
+  );
+}
+
+/** A custom register: hidden -> show; draft -> the enable door (a required column must exist); live -> hide. Data is never deleted (rule 5). */
+function RegisterToggle({ card }: { card: MarketplaceCard }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useCustomRegisters();
+  const update = useUpdateCustomRegister();
+  const enable = useEnableCustomRegister();
+  const r = q.data?.items.find((x) => x.module_key === card.key.slice('register:'.length));
+  if (!r) return null;
+  const busy = update.isPending || enable.isPending;
+  const error = update.isError ? errText(update.error, t) : enable.isError ? errText(enable.error, t) : null;
+  const done = () => { toast(t('settings.audited')); void qc.invalidateQueries({ queryKey: ['marketplace'] }); };
+  return (
+    <Toggle card={card} busy={busy} error={error}
+      onFlip={(reason, close) => {
+        const ok = { onSuccess: () => { done(); close(); } };
+        if (!r.is_active) update.mutate({ key: r.register_key, version: r.version, patch: { is_active: true, reason } }, ok);
+        else if (!r.enabled) enable.mutate({ key: r.register_key, version: r.version, reason }, ok);
+        else update.mutate({ key: r.register_key, version: r.version, patch: { is_active: false, reason } }, ok);
+      }} />
+  );
+}
+
+/** The toggle of a card, dispatched to the owning route; null where the owner has no on/off for this caller. */
+function CardSwitch({ card }: { card: MarketplaceCard }) {
+  if (card.kind === 'ui_feature') return <UiToggle card={card} />;
+  if (card.kind === 'custom_register') return <RegisterToggle card={card} />;
+  if (card.key === 'switch:weather') return <WeatherToggle card={card} />;
+  if (card.key === 'switch:outbound') return <OutboundToggle card={card} />;
+  if (card.key === 'switch:ocr') return <OcrToggle card={card} />;
+  return null;
+}
+
 export function Marketplace() {
   const { t, i18n } = useTranslation();
   const q = useMarketplace();
@@ -70,7 +191,10 @@ export function Marketplace() {
                 {c.summary_en && <p className="text-sm text-mute">{c.summary_en}</p>}
                 {c.gated && <p className="text-xs text-mute">{t('marketplace.gated')}</p>}
                 {!c.can_edit && <p className="text-xs text-mute" data-testid={`mp-readonly-${id}`}>{t('marketplace.readonly')}</p>}
-                {c.settings_link && <NavLink to={c.settings_link} className="btn px-2 py-1 text-xs" data-testid={`mp-open-${id}`}>{t('marketplace.open')}</NavLink>}
+                <div className="flex flex-wrap gap-2">
+                  {c.settings_link && <NavLink to={c.settings_link} className="btn px-2 py-1 text-xs" data-testid={`mp-open-${id}`}>{t('marketplace.open')}</NavLink>}
+                  {c.switchable && c.can_edit && <CardSwitch card={c} />}
+                </div>
               </li>
             );
           })}

@@ -29,7 +29,7 @@ Each card shows: name (English and Arabic), one-line purpose, kind, state (on, o
 
 1. DONE (contract 0.15.5070): read-only catalogue endpoint `GET /settings/marketplace` (no table): merges the four sources above into one list. Contract entry, docs match code (RULE-63).
 2. DONE: the Settings screen (Settings > Screens > Marketplace) with search, filters by kind and state, card states, the read-only note and links to each owning screen. Arabic RTL and English; the built-in module names reuse the menu's translations.
-3. On/off for sources that already expose a switch route (custom registers, ui.features sections, module switches), through the existing routes.
+3. DONE: on/off for sources that already expose a switch route (custom registers via `PATCH /custom-registers/{key}` (`is_active`) and `POST /custom-registers/{key}/enable`, ui.features sections via `PUT /settings/ui-features`, module switches via `PUT /settings/weather`, `PUT /settings/integrations/outbound/enabled` and `PUT /admin/document-search-index/ocr-enabled`), each through its existing route with the required reason dialog; the marketplace never calls a route that does not already exist.
 4. Menu and API gate reading the same state (reuse the existing nav and feature checks).
 5. Tests: catalogue merge, state mapping, each switch route, RTL render, no-permission read-only render.
 

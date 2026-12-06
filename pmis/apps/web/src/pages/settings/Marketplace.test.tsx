@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '@/i18n';
+import { api } from '@/api/client';
+import { setCustomRegisterColumns } from '@/mocks/handlers.customRegisters';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
@@ -58,6 +60,53 @@ describe('Settings, Marketplace (FT-32)', () => {
     await u.clear(screen.getByTestId('mp-search'));
     await u.type(screen.getByTestId('mp-search'), 'nothing-matches-this');
     expect(await screen.findByTestId('mp-empty')).toBeInTheDocument();
+  });
+
+  it('turns the weather switch on through its own route (reason dialog), and the badge follows', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('mp-toggle-switch-weather'));
+    await u.type(screen.getByTestId('mp-dialog-switch-weather-reason'), 'Try the overlay');
+    await u.click(screen.getByTestId('mp-dialog-switch-weather-submit'));
+    expect(await screen.findByTestId('mp-badge-switch-weather')).toHaveTextContent('On');
+    // and off again (the mock starts each suite fresh, the flip proves both directions of the same route)
+    await u.click(await screen.findByTestId('mp-toggle-switch-weather'));
+    await u.type(screen.getByTestId('mp-dialog-switch-weather-reason'), 'Back off');
+    await u.click(screen.getByTestId('mp-dialog-switch-weather-submit'));
+    expect(await screen.findByTestId('mp-badge-switch-weather')).toHaveTextContent('Off');
+  });
+
+  it('turns an interface feature off through the ui.features route', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('mp-toggle-ui-new_badge'));
+    await u.type(screen.getByTestId('mp-dialog-ui-new_badge-reason'), 'No badges for now');
+    await u.click(screen.getByTestId('mp-dialog-ui-new_badge-submit'));
+    expect(await screen.findByTestId('mp-badge-ui-new_badge')).toHaveTextContent('Off');
+    // a section without an on/off flag (avatars) has no toggle, only the link to its screen
+    expect(screen.queryByTestId('mp-toggle-ui-avatars')).toBeNull();
+    expect(screen.getByTestId('mp-open-ui-avatars')).toHaveAttribute('href', '/admin/settings/screens/interface');
+  });
+
+  it('enables a custom register through its own door, then hides it; data is never deleted', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    setCustomRegisterColumns('custom_market_probe', 1, 1);
+    const c = await api.post<{ register_key: string }>('/custom-registers', { body: { name_en: 'Market probe', site_scoped: false, reason: 'Marketplace test' } });
+    expect(c.register_key).toBe('custom_market_probe');
+    page();
+    const card = await screen.findByTestId('mp-card-register-custom_market_probe');
+    expect(card).toHaveTextContent('Off');
+    await u.click(await screen.findByTestId('mp-toggle-register-custom_market_probe'));
+    await u.type(screen.getByTestId('mp-dialog-register-custom_market_probe-reason'), 'Columns are ready');
+    await u.click(screen.getByTestId('mp-dialog-register-custom_market_probe-submit'));
+    expect(await screen.findByTestId('mp-badge-register-custom_market_probe')).toHaveTextContent('On');
+    await u.click(await screen.findByTestId('mp-toggle-register-custom_market_probe'));
+    await u.type(screen.getByTestId('mp-dialog-register-custom_market_probe-reason'), 'Hide it again');
+    await u.click(screen.getByTestId('mp-dialog-register-custom_market_probe-submit'));
+    expect(await screen.findByTestId('mp-badge-register-custom_market_probe')).toHaveTextContent('Off');
   });
 
   it('renders Arabic names and RTL', async () => {
