@@ -56,6 +56,16 @@ export async function superDb(solo = false): Promise<PgClient> {
   return c;
 }
 
+/**
+ * SUP-64: test files that change the Master template (custom-registers adds and removes custom registers, which bumps TPL-MASTER) and test files that build and apply a
+ * Master file (upload-policy) share one database. Each such file takes this session lock first and holds it until its connection closes, so they run one after the other
+ * and an apply never meets a template version that moved under it. A waiting file does not start its app until the lock is its own.
+ */
+export const SHARED_MASTER_TEMPLATE_LOCK = 'sup64-shared-master-template';
+export async function lockSharedMasterTemplate(c: PgClient): Promise<void> {
+  await c.query('SELECT pg_advisory_lock(hashtext($1))', [SHARED_MASTER_TEMPLATE_LOCK]);
+}
+
 /** Superuser connection to the F20 counters database (migration 0113; see global-setup). */
 export async function superDbF20K(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_F20K });
