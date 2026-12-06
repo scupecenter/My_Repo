@@ -225,6 +225,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       return null;
     }
     const result: PolicyTickResult = { ...counts };
+    // AUTO (SLA breach within the hour): the escalation notices of 0165 also run in this hourly step, not only at the daily hour. Same function, same job switch
+    // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
+    const escalated = await this.slaEscalations();
+    if (escalated > 0) result.slaEscalations = escalated;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
