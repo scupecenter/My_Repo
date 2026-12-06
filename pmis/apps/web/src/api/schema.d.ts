@@ -10015,6 +10015,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/risks/{entity_id}/create-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create issue on a Materialized risk (5139)
+         * @description 5139. Needs the Risks and Issue log modules and the Issues create right. The risk must have Status = Materialized (`risk_not_materialized`) and name at least one affected site (`no_affected_site`; the picker `affected_site_list`, else the site codes of `affected_site_ids`). One Issue draft (state entry) is created per site that has no issue for this risk yet; the issue names the risk (`risk_entity_id`). Sites that already have one are returned in `existing` and nothing is created for them, so a second call is safe.
+         */
+        post: operations["createRiskIssues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/procurement/{entity_id}/receipts": {
         parameters: {
             query?: never;
@@ -14186,6 +14206,71 @@ export interface paths {
         head?: never;
         /** Edit or deactivate (never deleted) */
         patch: operations["updateWarehouseItem"];
+        trace?: never;
+    };
+    "/settings/warehouse-lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The warehouse lots option (0.15.3822)
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. `enabled` is `false` until a System Admin turns it on.
+         */
+        get: operations["getWarehouseLots"];
+        /**
+         * Turn the warehouse lots on or off (System Admin, reason, step-up, If-Match, audited) (0.15.3822)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+         *     Saving the value already in force is 409 `invalid_transition`. Audited `wh_lots_update`. Turning it off keeps the lots already recorded; they are hidden until it is on again.
+         */
+        put: operations["setWarehouseLots"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/stock/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock per lot, oldest expiry first (0.15.3822)
+         * @description Needs the warehouse view right. `enabled` false (the option is off) returns no items. By default only lots with stock left, `include_empty=true` lists all.
+         */
+        get: operations["listStockLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/lots/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * First-expiry-first suggestion for a quantity (0.15.3822)
+         * @description Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.
+         */
+        get: operations["suggestStockLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/warehouse/pac-settings": {
@@ -18379,6 +18464,23 @@ export interface components {
             equipment_next_due?: boolean;
             equipment_interval_months?: number;
             template_tokens?: boolean;
+        };
+        /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
+        UiTriage: {
+            /** @description Triage keys on the Inbox (D, L, U, X, J, K). */
+            keys?: boolean;
+            /**
+             * @description What Later snoozes to.
+             * @enum {string}
+             */
+            later?: "tomorrow" | "next_sunday" | "in_a_week";
+            /**
+             * @description The default grouping of the Inbox.
+             * @enum {string}
+             */
+            group?: "none" | "record" | "kind";
+            /** @description A bulk action on more items than this asks for a confirmation first (default 20). */
+            bulk_confirm?: number;
         };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
@@ -23489,6 +23591,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            triage: components["schemas"]["UiTriage"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23514,6 +23617,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            triage?: components["schemas"]["UiTriage"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
@@ -23528,8 +23632,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477). */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry";
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365} (8035). */
             params: {
                 [key: string]: unknown;
             };
@@ -23555,7 +23659,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry";
             params: {
                 [key: string]: unknown;
             };
@@ -28477,6 +28581,46 @@ export interface components {
             condition?: "Good" | "Faulty" | "Damaged" | null;
             /** @description One serial per unit for a serial-tracked item on PL, DN and RN lines. */
             serials?: string[];
+            /** @description 0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
+            lots?: components["schemas"]["StockMovementLot"][];
+        };
+        /** @description 0.15.3822. One lot of a movement line. */
+        StockMovementLot: {
+            lot_no: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            qty: number;
+        };
+        /** @description 0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 3822). Off by default. */
+        WarehouseLots: {
+            /** @description false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        WarehouseLotsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+        };
+        /** @description 0.15.3822. The stock of one lot of an item. */
+        LotLevel: {
+            /** Format: uuid */
+            item_id: string;
+            item_code: string;
+            item_name: string;
+            uom?: string | null;
+            lot_no: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            /** @description Posted receipts of the lot minus posted delivery notes. */
+            on_hand: number;
+            /** @description Pending delivery notes naming the lot. */
+            reserved: number;
+            available: number;
         };
         StockMovement: {
             /** Format: uuid */
@@ -30569,6 +30713,11 @@ export interface components {
         SiteWeeklyDraftIssue: {
             /** Format: uuid */
             id: string;
+            /**
+             * Format: uuid
+             * @description 0.15.6204 (AT-01): the logical id of the Issue Log record this issue came from, for the link `/registers/issues?record=`. Null when the issue has no register record or the caller may not read it.
+             */
+            register_entity_id: string | null;
             title: string;
             /** @enum {string} */
             status: "open" | "in_progress";
@@ -30580,6 +30729,11 @@ export interface components {
             owner: string | null;
         };
         SiteWeeklyDraftStopped: {
+            /**
+             * Format: uuid
+             * @description 0.15.6204 (AT-01): the stopped-at task, for the link `/sites/<site_id>?task=`.
+             */
+            task_id: string;
             task_code: string;
             task_name_en: string;
             task_name_ar: string | null;
@@ -49648,6 +49802,49 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    createRiskIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The issues created and the sites that already had one. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created: {
+                            /** Format: uuid */
+                            entity_id: string;
+                            /** Format: uuid */
+                            record_id: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                        }[];
+                        existing: {
+                            /** Format: uuid */
+                            entity_id?: string | null;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listProcurementOrderReceipts: {
         parameters: {
             query?: never;
@@ -57362,6 +57559,121 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarehouseLots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The option. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseLots"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWarehouseLots: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseLotsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseLots"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listStockLots: {
+        parameters: {
+            query?: {
+                item_id?: string;
+                include_empty?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        items: components["schemas"]["LotLevel"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    suggestStockLots: {
+        parameters: {
+            query: {
+                item_id: string;
+                qty: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        allocations: components["schemas"]["StockMovementLot"][];
+                        short: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getWarehousePacSettings: {
