@@ -9933,6 +9933,18 @@
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
   },
+  "treeGrid": {
+    "title": "Tree",
+    "view_hint": "Region, site and tasks as a tree you open and close",
+    "tree": "Sites by region",
+    "expand": "Open",
+    "collapse": "Close",
+    "sites": "{{count}} site(s)",
+    "tasks": "{{count}} task(s)",
+    "loading": "Loading tasks…",
+    "no_tasks": "No tasks",
+    "open_site": "Open the site"
+  },
   "tabbar": {
     "label": "Main screens",
     "more": "More",
@@ -10586,6 +10598,12 @@
     "dd_field_hint": "Worked out from {{from}}",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
+    "tree_grid_title": "Tree view",
+    "tree_grid_note": "Sites as a tree: region, site, then its tasks. Arrow keys move, Right opens, Left closes. Layout only: it shows what the list already shows.",
+    "tree_grid_expand": "When the tree opens",
+    "tree_grid_e_regions": "Regions open, sites closed",
+    "tree_grid_e_none": "Everything closed",
+    "tree_grid_tasks": "Sites open into their tasks",
     "ff_title": "Phone layout",
     "ff_note": "For site teams on a phone. Each switch is off until you turn it on, and only changes the layout on small screens.",
     "ff_tab_bar": "Bottom tab bar (My Work, Approvals, Inbox, Sites and More)",
