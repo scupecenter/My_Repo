@@ -296,7 +296,8 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
   const batches = o.batches ?? [];
   const skipped = ((o.skipped ?? []) as { sheet?: string; ref?: string; reason?: string; detail?: string }[]).filter((s) => s.sheet !== 'Master');
   const cs = o.create_sites;
-  if (!batches.length && !skipped.length && !cs) return null;
+  const skippedRows = o.skipped_rows ?? [];
+  if (!batches.length && !skipped.length && !cs && !skippedRows.length) return null;
   return (
     <section className="card p-3 text-sm" aria-labelledby="mi-outcome-title" data-testid="mi-outcome">
       <h3 id="mi-outcome-title" className="mb-2 font-semibold">{t('mi.outcome_title')}</h3>
@@ -327,6 +328,14 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
           ))}
         </tbody>
       </table>
+      {skippedRows.length > 0 && (
+        <div className="mt-2" data-testid="mi-outcome-skipped-rows">
+          <h4 className="font-semibold">{t('mi.outcome_skipped_rows_title')}</h4>
+          <ul className="list-disc ps-5 text-mute">
+            {skippedRows.map((x, i) => <li key={i} data-testid="mi-outcome-skipped-row">{t('mi.outcome_skipped_rows_item', { row: x.row_no ?? '', key: x.key ?? '', reason: x.code ?? x.message ?? '' })}</li>)}
+          </ul>
+        </div>
+      )}
       {skipped.length > 0 && (
         <ul className="mt-2 list-disc ps-5 text-mute" data-testid="mi-outcome-skipped">
           {skipped.map((s, i) => <li key={i}>{t('mi.outcome_sheet_skipped', { sheet: s.sheet ?? s.ref ?? '', reason: s.detail ?? s.reason ?? '' })}</li>)}
@@ -364,8 +373,11 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   const csAllowed = !!csOffer?.allowed && missingSites > 0;
   const holderRegions = (csOffer?.regions ?? []).map((id) => regions.data?.find((x) => x.id === id)?.name_en ?? String(id)).join(', ');
   const [err, setErr] = useState<string | null>(null);
+  // 6050 (upload policy ask_authorized_uploader): the server lists the sites with locks on; the applier confirms that they are opened (the unlock right is checked there)
+  const [lockedAsk, setLockedAsk] = useState<{ count: number; sites: string[] } | null>(null);
+  const [lockedOk, setLockedOk] = useState(false);
   const go = () => apply.mutate({ run, mode, reason, ...(offer && hist.on ? { historical_load: { reason: hist.reason.trim(), ...(direct ? { approve_directly: true } : {}), ...(registers ? { registers: true } : {}),
-    ...(reapplyMode && direct ? { reapply: true } : {}) } } : {}), ...(createSites && csAllowed ? { create_sites: true } : {}) }, {
+    ...(reapplyMode && direct ? { reapply: true } : {}) } } : {}), ...(createSites && csAllowed ? { create_sites: true } : {}), ...(lockedOk ? { accept_locked_sites: true } : {}) }, {
     onSuccess: (r) => {
       const approved = (r.outcome?.batches ?? []).reduce((n, b) => n + (b.approved ?? 0), 0);
       toast(r.status === 'applying' ? t('mi.applying_queued') : r.progress?.state === 'running' ? t('mi.applied_processing')
@@ -375,6 +387,8 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
       onClose();
     },
     onError: (e) => {
+      const pr = e.problem as unknown as Record<string, unknown>;
+      if (e.code === 'invalid_transition' && pr.needs === 'accept_locked_sites') setLockedAsk({ count: Number(pr.count ?? 0), sites: Array.isArray(pr.locked_sites) ? (pr.locked_sites as string[]) : [] });
       setAlreadyApplied(e.code === 'invalid_transition' && e.problem.already_applied === true);
       setErr(e.problem.detail ?? registerErrorMessage(t, e));
     },
@@ -427,6 +441,13 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
             <label htmlFor="mi-reason" className="text-sm font-semibold">{t('mi.reason')}</label>
             <textarea id="mi-reason" className="input mt-1 w-full" data-testid="mi-apply-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
+          {lockedAsk && (
+            <div className="space-y-1 rounded-md border border-line bg-waitBg p-3 text-sm" data-testid="mi-locked-ask">
+              <p className="font-semibold text-waitInk">{t('mi.locked_confirm_title')}</p>
+              <p className="text-xs text-lateInk" data-testid="mi-locked-ask-text">{t('mi.locked_confirm', { count: lockedAsk.count, sites: lockedAsk.sites.slice(0, 10).join(', ') + (lockedAsk.sites.length > 10 ? ', ...' : '') })}</p>
+              <label className="flex items-start gap-2"><input type="checkbox" data-testid="mi-locked-ok" checked={lockedOk} onChange={(e) => setLockedOk(e.target.checked)} /><span>{t('mi.locked_confirm_check')}</span></label>
+            </div>
+          )}
           {alreadyApplied && !reapplyMode && offer && (
             <button type="button" className="btn px-2 py-1 text-xs" data-testid="mi-reapply-offer" onClick={toReapply}><RotateCcw size={14} />{t('mi.reapply_offer')}</button>
           )}

@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
 import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { Api, startApp, superDb } from './helpers';
+import { Api, delegate, loggedIn, makeUser, startApp, superDb } from './helpers';
 import { day } from './tpl-helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 import { G } from './reg-helpers';
@@ -37,7 +37,7 @@ describe('Settings, Imports: the upload policy setting', () => {
     const plain: Actor = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
     const rp = await plain.api.call('get', '/settings/imports/upload-policy');
     expect(rp.status).toBe(200);
-    expect(rp.body).toMatchObject({ policy: 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete'], can_edit: false });
+    expect(rp.body).toMatchObject({ policy: 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete', 'valid_rows_only', 'ask_authorized_uploader'], can_edit: false });
     expect((await new Api(app).raw('get', '/settings/imports/upload-policy')).status).toBe(401);
     const cur = await admin.api.call('get', '/settings/imports/upload-policy');
     expect(cur.body).toMatchObject({ policy: 'enforce', can_edit: true });
@@ -47,8 +47,7 @@ describe('Settings, Imports: the upload policy setting', () => {
     expect(await policy()).toBe('enforce');
 
     expect((await admin.api.call('put', '/settings/imports/upload-policy', { policy: 'accept_incomplete', reason: 'no tag' })).status).toBe(428);
-    for (const bad of [{ policy: 'accept_incomplete' }, { policy: 'accept_incomplete', reason: 'ab' }, { policy: 'valid_rows_only', reason: 'not yet built' },
-      { policy: 'accept_incomplete', reason: 'extra key', mode: 'x' }]) {
+    for (const bad of [{ policy: 'accept_incomplete' }, { policy: 'accept_incomplete', reason: 'ab' }, { policy: 'accept_incomplete', reason: 'extra key', mode: 'x' }]) {
       const r = await admin.api.call('put', '/settings/imports/upload-policy', bad, { 'If-Match': etag(cur) });
       expect(r.status, JSON.stringify(bad)).toBe(422);
     }
@@ -62,13 +61,16 @@ describe('Settings, Imports: the upload policy setting', () => {
     const a = await q<{ before: any; after: any; reason: string; actor_id: string }>(db,
       `SELECT before, after, reason, actor_id::text AS actor_id FROM audit_log WHERE action = 'imports_upload_policy_update' ORDER BY id DESC LIMIT 1`);
     expect(a[0]).toMatchObject({ actor_id: admin.user.id, reason: 'Historical sheets arrive incomplete', before: { policy: 'enforce' }, after: { policy: 'accept_incomplete' } });
-    const back = await admin.api.call('put', '/settings/imports/upload-policy', { policy: 'enforce', reason: 'Back to the default' }, { 'If-Match': etag(ok) });
+    const vro = await admin.api.call('put', '/settings/imports/upload-policy', { policy: 'valid_rows_only', reason: 'Apply only the valid rows' }, { 'If-Match': etag(ok) });
+    expect(vro.status, JSON.stringify(vro.body)).toBe(200);
+    expect(await policy()).toBe('valid_rows_only');
+    const back = await admin.api.call('put', '/settings/imports/upload-policy', { policy: 'enforce', reason: 'Back to the default' }, { 'If-Match': etag(vro) });
     expect(back.status).toBe(200);
     expect(await policy()).toBe('enforce');
   });
 });
 
-type Cell = string | number | Date | null;
+type Cell = string | number | Date | { formula: string; result: string | number } | null;
 async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
   const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
   const wb = new ExcelJS.Workbook();
@@ -116,7 +118,7 @@ async function uploadAndApply(admin: Actor, p: string, rows: Record<string, Cell
 }
 
 describe('The Master import apply reads the upload policy', () => {
-  const applyWith = async (admin: Actor, p: 'enforce' | 'accept_incomplete', code: string) => {
+  const applyWith = async (admin: Actor, p: 'enforce' | 'accept_incomplete' | 'valid_rows_only', code: string) => {
     await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'imports.upload_policy'`, [JSON.stringify(p)]);
     return uploadAndApply(admin, p, [{ A: 1, B: code, AO: day('2026-02-10') }]);
   };
@@ -140,5 +142,85 @@ describe('The Master import apply reads the upload policy', () => {
     const au = await q<{ reason: string; actor_id: string }>(db, `SELECT reason, actor_id::text AS actor_id FROM audit_log WHERE action = 'site_workflow_locks_set' AND entity_id = $1 ORDER BY id DESC LIMIT 1`, [open.id]);
     expect(au[0]!.actor_id).toBe(admin.user.id);
     expect(au[0]!.reason).toContain('Upload policy accept incomplete');
+  });
+
+  it('valid_rows_only applies the valid row, leaves out the formula row with its reason code, does not open sites; the download lists it', async () => {
+    const admin = await plainAdmin(app, db);
+    const good = await makeSite(db, R, { prefix: 'UVG', status: 'not_started' });
+    await makeTask(db, good, 'MS1', 'approved', { actualDate: '2026-01-05' });
+    const bad = await makeSite(db, R, { prefix: 'UVB', status: 'not_started' });
+    await makeTask(db, bad, 'MS1', 'approved', { actualDate: '2026-01-05' });
+    await db.query(`UPDATE settings SET value = '"valid_rows_only"'::jsonb WHERE key = 'imports.upload_policy'`);
+    const file = await masterFile([{ A: 1, B: good.code, AO: day('2026-02-10') }, { A: 2, B: bad.code, AO: { formula: '1+1', result: 2 } }]);
+    const up = await uploadMaster(admin.api, file);
+    expect(up.status, JSON.stringify(up.body)).toBe(201);
+    const r = await admin.api.call('post', `/master-import/runs/${up.body.id}/apply`, { mode: 'draft', reason: 'Apply the valid rows only' }, { 'If-Match': `"${up.body.version}"` });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const sk = (r.body.outcome?.skipped_rows ?? []) as { key: string; code: string }[];
+    expect(r.body.outcome?.valid_rows_only).toBe(true);
+    expect(sk.map((x) => x.key)).toEqual([bad.code]);
+    expect(sk[0]!.code).toBe('formula_not_allowed');
+    expect(await q(db, `SELECT 1 FROM import_batch_rows WHERE action = 'error' AND row_key = $1`, [bad.code])).toHaveLength(0);
+    expect(await locks(good.id)).toBe(true);   // sites are not opened by this policy
+    const ex = await admin.api.raw('get', `/master-import/runs/${up.body.id}/export`).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on('data', (d: Buffer) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(ex.body as unknown as ExcelJS.Buffer);
+    expect(wb.getWorksheet('Skipped rows')).toBeTruthy();
+  });
+});
+
+describe('Upload policy ask_authorized_uploader (6050)', () => {
+  it('can be set (audited); the apply asks before it opens locked sites, then opens them with an audit row; a file without locked sites needs no confirmation', async () => {
+    const admin = await plainAdmin(app, db);
+    const cur = await admin.api.call('get', '/settings/imports/upload-policy');
+    const set = await admin.api.call('put', '/settings/imports/upload-policy', { policy: 'ask_authorized_uploader', reason: 'Ask before opening locked sites' }, { 'If-Match': etag(cur) });
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    expect(await policy()).toBe('ask_authorized_uploader');
+    const a = await q<{ after: any }>(db, `SELECT after FROM audit_log WHERE action = 'imports_upload_policy_update' ORDER BY id DESC LIMIT 1`);
+    expect(a[0]!.after).toMatchObject({ policy: 'ask_authorized_uploader' });
+
+    const site = await makeSite(db, R, { prefix: 'UAQ', status: 'not_started' });
+    await makeTask(db, site, 'MS1', 'approved', { actualDate: '2026-01-05' });
+    expect(await locks(site.id)).toBe(true);
+    const up = await uploadMaster(admin.api, await masterFile([{ A: 1, B: site.code, AO: day('2026-02-10') }]));
+    expect(up.status, JSON.stringify(up.body)).toBe(201);
+    const url = `/master-import/runs/${up.body.id}/apply`;
+    const hdr = { 'If-Match': `"${up.body.version}"` };
+    const ask = await admin.api.call('post', url, { mode: 'draft', reason: 'Apply, ask first' }, hdr);
+    expect(ask.status, JSON.stringify(ask.body)).toBe(409);
+    expect(ask.body).toMatchObject({ needs: 'accept_locked_sites', count: 1, locked_sites: [site.code] });
+    expect(await locks(site.id)).toBe(true);
+    const ok = await admin.api.call('post', url, { mode: 'draft', reason: 'Apply, accepted', accept_locked_sites: true }, hdr);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await locks(site.id)).toBe(false);
+    const au = await q<{ reason: string; actor_id: string }>(db, `SELECT reason, actor_id::text AS actor_id FROM audit_log WHERE action = 'site_workflow_locks_set' AND entity_id = $1 ORDER BY id DESC LIMIT 1`, [site.id]);
+    expect(au[0]!.actor_id).toBe(admin.user.id);
+    expect(au[0]!.reason).toContain('Upload policy ask authorized uploader');
+
+    const open = await makeSite(db, R, { prefix: 'UAO', status: 'not_started' });
+    await db.query('UPDATE sites SET workflow_locks = false WHERE id = $1', [open.id]);
+    const up2 = await uploadMaster(admin.api, await masterFile([{ A: 1, B: open.code, AO: day('2026-02-10') }]));
+    expect(up2.status, JSON.stringify(up2.body)).toBe(201);
+    const free = await admin.api.call('post', `/master-import/runs/${up2.body.id}/apply`, { mode: 'draft', reason: 'No locked site' }, { 'If-Match': `"${up2.body.version}"` });
+    expect(free.status, JSON.stringify(free.body)).toBe(200);
+  });
+
+  it('a delegate of the Master import who holds no unlock right is told to ask an authorized uploader (403), and nothing is opened', async () => {
+    const admin = await plainAdmin(app, db);
+    const set = await admin.api.call('put', '/settings/imports/upload-policy', { policy: 'ask_authorized_uploader', reason: 'Ask before opening locked sites' }, { 'If-Match': etag(await admin.api.call("get", "/settings/imports/upload-policy")) });
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    const dg = await makeUser(db, { assigned: true });
+    await delegate(db, dg.id, [['templates', 'view'], ['templates', 'administer'], ['templates', 'import']]);
+    const dgApi = await loggedIn(app, dg);
+    await dgApi.stepUp(dg.password);
+    const site = await makeSite(db, R, { prefix: 'UAD', status: 'not_started' });
+    await makeTask(db, site, 'MS1', 'approved', { actualDate: '2026-01-05' });
+    const up = await uploadMaster(dgApi, await masterFile([{ A: 1, B: site.code, AO: day('2026-02-10') }]));
+    expect(up.status, JSON.stringify(up.body)).toBe(201);
+    const r = await dgApi.call('post', `/master-import/runs/${up.body.id}/apply`, { mode: 'draft', reason: 'Try', accept_locked_sites: true }, { 'If-Match': `"${up.body.version}"` });
+    expect(r.status, JSON.stringify(r.body)).toBe(403);
+    expect(r.body.code).toBe('action_forbidden');
+    expect(String(r.body.detail)).toContain('Ask one to apply this file');
+    expect(await locks(site.id)).toBe(true);
   });
 });
