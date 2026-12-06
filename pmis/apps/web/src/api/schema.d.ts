@@ -9980,14 +9980,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The lines of a Procurement order (0.15.1630)
-         * @description 0.15.1630. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
+         * The lines of a Procurement order (0.15.4985)
+         * @description 0.15.4985. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
          *     cannot see answers 422 `order_not_active`.
          */
         get: operations["listProcurementOrderLines"];
         /**
-         * Replace the lines of a Procurement order (0.15.1630)
-         * @description 0.15.1630. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
+         * Replace the lines of a Procurement order (0.15.4985)
+         * @description 0.15.4985. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
          *     their `version`. Needs the Procurement module (edit); a `reason` is required and the change is audited.
          */
         put: operations["saveProcurementOrderLines"];
@@ -14151,7 +14151,6 @@ export interface paths {
         trace?: never;
     };
     "/warehouse/valuation": {
-    "/warehouse/pac-settings": {
         parameters: {
             query?: never;
             header?: never;
@@ -14188,6 +14187,85 @@ export interface paths {
          */
         get: operations["getWarehouseSerial"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/warehouse-lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The warehouse lots option (0.15.1510)
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. `enabled` is `false` until a System Admin turns it on.
+         */
+        get: operations["getWarehouseLots"];
+        /**
+         * Turn the warehouse lots on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1510)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+         *     Saving the value already in force is 409 `invalid_transition`. Audited `wh_lots_update`. Turning it off keeps the lots already recorded; they are hidden until it is on again.
+         */
+        put: operations["setWarehouseLots"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/stock/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock per lot, oldest expiry first (0.15.1510)
+         * @description Needs the warehouse view right. `enabled` false (the option is off) returns no items. By default only lots with stock left, `include_empty=true` lists all.
+         */
+        get: operations["listStockLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/lots/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * First-expiry-first suggestion for a quantity (0.15.1510)
+         * @description Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.
+         */
+        get: operations["suggestStockLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/pac-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
         get: operations["getWarehousePacSettings"];
         /**
@@ -25174,7 +25252,7 @@ export interface components {
             lines: number;
             qty: number;
         };
-        /** @description 0.15.1630. One line of a Procurement order: the item, the quantity and the price of one unit. */
+        /** @description 0.15.4985. One line of a Procurement order: the item, the quantity and the price of one unit. */
         OrderLine: {
             /** Format: uuid */
             id: string;
@@ -28475,6 +28553,46 @@ export interface components {
             serials?: string[];
             /** @description 0.15.1497. The price of one unit. Receipt lines (PL, OPEN) only, and only while `warehouse.valuation` is on: 422 `not_a_receipt` or `valuation_off` otherwise. Null or absent = no cost. */
             unit_cost?: number | null;
+            /** @description 0.15.1510: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
+            lots?: components["schemas"]["StockMovementLot"][];
+        };
+        /** @description 0.15.1510. One lot of a movement line. */
+        StockMovementLot: {
+            lot_no: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            qty: number;
+        };
+        /** @description 0.15.1510. The warehouse lots option (setting `warehouse.lots`, migration 1510). Off by default. */
+        WarehouseLots: {
+            /** @description false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        WarehouseLotsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+        };
+        /** @description 0.15.1510. The stock of one lot of an item. */
+        LotLevel: {
+            /** Format: uuid */
+            item_id: string;
+            item_code: string;
+            item_name: string;
+            uom?: string | null;
+            lot_no: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            /** @description Posted receipts of the lot minus posted delivery notes. */
+            on_hand: number;
+            /** @description Pending delivery notes naming the lot. */
+            reserved: number;
+            available: number;
         };
         StockMovement: {
             /** Format: uuid */
@@ -57315,7 +57433,6 @@ export interface operations {
         };
     };
     getWarehouseValuation: {
-    getWarehousePacSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -57325,7 +57442,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Setting. */
-            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
@@ -57333,15 +57449,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WarehouseValuation"];
-                    "application/json": {
-                        /** @enum {string} */
-                        qty_source: "as_built" | "net";
-                        version: number;
-                        /** Format: date-time */
-                        updated_at?: string | null;
-                        /** Format: uuid */
-                        updated_by?: string | null;
-                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -57354,9 +57461,6 @@ export interface operations {
             header: {
                 /** @description The ETag last read. */
                 "If-Match": components["parameters"]["IfMatch"];
-    putWarehousePacSettings: {
-            header?: {
-                "If-Match"?: string;
             };
             path?: never;
             cookie?: never;
@@ -57364,10 +57468,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WarehouseValuationInput"];
-                "application/json": components["schemas"]["WithReason"] & {
-                    /** @enum {string} */
-                    qty_source: "as_built" | "net";
-                };
             };
         };
         responses: {
@@ -57379,15 +57479,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WarehouseValuation"];
-                    "application/json": {
-                        /** @enum {string} */
-                        qty_source: "as_built" | "net";
-                        version: number;
-                        /** Format: date-time */
-                        updated_at?: string | null;
-                        /** Format: uuid */
-                        updated_by?: string | null;
-                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -57420,6 +57511,194 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getWarehouseLots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The option. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseLots"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWarehouseLots: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseLotsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseLots"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listStockLots: {
+        parameters: {
+            query?: {
+                item_id?: string;
+                include_empty?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        items: components["schemas"]["LotLevel"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    suggestStockLots: {
+        parameters: {
+            query: {
+                item_id: string;
+                qty: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        allocations: components["schemas"]["StockMovementLot"][];
+                        short: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    qty_source: "as_built" | "net";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listStockLevels: {
