@@ -20420,7 +20420,7 @@ export interface components {
         };
         AgileSprintReport: {
             sprint: components["schemas"]["AgileSprint"];
-            /** @description The scope present when the sprint started (now */
+            /** @description The scope present when the sprint started (now, while planned). */
             committed_points: number;
             scope_points: number;
             done_points: number;

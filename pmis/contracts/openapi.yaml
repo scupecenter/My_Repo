@@ -29753,7 +29753,7 @@ components:
       required: [sprint, committed_points, scope_points, done_points, remaining_points, completion_pct, done_items, carried_over_items, scope_added_points, scope_removed_points, by_status]
       properties:
         sprint: { $ref: '#/components/schemas/AgileSprint' }
-        committed_points: { type: integer, description: The scope present when the sprint started (now, while planned). }
+        committed_points: { type: integer, description: 'The scope present when the sprint started (now, while planned).' }
         scope_points: { type: integer }
         done_points: { type: integer }
         remaining_points: { type: integer }
