@@ -62,7 +62,7 @@ const decideBody = z
   })
   .strict();
 
-const ALIAS_KINDS = ['region', 'role', 'site', 'contractor', 'user'] as const;
+const ALIAS_KINDS = ['region', 'role', 'site', 'contractor', 'user', 'master_header'] as const;
 
 const aliasBody = z
   .object({
@@ -129,12 +129,16 @@ export class MappingService {
     return r;
   }
 
-  /** GET /import-aliases?kind=region|role|site|contractor|user */
+  /** GET /import-aliases?kind=region|role|site|contractor|user|master_header (master_header is read only here: the renamed headers of the legacy Master import, U-26) */
   async aliases(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; can_edit: boolean }> {
     await this.access.requireModuleView(auth, 'templates');
     const kind = oneParam(q, 'kind') ?? 'region';
-    if (!ALIAS_KINDS.includes(kind as (typeof ALIAS_KINDS)[number])) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is region, role, site, contractor or user.' }]);
-    const items = kind === 'region'
+    if (!ALIAS_KINDS.includes(kind as (typeof ALIAS_KINDS)[number])) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is region, role, site, contractor, user or master_header.' }]);
+    const items = kind === 'master_header'
+      ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+          SELECT 'master_header' AS kind, a.alias, a.label, a.target_key AS target, m.header AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
+          FROM entity_aliases a JOIN master_columns m ON m.letter = a.target_key WHERE a.kind = 'master_header' ORDER BY m.ord, a.alias`)
+      : kind === 'region'
       ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
           SELECT 'region' AS kind, a.alias, a.label, a.region_id::text AS target, r.name_en AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at, 'manual' AS source
           FROM region_aliases a JOIN regions r ON r.id = a.region_id ORDER BY r.id, a.alias`)
