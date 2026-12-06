@@ -34,9 +34,11 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await page.evaluate(() => { history.pushState({}, '', '/field'); dispatchEvent(new PopStateEvent('popstate')); });
     await expect(page.getByTestId('page-field')).toBeVisible();
+    await page.getByTestId('field-tab-snags').click();
     const site = page.getByTestId('field-site');
     await site.waitFor();
     await site.selectOption({ index: 1 });
+    await page.getByTestId('field-tab-forms').click();
     await page.getByTestId('field-form-kind').selectOption('visit');
     await page.getByTestId('ff-fence').check({ force: true });
     await page.getByTestId('field-form-queue').click();
