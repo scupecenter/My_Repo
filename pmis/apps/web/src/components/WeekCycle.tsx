@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { useDailyPlan, useDailyPlanOps, type DailyPlanDay } from '@/api/dailyPlan';
 import { api } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { buildWeek, carryCandidates, dayTotals, shiftWeek, weekDays, type CellState } from '@/lib/weekCycle';
 
@@ -81,38 +82,32 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
       <p className="flex flex-wrap gap-3 text-xs text-mute" data-testid="week-legend">
         {(['planned', 'done', 'below'] as const).map((k) => <span key={k} className="inline-flex items-center gap-1"><span className={`chip ${TONE[k]}`} aria-hidden>{GLYPH[k]}</span>{t(`week.state_${k}`)}</span>)}
       </p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead>
-            <tr className="text-mute">
-              <th className="p-1 text-start">{t('week.site')}</th>
-              {dates.map((d) => {
-                const tot = dayTotals(days[d], regions);
-                const has = days[d] && carryCandidates(days[d], undefined, regions).length > 0;
-                return (
-                  <th key={d} className={`p-1 text-center font-semibold ${days[d]?.is_workday === false ? 'opacity-60' : ''}`} data-testid={`week-day-${d}`}>
-                    <div className="tnum" dir="ltr">{fmt(d)}</div>
-                    <div className="text-xs font-normal tnum">{tot.rows}{tot.below > 0 && <span className="text-lateInk"> · ▲{tot.below}</span>}</div>
-                    {has && <button type="button" className="btn mt-1 px-1.5 py-0.5 text-xs" data-testid={`week-carry-${d}`} onClick={() => days[d] && setCarry(days[d]!)}><ArrowRightLeft size={12} className="rtl:rotate-180" aria-hidden />{t('week.carry')}</button>}
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.site_id} className="border-t border-line" data-testid={`week-row-${r.site_code}`}>
-                <td className="p-1"><Link className="mono font-semibold text-link" to={`/sites/${r.site_id}`}>{r.site_code}</Link>{r.site_name && <span className="ms-2 text-mute">{r.site_name}</span>}</td>
-                {dates.map((d) => {
-                  const s = r.cells[d] ?? 'none';
-                  return <td key={d} className="p-1 text-center" data-testid={`week-cell-${r.site_code}-${d}`} data-state={s}>{s !== 'none' && <span className={`chip ${TONE[s]}`} aria-label={t(`week.state_${s}`)}>{GLYPH[s]}</span>}</td>;
-                })}
-              </tr>
-            ))}
-            {rows.length === 0 && <tr><td colSpan={8} className="p-3 text-mute" data-testid="week-empty">{loading ? t('common.loading') : t('week.empty')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable screen="week-cycle" testid="week" ariaLabel={t('week.title')} noun="sites" loading={loading} empty={t('week.empty')} exportName="week-cycle"
+        headTestId={(id) => (id === 'site' ? undefined : `week-day-${id}`)}
+        cols={[
+          { id: 'site', label: t('week.site'), w: 260, pinned: true, text: (r) => `${r.site_code} ${r.site_name ?? ''}`,
+            cell: (r) => <><Link className="mono font-semibold text-link" to={`/sites/${r.site_id}`}>{r.site_code}</Link>{r.site_name && <span className="ms-2 text-mute">{r.site_name}</span>}</> },
+          ...dates.map((d) => {
+            const tot = dayTotals(days[d], regions);
+            const has = days[d] && carryCandidates(days[d], undefined, regions).length > 0;
+            return {
+              id: d, label: fmt(d), w: 110, min: 90,
+              text: (r: (typeof rows)[number]) => t(`week.state_${r.cells[d] ?? 'none'}`),
+              head: (
+                <span className={`block text-center ${days[d]?.is_workday === false ? 'opacity-60' : ''}`}>
+                  <span className="block tnum" dir="ltr">{fmt(d)}</span>
+                  <span className="block text-xs font-normal tnum">{tot.rows}{tot.below > 0 && <span className="text-lateInk"> · ▲{tot.below}</span>}</span>
+                  {has && <button type="button" className="btn mt-1 px-1.5 py-0.5 text-xs" data-testid={`week-carry-${d}`} onClick={() => days[d] && setCarry(days[d]!)}><ArrowRightLeft size={12} className="rtl:rotate-180" aria-hidden />{t('week.carry')}</button>}
+                </span>
+              ),
+              cell: (r: (typeof rows)[number]) => {
+                const st = r.cells[d] ?? 'none';
+                return <span className="block text-center" data-testid={`week-cell-${r.site_code}-${d}`} data-state={st}>{st !== 'none' && <span className={`chip ${TONE[st]}`} aria-label={t(`week.state_${st}`)}>{GLYPH[st]}</span>}</span>;
+              },
+            };
+          }),
+        ]}
+        rows={rows} rowId={(r) => r.site_id} rowTestId={(r) => `week-row-${r.site_code}`} />
       {carry && <CarryOver from={carry} regions={regions} onClose={() => setCarry(null)} />}
     </section>
   );
