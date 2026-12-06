@@ -5,6 +5,7 @@ import { fieldErrors } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { useAcceptInvitation, useInvitationPreview } from '@/api/invitations';
 import { ruleKey } from '@/lib/passwordRules';
+import { Button } from '@/components/ui';
 
 const Shell = ({ children, testid }: { children: React.ReactNode; testid: string }) => (
   <div className="grid min-h-screen place-items-center p-4"><div className="card w-[min(460px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
@@ -68,7 +69,7 @@ export function InviteAccept() {
         <p className="text-sm text-mute">{t('invite.policy', { min: p.password_policy.min_length, max: p.password_policy.max_length })}</p>
         {conflict && <p role="alert" data-testid="invite-error" className="text-lateInk">{t('invite.conflict')}</p>}
         {accept.isError && !weak.length && !conflict && <p role="alert" data-testid="invite-error" className="text-lateInk">{t('errors.generic')}</p>}
-        <div className="flex justify-end"><button type="submit" className="btn btn-accent" data-testid="invite-submit" disabled={accept.isPending || !pw}>{t('invite.submit')}</button></div>
+        <div className="flex justify-end"><Button type="submit" className="btn-accent" data-testid="invite-submit" disabled={accept.isPending || !pw}>{t('invite.submit')}</Button></div>
       </div>
     </form>
   );
