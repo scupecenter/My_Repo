@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAlertRules, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
@@ -132,7 +133,7 @@ export function AlertRules() {
     <section className="card space-y-3 p-4" data-testid="page-alert-rules">
       <h2 className="font-bold">{t('alertRules.title')}</h2>
       <p className="text-sm text-mute">{t('alertRules.note')}</p>
-      <div className="overflow-x-auto"><table className="w-full text-sm">
+      <ResponsiveTable className="w-full text-sm">
         <thead><tr className="text-start text-mute">
           <th className="p-1 text-start">{t('alertRules.col_code')}</th>
           <th className="p-1 text-start">{t('alertRules.col_kind')}</th>
@@ -154,7 +155,7 @@ export function AlertRules() {
           ))}
           {rules.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
         </tbody>
-      </table></div>
+      </ResponsiveTable>
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
       {v && (
         <fieldset className="space-y-3 rounded border border-line p-3" data-testid="ar-form">

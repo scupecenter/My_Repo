@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -129,7 +130,7 @@ export function AutomationCentre() {
       <div className="card space-y-2 p-4">
         <h3 className="font-semibold">{t('automation.runs')}</h3>
         <p className="text-xs text-mute">{t('automation.runs_note')}</p>
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <ResponsiveTable className="w-full text-sm">
           <thead><tr className="text-mute">
             <th className="p-1 text-start">{t('automation.col_time')}</th><th className="p-1 text-start">{t('alertRules.col_code')}</th>
             <th className="p-1 text-start">{t('automation.col_fired')}</th><th className="p-1 text-start">{t('automation.col_actor')}</th>
@@ -145,7 +146,7 @@ export function AutomationCentre() {
             ))}
             {runs.data && runs.data.runs.length === 0 && <tr><td colSpan={4} className="p-2 text-center text-mute" data-testid="au-no-runs">{t('automation.no_runs')}</td></tr>}
           </tbody>
-        </table></div>
+        </ResponsiveTable>
         <Link className="text-xs underline" to="/admin/logs/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
 

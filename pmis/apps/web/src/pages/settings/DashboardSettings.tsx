@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Square } from "lucide-react";
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
 import { useDashboardTargetPolicy } from "@/api/settings";
@@ -179,7 +180,7 @@ export function DashboardSettings() {
           {t("dashSettings.thresholds")}
         </legend>
         <p className="text-xs text-mute">{t("dashSettings.thresholds_note")}</p>
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <ResponsiveTable className="w-full text-sm">
           <thead>
             <tr className="text-start text-mute">
               <th className="text-start font-semibold">
@@ -243,7 +244,7 @@ export function DashboardSettings() {
               </tr>
             ))}
           </tbody>
-        </table></div>
+        </ResponsiveTable>
       </fieldset>
 
       {TABS.map((tab) => {

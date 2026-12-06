@@ -1,3 +1,4 @@
+import { ResponsiveTable } from './ResponsiveTable';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -144,7 +145,7 @@ export function ShareLinksCard() {
       {links.isLoading && <p data-testid="dsettings-shares-loading">{t('common.loading')}</p>}
       {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
       {links.data && links.data.length > 0 && (
-        <table className="w-full text-sm" data-testid="dsettings-shares-table">
+        <ResponsiveTable className="w-full text-sm" data-testid="dsettings-shares-table">
           <thead><tr className="text-start text-mute">
             <th className="p-1 text-start">{t('dashshare.col_label')}</th><th className="p-1 text-start">{t('dashshare.col_by')}</th>
             <th className="p-1 text-start">{t('dashshare.col_created')}</th><th className="p-1 text-start">{t('dashshare.col_expires')}</th>
@@ -169,7 +170,7 @@ export function ShareLinksCard() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       )}
       {ask && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" data-testid="dashshare-revoke-dialog">

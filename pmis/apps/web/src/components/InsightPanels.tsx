@@ -1,3 +1,4 @@
+import { ResponsiveTable } from './ResponsiveTable';
 import { Hourglass, Link2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -29,7 +30,7 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
       <h3 id="dr-tis" className="mb-1 flex items-center gap-1 font-semibold"><Hourglass size={14} aria-hidden />{t('tis.title')}</h3>
       <p className="mb-2 text-sm text-mute">{t('tis.hint')}</p>
       {d.current_state && <p className="mb-2 text-sm" data-testid="tis-current">{t('tis.now_at', { level: t(`level.${d.current_state}`) })}</p>}
-      <table className="w-full text-sm" data-testid="tis-table">
+      <ResponsiveTable className="w-full text-sm" data-testid="tis-table">
         <thead><tr className="text-start text-mute"><th className="py-1 text-start font-semibold">{t('tis.level')}</th><th className="text-start font-semibold">{t('tis.visits')}</th><th className="text-start font-semibold">{t('tis.total')}</th><th className="text-start font-semibold">{t('tis.longest')}</th><th className="text-start font-semibold">{t('tis.working_days')}</th></tr></thead>
         <tbody>
           {rows.map((i) => (
@@ -38,7 +39,7 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </ResponsiveTable>
       {none ? <p className="mt-2 text-mute" data-testid="tis-none">{t('tis.none')}</p> : (
         <ol className="mt-3 space-y-1 text-sm" data-testid="tis-segments">
           {d.segments.map((s, i) => (

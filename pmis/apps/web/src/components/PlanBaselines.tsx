@@ -1,3 +1,4 @@
+import { ResponsiveTable } from './ResponsiveTable';
 import { Snowflake, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,26 +61,26 @@ export function PlanBaselines({ region }: { region: string }) {
         <div className="space-y-3" data-testid="planfreeze-report">
           <p className="text-sm" data-testid="planfreeze-totals">{t('planfreeze.totals', { rows: r.totals.rows ?? 0, done: r.totals.done ?? 0, late: r.totals.done_late ?? 0, overdue: r.totals.open_overdue ?? 0, avg: days(r.totals.avg_days) })}</p>
           <p className="text-xs text-mute">{t('planfreeze.unit')}</p>
-          <table className="w-full text-sm" data-testid="planfreeze-stages">
+          <ResponsiveTable className="w-full text-sm" data-testid="planfreeze-stages">
             <thead><tr className="text-start text-mute"><th className="text-start">{t('planfreeze.stage')}</th><th>{t('planfreeze.done')}</th><th>{t('planfreeze.late')}</th><th>{t('planfreeze.overdue')}</th><th>{t('planfreeze.avg')}</th><th>{t('planfreeze.worst')}</th></tr></thead>
             <tbody>{r.stages.map((s) => (
               <tr key={s.code} data-testid={`planfreeze-stage-${s.code}`}><td>{(i18n.language === 'ar' && s.name_ar) || s.name_en || s.code}</td><td className="text-center">{s.done}/{s.rows}</td><td className="text-center">{s.done_late}</td><td className="text-center">{s.open_overdue}</td><td className="text-center">{days(s.avg_days)}</td><td className="text-center">{days(s.worst_days)}</td></tr>
             ))}</tbody>
-          </table>
-          <table className="w-full text-sm" data-testid="planfreeze-regions">
+          </ResponsiveTable>
+          <ResponsiveTable className="w-full text-sm" data-testid="planfreeze-regions">
             <thead><tr><th className="text-start">{t('planfreeze.region')}</th><th>{t('planfreeze.done')}</th><th>{t('planfreeze.late')}</th><th>{t('planfreeze.overdue')}</th><th>{t('planfreeze.avg')}</th></tr></thead>
             <tbody>{r.regions.map((x) => (
               <tr key={x.region_id}><td>{regionName(x.region_id)}</td><td className="text-center">{x.done}/{x.rows}</td><td className="text-center">{x.done_late}</td><td className="text-center">{x.open_overdue}</td><td className="text-center">{days(x.avg_days)}</td></tr>
             ))}</tbody>
-          </table>
+          </ResponsiveTable>
           <div>
             <h3 className="text-sm font-semibold">{t('planfreeze.by_contractor')}</h3>
-            <table className="w-full text-sm" data-testid="planfreeze-contractors">
+            <ResponsiveTable className="w-full text-sm" data-testid="planfreeze-contractors">
               <thead><tr><th className="text-start">{t('planfreeze.contractor')}</th><th>{t('planfreeze.done')}</th><th>{t('planfreeze.late')}</th><th>{t('planfreeze.overdue')}</th><th>{t('planfreeze.avg')}</th><th>{t('planfreeze.worst')}</th></tr></thead>
               <tbody>{(r.contractors ?? []).map((c, i) => (
                 <tr key={c.contractor ?? `none-${i}`} data-testid={`planfreeze-contractor-${c.contractor ?? 'none'}`}><td>{c.contractor ?? t('planfreeze.no_contractor')}</td><td className="text-center">{c.done}/{c.rows}</td><td className="text-center">{c.done_late}</td><td className="text-center">{c.open_overdue}</td><td className="text-center">{days(c.avg_days)}</td><td className="text-center">{days(c.worst_days)}</td></tr>
               ))}</tbody>
-            </table>
+            </ResponsiveTable>
             {r.contractor_source && <p className="text-xs text-mute" data-testid="planfreeze-contractor-source">{t('planfreeze.contractor_source', { field: r.contractor_source.field })}</p>}
           </div>
           {r.worst.length > 0 && (
