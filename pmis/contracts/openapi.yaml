@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.3150
+  version: 0.15.3404
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.3404 (2026-12-06, GAP2-11): additive (migration 3404, mirror `db/sql/3404_field_events.sql`). `POST /sites/{site_id}/field-events` receives a queued field event (`crew_checkin`, `customer_signoff`, `field_completion`) with `Idempotency-Key`; the server re-checks the ui.features `field_checkin` gates and recomputes the geofence, then stores it in `field_events` through `field_event_record` (audit `field_event_recorded`). Sites view in the site region, otherwise 404. No permission key or role change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -22508,6 +22509,34 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /sites/{site_id}/field-events:
+    parameters:
+    - {$ref: '#/components/parameters/SiteId'}
+    post:
+      tags: [qc]
+      operationId: recordFieldEvent
+      summary: Record a queued field event of a site (crew check-in, customer sign-off or field completion, GAP2-11)
+      x-db-path: field_event_record
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldEventInput'}
+      responses:
+        '201':
+          description: Recorded.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldEvent'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /snags/{snag_id}:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -38159,6 +38188,32 @@ components:
         geofence_radius_m: { type: integer, description: 'The radius in force when the photo was uploaded.' }
         uploaded_by: { $ref: '#/components/schemas/UserRef' }
         uploaded_at: { type: string, format: date-time }
+    FieldEventInput:
+      type: object
+      additionalProperties: false
+      required: [kind, payload]
+      description: One queued field event as built offline on the device (GAP2-11). The server re-checks every gate of the ui.features field_checkin section and recomputes the geofence from the registered site point; the payload distance and result claims are ignored.
+      properties:
+        kind: {type: string, enum: [crew_checkin, customer_signoff, field_completion]}
+        payload:
+          type: object
+          additionalProperties: true
+          description: 'crew_checkin: site_id, crew_member_ids, checked_in_at, lat, lon, accuracy_m, override_reason, note. customer_signoff: site_id, snag_id, customer_name, customer_company, customer_role, typed_signature, consent, work_summary, note, signed_at. field_completion: checkin and signoff payloads as above.'
+    FieldEvent:
+      type: object
+      additionalProperties: false
+      required: [id, site_id, region_id, snag_id, kind, payload, recorded_by, event_at, recorded_at, version]
+      properties:
+        id: {type: string, format: uuid}
+        site_id: {type: string, format: uuid}
+        region_id: {type: integer}
+        snag_id: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [crew_checkin, customer_signoff, field_completion]}
+        payload: {type: object, additionalProperties: true}
+        recorded_by: {type: string, format: uuid}
+        event_at: {type: [string, 'null'], format: date-time}
+        recorded_at: {type: string, format: date-time}
+        version: {type: integer}
     Snag:
       type: object
       required: [id, site_id, site_code, snag_type, state, version]
