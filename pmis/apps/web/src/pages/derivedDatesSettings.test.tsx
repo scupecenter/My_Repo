@@ -3,11 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
+import { api } from '@/api/client';
 import { InterfaceSettings } from './settings/InterfaceSettings';
 
 describe('Item 14: derived dates in Settings > Interface', () => {
   it('lists the switches off by default and saves one with a reason', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/x" element={<InterfaceSettings />} /></Routes>, { route: '/x' });
     await screen.findByTestId('ui-derived-dates');

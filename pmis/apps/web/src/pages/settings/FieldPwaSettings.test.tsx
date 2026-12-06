@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { renderApp, signIn } from '@/test/utils';
+import { api } from '@/api/client';
 
 describe('Settings > Screens > Field mode', () => {
   it('is off by default; the admin turns it on with a reason', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     renderApp(<App />, { route: '/admin/settings/screens/field-mode' });
     const sw = (await screen.findByTestId('fps-enabled')) as HTMLInputElement;
     expect(sw.checked).toBe(false);
@@ -22,6 +24,7 @@ describe('Settings > Screens > Field mode', () => {
 
   it('chooses whether Field mode shows the distance to each site, and in which unit (N-099)', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     renderApp(<App />, { route: '/admin/settings/screens/field-mode' });
     const sw = (await screen.findByTestId('fps-show-distance')) as HTMLInputElement;
     expect(sw.checked).toBe(true);
