@@ -222,7 +222,7 @@ jobs:
         run: npm run e2e -- --reporter=list,html
 
       - name: Upload Playwright report
-        if: (failure()) && needs.changes.outputs.docs_only != 'true'
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
         with:
           name: playwright-report
