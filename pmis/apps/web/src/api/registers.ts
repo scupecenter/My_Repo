@@ -38,7 +38,7 @@ const settle = (qc: QueryClient, key: string, id?: string) => {
 export function useCreateRecord(key: string) {
   const qc = useQueryClient();
   return useMutation<RegisterRecord, ApiError, RegisterRecordInput & { site_code?: string; region_id?: number }, { rollback: () => void }>({
-    mutationFn: ({ site_code: _s, region_id: _r, ...body }) => { void [_s, _r]; return api.post(`/registers/${key}/records`, { body }); },
+    mutationFn: ({ site_code: _s, region_id: _r, ...body }) => { void [_s, _r]; return api.post(`/registers/${key}/records`, { idempotencyKey: crypto.randomUUID(), body }); },
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: ['register-records', key] });
       const tmp = { id: `tmp-${Date.now()}`, register_key: key, state: 'entry', data: v.data, version: 0, site_id: v.site_id ?? null, site_code: v.site_code ?? null, region_id: v.region_id ?? null, record_type: v.record_type ?? null, allowed_actions: [] } as unknown as RegisterRecord;
