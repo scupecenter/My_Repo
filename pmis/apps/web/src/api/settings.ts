@@ -699,6 +699,8 @@ export const useSaveIssueTaskMap = () => {
   });
 };
 export const useIssueStoppedRows = () => useQuery({ queryKey: ['issueStoppedRows'], queryFn: () => api.get<IssueStoppedRowList>('/issues/stopped-rows') });
+export interface SwitchBadge { key: string; description: string | null; on: boolean; badge_en: string; badge_ar: string; default: string; page_route: string | null }
+export const useSwitchBadges = () => useQuery({ queryKey: ['switchBadges'], queryFn: () => api.get<{ items: SwitchBadge[] }>('/settings/switch-badges') });
 export const useAlertRules = () => useQuery({ queryKey: ['alertRules'], queryFn: () => api.get<AlertRulesResponse>('/settings/alert-rules') });
 export const useAlertRuleRuns = () => useQuery({ queryKey: ['alertRuleRuns'], queryFn: () => api.get<{ runs: AlertRuleRun[] }>('/settings/alert-rules/runs') });
 export interface AlertRuleDryRun { rule_id: string; would_fire: number; notifications: number; targets: { period_key: string; target: string }[] }
