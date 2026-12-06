@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-06 (09:55 EET export). One row per item: current status and the pull requests carrying it. 4167 items.
+Generated from the master list on 2026-12-06 (10:41 EET export). One row per item: current status and the pull requests carrying it. 4165 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -621,7 +621,6 @@ Generated from the master list on 2026-12-06 (09:55 EET export). One row per ite
 | LNK-S3 | In progress | #2108 open (ready) |
 | LNK-S4 | In progress | #2115 open (ready) |
 | LNK-S5 | In progress | #2105 open (ready) |
-| LOAD-1 | Plan |  |
 | LS-1 | In progress | #1772, #1764 open (ready), #1766 open (ready) |
 | LS-2 | In progress | #861 open, #1236 merged, #1525 open, #1527 open |
 | LS-4 | In progress | #871 open |
@@ -4166,7 +4165,6 @@ Generated from the master list on 2026-12-06 (09:55 EET export). One row per ite
 | AUTO-G13-IMPORT-RECALC | In progress | #3329 open |
 | PLAN-REPO-CLEANUP | Plan |  |
 | PLAN-REPO-DOCS-REFRESH | In progress | #3328 |
-| PLAN-PENETRATION-TEST | Plan |  |
 | PLAN-STAGE-DOCS-REVIEW | Plan |  |
 | PR-3330 | In progress | #3330 |
 | PR-3342 | Done | #3342 |

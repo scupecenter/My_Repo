@@ -199,22 +199,20 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 | Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
 
-The pending list (fixed, plan only — 10 items, not current execution):
+The pending list (fixed, plan only — 8 items, not current execution):
 
 | # | Item | When |
 |---|---|---|
 | 1 | Final security review, ASVS level 3 (SEC-ASVS) | end of the build |
-| 2 | Final test phase and end reviews (HOLD-FINAL-TESTS) | end of the build |
+| 2 | Final tests and end reviews (HOLD-FINAL-TESTS): functional tests; security tests; database tests; performance tests; load test on the real server; penetration test; end reviews | end of the build |
 | 3 | OWASP ZAP automated scan on a local demo copy (HOLD-ZAP) | end of the build, with the final tests |
 | 4 | Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST) | end phase, after merge |
 | 5 | End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) | end of the build |
 | 6 | Identity census (IDENTITY-CENSUS) | at F-01 time |
 | 7 | Repository cleanup and standardization (PLAN-REPO-CLEANUP) | end of the build |
-| 8 | Load test on the real server (LOAD-1) | end of the build |
-| 9 | Penetration test (PLAN-PENETRATION-TEST) | end of the build |
-| 10 | Documents of stages 4 to 10: 39 seeded drafts in the Document Library, awaiting owner review before publishing; not mandatory until published (PLAN-STAGE-DOCS-REVIEW) | owner review |
+| 8 | Documents of stages 4 to 10: 39 seeded drafts in the Document Library, awaiting owner review before publishing; not mandatory until published (PLAN-STAGE-DOCS-REVIEW) | owner review |
 
-App Marketplace (سوق الإضافات, FT-32) is under full execution in PR #3345 (open, ready, head 91c793eb949a awaiting audit; Part 2 requests/releases design approved and building), SiteConnect (FT-33, slice 1 PR #3360 open ready) and Multi Project (HOLD-MULTI-PROJECT, sole carrier #2488, default project code PMIS) are under immediate full execution; name cleanup PR #3361 is open ready; none is a plan item above. Executed 575, merged 963, plan 10 (2026-12-06 10:08 EET).
+App Marketplace (سوق الإضافات, FT-32) is under full execution in PR #3345 (open, ready, head 91c793eb949a awaiting audit; Part 2 requests/releases design approved and building), SiteConnect (FT-33, slice 1 PR #3360 open ready) and Multi Project (HOLD-MULTI-PROJECT, sole carrier #2488, default project code PMIS) are under immediate full execution; name cleanup PR #3361 is open ready; none is a plan item above. Executed 575, merged 963, plan 8 (2026-12-06 10:41 EET).
 
 Repository documents are updated periodically and are not deferred; that refresh is current work, not a plan item above.
 The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list. It is a generated snapshot: regenerate it from the master list to refresh it; do not hand-edit its rows.
