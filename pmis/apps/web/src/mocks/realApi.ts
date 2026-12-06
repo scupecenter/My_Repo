@@ -700,6 +700,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-suggest/:field'],
   ['get', '/registers/:key/link-options/:field'],
+  // The distinct values of one column of a register, for the column filter list.
+  ['get', '/registers/:key/columns/:col/values'],
   ['get', '/registers/:key/save-warnings'],
   ['get', '/registers/invoices/order-options'],
   ['get', '/registers/invoices/supplier-options'],
