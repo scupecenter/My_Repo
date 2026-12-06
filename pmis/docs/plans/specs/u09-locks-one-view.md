@@ -19,3 +19,6 @@ entity_column_locks.target_kind also allows 'register_column' (same values plus 
 
 ## Step 4 (migration 4837): the site workflow setting as a kind
 `locks_open` lists an Open site (sequencing locks lifted, `sites.workflow_locks = false`) as the kind `site_workflow_open`: target the site id, scope the site code, reason, who and when from the switch. The setting stays in `sites` and `site_workflow_locks_set` stays its only door (an Open site is a state, not a lock row, so nothing moves and there is no parity to keep). `lock_set('site_workflow', site, NULL, locked, reason)` routes to that door (4814). The view reads `sites` as the caller. No new key, role or widening.
+
+## Step 5 (migration 7114): one check by kind
+`lock_check(kind, target, data, custom)` sends the question to the check that already owns the kind: register_record to `reg_lock_check` (the register key read off the record), the entity kinds to `ent_lock_check`, and `site_workflow` to the site sequencing check `swl_site_locked` (a site whose sequencing locks apply is locked; an Open site passes). Same answers, same errors, no caller changes: every existing check stays where it is and keeps its callers. No new key, role or widening. Remaining: a column-lock door by kind; the one lock screen over `locks_open`.
