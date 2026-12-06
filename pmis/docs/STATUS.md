@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-06 (08:29 EET export). One row per item: current status and the pull requests carrying it. 4166 items.
+Generated from the master list on 2026-12-06 (09:55 EET export). One row per item: current status and the pull requests carrying it. 4166 items.
 
 | Item | Status | PR |
 |---|---|---|
@@ -436,7 +436,7 @@ Generated from the master list on 2026-12-06 (08:29 EET export). One row per ite
 | FT-30 | In progress | #3326 |
 | FT-31 | In progress | #3317 |
 | FT-32 | In progress | #3345 open (ready) |
-| FT-33 | Plan |  |
+| FT-33 | In progress |  |
 | FT-34 | In progress | #3325; #3336 |
 | FT-35 | In progress | #3320, #3332 |
 | FT-36 | In progress | #3320, #3331 |
@@ -541,7 +541,7 @@ Generated from the master list on 2026-12-06 (08:29 EET export). One row per ite
 | HOLD-FINAL-TESTS | Plan |  |
 | HOLD-FORMAT-CONFLICT | In progress |  |
 | HOLD-GRANT-TEMPLATE | In progress | #1188 open (ready) |
-| HOLD-MULTI-PROJECT | Plan |  |
+| HOLD-MULTI-PROJECT | In progress | #2488 open (ready, stacked) |
 | HOLD-R2-12-PUBLIC-SHARE-LINKS | In progress | #2860, #2859 |
 | HOLD-REC-4-8-AS-BUILT-SERIALS | In progress | #3323 |
 | HOLD-REC-4-8-CAR-DISPATCHER-REFS | In progress | #3323 |
