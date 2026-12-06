@@ -14084,7 +14084,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Bin or shelf per item per store (0.15.1491)
+         * Bin or shelf per item per store (0.15.4972)
          * @description Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.
          */
         get: operations["listWarehouseBins"];
@@ -14105,7 +14105,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or clear the bin of an item in one store (0.15.1491)
+         * Set or clear the bin of an item in one store (0.15.4972)
          * @description Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.
          */
         put: operations["saveWarehouseBin"];
@@ -14125,7 +14125,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Optional top stock level of an item (0.15.1491)
+         * Optional top stock level of an item (0.15.4972)
          * @description Needs a reorder limit first. The suggested order quantity is the top level minus the available stock. Admin right in all regions, a reason, If-Match (the limit version), audited.
          */
         put: operations["saveWarehouseReorderMax"];
@@ -14143,13 +14143,119 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether bins per store are on (0.15.1491, System Admin) */
+        /** Whether bins per store are on (0.15.4972, System Admin) */
         get: operations["getWarehouseBinsSetting"];
         /**
-         * Switch bins per store on or off (0.15.1491, System Admin)
+         * Switch bins per store on or off (0.15.4972, System Admin)
          * @description A reason and If-Match (the version) are required. Audited.
          */
         put: operations["saveWarehouseBinsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aisle, rack and bin locations of a store (0.15.3490)
+         * @description Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.locations.enabled is off.
+         */
+        get: operations["listWarehouseLocations"];
+        put?: never;
+        /**
+         * Add a location (0.15.3490)
+         * @description Warehouse items admin right, reason, audited. A rack sits under an aisle, a bin under a rack or an aisle. 409 when the path exists or the setting is off.
+         */
+        post: operations["createWarehouseLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a location with no inner locations and no items (0.15.3490) */
+        delete: operations["deleteWarehouseLocation"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename, relabel, switch a location on or off (0.15.3490)
+         * @description Warehouse items admin right, reason, If-Match optional (the version), audited. A renamed path moves its inner locations and the item bins that follow it; typed bin texts stay.
+         */
+        patch: operations["updateWarehouseLocation"];
+        trace?: never;
+    };
+    "/warehouse/bins/{item_id}/{site_id}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Place an item of a store in a location, or clear it (0.15.3490)
+         * @description Warehouse items admin right, reason, audited, entity locks apply. The bin text follows the location path unless another text was typed (the manual override stays).
+         */
+        put: operations["placeWarehouseItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/pick-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Items in picking order by location (0.15.3490, read only)
+         * @description Needs the Warehouse view right. Items sorted by location path, items without a location last. `enabled` is false while a setting is off.
+         */
+        post: operations["warehousePickOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/warehouse-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether locations are on (0.15.3490, System Admin) */
+        get: operations["getWarehouseLocationsSetting"];
+        /**
+         * Switch locations on or off (0.15.3490, System Admin)
+         * @description A reason and If-Match (the version) are required. Audited.
+         */
+        put: operations["saveWarehouseLocationsSetting"];
         post?: never;
         delete?: never;
         options?: never;
@@ -17149,6 +17255,29 @@ export interface components {
             version: number;
             updated_at?: string | null;
             updated_by?: string | null;
+        };
+        /** @description 0.15.3490. One aisle, rack or bin of a store. */
+        WarehouseLocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            site_id: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            /** @enum {string} */
+            kind: "aisle" | "rack" | "bin";
+            code: string;
+            label?: string | null;
+            path: string;
+            active: boolean;
+            version: number;
+            updated_at?: string;
+            site_code?: string;
+            items_placed?: number;
+        };
+        WarehouseLocationList: {
+            enabled: boolean;
+            items: components["schemas"]["WarehouseLocation"][];
         };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
@@ -57205,6 +57334,265 @@ export interface operations {
         };
     };
     saveWarehouseBinsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseBinsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listWarehouseLocations: {
+        parameters: {
+            query?: {
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The locations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseLocationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createWarehouseLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    site_id: string;
+                    /** Format: uuid */
+                    parent_id?: string | null;
+                    /** @enum {string} */
+                    kind: "aisle" | "rack" | "bin";
+                    code: string;
+                    label?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The location. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseLocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteWarehouseLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        deleted?: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateWarehouseLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    code: string;
+                    label?: string | null;
+                    active?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The location. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseLocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    placeWarehouseItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    location_id: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The placement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    warehousePickOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    site_id: string;
+                    item_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The items in picking order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWarehouseLocationsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting (off by default). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseBinsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveWarehouseLocationsSetting: {
         parameters: {
             query?: never;
             header?: never;
