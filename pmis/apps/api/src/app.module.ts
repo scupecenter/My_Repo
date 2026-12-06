@@ -343,7 +343,9 @@ import { ReassignmentService } from './reassignment/reassignment.service';
 import { StaffRegistryController } from './staff-registry/staff-registry.controller';
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
+import { ExistingRowsSettingsController } from './settings/existing-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
+import { ExistingRowsSettingsService } from './settings/existing-rows-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -401,6 +403,7 @@ GuestAccessController,
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
+      ExistingRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       MailController, HealthController,
       ListCataloguesController,
@@ -469,6 +472,7 @@ GuestAccessService,
       FileLimitsService, // 0.15.2771 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
+      ExistingRowsSettingsService,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       ListCataloguesService,
