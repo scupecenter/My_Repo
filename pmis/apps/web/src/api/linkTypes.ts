@@ -20,4 +20,4 @@ export function useSaveLinkType() {
 export type RecordLinks = components['schemas']['RecordLinkList'];
 /** The links of one record, both directions (contract 0.15.922). */
 export const useRecordLinks = (kind: string, id: string) =>
-  useQuery({ queryKey: ['record-links', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<RecordLinks>(`/record-links?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`) });
+  useQuery({ queryKey: ['record-links', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<RecordLinks>('/record-links', { query: { kind, id } }) });
