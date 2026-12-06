@@ -13,9 +13,11 @@ export interface PublicFormsSettings {
 }
 export type PublicFormsSettingsInput = Omit<PublicFormsSettings, 'updated_at' | 'updated_by' | 'can_edit'> & { reason: string };
 export interface PublicFormAdmin {
-  id: string; register_key: string; name: string; token: string; fields: string[]; required: string[]; site_id: string | null; enabled: boolean;
+  id: string; register_key: string; name: string; fields: string[]; required: string[]; site_id: string | null; enabled: boolean;
   expires_at: string | null; max_submissions: number | null; created_at?: string; pending: number; total: number;
 }
+/** Create returns the link token once (only its SHA-256 hash is stored, so it can never be listed again); update returns just the id. */
+export interface PublicFormSaved { id: string; token?: string; register_key?: string }
 export interface PublicFormInput {
   register_key?: string; name: string; fields: string[]; required: string[]; site_id: string; enabled?: boolean; expires_at?: string | null; max_submissions?: number | null; reason: string;
 }
@@ -44,7 +46,7 @@ export function useSetPublicFormsSettings() {
 export const usePublicForms = (enabled = true) => useQuery({ queryKey: ['public-forms'], enabled, queryFn: () => api.get<PublicFormAdmin[]>('/public-forms') });
 export function useSavePublicForm() {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { id?: string; body: PublicFormInput }>({
+  return useMutation<PublicFormSaved, ApiError, { id?: string; body: PublicFormInput }>({
     mutationFn: ({ id, body }) => (id ? api.put(`/public-forms/${id}`, { body }) : api.post('/public-forms', { body })),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['public-forms'] }),
   });

@@ -11893,6 +11893,7 @@
     "open": "Open",
     "closed": "Closed",
     "copy": "Copy link",
+    "link_once": "Copy this link now: for security it is shown only once and cannot be shown again.",
     "copied": "Link copied",
     "register": "Register",
     "name": "Form name",

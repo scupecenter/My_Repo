@@ -6,13 +6,15 @@
 -- register_records row through the normal validation triggers) or rejects it. The public web form page and the unauthenticated API endpoint
 -- are a follow-up slice; this PR is the data + doors. No trigger added; no grant, role or permission key changes. Reset: forms 'keep',
 -- submissions 'log'. Mirror: db/sql/4243_public_intake_forms.sql (kept byte-identical).
+-- Token storage (OWASP P-M6): only the SHA-256 hash of the 32-hex link token is stored (token_hash, as api_tokens 0890); the plaintext
+-- token is returned once by public_form_create and never again (the list cannot show it), and the public doors look the form up by hash.
 
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE TABLE IF NOT EXISTS public.public_forms (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   register_key    text NOT NULL REFERENCES public.register_definitions (register_key) ON UPDATE CASCADE,
-  token           text NOT NULL UNIQUE CHECK (token ~ '^[0-9a-f]{32}$'),
+  token_hash      text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
   name            text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 120),
   fields          jsonb NOT NULL DEFAULT '[]'::jsonb,
   required        jsonb NOT NULL DEFAULT '[]'::jsonb,
@@ -24,6 +26,21 @@ CREATE TABLE IF NOT EXISTS public.public_forms (
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now()
 );
+
+-- A database that already ran an earlier draft of this migration stored the token in plaintext: convert it in place to its hash so
+-- existing links keep working and no plaintext remains. Fresh databases already have token_hash and skip this.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'public_forms' AND column_name = 'token')
+     AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'public_forms' AND column_name = 'token_hash') THEN
+    ALTER TABLE public.public_forms ADD COLUMN token_hash text;
+    UPDATE public.public_forms SET token_hash = encode(sha256(convert_to(token, 'UTF8')), 'hex');
+    ALTER TABLE public.public_forms ALTER COLUMN token_hash SET NOT NULL;
+    ALTER TABLE public.public_forms ADD CONSTRAINT public_forms_token_hash_key UNIQUE (token_hash);
+    ALTER TABLE public.public_forms ADD CONSTRAINT public_forms_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$');
+    ALTER TABLE public.public_forms DROP COLUMN token;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.public_form_submissions (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -83,8 +100,8 @@ BEGIN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such site.'));
   END IF;
   PERFORM public.public_form_check_fields(p_register, p_fields, p_required);
-  INSERT INTO public.public_forms (register_key, token, name, fields, required, site_id, expires_at, max_submissions, created_by)
-  VALUES (p_register, tok, btrim(p_name), p_fields, p_required, p_site_id, p_expires_at, p_max_submissions, public.app_actor()) RETURNING id INTO fid;
+  INSERT INTO public.public_forms (register_key, token_hash, name, fields, required, site_id, expires_at, max_submissions, created_by)
+  VALUES (p_register, encode(sha256(convert_to(tok, 'UTF8')), 'hex'), btrim(p_name), p_fields, p_required, p_site_id, p_expires_at, p_max_submissions, public.app_actor()) RETURNING id INTO fid;
   PERFORM public.log_audit_write('public_form_create', 'public_form', fid::text, NULL,
     jsonb_build_object('register_key', p_register, 'name', btrim(p_name)), btrim(p_reason));
   RETURN jsonb_build_object('id', fid, 'token', tok, 'register_key', p_register);
@@ -103,7 +120,7 @@ BEGIN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such site.'));
   END IF;
   PERFORM public.public_form_check_fields(f.register_key, p_fields, p_required);
-  SELECT to_jsonb(x) INTO before FROM public.public_forms x WHERE x.id = p_id;
+  SELECT to_jsonb(x) - 'token_hash' INTO before FROM public.public_forms x WHERE x.id = p_id;
   UPDATE public.public_forms SET name = btrim(p_name), fields = p_fields, required = p_required, site_id = p_site_id, enabled = p_enabled,
     expires_at = p_expires_at, max_submissions = p_max_submissions, updated_at = now() WHERE id = p_id;
   PERFORM public.log_audit_write('public_form_update', 'public_form', p_id::text, before,
@@ -119,7 +136,7 @@ BEGIN
   IF NOT (public.public_forms_config_value() ->> 'enabled')::boolean THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such form.'));
   END IF;
-  SELECT * INTO f FROM public.public_forms WHERE token = p_token;
+  SELECT * INTO f FROM public.public_forms WHERE token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
   IF NOT FOUND OR NOT f.enabled OR (f.expires_at IS NOT NULL AND f.expires_at < now()) THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such form.'));
   END IF;
@@ -141,7 +158,7 @@ BEGIN
   IF NOT (cfg ->> 'enabled')::boolean THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such form.'));
   END IF;
-  SELECT * INTO f FROM public.public_forms WHERE token = p_token;
+  SELECT * INTO f FROM public.public_forms WHERE token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
   IF NOT FOUND OR NOT f.enabled OR (f.expires_at IS NOT NULL AND f.expires_at < now()) THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such form.'));
   END IF;
@@ -311,7 +328,7 @@ BEGIN
   RETURN res;
 END $$;
 
--- The forms, for the Settings screen (System Admin: the token is the secret of the link).
+-- The forms, for the Settings screen (System Admin). The link token is never listed: only its hash is stored, so it is shown once, at creation.
 CREATE OR REPLACE FUNCTION public.public_forms_list() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -319,7 +336,7 @@ BEGIN
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a settings administrator lists the public forms.'));
   END IF;
-  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', f.id, 'register_key', f.register_key, 'name', f.name, 'token', f.token, 'fields', f.fields,
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', f.id, 'register_key', f.register_key, 'name', f.name, 'fields', f.fields,
       'required', f.required, 'site_id', f.site_id, 'enabled', f.enabled, 'expires_at', f.expires_at, 'max_submissions', f.max_submissions, 'created_at', f.created_at,
       'pending', (SELECT count(*) FROM public.public_form_submissions s WHERE s.form_id = f.id AND s.status = 'pending'),
       'total', (SELECT count(*) FROM public.public_form_submissions s WHERE s.form_id = f.id)) ORDER BY f.created_at DESC) FROM public.public_forms f), '[]'::jsonb);

@@ -21,8 +21,8 @@ submission can never land as a record) or rejects it with a note.
 - Submit is unauthenticated (`public_form_submit` / `public_form_json` are SECURITY DEFINER
   doors with no actor): light validation only — keys on the form, required present,
   number/date/list/yes_no shapes. Anti-spam: at most 20 pending submissions per form per
-  hour; never past `max_submissions`. The token is 32 hex characters and is never returned
-  by the public read.
+  hour; never past `max_submissions`. The token is 32 hex characters, only its SHA-256 hash
+  is stored (`token_hash`), it is returned once at creation and never by the public read or the admin list.
 - Review needs an entry holder of the register in the form's site region, or an admin.
   Accept is the only path that creates a record, and it goes through every register
   validation trigger.

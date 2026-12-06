@@ -88,6 +88,7 @@ function FormsCard({ enabled }: { enabled: boolean }) {
   const forms = usePublicForms();
   const save = useSavePublicForm();
   const [edit, setEdit] = useState<PublicFormAdmin | 'new' | null>(null);
+  const [created, setCreated] = useState<{ id: string; token: string } | null>(null);
   return (
     <section className="card space-y-3 p-4" data-testid="pubforms-forms">
       <div className="flex items-center justify-between gap-2">
@@ -95,6 +96,15 @@ function FormsCard({ enabled }: { enabled: boolean }) {
         <button className="btn" data-testid="pubforms-new" onClick={() => setEdit('new')}>{t('publicForms.new')}</button>
       </div>
       {!enabled && <p className="text-xs text-mute" data-testid="pubforms-off-note">{t('publicForms.off_note')}</p>}
+      {created && (
+        <div className="rounded-md bg-card2 p-3 text-sm" data-testid="pubforms-created">
+          <p className="text-xs text-mute">{t('publicForms.link_once')}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <code className="break-all text-xs" dir="ltr" data-testid={`pubforms-link-${created.id}`}>{link(created.token)}</code>
+            <button className="btn" data-testid={`pubforms-copy-${created.id}`} onClick={() => { void navigator.clipboard?.writeText(link(created.token)); toast(t('publicForms.copied')); }}>{t('publicForms.copy')}</button>
+          </div>
+        </div>
+      )}
       {forms.data && forms.data.length === 0 && <p className="text-sm text-mute" data-testid="pubforms-empty">{t('publicForms.none')}</p>}
       <ul className="space-y-2">
         {(forms.data ?? []).map((f) => (
@@ -104,15 +114,13 @@ function FormsCard({ enabled }: { enabled: boolean }) {
               <span className="text-xs text-mute">{f.register_key} · {t('publicForms.counts', { pending: f.pending, total: f.total })} · {f.enabled ? t('publicForms.open') : t('publicForms.closed')}</span>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <code className="break-all text-xs" dir="ltr" data-testid={`pubforms-link-${f.id}`}>{link(f.token)}</code>
-              <button className="btn" data-testid={`pubforms-copy-${f.id}`} onClick={() => { void navigator.clipboard?.writeText(link(f.token)); toast(t('publicForms.copied')); }}>{t('publicForms.copy')}</button>
               <button className="btn" data-testid={`pubforms-edit-${f.id}`} onClick={() => setEdit(f)}>{t('common.edit')}</button>
             </div>
           </li>
         ))}
       </ul>
       {edit && <FormEditor key={typeof edit === 'string' ? 'new' : edit.id} form={edit === 'new' ? null : edit} busy={save.isPending} error={save.isError ? errText(save.error, t) : null} onClose={() => setEdit(null)}
-        onSave={(id, body) => save.mutate({ id, body }, { onSuccess: () => { toast(t('settings.audited')); setEdit(null); } })} />}
+        onSave={(id, body) => save.mutate({ id, body }, { onSuccess: (saved) => { toast(t('settings.audited')); setEdit(null); if (saved.token) setCreated({ id: saved.id, token: saved.token }); } })} />}
     </section>
   );
 }

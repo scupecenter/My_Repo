@@ -77,13 +77,13 @@ export class PublicFormsService {
     const b = parse(submitBody, raw);
     if (cfg.honeypot && b.website && b.website.trim() !== '') {
       // a bot filled the hidden field: answer like a success, store nothing, leave a trace in the system log
-      await this.syslog.write('warn', 'public_form_honeypot', { ip, token_prefix: token.slice(0, 6) });
+      await this.syslog.write('warn', 'public_form_honeypot', { ip });
       return { id: randomUUID(), status: 'pending' };
     }
     const clean: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(b.data)) if (v !== null && !(typeof v === 'string' && v.trim() === '')) clean[k] = typeof v === 'string' ? v.trim() : v;
     const r = await this.q<{ id: string; status: string }>(Prisma.sql`SELECT public_form_submit(${token}::text, ${JSON.stringify(clean)}::jsonb) AS r`);
-    await this.syslog.write('info', 'public_form_submitted', { ip, token_prefix: token.slice(0, 6), submission: r.id });
+    await this.syslog.write('info', 'public_form_submitted', { ip, submission: r.id });
     return r;
   }
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
@@ -31,6 +32,10 @@ describe('public intake forms (4243)', () => {
            '["pr_no","order_status","scope","delivery","pr_date"]'::jsonb, '["pr_no","scope","delivery"]'::jsonb,
            $1::uuid, NULL, NULL, 'intake') AS r`, [site.id])).rows[0].r;
       expect(form.token).toMatch(/^[0-9a-f]{32}$/);
+      // only the SHA-256 hash of the token is stored (P-M6), never the plaintext
+      const stored = (await db.query(`SELECT token_hash FROM public.public_forms WHERE id = $1::uuid`, [form.id])).rows[0];
+      expect(stored.token_hash).toBe(createHash('sha256').update(form.token, 'utf8').digest('hex'));
+      expect(stored.token_hash).not.toBe(form.token);
       // the switch is off by default: both public doors answer "no such form"
       await expect(anon.query(`SELECT public.public_form_json($1::text)`, [form.token])).rejects.toThrow(/./);
       await expect(anon.query(`SELECT public.public_form_submit($1::text, '{}'::jsonb)`, [form.token])).rejects.toThrow(/./);
@@ -64,6 +69,9 @@ describe('public intake forms (4243)', () => {
       // the lists for the Settings screen and the review screen
       const forms = (await db.query(`SELECT public.public_forms_list() AS r`)).rows[0].r;
       expect(forms.length).toBeGreaterThan(0);
+      // the list never carries the link token (shown once, at creation) nor its hash
+      expect(JSON.stringify(forms)).not.toContain(form.token);
+      expect(JSON.stringify(forms)).not.toContain(stored.token_hash);
       expect((await db.query(`SELECT public.public_form_submissions_list('rejected', 10) AS r`)).rows[0].r.length).toBe(1);
       // switching off again closes the doors
       await db.query(`SELECT public.admin_set_public_forms_config(false, true, 20, 10, 200, 1000, 'switch off', NULL)`);
