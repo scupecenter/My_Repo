@@ -137,6 +137,8 @@ import { ProgressCurveController } from './dashboard/progress-curve.controller';
 import { ProgressCurveService } from './dashboard/progress-curve.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
+import { ProgressGroupsSettingsController } from './dashboard/progress-groups-settings.controller';
+import { ProgressGroupsSettingsService } from './dashboard/progress-groups-settings.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { SystemValuesController } from './settings/system-values.controller';
@@ -380,6 +382,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
+      ProgressGroupsSettingsController, // 0.15.952 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
       ProgressCurveController, // 0.15.1190 (own line)
@@ -443,6 +446,7 @@ HealthChecks,
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
+      ProgressGroupsSettingsService, // 0.15.952 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
       ProgressCurveService, // 0.15.1190 (own line)

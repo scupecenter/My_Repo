@@ -12,14 +12,15 @@ import { Card, num } from "./dashboardBits";
  */
 export function OpsBaselineVarianceCard({ q }: { q: DashboardQuery }) {
   const { t, i18n } = useTranslation();
-  const [group, setGroup] = useState<"region" | "contractor">("region");
+  const [pick, setPick] = useState<"region" | "contractor" | null>(null);
   const [version, setVersion] = useState('');
   const [detail, setDetail] = useState<{ group_key: string; milestone_code: string }>();
   const [page, setPage] = useState(1);
-  const result = useDashboardBaselineVariance(q, group, { ...(version ? { baseline_version: version } : {}), ...detail, page });
+  const result = useDashboardBaselineVariance(q, pick, { ...(version ? { baseline_version: version } : {}), ...detail, page });
   const { data } = result;
   if (result.isLoading) return <LoadingSkeleton testid="dash-baseline-variance-loading" />;
   if (result.isError) return <QueryError error={result.error} onRetry={() => void result.refetch()} testid="dash-baseline-variance-error" />;
+  const group = pick ?? data?.group ?? "region";
   const groups = data?.groups ?? [];
   const base = data?.baseline ?? null;
   const date = base?.approved_at ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(base.approved_at)) : "–";
@@ -36,7 +37,7 @@ export function OpsBaselineVarianceCard({ q }: { q: DashboardQuery }) {
               type="button"
               className={`rounded border px-2 py-0.5 text-sm ${group === g ? "border-accent text-accent" : "border-line text-mute"}`}
               aria-pressed={group === g}
-              onClick={() => { setGroup(g); setDetail(undefined); setPage(1); }}
+              onClick={() => { setPick(g); setDetail(undefined); setPage(1); }}
               data-testid={`dash-baseline-variance-${g}`}
             >
               {t(g === "region" ? "dash.progress_groups.by_region" : "dash.progress_groups.by_contractor")}
