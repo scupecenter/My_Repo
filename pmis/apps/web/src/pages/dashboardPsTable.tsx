@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { na } from "@/lib/dashFormat";
 import type { Dashboard } from "@/api/dashboard";
 import { Card, pct } from "./dashboardBits";
+import { TreeChevron } from "@/components/Tree";
 
 type Activity = NonNullable<Dashboard["headline"]["project_status"]>["activities"][number];
 
@@ -65,12 +66,12 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
                           data-testid={`dash-pst-toggle-${a.code}`}
                           title={t(isOpen ? "dash.pst.close_row" : "dash.pst.open_row", { n: items.length })}
                           onClick={() => toggle(a.code)}>
-                          <span aria-hidden="true" className={`inline-block transition-transform rtl:-scale-x-100 ${isOpen ? "rotate-90 rtl:-rotate-90" : ""}`}>▸</span>
+                          <TreeChevron open={isOpen} size={12} className="mt-1" />
                           <span><span className="tnum text-mute">{a.code}</span> {name(a)}{" "}
                           <span className="text-xs font-normal text-mute">({items.length})</span></span>
                         </button>
                       ) : (
-                        <span className="inline-flex items-start gap-1"><span aria-hidden="true" className="invisible">▸</span><span><span className="tnum text-mute">{a.code}</span> {name(a)}</span></span>
+                        <span className="inline-flex items-start gap-1"><span aria-hidden="true" className="invisible"><TreeChevron open={false} size={12} className="mt-1" /></span><span><span className="tnum text-mute">{a.code}</span> {name(a)}</span></span>
                       )}
                     </td>
                     <td className="px-2 text-end tnum">
