@@ -45,6 +45,7 @@ const f = {
   photo_rules: photoRules.nullable(),
   expiry_tracked: z.boolean(),
   is_active: z.boolean(),
+  classification: z.enum(['public', 'internal', 'restricted']).optional(),
 };
 const createBody = z
   .object({ code: z.string().regex(/^[A-Z][A-Z0-9_]{0,30}$/), ...f, reason })
@@ -120,6 +121,7 @@ export class LibraryService {
       expiry_tracked: s.expiry_tracked,
       blank_form_file_id: s.blank_form_file_id ?? null,
       is_active: s.is_active,
+      classification: s.classification ?? 'internal',
       ...extra,
     };
   }
