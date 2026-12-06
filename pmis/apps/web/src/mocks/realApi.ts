@@ -156,6 +156,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/import-batches'],
   ['get', '/import-batches/:id'],
   ['get', '/import-batches/:id/rows'],
+  ['patch', '/import-batches/:id/rows/:rowId'],
   ['get', '/import-batches/:id/error-report'],
   ['post', '/import-batches/:id/submit'],
   ['post', '/import-batches/:id/decisions'],

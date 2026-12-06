@@ -420,6 +420,41 @@ describe('upload: staging, classification and the preview', () => {
     void r1;
   });
 
+  it('lets the uploader correct a refused row in the preview (1060): checked again by the same rules, audited with the cells, nothing sent', async () => {
+    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const s2 = await makeSite(db, R, { prefix: 'TPL' });
+    await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s2.id]);
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL', `?site_ids=${t.site.id}`);
+    const filled = await fillTemplate(dl.buffer, [{ [H.site]: s2.code, [H.pr]: 'GP-FIX', [H.req]: day('2099-01-01'), [H.survey]: 'not a date' }]);
+    const up = await uploadFile(t.entry.api, filled, 'gecol-fix.xlsx');
+    expect(up.status).toBe(202);
+    const bad = (await rowsOf(t.entry.api, up.body.id)).find((r) => r.action === 'error')!;
+    const path = `/import-batches/${up.body.id}/rows/${bad.id}`;
+    const body = { patch: { data: { request_date: '2026-01-06' } }, reason: 'typed again' };
+    // not the uploader: refused; a reason is needed; an unknown part of the row is refused
+    const other = await actor(app, db, { level: 'entry', grants: [...G('gecol', 'view', 'create', 'edit'), ...TPL()], regions: [R], modules: null });
+    expect((await other.api.call('patch', path, body)).status).toBeGreaterThanOrEqual(403);
+    expect((await t.entry.api.call('patch', path, { ...body, reason: 'x' })).status).toBe(422);
+    expect((await t.entry.api.call('patch', path, { patch: { nope: 1 }, reason: 'typed again' })).status).toBe(422);
+    // one cell fixed, the other still refused: the row stays an error with the remaining cell
+    const half = await t.entry.api.call('patch', path, body);
+    expect(half.status).toBe(200);
+    expect(half.body.action).toBe('error');
+    expect(half.body.errors.map((e: { field?: string; path?: string }) => e.field ?? String(e.path ?? '').split('/').pop())).toContain('survey_date');
+    expect(half.body.errors.map((e: { field?: string; path?: string }) => e.field ?? String(e.path ?? '').split('/').pop())).not.toContain('request_date');
+    // both fixed: the row is a create, the batch counts follow, and the audit row names the cells, not the values
+    const done = await t.entry.api.call('patch', path, { patch: { data: { survey_date: '2026-01-05' } }, reason: 'typed again' });
+    expect(done.status).toBe(200);
+    expect(done.body.action).toBe('create');
+    expect((await rowsOf(t.entry.api, up.body.id, '?action=create')).map((r) => r.id)).toContain(bad.id);
+    const au = await q<{ after: { cells: string[] } }>(db, `SELECT after FROM audit_log WHERE action = 'import_batch.row_fix' AND entity_id = $1 ORDER BY id DESC LIMIT 1`, [bad.id]);
+    expect(au[0]!.after.cells).toEqual(['survey_date']);
+    expect(JSON.stringify(au[0]!.after)).not.toContain('2026-01-05');
+    expect((await q(db, `SELECT 1 FROM register_records WHERE site_id = $1`, [s2.id])).length).toBe(0);
+    // a row that is not refused, and a batch that was sent, cannot be corrected
+    expect((await t.entry.api.call('patch', path, body)).status).toBe(409);
+  });
+
   it('refuses rows an uploader may not enter: a record of a register they hold no L1 on, and update rights', async () => {
     const t = await tplTeam(app, db, 'gecol', 'gecol', R);
     // somebody who may import and sees the register, but is not an entry holder of its Matrix row
