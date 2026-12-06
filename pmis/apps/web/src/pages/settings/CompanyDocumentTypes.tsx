@@ -6,7 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 /**
  * Settings > Registers > Contractors > Documents (Companies K3): the one list of document types of a company (commercial registration, tax, insurance, safety, trade licence,
@@ -58,13 +58,13 @@ export function CompanyDocumentTypes() {
           <label className="text-sm font-semibold">{t('companyDocs.code')}<input className="input mt-1 font-normal" data-testid="cdt-new-code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value })} /></label>
           <label className="text-sm font-semibold">{t('companyDocs.label_en')}<input className="input mt-1 font-normal" data-testid="cdt-new-en" value={n.label_en} onChange={(e) => setN({ ...n, label_en: e.target.value })} /></label>
           <label className="text-sm font-semibold">{t('companyDocs.label_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="cdt-new-ar" value={n.label_ar} onChange={(e) => setN({ ...n, label_ar: e.target.value })} /></label>
-          <button className="btn" data-testid="cdt-new-add" disabled={!addable}
-            onClick={() => { setRows([...list, { code: n.code, label_en: n.label_en.trim(), label_ar: n.label_ar.trim() || null, required_for: [], lead_days: 30, has_expiry: true, is_active: true }]); setN({ code: '', label_en: '', label_ar: '' }); }}>{t('companyDocs.add')}</button>
+          <Button  data-testid="cdt-new-add" disabled={!addable}
+            onClick={() => { setRows([...list, { code: n.code, label_en: n.label_en.trim(), label_ar: n.label_ar.trim() || null, required_for: [], lead_days: 30, has_expiry: true, is_active: true }]); setN({ code: '', label_en: '', label_ar: '' }); }}>{t('companyDocs.add')}</Button>
         </div>
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="cdt-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      <button className="btn btn-accent" data-testid="cdt-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <Button className="btn-accent" data-testid="cdt-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</Button>
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cdt-dialog" title={t('companyDocs.types_title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
