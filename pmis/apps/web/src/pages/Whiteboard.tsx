@@ -64,11 +64,17 @@ export function WhiteboardPage() {
 
   const point = (e: React.PointerEvent): { x: number; y: number } => {
     const r = svgRef.current!.getBoundingClientRect();
-    return { x: Math.round(((e.clientX - r.left) / r.width) * W), y: Math.round(((e.clientY - r.top) / r.height) * H) };
+    const w = r.width || W; // jsdom and hidden layouts report a zero rect
+    const h = r.height || H;
+    return { x: Math.round(((e.clientX - r.left) / w) * W), y: Math.round(((e.clientY - r.top) / h) * H) };
   };
   const down = (e: React.PointerEvent) => {
     if (!enabled) return;
-    (e.target as Element).setPointerCapture(e.pointerId);
+    // jsdom has no pointer capture; guard for tests and older browsers
+    const t = e.target as Element;
+    if (typeof t.setPointerCapture === 'function') {
+      try { t.setPointerCapture(e.pointerId); } catch { /* not an active pointer in jsdom */ }
+    }
     const p = point(e);
     if (tool === 'text') {
       const v = text.trim();
