@@ -91,6 +91,17 @@ export const useAddGateLog = () => {
 export const useWhDemand = (days: number) =>
   useQuery({ queryKey: ['wh-demand', days], queryFn: () => api.get<{ days: number; planned_sites: number; items: DemandGroup[] }>('/warehouse/demand', { query: { days } }) });
 
+/** RG-ASB (migration 2912): where the CW PAC form takes its quantities (as_built or net), and its save. */
+export type PacSettings = { qty_source: 'as_built' | 'net'; version: number };
+export const usePacSettings = () => useQuery({ queryKey: ['wh-pac-settings'], queryFn: () => api.get<PacSettings>('/warehouse/pac-settings') });
+export function useSavePacSettings() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { qty_source: 'as_built' | 'net'; version: number; reason: string }>({
+    mutationFn: ({ qty_source, version, reason }) => api.put('/warehouse/pac-settings', { body: { qty_source, reason }, ...(version > 0 ? { version } : {}) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
+  });
+}
+
 /** N-128 (contract 0.15.2450): what one scanned code is (an item or a serial); 404 while the Asset QR labels module is OFF. */
 export const useAssetLookup = (code: string) =>
   useQuery({ queryKey: ['wh-asset-lookup', code], enabled: !!code, retry: false, queryFn: () => api.get<WarehouseAssetLookup>('/warehouse/asset-lookup', { query: { code } }) });
