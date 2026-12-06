@@ -7008,6 +7008,7 @@
     "event_record_status_changed": "Record status changed",
     "event_record_approved": "Record approved",
     "event_record_deleted": "Record deleted (voided)",
+    "event_call_logged": "Call logged (ids only, no number, off unless listed)",
     "kind_chat": "Slack or Teams",
     "chat_url": "Incoming webhook URL (Slack or Microsoft Teams)",
     "chat_hint": "Paste the incoming-webhook URL of the channel. It is stored encrypted and cannot be read back. The message is the notice title only.",
