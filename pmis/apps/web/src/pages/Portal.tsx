@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout } from '@/api/hooks';
 import type { CountedPage, Me, Region, SiteListItem } from '@/api/types';
+import { QueryError } from '@/components/States';
 
 /** The one assignment of a guest account (migration 0872): the role GUEST at level view with an end date. Staff never hold it (database guards), so its presence marks a guest. */
 export function guestAssignment(me: Me | undefined) {
@@ -73,6 +74,7 @@ export function Portal({ me }: { me: Me }) {
               <span className="font-mono">{s.site_code}</span> {i18n.language === 'ar' ? (s.name_ar ?? s.name) : s.name}
             </li>
           ))}
+          {sites.isError && <li><QueryError error={sites.error} onRetry={() => void sites.refetch()} testid="portal-sites-error" /></li>}
           {sites.data && siteTotal === 0 && <li className="text-sm text-mute">{t('portal.empty_sites')}</li>}
         </ul>
       </section>
@@ -86,6 +88,7 @@ export function Portal({ me }: { me: Me }) {
               {typeof r.record_count === 'number' && <span className="text-mute">{t('portal.records', { count: r.record_count })}</span>}
             </li>
           ))}
+          {registers.isError && <li><QueryError error={registers.error} onRetry={() => void registers.refetch()} testid="portal-registers-error" /></li>}
           {registers.data && registers.data.items.length === 0 && <li className="text-sm text-mute">{t('portal.empty_registers')}</li>}
         </ul>
       </section>

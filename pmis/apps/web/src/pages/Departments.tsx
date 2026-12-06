@@ -7,6 +7,7 @@ import type { Department } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
+import { QueryFallback } from '@/components/States';
 
 type Act = { kind: 'create' } | { kind: 'edit'; dept: Department } | { kind: 'toggle'; dept: Department };
 const CODE = /^[A-Za-z0-9_]{2,20}$/;
@@ -78,6 +79,7 @@ export function Departments() {
                 )}</td>
               </tr>
             ))}
+            {!q.data && <tr><td colSpan={5} className="p-2"><QueryFallback queries={[q]} testid="dept-loading" /></td></tr>}
             {q.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="dept-empty">{t('dept.empty')}</td></tr>}
           </tbody>
         </table>
