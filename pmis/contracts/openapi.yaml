@@ -1,9 +1,12 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.156
+  version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
+    - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
+    - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -12,6 +15,8 @@ info:
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
+    - 0.15.5139 (2026-12-04): additive (migration 5139, mirror `db/sql/5139_risk_create_issues.sql`). `POST /registers/risks/{entity_id}/create-issues` (Create issue on a Materialized risk): one Issue draft per affected site that has none, made as the caller through the normal register save; the issue names the risk. Errors `risk_not_materialized`, `no_affected_site`. A second call creates nothing.
+    - 0.15.4636 (2026-12-03): DAY1-1 step 2, documentation only: the description of `POST /exports/master` names the system (`master_columns`) as the reference of the Master layout, not a workbook file. No path, schema or behaviour change.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -42,6 +47,7 @@ info:
     ## Versions
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
+    - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
@@ -88,6 +94,7 @@ info:
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
     - 0.15.594 (2026-11-28): custom metric widgets of the dashboard (migration 0886, mirror `db/sql/886_dash_custom_widgets.sql`). Additive. `GET`/`PUT /settings/dashboard/custom-widgets` (`getCustomWidgets`, `setCustomWidgets`; `admin.settings` edit, reason, If-Match, audited `custom_widgets_update`) keep up to 30 widgets in the new setting `dashboard.custom_widgets`; each is a register, a saved-views filter, a measure (count, share, average days between two date fields) and an optional chart (bar or donut by state). `GET /dashboard/custom-widgets/{code}` (`getCustomWidget`, `dashboard.view`) returns its value read with the register list engine and the caller's regions. Each widget is a card of the dashboard catalogue (code `custom_<n>`), so it is placed, hidden and ordered per tab in Settings > Dashboard. No new table.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
+    - 0.15.945 (2026-11-29): Inbox triage (UX-2; migration 0945, mirror `db/sql/945_inbox_triage_options.sql`). Additive. `ui.features` gains the section `triage` {keys, later, group} (defaults true, tomorrow, none): the Inbox keys, what Later snoozes to and the default grouping. No endpoint change; Done is the existing mark-read and Later the existing snooze.
     - 0.15.896 (2026-11-29): the On-Air board of the regions (N-115; no migration, no table, read only). `GET /dashboard/on-air-board` (needs `dashboard.view`; the regions are those of the caller's sites view scope): per region the sites, the sites On-Air (approved MS6 task), the percentage, the sites that reached On-Air this month and last month, and the streak in months (months in a row up to this month with at least one site On-Air; a running month with none does not break it until it ends) with the best streak. Ranked by this month, then the total, then the streak. Nothing is written.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
 
@@ -96,6 +103,7 @@ info:
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
+    - 0.15.836 (2026-11-29): the claim pool of My Work (work list N-097; migration 0836, mirror `db/sql/836_claim_pool.sql`; spec `docs/specs/claim-pool.md`). Additive. (1) `task_definitions.claim_pool` (default false): a task whose type is flagged can be picked out of a pool. It is set with the existing door `PATCH /workflow/versions/{version}/tasks/{task_code}` (`updateTaskDefinition` gains the optional `claim_pool`; same rights, reason, `If-Match` and audit `workflow_task_update`) and read back in the catalogue (`GET /settings/task-definitions` and the editor placement). (2) `GET /me/tasks` gains the bucket `pool`: the open tasks at an unclaimed level whose type allows the pool and whose holder list includes the caller (the same eligibility as `POST /tasks/{id}/claim`: any_one levels only, the Sites region scope applies). Claiming itself is unchanged. No grant, role or permission change.
     - 0.15.872 (2026-11-29): team overlay on the Sites calendar (N-087; no migration). Additive. New `GET /reports/team-calendar` (`getTeamCalendar`; View on `sites` and `reports`, the caller's regions only): open tasks with a planned date, at most 1000, each with `holder` (the person it is pinned to, or null when nobody claimed it), `late`, the site and the task name; optional `from`, `to`, `region_id`. Read only. No permission, role or default changes.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
@@ -498,12 +506,14 @@ info:
     - 0.15.1517 (2026-12-01): supplier link on the supplier return (RMA) and a prefill (WH-11; migration 1517, mirror `db/sql/1517_wh_rma_supplier_party.sql`). Additive. `POST /warehouse/rma` takes an optional `supplier_party_id` (active supplier party; the supplier text is filled from its name when empty, and is no longer required when a party is given); `WarehouseRma` gains `supplier_party_id`. New `GET /warehouse/rma/suppliers` (the picker list) and `GET /warehouse/rma/prefill?item_id` (the latest returned-to-supplier exit of the item and the last supplier; read only). New column `wh_rma.supplier_party_id`; the EXECUTE of `wh_rma_create` moves to its 7-argument form (same role, no new door); no permission change.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
+    - 0.15.3822 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 3822, mirror `db/sql/3822_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
+    - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -948,7 +958,7 @@ paths:
       tags: [notifications]
       operationId: readMyCalendarFeed
       summary: Read a personal calendar feed (secret link, no session)
-      description: 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
+      description: '0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. AI-3: an address that asks for more than 20 wrong links in a minute waits 2, 4, 8 ... up to 60 seconds and gets 429 `rate_limited` with `Retry-After` meanwhile; only wrong links count. The body is an iCalendar file of the owner''s own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.'
       security: []
       parameters:
         - { name: file, in: path, required: true, schema: { type: string, maxLength: 80 } }
@@ -959,6 +969,7 @@ paths:
             text/calendar:
               schema: { type: string }
         '404': {$ref: '#/components/responses/NotFound'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /me/push/subscribe:
     post:
       tags: [notifications]
@@ -2511,8 +2522,8 @@ paths:
       parameters:
         - name: bucket
           in: query
-          description: late = over SLA max; do_now = at my level; waiting = submitted by me, at a later level.
-          schema: { type: string, enum: [late, do_now, waiting] }
+          description: 'late = over SLA max; do_now = at my level; waiting = submitted by me, at a later level; pool (0.15.836) = unclaimed tasks of a type flagged `claim_pool` I may claim.'
+          schema: { type: string, enum: [late, do_now, waiting, pool] }
         - $ref: '#/components/parameters/SlaColourFilter'
         - $ref: '#/components/parameters/StaleFilter'
         - $ref: '#/components/parameters/SiteSearch'
@@ -6681,6 +6692,7 @@ paths:
                 name_ar: { type: [string, 'null'], maxLength: 200 }
                 counts_toward_milestone: { type: boolean }
                 is_active: { type: boolean }
+                claim_pool: { type: boolean, description: '0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work.' }
                 stage_code: { type: string }
                 reason: { $ref: '#/components/schemas/Reason' }
                 confirm_master_impact: { type: string }
@@ -8058,7 +8070,7 @@ paths:
       operationId: startMasterExport
       summary: Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
       description: |
-        All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
+        All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
         Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
         the comparison. Starting the export is audited.
 
@@ -11946,6 +11958,49 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/calendar/engine:
+    get:
+      tags: [calendar]
+      operationId: getCalendarEngine
+      summary: Is the shared calendar engine on (ENG-28)
+      description: |
+        0.15.3150. Every signed-in user may read it. The setting `calendar.engine`, default false. `can_edit` is true for a System Admin or a delegate of `calendars` edit.
+      responses:
+        '200':
+          description: The state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarEngine'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [calendar]
+      operationId: setCalendarEngine
+      summary: Switch the shared calendar engine on or off (reason, If-Match, audited)
+      description: |
+        0.15.3150. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason and If-Match. Audited as `calendar_engine_update` with the value before and after.
+      x-db-path: admin_save_calendar_engine
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CalendarEngineInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarEngine'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/calendar-confirmation:
     get:
       tags: [calendar]
@@ -15394,6 +15449,34 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/RiskRealisedIssue' } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/risks/{entity_id}/create-issues:
+    post:
+      tags: [registers]
+      operationId: createRiskIssues
+      summary: Create issue on a Materialized risk (5139)
+      description: |
+        5139. Needs the Risks and Issue log modules and the Issues create right. The risk must have Status = Materialized (`risk_not_materialized`) and name at least one affected site (`no_affected_site`; the picker `affected_site_list`, else the site codes of `affected_site_ids`). One Issue draft (state entry) is created per site that has no issue for this risk yet; the issue names the risk (`risk_entity_id`). Sites that already have one are returned in `existing` and nothing is created for them, so a second call is safe.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201':
+          description: The issues created and the sites that already had one.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, existing]
+                properties:
+                  created:
+                    type: array
+                    items: { type: object, required: [entity_id, record_id, site_id, site_code], properties: { entity_id: {type: string, format: uuid}, record_id: {type: string, format: uuid}, site_id: {type: string, format: uuid}, site_code: {type: string} } }
+                  existing:
+                    type: array
+                    items: { type: object, required: [site_id, site_code], properties: { entity_id: {type: [string, 'null'], format: uuid}, site_id: {type: string, format: uuid}, site_code: {type: string} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/procurement/{entity_id}/receipts:
     get:
@@ -21752,6 +21835,109 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/warehouse-lots:
+    get:
+      tags: [settings]
+      operationId: getWarehouseLots
+      summary: The warehouse lots option (0.15.3822)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. `enabled` is `false` until a System Admin turns it on.
+      x-db-path: wh_lots_state
+      responses:
+        '200':
+          description: The option.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseLots'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setWarehouseLots
+      summary: Turn the warehouse lots on or off (System Admin, reason, step-up, If-Match, audited) (0.15.3822)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Saving the value already in force is 409 `invalid_transition`. Audited `wh_lots_update`. Turning it off keeps the lots already recorded; they are hidden until it is on again.
+      x-step-up: true
+      x-db-path: admin_set_wh_lots
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseLotsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseLots'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/stock/lots:
+    get:
+      tags: [warehouse]
+      operationId: listStockLots
+      summary: Stock per lot, oldest expiry first (0.15.3822)
+      description: 'Needs the warehouse view right. `enabled` false (the option is off) returns no items. By default only lots with stock left, `include_empty=true` lists all.'
+      parameters:
+      - name: item_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: include_empty
+        in: query
+        schema: {type: boolean}
+      responses:
+        '200':
+          description: Lots.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, items]
+                properties:
+                  enabled: { type: boolean }
+                  items: { type: array, items: { $ref: '#/components/schemas/LotLevel' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/lots/suggest:
+    get:
+      tags: [warehouse]
+      operationId: suggestStockLots
+      summary: First-expiry-first suggestion for a quantity (0.15.3822)
+      description: 'Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.'
+      parameters:
+      - name: item_id
+        in: query
+        required: true
+        schema: {type: string, format: uuid}
+      - name: qty
+        in: query
+        required: true
+        schema: {type: number, exclusiveMinimum: 0}
+      responses:
+        '200':
+          description: The suggestion.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, allocations, short]
+                properties:
+                  enabled: { type: boolean }
+                  allocations: { type: array, items: { $ref: '#/components/schemas/StockMovementLot' } }
+                  short: { type: number }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/pac-settings:
     get:
       tags: [warehouse]
@@ -27594,6 +27780,14 @@ components:
         equipment_next_due: { type: boolean }
         equipment_interval_months: { type: integer, minimum: 1, maximum: 120 }
         template_tokens: { type: boolean }
+    UiTriage:
+      type: object
+      description: '0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface).'
+      properties:
+        keys: { type: boolean, description: 'Triage keys on the Inbox (D, L, U, X, J, K).' }
+        later: { type: string, enum: [tomorrow, next_sunday, in_a_week], description: What Later snoozes to. }
+        group: { type: string, enum: [none, record, kind], description: The default grouping of the Inbox. }
+        bulk_confirm: { type: integer, minimum: 2, maximum: 500, description: 'A bulk action on more items than this asks for a confirmation first (default 20).' }
     UiFieldFirst:
       type: object
       description: '0.15.946 (UX-5): the phone layout (Settings > Screens > Interface).'
@@ -28568,7 +28762,7 @@ components:
         scope: { type: string, enum: [full, partial] }
         rights: { type: array, items: { $ref: '#/components/schemas/DelegableRight' } }
         region_codes: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/RegionId' }, description: 'Regions where the delegation applies; empty = all regions.' }
-        module_codes: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/ModuleKey' }, description: 'Modules where the delegation applies; empty = all modules.' }
+        module_codes: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/ModuleKey' }, description: 'Limits a full delegation to every action on these modules (stored as grants, no new column); empty = all modules. A partial delegation lists rights and must leave this empty (422 invalid on /module_codes).' }
         allow_redelegate: { type: boolean, default: false, description: 'The delegate may delegate further. Default false (a delegate cannot re-delegate unless the admin allows it here).' }
         valid_from: { type: string, format: date-time }
         valid_to: { type: [string, 'null'], format: date-time }
@@ -28598,7 +28792,7 @@ components:
         scope: { type: string, enum: [full, partial] }
         rights: { type: array, minItems: 1, items: { $ref: '#/components/schemas/DelegableRight' }, description: 'Required when scope = partial.' }
         region_codes: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/RegionId' }, default: [], description: 'Regions where the delegation applies; empty = all regions.' }
-        module_codes: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/ModuleKey' }, default: [], description: 'Modules where the delegation applies; empty = all modules.' }
+        module_codes: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/ModuleKey' }, default: [], description: 'Limits a full delegation to every action on these modules (stored as grants, no new column); empty = all modules. A partial delegation lists rights and must leave this empty (422 invalid on /module_codes).' }
         allow_redelegate: { type: boolean, default: false, description: 'Lets the delegate delegate further. Off unless the admin sets it.' }
         valid_from: { type: string, format: date-time }
         valid_to: { type: [string, 'null'], format: date-time, description: 'null = until revoked.' }
@@ -29656,6 +29850,7 @@ components:
         sort_order: { type: integer }
         predecessors: { type: array, items: { type: string } }
         counts_toward_milestone: { type: boolean }
+        claim_pool: { type: boolean, description: '0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work.' }
         name_en: { type: string, description: 'Decision 4 (0090): read-only copy of the task name.' }
         name_ar: { type: [string, 'null'] }
         is_active: { type: boolean }
@@ -30265,6 +30460,7 @@ components:
         has_documents: { type: boolean }
         is_milestone_task: { type: boolean }
         counts_toward_milestone: { type: boolean }
+        claim_pool: { type: boolean, description: '0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work.' }
         approval_levels: { type: [integer, 'null'] }
         condition_rule: { $ref: '#/components/schemas/ConditionRule' }
         default_external_party: { type: [string, 'null'] }
@@ -32163,6 +32359,21 @@ components:
       additionalProperties: false
       properties:
         reminder_days: { type: integer, minimum: 1, maximum: 90, description: '0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins (setting calendar.tentative_reminder_days).' }
+    CalendarEngine:
+      type: object
+      description: '0.15.3150 (ENG-28). The setting `calendar.engine`.'
+      required: [enabled, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        version: { type: integer, minimum: 0, description: 'The ETag.' }
+        can_edit: { type: boolean }
+    CalendarEngineInput:
+      type: object
+      required: [enabled, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        reason: { $ref: '#/components/schemas/Reason' }
     CalendarReminderDaysInput:
       type: object
       required: [reminder_days, reason]
@@ -32521,7 +32732,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -32546,6 +32757,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        triage: { $ref: '#/components/schemas/UiTriage' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesPatch:
       type: object
@@ -32574,6 +32786,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        triage: { $ref: '#/components/schemas/UiTriage' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesSetting:
       type: object
@@ -32589,8 +32802,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict] }
-        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477).' }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
+        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365} (8035).' }
         audience: { type: object, additionalProperties: true, description: '{"type":"system_admin"} or {"type":"module","module":"<module key>"}.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -32607,7 +32820,7 @@ components:
       required: [code, kind, params, audience, title_en, title_ar, body_en, body_ar]
       properties:
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict] }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
         params: { type: object, additionalProperties: true }
         audience: { type: object, additionalProperties: true }
         title_en: { type: string, maxLength: 200 }
@@ -37558,6 +37771,46 @@ components:
         qty_approved: { type: [number, 'null'], exclusiveMinimum: 0, description: 'DN form: Qty Approved, not below the dispatched quantity.' }
         condition: { type: [string, 'null'], enum: [Good, Faulty, Damaged, null], description: 'RN form: the condition of the returned item.' }
         serials: { type: array, items: { type: string }, description: 'One serial per unit for a serial-tracked item on PL, DN and RN lines.' }
+        lots: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/StockMovementLot' }, description: '0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`).' }
+    StockMovementLot:
+      type: object
+      description: '0.15.3822. One lot of a movement line.'
+      required: [lot_no, qty]
+      properties:
+        lot_no: { type: string, minLength: 1, maxLength: 60 }
+        expiry_date: { type: [string, 'null'], format: date }
+        qty: { type: number, exclusiveMinimum: 0 }
+    WarehouseLots:
+      type: object
+      description: '0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 3822). Off by default.'
+      required: [enabled, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    WarehouseLotsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
+    LotLevel:
+      type: object
+      description: '0.15.3822. The stock of one lot of an item.'
+      required: [item_id, item_code, item_name, lot_no, on_hand, reserved, available]
+      properties:
+        item_id: { type: string, format: uuid }
+        item_code: { type: string }
+        item_name: { type: string }
+        uom: { type: [string, 'null'] }
+        lot_no: { type: string }
+        expiry_date: { type: [string, 'null'], format: date }
+        on_hand: { type: number, description: 'Posted receipts of the lot minus posted delivery notes.' }
+        reserved: { type: number, description: 'Pending delivery notes naming the lot.' }
+        available: { type: number }
     StockMovement:
       type: object
       required: [id, kind, status, site_id, lines, version]
@@ -39449,9 +39702,10 @@ components:
         stream_code: {type: [string, 'null']}
     SiteWeeklyDraftIssue:
       type: object
-      required: [id, title, status, raised_date, age_days, owner]
+      required: [id, register_entity_id, title, status, raised_date, age_days, owner]
       properties:
         id: {type: string, format: uuid}
+        register_entity_id: {type: [string, 'null'], format: uuid, description: '0.15.6204 (AT-01): the logical id of the Issue Log record this issue came from, for the link `/registers/issues?record=`. Null when the issue has no register record or the caller may not read it.'}
         title: {type: string}
         status: {type: string, enum: [open, in_progress]}
         raised_date: {type: string, format: date}
@@ -39459,8 +39713,9 @@ components:
         owner: {type: [string, 'null'], description: 'The owner name or free-text owner.'}
     SiteWeeklyDraftStopped:
       type: object
-      required: [task_code, task_name_en, task_name_ar, stage_name, why, working_days_elapsed, category, blocker_reason, open_blocking_tasks]
+      required: [task_id, task_code, task_name_en, task_name_ar, stage_name, why, working_days_elapsed, category, blocker_reason, open_blocking_tasks]
       properties:
+        task_id: {type: string, format: uuid, description: '0.15.6204 (AT-01): the stopped-at task, for the link `/sites/<site_id>?task=`.'}
         task_code: {type: string}
         task_name_en: {type: string}
         task_name_ar: {type: [string, 'null']}
