@@ -22,3 +22,7 @@ export const useRevokeCalendarFeed = () => {
 };
 /** The absolute link a calendar app subscribes to. */
 export const feedUrl = (path: string): string => `${API_BASE.startsWith('http') ? '' : window.location.origin}${API_BASE}${path}`;
+
+export interface TimelineLine { uid: string; kind: string; date: string; site_code: string; title: string; code: string }
+/** WH-13: my own dated lines (the ones my feed carries), for the My Work timeline. Read only. */
+export const useMyTimeline = (enabled = true) => useQuery({ queryKey: ['myCalendarTimeline'], enabled, queryFn: () => api.get<{ items: TimelineLine[] }>('/me/calendar-timeline') });
