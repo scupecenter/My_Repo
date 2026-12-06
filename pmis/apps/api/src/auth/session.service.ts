@@ -101,6 +101,17 @@ export class SessionService {
     };
   }
 
+  /** The user row for a request that has no session (a personal API token, migration 0890). */
+  async loadUser(userId: string): Promise<UserRow | null> {
+    const rows = await this.db.client.$queryRaw<{ user_id: string; user_status: UserRow['status']; email: string; display_name: string; employee_id: string | null; phone: string | null;
+      locale: string; theme: string; ui_brand: string | null; brand: string }[]>(Prisma.sql`
+      SELECT u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme, u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
+      FROM users u WHERE u.id = ${userId}::uuid AND u.deleted_at IS NULL`);
+    const r = rows[0];
+    if (!r) return null;
+    return { id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone, status: r.user_status, locale: r.locale, theme: r.theme, uiBrand: r.ui_brand, brand: r.brand };
+  }
+
   /** Real user activity slides the idle window. Timer polling (X-PMIS-Live: 1) never calls this. */
   async touch(id: string, screen?: string | null): Promise<void> {
     if (screen) {
