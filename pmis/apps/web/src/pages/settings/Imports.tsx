@@ -143,7 +143,7 @@ function ImportsThreshold() {
   const q = useImportsSettings(), set = useSetImportsSettings();
   const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <QueryFallback queries={[q]} testid="imports-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} variant="table" testid="imports-loading" />;
   const cur = q.data;
   const text = draft ?? String(cur.async_rows);
   const n = Number(text);
