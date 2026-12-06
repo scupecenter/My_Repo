@@ -19,7 +19,7 @@ and holidays.
 
 ## Settings
 
-The `planning.cpm` setting governs the analysis (migration 8101):
+The `planning.cpm` setting governs the analysis (migration 8107):
 `enabled`, `recalculation` (`on_change`, `manual` or `nightly`),
 `calendar` (`working` or `calendar`), `weekendDays`,
 `nearCriticalFloatDays` (float at or below this counts as critical), and
