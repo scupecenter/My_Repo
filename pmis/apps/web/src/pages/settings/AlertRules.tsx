@@ -26,6 +26,7 @@ interface Form {
   state: string;
   days: string;
   field_code: string;
+  type_code: string;
   min_rows: string;
   fail_values: string;
   snag_field: string;
@@ -52,17 +53,21 @@ interface Form {
   op: string;
   value: string;
   locked: boolean;
+  od_late: string;
+  od_repeat: string;
+  od_holders: boolean;
+  od_task_code: string;
 }
 
 const EMPTY: Form = {
-  id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
+  id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
   audience: 'system_admin', module: '', title_en: '', title_ar: '', body_en: '', body_ar: '', link: '', enabled: true,
-  kpi: '', op: 'above', value: '', locked: false,
+  kpi: '', op: 'above', value: '', locked: false, od_late: '1', od_repeat: '7', od_holders: true, od_task_code: '',
 };
 
 const toForm = (r: AlertRule): Form => ({
   id: r.id, version: r.version, code: r.code, kind: r.kind,
-  register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), min_rows: String(r.params.min_rows ?? '1'),
+  register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), type_code: String(r.params.type_code ?? ''), min_rows: String(r.params.min_rows ?? '1'),
   fail_values: Array.isArray(r.params.fail_values) ? (r.params.fail_values as unknown[]).map(String).join(', ') : '', snag_field: String(r.params.snag_field ?? ''),
   auto_snag: typeof r.params.auto_snag === 'object' && r.params.auto_snag !== null,
   as_type: String((r.params.auto_snag as Record<string, unknown> | undefined)?.snag_type ?? ''), as_severity: String((r.params.auto_snag as Record<string, unknown> | undefined)?.severity ?? ''), as_scope: String((r.params.auto_snag as Record<string, unknown> | undefined)?.scope ?? 'CW'),
@@ -72,6 +77,7 @@ const toForm = (r: AlertRule): Form => ({
   audience: String(r.audience.type ?? 'system_admin'), module: String(r.audience.module ?? ''),
   title_en: r.title_en, title_ar: r.title_ar, body_en: r.body_en, body_ar: r.body_ar, link: r.link ?? '', enabled: r.enabled,
   kpi: String(r.params.kpi ?? ''), op: String(r.params.op ?? 'above'), value: r.params.value === undefined ? '' : String(r.params.value), locked: r.locked,
+  od_late: String(r.params.days_late ?? '1'), od_repeat: String(r.params.repeat_days ?? '7'), od_holders: r.params.holders !== false, od_task_code: String(r.params.task_code ?? ''),
 });
 
 const toBody = (f: Form): AlertRuleInput => ({
@@ -80,13 +86,13 @@ const toBody = (f: Form): AlertRuleInput => ({
   params: f.kind === 'record_idle' ? { register_key: f.register_key, state: f.state.trim(), days: Number(f.days) }
     : f.kind === 'sla_breach' ? { ...(f.party_type.trim() ? { party_type: f.party_type.trim() } : {}), min_late_days: Number(f.min_late_days), min_snags: Number(f.min_snags) }
     : (f.kind === 'link_orphans' || f.kind === 'link_empty' || f.kind === 'link_conflict') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
+    : f.kind === 'company_doc_expiry' ? { ...(f.type_code.trim() ? { type_code: f.type_code.trim() } : {}), ...(f.days.trim() !== '' ? { days: Number(f.days) } : {}) }
     : f.kind === 'stock_below_reorder' ? (f.draft_pr ? { draft_pr: true } : {})
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days) }
     : f.kind === 'region_progress_drop' ? { points: Number(f.points), days: Number(f.days) }
     : f.kind === 'stuck_site' ? { days: Number(f.days) }
+    : f.kind === 'task_overdue' ? { days_late: Number(f.od_late), repeat_days: Number(f.od_repeat), holders: f.od_holders, ...(f.od_task_code.trim() ? { task_code: f.od_task_code.trim() } : {}) }
     : f.kind === 'dlp_ending' ? { days_before: Number(f.days) }
-    : f.kind === 'task_overdue' ? { days_late: Number(f.days), ...(f.field_code.trim() ? { task_code: f.field_code.trim() } : {}) }
-    : f.kind === 'result_failed' ? { register_key: f.register_key, field_code: f.field_code.trim(), fail_values: f.fail_values.split(',').map((x) => x.trim()).filter(Boolean), ...(f.snag_field.trim() ? { snag_field: f.snag_field.trim() } : {}) }
     : f.kind === 'result_failed' ? { register_key: f.register_key, field_code: f.field_code.trim(), fail_values: f.fail_values.split(',').map((x) => x.trim()).filter(Boolean), ...(f.snag_field.trim() ? { snag_field: f.snag_field.trim() } : {}), ...(f.auto_snag ? { auto_snag: { snag_type: f.as_type.trim(), severity: f.as_severity.trim(), scope: f.as_scope } } : {}) }
     : f.kind === 'contractor_rejection_spike' ? { days: Number(f.days), min_rejections: Number(f.min_rej), factor: Number(f.factor) }
     : (f.kind === 'advance_unsettled' || f.kind === 'invoice_due_soon') && f.days.trim() !== '' ? { days: Number(f.days) }
@@ -155,9 +161,10 @@ export function AlertRules() {
     || ((v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1 || Number(v.min_rows) > 100000))
     || (v.kind === 'date_approaching' && (v.register_key === '' || v.date_field === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))
-    || (v.kind === 'task_overdue' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 365))
+    || (v.kind === 'company_doc_expiry' && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'dlp_ending' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'result_failed' && (v.register_key === '' || v.field_code.trim() === '' || v.fail_values.split(',').map((x) => x.trim()).filter(Boolean).length === 0 || (v.auto_snag && (v.as_type.trim() === '' || v.as_severity.trim() === ''))))
+    || (v.kind === 'task_overdue' && (!/^[0-9]+$/.test(v.od_late) || Number(v.od_late) > 365 || !/^[0-9]+$/.test(v.od_repeat) || Number(v.od_repeat) < 1 || Number(v.od_repeat) > 60))
     || (v.kind === 'stuck_site' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 365))
     || (v.kind === 'contractor_rejection_spike' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90 || !/^[0-9]+$/.test(v.min_rej) || Number(v.min_rej) < 1 || Number(v.min_rej) > 1000 || v.factor.trim() === '' || isNaN(Number(v.factor)) || Number(v.factor) < 1 || Number(v.factor) > 100))
     || ((v.kind === 'advance_unsettled' || v.kind === 'invoice_due_soon') && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365 || (v.kind === 'advance_unsettled' && Number(v.days) < 1)))
@@ -225,7 +232,7 @@ export function AlertRules() {
               <input className="input mt-1 font-normal" data-testid="ar-code" value={v.code} disabled={v.id !== null} onChange={(e) => setF({ ...v, code: e.target.value })} /></label>
             <label className="text-sm font-semibold">{t('alertRules.kind')}
               <select className="input mt-1 font-normal" data-testid="ar-kind" value={v.kind} disabled={v.id !== null}
-                onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'stuck_site' ? '14' : e.target.value === 'dlp_ending' ? '30' : '7' })}>
+                onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'company_doc_expiry' ? '' : e.target.value === 'stuck_site' ? '14' : e.target.value === 'dlp_ending' ? '30' : '7' })}>
                 {catalogue.kinds.map((k) => <option key={k.kind} value={k.kind}>{t(`alertRules.kind_${k.kind}`)}</option>)}
               </select></label>
             <label className="text-sm font-semibold">{t('alertRules.audience')}
@@ -284,6 +291,14 @@ export function AlertRules() {
                 <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-snags" value={v.min_snags} onChange={(e) => setF({ ...v, min_snags: e.target.value })} /></label>
             </div>
           )}
+          {v.kind === 'company_doc_expiry' && (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold">{t('alertRules.doc_type')}
+                <input className="input mt-1 w-48 font-normal" dir="ltr" data-testid="ar-type-code" placeholder={t('alertRules.any_doc_type')} value={v.type_code} onChange={(e) => setF({ ...v, type_code: e.target.value })} /></label>
+              <label className="text-sm font-semibold">{t('alertRules.days')}
+                <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" placeholder={t('alertRules.days_type_lead')} value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+            </div>
+          )}
           {(v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold">{t('alertRules.register')}
@@ -311,14 +326,6 @@ export function AlertRules() {
                 <input type="number" min={0.1} max={100} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-points" value={v.points} onChange={(e) => setF({ ...v, points: e.target.value })} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.window_hint')}>{t('alertRules.window_days')}
                 <input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
-            </div>
-          )}
-          {v.kind === 'task_overdue' && (
-            <div className="flex flex-wrap gap-3">
-              <label className="text-sm font-semibold">{t('alertRules.overdue_days')}
-                <input type="number" min={1} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
-              <label className="text-sm font-semibold" title={t('alertRules.overdue_task_hint')}>{t('alertRules.overdue_task')}
-                <input className="input mt-1 w-32 font-normal" dir="ltr" data-testid="ar-field-code" value={v.field_code} onChange={(e) => setF({ ...v, field_code: e.target.value })} /></label>
             </div>
           )}
           {v.kind === 'dlp_ending' && (
@@ -354,6 +361,18 @@ export function AlertRules() {
                   </div>
                 )}
               </div>
+            </div>
+          )}
+          {v.kind === 'task_overdue' && (
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-sm font-semibold">{t('alertRules.od_late')}
+                <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-od-late" value={v.od_late} onChange={(e) => setF({ ...v, od_late: e.target.value })} /></label>
+              <label className="text-sm font-semibold">{t('alertRules.od_repeat')}
+                <input type="number" min={1} max={60} className="input mt-1 w-28 font-normal" data-testid="ar-od-repeat" value={v.od_repeat} onChange={(e) => setF({ ...v, od_repeat: e.target.value })} /></label>
+              <label className="text-sm font-semibold" title={t('alertRules.overdue_task_hint')}>{t('alertRules.overdue_task')}
+                <input className="input mt-1 w-32 font-normal" dir="ltr" data-testid="ar-od-task-code" value={v.od_task_code} onChange={(e) => setF({ ...v, od_task_code: e.target.value })} /></label>
+              <label className="flex items-center gap-2 pb-2 text-sm font-semibold">
+                <input type="checkbox" data-testid="ar-od-holders" checked={v.od_holders} onChange={(e) => setF({ ...v, od_holders: e.target.checked })} />{t('alertRules.od_holders')}</label>
             </div>
           )}
           {v.kind === 'stuck_site' && (
@@ -405,7 +424,7 @@ export function AlertRules() {
             <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="ar-locked" checked={v.locked} onChange={(e) => setF({ ...v, locked: e.target.checked })} />{t('alertRules.locked')}</label>
           </div>
-          {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
+          {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/days_late', '/params/repeat_days', '/params/holders', '/params/task_code', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">
             <button className="btn btn-accent" data-testid="ar-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>
             <button className="btn" data-testid="ar-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>

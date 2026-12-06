@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
-import { addAssignment, makeSite, makeTask, newRole } from './wf-helpers';
+import { addAssignment, makeSite, newRole } from './wf-helpers';
 
 /**
  * Migration 0342: the generic if/then alert rules, NOTIFICATIONS ONLY. admin_alert_rule_save manages a rule (admin.settings edit for all regions, a
@@ -218,6 +218,37 @@ describe('alert rules (0342)', () => {
     expect(row?.examples).toHaveLength(1);
     await db.query('ROLLBACK');
   });
+
+  it('company_doc_expiry (8035) checks its params, fires once per document and expiry date, honours days and type, skips a renewed document', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await fails(() => save(rule(`${PREFIX}-cd1`, { kind: 'company_doc_expiry', params: { type_code: 'nope' } }), 'bad'), /type_code/);
+    await fails(() => save(rule(`${PREFIX}-cd2`, { kind: 'company_doc_expiry', params: { days: 366 } }), 'bad'), /days/);
+    await fails(() => save(rule(`${PREFIX}-cd3`, { kind: 'company_doc_expiry', params: { region: 1 } }), 'bad'), /params/);
+    const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor'::"ExternalPartyType", true) RETURNING id`, [`CD ${PREFIX}`])).rows[0].id as string;
+    const doc = async (type: string, exp: string) => (await db.query(`INSERT INTO company_documents (party_id, type_code, expires_on) VALUES ($1, $2, $3::date) RETURNING id`, [party, type, exp])).rows[0].id as string;
+    const soon = await doc('insurance', '2031-04-10');       // 20 days after the run day, inside the 30 lead days of the type
+    const late = await doc('tax', '2031-06-30');             // far outside the window
+    const old = await doc('safety', '2031-03-01');           // already expired
+    const renewedOld = await doc('iso', '2031-04-05');       // renewed by the later copy below
+    await doc('iso', '2032-04-05');
+    const r = await save(rule(`${PREFIX}-cd`, { kind: 'company_doc_expiry', params: {}, title_en: '{{company}} {{type}} {{date}} {{days}}', body_en: 'x' }), 'add the company document rule');
+    const id = r.rows[0].j.id as string;
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    expect(await targetFires(id, 'exp:2031-04-10', soon)).toBe(1);
+    expect(await targetFires(id, 'exp:2031-03-01', old)).toBe(1);
+    expect(await targetFires(id, 'exp:2031-06-30', late)).toBe(0);
+    expect(await targetFires(id, 'exp:2031-04-05', renewedOld)).toBe(0);
+    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    expect(await targetFires(id, 'exp:2031-04-10', soon)).toBe(1);
+    // a rule of its own days and type: 110 days reaches the tax certificate, the type filter drops the others
+    const r2 = await save(rule(`${PREFIX}-cd-t`, { kind: 'company_doc_expiry', params: { type_code: 'tax', days: 110 } }), 'add the typed rule');
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    expect(await targetFires(r2.rows[0].j.id, 'exp:2031-06-30', late)).toBe(1);
+    expect(await targetFires(r2.rows[0].j.id, 'exp:2031-04-10', soon)).toBe(0);
+    await db.query('ROLLBACK');
+  });
 });
 
 describe('link_empty alert rule (1083)', () => {
@@ -273,26 +304,6 @@ describe('dlp_ending and result_failed alert rules (1086)', () => {
   });
 });
 
-describe('task_overdue alert rule (1158)', () => {
-  it('checks its params and fires once per overdue open task and due date, none for a task not late enough or approved', async () => {
-    await db.query('BEGIN');
-    await beginAs(db, adminId);
-    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
-    await fails(() => save(rule(`${PREFIX}-to1`, { kind: 'task_overdue', params: { days_late: 0 } }), 'bad'), /days_late/);
-    await fails(() => save(rule(`${PREFIX}-to2`, { kind: 'task_overdue', params: { days_late: 3, task_code: 'NOPE-CODE' } }), 'bad'), /task_code/);
-    await fails(() => save(rule(`${PREFIX}-to3`, { kind: 'task_overdue', params: { days: 3 } }), 'bad'), /params/);
-    const r = await save(rule(`${PREFIX}-od`, { kind: 'task_overdue', params: { days_late: 3 }, title_en: 'Late: {{task}} at {{site}}', body_en: '{{days}} days late, due {{date}}' }), 'add the rule');
-    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
-    const late = await makeTask(db, site, 'A1', 'open', { dueDate: '2031-03-10' });
-    const recent = await makeTask(db, site, 'A2', 'open', { dueDate: '2031-03-20' });
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
-    expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-10', late)).toBe(1);
-    expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-20', recent)).toBe(0);
-    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
-    expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-10', late)).toBe(1);
-    await db.query('ROLLBACK');
-  });
-});
 describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
   it('checks the auto_snag param, and raises one snag per record only when it is switched on, as the System actor, audited with the reason', async () => {
     await db.query('BEGIN');

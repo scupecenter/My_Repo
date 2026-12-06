@@ -237,6 +237,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
+  // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
+  // which every other suite reads, so it shares no database.
+  const cale = `${dbName}_cale`;
+  const caleDb = await buildDatabase(adminUrl, cale, appPassword);
+  process.env.TEST_DATABASE_URL_CALE = caleDb.appUrl;
+  process.env.TEST_SUPER_URL_CALE = caleDb.superUrl;
   // The gate moved-past / no-microwave database (migration 0134): the suite runs the one-time backfill, which reads every active site of its database, and
   // reads the gates, the milestones and the overrides of its sites, so it shares no database.
   const gmp = `${dbName}_gmp`;
