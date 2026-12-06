@@ -25,7 +25,7 @@ const contact = async (email: string | null) => {
 describe('report to company contacts', () => {
   it('is OFF by default: the send is refused, nothing is queued, and only an admin can switch it on with a reason', async () => {
     const a = await plainAdmin(app, db);
-    const u = await actor(app, db, { grants: [['procurement', 'view']] });
+    const u = await actor(app, db, { grants: [['procurement', 'view'], ['contractors', 'view']] });
     const got = await u.api.call('get', '/settings/reports/company-contacts');
     expect(got.status).toBe(200);
     expect(got.body.enabled).toBe(false);
@@ -47,7 +47,7 @@ describe('report to company contacts', () => {
     expect(on.body.enabled).toBe(true);
     const id = await contact('notice-on@example.test');
     const noMail = await contact(null);
-    const sender = await actor(app, db, { grants: [['procurement', 'view']] });
+    const sender = await actor(app, db, { grants: [['procurement', 'view'], ['contractors', 'view']] });
     expect((await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [noMail] })).status).toBe(422);
     const r = await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [id], note: 'For Monday' });
     expect(r.status).toBe(201);
