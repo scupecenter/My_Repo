@@ -21,10 +21,10 @@ describe('Dashboard ops: restricted financial summary card (0.15.206, item 9)', 
     expect(screen.getByTestId('dash-finance-total')).toHaveTextContent('14');
     expect(screen.getByTestId('dash-finance-open')).toHaveTextContent('9');
     expect(screen.getByTestId('dash-finance-hidden')).toHaveTextContent('1');
-    expect(screen.getByTestId('dash-finance-disbursed')).toHaveTextContent('151,500');
+    expect(screen.getByTestId('dash-finance-disbursed')).toHaveTextContent('LYD 151,500');
     expect(screen.getByTestId('dash-finance-aging')).toHaveTextContent('52');
     expect(screen.getByTestId('dash-finance-completed')).toHaveTextContent('3 (37.5%)');
-    expect(screen.getByTestId('dash-finance-on-open')).toHaveTextContent('103,300');
+    expect(screen.getByTestId('dash-finance-on-open')).toHaveTextContent('LYD 103,300');
     expect(screen.getByTestId('dash-finance-invoices-open')).toHaveTextContent('6');
     expect(screen.getByTestId('dash-finance-invoices-overdue')).toHaveTextContent('2');
     expect(screen.getByTestId('dash-finance-invoices-aging')).toHaveTextContent('41');

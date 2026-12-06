@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import '@/i18n';
 import type { RegisterField } from '@/api/types';
 import { FieldValue, relDay } from './FieldValue';
+import { showValue } from './RegisterFields';
 
 const list = (colour: string | null): RegisterField => ({
   code: 'status', label_en: 'Status', type: 'list',
@@ -24,6 +25,33 @@ describe('FieldValue', () => {
     render(<FieldValue f={list('#0e7490')} v="open" colors={false} testid="fv" />);
     expect(screen.getByTestId('fv')).toHaveTextContent('Open');
     expect(screen.getByTestId('fv')).not.toHaveAttribute('data-colour');
+  });
+  it('0956: a number column that names its currency shows the shared currency format', () => {
+    const f = { code: 'amount', label_en: 'Amount', type: 'number', currency: 'LYD' } as unknown as RegisterField;
+    render(<FieldValue f={f} v={12500} testid="fv" />);
+    expect(screen.getByTestId('fv')).toHaveTextContent('LYD 12,500');
+  });
+  it('a plain number column keeps its plain text (no currency named)', () => {
+    const f = { code: 'qty', label_en: 'Qty', type: 'number' } as unknown as RegisterField;
+    render(<FieldValue f={f} v={12500} testid="fv" />);
+    expect(screen.getByTestId('fv')).toHaveTextContent('12500');
+    expect(screen.getByTestId('fv')).not.toHaveTextContent('LYD');
+  });
+  it('truncation guard: a currency cell keeps the full amount on hover/focus (title) when it ellipsizes', () => {
+    const f = { code: 'amount', label_en: 'Amount', type: 'number', currency: 'LYD' } as unknown as RegisterField;
+    render(<FieldValue f={f} v={12500.5} testid="cur-cell" />);
+    const el = screen.getByTestId('cur-cell');
+    expect(el.className).toContain('truncate');
+    expect(el.getAttribute('title')).toBe(el.textContent);
+    expect(el.textContent).toContain('12,500.5');
+  });
+
+  it('export regression: the CSV (plain) cell of a currency column stays the raw number, no locale text', () => {
+    const f = { code: 'amount', label_en: 'Amount', type: 'number', currency: 'LYD' } as unknown as RegisterField;
+    const tt = ((k: string) => k) as never;
+    expect(showValue(f, 1250.75, 'en', tt)).toContain('LYD');
+    expect(showValue(f, 1250.75, 'en', tt, undefined, { plain: true })).toBe('1250.75');
+    expect(showValue(f, 12500, 'ar', tt, undefined, { plain: true })).toBe('12500');
   });
   it('A2: the derived risk level shows as a translated word', () => {
     const f = { code: 'risk_level', label_en: 'Risk level', type: 'text' } as unknown as RegisterField;
