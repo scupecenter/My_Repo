@@ -180,9 +180,9 @@ describe('register triage (0340)', () => {
       expect(rec.triage).toMatchObject({ state: 'pending' });
       expect(rec.triage.assignee.id).toBe(t.approve.user.id);
       const row = await q<{ triage_assignee: string; triage_assigned_at: string; triage_state: string }>(db, `SELECT triage_assignee::text, triage_assigned_at, triage_state FROM register_records WHERE id = $1`, [rec.id]);
-      expect(row[0].triage_assignee).toBe(t.approve.user.id);
-      expect(row[0].triage_assigned_at).not.toBeNull();
-      expect(row[0].triage_state).toBe('pending'); // notification only: the rule never decides
+      expect(row[0]!.triage_assignee).toBe(t.approve.user.id);
+      expect(row[0]!.triage_assigned_at).not.toBeNull();
+      expect(row[0]!.triage_state).toBe('pending'); // notification only: the rule never decides
       const note = await q<{ kind: string }>(db, `SELECT kind FROM notifications WHERE user_id = $1 AND kind = 'task_assigned' AND link LIKE '%' || $2`, [t.approve.user.id, rec.id]);
       expect(note.length).toBe(1);
       // "Mine": the list filter of the assignee
