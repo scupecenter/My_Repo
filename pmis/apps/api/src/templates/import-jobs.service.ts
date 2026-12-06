@@ -267,7 +267,7 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
       ...jobContext(name),
       userId: job.actor_id,
       sessionId: job.session_id,
-      authMethod: (job.auth_method === 'local' || job.auth_method === 'oidc' || job.auth_method === 'break_glass' ? job.auth_method : null) as 'local' | 'oidc' | 'break_glass' | null,
+      authMethod: (job.auth_method === 'local' || job.auth_method === 'oidc' || job.auth_method === 'saml' || job.auth_method === 'break_glass' ? job.auth_method : null) as 'local' | 'oidc' | 'saml' | 'break_glass' | null,
       mfa: job.mfa,
       requestId: job.request_id,
       // the database decides the step-up of the run from what it stored at the request; this only labels the audit rows while it is still valid
