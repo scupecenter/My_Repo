@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBackendDoor } from '../src/settings/settings-coverage.controller';
+import { SettingsCoverageController, parseBackendDoor } from '../src/settings/settings-coverage.controller';
 
 /** Report2 F5: the registry write door accepts one complete row and nothing else. */
 describe('backend door registration input', () => {
@@ -11,5 +11,43 @@ describe('backend door registration input', () => {
     expect(() => parseBackendDoor({ door: 'x', kind: 'api', ui_route: 'https://example.invalid', label_en: 'X', label_ar: 'س', reason: 'why' })).toThrow();
     expect(() => parseBackendDoor({ door: 'x', kind: 'other', ui_route: '/settings', label_en: 'X', label_ar: 'س', reason: 'why' })).toThrow();
     expect(() => parseBackendDoor({ door: 'x', kind: 'api', ui_route: '/settings', label_en: 'X', label_ar: 'س', reason: '' })).toThrow();
+  });
+});
+
+/** Instinct notes: the coverage routes require a session, refuse tokens/guests, and are rate limited per user. */
+describe('settings coverage rate limit + auth', () => {
+  const auth = { user: { id: 'u1' }, state: { guest: null }, apiToken: undefined } as never;
+  const coverageRows = [{ switches: { items: [] }, settings: { total: 0, sql_only: 0, items: [] }, backend: { total: 0, without_ui: 0, items: [] } }];
+  const doorBody = { door: 'delivery_retry', kind: 'sql', ui_route: '', label_en: 'Delivery retry', label_ar: 'إعادة محاولة التسليم', reason: 'Report2 F5 registry' };
+
+  it('rate-limits the coverage read per user before calling the definer doors', async () => {
+    const hits: string[] = [];
+    const limiter = { hit: async (k: string) => { hits.push(k); return 0; } } as never;
+    const db = { tx: { $queryRaw: async () => coverageRows } } as never;
+    const c = new SettingsCoverageController(db, limiter);
+    const out = await c.coverage(auth);
+    expect(hits).toEqual(['settings-coverage:user:u1']);
+    expect(out.switches).toEqual({ items: [] });
+  });
+
+  it('rate-limits the backend-doors write per user', async () => {
+    const hits: string[] = [];
+    const limiter = { hit: async (k: string) => { hits.push(k); return 0; } } as never;
+    const db = { tx: { $queryRaw: async () => [{ j: { total: 1, without_ui: 0, items: [] } }] } } as never;
+    const c = new SettingsCoverageController(db, limiter);
+    await c.registerBackendDoor(auth, doorBody);
+    expect(hits).toEqual(['settings-coverage:backend-doors:user:u1']);
+  });
+
+  it('refuses a personal API token on the write without hitting the limiter or the door', async () => {
+    const hits: string[] = [];
+    const limiter = { hit: async (k: string) => { hits.push(k); return 0; } } as never;
+    let dbCalls = 0;
+    const db = { tx: { $queryRaw: async () => { dbCalls += 1; return []; } } } as never;
+    const c = new SettingsCoverageController(db, limiter);
+    const tokenAuth = { user: { id: 'u1' }, state: { guest: null }, apiToken: { id: 't1', scopes: [] } } as never;
+    await expect(c.registerBackendDoor(tokenAuth, doorBody)).rejects.toThrow();
+    expect(hits).toEqual([]);
+    expect(dbCalls).toBe(0);
   });
 });
