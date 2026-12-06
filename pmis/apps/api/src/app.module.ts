@@ -249,6 +249,20 @@ import { SiteMasterColumnsService } from './site-master/site-master-columns.serv
 import { SiteMasterService } from './site-master/site-master.service';
 import { EntityRelatedController } from './relations/entity-related.controller';
 import { EntityRelatedService } from './relations/entity-related.service';
+import { EntityKindsController } from './relations/entity-kinds.controller';
+import { EntityKindsService } from './relations/entity-kinds.service';
+import { LinkTypesController } from './relations/link-types.controller';
+import { LinkTypesService } from './relations/link-types.service';
+import { FileSourcesController } from './relations/file-sources.controller';
+import { FileSourcesService } from './relations/file-sources.service';
+import { EntityFeaturesController } from './relations/entity-features.controller';
+import { EntityFeaturesService } from './relations/entity-features.service';
+import { EntityCommentsController } from './relations/entity-comments.controller';
+import { EntityActionsController } from './relations/entity-actions.controller';
+import { EntityActionsService } from './relations/entity-actions.service';
+import { RecordLocksController } from './relations/record-locks.controller';
+import { RecordLocksService } from './relations/record-locks.service';
+import { EntityCommentsService } from './relations/entity-comments.service';
 import { P4cController } from './registers/p4c.controller';
 import { FleetController } from './registers/fleet.controller';
 import { FleetService } from './registers/fleet.service';
@@ -388,6 +402,7 @@ GuestAccessController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+      EntityKindsController, LinkTypesController, FileSourcesController, EntityFeaturesController, EntityCommentsController, EntityActionsController, RecordLocksController, // FR-1 to FR-6 (own line)
       SystemValuesController, // 0.15.2785 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
@@ -456,6 +471,7 @@ GuestAccessService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      EntityKindsService, LinkTypesService, FileSourcesService, EntityFeaturesService, EntityCommentsService, EntityActionsService, RecordLocksService, // FR-1 to FR-6 (own line)
       SystemValuesService, // 0.15.2785 (own line)
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)

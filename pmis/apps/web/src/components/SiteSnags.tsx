@@ -1,6 +1,7 @@
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
 import { useEffect, useRef, useState } from 'react';
+import { RecordLockButton } from './RecordLockButton';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadDocument } from '@/api/documents';
@@ -147,6 +148,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
       </div>
 
       <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
+      <div className="mt-2 flex items-center gap-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /><RecordLockButton kind="snag" id={snag.id} testid={`snag-record-lock-${snag.id}`} /></div>
 
       <FormDialog open={!!deciding} onClose={() => setDeciding(null)} title={t(`snags.evidence_${deciding?.decision ?? 'accept'}_prompt`)} testid="snag-evidence-dialog" busy={ev.isPending} onSubmit={decide} />
 
