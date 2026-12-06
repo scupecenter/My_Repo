@@ -7,6 +7,7 @@ import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
 import { renderApp, signIn } from '@/test/utils';
 import { Dashboard } from './Dashboard';
+import { setExtra } from '@/lib/uiExtras';
 import { cellClass, effectiveLayout, setSection, tabRows, templateLayouts, toggleWidth, toLayout } from './dashboardLayout';
 
 // ECharts draws in the browser; here the chart is a placeholder with its text alternative.
@@ -74,6 +75,8 @@ describe('per-user dashboard widgets (0.15.585): the dashboard', () => {
   }, 40_000);
 
   it('sets a card to half width, saves it, shows the two-column grid, and Reset brings every card back to full width', async () => {
+    setExtra('dash_grid', false); // the DB-R half/sections behaviour alone; the DB-A spanPlan grid has its own test below
+    try {
     await signIn('pm');
     renderDash();
     await userEvent.click(await screen.findByTestId('dash-widgets-toggle'));
@@ -91,6 +94,29 @@ describe('per-user dashboard widgets (0.15.585): the dashboard', () => {
     expect(await screen.findByTestId('dash-section-site_map')).toHaveTextContent('Where we work');
     await userEvent.click(screen.getByTestId('dw-reset'));
     await waitFor(() => expect(screen.queryByTestId('dash-half-grid')).toBeNull());
+    } finally { setExtra('dash_grid', true); }
+  }, 40_000);
+
+  it('one grid: the DB-A follow-up cards are half by default and a person-chosen half joins the pairing (DB-A + DB-R)', async () => {
+    await signIn('pm');
+    renderDash();
+    // the DB-A switch is on by default: the follow-up cards sit two by two in the one grid, a full-width card spans both columns
+    expect(await screen.findByTestId('dash-half-grid')).toBeInTheDocument();
+    // a paired run of follow-up cards sits two by two (a lone one like ops_procurement between full cards stays full)
+    expect(screen.getByTestId('dash-cell-ops_permits_hse')).toHaveAttribute('data-width', 'half');
+    expect(screen.getByTestId('dash-cell-ops_finance')).toHaveAttribute('data-width', 'half');
+    expect(screen.getByTestId('dash-cell-site_map')).toHaveAttribute('data-width', 'full');
+    // a person-chosen half (DB-R) joins the same grid and survives beside the DB-A halves
+    await userEvent.click(await screen.findByTestId('dash-widgets-toggle'));
+    await screen.findByTestId('dash-site-map');
+    await userEvent.click(await screen.findByTestId('dw-width-site_map'));
+    await userEvent.click(screen.getByTestId('dw-save'));
+    await waitFor(async () => expect((await api.get<Tabs>('/me/dashboard-layout')).tabs.pmo?.half).toEqual(['site_map']));
+    expect(screen.getByTestId('dash-cell-site_map')).toHaveAttribute('data-width', 'half');
+    expect(screen.getByTestId('dash-cell-ops_permits_hse')).toHaveAttribute('data-width', 'half');
+    await userEvent.click(screen.getByTestId('dw-reset'));
+    await waitFor(async () => expect((await api.get<Tabs>('/me/dashboard-layout')).tabs).toEqual({}));
+    expect(screen.getByTestId('dash-half-grid')).toBeInTheDocument(); // the DB-A halves remain after the DB-R reset
   }, 40_000);
 
   it('saves, applies and deletes a named template; a stale version is refused', async () => {

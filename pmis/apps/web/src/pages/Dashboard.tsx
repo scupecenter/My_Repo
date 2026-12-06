@@ -59,7 +59,8 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { effectiveLayout, orderedVisible, spanPlan, type TabLayout } from "./dashboardLayout";
+import { useExtra } from "@/lib/uiExtras";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
@@ -598,6 +599,7 @@ export function Dashboard() {
   const emptyCfg = useDashEmptyStateSettings();
   setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits, na: emptyCfg.na_label ? t("dash.na_short") : "" });
   const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason" | "trend">("owner");
+  const gridOn = useExtra("dash_grid");
   const toast = useToast();
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
@@ -2998,6 +3000,7 @@ export function Dashboard() {
 
               region_health: <RegionHealthCard d={d} />,
             },
+            gridOn,
             (code, node) => {
               const closed = isCollapsed(code);
               return (
@@ -3116,6 +3119,7 @@ function RegionHealthCard({ d }: { d: Dash }) {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  grid = true,
   wrap?: (code: string, node: ReactNode) => ReactNode,
   pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
@@ -3123,8 +3127,12 @@ function orderBlocks(
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
   const renderBlock = (code: string) => (wrap ? wrap(code, blocks[code]) : blocks[code]);
-  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
-  if (!codes.some((c) => half.has(c) || sections[c]))
+  // Keep-both checklist: #1037 spanPlan/grid sizing AND main's pin toggle (pinFor) and collapse wrap on both render paths.
+  // One grid (DB-A + DB-R): the DB-A per-device switch sizes the follow-up cards half (spanPlan, the person-chosen halves join the
+  // pairing), DB-R adds the cards the layout sets half and the section headings. Without halves or headings the blocks render
+  // exactly as before; a hidden card leaves no gap, and a full-width card or a heading spans both columns.
+  const plan = spanPlan(codes, half, grid);
+  if (!codes.some((c) => plan[c] === "half" || sections[c]))
     return codes.map((code) =>
       pinFor ? (
         <div key={code} className="relative">
@@ -3136,15 +3144,20 @@ function orderBlocks(
       ),
     );
   return [
-    <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
+    <div key="dash-grid" className="grid items-stretch gap-4 lg:grid-cols-2 print:block print:space-y-4" data-testid="dash-half-grid">
       {codes.map((code) => (
         <Fragment key={code}>
           {sections[code] && (
-            <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
+            <h2 className="mt-2 text-lg font-semibold lg:col-span-2" data-testid={`dash-section-${code}`}>
               {sections[code]}
             </h2>
           )}
-          <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+          <div
+            data-card={code}
+            className={`relative min-w-0 empty:hidden [&>.card]:h-full [&>section]:h-full ${plan[code] === "full" ? "lg:col-span-2" : ""}`}
+            data-testid={`dash-cell-${code}`}
+            data-width={plan[code] === "half" ? "half" : "full"}
+          >
             {pinFor?.(code)}
             {renderBlock(code)}
           </div>
