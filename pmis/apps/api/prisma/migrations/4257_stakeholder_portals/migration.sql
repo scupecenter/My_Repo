@@ -26,7 +26,7 @@ CREATE INDEX stakeholder_portals_region_idx ON stakeholder_portals (region_id);
 CREATE INDEX stakeholder_portals_created_by_idx ON stakeholder_portals (created_by);
 
 CREATE OR REPLACE FUNCTION stakeholder_portal_json(p stakeholder_portals, p_with_token boolean)
-RETURNS jsonb LANGUAGE sql STABLE AS $$
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object(
     'id', p.id, 'label', p.label, 'region_id', p.region_id, 'site_ids', p.site_ids,
     'register_keys', p.register_keys, 'include_tasks', p.include_tasks, 'include_documents', p.include_documents,
@@ -37,7 +37,7 @@ $$;
 
 -- The portal itself: validity is the same in both public doors (revoked or expired = gone, 410).
 CREATE OR REPLACE FUNCTION stakeholder_portal_open(p_token text)
-RETURNS stakeholder_portals LANGUAGE sql STABLE SECURITY DEFINER AS $$
+RETURNS stakeholder_portals LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT * FROM stakeholder_portals
   WHERE token = p_token AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
 $$;
@@ -45,7 +45,7 @@ $$;
 -- POST /stakeholder-portals: a portal is a curated view of data the creator can already see, so creating one needs
 -- the sites edit right in the region. Site ids must all belong to the region; register keys must exist.
 CREATE OR REPLACE FUNCTION stakeholder_portal_create(p_json jsonb, p_reason text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_region integer := (p_json->>'region_id')::integer;
   v_sites uuid[] := COALESCE(ARRAY(SELECT jsonb_array_elements_text(p_json->'site_ids'))::uuid[], '{}');
@@ -89,7 +89,7 @@ $$;
 
 -- GET /stakeholder-portals: the caller's own portals; a System Admin sees every one.
 CREATE OR REPLACE FUNCTION stakeholder_portals_list()
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT COALESCE(jsonb_agg(stakeholder_portal_json(p, false) ORDER BY p.created_at DESC), '[]'::jsonb)
   FROM stakeholder_portals p
   WHERE p.created_by = app_actor() OR app_actor_is_admin('sites', 'view')
@@ -97,7 +97,7 @@ $$;
 
 -- POST /stakeholder-portals/:id/revoke: the creator or a System Admin; a second revoke is a conflict.
 CREATE OR REPLACE FUNCTION stakeholder_portal_revoke(p_id uuid, p_reason text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_row stakeholder_portals;
 BEGIN
@@ -117,7 +117,7 @@ $$;
 
 -- GET /public/portals/:token (no session): the envelope of the portal; counts the open and audits it.
 CREATE OR REPLACE FUNCTION stakeholder_portal_resolve(p_token text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_row stakeholder_portals;
 BEGIN
@@ -132,7 +132,7 @@ $$;
 
 -- GET /public/portals/:token/snapshot (no session): the curated view. Counts and progress only — no record contents.
 CREATE OR REPLACE FUNCTION stakeholder_portal_snapshot(p_token text)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER AS $$
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_row stakeholder_portals;
   v_sites uuid[];
