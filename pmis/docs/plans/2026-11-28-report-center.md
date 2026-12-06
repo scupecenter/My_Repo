@@ -60,3 +60,8 @@ Additive migrations only; no permission widened; a report never shows more than 
 - It needs the contractors view (the library hides it otherwise). The as-of stamp is the time of the read, so a sent or scheduled copy keeps the figures as they were (step 4a snapshot).
 - Region, period and company options do not apply. The row limit of Settings > Reports applies.
 - This branch carries the K5 engine commits of #651 so it can build on it; after #651 merges they drop out of the diff.
+
+## Drill-down: a row opens its record (contract 0.15.605, no migration)
+
+- `ReportRun.register` names the register the rows come from; each row already carries `id`. The table's first cell links the row to `/registers/<register>/records/<id>`.
+- No path, permission or grant change: the record page applies its own view grant, regions and row rules, so a drill-down can never show more than the report did.
