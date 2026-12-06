@@ -54,7 +54,7 @@ export interface ProfileDto {
 /** Contract pattern of a new profile code. The seeded profiles (viewer, data_entry, ...) predate it, so only create checks it. */
 const CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,40}$/;
 const PROFILE_VIEWERS = ['admin.roles', 'admin.users'];
-const WATCHED_MODULES = ['car_dispatcher', 'daily_plan', 'deliverables', 'financial_advances', 'incidents', 'invoices', 'lessons_learned', 'tools_equipment'];
+const WATCHED_MODULES = ['car_dispatcher', 'competencies', 'daily_plan', 'deliverables', 'financial_advances', 'incidents', 'invoices', 'lessons_learned', 'tools_equipment'];
 
 @Injectable()
 export class PermissionsService {
