@@ -23121,6 +23121,58 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/throughput:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardThroughput
+      summary: Weekly throughput per milestone (migration 7207)
+      description: 'Per milestone except Site Release, the sites that achieved it in each of the last N weeks (12 by default, 2 to 26). Weeks start on Monday; the reference week is partial until it ends. Read-only, the same dashboard region, tab and filter path as GET /dashboard.'
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: cluster_code, in: query, schema: {type: string}}
+      - {name: scenario, in: query, schema: {type: string}}
+      - {name: stream, in: query, schema: {type: string}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      - {name: weeks, in: query, schema: {type: integer, minimum: 2, maximum: 26, default: 12}}
+      responses:
+        '200':
+          description: One series per milestone.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref_date, week_start, weeks, series]
+                properties:
+                  ref_date: {type: string, format: date}
+                  week_start: {type: string}
+                  weeks: {type: integer}
+                  series:
+                    type: array
+                    items:
+                      type: object
+                      required: [milestone, applicable, done, weeks]
+                      properties:
+                        milestone: {type: string}
+                        milestone_name: {type: [string, 'null']}
+                        milestone_name_ar: {type: [string, 'null']}
+                        applicable: {type: integer}
+                        done: {type: integer}
+                        weeks:
+                          type: array
+                          items:
+                            type: object
+                            required: [week, partial, n]
+                            properties:
+                              week: {type: string, format: date}
+                              partial: {type: boolean}
+                              n: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/flow:
     get:
       tags: [settings]

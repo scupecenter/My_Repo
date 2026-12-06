@@ -1,5 +1,7 @@
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
+import { DashboardThroughputController } from './dashboard/dashboard-throughput.controller';
+import { DashboardThroughputService } from './dashboard/dashboard-throughput.service';
 import { DashboardBurnupController } from './dashboard/dashboard-burnup.controller';
 import { DashboardBurnupService } from './dashboard/dashboard-burnup.service';
 import { DashboardSlipsController } from './dashboard/dashboard-slips.controller';
@@ -374,7 +376,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
-      DashboardFlowController, DashboardFlowSettingsController, DashboardSlipsController, DashboardBurnupController,
+      DashboardFlowController, DashboardFlowSettingsController, DashboardSlipsController, DashboardBurnupController, DashboardThroughputController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
@@ -432,7 +434,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
-      DashboardFlowService, DashboardSlipsService, DashboardBurnupService,
+      DashboardFlowService, DashboardSlipsService, DashboardBurnupService, DashboardThroughputService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)

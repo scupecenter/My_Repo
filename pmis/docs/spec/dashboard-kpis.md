@@ -147,7 +147,7 @@ The config is at LD L917–L930.
 | SC-06 | SLA within max | Σ within ÷ Σ completed over the section's SLA steps (SC-20); meta: open issues | **none** | G-D11 |
 | SC-07 | Section pipeline | OV-09 limited to the section milestones | pipeline | G-D02 |
 | SC-08 | Prime burn-up | OV-10 for one milestone, with forecast | **none** | G-D03 |
-| SC-09 | Weekly throughput | Milestones achieved per week, last 12 weeks, one bar series per section milestone (except Site Release) | **none** | G-D03 |
+| SC-09 | Weekly throughput | Milestones achieved per week, last 12 weeks, one bar series per section milestone (except Site Release) | **none** | G-D03. **Built: `GET /dashboard/throughput` (migration 7207), card `throughput`.** |
 | SC-10 | Map | OV-12 with section groups (CW: Not released … RFI ready; TE: Before TE … HOTO / closed) | `GET /dashboard/site-map` (0.14.5) | The OV-12 map is in the Site Register ("Map" button, limited to the stream of the sub-menu). The section groups are a follow-up (colour by milestone covers them) |
 | SC-11 | Decisions required | OV-13 for the section milestones (no risks, no DQ) | **none** | G-D04 |
 

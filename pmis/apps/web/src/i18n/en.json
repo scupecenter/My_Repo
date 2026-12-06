@@ -4064,6 +4064,15 @@
     "reset": "Reset view"
   },
   "dash": {
+    "throughput": {
+      "title": "Weekly throughput",
+      "empty": "No milestones in this scope.",
+      "legend": "Sites that achieved each milestone per week, last {{weeks}} weeks. The pale bar is the current week.",
+      "hint": "Weeks start on Monday. Site Release is not shown. A site counts in the week its milestone was achieved.",
+      "hint_total": "Sites achieved in the period, and in the current week so far.",
+      "chart": "Weekly bars: {{name}}",
+      "summary": "{{total}} in the period, {{last}} this week"
+    },
     "checkpoints": {
       "title": "Detailed checkpoints",
       "empty": "No milestones apply in this scope.",
