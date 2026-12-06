@@ -1,8 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useUiFeatures } from '@/api/uiFeatures';
 import { SETTINGS_GROUPS } from './settingsGroups';
-import { changedSections, tabHasChanged } from './settingsDefaults';
+import { tabHasChanged, useChangedSections } from './settingsDefaults';
 import type { SettingsTab } from './Settings';
 
 /**
@@ -11,7 +10,7 @@ import type { SettingsTab } from './Settings';
  */
 export function SettingsSidebar({ tabs, countOf }: { tabs: readonly SettingsTab[]; countOf: (tab: SettingsTab) => number }) {
   const { t } = useTranslation();
-  const changed = changedSections(useUiFeatures());
+  const changed = useChangedSections();
   return (
     <nav className="space-y-4" aria-label={t('nav.admin.settings')} data-testid="settings-sidebar">
       <ul className="space-y-1">
