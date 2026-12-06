@@ -4,6 +4,7 @@ import { useSites } from '@/api/sites';
 import type { SiteCompare as Compare } from '@/api/types';
 import { useSiteCompare } from '@/api/x';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { Button } from '@/components/ui';
 
 /**
  * Compare two sites side by side (contract 0.15.1494, migration 1494). Read only. The first site is the page's, the second is picked from the sites the
@@ -58,7 +59,7 @@ function Result({ d, onChange }: { d: Compare; onChange: () => void }) {
     <div className="space-y-4" data-testid="sc-result">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold">{d.a.site_code} {nm(d.a)} <span className="text-mute">vs</span> {d.b.site_code} {nm(d.b)}</p>
-        <button className="btn" data-testid="sc-change" onClick={onChange}>{t('siteCompare.change')}</button>
+        <Button data-testid="sc-change" onClick={onChange}>{t('siteCompare.change')}</Button>
       </div>
       <table className="w-full text-sm">
         <thead><tr className="text-mute"><th className="p-1 text-start" /><th className="p-1 text-start" data-testid="sc-head-a">{d.a.site_code}</th><th className="p-1 text-start" data-testid="sc-head-b">{d.b.site_code}</th></tr></thead>

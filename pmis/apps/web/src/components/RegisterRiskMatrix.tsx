@@ -2,6 +2,7 @@ import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
 import { BAND_TONE, riskBandOf } from '@/lib/riskBands';
+import { StatusChip } from '@/components/ui';
 
 /**
  * N-077: the editable risk matrix of a register that has a probability and an impact (the Risks register). One view of the same records as the list:
@@ -86,7 +87,7 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
   return (
     <section className="space-y-2" data-testid="risk-matrix" aria-label={t('riskmx.label', { name: (i18n.language === 'ar' && def.name_ar) || def.name_en })}>
       <div className="flex flex-wrap items-center gap-2">
-        {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="risk-matrix-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
+        {partial && <StatusChip tone="wait" role="note" data-testid="risk-matrix-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</StatusChip>}
         <span className="ms-auto text-xs text-mute" data-testid="risk-matrix-note">{onMove ? t('riskmx.drag_note') : t('riskmx.read_only')}</span>
       </div>
       <div className="overflow-x-auto">

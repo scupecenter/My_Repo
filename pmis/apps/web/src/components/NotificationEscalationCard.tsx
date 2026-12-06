@@ -4,6 +4,7 @@ import { useNotificationEscalation, useSetNotificationEscalation, type Escalatio
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Alerts: notify-only escalation of unread notices (contract 0.15.1010, setting notifications.escalation). Empty means off. Audited, reason required.
@@ -56,11 +57,11 @@ function Card({ s }: { s: NotificationEscalation }) {
           {r.target === 'role'
             ? <label className="text-sm">{t('npp.esc_role_name')}<input className="input mt-1 block w-40" data-testid={`esc-role-${i}`} value={r.role} onChange={(e) => set(i, { role: e.target.value })} /></label>
             : <label className="text-sm">{t('npp.esc_steps')}<input inputMode="numeric" className="input mt-1 block w-20" data-testid={`esc-steps-${i}`} value={r.steps} onChange={(e) => set(i, { steps: e.target.value })} aria-invalid={!stepsOk(r)} /></label>}
-          <button type="button" className="btn" data-testid={`esc-remove-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('npp.esc_remove')}</button>
+          <Button data-testid={`esc-remove-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('npp.esc_remove')}</Button>
         </div>
       ))}
       <div className="flex gap-2">
-        <button type="button" className="btn" data-testid="esc-add" disabled={rows.length >= 20} onClick={() => setRows([...rows, { kind: 'approval_due', hours: '24', target: 'manager', role: '', steps: '1' }])}>{t('npp.esc_add')}</button>
+        <Button data-testid="esc-add" disabled={rows.length >= 20} onClick={() => setRows([...rows, { kind: 'approval_due', hours: '24', target: 'manager', role: '', steps: '1' }])}>{t('npp.esc_add')}</Button>
         <button type="button" className="btn btn-accent" data-testid="esc-save" disabled={!dirty || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>
       {open && (

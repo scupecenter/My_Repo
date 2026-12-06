@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '@/components/FormDialog';
+import { Button } from '@/components/ui';
 import { useEntityRelated, type EntityKind, type EntityRelatedGroup } from '@/api/entityRelated';
 
 /** 0.15.904: the records linked to a site, company, task, snag, document or warehouse item, read from the links that already exist (one reader on the
@@ -59,7 +60,7 @@ export function EntityRelatedButton({ kind, id, testid }: { kind: EntityKind; id
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="btn" data-testid={testid} onClick={() => setOpen(true)}>{t('related.open')}</button>
+      <Button data-testid={testid} onClick={() => setOpen(true)}>{t('related.open')}</Button>
       {open && (
         <FormDialog open wide withReason={false} title={t('related.title')} testid={`${testid}-dialog`} onClose={() => setOpen(false)} onSubmit={() => setOpen(false)} submitLabel={t('common.close')}>
           <EntityRelatedBody kind={kind} id={id} />
