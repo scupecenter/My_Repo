@@ -152,7 +152,7 @@ export class PublicIntakeService {
 
   /** What the page needs: the name, the texts and the asked fields. Never the site, the register, the owner or any record. */
   async form(token: string, ip: string | null): Promise<Json> {
-    const wait = this.limiter.hit(`intake:peek:${ip ?? 'unknown'}`, 60, 60_000);
+    const wait = await this.limiter.hit(`intake:peek:${ip ?? 'unknown'}`, 60, 60_000);
     if (wait) throw problems.rateLimited(wait);
     const f = await this.peek(token);
     if (!f) throw PublicIntakeService.gone();
@@ -163,7 +163,7 @@ export class PublicIntakeService {
   }
 
   async submit(token: string, ip: string | null, ua: string | null, raw: unknown): Promise<Json> {
-    const wait = this.limiter.hit(`intake:submit:${ip ?? 'unknown'}`, 10, 3_600_000);
+    const wait = await this.limiter.hit(`intake:submit:${ip ?? 'unknown'}`, 10, 3_600_000);
     if (wait) throw problems.rateLimited(wait);
     const b = parse(submitBody, raw);
     const f = await this.peek(token);
