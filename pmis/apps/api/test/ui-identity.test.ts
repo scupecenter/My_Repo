@@ -406,6 +406,19 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
   });
 
+  // 0991 (R2-4): colour vision is one more dimension of the same framework.
+  it('colour_vision: in the options, standard by default, chosen personally, validated', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const p = await api.call('get', '/me/profile');
+    expect(p.body.identity.pref_options.colour_vision).toEqual(['standard', 'safe']);
+    expect(p.body.appearance).toMatchObject({ colour_vision: 'standard' });
+    const r = await patchPrefs(api, { colour_vision: 'safe' });
+    expect(r.status).toBe(200);
+    expect(r.body.appearance).toMatchObject({ colour_vision: 'safe' });
+    expect((await patchPrefs(api, { colour_vision: 'rainbow' })).status).toBe(422);
+  });
+
   // 0990 (MO-6): motion level, speed and depth are three more dimensions of the same framework.
   it('motion_level, motion_speed and depth: in the options, standard by default, chosen personally, validated', async () => {
     const u = await makeUser(db, { assigned: true });
