@@ -22,7 +22,7 @@ const subscribeSchema = z.object({
 }).strict();
 const endpointSchema = z.object({ endpoint: z.string().url().max(2048) }).strict();
 
-interface Due { sub_id: string; endpoint: string; p256dh: string; auth: string; newest: string; n: number }
+interface Due { sub_id: string; endpoint: string; p256dh: string; auth: string; newest: string; n: number; claim_token: string }
 export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => Promise<{ statusCode: number }>;
 
 /**
@@ -92,7 +92,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {
-      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
+      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n, claim_token::text AS claim_token FROM push_claim_due(${PUSH_BATCH}::int, 120::int)`);
       if (rows.length === 0) return { sent: 0, failed: 0 };
       const id = await this.runs.start('web_push');
       let sent = 0, failed = 0;
@@ -104,7 +104,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
           const code = (e as { statusCode?: number }).statusCode;
           outcome = code === 404 || code === 410 ? 'gone' : 'failed';
         }
-        await this.db.client.$executeRaw(Prisma.sql`SELECT push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+        await this.db.client.$executeRaw(Prisma.sql`SELECT push_mark_claimed(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text, ${r.claim_token}::uuid)`);
         if (outcome === 'ok') sent++; else failed++;
       }
       await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', sent, failed > 0 ? `${failed} push(es) failed` : null, { sent, failed });
