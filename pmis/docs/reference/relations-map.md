@@ -295,6 +295,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
+**Loading polish (1940, UX-14).** No new table and no new link: the section `loading` {enabled, level} of the setting `ui.features` switches the count-up numbers, the skeleton loading and the chart motion (one entrance, quiet value slides) of the shared `EChart`; the figures come from the dashboard and finance endpoints already served.
 
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 
@@ -312,7 +313,10 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Warehouse item expiry (1367, 0.15.1367, FINAL-T4).** `warehouse_items.expiry_date` (optional) is written by `admin_save_warehouse_item` and read by `expiry_radar_notify` (0360) through the setting entry `expiry.radar` > `warehouse` (field `expiry_date`, 30, 14 and 7 days). The notice goes to the holders of the Matrix row of the `warehouse` register in each region (`reg_cell_row`, `reg_eligible_cell`), active items only. No table, endpoint, grant or setting of its own. The alerts strip does not count warehouse items yet.
+
 **Alerts strip on the Project Status manual items page (0.15.1371, FINAL-D3).** `DashboardAlertsStrip` and `GET /dashboard/alerts-strip` (0.15.1070) are rendered on the Project Status manual items page (`/dashboard/manual-items`), the page behind the Project Status section. No API, schema, migration, setting or permission change. Spec `docs/spec/alerts-strip-project-status.md`.
+
+**Warehouse serial lookup and valuation (1497, 0.15.1497).** `wh_movement_lines.unit_cost` (optional, receipts only) feeds the stock value (average unit cost times `wh_stock_levels` on hand) read by `GET /warehouse/stock` and `GET /dashboard/warehouse-stock`, only while the setting `warehouse.valuation` is on. `GET /warehouse/serials/{serial}` reads `warehouse_serials`, the movement lines that name the serial, and the current `tools_equipment` record with the same `serial_no` (derived link, no column).
 **Dashboard number format (Settings > Screens > Dashboard, migration 1071).** No table or column. `ui.features.dash_number_format` {`grouping`, `arabic_digits`} is display only. `dashFormat.ts` is read by `dashboardBits` (`num`, `pct`), `dashboardFinance`, `dashboardScurve` and the phase, weight and health figures of `Dashboard.tsx`.
 
 **Dashboard skeleton (FINAL-D5, part).** Display only: the dashboard page shows a skeleton until the first `GET /dashboard` answer. No data, endpoint or permission link.
