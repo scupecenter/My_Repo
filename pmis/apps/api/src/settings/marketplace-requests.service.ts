@@ -59,7 +59,7 @@ export class MarketplaceRequestsService {
   /** POST /settings/marketplace/requests/:id/withdraw (the requester) */
   async withdraw(id: string, body: unknown): Promise<{ ok: true }> {
     const b = parse(marketplaceWithdrawSchema, body ?? {});
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT public.me_marketplace_request_withdraw(${parse(uuidSchema, id)}::uuid, ${b.reason ?? null})`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT public.me_marketplace_request_withdraw(${parse(uuidSchema, id)}::uuid, ${b.reason ?? null})`);
     return { ok: true };
   }
 
