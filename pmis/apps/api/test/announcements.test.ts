@@ -118,6 +118,31 @@ describe('POST /announcements', () => {
     expect((await send(s.admin, { user_ids: [suspended.id] })).status).toBe(422);
   });
 
+  it('answers 422 unknown_target for an id that is no user, group, role or department, and stores nothing (gap 23)', async () => {
+    const s = await setup();
+    const ghost = '00000000-0000-4000-8000-0000000000aa';
+    for (const audience of [{ user_ids: [ghost] }, { group_ids: [ghost] }, { role_ids: [ghost] }, { department_ids: [s.dept, ghost] }]) {
+      const res = await send(s.admin, audience);
+      expect(res.status).toBe(422);
+      expect(res.body.code).toBe('validation_failed');
+      expect(res.body.errors).toEqual([expect.objectContaining({ path: '/audience', code: 'unknown_target' })]);
+    }
+    expect((await db.query('SELECT 1 FROM announcement_targets WHERE target_id = $1', [ghost])).rows).toHaveLength(0);
+  });
+
+  it('counts a role, group and department aimed at by an announcement as uses: role_in_use and announcement_count (gap 23)', async () => {
+    const s = await setup();
+    const role = (await db.query("INSERT INTO roles (code, name_en, can_hold_matrix_levels) VALUES ('ANN_' || substr(md5(random()::text), 1, 6), 'Announcement role', false) RETURNING id")).rows[0].id as string;
+    const group = (await db.query("INSERT INTO groups (name) VALUES ('Ann group ' || substr(md5(random()::text), 1, 6)) RETURNING id")).rows[0].id as string;
+    expect((await db.query('SELECT role_in_use($1) AS used', [role])).rows[0].used).toBe(false);
+    const res = await send(s.admin, { department_ids: [s.dept], role_ids: [role], group_ids: [group] });
+    expect(res.status).toBe(201);
+    expect((await db.query('SELECT role_in_use($1) AS used', [role])).rows[0].used).toBe(true);
+    expect((await s.admin.call('get', '/roles?include_inactive=true')).body.items.find((r: { id: string }) => r.id === role).announcement_count).toBe(1);
+    expect((await s.admin.call('get', `/groups/${group}`)).body.announcement_count).toBe(1);
+    expect((await s.admin.call('get', '/departments')).body.items.find((d: { id: string }) => d.id === s.dept).announcement_count).toBe(1);
+  });
+
   it('validates the body', async () => {
     const s = await setup();
     expect((await send(s.admin, { department_ids: ['nope'] })).status).toBe(422);
