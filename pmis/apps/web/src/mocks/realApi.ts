@@ -8,6 +8,23 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // GAP2-06..09 (migration 9120): advanced operations.
+  ['get', '/settings/advanced-ops'],
+  ['put', '/settings/advanced-ops'],
+  ['post', '/approval-quorum/policies'],
+  ['post', '/approval-quorum/evaluate'],
+  ['post', '/approval-quorum/votes'],
+  ['post', '/vendor-sla/rules'],
+  ['post', '/vendor-sla/assess'],
+  ['post', '/vendor-sla/scorecards/generate'],
+  ['get', '/vendor-sla/scorecards'],
+  ['post', '/document-review/compare'],
+  ['post', '/document-review/stamps'],
+  ['get', '/document-review/files/:file_id/stamps'],
+  ['post', '/incident-investigations'],
+  ['post', '/incident-investigations/capa'],
+  ['post', '/incident-investigations/close'],
+  ['get', '/incident-investigations/indicators'],
   ['post', '/auth/local/login'],
   ['post', '/auth/local/password'],
   ['post', '/auth/local/password-reset/request'],
