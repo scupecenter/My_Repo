@@ -59,6 +59,7 @@ import { Messages } from '@/pages/Messages';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
 import { MyLabels } from '@/pages/MyLabels';
+import { PendingDecisions } from '@/pages/PendingDecisions';
 import { Assignments } from '@/pages/Assignments';
 import { Profiles } from '@/pages/Profiles';
 import { Roles } from '@/pages/Roles';
@@ -152,6 +153,7 @@ function staffRoutes() {
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
+        <Route path="approvals/requests" element={<PendingDecisions />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
