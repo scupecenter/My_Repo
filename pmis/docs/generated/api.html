@@ -1,0 +1,960 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>API reference</title><style>body{font:14px system-ui;margin:1.5rem}table{border-collapse:collapse;width:100%}td,th{border-top:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}input{padding:6px;width:24rem}</style></head><body><h1>API reference</h1><p>Generated from <code>contracts/openapi.yaml</code>. Type to filter.</p><input id="q" placeholder="filter" aria-label="filter"><table><thead><tr><th>Tag</th><th>Method</th><th>Path</th><th>Operation</th><th>Summary</th></tr></thead><tbody id="b">
+<tr><td>Fleet</td><td>POST</td><td><code>/field-trips/escalate</code></td><td>escalateFieldTrip</td><td>Escalate a waiting field trip request one level up (0.15.803)</td></tr>
+<tr><td>Fleet</td><td>GET</td><td><code>/field-trips/status</code></td><td>getFieldTripStatus</td><td>The plan-row request dots of one site (0.15.803)</td></tr>
+<tr><td>absences</td><td>GET</td><td><code>/absences</code></td><td>listAbsences</td><td>Absence records</td></tr>
+<tr><td>absences</td><td>POST</td><td><code>/absences</code></td><td>createAbsence</td><td>Record an absence (informational; nothing moves automatically)</td></tr>
+<tr><td>absences</td><td>GET</td><td><code>/absences/{absence_id}</code></td><td>getAbsence</td><td>One absence</td></tr>
+<tr><td>absences</td><td>PATCH</td><td><code>/absences/{absence_id}</code></td><td>updateAbsence</td><td>Change dates, kind or note</td></tr>
+<tr><td>absences</td><td>DELETE</td><td><code>/absences/{absence_id}</code></td><td>deleteAbsence</td><td>Remove an absence record (audited)</td></tr>
+<tr><td>announcements</td><td>GET</td><td><code>/announcements</code></td><td>listAnnouncements</td><td>Announcements I sent (a System Admin sees all), newest first, with answer counts</td></tr>
+<tr><td>announcements</td><td>POST</td><td><code>/announcements</code></td><td>sendAnnouncement</td><td>Send an announcement (System Admin, or a delegation of announcements.create)</td></tr>
+<tr><td>announcements</td><td>GET</td><td><code>/announcements/{announcement_id}</code></td><td>getAnnouncement</td><td>One announcement with its audience and counts (sender or System Admin; a recipient gets the text only)</td></tr>
+<tr><td>announcements</td><td>POST</td><td><code>/announcements/{announcement_id}/respond</code></td><td>respondToAnnouncement</td><td>Answer an announcement addressed to me (once)</td></tr>
+<tr><td>announcements</td><td>GET</td><td><code>/announcements/{announcement_id}/responses</code></td><td>listAnnouncementResponses</td><td>Every recipient with their answer (sender or System Admin)</td></tr>
+<tr><td>announcements</td><td>GET</td><td><code>/announcements/{announcement_id}/responses/export</code></td><td>exportAnnouncementResponses</td><td>All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited</td></tr>
+<tr><td>announcements</td><td>GET</td><td><code>/me/announcements/pending</code></td><td>listMyPendingAnnouncements</td><td>Announcements I have not answered yet, oldest first (the web app shows them as a blocking pop-up)</td></tr>
+<tr><td>approvals</td><td>GET</td><td><code>/approvals</code></td><td>listApprovals</td><td>Approvals inbox (items where I can act at review or approve level)</td></tr>
+<tr><td>approvals</td><td>POST</td><td><code>/approvals/bulk</code></td><td>bulkApprovals</td><td>Pass or approve many tasks at once (one step-up)</td></tr>
+<tr><td>as-built</td><td>GET</td><td><code>/as-built/items</code></td><td>listAsBuiltItems</td><td>The As-Built item list (CW quantities and TE items)</td></tr>
+<tr><td>as-built</td><td>POST</td><td><code>/as-built/items</code></td><td>createAsBuiltItem</td><td>Add an item (System Admin, or a delegate of `fields.edit`)</td></tr>
+<tr><td>as-built</td><td>GET</td><td><code>/as-built/items/{item_id}</code></td><td>getAsBuiltItem</td><td>One item</td></tr>
+<tr><td>as-built</td><td>PATCH</td><td><code>/as-built/items/{item_id}</code></td><td>updateAsBuiltItem</td><td>Rename, edit, relink or deactivate (never deleted)</td></tr>
+<tr><td>assignments</td><td>GET</td><td><code>/assignments</code></td><td>listAssignments</td><td>Assignment rows (by-role view)</td></tr>
+<tr><td>assignments</td><td>POST</td><td><code>/assignments/bulk-assign</code></td><td>bulkAssign</td><td>Assign one role to many people, or many roles to one person</td></tr>
+<tr><td>assignments</td><td>POST</td><td><code>/assignments/bulk-end</code></td><td>bulkEndAssignments</td><td>Remove (end) assignment rows</td></tr>
+<tr><td>assignments</td><td>POST</td><td><code>/assignments/bulk-update</code></td><td>bulkUpdateAssignments</td><td>Edit level, regions, modules, profiles or dates of many rows</td></tr>
+<tr><td>assignments</td><td>POST</td><td><code>/assignments/copy</code></td><td>copyAssignments</td><td>Copy the active rows of one person to others (add or replace)</td></tr>
+<tr><td>assignments</td><td>GET</td><td><code>/users/{user_id}/assignments</code></td><td>listUserAssignments</td><td>Assignment rows of one person (by-person view)</td></tr>
+<tr><td>audit</td><td>GET</td><td><code>/audit-log</code></td><td>listAuditLog</td><td>Read the Audit Log (append-only; no write endpoint exists)</td></tr>
+<tr><td>audit</td><td>POST</td><td><code>/audit-log/exports</code></td><td>exportAuditLog</td><td>Export the filtered Audit Log as CSV (job; the export is itself audited)</td></tr>
+<tr><td>audit</td><td>GET</td><td><code>/audit-log/exports/{export_id}/download</code></td><td>downloadAuditLogExport</td><td>Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited)</td></tr>
+<tr><td>audit</td><td>GET</td><td><code>/audit-log/field-changes</code></td><td>listFieldChanges</td><td>Field-level change log (one row per changed field of an audit row; append-only)</td></tr>
+<tr><td>audit</td><td>GET</td><td><code>/audit-log/field-history</code></td><td>getFieldHistory</td><td>History of one field of one record, newest first (at most 200 changes)</td></tr>
+<tr><td>audit</td><td>GET</td><td><code>/audit-log/integrity</code></td><td>getAuditLogIntegrity</td><td>Verify the hash chain of the Audit Log (System Admins only)</td></tr>
+<tr><td>audit</td><td>GET</td><td><code>/reports/activity</code></td><td>getActivityReport</td><td>Monthly activity report (per-user counts and the sensitive changes of the month; JSON, or the xlsx workbook)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/break-glass</code></td><td>breakGlassLogin</td><td>Break-glass local admin sign-in (internal network only)</td></tr>
+<tr><td>auth</td><td>GET</td><td><code>/auth/callback</code></td><td>authCallback</td><td>OIDC redirect URI (server side)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/employee-id</code></td><td>linkEmployeeId</td><td>Link the 4-digit employee ID (once, first sign-in)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/2fa</code></td><td>localTwoFactor</td><td>Second step of sign-in - the code from the authenticator app (or one recovery code)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/2fa/device-code</code></td><td>localDeviceCode</td><td>Second step of a sign-in from a new browser - the 6-digit code mailed to the account (0.15.192)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/2fa/enrol/confirm</code></td><td>confirmTwoFactorEnrolment</td><td>Enrolment step 2 - confirm with a valid code; get the recovery codes</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/2fa/enrol/start</code></td><td>startTwoFactorEnrolment</td><td>Enrolment step 1 - a new secret for the QR code</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/2fa/passkey</code></td><td>localPasskeySignIn</td><td>Second step with a passkey instead of the authenticator code (0.15.194)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/2fa/passkey/options</code></td><td>localPasskeyOptions</td><td>The passkey challenge for the pending two-step sign-in (0.15.194)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/2fa/recovery-codes</code></td><td>regenerateRecoveryCodes</td><td>New recovery codes (needs a valid TOTP code)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/login</code></td><td>localLogin</td><td>Sign in with an identifier and a password (local account, ADR 0012)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/password</code></td><td>changeOwnPassword</td><td>Change my password (required after a temporary password)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/password-reset/confirm</code></td><td>confirmPasswordReset</td><td>Set a new password with the link from the mail (migration 0162)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/password-reset/request</code></td><td>requestPasswordReset</td><td>Ask for a password-reset link by email (migration 0162)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/local/step-up</code></td><td>localStepUp</td><td>Step-up for a local session (re-enter the password)</td></tr>
+<tr><td>auth</td><td>GET</td><td><code>/auth/login</code></td><td>authLogin</td><td>Start the Entra ID sign-in (redirect), optionally from an identifier</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/auth/logout</code></td><td>logout</td><td>End the session</td></tr>
+<tr><td>auth</td><td>GET</td><td><code>/auth/session</code></td><td>getSession</td><td>Current session state and CSRF token</td></tr>
+<tr><td>auth</td><td>GET</td><td><code>/auth/step-up</code></td><td>startStepUp</td><td>Start a step-up re-authentication (redirect)</td></tr>
+<tr><td>auth</td><td>GET</td><td><code>/auth/step-up/callback</code></td><td>stepUpCallback</td><td>Step-up redirect URI (server side)</td></tr>
+<tr><td>auth</td><td>POST</td><td><code>/csp-report</code></td><td>reportCspViolation</td><td>Where browsers report Content-Security-Policy violations (SEC-3)</td></tr>
+<tr><td>calendar</td><td>GET</td><td><code>/settings/calendar-confirmation</code></td><td>getCalendarConfirmation</td><td>Is the official calendar confirmed, by whom and when (Q440)</td></tr>
+<tr><td>calendar</td><td>PUT</td><td><code>/settings/calendar-confirmation</code></td><td>setCalendarConfirmation</td><td>Confirm or unconfirm the official calendar (reason, If-Match, audited)</td></tr>
+<tr><td>calendar</td><td>GET</td><td><code>/settings/calendar/reminder-days</code></td><td>getCalendarReminderDays</td><td>Days before a tentative holiday that the daily job reminds (B-025)</td></tr>
+<tr><td>calendar</td><td>PUT</td><td><code>/settings/calendar/reminder-days</code></td><td>setCalendarReminderDays</td><td>Set the tentative-holiday reminder days (reason, audited)</td></tr>
+<tr><td>calendar</td><td>GET</td><td><code>/settings/holidays</code></td><td>listHolidays</td><td>Holidays with the reminder summary</td></tr>
+<tr><td>calendar</td><td>POST</td><td><code>/settings/holidays</code></td><td>createHoliday</td><td>Add a holiday (System Admin or delegate)</td></tr>
+<tr><td>calendar</td><td>POST</td><td><code>/settings/holidays/import</code></td><td>importHolidays</td><td>Upload the TPL-HOLIDAYS template (applied at once)</td></tr>
+<tr><td>calendar</td><td>PATCH</td><td><code>/settings/holidays/{holiday_id}</code></td><td>updateHoliday</td><td>Edit a holiday</td></tr>
+<tr><td>calendar</td><td>DELETE</td><td><code>/settings/holidays/{holiday_id}</code></td><td>deleteHoliday</td><td>Delete a holiday (audited; recalculates open tasks)</td></tr>
+<tr><td>calendar</td><td>POST</td><td><code>/settings/holidays/{holiday_id}/confirm</code></td><td>confirmHoliday</td><td>Confirm a tentative date on the official announcement</td></tr>
+<tr><td>calendar</td><td>PUT</td><td><code>/settings/weekend-days</code></td><td>setWeekendDays</td><td>Set the weekend days of a calendar (default Friday and Saturday)</td></tr>
+<tr><td>custom-fields</td><td>GET</td><td><code>/custom-fields</code></td><td>listCustomFields</td><td>Custom field definitions</td></tr>
+<tr><td>custom-fields</td><td>POST</td><td><code>/custom-fields</code></td><td>createCustomField</td><td>Add a field to a site, task, milestone, gate or register</td></tr>
+<tr><td>custom-fields</td><td>GET</td><td><code>/custom-fields/{field_id}</code></td><td>getCustomField</td><td>One field</td></tr>
+<tr><td>custom-fields</td><td>PATCH</td><td><code>/custom-fields/{field_id}</code></td><td>updateCustomField</td><td>Edit or deactivate (never deleted)</td></tr>
+<tr><td>daily-plan</td><td>GET</td><td><code>/daily-plans</code></td><td>getDailyPlans</td><td>The plans of one day (one per region the caller sees)</td></tr>
+<tr><td>daily-plan</td><td>GET</td><td><code>/daily-plans/export</code></td><td>exportDailyPlans</td><td>Export Daily Progress and Tomorrow Plan as Excel</td></tr>
+<tr><td>daily-plan</td><td>POST</td><td><code>/daily-plans/import</code></td><td>importDailyPlan</td><td>Upload the TPL-DAILY-PLAN template (applied at once, all or nothing)</td></tr>
+<tr><td>daily-plan</td><td>GET</td><td><code>/daily-plans/needs-action</code></td><td>dailyPlanNeedsAction</td><td>The Create-plan candidates of a region (every site that needs action)</td></tr>
+<tr><td>daily-plan</td><td>POST</td><td><code>/daily-plans/{date}/regions/{region_id}/claim</code></td><td>claimDailyPlan</td><td>Claim the review of a plan day (0.15.410)</td></tr>
+<tr><td>daily-plan</td><td>DELETE</td><td><code>/daily-plans/{date}/regions/{region_id}/claim</code></td><td>releaseDailyPlan</td><td>Release a claimed plan day (0.15.410)</td></tr>
+<tr><td>daily-plan</td><td>GET</td><td><code>/daily-plans/{date}/regions/{region_id}/history</code></td><td>getDailyPlanHistory</td><td>History of one plan day (0.15.410)</td></tr>
+<tr><td>daily-plan</td><td>POST</td><td><code>/daily-plans/{date}/regions/{region_id}/lock</code></td><td>lockDailyPlan</td><td>Lock the day (L2)</td></tr>
+<tr><td>daily-plan</td><td>POST</td><td><code>/daily-plans/{date}/regions/{region_id}/sites</code></td><td>addDailyPlanSite</td><td>Add a site to the plan by hand (or bring back a removed one)</td></tr>
+<tr><td>daily-plan</td><td>PATCH</td><td><code>/daily-plans/{date}/regions/{region_id}/sites/{site_id}</code></td><td>saveDailyPlanRow</td><td>Change a row (manual values over the auto-filled columns, Reason, Remark)</td></tr>
+<tr><td>daily-plan</td><td>DELETE</td><td><code>/daily-plans/{date}/regions/{region_id}/sites/{site_id}</code></td><td>removeDailyPlanSite</td><td>Remove a site from the plan</td></tr>
+<tr><td>daily-plan</td><td>GET</td><td><code>/daily-plans/{date}/regions/{region_id}/triage</code></td><td>getDailyPlanTriage</td><td>Claim and triage state of a plan day (0.15.410)</td></tr>
+<tr><td>daily-plan</td><td>POST</td><td><code>/daily-plans/{date}/regions/{region_id}/triage</code></td><td>triageDailyPlan</td><td>Accept or defer a plan day, with a note (0.15.410)</td></tr>
+<tr><td>daily-plan</td><td>POST</td><td><code>/daily-plans/{date}/regions/{region_id}/unlock</code></td><td>unlockDailyPlan</td><td>Reopen a locked day (admin override)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard</code></td><td>getDashboard</td><td>The main dashboard, limited to the caller&#x27;s regions and modules (0.7.2)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/activity-calendar</code></td><td>getDashboardActivityCalendar</td><td>Deliveries, approvals and issues per day of the last 12 months (0.15.803)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/alerts-strip</code></td><td>getDashboardAlertsStrip</td><td>The alerts strip of the dashboard, expiries, failed jobs and link health (0.15.1070)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/by-region</code></td><td>getKpiByRegion</td><td>Progress by region</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/custom-widgets/{code}</code></td><td>getCustomWidget</td><td>The value of one custom metric widget (0.15.594)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/delay-attribution</code></td><td>getDelayAttribution</td><td>Delay attribution by responsible party (weight set `delay_attribution`)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/export</code></td><td>exportDashboard</td><td>Export exactly the current dashboard view as an Excel workbook (0.11.0) or a CSV file</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/extras</code></td><td>getDashboardExtras</td><td>The F13 sections of the dashboard in one read (0.15.18)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/final-closure</code></td><td>getFinalClosureKpi</td><td>Final Closure KPI: sites closed, % closed, pending CW FAC and TE FAC with age</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/flow</code></td><td>getDashboardFlow</td><td>Dated Flow metrics (0.15.1379)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/health-index</code></td><td>getHealthIndex</td><td>Project health index (weight set `health_index`)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/issues-trend</code></td><td>getIssuesTrend</td><td>Issues opened against closed per week (0.15.869)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/milestone-pipeline</code></td><td>getMilestonePipeline</td><td>Milestone pipeline (counts per milestone, active workflow version per site)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/on-air-board</code></td><td>getOnAirBoard</td><td>The On-Air board of the regions (0.15.896)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/ops</code></td><td>getDashboardOps</td><td>The follow-up sections of the dashboard (0.15.106)</td></tr>
+<tr><td>dashboard</td><td>PUT</td><td><code>/dashboard/pipeline-variant</code></td><td>setDashboardPipelineVariant</td><td>Choose the pipeline style of the dashboard (0.12.7, Q116)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/progress-curve</code></td><td>getProgressCurve</td><td>The progress curve computed from task data (0.15.1190)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/share-links</code></td><td>listDashboardShareLinks</td><td>0.15.402 (0561). My dashboard share links (a System Admin sees all).</td></tr>
+<tr><td>dashboard</td><td>POST</td><td><code>/dashboard/share-links</code></td><td>createDashboardShareLink</td><td>0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.</td></tr>
+<tr><td>dashboard</td><td>POST</td><td><code>/dashboard/share-links/{id}/revoke</code></td><td>revokeDashboardShareLink</td><td>0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/shared/{token}</code></td><td>resolveDashboardShare</td><td>0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/site-map</code></td><td>getDashboardSiteMap</td><td>The sites of the dashboard map (OV-12, SC-10; 0.14.5)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/sparklines</code></td><td>getDashboardSparklines</td><td>The last 12 weekly points of progress, whole project and per region (0.15.804)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/dashboard/warehouse-stock</code></td><td>getDashboardWarehouseStock</td><td>Warehouse stock per item group, received, issued, returned, on hand (0.15.593)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/goals/progress</code></td><td>getGoalsProgress</td><td>Progress of every active goal (0.15.160)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/me/dashboard-layout</code></td><td>getMyDashboardLayouts</td><td>The caller&#x27;s own dashboard card layouts (0.15.585)</td></tr>
+<tr><td>dashboard</td><td>PUT</td><td><code>/me/dashboard-layout/{tab}</code></td><td>saveMyDashboardLayout</td><td>Arrange and hide the cards of one dashboard tab for the caller (0.15.585)</td></tr>
+<tr><td>dashboard</td><td>DELETE</td><td><code>/me/dashboard-layout/{tab}</code></td><td>resetMyDashboardLayout</td><td>Back to the global layout of one tab (0.15.585)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/me/dashboard-templates</code></td><td>getMyDashboardTemplates</td><td>The caller&#x27;s dashboard layout templates (0.15.585)</td></tr>
+<tr><td>dashboard</td><td>POST</td><td><code>/me/dashboard-templates</code></td><td>saveMyDashboardTemplate</td><td>Save the caller&#x27;s layouts as a named template (0.15.585)</td></tr>
+<tr><td>dashboard</td><td>DELETE</td><td><code>/me/dashboard-templates/{template_id}</code></td><td>deleteMyDashboardTemplate</td><td>Delete a dashboard template of the caller (0.15.585)</td></tr>
+<tr><td>dashboard</td><td>POST</td><td><code>/me/dashboard-templates/{template_id}/apply</code></td><td>applyMyDashboardTemplate</td><td>Apply a template to the caller&#x27;s dashboard (0.15.585)</td></tr>
+<tr><td>dashboard</td><td>GET</td><td><code>/tasks/{task_id}/delay-periods</code></td><td>listTaskDelayPeriods</td><td>The delay attribution periods of a task (0.11.0, Q122)</td></tr>
+<tr><td>dashboard</td><td>POST</td><td><code>/tasks/{task_id}/delay-periods</code></td><td>addTaskDelayPeriod</td><td>Propose a delay attribution period on a task (0.11.0, Q122; a proposal since 0.12.7, Q182)</td></tr>
+<tr><td>dashboard</td><td>POST</td><td><code>/tasks/{task_id}/delay-periods/{period_id}/decision</code></td><td>decideTaskDelayPeriod</td><td>Approve or reject a proposed delay period (0.12.7, Q182, Q184)</td></tr>
+<tr><td>dashboard</td><td>POST</td><td><code>/tasks/{task_id}/delay-periods/{period_id}/void</code></td><td>voidTaskDelayPeriod</td><td>Void a delay attribution period, with a reason (0.11.0, Q122)</td></tr>
+<tr><td>delegations</td><td>GET</td><td><code>/delegations</code></td><td>listDelegations</td><td>Delegations (timeline)</td></tr>
+<tr><td>delegations</td><td>POST</td><td><code>/delegations</code></td><td>createDelegation</td><td>Delegate full or partial admin rights (System Admin only, never by a delegate)</td></tr>
+<tr><td>delegations</td><td>POST</td><td><code>/delegations/{delegation_id}/revoke</code></td><td>revokeDelegation</td><td>Revoke a delegation</td></tr>
+<tr><td>delegations</td><td>GET</td><td><code>/support-access</code></td><td>listSupportAccess</td><td>The support grants, newest first, with their state (System Admin only) (0.15.191)</td></tr>
+<tr><td>delegations</td><td>POST</td><td><code>/support-access</code></td><td>grantSupportAccess</td><td>Give a user a few write rights for a limited time (System Admin, step-up, reason, rate limited) (0.15.191)</td></tr>
+<tr><td>delegations</td><td>POST</td><td><code>/support-access/revoke-all</code></td><td>revokeAllSupportAccess</td><td>End every support grant still in force (System Admin, step-up, reason) (0.15.191)</td></tr>
+<tr><td>delegations</td><td>POST</td><td><code>/support-access/{delegation_id}/revoke</code></td><td>revokeSupportAccess</td><td>End one support grant now (System Admin, step-up, reason) (0.15.191)</td></tr>
+<tr><td>departments</td><td>GET</td><td><code>/departments</code></td><td>listDepartments</td><td>Departments (any signed-in user; inactive ones only with include_inactive and admin.users view)</td></tr>
+<tr><td>departments</td><td>POST</td><td><code>/departments</code></td><td>createDepartment</td><td>Create a department</td></tr>
+<tr><td>departments</td><td>PATCH</td><td><code>/departments/{department_id}</code></td><td>updateDepartment</td><td>Rename, recode or (de)activate a department</td></tr>
+<tr><td>document-library</td><td>GET</td><td><code>/document-library</code></td><td>listDocumentTypes</td><td>Document Library definitions</td></tr>
+<tr><td>document-library</td><td>POST</td><td><code>/document-library</code></td><td>createDocumentType</td><td>Define a document (saved as a draft until published)</td></tr>
+<tr><td>document-library</td><td>GET</td><td><code>/document-library/{doc_type_id}</code></td><td>getDocumentType</td><td>One definition</td></tr>
+<tr><td>document-library</td><td>PATCH</td><td><code>/document-library/{doc_type_id}</code></td><td>updateDocumentType</td><td>Edit or deactivate (never deleted)</td></tr>
+<tr><td>document-library</td><td>GET</td><td><code>/document-library/{doc_type_id}/blank-form</code></td><td>downloadBlankForm</td><td>Download the blank form of a document (audited)</td></tr>
+<tr><td>document-library</td><td>POST</td><td><code>/document-library/{doc_type_id}/blank-form</code></td><td>uploadBlankForm</td><td>Upload the optional blank form to download</td></tr>
+<tr><td>document-library</td><td>POST</td><td><code>/document-library/{doc_type_id}/delete</code></td><td>deleteDocumentType</td><td>System Admin. Hard delete when no file was ever uploaded, otherwise deactivation (0097)</td></tr>
+<tr><td>document-library</td><td>POST</td><td><code>/document-library/{doc_type_id}/publish</code></td><td>publishDocumentType</td><td>Publish: new tasks only, or open tasks too (ADR 0007 §4)</td></tr>
+<tr><td>document-library</td><td>GET</td><td><code>/document-library/{doc_type_id}/versions</code></td><td>listDocumentTypeVersions</td><td>Published versions of a definition (newest first), with the reason and the publish scope</td></tr>
+<tr><td>documents</td><td>GET</td><td><code>/admin/document-search-index</code></td><td>getDocumentSearchIndex</td><td>Status of the document contents search index (System Admin)</td></tr>
+<tr><td>documents</td><td>POST</td><td><code>/document-overrides/{override_id}/revert</code></td><td>revertSiteDocumentOverride</td><td>End a not-required override (0097)</td></tr>
+<tr><td>documents</td><td>GET</td><td><code>/documents</code></td><td>listDocuments</td><td>Files of the document slots (the site Documents tab, and the cross-site list)</td></tr>
+<tr><td>documents</td><td>GET</td><td><code>/documents/grid</code></td><td>getDocumentsGrid</td><td>Excel-like grid, sites in rows and document types in columns, one status per cell (0097)</td></tr>
+<tr><td>documents</td><td>GET</td><td><code>/documents/grid/view</code></td><td>getDocumentsGridView</td><td>The caller&#x27;s saved grid columns</td></tr>
+<tr><td>documents</td><td>PUT</td><td><code>/documents/grid/view</code></td><td>saveDocumentsGridView</td><td>Save the caller&#x27;s grid columns (personal, never shared)</td></tr>
+<tr><td>documents</td><td>POST</td><td><code>/exports/zip</code></td><td>startZipExport</td><td>Bulk zip of documents, as a background job</td></tr>
+<tr><td>documents</td><td>GET</td><td><code>/exports/zip/{export_id}/download</code></td><td>downloadZipExport</td><td>Download a finished zip (audited before streaming)</td></tr>
+<tr><td>documents</td><td>POST</td><td><code>/files/{file_id}/move</code></td><td>moveDocumentFile</td><td>Move a misplaced file (all its versions) to another slot of the same site (0097)</td></tr>
+<tr><td>documents</td><td>GET</td><td><code>/photo-slots/daily-plan</code></td><td>listDailyPlanPhotos</td><td>The photos of the Daily Plan (0.15.535)</td></tr>
+<tr><td>documents</td><td>POST</td><td><code>/photo-slots/daily-plan/files</code></td><td>uploadDailyPlanPhoto</td><td>Add a photo to a site of the Daily Plan (0.15.535)</td></tr>
+<tr><td>documents</td><td>DELETE</td><td><code>/photo-slots/daily-plan/{slot_id}/files/{file_id}</code></td><td>withdrawDailyPlanPhoto</td><td>Withdraw a photo of the Daily Plan (0.15.535)</td></tr>
+<tr><td>documents</td><td>GET</td><td><code>/photo-slots/status-update</code></td><td>listStatusUpdatePhotos</td><td>The photos of the Status Update (0.15.535)</td></tr>
+<tr><td>documents</td><td>POST</td><td><code>/photo-slots/status-update/files</code></td><td>uploadStatusUpdatePhoto</td><td>Add a photo to a site of the Status Update (0.15.535)</td></tr>
+<tr><td>documents</td><td>DELETE</td><td><code>/photo-slots/status-update/{slot_id}/files/{file_id}</code></td><td>withdrawStatusUpdatePhoto</td><td>Withdraw a photo of the Status Update (0.15.535)</td></tr>
+<tr><td>documents</td><td>POST</td><td><code>/sites/{site_id}/document-overrides</code></td><td>createSiteDocumentOverride</td><td>Mark a document not required for one site (0097)</td></tr>
+<tr><td>exports</td><td>GET</td><td><code>/exports/master</code></td><td>listMasterExports</td><td>The caller&#x27;s recent Master exports (within the retention window)</td></tr>
+<tr><td>exports</td><td>POST</td><td><code>/exports/master</code></td><td>startMasterExport</td><td>Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)</td></tr>
+<tr><td>exports</td><td>GET</td><td><code>/exports/master/{export_id}/download</code></td><td>downloadMasterExport</td><td>Download a finished export (audited before streaming)</td></tr>
+<tr><td>exports</td><td>GET</td><td><code>/exports/parts</code></td><td>listExportParts</td><td>The parts the caller may export (the choices of the export dialog)</td></tr>
+<tr><td>exports</td><td>GET</td><td><code>/exports/schedules</code></td><td>listExportSchedules</td><td>The caller&#x27;s scheduled Master exports (0.15.151)</td></tr>
+<tr><td>exports</td><td>PUT</td><td><code>/exports/schedules</code></td><td>saveExportSchedule</td><td>Create or change a scheduled Master export (0.15.151)</td></tr>
+<tr><td>exports</td><td>DELETE</td><td><code>/exports/schedules/{id}</code></td><td>deleteExportSchedule</td><td>Delete a scheduled Master export (0.15.151)</td></tr>
+<tr><td>exports</td><td>GET</td><td><code>/exports/unattended</code></td><td>getExportUnattended</td><td>Whether scheduled exports may run unattended (export.unattended)</td></tr>
+<tr><td>exports</td><td>PUT</td><td><code>/exports/unattended</code></td><td>setExportUnattended</td><td>Switch unattended scheduled exports on or off (reason, If-Match, audited)</td></tr>
+<tr><td>finance</td><td>GET</td><td><code>/finance-hub/controls</code></td><td>getFinanceControls</td><td>Finance controls over the existing registers (0.15.1065)</td></tr>
+<tr><td>forms</td><td>GET</td><td><code>/form-templates</code></td><td>listFormTemplates</td><td>HTML form templates and their versions</td></tr>
+<tr><td>forms</td><td>POST</td><td><code>/form-templates/{form_kind}/versions</code></td><td>uploadFormTemplateVersion</td><td>Upload a new HTML template version</td></tr>
+<tr><td>forms</td><td>GET</td><td><code>/generated-forms</code></td><td>listGeneratedForms</td><td>Forms issued by the system</td></tr>
+<tr><td>forms</td><td>POST</td><td><code>/generated-forms</code></td><td>prepareGeneratedForm</td><td>Prepare the record for a DN, RN, PAC, FAC or snag list</td></tr>
+<tr><td>forms</td><td>GET</td><td><code>/generated-forms/{form_id}</code></td><td>getGeneratedForm</td><td>One form</td></tr>
+<tr><td>forms</td><td>PATCH</td><td><code>/generated-forms/{form_id}</code></td><td>updateGeneratedForm</td><td>Edit a prepared form (before generation)</td></tr>
+<tr><td>forms</td><td>GET</td><td><code>/generated-forms/{form_id}/download</code></td><td>downloadGeneratedForm</td><td>Download the PDF (audited)</td></tr>
+<tr><td>forms</td><td>POST</td><td><code>/generated-forms/{form_id}/generate</code></td><td>generateFormPdf</td><td>Generate the numbered PDF (template version recorded)</td></tr>
+<tr><td>forms</td><td>POST</td><td><code>/generated-forms/{form_id}/void</code></td><td>voidGeneratedForm</td><td>Void a wrong form with a reason, optionally reissue</td></tr>
+<tr><td>forms</td><td>GET</td><td><code>/number-sequences</code></td><td>listNumberSequences</td><td>Numbering sequences</td></tr>
+<tr><td>forms</td><td>POST</td><td><code>/number-sequences</code></td><td>createNumberSequence</td><td>Create a sequence (System Admin or a delegate of settings.edit for all regions)</td></tr>
+<tr><td>forms</td><td>PATCH</td><td><code>/number-sequences/{sequence_key}</code></td><td>updateNumberSequence</td><td>Change pattern, reset rule or deactivate</td></tr>
+<tr><td>groups</td><td>GET</td><td><code>/groups</code></td><td>listGroups</td><td>Groups with member counts and matrix usage</td></tr>
+<tr><td>groups</td><td>POST</td><td><code>/groups</code></td><td>createGroup</td><td>Create a group</td></tr>
+<tr><td>groups</td><td>GET</td><td><code>/groups/{group_id}</code></td><td>getGroup</td><td>One group with members</td></tr>
+<tr><td>groups</td><td>PATCH</td><td><code>/groups/{group_id}</code></td><td>updateGroup</td><td>Rename, describe or deactivate a group</td></tr>
+<tr><td>groups</td><td>POST</td><td><code>/groups/{group_id}/members</code></td><td>addGroupMembers</td><td>Add members</td></tr>
+<tr><td>groups</td><td>DELETE</td><td><code>/groups/{group_id}/members/{user_id}</code></td><td>removeGroupMember</td><td>Remove a member</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/capacity/plan</code></td><td>getCapacityPlan</td><td>The weekly capacity against the planned tasks, per region and skill (0.15.595)</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/registers/{register_key}/records/{record_id}/time-in-state</code></td><td>getRegisterRecordTimeInState</td><td>How long a register record has sat in its current state (0.15.17, F1)</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/reports/site-compare</code></td><td>getSiteCompare</td><td>Two sites side by side (0.15.1494)</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/reports/stage-times</code></td><td>getStageTimesReport</td><td>The slowest stages across sites, ranked (0.15.482)</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/reports/state-durations</code></td><td>getStateDurationsReport</td><td>Median and P85 working days per state, per stage or register, per region (0.15.17, F1)</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/reports/time-in-state</code></td><td>getTimeInStateReport</td><td>Time in each level, per person or per team (0.4.10, X4)</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/reports/workload</code></td><td>getWorkload</td><td>Open and late tasks per holder (0.4.10, X5)</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/sites/{site_id}/stage-times</code></td><td>getSiteStageTimes</td><td>Time in each stage of a site, slowest first (0.15.482)</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/tasks/{task_id}/blocked-by</code></td><td>getTaskBlockedBy</td><td>What the task waits for (0.4.10, X6)</td></tr>
+<tr><td>insights</td><td>GET</td><td><code>/tasks/{task_id}/time-in-state</code></td><td>getTaskTimeInState</td><td>How long the task sat at each level (0.4.10, X4)</td></tr>
+<tr><td>invitations</td><td>GET</td><td><code>/invitations/{token}</code></td><td>getInvitationByToken</td><td>What the accept page shows for an invitation link (public, no session)</td></tr>
+<tr><td>invitations</td><td>POST</td><td><code>/invitations/{token}/accept</code></td><td>acceptInvitation</td><td>Choose a password and create the account (public, no session)</td></tr>
+<tr><td>labels</td><td>GET</td><td><code>/labels</code></td><td>listLabels</td><td>The caller&#x27;s own labels (0.15.620)</td></tr>
+<tr><td>labels</td><td>POST</td><td><code>/labels</code></td><td>createLabel</td><td>Make a label (0.15.620)</td></tr>
+<tr><td>labels</td><td>GET</td><td><code>/labels/links</code></td><td>listLabelLinks</td><td>The caller&#x27;s labels on records of one kind (0.15.620)</td></tr>
+<tr><td>labels</td><td>PATCH</td><td><code>/labels/{id}</code></td><td>updateLabel</td><td>Rename or recolour a label (0.15.620)</td></tr>
+<tr><td>labels</td><td>POST</td><td><code>/labels/{id}/archive</code></td><td>archiveLabel</td><td>Hide a label (0.15.620)</td></tr>
+<tr><td>labels</td><td>POST</td><td><code>/labels/{id}/assign</code></td><td>assignLabel</td><td>Put a label on a record (0.15.620)</td></tr>
+<tr><td>labels</td><td>POST</td><td><code>/labels/{id}/unassign</code></td><td>unassignLabel</td><td>Take a label off a record (0.15.620)</td></tr>
+<tr><td>library</td><td>GET</td><td><code>/library/archive</code></td><td>getLibraryArchive</td><td>Library &gt; Archive, one card per document type with a file or a generated document, grouped by stream</td></tr>
+<tr><td>library</td><td>GET</td><td><code>/library/archive/rows</code></td><td>listLibraryArchiveRows</td><td>The Archive list (one row per document of a site; superseded versions on request)</td></tr>
+<tr><td>library</td><td>POST</td><td><code>/library/archive/zip</code></td><td>startLibraryArchiveZip</td><td>Bulk download of the Archive list as a zip, by its filter</td></tr>
+<tr><td>library</td><td>GET</td><td><code>/library/form-templates</code></td><td>listLibraryFormTemplates</td><td>Settings &gt; Documents &gt; Form templates, every version of every form</td></tr>
+<tr><td>library</td><td>POST</td><td><code>/library/form-templates</code></td><td>createLibraryFormTemplate</td><td>Upload a form or a new version of it (a draft)</td></tr>
+<tr><td>library</td><td>POST</td><td><code>/library/form-templates/{template_id}/approve</code></td><td>approveLibraryFormTemplate</td><td>Approve a draft version (it replaces the version in force)</td></tr>
+<tr><td>library</td><td>GET</td><td><code>/library/form-templates/{template_id}/html</code></td><td>getLibraryFormTemplateHtml</td><td>The HTML of one version (to start a new version from it)</td></tr>
+<tr><td>library</td><td>POST</td><td><code>/library/form-templates/{template_id}/retire</code></td><td>retireLibraryFormTemplate</td><td>Retire a version (it leaves Library &gt; Forms; generated documents keep it)</td></tr>
+<tr><td>library</td><td>GET</td><td><code>/library/forms</code></td><td>listLibraryForms</td><td>Library &gt; Forms, every approved document form (0.15.70, W5)</td></tr>
+<tr><td>library</td><td>POST</td><td><code>/library/forms/{template_id}/generate</code></td><td>generateLibraryDocument</td><td>Generate the filled document of a site (the copy enters the Archive as &quot;generated&quot;)</td></tr>
+<tr><td>library</td><td>POST</td><td><code>/library/forms/{template_id}/preview</code></td><td>previewLibraryForm</td><td>The auto-filled preview of a form for a site (no number taken)</td></tr>
+<tr><td>library</td><td>GET</td><td><code>/library/generated/{doc_id}/download</code></td><td>downloadLibraryDocument</td><td>The file of a generated document (download, print or view; audited)</td></tr>
+<tr><td>library</td><td>POST</td><td><code>/library/generated/{doc_id}/void</code></td><td>voidLibraryDocument</td><td>Void a wrong generated document with a reason (the number stays issued)</td></tr>
+<tr><td>lists</td><td>GET</td><td><code>/list-catalogues</code></td><td>listListCatalogues</td><td>The list catalogue (every list with its values)</td></tr>
+<tr><td>lists</td><td>POST</td><td><code>/list-catalogues</code></td><td>createListCatalogue</td><td>Add a list (System Admin or a delegate of fields edit for all regions)</td></tr>
+<tr><td>lists</td><td>GET</td><td><code>/list-catalogues/{catalogue_code}</code></td><td>getListCatalogue</td><td>One list with its values and the fields that use it</td></tr>
+<tr><td>lists</td><td>PATCH</td><td><code>/list-catalogues/{catalogue_code}</code></td><td>updateListCatalogue</td><td>Rename, mark critical, confirm or deactivate a list (never deleted)</td></tr>
+<tr><td>lists</td><td>POST</td><td><code>/list-catalogues/{catalogue_code}/values</code></td><td>createListValue</td><td>Add a value to a list</td></tr>
+<tr><td>lists</td><td>PATCH</td><td><code>/list-catalogues/{catalogue_code}/values/{value_id}</code></td><td>updateListValue</td><td>Relabel, add aliases or groups, reorder or deactivate a value (never deleted; the code is fixed)</td></tr>
+<tr><td>lists</td><td>DELETE</td><td><code>/list-catalogues/{catalogue_code}/values/{value_id}</code></td><td>deleteListValue</td><td>Hard delete of a value that is not used (F17)</td></tr>
+<tr><td>matrix</td><td>GET</td><td><code>/matrix</code></td><td>getMatrix</td><td>Responsibility Matrix for a workflow version, with self-skip preview</td></tr>
+<tr><td>matrix</td><td>PATCH</td><td><code>/matrix</code></td><td>updateMatrix</td><td>Save changed cells and stage level counts in one step</td></tr>
+<tr><td>matrix</td><td>DELETE</td><td><code>/matrix/cells/{cell_id}</code></td><td>deleteMatrixCell</td><td>Delete a region or task override cell of the Responsibility Matrix (0.6.1, owner answer Q86)</td></tr>
+<tr><td>matrix</td><td>GET</td><td><code>/matrix/coverage</code></td><td>getMatrixCoverage</td><td>Matrix cells with nobody to act (read only, admin)</td></tr>
+<tr><td>matrix</td><td>GET</td><td><code>/matrix/levels</code></td><td>getLevelOverview</td><td>How every kind of record is approved, in one shape (read only, admin)</td></tr>
+<tr><td>matrix</td><td>GET</td><td><code>/matrix/simulate</code></td><td>simulateMatrix</td><td>Who would hold L1 and L2 for a site and a task or register (read only, admin)</td></tr>
+<tr><td>me</td><td>GET</td><td><code>/me</code></td><td>getMe</td><td>My profile, assignments and effective permissions (drives navigation)</td></tr>
+<tr><td>me</td><td>GET</td><td><code>/me/day</code></td><td>myDay</td><td>The counts of the &quot;My day&quot; strip on Home</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/email-change</code></td><td>requestMyEmailChange</td><td>Ask for a new email (an admin approves it) (0.9.2)</td></tr>
+<tr><td>me</td><td>DELETE</td><td><code>/me/email-change</code></td><td>cancelMyEmailChange</td><td>Cancel my pending email change (0.9.2)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/email-change/resend</code></td><td>resendMyEmailChangeCode</td><td>Mail a new code to the new address (0.12.6)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/email-change/verify</code></td><td>verifyMyEmailChange</td><td>Confirm the new address with the code mailed to it (0.12.6)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/notify-admins</code></td><td>notifyAdmins</td><td>Pending user asks the System Admins for an assignment</td></tr>
+<tr><td>me</td><td>GET</td><td><code>/me/passkeys</code></td><td>listMyPasskeys</td><td>My passkeys (0.15.194)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/passkeys/register/options</code></td><td>startPasskeyRegistration</td><td>Start adding a passkey (step-up) (0.15.194)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/passkeys/register/verify</code></td><td>finishPasskeyRegistration</td><td>Finish adding a passkey (step-up) (0.15.194)</td></tr>
+<tr><td>me</td><td>DELETE</td><td><code>/me/passkeys/{id}</code></td><td>removeMyPasskey</td><td>Remove one of my passkeys (step-up) (0.15.194)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/password</code></td><td>changeMyPassword</td><td>Change my password from the profile (0.9.2)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/phone-change</code></td><td>requestMyPhoneChange</td><td>Ask for a new sign-in phone (an admin approves it) (0.12.6)</td></tr>
+<tr><td>me</td><td>DELETE</td><td><code>/me/phone-change</code></td><td>cancelMyPhoneChange</td><td>Cancel my pending phone change (0.12.6)</td></tr>
+<tr><td>me</td><td>PATCH</td><td><code>/me/preferences</code></td><td>updateMyPreferences</td><td>Change language and theme</td></tr>
+<tr><td>me</td><td>GET</td><td><code>/me/profile</code></td><td>getMyProfile</td><td>My profile (0.9.2)</td></tr>
+<tr><td>me</td><td>PATCH</td><td><code>/me/profile</code></td><td>updateMyProfile</td><td>Change my own name, phone, language or theme (0.9.2)</td></tr>
+<tr><td>me</td><td>GET</td><td><code>/me/sessions</code></td><td>listMySessions</td><td>My own live sessions (devices)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/sessions/revoke-others</code></td><td>revokeMyOtherSessions</td><td>Sign out of every other device</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/sessions/{session_id}/revoke</code></td><td>revokeMySession</td><td>Sign out of one of my other devices</td></tr>
+<tr><td>me</td><td>GET</td><td><code>/me/tasks</code></td><td>listMyTasks</td><td>My Work (tasks where I am an eligible holder or the claimant)</td></tr>
+<tr><td>me</td><td>GET</td><td><code>/me/tasks.ics</code></td><td>myTasksIcs</td><td>My Work as an iCalendar file</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/two-factor/disable</code></td><td>disableMyTwoFactor</td><td>Turn two-factor off myself (0.9.2)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/two-factor/enrol/confirm</code></td><td>confirmMyTwoFactorEnrolment</td><td>Turn two-factor on myself, step 2 - confirm with a code (0.9.2)</td></tr>
+<tr><td>me</td><td>POST</td><td><code>/me/two-factor/enrol/start</code></td><td>startMyTwoFactorEnrolment</td><td>Turn two-factor on myself, step 1 - a secret for the QR code (0.9.2)</td></tr>
+<tr><td>media</td><td>POST</td><td><code>/media/exports</code></td><td>startMediaExport</td><td>Export a selection of gallery items as a zip with an index (0.15.532)</td></tr>
+<tr><td>media</td><td>GET</td><td><code>/media/exports/{id}</code></td><td>getMediaExport</td><td>State of one media export (0.15.532)</td></tr>
+<tr><td>media</td><td>GET</td><td><code>/media/exports/{id}/download</code></td><td>downloadMediaExport</td><td>Download a finished media export (0.15.532)</td></tr>
+<tr><td>media</td><td>GET</td><td><code>/media/facets</code></td><td>getMediaFacets</td><td>The filter values of the gallery for the caller (0.15.292)</td></tr>
+<tr><td>media</td><td>POST</td><td><code>/media/geo/scan</code></td><td>scanMediaGeo</td><td>Read the location of older images (0.15.539)</td></tr>
+<tr><td>media</td><td>GET</td><td><code>/media/geo/settings</code></td><td>getMediaGeoSettings</td><td>The geotag settings of the Media gallery (0.15.539)</td></tr>
+<tr><td>media</td><td>PUT</td><td><code>/media/geo/settings</code></td><td>setMediaGeoSettings</td><td>Set the geotag settings (reason, step-up, If-Match, audited) (0.15.539)</td></tr>
+<tr><td>media</td><td>GET</td><td><code>/media/geo/status</code></td><td>getMediaGeoStatus</td><td>How many images have been scanned for a location (0.15.539)</td></tr>
+<tr><td>media</td><td>GET</td><td><code>/media/items</code></td><td>listMediaItems</td><td>The images the caller may see, newest first (0.15.292)</td></tr>
+<tr><td>media</td><td>GET</td><td><code>/media/items/{kind}/{id}/thumbnail</code></td><td>getMediaThumbnail</td><td>A thumbnail of one gallery item (0.15.292)</td></tr>
+<tr><td>media</td><td>GET</td><td><code>/media/settings</code></td><td>getMediaSettings</td><td>The Media gallery settings (0.15.292)</td></tr>
+<tr><td>media</td><td>PUT</td><td><code>/media/settings</code></td><td>setMediaSettings</td><td>Set the Media gallery settings (reason, step-up, If-Match, audited) (0.15.292)</td></tr>
+<tr><td>messages</td><td>GET</td><td><code>/messages/contacts</code></td><td>getMessageContacts</td><td>Who I may start a thread with</td></tr>
+<tr><td>messages</td><td>GET</td><td><code>/messages/threads</code></td><td>listMessageThreads</td><td>My threads, most recent activity first</td></tr>
+<tr><td>messages</td><td>POST</td><td><code>/messages/threads</code></td><td>startMessageThread</td><td>Start a thread with my manager, one of my reports, or (System Admin) anyone</td></tr>
+<tr><td>messages</td><td>GET</td><td><code>/messages/threads/{thread_id}</code></td><td>getMessageThread</td><td>One thread, the original message first, then the replies newest first</td></tr>
+<tr><td>messages</td><td>POST</td><td><code>/messages/threads/{thread_id}/read</code></td><td>markMessageThreadRead</td><td>Mark a thread read for me</td></tr>
+<tr><td>messages</td><td>POST</td><td><code>/messages/threads/{thread_id}/replies</code></td><td>replyToMessageThread</td><td>Reply in a thread (participants only)</td></tr>
+<tr><td>mfa-exemption</td><td>GET</td><td><code>/users/{user_id}/mfa-exemption</code></td><td>getMfaExemption</td><td>MFA exemption of a user</td></tr>
+<tr><td>mfa-exemption</td><td>PUT</td><td><code>/users/{user_id}/mfa-exemption</code></td><td>setMfaExemption</td><td>Exempt a user from GSDN Workspace MFA requirement</td></tr>
+<tr><td>mfa-exemption</td><td>POST</td><td><code>/users/{user_id}/mfa-exemption/revoke</code></td><td>revokeMfaExemption</td><td>Clear the exemption</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/admin/notification-escalation</code></td><td>getNotificationEscalation</td><td>Notify-only escalation steps (System Admin)</td></tr>
+<tr><td>notifications</td><td>PUT</td><td><code>/admin/notification-escalation</code></td><td>setNotificationEscalation</td><td>Replace the escalation steps (audited, reason required)</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/admin/notification-personal</code></td><td>getNotificationPersonalSettings</td><td>Org switches of the personal notification layer (System Admin)</td></tr>
+<tr><td>notifications</td><td>PUT</td><td><code>/admin/notification-personal</code></td><td>setNotificationPersonalSettings</td><td>Change the org switches (audited, reason required)</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/admin/web-push</code></td><td>getAdminWebPush</td><td>Web Push on or off, with counts (System Admin)</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/me/calendar-feed</code></td><td>getMyCalendarFeed</td><td>State of the caller&#x27;s personal calendar feed</td></tr>
+<tr><td>notifications</td><td>POST</td><td><code>/me/calendar-feed</code></td><td>setMyCalendarFeed</td><td>Turn on or rotate the personal calendar feed</td></tr>
+<tr><td>notifications</td><td>DELETE</td><td><code>/me/calendar-feed</code></td><td>revokeMyCalendarFeed</td><td>Turn off the personal calendar feed</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/me/calendar-feed/{file}</code></td><td>readMyCalendarFeed</td><td>Read a personal calendar feed (secret link, no session)</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/me/follows</code></td><td>listMyFollows</td><td>What I follow, limited to what I can still read (0.4.10, X2)</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/me/notification-preferences</code></td><td>getNotificationPreferences</td><td>My channel preferences per kind</td></tr>
+<tr><td>notifications</td><td>PUT</td><td><code>/me/notification-preferences</code></td><td>setNotificationPreferences</td><td>Replace my preferences</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/me/notification-prefs</code></td><td>getMyNotificationPrefs</td><td>The caller&#x27;s notification choices, do-not-disturb and snooze</td></tr>
+<tr><td>notifications</td><td>PUT</td><td><code>/me/notification-prefs</code></td><td>setMyNotificationPrefs</td><td>Save the caller&#x27;s type choices and do-not-disturb</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/me/notification-prefs/decisions</code></td><td>listMyNotificationDecisions</td><td>Notices the caller&#x27;s own settings stopped or held (newest first, up to 50)</td></tr>
+<tr><td>notifications</td><td>POST</td><td><code>/me/notification-prefs/snooze</code></td><td>snoozeMyNotifications</td><td>Hold the caller&#x27;s e-mail and push until a time</td></tr>
+<tr><td>notifications</td><td>POST</td><td><code>/me/notification-prefs/test</code></td><td>testMyNotification</td><td>Send the caller a test notice</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/me/push</code></td><td>getMyPush</td><td>Web Push status of the caller (own browsers)</td></tr>
+<tr><td>notifications</td><td>POST</td><td><code>/me/push/subscribe</code></td><td>subscribeMyPush</td><td>Turn on Web Push for the caller&#x27;s browser</td></tr>
+<tr><td>notifications</td><td>POST</td><td><code>/me/push/unsubscribe</code></td><td>unsubscribeMyPush</td><td>Turn off Web Push for the caller&#x27;s browser</td></tr>
+<tr><td>notifications</td><td>GET</td><td><code>/notifications</code></td><td>listNotifications</td><td>My in-app notifications</td></tr>
+<tr><td>notifications</td><td>POST</td><td><code>/notifications/read-all</code></td><td>markAllNotificationsRead</td><td>Mark all as read</td></tr>
+<tr><td>notifications</td><td>POST</td><td><code>/notifications/{notification_id}/read</code></td><td>markNotificationRead</td><td>Mark one as read</td></tr>
+<tr><td>notifications</td><td>POST</td><td><code>/notifications/{notification_id}/snooze</code></td><td>snoozeNotification</td><td>Hide a notification until a date (0.4.10, X1)</td></tr>
+<tr><td>notifications</td><td>POST</td><td><code>/notifications/{notification_id}/unread</code></td><td>markNotificationUnread</td><td>Mark one as unread (0.4.10, X1)</td></tr>
+<tr><td>notifications</td><td>PUT</td><td><code>/registers/{register_key}/records/{record_id}/follow</code></td><td>followRegisterRecord</td><td>Follow a register record (0.4.10, X2)</td></tr>
+<tr><td>notifications</td><td>DELETE</td><td><code>/registers/{register_key}/records/{record_id}/follow</code></td><td>unfollowRegisterRecord</td><td>Stop following a register record (0.4.10, X2)</td></tr>
+<tr><td>notifications</td><td>PUT</td><td><code>/sites/{site_id}/follow</code></td><td>followSite</td><td>Follow a site (0.4.10, X2)</td></tr>
+<tr><td>notifications</td><td>DELETE</td><td><code>/sites/{site_id}/follow</code></td><td>unfollowSite</td><td>Stop following a site (0.4.10, X2)</td></tr>
+<tr><td>permissions</td><td>GET</td><td><code>/access-requests</code></td><td>listAccessRequests</td><td>Access requests (for someone who may edit permission profiles)</td></tr>
+<tr><td>permissions</td><td>POST</td><td><code>/access-requests</code></td><td>createAccessRequest</td><td>Ask for access to the page you are on (N-045 option B)</td></tr>
+<tr><td>permissions</td><td>GET</td><td><code>/access-requests/texts</code></td><td>getAccessRequestTexts</td><td>Notice texts of access requests</td></tr>
+<tr><td>permissions</td><td>PUT</td><td><code>/access-requests/texts</code></td><td>putAccessRequestTexts</td><td>Save the notice texts of access requests</td></tr>
+<tr><td>permissions</td><td>POST</td><td><code>/access-requests/{request_id}/decision</code></td><td>decideAccessRequest</td><td>Record the decision on an access request (no grant is made here)</td></tr>
+<tr><td>permissions</td><td>GET</td><td><code>/permission-profiles</code></td><td>listPermissionProfiles</td><td>Named permission profiles</td></tr>
+<tr><td>permissions</td><td>POST</td><td><code>/permission-profiles</code></td><td>createPermissionProfile</td><td>Create a profile with its grid and field rules</td></tr>
+<tr><td>permissions</td><td>GET</td><td><code>/permission-profiles/{profile_id}</code></td><td>getPermissionProfile</td><td>One profile</td></tr>
+<tr><td>permissions</td><td>PUT</td><td><code>/permission-profiles/{profile_id}</code></td><td>replacePermissionProfile</td><td>Replace the grid and field rules of a profile (or deactivate it)</td></tr>
+<tr><td>permissions</td><td>GET</td><td><code>/permissions/catalogue</code></td><td>getPermissionCatalogue</td><td>Modules, screens, actions and delegable rights (for the grid editor)</td></tr>
+<tr><td>permissions</td><td>GET</td><td><code>/permissions/unopenable-modules</code></td><td>getUnopenableModules</td><td>Modules that no active profile gives View to (read-only warning)</td></tr>
+<tr><td>presence</td><td>GET</td><td><code>/presence/editing</code></td><td>listEditPresence</td><td>The other current editors of an entity (0.15.246)</td></tr>
+<tr><td>presence</td><td>POST</td><td><code>/presence/editing</code></td><td>pingEditPresence</td><td>The caller is editing this entity (heartbeat, 0.15.246)</td></tr>
+<tr><td>presence</td><td>POST</td><td><code>/presence/editing/stop</code></td><td>stopEditPresence</td><td>The caller stopped editing this entity (0.15.246)</td></tr>
+<tr><td>project-status</td><td>GET</td><td><code>/project-status</code></td><td>getProjectStatus</td><td>Project Status (ends at HOTO) with the weight-set version used</td></tr>
+<tr><td>project-status</td><td>GET</td><td><code>/project-status/manual-items</code></td><td>listManualProjectStatusItems</td><td>The central Project Status items with their manual percentage and its history (0.11.0, Q118)</td></tr>
+<tr><td>project-status</td><td>POST</td><td><code>/project-status/manual-items/{item_code}/plan</code></td><td>setManualProjectStatusPlan</td><td>Set the approved plan of a central item (0.12.7, Q177)</td></tr>
+<tr><td>project-status</td><td>POST</td><td><code>/project-status/manual-items/{item_code}/values</code></td><td>addManualProjectStatusValue</td><td>Enter a manual percentage for a central item (0.11.0, Q118)</td></tr>
+<tr><td>project-status</td><td>GET</td><td><code>/project-status/snapshots</code></td><td>listProjectStatusSnapshots</td><td>Saved weekly snapshots (values frozen at the time)</td></tr>
+<tr><td>qc</td><td>GET</td><td><code>/sites/{site_id}/snags</code></td><td>listSiteSnags</td><td>Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC)</td></tr>
+<tr><td>qc</td><td>POST</td><td><code>/sites/{site_id}/snags</code></td><td>createSnag</td><td>Raise a snag</td></tr>
+<tr><td>qc</td><td>GET</td><td><code>/snag-severities</code></td><td>listSnagSeverities</td><td>The severity catalogue of QC snags (Q233)</td></tr>
+<tr><td>qc</td><td>PUT</td><td><code>/snag-severities</code></td><td>setSnagSeverities</td><td>Replace the severity catalogue (System Admin or a delegate of document_types edit)</td></tr>
+<tr><td>qc</td><td>GET</td><td><code>/snag-types</code></td><td>listSnagTypes</td><td>Snag types with photo requirements</td></tr>
+<tr><td>qc</td><td>POST</td><td><code>/snag-types</code></td><td>createSnagType</td><td>Define a snag type</td></tr>
+<tr><td>qc</td><td>PATCH</td><td><code>/snag-types/{snag_type_id}</code></td><td>updateSnagType</td><td>Change photo rules or deactivate</td></tr>
+<tr><td>qc</td><td>GET</td><td><code>/snags/{snag_id}</code></td><td>getSnag</td><td>One snag with photos</td></tr>
+<tr><td>qc</td><td>PATCH</td><td><code>/snags/{snag_id}</code></td><td>updateSnag</td><td>Edit title or description</td></tr>
+<tr><td>qc</td><td>POST</td><td><code>/snags/{snag_id}/approve</code></td><td>approveSnag</td><td>Approve: closes the snag</td></tr>
+<tr><td>qc</td><td>POST</td><td><code>/snags/{snag_id}/photos</code></td><td>uploadSnagPhoto</td><td>Upload a fresh photo of the fix</td></tr>
+<tr><td>qc</td><td>DELETE</td><td><code>/snags/{snag_id}/photos/{photo_id}</code></td><td>withdrawSnagPhoto</td><td>Withdraw a photo of the fix before submission (it stays on record)</td></tr>
+<tr><td>qc</td><td>POST</td><td><code>/snags/{snag_id}/photos/{photo_id}/evidence</code></td><td>decideSnagEvidence</td><td>Accept or reject a photo kept as pending evidence (L2)</td></tr>
+<tr><td>qc</td><td>POST</td><td><code>/snags/{snag_id}/reject</code></td><td>rejectSnag</td><td>Reject back to L1 with a note</td></tr>
+<tr><td>qc</td><td>POST</td><td><code>/snags/{snag_id}/review</code></td><td>reviewSnag</td><td>Review (not a step of a snag)</td></tr>
+<tr><td>qc</td><td>POST</td><td><code>/snags/{snag_id}/submit</code></td><td>submitSnag</td><td>Submit the fix photos for review (site engineer)</td></tr>
+<tr><td>reassignment</td><td>GET</td><td><code>/reassignments/alerts</code></td><td>listReassignmentAlerts</td><td>Tasks that need a lead decision (absent holder or idle)</td></tr>
+<tr><td>reassignment</td><td>GET</td><td><code>/reassignments/eligible-users</code></td><td>listEligibleReassignees</td><td>People who may receive the task(s)</td></tr>
+<tr><td>reassignment</td><td>POST</td><td><code>/tasks/reassign</code></td><td>reassignTasks</td><td>Decide for one task, one site, or all open tasks of a person (B12b)</td></tr>
+<tr><td>reassignment</td><td>POST</td><td><code>/tasks/{task_id}/act-on-behalf</code></td><td>actOnBehalf</td><td>Act on the task&#x27;s current level on behalf of its assignee (B12b choice 3)</td></tr>
+<tr><td>record-templates</td><td>GET</td><td><code>/record-templates</code></td><td>listRecordTemplates</td><td>The caller&#x27;s own templates of one register (0.15.621)</td></tr>
+<tr><td>record-templates</td><td>POST</td><td><code>/record-templates</code></td><td>saveRecordTemplate</td><td>Save field values as a template (0.15.621)</td></tr>
+<tr><td>record-templates</td><td>POST</td><td><code>/record-templates/{id}/archive</code></td><td>archiveRecordTemplate</td><td>Hide a template (0.15.621)</td></tr>
+<tr><td>regions</td><td>GET</td><td><code>/regions</code></td><td>listRegions</td><td>The 7 regions (with the caller&#x27;s visibility flag)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/companies/compliance</code></td><td>listCompanyCompliance</td><td>The document status of every active company (the red chip of the company list)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/companies/import</code></td><td>importCompanyTemplate</td><td>Apply a filled company template (contacts, documents or onboarding checklist)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/companies/onboarding</code></td><td>listCompanyOnboarding</td><td>The onboarding progress of every active company (the chip of the company list)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/companies/onboarding-bulk</code></td><td>bulkCompanyOnboarding</td><td>Set one checklist item to one status for many companies</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/companies/{id}/compliance</code></td><td>getCompanyCompliance</td><td>The document status of one company</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/companies/{id}/contacts</code></td><td>listCompanyContacts</td><td>The contacts of a company (hidden ones included)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/companies/{id}/contacts</code></td><td>createCompanyContact</td><td>Add a contact to a company</td></tr>
+<tr><td>registers</td><td>PATCH</td><td><code>/companies/{id}/contacts/{contact_id}</code></td><td>updateCompanyContact</td><td>Change or hide a contact (If-Match)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/companies/{id}/documents</code></td><td>listCompanyDocuments</td><td>The documents and certificates of a company (hidden ones included)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/companies/{id}/documents</code></td><td>createCompanyDocument</td><td>Add a document or certificate (multipart, the file is optional)</td></tr>
+<tr><td>registers</td><td>PATCH</td><td><code>/companies/{id}/documents/{doc_id}</code></td><td>updateCompanyDocument</td><td>Change or hide a document (If-Match; a new file replaces the file of this row)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/companies/{id}/documents/{doc_id}/file</code></td><td>downloadCompanyDocumentFile</td><td>Download the file of a company document (audited, covered by the uploaded files download lock)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/companies/{id}/onboarding</code></td><td>getCompanyOnboarding</td><td>The onboarding checklist of one company</td></tr>
+<tr><td>registers</td><td>PUT</td><td><code>/companies/{id}/onboarding/{item}</code></td><td>setCompanyOnboardingStatus</td><td>Set the status of one checklist item</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/companies/{party_id}/score</code></td><td>getCompanyScore</td><td>Score of one company with its factors</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/companies/{party_id}/score/adjustment</code></td><td>setCompanyScoreAdjustment</td><td>Set the bounded manual adjustment of the total (reason required, audited)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/companies/{party_id}/score/history</code></td><td>getCompanyScoreHistory</td><td>Frozen monthly scores of one company with the trend</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/custom-registers</code></td><td>listCustomRegisters</td><td>The custom registers (hidden ones too) with their usage and the limit</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/custom-registers</code></td><td>createCustomRegister</td><td>Create a custom register (disabled until it has columns and is enabled)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/custom-registers/{key}</code></td><td>getCustomRegister</td><td>One custom register</td></tr>
+<tr><td>registers</td><td>PATCH</td><td><code>/custom-registers/{key}</code></td><td>updateCustomRegister</td><td>Rename, hide or show a custom register</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/custom-registers/{key}/enable</code></td><td>enableCustomRegister</td><td>Enable a custom register (menu key, template, permission module)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/entities/{kind}/{id}/related</code></td><td>listEntityRelated</td><td>The records linked to a site, company, task, snag, document or warehouse item (0.15.904)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/field-trips</code></td><td>requestFieldTrip</td><td>Request a vehicle, an advance and/or an assignment letter from any plan step or visit</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/field-trips/open</code></td><td>listFieldTripOpen</td><td>The already-open advances and bookings of one engineer at one site (the extend-instead prompt)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/fleet/availability</code></td><td>listFleetAvailability</td><td>Bookable vehicles that are free in a date range</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/issues/stopped-rows</code></td><td>listIssueStoppedRows</td><td>Derived &quot;stopped at&quot; issue rows (computed, never stored)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/pm-schedules/{schedule_id}/generate</code></td><td>generatePmScheduleDraft</td><td>Create the draft of a due schedule, as the caller (0.15.161)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/recycle-bin</code></td><td>getRecycleBin</td><td>Voided register records that can still be restored (System Admin)</td></tr>
+<tr><td>registers</td><td>PUT</td><td><code>/recycle-bin/retention</code></td><td>setRecycleBinRetention</td><td>Set the retention of the recycle bin (System Admin)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/recycle-bin/{id}/restore</code></td><td>restoreRegisterRecord</td><td>Restore a voided register record to a draft (System Admin)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers</code></td><td>listRegisters</td><td>Register catalogue (13 registers and Dismantle) with fields the caller may see</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/car_dispatcher/order-options</code></td><td>listCarDispatcherOrderOptions</td><td>The approved, active Procurement orders a warehouse receipt may name (0.15.90)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/car_dispatcher/records/{record_id}/extend</code></td><td>extendCarBooking</td><td>Extend a reserved booking with a child booking (Q501)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/change_control/order-options</code></td><td>listChangeControlOrderOptions</td><td>The approved, active Procurement orders a Change Control record may name (0.15.225)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/contractor-companies</code></td><td>listContractorCompanies</td><td>Companies a Procurement, GECOL or HLC record can name as its Contractor</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/dismantle/order-options</code></td><td>listDismantleOrderOptions</td><td>The approved, active Procurement orders a Dismantle part may take its contractor from (Q114)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/dismantle/rn-options</code></td><td>listDismantleRnOptions</td><td>The received Warehouse RNs that can close a Dismantle part (0.15.110)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/financial_advances/advance-options</code></td><td>listAdvanceOptions</td><td>The advances an expense or settlement may name (0.15.330)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/financial_advances/order-options</code></td><td>listFinancialAdvanceOrderOptions</td><td>The approved, active Procurement orders a warehouse receipt may name (0.15.90)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/financial_advances/records/{record_id}/top-up</code></td><td>topUpAdvance</td><td>Top up or extend a disbursed advance with a child advance (Q501)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/hlc/legacy-migration</code></td><td>migrateLegacyHlcRequests</td><td>Move the legacy HLC requests into Procurement drafts (Q139, one-time)</td></tr>
+<tr><td>registers</td><td>PUT</td><td><code>/registers/hlc/records/{record_id}/purchase-requests</code></td><td>setHlcPurchaseRequests</td><td>Name the HLC purchase requests an HLC record covers (Q150)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/invoices/order-options</code></td><td>listInvoiceOrderOptions</td><td>The approved, active Procurement orders an invoice may name (0.15.330)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/invoices/supplier-options</code></td><td>listInvoiceSupplierOptions</td><td>The companies an invoice may name as its supplier (0.15.330)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/issues/order-options</code></td><td>listIssueOrderOptions</td><td>The approved, active Procurement orders a Issue log record may name (0.15.95)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/issues/risk-options</code></td><td>listIssueRiskOptions</td><td>The risks an Issue may name as realised (0.15.112)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/links/orphans</code></td><td>listRegisterLinkOrphans</td><td>Orphan counts of the declared links (0.15.512)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/procurement/records/{record_id}/readiness</code></td><td>getAssignmentReadiness</td><td>The readiness of a Procurement assignment (Ready to mobilize)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/procurement/{entity_id}/receipts</code></td><td>listProcurementOrderReceipts</td><td>The warehouse receipts against a Procurement order (0.15.91)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/quality/order-options</code></td><td>listQualityOrderOptions</td><td>The approved, active Procurement orders a Quality record may name (0.15.95)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/quality/records/{record_id}/cancel-snag</code></td><td>cancelQualitySnagRecord</td><td>Cancel an approved Quality snag record that was entered by mistake (System Admin, 0.13.2, Q267)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/risks/{entity_id}/issues</code></td><td>listRiskRealisedIssues</td><td>The issues that realise a risk (0.15.112)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/site-linked/{site_id}</code></td><td>getSiteLinkedRecords</td><td>The records of a site per register, with the records they point to (0.15.511)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/site-relations/{site_id}</code></td><td>getSiteRelations</td><td>The relations map of a site, from the declared links (0.15.859)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/warehouse/order-options</code></td><td>listWarehouseOrderOptions</td><td>The approved, active Procurement orders a warehouse receipt may name (0.15.90)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{key}/link-options/{field}</code></td><td>listRegisterLinkOptions</td><td>The records a declared link field may name (0.15.332)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{key}/link-suggest/{field}</code></td><td>getRegisterLinkSuggest</td><td>The closest records to propose for an empty link field (0.15.1625)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{key}/links</code></td><td>listRegisterLinks</td><td>The declared links of a register (0.15.332)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{key}/save-warnings</code></td><td>getRegisterSaveWarnings</td><td>The conflicts a draft record would meet later (0.15.1626)</td></tr>
+<tr><td>registers</td><td>PATCH</td><td><code>/registers/{register_key}</code></td><td>renameRegister</td><td>Rename a register (English and Arabic)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/columns/{field_code}/lock</code></td><td>lockRegisterColumn</td><td>Lock a column for every record of the register (0.15.22)</td></tr>
+<tr><td>registers</td><td>DELETE</td><td><code>/registers/{register_key}/columns/{field_code}/lock</code></td><td>unlockRegisterColumn</td><td>Unlock a column (0.15.22)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/duplicate-check</code></td><td>checkRegisterDuplicateNumber</td><td>Does another record already hold this PR / PO number (warn only)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/fields</code></td><td>getRegisterColumns</td><td>The columns, sections and name of a register, for the admin (also inactive columns, with usage)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/fields</code></td><td>createRegisterColumn</td><td>Add a column to a register</td></tr>
+<tr><td>registers</td><td>PUT</td><td><code>/registers/{register_key}/fields-order</code></td><td>reorderRegisterColumns</td><td>Set the order of columns (the list is the new order)</td></tr>
+<tr><td>registers</td><td>PATCH</td><td><code>/registers/{register_key}/fields/{code}</code></td><td>updateRegisterColumn</td><td>Edit a column (rename, required, section, order, visibility, deactivate, reactivate, change of type)</td></tr>
+<tr><td>registers</td><td>DELETE</td><td><code>/registers/{register_key}/fields/{code}</code></td><td>deleteRegisterColumn</td><td>Delete a column (hard when no record ever held a value, otherwise deactivate)</td></tr>
+<tr><td>registers</td><td>PUT</td><td><code>/registers/{register_key}/fields/{code}/default</code></td><td>setRegisterFieldDefault</td><td>Set or clear the default value of a register column</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/fields/{code}/impact</code></td><td>getRegisterColumnImpact</td><td>The preview of a change or a delete (nothing is written)</td></tr>
+<tr><td>registers</td><td>PUT</td><td><code>/registers/{register_key}/fields/{code}/prefill-from-last</code></td><td>setRegisterFieldPrefill</td><td>Switch the prefill-from-latest-record flag of a register column</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/records</code></td><td>listRegisterRecords</td><td>Records of a register</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records</code></td><td>createRegisterRecord</td><td>Create a record (state `entry`)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/records/{record_id}</code></td><td>getRegisterRecord</td><td>One record</td></tr>
+<tr><td>registers</td><td>PATCH</td><td><code>/registers/{register_key}/records/{record_id}</code></td><td>updateRegisterRecord</td><td>Edit while in `entry`</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/approve</code></td><td>approveRegisterRecord</td><td>Approve (final level)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/claim</code></td><td>claimRegisterRecord</td><td>Claim a group-held level (any one member)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/records/{record_id}/comments</code></td><td>listRegisterRecordComments</td><td>Comment thread of a register record (0.4.10, X3)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/comments</code></td><td>addRegisterRecordComment</td><td>Add a comment with mentions (0.4.10, X3)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/records/{record_id}/history</code></td><td>getRegisterRecordHistory</td><td>Steps of one version (timeline), including auto-skips</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/records/{record_id}/legacy-conversion</code></td><td>getLegacyConversion</td><td>Q111. A proposal of the structured values from the old free text of a meeting</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/legacy-conversion</code></td><td>applyLegacyConversion</td><td>Q111. Apply the reviewed values (once per meeting)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/lock</code></td><td>lockRegisterRecord</td><td>Lock a record (read-only except for a System Admin) (0.15.22)</td></tr>
+<tr><td>registers</td><td>DELETE</td><td><code>/registers/{register_key}/records/{record_id}/lock</code></td><td>unlockRegisterRecord</td><td>Unlock a record (0.15.22)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/reject</code></td><td>rejectRegisterRecord</td><td>Reject one level back with a note</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/release</code></td><td>releaseRegisterRecord</td><td>Release my claim back to the group</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/review</code></td><td>reviewRegisterRecord</td><td>Review (level 2 holder); moves to approval, or finishes at a 2-level register</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/records/{record_id}/slots</code></td><td>listRegisterRecordSlots</td><td>The document slots of a register record (Q131)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/slots</code></td><td>addRegisterRecordSlot</td><td>Add a slot to the record (one more candidate, or a conditional document that applies)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/slots/{slot_id}/files</code></td><td>uploadRegisterRecordSlotFile</td><td>Upload a file into a slot of a register record</td></tr>
+<tr><td>registers</td><td>DELETE</td><td><code>/registers/{register_key}/records/{record_id}/slots/{slot_id}/files/{file_id}</code></td><td>withdrawRegisterRecordSlotFile</td><td>Withdraw a file from a slot of a register record before submission</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/submit</code></td><td>submitRegisterRecord</td><td>Submit for review (Entry holder)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/transfer</code></td><td>transferRegisterRecord</td><td>Move a permit draft to a qualified entry holder (Q221)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/triage</code></td><td>triageRegisterRecord</td><td>One intake-triage decision on a record (Issue Log, Change Control) (0.15.240)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/records/{record_id}/versions</code></td><td>listRegisterRecordVersions</td><td>All versions of the logical record, newest first</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/versions</code></td><td>createRegisterRecordVersion</td><td>New version of an approved record (state `entry`)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/records/{record_id}/void</code></td><td>voidRegisterRecord</td><td>Void a record (never hard-deleted)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/registers/{register_key}/sections</code></td><td>createRegisterSection</td><td>Add a section to a register form</td></tr>
+<tr><td>registers</td><td>PATCH</td><td><code>/registers/{register_key}/sections/{section_id}</code></td><td>updateRegisterSection</td><td>Rename or reorder a section (its columns follow a rename)</td></tr>
+<tr><td>registers</td><td>DELETE</td><td><code>/registers/{register_key}/sections/{section_id}</code></td><td>deleteRegisterSection</td><td>Delete a section (only when it holds no column; 409 `section_not_empty`)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/registers/{register_key}/{entity_id}/related</code></td><td>listRelatedRecords</td><td>The records linked to a register record, in both directions (0.15.224)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/reports/company-score</code></td><td>getCompanyScoreRanking</td><td>Company score ranking (computed on read)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/reports/company-score/freeze</code></td><td>freezeCompanyScore</td><td>Freeze the score of every active company as one month</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/reports/company-score/history</code></td><td>getCompanyScoreHistoryOfMonth</td><td>The ranking as frozen for one month</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/reports/contractor-performance</code></td><td>getContractorPerformance</td><td>Contractor performance (computed, read only)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/reports/contractors-completeness</code></td><td>getContractorsCompletenessReport</td><td>Contractors data to complete (Q142, Q110)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/reports/gecol-hlc-counts</code></td><td>getGecolHlcCounts</td><td>Counts of the GECOL, HLC and Procurement records (read only, admin)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/reports/team-scope-mismatch</code></td><td>getTeamScopeMismatchReport</td><td>Running Procurement orders that no longer match their team, contract or site (Q145)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/structure-proposals</code></td><td>listStructureProposals</td><td>Structure proposals (System Admin or a delegate of fields.edit)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/structure-proposals</code></td><td>createStructureProposal</td><td>Make a structure proposal from rows (nothing is written to the register)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/structure-proposals/upload</code></td><td>uploadStructureProposal</td><td>Upload a modified register template (its Structure sheet becomes a proposal)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/structure-proposals/{id}</code></td><td>getStructureProposal</td><td>One structure proposal</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/structure-proposals/{id}/decision</code></td><td>decideStructureProposal</td><td>Approve (System Admin, step-up) or reject (a note is needed)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/structure-proposals/{id}/differences</code></td><td>downloadStructureProposalDifferences</td><td>The differences of a proposal as an .xlsx (an audited download in the category templates)</td></tr>
+<tr><td>registers</td><td>POST</td><td><code>/structure-proposals/{id}/revert</code></td><td>revertStructureProposal</td><td>Make the opposite proposal of an applied one (it goes through the same approval)</td></tr>
+<tr><td>registers</td><td>GET</td><td><code>/warranty-dlp/default-months</code></td><td>lookupWarrantyDefaultMonths</td><td>The default months for a site and contractor (0.15.1366)</td></tr>
+<tr><td>reports</td><td>GET</td><td><code>/plan-freezes</code></td><td>listPlanFreezes</td><td>Frozen plans (0.15.480)</td></tr>
+<tr><td>reports</td><td>POST</td><td><code>/plan-freezes</code></td><td>createPlanFreeze</td><td>Freeze the plan now (0.15.480)</td></tr>
+<tr><td>reports</td><td>DELETE</td><td><code>/plan-freezes/{freeze_id}</code></td><td>hidePlanFreeze</td><td>Hide a frozen plan (0.15.480)</td></tr>
+<tr><td>reports</td><td>GET</td><td><code>/plan-freezes/{freeze_id}/report</code></td><td>getPlanFreezeReport</td><td>Variance of what was done against a frozen plan (0.15.480)</td></tr>
+<tr><td>reports</td><td>GET</td><td><code>/reports/data-quality</code></td><td>getDataQualityReport</td><td>The read-only Data quality report (0.15.538)</td></tr>
+<tr><td>roles</td><td>GET</td><td><code>/roles</code></td><td>listRoles</td><td>Roles (flat list)</td></tr>
+<tr><td>roles</td><td>POST</td><td><code>/roles</code></td><td>createRole</td><td>Create a role (admin)</td></tr>
+<tr><td>roles</td><td>GET</td><td><code>/roles/{role_id}</code></td><td>getRole</td><td>One role</td></tr>
+<tr><td>roles</td><td>PATCH</td><td><code>/roles/{role_id}</code></td><td>updateRole</td><td>Rename, change defaults, or deactivate a role (never deleted while assigned)</td></tr>
+<tr><td>saved-views</td><td>GET</td><td><code>/me/default-views</code></td><td>getDefaultViews</td><td>The caller&#x27;s default saved view per screen (0.15.582)</td></tr>
+<tr><td>saved-views</td><td>GET</td><td><code>/me/drafts</code></td><td>listMyDrafts</td><td>My server-side drafts, newest first, without their content (0.12.12, Q115)</td></tr>
+<tr><td>saved-views</td><td>GET</td><td><code>/me/drafts/{draft_key}</code></td><td>getMyDraft</td><td>One of my drafts with its content (0.12.12, Q115)</td></tr>
+<tr><td>saved-views</td><td>PUT</td><td><code>/me/drafts/{draft_key}</code></td><td>saveMyDraft</td><td>Save a draft of unsaved input (autosave) (0.12.12, Q115)</td></tr>
+<tr><td>saved-views</td><td>DELETE</td><td><code>/me/drafts/{draft_key}</code></td><td>discardMyDraft</td><td>Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12)</td></tr>
+<tr><td>saved-views</td><td>GET</td><td><code>/me/home-pins</code></td><td>getHomePins</td><td>The caller&#x27;s pinned home views (0.15.245)</td></tr>
+<tr><td>saved-views</td><td>GET</td><td><code>/saved-views</code></td><td>listSavedViews</td><td>Saved views of a list screen that the caller may see (0.12.12, P10, Q117)</td></tr>
+<tr><td>saved-views</td><td>POST</td><td><code>/saved-views</code></td><td>createSavedView</td><td>Save the current filters, columns and sort as a view (0.12.12)</td></tr>
+<tr><td>saved-views</td><td>GET</td><td><code>/saved-views/filter-fields</code></td><td>listFilterFields</td><td>The filter fields of a list screen the caller may filter on (0.15.31, F3)</td></tr>
+<tr><td>saved-views</td><td>GET</td><td><code>/saved-views/filter-fields/{field}/values</code></td><td>listFilterFieldValues</td><td>Search the values of an enum filter field on the server (0.15.49)</td></tr>
+<tr><td>saved-views</td><td>POST</td><td><code>/saved-views/import</code></td><td>importSavedViews</td><td>First use of a screen, hand over the views the browser kept locally (0.12.12)</td></tr>
+<tr><td>saved-views</td><td>GET</td><td><code>/saved-views/{view_id}</code></td><td>getSavedView</td><td>One saved view (0.12.12)</td></tr>
+<tr><td>saved-views</td><td>PATCH</td><td><code>/saved-views/{view_id}</code></td><td>updateSavedView</td><td>Change a view (name, filters, columns, sort, audience) (0.12.12)</td></tr>
+<tr><td>saved-views</td><td>POST</td><td><code>/saved-views/{view_id}/clear-default</code></td><td>clearDefaultSavedView</td><td>Clear my default view of a screen (0.15.582)</td></tr>
+<tr><td>saved-views</td><td>POST</td><td><code>/saved-views/{view_id}/deactivate</code></td><td>deactivateSavedView</td><td>Deactivate a view; it is never deleted (0.12.12)</td></tr>
+<tr><td>saved-views</td><td>POST</td><td><code>/saved-views/{view_id}/pin</code></td><td>pinSavedViewHome</td><td>Pin a saved view as a card on the home dashboard (0.15.245)</td></tr>
+<tr><td>saved-views</td><td>POST</td><td><code>/saved-views/{view_id}/restore</code></td><td>restoreSavedView</td><td>Restore a deactivated view (0.12.12)</td></tr>
+<tr><td>saved-views</td><td>POST</td><td><code>/saved-views/{view_id}/set-default</code></td><td>setDefaultSavedView</td><td>Make a saved view my default for its screen (0.15.582)</td></tr>
+<tr><td>saved-views</td><td>POST</td><td><code>/saved-views/{view_id}/transfer</code></td><td>transferSavedView</td><td>Hand a shared view to another owner (0.12.12, Q117)</td></tr>
+<tr><td>saved-views</td><td>POST</td><td><code>/saved-views/{view_id}/unpin</code></td><td>unpinSavedViewHome</td><td>Unpin a saved view from the home dashboard (0.15.245)</td></tr>
+<tr><td>saved-views</td><td>GET</td><td><code>/saved-views/{view_id}/versions</code></td><td>listSavedViewVersions</td><td>Every version of a view, newest first (0.12.12)</td></tr>
+<tr><td>search</td><td>GET</td><td><code>/search</code></td><td>globalSearch</td><td>Global search across sites, registers, documents, meetings, people and contractors (0.15.19, F4)</td></tr>
+<tr><td>search</td><td>POST</td><td><code>/search/site-ids</code></td><td>lookupSiteIds</td><td>Many Site IDs at once, found and not found (0.15.19, F4)</td></tr>
+<tr><td>security</td><td>GET</td><td><code>/admin/security-alerts</code></td><td>listSecurityAlerts</td><td>Security alerts (newest first; `page.total` counts the matching alerts)</td></tr>
+<tr><td>security</td><td>POST</td><td><code>/admin/security-alerts/{alert_id}/ack</code></td><td>ackSecurityAlert</td><td>Acknowledge an open alert with a note (System Admins only; audited)</td></tr>
+<tr><td>security</td><td>GET</td><td><code>/admin/sessions</code></td><td>listAdminSessions</td><td>Online now, for the logs screens (device, sign-in method, MFA)</td></tr>
+<tr><td>security</td><td>POST</td><td><code>/admin/sessions/{session_id}/end</code></td><td>endAdminSession</td><td>End one session (same rules as `POST /sessions/{session_id}/revoke`)</td></tr>
+<tr><td>security</td><td>GET</td><td><code>/security-log</code></td><td>listSecurityLog</td><td>Sign-in and security log (append-only; no write endpoint exists)</td></tr>
+<tr><td>security</td><td>POST</td><td><code>/security-log/exports</code></td><td>exportSecurityLog</td><td>Export the filtered security log as CSV (job; the export is itself audited)</td></tr>
+<tr><td>security</td><td>GET</td><td><code>/security-log/exports/{export_id}/download</code></td><td>downloadSecurityLogExport</td><td>Download a finished security log export (CSV; only the person who started it; audited)</td></tr>
+<tr><td>security</td><td>GET</td><td><code>/security-log/integrity</code></td><td>getSecurityLogIntegrity</td><td>Verify the hash chain of the security log (System Admins only)</td></tr>
+<tr><td>security</td><td>GET</td><td><code>/sessions/active</code></td><td>listActiveSessions</td><td>Who is online now</td></tr>
+<tr><td>security</td><td>POST</td><td><code>/sessions/{session_id}/revoke</code></td><td>revokeSession</td><td>End one session</td></tr>
+<tr><td>security</td><td>POST</td><td><code>/users/{user_id}/sessions/revoke</code></td><td>revokeUserSessions</td><td>End all sessions of a user</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/link-proposals/{proposal_id}/apply</code></td><td>applyLinkProposal</td><td>Make the proposed new version (0.15.488)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/link-proposals/{proposal_id}/dismiss</code></td><td>dismissLinkProposal</td><td>Dismiss a proposed update (0.15.488)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/me/link-proposals</code></td><td>getLinkProposals</td><td>The caller&#x27;s proposed updates from link triggers (0.15.488)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings</code></td><td>listSettings</td><td>Settings visible to the caller (admin sees all keys)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/access-explanation</code></td><td>getAccessExplanation</td><td>Why a user holds a (module, action) grant (0.15.899)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/access-review</code></td><td>getAccessReview</td><td>Who can use a module, with which actions (System Admin only) (0.15.899)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/alert-rules</code></td><td>getAlertRules</td><td>The alert rules and the closed catalogues of the form</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/alert-rules</code></td><td>createAlertRule</td><td>Create an alert rule</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/alert-rules/link-orphans</code></td><td>getLinkOrphans</td><td>The register links that leave records dangling, with example ids (0.15.510)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/alert-rules/runs</code></td><td>getAlertRuleRuns</td><td>The last runs of the alert rules, run by the system (0.15.473)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/alert-rules/{id}</code></td><td>updateAlertRule</td><td>Update an alert rule</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/alert-rules/{id}/dry-run</code></td><td>getAlertRuleDryRun</td><td>What an alert rule would send now, nothing is sent (0.15.1478)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/alert-rules/{id}/log</code></td><td>getAlertRuleLog</td><td>The log of one alert rule (0.15.1478)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/api-tokens</code></td><td>getApiTokenSetting</td><td>The API token setting (System Admin only) (0.15.731)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/api-tokens</code></td><td>setApiTokenSetting</td><td>Turn API tokens on or off and set the limits (System Admin, reason, step-up, If-Match, audited) (0.15.731)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/calendars</code></td><td>listCalendars</td><td>Work calendars with weekend days and holidays</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/capacity-plan</code></td><td>getCapacityPlanSettings</td><td>The capacity planning settings (skills, crews, efforts) (0.15.595)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/capacity-plan</code></td><td>setCapacityPlanSettings</td><td>Set the capacity planning settings (reason, step-up, If-Match, audited) (0.15.595)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/change-log</code></td><td>getSettingsChangeLog</td><td>Change log of the Dashboard settings or the Goals settings (0.15.433)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/company-document-types</code></td><td>getCompanyDocumentTypes</td><td>Document types of the companies (label EN/AR, required for company types, alert lead days)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/company-document-types</code></td><td>setCompanyDocumentTypes</td><td>Save the document types (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/company-onboarding-items</code></td><td>getCompanyOnboardingItems</td><td>The onboarding checklist items of the companies (label EN/AR, the company types each applies to)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/company-onboarding-items</code></td><td>setCompanyOnboardingItems</td><td>Save the checklist items (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/company-score</code></td><td>getCompanyScoreSettings</td><td>Weights, adjustment bound and delay ceiling of the company score</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/company-score</code></td><td>setCompanyScoreSettings</td><td>Save the settings (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/company-score/custom-factors</code></td><td>getCompanyScoreCustomFactors</td><td>Custom score factors and the measures they may read</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/company-score/custom-factors</code></td><td>setCompanyScoreCustomFactors</td><td>Save the custom factors (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/contractor-performance</code></td><td>getContractorPerformanceThresholds</td><td>Thresholds of the contractor performance view</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/contractor-performance</code></td><td>setContractorPerformanceThresholds</td><td>Save the thresholds (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/contractor-rules</code></td><td>getContractorRules</td><td>Contractor rules (certificate alert lead time, alert roles, CW Delivery Model, internal team types, closed order statuses)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/contractor-rules</code></td><td>setContractorRules</td><td>Save the contractor rules (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/daily-plan</code></td><td>getDailyPlanSettings</td><td>Settings &gt; My Work &gt; Daily Plan</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/daily-plan</code></td><td>setDailyPlanSettings</td><td>Set the Daily Plan settings</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard</code></td><td>getDashboardSettings</td><td>The dashboard settings, targets, KPI thresholds and cards per tab (0.15.24)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard</code></td><td>setDashboardSettings</td><td>Save the dashboard settings (reason, If-Match, audited, versioned)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard-finance-readers</code></td><td>getDashboardFinanceReaders</td><td>Who sees the restricted financial summary card of the dashboard (0.15.206)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard-finance-readers</code></td><td>setDashboardFinanceReaders</td><td>Switch the financial summary on or off and choose its roles (reason, step-up, If-Match, audited) (0.15.206)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard-target-policy</code></td><td>getDashboardTargetPolicy</td><td>Whether the typed dashboard targets may override the derived ones (0.15.367)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard-target-policy</code></td><td>setDashboardTargetPolicy</td><td>Turn the manual target override on or off (reason, step-up, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard/curve-source</code></td><td>getCurveSource</td><td>Where the dashboard progress curve reads its figures (0.15.1190)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard/curve-source</code></td><td>setCurveSource</td><td>Save where the dashboard progress curve reads its figures (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard/custom-widgets</code></td><td>getCustomWidgets</td><td>The custom metric widgets of the dashboard (0.15.594)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard/custom-widgets</code></td><td>setCustomWidgets</td><td>Save the custom metric widgets (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard/flow</code></td><td>getDashboardFlowSettings</td><td>Flow metrics configuration (0.15.1379)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard/flow</code></td><td>setDashboardFlowSettings</td><td>Save Flow metrics configuration (0.15.1379)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard/forecast-method</code></td><td>getForecastMethod</td><td>The method of the dashboard forecast (0.15.474)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard/forecast-method</code></td><td>setForecastMethod</td><td>Save the method of the dashboard forecast (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard/forecast-window</code></td><td>getForecastWindow</td><td>The number of weeks the dashboard forecast averages (0.15.431)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard/forecast-window</code></td><td>setForecastWindow</td><td>Save the number of weeks the dashboard forecast averages (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard/health-bands</code></td><td>getHealthBands</td><td>The health index bands, green and amber (0.15.435)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard/health-bands</code></td><td>setHealthBands</td><td>Save the health index bands (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard/progress-rag</code></td><td>getProgressRag</td><td>Green and amber thresholds of the progress figures (0.15.432)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard/progress-rag</code></td><td>setProgressRag</td><td>Save the thresholds of the progress figures (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard/snapshot-schedule</code></td><td>getSnapshotSchedule</td><td>The weekday of the weekly dashboard snapshot (0.15.430)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard/snapshot-schedule</code></td><td>setSnapshotSchedule</td><td>Save the weekday of the weekly dashboard snapshot (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dashboard/tab-activities</code></td><td>getTabActivities</td><td>The Project Status activities of the CW and TE dashboard tabs (0.15.1220)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/dashboard/tab-activities</code></td><td>setTabActivities</td><td>Save the activities of the CW and TE dashboard tabs (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/data-quality</code></td><td>getDataQualitySettings</td><td>The Data quality report settings (0.15.538)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/data-quality</code></td><td>setDataQualitySettings</td><td>Set the Data quality report settings (reason, step-up, If-Match, audited) (0.15.538)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/data-reset</code></td><td>getDataReset</td><td>Project data reset (System Admin only)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/data-reset/narrow-options</code></td><td>getDataResetNarrowOptions</td><td>What the reset picker offers for narrowing (System Admin only)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/data-reset/plan</code></td><td>getDataResetPlan</td><td>Dry run of a chosen scope (System Admin only)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/data-reset/requests</code></td><td>requestDataReset</td><td>Request the project data reset (first System Admin)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/data-reset/requests/{request_id}</code></td><td>getDataResetRequest</td><td>One data reset request (progress and result)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/data-reset/requests/{request_id}/approve</code></td><td>approveDataReset</td><td>Approve the request (a second, different System Admin)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/data-reset/requests/{request_id}/archive</code></td><td>makeDataResetArchive</td><td>Make the archive of an approved reset request (async)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/data-reset/requests/{request_id}/archive/download</code></td><td>downloadDataResetArchive</td><td>Download the archive zip of a reset request</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/data-reset/requests/{request_id}/cancel</code></td><td>cancelDataReset</td><td>Cancel the request (either System Admin)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/data-reset/requests/{request_id}/retry-files</code></td><td>retryDataResetFiles</td><td>Move the files still pending after a reset (the database part never runs again)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/data-reset/requests/{request_id}/run</code></td><td>runDataReset</td><td>Start the approved reset (the requester or the approver)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/data-reset/settings</code></td><td>setDataResetSettings</td><td>The request expiry and the backup window of the data reset</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/derive-rules</code></td><td>getDeriveRules</td><td>The cross-register derive rules (0.15.260)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/derive-rules</code></td><td>setDeriveRules</td><td>Save the cross-register derive rules (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/dlp</code></td><td>getDlpSettings</td><td>Defects Liability Period months (CW and TE) with history</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/dlp/versions</code></td><td>publishDlpVersion</td><td>Publish a new DLP version (`dlp.months.cw`, `dlp.months.te`)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/document-marks</code></td><td>getDocumentMarksSetting</td><td>Document types that need a signed copy and a stamped copy</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/document-marks/{code}</code></td><td>setDocumentTypeMarks</td><td>Set whether one document type needs a signed copy and a stamped copy</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/documents-qc</code></td><td>getDocumentsQcSettings</td><td>Documents and QC settings (Q229, Q232) and the scope of the virus scan (Q195)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/documents-qc</code></td><td>setDocumentsQcSettings</td><td>Set the documents and QC settings</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/download-locks</code></td><td>getDownloadLocks</td><td>The download lock categories, templates, uploaded files, generated documents (0.15.193)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/download-locks</code></td><td>setDownloadLocks</td><td>Turn the download locks on or off (System Admin, reason, step-up, If-Match, audited) (0.15.193)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/duplicate-rows</code></td><td>getDuplicateRowsSettings</td><td>How a record that is in an upload file twice is treated (imports.duplicate_rows)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/duplicate-rows</code></td><td>setDuplicateRowsSettings</td><td>Change how a duplicate row in a file is treated (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/expiry-radar</code></td><td>getExpiryRadarSetting</td><td>Expiry radar setting (0.15.640)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/expiry-radar</code></td><td>setExpiryRadarSetting</td><td>Save the expiry radar (0.15.640)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/file-limits</code></td><td>getFileLimits</td><td>The files and exports limits (0.15.2771)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/file-limits</code></td><td>setFileLimits</td><td>Save the files and exports limits (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/finance-budgets</code></td><td>getFinanceBudgets</td><td>The planned budgets (0.15.673)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/finance-budgets</code></td><td>setFinanceBudgets</td><td>Save the planned budgets (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/gecol-order-warnings</code></td><td>getGecolOrderWarnings</td><td>The order warnings of the GECOL register (Q151)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/gecol-order-warnings</code></td><td>setGecolOrderWarnings</td><td>Save the GECOL order warnings (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/goals</code></td><td>getGoals</td><td>The goals and the catalogue of milestone tasks and regions (0.15.160)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/goals</code></td><td>setGoals</td><td>Save the goals (reason, If-Match, audited, versioned)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/guest-access</code></td><td>getGuestAccess</td><td>The guest access setting (System Admin only) (0.15.730)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/guest-access</code></td><td>setGuestAccess</td><td>Turn guest access on or off and set its limits (System Admin, reason, step-up, If-Match, audited) (0.15.730)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/historical-waiver</code></td><td>getHistoricalWaiver</td><td>The one-time historical-load document waiver (Q462)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/historical-waiver</code></td><td>setHistoricalWaiver</td><td>Open or close the historical-load waiver (System Admin only)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/identity</code></td><td>getUiIdentity</td><td>The organization default UI design and whether users may choose their own (0.15.41)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/identity</code></td><td>setUiIdentity</td><td>Set the default design and the personal choice (reason, step-up, If-Match, audited) (0.15.41)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/identity/logo</code></td><td>putUiLogo</td><td>Upload the workspace logo (reason, step-up, If-Match, audited) (0.15.107)</td></tr>
+<tr><td>settings</td><td>PATCH</td><td><code>/settings/identity/logo</code></td><td>setUiLogoEnabled</td><td>Show or hide the workspace logo (reason, step-up, If-Match, audited) (0.15.107)</td></tr>
+<tr><td>settings</td><td>PATCH</td><td><code>/settings/identity/logo/display</code></td><td>setUiLogoDisplay</td><td>Where the logo shows outside the app, the sign-in pages and the browser tab icon (reason, step-up, If-Match, audited) (0.15.232)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/idle-task-alert</code></td><td>getIdleTaskAlertSetting</td><td>Idle-task alert setting</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/idle-task-alert</code></td><td>setIdleTaskAlertSetting</td><td>Set the idle days that alert the lead (default 2 working days)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/imports/match</code></td><td>getImportsMatch</td><td>The score thresholds of the data intake match engine (imports.match)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/imports/match</code></td><td>setImportsMatch</td><td>Change the thresholds (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/imports/match/test</code></td><td>testImportsMatch</td><td>Try written names against the match engine (writes nothing)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/imports/upload-policy</code></td><td>getImportsUploadPolicy</td><td>The upload policy of the imports (imports.upload_policy)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/imports/upload-policy</code></td><td>setImportsUploadPolicy</td><td>Change the upload policy (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/integrations/outbound</code></td><td>getOutbound</td><td>Outbound notifications, the switch and the destinations (0.15.475)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/integrations/outbound/deliveries</code></td><td>listOutboundDeliveries</td><td>The latest 100 deliveries (the log)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/integrations/outbound/destinations</code></td><td>createOutboundDestination</td><td>Add a destination (reason, audited)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/integrations/outbound/destinations/{id}</code></td><td>updateOutboundDestination</td><td>Change a destination (reason, audited)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/integrations/outbound/destinations/{id}/archive</code></td><td>archiveOutboundDestination</td><td>Archive a destination (hidden, never deleted)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/integrations/outbound/enabled</code></td><td>setOutboundEnabled</td><td>Turn outbound sending on or off (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/issue-task-map</code></td><td>listIssueTaskMap</td><td>Task code to issue category and blocker reason (editable map)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/issue-task-map/{task_code}</code></td><td>saveIssueTaskMap</td><td>Set the issue category and blocker reason of a task code</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/job-registry</code></td><td>getJobRegistry</td><td>The scheduler registry (0.15.1097)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/job-registry</code></td><td>setJobRegistry</td><td>Switch a scheduled job on or off (System Admin, reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/kanban-wip</code></td><td>getKanbanWip</td><td>The WIP limits of the sites board (kanban.wip_limits)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/kanban-wip</code></td><td>setKanbanWip</td><td>Change the WIP limits of the sites board (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/library-archive</code></td><td>getLibraryArchiveSetting</td><td>Settings &gt; Documents &gt; Archive (visible cards and their order, default columns, bulk zip limit)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/library-archive</code></td><td>setLibraryArchiveSetting</td><td>Set the Archive cards, default columns and zip limit</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/link-fills</code></td><td>getLinkFills</td><td>The fill rules of the register links, with the declared links and the fields to pick from</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/link-fills</code></td><td>setLinkFills</td><td>Save link fill rules (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/link-triggers</code></td><td>getLinkTriggers</td><td>The link triggers and the declared links with their copyable fields (0.15.488)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/link-triggers</code></td><td>createLinkTrigger</td><td>Declare a link trigger (0.15.488)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/link-triggers/{trigger_id}</code></td><td>updateLinkTrigger</td><td>Change or switch a link trigger (0.15.488)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/link-triggers/{trigger_id}/preview</code></td><td>previewLinkTrigger</td><td>Dry run of a link trigger (0.15.488)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/log-retention</code></td><td>getLogRetention</td><td>Retention of the System Log and the security log</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/log-retention</code></td><td>setLogRetention</td><td>Set the retention days of the System Log and the security log</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/login-page</code></td><td>getLoginPage</td><td>The sign-in page settings (announcement, animation, default language, support links) (0.15.97)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/login-page</code></td><td>setLoginPage</td><td>Set the sign-in page settings (reason, step-up, If-Match, audited) (0.15.97)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/login-page/background/{slot}</code></td><td>getLoginPageBackground</td><td>A background image of the sign-in page (no session) (0.15.828)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/login-page/background/{slot}</code></td><td>putLoginPageBackground</td><td>Upload a background image into a slot (reason, step-up, audited) (0.15.828)</td></tr>
+<tr><td>settings</td><td>PATCH</td><td><code>/settings/login-page/background/{slot}</code></td><td>setLoginPageBackgroundEnabled</td><td>Show or hide a background image (reason, step-up, audited) (0.15.828)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/login-page/public</code></td><td>getLoginPagePublic</td><td>The public sign-in page config (no session) (0.15.97)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/mail-notification-kinds</code></td><td>getMailNotificationKinds</td><td>The notification kinds that are also sent by mail (Q441)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/mail-notification-kinds</code></td><td>setMailNotificationKinds</td><td>Save the mail notification kinds (System Admin, step-up, reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/mail-policy</code></td><td>getMailPolicy</td><td>The mail policy (0.15.261)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/mail-policy</code></td><td>setMailPolicy</td><td>Save the mail policy (System Admin, step-up, reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/nav-layout</code></td><td>getNavLayout</td><td>The shared layout of the side menu</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/nav-layout</code></td><td>setNavLayout</td><td>Save the layout of the side menu, or return to the default (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/new-device-code</code></td><td>getNewDeviceCode</td><td>The new-device email code setting (System Admin only) (0.15.192)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/new-device-code</code></td><td>setNewDeviceCode</td><td>Turn the new-device email code on or off (System Admin, reason, step-up, If-Match, audited) (0.15.192)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/new-device-code/bypass</code></td><td>bypassNewDeviceCode</td><td>Let one account sign in once from any browser without the code (System Admin, reason, step-up, audited) (0.15.192)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/notification-policy</code></td><td>getNotificationPolicy</td><td>Notification policy (switch, timezone, digest, thresholds, type by recipient matrix)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/notification-policy</code></td><td>setNotificationPolicy</td><td>Replace the notification policy</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/notification-policy/catalogue</code></td><td>listNotificationTypes</td><td>Notification types the policy matrix can govern (system-defined, read-only)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/ops-limits</code></td><td>getOpsLimits</td><td>The operational limits, with the value in force and the default of each (0.15.312)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/ops-limits</code></td><td>setOpsLimits</td><td>Change the operational limits (System Admin, reason, step-up, If-Match, audited) (0.15.312)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/partial-credit</code></td><td>getPartialCredit</td><td>Partial credit for in-progress tasks</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/partial-credit</code></td><td>putPartialCredit</td><td>Set partial credit for in-progress tasks</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/party-type-map</code></td><td>getPartyTypeMap</td><td>The Company Type to party type conversion (Settings-managed, LS-5)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/party-type-map</code></td><td>setPartyTypeMap</td><td>Save the Company Type to party type conversion (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/passkeys</code></td><td>getPasskeys</td><td>The passkey setting (0.15.194)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/passkeys</code></td><td>setPasskeys</td><td>Turn passkeys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.194)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/pm-schedules</code></td><td>getPmSchedules</td><td>The preventive-maintenance schedules the caller may see (0.15.161)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/pm-schedules</code></td><td>setPmSchedules</td><td>Save the schedules (reason, If-Match, audited, versioned)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/register-links</code></td><td>listRegisterLinkCatalogue</td><td>The catalogue of the links between registers</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/register-links</code></td><td>saveRegisterLinkCatalogue</td><td>Save the catalogue (the whole list)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/register-rules</code></td><td>listRegisterRules</td><td>The editable rules of the registers and their values</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/register-rules/{register_key}</code></td><td>setRegisterRules</td><td>Change rules of one register</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/register-state</code></td><td>listRegisterStates</td><td>Every register with its enabled and locked state (disabled registers included)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/register-state/{register_key}</code></td><td>setRegisterState</td><td>Enable, disable and lock or unlock a whole register</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/registry</code></td><td>getSettingsRegistry</td><td>The settings registry (0.15.1097, read only)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/scenario-rules</code></td><td>listScenarioRules</td><td>Scenario applicability rules (Q15, Q3, Q2)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/scenario-rules</code></td><td>setScenarioRules</td><td>Replace the scenario applicability rules (step-up, reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/schedules</code></td><td>getSchedules</td><td>The hour of the nightly jobs (0.15.2772)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/schedules</code></td><td>setSchedules</td><td>Save the hour of the nightly jobs (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/schedules/run-now</code></td><td>runScheduleNow</td><td>Run a scheduled job now (reason, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/scope-flags</code></td><td>getScopeFlags</td><td>The workflow scope flags (Settings-managed, LS-6)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/scope-flags</code></td><td>setScopeFlags</td><td>Save the scope flags (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/security-alerts</code></td><td>getSecurityAlertSettings</td><td>Thresholds of the security alert rules</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/security-alerts</code></td><td>setSecurityAlertSettings</td><td>Set the thresholds (closed schema, allowed ranges, reason, If-Match; audited with before and after)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/security-locks</code></td><td>getSecurityLocks</td><td>The admin lock keys, block public sharing and disable export (0.15.190)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/security-locks</code></td><td>setSecurityLocks</td><td>Turn the lock keys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.190)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/security-pages-access</code></td><td>getSecurityPagesAccess</td><td>May the caller open the security settings pages? (0.15.893)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/security-role-access</code></td><td>getSecurityRoleAccess</td><td>The roles allowed to open the security settings pages (0.15.893)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/security-role-access</code></td><td>setSecurityRoleAccess</td><td>Set the roles allowed to open the security settings pages (System Admin, reason, step-up, If-Match, audited) (0.15.893)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/site-merge</code></td><td>mergeSites</td><td>Merge a duplicate site into the site that stays (reason, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/site-merge/preview</code></td><td>getSiteMergePreview</td><td>Preview the merge of a duplicate site into the site that stays (read only)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/sla-master-columns</code></td><td>listSlaMasterColumns</td><td>The 45 SLA sheet columns D:AV and GSDN Workspace task of each (Q14)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/sla-rule-sets</code></td><td>listSlaRuleSets</td><td>SLA rule set versions with who, when and why (newest first)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/sla-rule-sets</code></td><td>createSlaRuleSetDraft</td><td>Create the draft rule set (a copy of the version in force)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/sla-rule-sets/{set_id}</code></td><td>getSlaRuleSet</td><td>One version with its rules (per task, with overrides)</td></tr>
+<tr><td>settings</td><td>PATCH</td><td><code>/settings/sla-rule-sets/{set_id}</code></td><td>updateSlaRuleSetDraft</td><td>Change rules in the draft</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/sla-rule-sets/{set_id}/preview</code></td><td>previewSlaRuleSetPublish</td><td>Dry run, how many open tasks would change due date if the draft were applied to them</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/sla-rule-sets/{set_id}/publish</code></td><td>publishSlaRuleSet</td><td>Publish the draft as a new SLA version</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/sla-rules</code></td><td>listSlaRules</td><td>SLA rules with version history</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/sla-tasks</code></td><td>listSlaTasks</td><td>Every task with its SLA status (set, no SLA by choice, not decided)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/sla-tasks/{task_code}/no-sla</code></td><td>setSlaTaskNoSla</td><td>Record or clear the explicit &quot;this task has no SLA&quot; choice</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/start-checklist</code></td><td>getStartChecklist</td><td>The project start checklist (0.15.660)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/structural-freeze</code></td><td>getStructuralFreeze</td><td>Structural-change freeze (B9)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/structural-freeze</code></td><td>setStructuralFreeze</td><td>Set the freeze window (pilot start to end of the parallel-run month)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/structural-freeze/lift</code></td><td>liftStructuralFreeze</td><td>Lift the freeze (System Admin only)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/structure-policy</code></td><td>getStructurePolicy</td><td>The rules of structure-change proposals (registers.structure_change)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/structure-policy</code></td><td>setStructurePolicy</td><td>Change the rules of structure-change proposals (reason, step-up, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/support-access</code></td><td>getSupportAccess</td><td>The support access setting (System Admin only) (0.15.191)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/support-access</code></td><td>setSupportAccess</td><td>Turn support access on or off and set its limits (System Admin, reason, step-up, If-Match, audited) (0.15.191)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/table-display</code></td><td>getTableDisplaySetting</td><td>Defaults of the Display menu of the site-data tables (0.15.68, W8)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/table-display</code></td><td>setTableDisplaySetting</td><td>Set the defaults of the Display menu (Administration &gt; Settings &gt; Display)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/task-definitions</code></td><td>listTaskDefinitions</td><td>Task definitions (catalogue) with placement in a workflow version</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/task-source-rules</code></td><td>getTaskSourceRules</td><td>The task source rules of the registers, with the registers, their fields and the tasks to pick from</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/task-source-rules</code></td><td>setTaskSourceRules</td><td>Save task source rules (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/team-scope-match</code></td><td>getTeamScopeMatch</td><td>Team specialization / scope match of Procurement (Q97)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/team-scope-match</code></td><td>setTeamScopeMatch</td><td>Replace the team specialization / scope match (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/template-change-notice</code></td><td>getTemplateChangeNotice</td><td>The notice of a new template version (templates.change_notice)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/template-change-notice</code></td><td>setTemplateChangeNotice</td><td>Change the notice of a new template version (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/training-mode</code></td><td>getTrainingMode</td><td>The training mode banner state (0.15.829)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/training-mode</code></td><td>setTrainingMode</td><td>Turn the training mode banner on or off (System Admin, reason, step-up, If-Match, audited) (0.15.829)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/ui-features</code></td><td>getUiFeaturesSetting</td><td>Interface features (avatars, New badge) (0.15.185)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/ui-features</code></td><td>setUiFeaturesSetting</td><td>Set the interface features (Administration &gt; Settings &gt; Screens &gt; Interface)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/view-log</code></td><td>getViewLog</td><td>The who-viewed log rows (System Admin only) (0.15.899)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/view-log-settings</code></td><td>getViewLogSettings</td><td>Which sensitive reads the who-viewed log records (System Admin only) (0.15.899)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/view-log-settings</code></td><td>setViewLogSettings</td><td>Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/warranty-default-months</code></td><td>getWarrantyDefaultMonths</td><td>The default warranty months by contractor and scope (0.15.1366)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/warranty-default-months</code></td><td>setWarrantyDefaultMonths</td><td>Save the default warranty months (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/weight-sets</code></td><td>listWeightSets</td><td>Weight sets (Project Status, health index, delay attribution), also the version history</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/weight-sets</code></td><td>createWeightSetDraft</td><td>Create a draft weight set (a copy of the set in force, or of an older one)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/weight-sets/{set_id}</code></td><td>getWeightSet</td><td>One weight set version with its activities and items</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/weight-sets/{set_id}</code></td><td>replaceWeightSetDraft</td><td>Replace the activities and items of a draft</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/weight-sets/{set_id}/preview</code></td><td>previewWeightSetPublish</td><td>Check the 100% rule and show the effect of the draft on current progress</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/weight-sets/{set_id}/publish</code></td><td>publishWeightSet</td><td>Publish the draft as a new weight set version</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/site-master/columns</code></td><td>listSiteMasterColumns</td><td>Every Site Master column with its display order, band, group, type, list, source, menus and protection (0.15.43, Workflow Studio S2)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/site-master/columns</code></td><td>createSiteMasterColumn</td><td>Add a Site Master column after any column (0.15.43, Workflow Studio S2)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/site-master/columns/{ord}</code></td><td>getSiteMasterColumn</td><td>One Site Master column with its usage (0.15.43, Workflow Studio S2)</td></tr>
+<tr><td>settings</td><td>PATCH</td><td><code>/site-master/columns/{ord}</code></td><td>updateSiteMasterColumn</td><td>Rename, retype, change the list, band, group or place of a Site Master column (0.15.43, Workflow Studio S2)</td></tr>
+<tr><td>settings</td><td>DELETE</td><td><code>/site-master/columns/{ord}</code></td><td>deleteSiteMasterColumn</td><td>Delete an added Site Master column that never held a value (0.15.43, Workflow Studio S2)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/site-master/columns/{ord}/deactivate</code></td><td>deactivateSiteMasterColumn</td><td>Deactivate a Site Master column (0.15.43, Workflow Studio S2)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/site-master/columns/{ord}/reactivate</code></td><td>reactivateSiteMasterColumn</td><td>Reactivate a deactivated Site Master column (0.15.43, Workflow Studio S2)</td></tr>
+<tr><td>settings</td><td>PATCH</td><td><code>/site-master/columns/{ord}/sections</code></td><td>setSiteMasterColumnSections</td><td>Replace the Site Master menus of one Master column (0.15.21, F15)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/site-master/columns/{ord}/type-preview</code></td><td>previewSiteMasterColumnType</td><td>Preview the values that would not convert to another type or list (0.15.43, Workflow Studio S2)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/ui/assets/{key}</code></td><td>getUiAsset</td><td>The bytes of an enabled identity image (0.15.107)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/ui/public/identity</code></td><td>getUiPublicIdentity</td><td>Which public pages show the logo (no session) (0.15.232)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/ui/public/logo/{purpose}</code></td><td>getUiPublicLogo</td><td>The logo image for the sign-in pages or the tab icon (no session) (0.15.232)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/boards/sites</code></td><td>getSitesBoard</td><td>Sites board by milestone (read only)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/boards/tasks</code></td><td>getTasksBoard</td><td>Tasks board by approval state (read only)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/site-drafts</code></td><td>listSiteDrafts</td><td>Site drafts of the caller&#x27;s regions (0.14.0)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/site-drafts/{draft_id}</code></td><td>getSiteDraft</td><td>One site draft (0.14.0)</td></tr>
+<tr><td>sites</td><td>PATCH</td><td><code>/site-drafts/{draft_id}</code></td><td>updateSiteDraft</td><td>Change a draft in entry (L1, 0.14.0)</td></tr>
+<tr><td>sites</td><td>DELETE</td><td><code>/site-drafts/{draft_id}</code></td><td>discardSiteDraft</td><td>Discard a draft in entry (0.14.0)</td></tr>
+<tr><td>sites</td><td>POST</td><td><code>/site-drafts/{draft_id}/decide</code></td><td>decideSiteDraft</td><td>L2 approves or returns a draft (0.14.0)</td></tr>
+<tr><td>sites</td><td>POST</td><td><code>/site-drafts/{draft_id}/submit</code></td><td>submitSiteDraft</td><td>Send a draft to L2 (L1, 0.14.0)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/site-master/sections</code></td><td>getSiteMasterSections</td><td>The Site Master menus and the Master columns of each (0.15.21, F15)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/site-master/sites/{site_id}/sources</code></td><td>getSiteMasterSiteSources</td><td>The value and the source of each Master cell of one site (0.15.35, P1 Master)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/site-master/{menu}/rows</code></td><td>getSiteMasterRows</td><td>The grid rows of one Site Master menu, one page at a time (0.15.21, F15)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/sites</code></td><td>listSites</td><td>Sites with filters and the mini rail</td></tr>
+<tr><td>sites</td><td>POST</td><td><code>/sites</code></td><td>createSite</td><td>Propose a new site (a site draft, 0.14.0, Q460)</td></tr>
+<tr><td>sites</td><td>POST</td><td><code>/sites/workflow-locks</code></td><td>setSitesWorkflowLocks</td><td>Switch the workflow locks of many sites with one reason (0.15.4)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/sites/{site_id}</code></td><td>getSite</td><td>Site detail with pipeline, gates and cluster progress</td></tr>
+<tr><td>sites</td><td>PATCH</td><td><code>/sites/{site_id}</code></td><td>updateSite</td><td>Edit the site&#x27;s custom fields (for example near_airport, Q130)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/sites/{site_id}/admin-edits</code></td><td>listSiteAdminEdits</td><td>Direct admin edits of the site (0.15.7)</td></tr>
+<tr><td>sites</td><td>POST</td><td><code>/sites/{site_id}/admin-edits</code></td><td>adminEditSite</td><td>Edit site data directly as a System Admin (reason and step-up, 0.15.7)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/sites/{site_id}/applicability</code></td><td>getSiteApplicability</td><td>Which tasks of the site apply by scenario, flags and scope exceptions (Q15, Q3, Q2)</td></tr>
+<tr><td>sites</td><td>POST</td><td><code>/sites/{site_id}/applicability/apply</code></td><td>applySiteApplicability</td><td>Set the site&#x27;s tasks N/A or applicable again from the rules (step-up, reason, audited)</td></tr>
+<tr><td>sites</td><td>POST</td><td><code>/sites/{site_id}/change-proposals</code></td><td>proposeSiteChange</td><td>Propose a change to site fields that require approval (Q225) and to the identity of the site (Q473)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/sites/{site_id}/gate-events</code></td><td>listSiteGateEvents</td><td>The history of the site&#x27;s gates, newest first (Q9)</td></tr>
+<tr><td>sites</td><td>POST</td><td><code>/sites/{site_id}/scope-exceptions</code></td><td>approveScopeException</td><td>Approve a scope exception that enables a task the scenario makes N/A (step-up, reason, audited)</td></tr>
+<tr><td>sites</td><td>POST</td><td><code>/sites/{site_id}/scope-exceptions/{exception_id}/revoke</code></td><td>revokeScopeException</td><td>Revoke a scope exception (step-up, reason, audited; never deleted)</td></tr>
+<tr><td>sites</td><td>GET</td><td><code>/sites/{site_id}/tasks</code></td><td>listSiteTasks</td><td>Task grid of a site, grouped by stage (site&#x27;s workflow version)</td></tr>
+<tr><td>sites</td><td>PUT</td><td><code>/sites/{site_id}/workflow-locks</code></td><td>setSiteWorkflowLocks</td><td>Switch the workflow locks of one site (0.15.4)</td></tr>
+<tr><td>staff-registry</td><td>GET</td><td><code>/staff-registry</code></td><td>listStaffRegistry</td><td>List and search the staff registry (admin view, full rows)</td></tr>
+<tr><td>staff-registry</td><td>POST</td><td><code>/staff-registry</code></td><td>createStaffMember</td><td>Add a staff member (admin or delegate)</td></tr>
+<tr><td>staff-registry</td><td>POST</td><td><code>/staff-registry/import</code></td><td>importStaffRegistry</td><td>Upload the TPL-STAFF template (creates an import batch)</td></tr>
+<tr><td>staff-registry</td><td>GET</td><td><code>/staff-registry/visibility</code></td><td>getStaffVisibility</td><td>Field-visibility settings for email and phone</td></tr>
+<tr><td>staff-registry</td><td>PUT</td><td><code>/staff-registry/visibility</code></td><td>setStaffVisibility</td><td>Set who sees email and phone</td></tr>
+<tr><td>staff-registry</td><td>GET</td><td><code>/staff-registry/{employee_id}</code></td><td>getStaffMember</td><td>Hover-card payload for one person</td></tr>
+<tr><td>staff-registry</td><td>PATCH</td><td><code>/staff-registry/{employee_id}</code></td><td>updateStaffMember</td><td>Edit a row or hide fields for this employee</td></tr>
+<tr><td>staff-registry</td><td>POST</td><td><code>/staff-registry/{employee_id}/deactivate</code></td><td>deactivateStaffMember</td><td>Deactivate (never deleted)</td></tr>
+<tr><td>staff-registry</td><td>POST</td><td><code>/staff-registry/{employee_id}/reactivate</code></td><td>reactivateStaffMember</td><td>Reactivate a row</td></tr>
+<tr><td>status-updates</td><td>GET</td><td><code>/sites/{site_id}/weekly-status-draft</code></td><td>getSiteWeeklyStatusDraft</td><td>Weekly status draft of one site, assembled from current data (0.15.825, B5)</td></tr>
+<tr><td>status-updates</td><td>GET</td><td><code>/status-updates</code></td><td>listStatusUpdates</td><td>Weekly status updates (0.4.10, X7)</td></tr>
+<tr><td>status-updates</td><td>POST</td><td><code>/status-updates</code></td><td>createStatusUpdate</td><td>Write this week&#x27;s update (0.4.10, X7)</td></tr>
+<tr><td>status-updates</td><td>GET</td><td><code>/status-updates/region-health</code></td><td>getRegionHealth</td><td>Region health of the current week (0.15.241, item 12)</td></tr>
+<tr><td>status-updates</td><td>PATCH</td><td><code>/status-updates/{update_id}</code></td><td>editStatusUpdate</td><td>Edit an update (0.4.10, X7)</td></tr>
+<tr><td>system</td><td>GET</td><td><code>/admin/deployments</code></td><td>listDeployments</td><td>Deployment log (written by the installer and update.sh after migrating; newest first)</td></tr>
+<tr><td>system</td><td>GET</td><td><code>/admin/job-runs</code></td><td>listJobRuns</td><td>Job run log (every scheduled job run, newest first)</td></tr>
+<tr><td>system</td><td>GET</td><td><code>/admin/log-integrity/runs</code></td><td>listLogIntegrityRuns</td><td>Integrity check runs, newest first (0.12.3, Q171)</td></tr>
+<tr><td>system</td><td>POST</td><td><code>/admin/log-integrity/runs</code></td><td>startLogIntegrityRun</td><td>Check a whole chain as a job with progress (System Admin; audited)</td></tr>
+<tr><td>system</td><td>GET</td><td><code>/admin/log-integrity/runs/{run_id}</code></td><td>getLogIntegrityRun</td><td>One integrity check run (progress and result)</td></tr>
+<tr><td>system</td><td>GET</td><td><code>/admin/mail/outbox</code></td><td>listMailOutbox</td><td>The mail outbox, newest first (no bodies)</td></tr>
+<tr><td>system</td><td>POST</td><td><code>/admin/mail/outbox/{mail_id}/retry</code></td><td>retryMail</td><td>Queue a given-up mail again (System Admin; reason; audited as `mail_retry`)</td></tr>
+<tr><td>system</td><td>GET</td><td><code>/admin/mail/status</code></td><td>getMailStatus</td><td>Mail delivery status (0.12.3, Q167)</td></tr>
+<tr><td>system</td><td>POST</td><td><code>/admin/mail/test</code></td><td>sendTestMail</td><td>Send a test mail to the caller now (System Admin; audited as `mail_test_sent`)</td></tr>
+<tr><td>system</td><td>POST</td><td><code>/client-errors</code></td><td>reportClientError</td><td>Report a caught UI error to the System Log (rate-limited)</td></tr>
+<tr><td>system</td><td>GET</td><td><code>/health</code></td><td>getHealth</td><td>Health for an external monitor (no session; words only)</td></tr>
+<tr><td>system</td><td>GET</td><td><code>/jobs/{job_id}</code></td><td>getJob</td><td>Status of a background job (exports, migrations)</td></tr>
+<tr><td>system-log</td><td>GET</td><td><code>/system-log</code></td><td>listSystemLog</td><td>System/Error Log (12 months, then purged)</td></tr>
+<tr><td>tasks</td><td>PUT</td><td><code>/comments/{comment_id}/reactions</code></td><td>reactToComment</td><td>React to a comment (0.15.247, PM item 18)</td></tr>
+<tr><td>tasks</td><td>DELETE</td><td><code>/comments/{comment_id}/reactions</code></td><td>unreactToComment</td><td>Remove the caller&#x27;s reaction (0.15.247)</td></tr>
+<tr><td>tasks</td><td>PUT</td><td><code>/comments/{comment_id}/resolved</code></td><td>resolveComment</td><td>Mark a comment resolved (0.15.247, PM item 18)</td></tr>
+<tr><td>tasks</td><td>DELETE</td><td><code>/comments/{comment_id}/resolved</code></td><td>unresolveComment</td><td>Open a resolved comment again (0.15.247)</td></tr>
+<tr><td>tasks</td><td>GET</td><td><code>/files/{file_id}/download</code></td><td>downloadFile</td><td>Download a file (audited before streaming)</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/overrides/{override_id}/revert</code></td><td>revertOverride</td><td>Revert an admin override</td></tr>
+<tr><td>tasks</td><td>GET</td><td><code>/settings/comment-threads</code></td><td>getCommentThreadSettings</td><td>The comment thread settings (0.15.833)</td></tr>
+<tr><td>tasks</td><td>PUT</td><td><code>/settings/comment-threads</code></td><td>setCommentThreadSettings</td><td>Change the comment thread settings (System Admin, reason, step-up, If-Match, audited) (0.15.833)</td></tr>
+<tr><td>tasks</td><td>GET</td><td><code>/tasks/{task_id}</code></td><td>getTask</td><td>Task detail (drawer)</td></tr>
+<tr><td>tasks</td><td>PATCH</td><td><code>/tasks/{task_id}</code></td><td>updateTaskEntry</td><td>Save entry data (dates, values, custom fields) at level 1</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/approve</code></td><td>approveTask</td><td>Final approval (level N)</td></tr>
+<tr><td>tasks</td><td>GET</td><td><code>/tasks/{task_id}/checklist</code></td><td>listTaskChecklist</td><td>The checklist of a task (0.15.887, N-067)</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/checklist</code></td><td>addTaskChecklistItem</td><td>Add an item to the checklist of a task (0.15.887, N-067)</td></tr>
+<tr><td>tasks</td><td>PATCH</td><td><code>/tasks/{task_id}/checklist/{item_id}</code></td><td>setTaskChecklistItem</td><td>Tick or untick an item (0.15.887, N-067)</td></tr>
+<tr><td>tasks</td><td>DELETE</td><td><code>/tasks/{task_id}/checklist/{item_id}</code></td><td>removeTaskChecklistItem</td><td>Remove an item from the checklist (0.15.887, N-067)</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/claim</code></td><td>claimTask</td><td>Claim a group-assigned level (any one member)</td></tr>
+<tr><td>tasks</td><td>GET</td><td><code>/tasks/{task_id}/comments</code></td><td>listTaskComments</td><td>Comment thread</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/comments</code></td><td>addTaskComment</td><td>Add a comment (with optional mentions)</td></tr>
+<tr><td>tasks</td><td>GET</td><td><code>/tasks/{task_id}/history</code></td><td>getTaskHistory</td><td>Workflow steps (timeline), including auto-skips and overrides</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/overrides</code></td><td>createOverride</td><td>Admin override on a task (reason and step-up)</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/reject</code></td><td>rejectTask</td><td>Return the task one level back, with a note</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/release</code></td><td>releaseTask</td><td>Release my claim back to the group</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/review</code></td><td>reviewTask</td><td>Pass a review level (levels 2..N-1)</td></tr>
+<tr><td>tasks</td><td>GET</td><td><code>/tasks/{task_id}/slots</code></td><td>listTaskSlots</td><td>The task&#x27;s document slots</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/slots</code></td><td>addTaskSlot</td><td>Add a slot to the task (one more candidate, or a conditional document that applies)</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/slots/suggest</code></td><td>suggestSlotTypes</td><td>Suggest the document slot of each file from its name (multi-file upload)</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/slots/{slot_id}/files</code></td><td>uploadSlotFile</td><td>Upload a file into a document slot (new version if the slot has files)</td></tr>
+<tr><td>tasks</td><td>DELETE</td><td><code>/tasks/{task_id}/slots/{slot_id}/files/{file_id}</code></td><td>withdrawSlotFile</td><td>Withdraw a file from a slot before the task is submitted</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/start</code></td><td>startTask</td><td>Move a Pending task to Ongoing with a start date</td></tr>
+<tr><td>tasks</td><td>POST</td><td><code>/tasks/{task_id}/submit</code></td><td>submitTask</td><td>Submit for review (level 1 done)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/data-hub/summary</code></td><td>getDataHubSummary</td><td>The Data hub landing page, in one call (0.15.311)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/finance-hub/budget</code></td><td>getFinanceBudget</td><td>Planned versus actual cost per site and per contractor (0.15.673)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/finance-hub/outstanding</code></td><td>getFinanceHubOutstanding</td><td>The outstanding-advances money tile of the Finance hub (0.15.1004, B4)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/finance-hub/summary</code></td><td>getFinanceHubSummary</td><td>The Finance hub landing page, in one call (0.15.361)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-aliases</code></td><td>listImportAliases</td><td>The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1)</td></tr>
+<tr><td>templates</td><td>PUT</td><td><code>/import-aliases</code></td><td>saveImportAlias</td><td>Create or change one alias (reason, audited)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-batches</code></td><td>listImportBatches</td><td>Upload batches visible to the caller</td></tr>
+<tr><td>templates</td><td>POST</td><td><code>/import-batches</code></td><td>uploadImportBatch</td><td>Upload a filled template: validate and create a batch</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-batches/limits</code></td><td>getImportLimits</td><td>The size and row limits a template upload is checked against</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-batches/{batch_id}</code></td><td>getImportBatch</td><td>One batch (status and counts follow the rows and the records they created)</td></tr>
+<tr><td>templates</td><td>POST</td><td><code>/import-batches/{batch_id}/decisions</code></td><td>decideImportBatch</td><td>Approve, return or discard: row by row, or all at once</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-batches/{batch_id}/error-report</code></td><td>downloadImportBatchErrorReport</td><td>The refused rows of a batch as an .xlsx to correct and upload again (0365, P4)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-batches/{batch_id}/rows</code></td><td>listImportBatchRows</td><td>Preview: rows with action, diff and errors</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-batches/{batch_id}/sites</code></td><td>listImportBatchSites</td><td>Every site of the batch with its status, warnings and data gaps (0.15.4)</td></tr>
+<tr><td>templates</td><td>POST</td><td><code>/import-batches/{batch_id}/submit</code></td><td>submitImportBatch</td><td>Send the validated batch into the normal flow (L1 Data Entry)</td></tr>
+<tr><td>templates</td><td>POST</td><td><code>/import-batches/{batch_id}/undo</code></td><td>undoImportBatch</td><td>Undo an applied batch (admin override, reversible)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-header-aliases</code></td><td>listImportHeaderAliases</td><td>The column names a register import also accepts (DI-15)</td></tr>
+<tr><td>templates</td><td>PUT</td><td><code>/import-header-aliases</code></td><td>saveImportHeaderAlias</td><td>Create or change one written column name (reason, audited)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-intake</code></td><td>getImportIntake</td><td>The review queue of the data intake (DI-3)</td></tr>
+<tr><td>templates</td><td>POST</td><td><code>/import-intake/decide</code></td><td>decideImportIntake</td><td>Accept or reject staged names (a reason is required)</td></tr>
+<tr><td>templates</td><td>POST</td><td><code>/import-intake/stage</code></td><td>stageImportIntake</td><td>Put written names in the review queue (links nothing)</td></tr>
+<tr><td>templates</td><td>PATCH</td><td><code>/master-import/diffs/{diff_id}</code></td><td>resolveMasterImportDiff</td><td>Record the resolution of one difference (who, when, why)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/master-import/runs</code></td><td>listMasterImportRuns</td><td>Legacy Master imports and reconciliation runs (Q1, Q211)</td></tr>
+<tr><td>templates</td><td>POST</td><td><code>/master-import/runs</code></td><td>uploadLegacyMaster</td><td>Upload the real Site Master (no _tpl): identify, check, compare; nothing is applied</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/master-import/runs/{run_id}</code></td><td>getMasterImportRun</td><td>One run with its structure check and summary</td></tr>
+<tr><td>templates</td><td>POST</td><td><code>/master-import/runs/{run_id}/apply</code></td><td>applyMasterImportRun</td><td>Enter the typed task columns of a run through the normal batch flow</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/master-import/runs/{run_id}/diffs</code></td><td>listMasterImportDiffs</td><td>The comparison report: differences and exceptions of a run (Q211)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/master-import/runs/{run_id}/export</code></td><td>exportMasterImportDiffs</td><td>The comparison report as XLSX (site, field, both values, source, reason, resolution)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/master-import/runs/{run_id}/file</code></td><td>downloadMasterImportFile</td><td>The original file of a run, as uploaded (audited)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/master-import/runs/{run_id}/sites</code></td><td>listMasterImportRunSites</td><td>Every site of the file with its status, warnings and data gaps (0.15.4)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/template-mapping</code></td><td>getTemplateMapping</td><td>The task fields the stream templates and the Master sheet carry (Q207)</td></tr>
+<tr><td>templates</td><td>POST</td><td><code>/template-mapping</code></td><td>saveTemplateMapping</td><td>Test (dry run) or save a change of the template mapping</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/templates</code></td><td>listTemplates</td><td>Approved templates the caller may download or use</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/templates/{template_id}/changes</code></td><td>getTemplateChanges</td><td>What changed between two versions of a template (columns added, removed, renamed)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/templates/{template_id}/download</code></td><td>downloadTemplate</td><td>Download the current version (hidden `_tpl` sheet holds template_id and version)</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/email-change-requests</code></td><td>listEmailChangeRequests</td><td>Email change requests to decide (0.9.2)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/email-change-requests/{request_id}/decide</code></td><td>decideEmailChangeRequest</td><td>Approve or reject an email change (0.9.2)</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/guests</code></td><td>listGuests</td><td>The guest accounts, newest first, with their state (System Admin only) (0.15.730)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/guests</code></td><td>createGuest</td><td>Create a view-only guest account with an end date (System Admin, step-up, reason, rate limited) (0.15.730)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/guests/{user_id}/end</code></td><td>endGuest</td><td>End a guest account now (System Admin, step-up, reason) (0.15.730)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/guests/{user_id}/expiry</code></td><td>extendGuest</td><td>Change the end date of a guest (System Admin, step-up, reason) (0.15.730)</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/me/api-tokens</code></td><td>listApiTokens</td><td>My API tokens, newest first; `?all=1` lists everyone&#x27;s (System Admin) (0.15.731)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/me/api-tokens</code></td><td>createApiToken</td><td>Make a read-only API token with an end date (step-up, reason, rate limited) (0.15.731)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/me/api-tokens/{token_id}/revoke</code></td><td>revokeApiToken</td><td>Stop an API token at once (its owner or a System Admin, reason) (0.15.731)</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/phone-change-requests</code></td><td>listPhoneChangeRequests</td><td>Phone change requests to decide (0.12.6)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/phone-change-requests/{request_id}/decide</code></td><td>decidePhoneChangeRequest</td><td>Approve or reject a phone change (0.12.6)</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/users</code></td><td>listUsers</td><td>Registered employees (everyone who signed in with M365)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users</code></td><td>createLocalUser</td><td>Create a user who signs in with a password (local account, ADR 0012)</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/users/deleted</code></td><td>listDeletedUsers</td><td>Soft-deleted users (B14), newest deletion first</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/users/invitations</code></td><td>listUserInvitations</td><td>Invitations to join (pending, accepted, revoked, expired), newest first</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/invitations</code></td><td>createUserInvitation</td><td>Invite a new person by email, with the role and properties chosen now</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/invitations/{invitation_id}/resend</code></td><td>resendUserInvitation</td><td>Send an invitation again (a new link; the old one stops working)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/invitations/{invitation_id}/revoke</code></td><td>revokeUserInvitation</td><td>Revoke a pending invitation; its link stops working at once</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/users/picker</code></td><td>pickUsers</td><td>Name picker for any active user (id, display name, employee ID only)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/{id}/passkeys/revoke</code></td><td>revokeUserPasskeys</td><td>Revoke every passkey of one account (System Admin, reason, step-up) (0.15.194)</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/users/{user_id}</code></td><td>getUser</td><td>One user with assignments and groups</td></tr>
+<tr><td>users</td><td>PATCH</td><td><code>/users/{user_id}</code></td><td>updateUser</td><td>Change status, display name or employee ID (admin)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/{user_id}/delete</code></td><td>deleteUser</td><td>Soft-delete a user (B14); reversible with restore</td></tr>
+<tr><td>users</td><td>GET</td><td><code>/users/{user_id}/effective-access</code></td><td>getUserEffectiveAccess</td><td>What one person can open today (read-only)</td></tr>
+<tr><td>users</td><td>PUT</td><td><code>/users/{user_id}/org</code></td><td>setUserOrg</td><td>Set a user&#x27;s direct manager and department</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/{user_id}/password-reset</code></td><td>resetUserPassword</td><td>Set a temporary password for a user (local sign-in)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/{user_id}/purge</code></td><td>purgeUser</td><td>Delete a soft-deleted user permanently; the identifiers are freed (0.15.6)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/{user_id}/restore</code></td><td>restoreUser</td><td>Restore a soft-deleted user (B14)</td></tr>
+<tr><td>users</td><td>PUT</td><td><code>/users/{user_id}/two-factor</code></td><td>setUserTwoFactor</td><td>Turn two-factor (TOTP) on or off for a user (0.5.0)</td></tr>
+<tr><td>users</td><td>PUT</td><td><code>/users/{user_id}/two-factor/enforced</code></td><td>setUserTwoFactorEnforced</td><td>Mark or unmark two-factor as enforced by an admin (0.9.2)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/{user_id}/two-factor/enrol-code</code></td><td>issueUserTwoFactorEnrolCode</td><td>Issue a new one-time enrolment code for a user who is waiting for enrolment (0.6.0)</td></tr>
+<tr><td>users</td><td>POST</td><td><code>/users/{user_id}/two-factor/reset</code></td><td>resetUserTwoFactor</td><td>Reset a user&#x27;s two-factor after a lost phone (0.5.0)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/entity-locks</code></td><td>listEntityLocks</td><td>Open locks of the Warehouse and the Daily Plan (0.15.408)</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/entity-locks/columns/{kind}/{field}</code></td><td>lockEntityColumn</td><td>Lock a column for every record of the kind (0.15.408)</td></tr>
+<tr><td>warehouse</td><td>DELETE</td><td><code>/entity-locks/columns/{kind}/{field}</code></td><td>unlockEntityColumn</td><td>Unlock a column (0.15.408)</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/entity-locks/{kind}/{target_id}</code></td><td>lockEntity</td><td>Lock one item, movement, plan or plan row (0.15.408)</td></tr>
+<tr><td>warehouse</td><td>DELETE</td><td><code>/entity-locks/{kind}/{target_id}</code></td><td>unlockEntity</td><td>Unlock one item, movement, plan or plan row (0.15.408)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/config-gaps</code></td><td>getWarehouseConfigGaps</td><td>The owner data still missing (Q107, D58, Q32)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/demand</code></td><td>warehouseDemand</td><td>The material demand of the plan</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/dispatch-status</code></td><td>listSiteDispatch</td><td>TE dispatch of the sites (D6), the Q65 date and the need-based status</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/dispatch-status/{site_id}</code></td><td>getSiteDispatch</td><td>TE dispatch of one site, line by line (shown on the site and in the Warehouse)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/gate-log</code></td><td>listGateLog</td><td>The material gate log</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/warehouse/gate-log</code></td><td>addGateLog</td><td>Log one gate pass</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/item-columns</code></td><td>listWarehouseItemColumns</td><td>Extra columns of the item master (active ones for whoever reads the items; hidden ones too with `include_inactive` for the System Admin or the `fields` delegate)</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/warehouse/item-columns</code></td><td>createWarehouseItemColumn</td><td>Add an extra column to the item master</td></tr>
+<tr><td>warehouse</td><td>PATCH</td><td><code>/warehouse/item-columns/{code}</code></td><td>updateWarehouseItemColumn</td><td>Edit, order or hide an extra column (hiding keeps the values)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/items</code></td><td>listWarehouseItems</td><td>Item master</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/warehouse/items</code></td><td>createWarehouseItem</td><td>Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/items/{item_id}</code></td><td>getWarehouseItem</td><td>One item with need rules</td></tr>
+<tr><td>warehouse</td><td>PATCH</td><td><code>/warehouse/items/{item_id}</code></td><td>updateWarehouseItem</td><td>Edit or deactivate (never deleted)</td></tr>
+<tr><td>warehouse</td><td>DELETE</td><td><code>/warehouse/items/{item_id}</code></td><td>deleteWarehouseItem</td><td>Hide an item (never deleted since 0.15.408)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/items/{item_id}/history</code></td><td>getWarehouseItemHistory</td><td>History of one item (0.15.410)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/materials-flow</code></td><td>getMaterialsFlow</td><td>Materials flow per item, with the differences (0.15.1414)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/movements</code></td><td>listStockMovements</td><td>Stock movements</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/warehouse/movements</code></td><td>createStockMovement</td><td>Create a warehouse document (DN, RN, PL, OPEN or ADJ) with its lines</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/movements/{movement_id}</code></td><td>getStockMovement</td><td>One movement</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/warehouse/movements/{movement_id}/cancel</code></td><td>cancelStockMovement</td><td>Cancel a pending movement and release the reservation</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/warehouse/quarantine-exits</code></td><td>createQuarantineExit</td><td>Take quarantined stock out of quarantine (repaired, written off or returned to the supplier)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/region-vendors</code></td><td>listRegionVendors</td><td>The WL vendor of each region (Setting tblRegionVendor, D58)</td></tr>
+<tr><td>warehouse</td><td>PUT</td><td><code>/warehouse/region-vendors/{region_id}</code></td><td>putRegionVendor</td><td>Set or clear the WL vendor of a region (System Admin or a delegate of warehouse.items.edit for all regions)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/reorder-limits</code></td><td>listReorderLimits</td><td>Items with a reorder limit and whether the available stock is at or under it (contract 0.15.342)</td></tr>
+<tr><td>warehouse</td><td>PUT</td><td><code>/warehouse/reorder-limits/{item_id}</code></td><td>putReorderLimit</td><td>Set or clear the reorder limit of an item (System Admin or a delegate of warehouse.items.edit for all regions)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/rma</code></td><td>listWarehouseRma</td><td>Supplier returns (RMA), newest first (contract 0.15.342)</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/warehouse/rma</code></td><td>createWarehouseRma</td><td>Record a supplier return (needs the warehouse create right). Tracking only, no stock effect</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/rma/prefill</code></td><td>getWarehouseRmaPrefill</td><td>A draft supplier return from the latest returned-to-supplier exit of an item (0.15.1517)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/rma/suppliers</code></td><td>listWarehouseRmaSuppliers</td><td>Active supplier parties for the RMA picker (0.15.1517)</td></tr>
+<tr><td>warehouse</td><td>POST</td><td><code>/warehouse/rma/{rma_id}/status</code></td><td>setWarehouseRmaStatus</td><td>Move a supplier return on (sent, then replaced, credited or rejected, then closed)</td></tr>
+<tr><td>warehouse</td><td>GET</td><td><code>/warehouse/stock</code></td><td>listStockLevels</td><td>On hand, reserved and pending quantities</td></tr>
+<tr><td>workflow</td><td>GET</td><td><code>/workflow/site-migrations</code></td><td>listSiteMigrations</td><td>Site migration log</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/site-migrations/{migration_id}/revert</code></td><td>revertSiteMigration</td><td>Move a site back to its previous version (only if nothing was approved since)</td></tr>
+<tr><td>workflow</td><td>GET</td><td><code>/workflow/version-archive</code></td><td>listWorkflowVersionArchive</td><td>The archived (deleted) workflow versions (0.15.436)</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/version-archive/{id}/restore</code></td><td>restoreWorkflowVersion</td><td>Restore an archived workflow version as it was (0.15.436)</td></tr>
+<tr><td>workflow</td><td>GET</td><td><code>/workflow/versions</code></td><td>listWorkflowVersions</td><td>Workflow definition versions with site counts</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions</code></td><td>createWorkflowDraft</td><td>Create a draft (copy of a published version) for structural changes</td></tr>
+<tr><td>workflow</td><td>GET</td><td><code>/workflow/versions/{version}</code></td><td>getWorkflowVersion</td><td>Full definition of a version (milestones, gates, task placements)</td></tr>
+<tr><td>workflow</td><td>PUT</td><td><code>/workflow/versions/{version}</code></td><td>replaceWorkflowDraft</td><td>Replace the structure of a draft (add, remove, reorder milestones and gates; move tasks)</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/delete</code></td><td>deleteWorkflowVersion</td><td>Delete an old published version after archiving a full snapshot (0.15.436)</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/discard</code></td><td>discardWorkflowDraft</td><td>Discard a draft that no site uses</td></tr>
+<tr><td>workflow</td><td>PATCH</td><td><code>/workflow/versions/{version}/gates/{code}</code></td><td>updateGateLight</td><td>Light change to a gate (names, conditions, SLA, custom fields); applies to gates not yet open</td></tr>
+<tr><td>workflow</td><td>PUT</td><td><code>/workflow/versions/{version}/lock-mode</code></td><td>putWorkflowLockMode</td><td>The sequence lock mode of a draft version (strict or open)</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/migration-preview</code></td><td>previewSiteMigration</td><td>Preview migrating sites to this version (tasks kept, added, retired; date changes; blockers)</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/migrations</code></td><td>migrateSites</td><td>Migrate the previewed sites to this published version (one transaction)</td></tr>
+<tr><td>workflow</td><td>PATCH</td><td><code>/workflow/versions/{version}/milestones/{code}</code></td><td>updateMilestoneLight</td><td>Light change to a milestone (names, custom fields, counts in Project Status); applies at once</td></tr>
+<tr><td>workflow</td><td>PUT</td><td><code>/workflow/versions/{version}/milestones/{code}/task-order</code></td><td>reorderMilestoneTasks</td><td>Reorder the tasks of one milestone</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/publish</code></td><td>publishWorkflowVersion</td><td>Publish a draft (structural change); new sites use it</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/remove</code></td><td>removeWorkflowItem</td><td>Remove a task, milestone or gate (deleted if no site data refers to it, otherwise deactivated)</td></tr>
+<tr><td>workflow</td><td>GET</td><td><code>/workflow/versions/{version}/sla-weight</code></td><td>getWorkflowSlaWeight</td><td>SLA rule and weight of every task of a workflow version</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/tasks</code></td><td>createTaskDefinition</td><td>Add a task inside a milestone of a draft (or of a published version, decision B8)</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/tasks/insert</code></td><td>insertTaskDefinition</td><td>Insert a task into a milestone among existing tasks, with cascade rewiring (decision B8; B9 does not block it)</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/tasks/insert-preview</code></td><td>previewTaskInsert</td><td>Preview the chain affected by inserting a task between existing tasks (nothing is written)</td></tr>
+<tr><td>workflow</td><td>PATCH</td><td><code>/workflow/versions/{version}/tasks/{task_code}</code></td><td>updateTaskDefinition</td><td>Rename EN/AR, counts toward the milestone, deactivate or reactivate, move to another milestone (draft only)</td></tr>
+<tr><td>workflow</td><td>PUT</td><td><code>/workflow/versions/{version}/tasks/{task_code}/closing</code></td><td>setTaskClosing</td><td>Choose (or clear) the task that closes its milestone</td></tr>
+<tr><td>workflow</td><td>PUT</td><td><code>/workflow/versions/{version}/tasks/{task_code}/estimate</code></td><td>putTaskEstimate</td><td>Estimated man-days and planned duration of a task (draft)</td></tr>
+<tr><td>workflow</td><td>PUT</td><td><code>/workflow/versions/{version}/tasks/{task_code}/predecessors</code></td><td>replaceTaskPredecessors</td><td>Replace the predecessors of a task</td></tr>
+<tr><td>workflow</td><td>PUT</td><td><code>/workflow/versions/{version}/tasks/{task_code}/sla-rule</code></td><td>putTaskSlaRule</td><td>Save the base SLA rule of a task (versioned)</td></tr>
+<tr><td>workflow</td><td>POST</td><td><code>/workflow/versions/{version}/tasks/{task_code}/sla-rules/{rule_id}/remove</code></td><td>removeTaskSlaRule</td><td>Delete an SLA rule no task uses, or deactivate it</td></tr>
+<tr><td>workflow</td><td>PUT</td><td><code>/workflow/versions/{version}/tasks/{task_code}/successors</code></td><td>replaceTaskSuccessors</td><td>Replace the successors of a task (the tasks that wait for it)</td></tr>
+<tr><td>workflow</td><td>PUT</td><td><code>/workflow/versions/{version}/tasks/{task_code}/weight</code></td><td>putTaskWeight</td><td>Counts in project weight, weight value and weight group of a task (draft)</td></tr>
+<tr><td>workflow</td><td>GET</td><td><code>/workflow/versions/{version}/weight-totals</code></td><td>getWorkflowWeightTotals</td><td>Weight group totals of a workflow version (live check)</td></tr>
+</tbody></table><script>const q=document.getElementById("q");q.oninput=()=>{const v=q.value.toLowerCase();for(const r of document.querySelectorAll("#b tr"))r.hidden=!r.textContent.toLowerCase().includes(v)}</script></body></html>
