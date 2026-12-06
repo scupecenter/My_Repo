@@ -15,7 +15,7 @@ ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS device_bound boolean NOT NULL
 
 CREATE OR REPLACE FUNCTION session_policy_on_create() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cap integer; ended record;
+DECLARE cap integer; ended record; prev_actor text;
 BEGIN
   -- All sign-in methods use this table. Serialize the count and insert per user,
   -- including when limits are off, so concurrent requests cannot overrun a cap.
@@ -23,6 +23,9 @@ BEGIN
   cap := public.ops_limit('session.max_concurrent');
   NEW.device_bound := public.ops_limit('session.bind_device') = 1;
   IF cap > 0 THEN
+    -- the audit row needs an actor; a sign-in has none yet, so the new session's user acts for this statement only
+    prev_actor := coalesce(current_setting('app.user_id', true), '');
+    PERFORM set_config('app.user_id', NEW.user_id::text, true);
     FOR ended IN
       UPDATE public.user_sessions s
          SET revoked_at = clock_timestamp(), revoked_by = NEW.user_id,
@@ -40,6 +43,7 @@ BEGIN
         NULL, jsonb_build_object('user_id', NEW.user_id, 'replacement_session_id', NEW.id),
         'A new sign-in replaced the oldest live session at the configured cap.');
     END LOOP;
+    PERFORM set_config('app.user_id', prev_actor, true);
   END IF;
   RETURN NEW;
 END $$;
