@@ -14,6 +14,7 @@ info:
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
+    - 0.15.2780 (2026-12-02): settings review item 1, the dashboard thresholds (migration 2780, mirror `db/sql/2780_dashboard_thresholds.sql`). Additive. The setting `dashboard.thresholds` (days before an open risk or issue counts as stale, days ahead an invoice counts as due soon; defaults 30 and 7, the former code values) with `GET`/`PUT /settings/dashboard-thresholds` (`admin.settings`, reason, If-Match, audit `dashboard_thresholds_update`). No table.
     - 0.15.4636 (2026-12-03): DAY1-1 step 2, documentation only: the description of `POST /exports/master` names the system (`master_columns`) as the reference of the Master layout, not a workbook file. No path, schema or behaviour change.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
@@ -14587,6 +14588,56 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Schedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard-thresholds:
+    get:
+      tags: [settings]
+      operationId: getDashboardThresholds
+      summary: The dashboard thresholds (0.15.2780)
+      description: |
+        0.15.2780. The setting `dashboard.thresholds`: `stale_days` (1 to 365, default 30; an open risk or issue unchanged for this many days counts as stale on the dashboard) and `due_soon_days`
+        (1 to 90, default 7; an open invoice due within this many days counts as due soon). `ranges` repeats the default and range of each key. `version` is 0 until the first save and moves on
+        every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardThresholds'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setDashboardThresholds
+      summary: Save the dashboard thresholds (reason, If-Match, audited)
+      description: |
+        0.15.2780. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422 `validation_failed`,
+        code `invalid` or `unknown_key`) name the path. One audit row `dashboard_thresholds_update` with before and after values and the reason. A saved value applies within 30 seconds.
+      x-db-path: admin_save_dashboard_thresholds
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DashboardThresholdsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardThresholds'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -35479,6 +35530,20 @@ components:
         default: {type: integer}
         min: {type: integer}
         max: {type: integer}
+    DashboardThresholdsInput:
+      type: object
+      required: [stale_days, due_soon_days]
+      additionalProperties: false
+      properties:
+        stale_days: {type: integer, minimum: 1, maximum: 365}
+        due_soon_days: {type: integer, minimum: 1, maximum: 90}
+    DashboardThresholdRange:
+      type: object
+      required: [default, min, max]
+      properties:
+        default: {type: integer}
+        min: {type: integer}
+        max: {type: integer}
     FileLimitEnvironment:
       type: object
       required: [key, value, source]
@@ -35506,6 +35571,21 @@ components:
           environment:
             type: array
             items: {$ref: '#/components/schemas/FileLimitEnvironment'}
+    DashboardThresholds:
+      allOf:
+      - {$ref: '#/components/schemas/DashboardThresholdsInput'}
+      - type: object
+        required: [version, updated_at, updated_by, ranges]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+          ranges:
+            type: object
+            required: [stale_days, due_soon_days]
+            properties:
+              stale_days: {$ref: '#/components/schemas/DashboardThresholdRange'}
+              due_soon_days: {$ref: '#/components/schemas/DashboardThresholdRange'}
     OpsLimitItem:
       type: object
       description: '0.15.312. One operational limit.'

@@ -9327,6 +9327,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard-thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The dashboard thresholds (0.15.2780)
+         * @description 0.15.2780. The setting `dashboard.thresholds`: `stale_days` (1 to 365, default 30; an open risk or issue unchanged for this many days counts as stale on the dashboard) and `due_soon_days`
+         *     (1 to 90, default 7; an open invoice due within this many days counts as due soon). `ranges` repeats the default and range of each key. `version` is 0 until the first save and moves on
+         *     every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getDashboardThresholds"];
+        /**
+         * Save the dashboard thresholds (reason, If-Match, audited)
+         * @description 0.15.2780. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422 `validation_failed`,
+         *     code `invalid` or `unknown_key`) name the path. One audit row `dashboard_thresholds_update` with before and after values and the reason. A saved value applies within 30 seconds.
+         */
+        put: operations["setDashboardThresholds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/schedules/run-now": {
         parameters: {
             query?: never;
@@ -26401,6 +26428,15 @@ export interface components {
             min: number;
             max: number;
         };
+        DashboardThresholdsInput: {
+            stale_days: number;
+            due_soon_days: number;
+        };
+        DashboardThresholdRange: {
+            default: number;
+            min: number;
+            max: number;
+        };
         FileLimitEnvironment: {
             key: string;
             value: number;
@@ -26419,6 +26455,16 @@ export interface components {
                 finance_scan_max_rows: components["schemas"]["FileLimitRange"];
             };
             environment: components["schemas"]["FileLimitEnvironment"][];
+        };
+        DashboardThresholds: components["schemas"]["DashboardThresholdsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            ranges: {
+                stale_days: components["schemas"]["DashboardThresholdRange"];
+                due_soon_days: components["schemas"]["DashboardThresholdRange"];
+            };
         };
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
@@ -48413,6 +48459,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Schedules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getDashboardThresholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardThresholds"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDashboardThresholds: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["DashboardThresholdsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardThresholds"];
                 };
             };
             401: components["responses"]["Unauthorized"];
