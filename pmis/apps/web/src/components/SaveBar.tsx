@@ -26,7 +26,7 @@ export function SaveBar({ changes, onSave, onDiscard, busy, needsReason = false,
     onSave(reason.trim());
   };
   return (
-    <div data-testid={testid} className="sui-bar sticky bottom-0 z-30 mt-4 rounded-lg border border-line bg-card shadow-lg">
+    <div data-testid={testid} className="sui-bar sticky bottom-0 z-[45] mt-4 rounded-lg border border-line bg-card shadow-lg">
       {review && (
         <div data-testid={`${testid}-review`} className="max-h-64 space-y-2 overflow-y-auto border-b border-line p-3 text-sm">
           <p className="font-bold">{t('sui.review_title')}</p>
