@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check, ChevronLeft, ChevronRight, Link2, Maximize2, Minimize2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ExternalLink, Link2, Maximize2, Minimize2 } from "lucide-react";
 import {
   createContext,
   useContext,
@@ -26,10 +26,15 @@ const clampW = (w: number) =>
     ),
   );
 
-const Ctx = createContext<{ report: (dirty: boolean) => void; settle: () => void }>({
+const Ctx = createContext<{ report: (dirty: boolean) => void; settle: () => void; guard: (go: () => void) => void }>({
   report: () => {},
   settle: () => {},
+  guard: (go) => go(),
 });
+/** Runs `go` after the unsaved-changes question when the body holds input (the same question as closing or moving to another row). */
+export function useDrawerGuard(): (go: () => void) => void {
+  return useContext(Ctx).guard;
+}
 /** The body calls this the moment its save went through and just before it navigates (to the saved record, for instance): the navigation is then not asked about. */
 export function useDrawerSettled(): () => void {
   return useContext(Ctx).settle;
@@ -57,6 +62,7 @@ export function DrawerFrame({
   testid,
   nav,
   link,
+  trail,
   wide = 560,
   children,
 }: {
@@ -67,6 +73,8 @@ export function DrawerFrame({
   nav?: DrawerNav;
   /** Path (and query) that opens this record again; shows the copy-link button. */
   link?: string;
+  /** R3-25: the records opened one from another in this panel, oldest first (the first is where it started); `onBack` returns one step, `href` opens the shown one in a new tab. */
+  trail?: { labels: string[]; onBack: () => void; href: string };
   wide?: number;
   children: ReactNode;
 }) {
@@ -178,6 +186,7 @@ export function DrawerFrame({
               settle: () => {
                 dirty.current = false;
               },
+              guard,
             }}
           >
             <div className="flex h-full flex-col">
@@ -261,6 +270,24 @@ export function DrawerFrame({
                   </button>
                 </Tip>
               </div>
+              {trail && trail.labels.length > 1 && (
+                <div className="flex items-center gap-2 border-b border-line px-3 py-1 text-xs" data-testid="drawer-trail">
+                  <button type="button" className="btn px-2 py-1" data-testid="drawer-trail-back" onClick={() => guard(trail.onBack)}>
+                    <ChevronLeft size={14} className="rtl:rotate-180" aria-hidden />{t("drawer.back")}
+                  </button>
+                  <ol className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-mute" aria-label={t("drawer.trail")}>
+                    {trail.labels.map((l, k) => (
+                      <li key={k} className="flex min-w-0 items-center gap-1" aria-current={k === trail.labels.length - 1 ? "true" : undefined}>
+                        {k > 0 && <ChevronRight size={12} className="shrink-0 rtl:rotate-180" aria-hidden />}
+                        <span className={`truncate ${k === trail.labels.length - 1 ? "font-semibold text-ink" : ""}`}>{l}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <a href={trail.href} target="_blank" rel="noopener noreferrer" className="btn shrink-0 px-2 py-1" data-testid="drawer-trail-tab">
+                    <ExternalLink size={14} aria-hidden />{t("drawer.open_tab")}
+                  </a>
+                </div>
+              )}
               <div className="min-h-0 flex-1">{children}</div>
             </div>
           </Ctx.Provider>

@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterDefs, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
@@ -28,6 +28,7 @@ import { RegisterActivity } from './RegisterActivity';
 import { DrawerFrame, DrawerTabs, panelProps, useDrawerSettled, useReportDirty } from './DrawerFrame';
 import { DraftBar, useDraft } from './DraftBar';
 import { FollowButton } from './FollowButton';
+import { PeekCtx, PeekLink, type PeekTarget } from './PeekLink';
 import { DocumentsPanel } from './RecordTools';
 import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
@@ -64,7 +65,7 @@ function HlcPurchaseRequest({ record }: { record: RegisterRecord }) {
         <div className="mb-1 flex items-center gap-1 font-semibold"><Link2 size={14} />{t('registers.hlc_pr_title')}</div>
         {d.procurement_record_id ? (
           <>
-            <Link className="font-semibold underline" data-testid="reg-hlc-pr-link" to={`/registers/procurement?record=${d.procurement_record_id}`}>{t('registers.hlc_pr_link', { pr: d.pr_no ?? '' })}</Link>
+            <PeekLink className="font-semibold underline" testid="reg-hlc-pr-link" registerKey="procurement" id={d.procurement_record_id} label={`${t('related.register.procurement', { defaultValue: 'procurement' })}: ${d.pr_no ?? ''}`}>{t('registers.hlc_pr_link', { pr: d.pr_no ?? '' })}</PeekLink>
             <p className="text-mute" data-testid="reg-hlc-pr-approval">{d.hlc_approval_date ? t('registers.hlc_pr_approved', { date: d.hlc_approval_date }) : t('registers.hlc_pr_not_approved')}</p>
           </>
         ) : <p className="text-mute" data-testid="reg-hlc-pr-missing">{t('registers.hlc_pr_missing')}</p>}
@@ -398,7 +399,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             {triageWaiting && <p data-testid="reg-triage-hint">{t('registers.triage_hint')}</p>}
             {!triageWaiting && record.triage?.by && <p className="text-mute" data-testid="reg-triage-by">{t('registers.triage_decision_line', { action: t(`triageState.${triageState}`), name: record.triage.by.display_name, date: record.triage.at ?? '' })}</p>}
             {record.triage?.note && <p className="mt-1 whitespace-pre-line text-mute" data-testid="reg-triage-note">{record.triage.note}</p>}
-            {record.triage?.duplicate_of && <Link className="mt-1 inline-block font-semibold underline" data-testid="reg-triage-dup" to={`/registers/${key}?record=${record.triage.duplicate_of}`}>{t('registers.triage_duplicate_of')}</Link>}
+            {record.triage?.duplicate_of && <PeekLink className="mt-1 inline-block font-semibold underline" testid="reg-triage-dup" registerKey={key} id={record.triage.duplicate_of} label={t('registers.triage_duplicate_of')}>{t('registers.triage_duplicate_of')}</PeekLink>}
             {triageWaiting && act('triage') && (
               <div className="mt-2 flex flex-wrap gap-2">
                 <button className="btn btn-primary" data-testid="triage-accept" disabled={busy} onClick={() => triageRun('accept')}><Check size={16} />{t('registers.triage_accept')}</button>
@@ -620,11 +621,32 @@ export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: R
   const copyOf = duplicateSource(def.register_key, recordId);
   // a copy is only for the form it was started for: opening anything else drops it
   useEffect(() => { if (!isNew) clearDuplicateSource(); }, [isNew]);
+  // R3-25 (LH-10): a record named by this one opens in the same panel; the trail keeps the way back. It starts again whenever the drawer opens another record.
+  const [trail, setTrail] = useState<PeekTarget[]>([]);
+  const trailFor = `${def.register_key}/${recordId ?? ''}`;
+  const [trailOf, setTrailOf] = useState(trailFor);
+  if (trailOf !== trailFor) { setTrailOf(trailFor); setTrail([]); }
+  const defs = useRegisterDefs();
+  const peek = trail.length > 0 ? trail[trail.length - 1] : null;
+  const peekDef = peek ? defs.data?.find((d) => d.register_key === peek.key) : undefined;
+  const peekQ = useRegisterRecord(peek?.key ?? '', peek?.id ?? null);
+  const here = t(`related.register.${def.register_key}`, { defaultValue: def.register_key });
+  const onPeek = (p: PeekTarget) => setTrail((tr) => (tr.length > 0 && tr[tr.length - 1].id === p.id ? tr : [...tr, p]));
+  const shownKey = peek?.key ?? def.register_key;
+  const shownId = peek?.id ?? recordId;
   return (
-    <DrawerFrame name="register" testid="register-drawer" link={recordId && !isNew ? `${window.location.pathname}?record=${recordId}` : undefined} wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
-      {isNew ? <RegisterRecordBody key={copyOf ? `copy-${copyOf.id}` : 'new'} def={def} record={null} copyOf={copyOf} onCreated={onOpen} />
-        : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} />
-          : <div className="p-4"><Dialog.Title className="font-bold">{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title></div>}
+    <DrawerFrame name="register" testid="register-drawer" link={shownId && !isNew ? (peek ? `/registers/${shownKey}?record=${shownId}` : `${window.location.pathname}?record=${shownId}`) : undefined} wide={640} open={!!recordId} onClose={onClose}
+      nav={nav && !isNew && !peek ? { ids: nav, current: recordId, onGo: onOpen } : undefined}
+      trail={peek ? { labels: [here, ...trail.map((x) => x.label)], onBack: () => setTrail((tr) => tr.slice(0, -1)), href: `/registers/${peek.key}?record=${peek.id}` } : undefined}>
+      <PeekCtx.Provider value={isNew ? null : onPeek}>
+        {peek
+          ? (peekQ.data && peekDef
+            ? <RegisterRecordBody key={`peek-${peekQ.data.id}`} def={peekDef} record={peekQ.data} onCreated={onOpen} />
+            : <div className="p-4"><Dialog.Title className="font-bold">{peekQ.isError || (defs.data && !peekDef) ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title></div>)
+          : isNew ? <RegisterRecordBody key={copyOf ? `copy-${copyOf.id}` : 'new'} def={def} record={null} copyOf={copyOf} onCreated={onOpen} />
+            : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} />
+              : <div className="p-4"><Dialog.Title className="font-bold">{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title></div>}
+      </PeekCtx.Provider>
     </DrawerFrame>
   );
 }
