@@ -160,7 +160,7 @@ function Edit({ id, onClose }: { id: string | null; onClose: () => void }) {
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="doc-blank">
           <b>{t('docs.lib.blank_form')}</b>
           {item.data?.doc.blank_form_file_id ? <button type="button" className="text-link hover:underline" data-testid="doc-blank-download" onClick={() => void downloadDocument(item.data!.doc.blank_form_file_id as string)}>{t('docs.lib.blank_download')}</button> : <span className="text-mute">{t('docs.lib.blank_none')}</span>}
-          <button type="button" className="btn ms-auto text-sm" data-testid="doc-blank-upload" disabled={blankForm.isPending} onClick={() => file.current?.click()}><Upload size={12} />{t('docs.lib.blank_upload')}</button>
+          <button type="button" className="btn ms-auto text-sm" data-testid="doc-blank-upload" aria-busy={blankForm.isPending || undefined} disabled={blankForm.isPending} onClick={() => file.current?.click()}><Upload size={12} />{t('docs.lib.blank_upload')}</button>
           <input ref={file} type="file" className="sr-only" data-testid="doc-blank-input" accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) blankForm.mutate({ id, version: item.data!.etag, file: f, reason: t('docs.lib.blank_reason') }, { onSuccess: () => toast(t('settings.audited')), onError: () => toast(t('docs.lib.blank_failed'), 'err') }); }} />
         </div>

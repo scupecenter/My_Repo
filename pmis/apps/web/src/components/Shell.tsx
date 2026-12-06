@@ -31,6 +31,7 @@ import { PALETTE_HIDDEN_KEY, sanitizeUiNav, withoutHidden, type UiNav } from '@/
 import { useUpdateMyProfile } from '@/api/profile';
 import { applyBrand } from '@/lib/brands';
 import { ExportDialog } from './ExportDialog';
+import { NavProgress } from './NavProgress';
 import { CommandPalette } from './CommandPalette';
 import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
@@ -324,6 +325,7 @@ function ShellFrame() {
         </header>}
         {HYBRID && <div role="status" data-testid="hybrid-banner" className="border-b border-line bg-waitBg px-4 py-1 text-xs text-waitInk">{t('hybrid.banner')}</div>}
         <RouteAnnouncer />
+        <NavProgress />
         <AutoHints />
         <PageTitle />
         <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${barOn ? 'pb-24 md:pb-6' : ''}`}><Outlet context={{ items: sideItems }} /></main>

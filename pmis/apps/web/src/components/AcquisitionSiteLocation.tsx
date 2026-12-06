@@ -45,7 +45,7 @@ export function AcquisitionSiteLocation({ siteId, data }: { siteId: string; data
           {confirm && <p className="text-waitInk" data-testid="acq-location-confirm">{t('acqLocation.confirm')}</p>}
           <div className="flex gap-2">
             {confirm && <button type="button" className="btn" data-testid="acq-location-cancel" onClick={() => setConfirm(false)}>{t('acqLocation.cancel')}</button>}
-            <button type="button" className="btn btn-primary" data-testid="acq-location-send" disabled={propose.isPending} onClick={send}>{empty ? t('acqLocation.fill') : t('acqLocation.replace')}</button>
+            <button type="button" className="btn btn-primary" data-testid="acq-location-send" aria-busy={propose.isPending || undefined} disabled={propose.isPending} onClick={send}>{empty ? t('acqLocation.fill') : t('acqLocation.replace')}</button>
           </div>
         </div>
       ) : <button type="button" className="btn" data-testid="acq-location-ask" onClick={() => setConfirm(true)}>{t('acqLocation.differs')}</button>}

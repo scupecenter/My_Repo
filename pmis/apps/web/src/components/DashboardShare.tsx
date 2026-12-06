@@ -6,6 +6,7 @@ import { useCreateShareLink, useResolveShareLink, useRevokeShareLink, useShareLi
 import { Dashboard } from '@/pages/Dashboard';
 import { useToast } from '@/components/Toast';
 
+import { LoadingSkeleton } from '@/components/States';
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
 const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
 
@@ -62,7 +63,7 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
                 </label>
                 <div className="flex justify-end gap-2">
                   <button className="btn" data-testid="dashshare-cancel" onClick={close}>{t('common.cancel')}</button>
-                  <button className="btn btn-primary" data-testid="dashshare-create" disabled={reason.trim().length < 3 || create.isPending} onClick={submit}>{t('dashshare.create')}</button>
+                  <button className="btn btn-primary" data-testid="dashshare-create" aria-busy={create.isPending || undefined} disabled={reason.trim().length < 3 || create.isPending} onClick={submit}>{t('dashshare.create')}</button>
                 </div>
               </>
             ) : (
@@ -101,7 +102,7 @@ export function SharedDashboard() {
     }
   }, [q.data, setSp]);
 
-  if (q.isLoading) return <p className="p-4" data-testid="shared-loading">{t('common.loading')}</p>;
+  if (q.isLoading) return <LoadingSkeleton rows={3} testid="shared-loading" />;
   if (q.isError) {
     const status = (q.error as { status?: number })?.status;
     return (
@@ -141,7 +142,7 @@ export function ShareLinksCard() {
     <section className="card space-y-3 p-4" data-testid="dsettings-shares">
       <h2 className="font-semibold">{t('dashshare.settings_title')}</h2>
       <p className="text-sm text-mute">{t('dashshare.settings_hint')}</p>
-      {links.isLoading && <p data-testid="dsettings-shares-loading">{t('common.loading')}</p>}
+      {links.isLoading && <LoadingSkeleton rows={3} testid="dsettings-shares-loading" />}
       {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
       {links.data && links.data.length > 0 && (
         <table className="w-full text-sm" data-testid="dsettings-shares-table">
@@ -181,7 +182,7 @@ export function ShareLinksCard() {
             <div className="flex justify-end gap-2">
               <button className="btn" data-testid="dashshare-revoke-cancel" onClick={() => setAsk(null)}>{t('common.cancel')}</button>
               <button
-                className="btn btn-primary" data-testid="dashshare-revoke-confirm" disabled={reason.trim().length < 3 || revoke.isPending}
+                className="btn btn-primary" data-testid="dashshare-revoke-confirm" aria-busy={revoke.isPending || undefined} disabled={reason.trim().length < 3 || revoke.isPending}
                 onClick={() => revoke.mutate({ id: ask.id, reason: reason.trim() }, { onSuccess: () => setAsk(null), onError: () => toast(t('dashshare.revoke_failed')) })}
               >{t('dashshare.revoke')}</button>
             </div>

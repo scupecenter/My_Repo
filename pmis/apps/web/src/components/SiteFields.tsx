@@ -68,7 +68,7 @@ export function SiteFields({ site }: { site: SiteDetail }) {
           <span className="text-mute">{t('siteFields.propose_note', { field: label(fields.find((f) => f.code === draft.code)!), value: show(draft.value) })}</span>
           <input className="input min-w-[16rem] flex-1" aria-label={t('siteFields.reason')} placeholder={t('siteFields.reason')} data-testid="site-field-proposal-reason"
             value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} />
-          <button className="btn btn-primary" data-testid="site-field-proposal-send" disabled={!draft.reason.trim() || propose.isPending} onClick={send}>{t('siteFields.propose')}</button>
+          <button className="btn btn-primary" data-testid="site-field-proposal-send" aria-busy={propose.isPending || undefined} disabled={!draft.reason.trim() || propose.isPending} onClick={send}>{t('siteFields.propose')}</button>
           <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>
         </div>
       )}

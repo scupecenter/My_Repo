@@ -74,7 +74,7 @@ export function CodeStep({ onDone, onBack, onExpired }: { onDone: () => void; on
           </div>
         : <CodeField id="two-factor-code" value={code} onChange={setCode} autoFocus />}
       {err && <p role="alert" data-testid="two-factor-error" className="text-lateInk">{err}</p>}
-      <button className="btn btn-accent w-full" type="submit" data-testid="two-factor-submit" disabled={verify.isPending || !ready}>{t('twoFactor.login_submit')}</button>
+      <button className="btn btn-accent w-full" type="submit" data-testid="two-factor-submit" aria-busy={verify.isPending || undefined} disabled={verify.isPending || !ready}>{t('twoFactor.login_submit')}</button>
       <PasskeyButton onDone={onDone} onExpired={onExpired} />
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <button type="button" className="text-accent underline" data-testid="two-factor-toggle" onClick={() => { setRecovery(!recovery); setErr(''); }}>{recovery ? t('twoFactor.use_code') : t('twoFactor.use_recovery')}</button>
@@ -110,7 +110,7 @@ export function DeviceCodeStep({ onDone, onBack, onExpired }: { onDone: () => vo
       <p className="text-mute">{t('devicecode.body')}</p>
       <CodeField id="device-code" value={code} onChange={setCode} label={t('devicecode.label')} hint={t('devicecode.hint')} autoFocus />
       {err && <p role="alert" data-testid="device-code-error" className="text-lateInk">{err}</p>}
-      <button className="btn btn-accent w-full" type="submit" data-testid="device-code-submit" disabled={verify.isPending || !ready}>{t('twoFactor.login_submit')}</button>
+      <button className="btn btn-accent w-full" type="submit" data-testid="device-code-submit" aria-busy={verify.isPending || undefined} disabled={verify.isPending || !ready}>{t('twoFactor.login_submit')}</button>
       <div className="text-sm"><button type="button" className="text-mute underline" data-testid="device-code-back" onClick={onBack}>{t('twoFactor.login_back')}</button></div>
     </form>
   );
@@ -239,7 +239,7 @@ export function EnrolFlow({ onDone, onExpired }: { onDone: () => void; onExpired
           <p className="mt-1 text-xs text-mute">{t('twoFactor.enrol_code_hint')}</p>
           {err && <p role="alert" data-testid="enrol-admin-code-error" className="mt-1 text-sm text-lateInk">{err}</p>}
         </div>
-        <button className="btn btn-accent w-full" type="submit" data-testid="enrol-admin-code-submit" disabled={start.isPending || !enrolCodeComplete(enrolCode)}>{t('twoFactor.enrol_code_submit')}</button>
+        <button className="btn btn-accent w-full" type="submit" data-testid="enrol-admin-code-submit" aria-busy={start.isPending || undefined} disabled={start.isPending || !enrolCodeComplete(enrolCode)}>{t('twoFactor.enrol_code_submit')}</button>
       </form>
     );
   }
@@ -256,7 +256,7 @@ export function EnrolFlow({ onDone, onExpired }: { onDone: () => void; onExpired
       {state === 'failed' && <p role="alert" className="text-sm text-lateInk">{t('twoFactor.copy_failed')}</p>}
       <p className="text-sm">{t('twoFactor.enrol_step3')}</p>
       <CodeField id="enrol-code" value={code} onChange={setCode} error={err} />
-      <button className="btn btn-accent w-full" type="submit" data-testid="enrol-submit" disabled={confirm.isPending || !codeComplete(code)}>{t('twoFactor.confirm')}</button>
+      <button className="btn btn-accent w-full" type="submit" data-testid="enrol-submit" aria-busy={confirm.isPending || undefined} disabled={confirm.isPending || !codeComplete(code)}>{t('twoFactor.confirm')}</button>
     </form>
   );
 }

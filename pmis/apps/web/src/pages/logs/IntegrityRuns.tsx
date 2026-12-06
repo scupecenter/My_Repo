@@ -23,8 +23,8 @@ export function IntegrityRuns() {
     <div data-testid="page-integrity" className="space-y-3">
       <PageHeader title={t('nav.logs.integrity')} subtitle={t('integ.subtitle')} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-accent" data-testid="integ-start-audit" disabled={start.isPending} onClick={() => go('audit')}><ShieldCheck size={14} />{t('integ.check_audit')}</button>
-        <button className="btn" data-testid="integ-start-security" disabled={start.isPending} onClick={() => go('security')}><ShieldCheck size={14} />{t('integ.check_security')}</button>
+        <button className="btn btn-accent" data-testid="integ-start-audit" aria-busy={start.isPending || undefined} disabled={start.isPending} onClick={() => go('audit')}><ShieldCheck size={14} />{t('integ.check_audit')}</button>
+        <button className="btn" data-testid="integ-start-security" aria-busy={start.isPending || undefined} disabled={start.isPending} onClick={() => go('security')}><ShieldCheck size={14} />{t('integ.check_security')}</button>
       </div>
       {start.isError && <p role="alert" className="text-sm text-lateInk" data-testid="integ-error">{errText(start.error, t)}</p>}
       {q.isLoading ? <LoadingSkeleton /> : (
