@@ -9,7 +9,7 @@ import { DbService } from "../db/db.service";
 import { MailService } from "../mail/mail.service";
 import { RegistersService } from "../registers/registers.service";
 import {
-  clientErrorSchema, gap2OpsPutSchema, holdSchema, reasonSchema, sandboxCreateSchema, subscriptionSchema,
+  gap2OpsPutSchema, holdSchema, reasonSchema, sandboxCreateSchema, subscriptionSchema,
   type Gap2OpsConfig,
 } from "./gap2-ops.schema";
 
@@ -187,41 +187,6 @@ export class Gap2OpsService {
     const run = await this.recordRun("report_delivery", `report_delivery:${scheduleId}:${day}`,
       { subscribers: active.length }, { mailed });
     return { schedule_id: scheduleId, subscribers: active.length, mailed, deduped: !run.created };
-  }
-
-  /** GAP2-15: client-error aggregation + threshold alert to System Admins. */
-  async reportClientError(raw: unknown) {
-    const b = parse(clientErrorSchema, raw);
-    const r = await this.one<{ id: string; occurrences: number; alert_due: boolean }>(Prisma.sql`
-      SELECT gap2_client_error_report(${b.fingerprint}::text, ${b.message}::text, ${b.stack ?? null}::text, ${b.path ?? null}::text) AS j`);
-    if (r.alert_due) {
-      const admins = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-        SELECT u.id::text AS id FROM users u
-        JOIN group_members gm ON gm.user_id = u.id
-        JOIN groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
-        WHERE u.status = 'active'`);
-      for (const a of admins) {
-        await this.mail.sendToUser(a.id, {
-          kind: "gap2.client_error_alert",
-          subject: `Client error alert: ${b.message.slice(0, 120)}`,
-          text: `A client error reached the alert threshold (${r.occurrences} occurrences).\nPath: ${b.path ?? "-"}\nFingerprint: ${b.fingerprint}`,
-          dedupKey: `gap2-client-error:${r.id}:${a.id}:${new Date().toISOString().slice(0, 10)}`,
-        });
-      }
-      await this.recordRun("client_error_alert", `client_error_alert:${r.id}:${new Date().toISOString().slice(0, 10)}`,
-        { fingerprint: b.fingerprint }, { occurrences: r.occurrences, admins: admins.length });
-    }
-    return r;
-  }
-
-  async clientErrors() {
-    await this.access.requireAdmin("admin.settings", "view");
-    return this.one(Prisma.sql`SELECT gap2_client_errors_json() AS j`);
-  }
-
-  async ackClientError(id: string, raw: unknown) {
-    const b = parse(reasonSchema, raw);
-    return this.one(Prisma.sql`SELECT gap2_client_error_ack(${id}::uuid, ${b.reason}::text) AS j`);
   }
 
   /** GAP2-17: settings sandbox draft -> test -> promote/reject. */

@@ -1,11 +1,10 @@
 {
   "gap2ops": {
     "title": "Operations automation",
-    "note": "Auto purchase requests, auto PM work orders, report subscriptions, client-error alerting, settings sandbox and retention/legal deletion. Every switch defaults off; runs create drafts only.",
+    "note": "Auto purchase requests, auto PM work orders, report subscriptions, settings sandbox and retention/legal deletion. Every switch defaults off; runs create drafts only.",
     "auto_po": "Warehouse: auto purchase requests from low stock",
     "auto_wo": "Preventive maintenance: auto work orders",
     "subscriptions": "Report subscriptions",
-    "client_errors": "Client-error alerting",
     "sandbox": "Settings sandbox (test before apply)",
     "retention": "Retention and legal deletion",
     "enabled": "Enabled",
@@ -16,9 +15,6 @@
     "pm_profiles": "PM profiles (JSON: schedule_id, auto_generate, checklist EN/AR, spare_parts)",
     "max_subscribers": "Maximum subscribers",
     "sub_count": "{{n}} subscriptions",
-    "threshold": "Alert threshold (occurrences)",
-    "window": "Window (minutes)",
-    "ack": "Acknowledge",
     "require_test": "Require test before promote",
     "test": "Test",
     "promote": "Promote",

@@ -32,12 +32,6 @@ export const gap2OpsConfigSchema = z.object({
     enabled: z.boolean(),
     max_subscribers: z.number().int().min(1).max(200),
   }).strict(),
-  client_error_alert: z.object({
-    enabled: z.boolean(),
-    threshold: z.number().int().min(1).max(1000),
-    window_minutes: z.number().int().min(1).max(10080),
-    cooldown_minutes: z.number().int().min(0).max(43200),
-  }).strict(),
   settings_sandbox: z.object({
     enabled: z.boolean(),
     require_test_before_promote: z.boolean(),
@@ -62,13 +56,6 @@ export const gap2OpsPutSchema = z.object({
 }).strict();
 
 export const reasonSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
-
-export const clientErrorSchema = z.object({
-  fingerprint: z.string().trim().min(8).max(128),
-  message: z.string().trim().min(1).max(500),
-  stack: z.string().max(4000).nullable().optional(),
-  path: z.string().max(300).nullable().optional(),
-}).strict();
 
 export const subscriptionSchema = z.object({
   schedule_id: z.string().trim().min(1).max(80),

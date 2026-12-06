@@ -53,23 +53,6 @@ export class Gap2OpsController {
     return this.svc.deliverReport(scheduleId, body);
   }
 
-  @Post("gap2/client-errors")
-  @HttpCode(202)
-  reportClientError(@Body() body: unknown) {
-    return this.svc.reportClientError(body);
-  }
-
-  @Get("settings/client-errors")
-  clientErrors() {
-    return this.svc.clientErrors();
-  }
-
-  @Post("settings/client-errors/:id/ack")
-  @HttpCode(200)
-  ackClientError(@Param("id") id: string, @Body() body: unknown) {
-    return this.svc.ackClientError(id, body);
-  }
-
   @Get("settings/sandbox")
   sandboxList() {
     return this.svc.sandboxList();

@@ -367,6 +367,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
+| gap2_runs | KEEP | Operations-automation run journal (migration 9121): dedupe key, payload and result of auto PO/WO, report delivery, sandbox promote and retention runs. Evidence, append-only, never deleted by a reset. |
+| gap2_report_subscriptions | KEEP | Report subscriptions (9121): extra recipients per scheduled export. Configuration. |
+| gap2_sandbox_drafts | KEEP | Settings-sandbox drafts (9121): proposed value, base version, test result and promote/reject state for allow-listed keys. Configuration in progress and its evidence. |
+| gap2_retention_holds | KEEP | Retention legal holds (9121): type, entity, reason and place/release history. Holds are released, never deleted. |
+| gap2_deletion_queue | KEEP | Retention deletion queue (9121): due rows, grace state, snapshot before legal deletion and its outcome. Evidence, never deleted by a reset. |
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |

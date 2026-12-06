@@ -892,9 +892,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/report-subscriptions'], // 9121
   ['post', '/settings/report-subscriptions'], // 9121
   ['post', '/settings/report-subscriptions/:scheduleId/deliver'], // 9121
-  ['post', '/gap2/client-errors'], // 9121
-  ['get', '/settings/client-errors'], // 9121
-  ['post', '/settings/client-errors/:id/ack'], // 9121
   ['get', '/settings/sandbox'], // 9121
   ['post', '/settings/sandbox'], // 9121
   ['post', '/settings/sandbox/:id/test'], // 9121

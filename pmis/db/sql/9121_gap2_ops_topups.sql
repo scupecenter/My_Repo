@@ -3,7 +3,8 @@
 -- it in Settings > Data > Operations automation and a person (or the existing job runner calling the same
 -- doors) triggers a run. No permission key, role or grant is widened: writes need admin.settings edit for
 -- all regions (calc_require_admin), legal deletion additionally needs a fresh step-up, and the client-error
--- receiver needs any signed-in session (rate limited in the API) exactly like the existing client-error door.
+-- receiver is NOT here: the canonical client-error receiver is #3422 (POST /client-errors, migration 9113);
+-- this PR's duplicate receiver was removed in the auditor fix, so there is exactly one receiver.
 --
 --   GAP2-12 warehouse: reorder points + low-stock list already exist (warehouse_reorder_limits); this adds the
 --     settings + deduped run journal for auto draft purchase requests grouped by preferred supplier.
@@ -11,22 +12,26 @@
 --     (auto-generate flag, per-visit checklist EN/AR, spare parts) in the settings and the run journal.
 --   GAP2-14 reports: builder + saved filters + scheduled exports already exist; this adds subscriptions
 --     (extra recipients per scheduled export) with delivery journal.
---   GAP2-15 client errors: ErrorBoundary + receiver already exist/carried; this adds aggregation by
---     fingerprint, threshold alerting settings and an admin list/ack.
+--   GAP2-15 client errors: covered by the canonical receiver in #3422 (9113); no duplicate receiver,
+--     table, settings or alerting is added here.
 --   GAP2-17 settings sandbox: draft -> test (dry-run diff, writes nothing) -> promote (version-checked,
---     audited) for allow-listed setting keys, with reject. Promotion never bypasses the target door's rules:
---     only 'gap2.ops' and 'pm.schedules' are allow-listed and the stored value keeps its version envelope.
+--     audited) for allow-listed setting keys, with reject. Promotion never writes the settings table
+--     directly and never bypasses the target door's rules: only 'gap2.ops' and 'pm.schedules' are
+--     allow-listed (checked again in gap2_sandbox_promote) and each is applied through its own setter
+--     (admin_save_gap2_ops / admin_save_pm_schedules) with the draft's base version.
 --   GAP2-18 retention: per-type policy (register_key, retain_days, action hide|delete), legal holds scoped to
 --     retention deletion (in addition to, never replacing, the file/site legal hold of #1551: when that
 --     table exists it is checked too), a deletion queue with grace days, snapshot-before-delete and audit.
 --
--- Tables are RLS enabled+forced with no policy and no app grant: only the SECURITY DEFINER doors below
--- (owner pmis_definer) touch them, and pmis_app only executes the doors. Run/hold history is append-only
--- by trigger. Data reset: these are operational journals/config, KEEP (like legal_holds in #1551).
+-- Tables are RLS enabled+forced with a pmis_definer-only policy and no app grant: only the SECURITY
+-- DEFINER doors below (owner pmis_definer) touch them, and pmis_app only executes the doors. Run/hold
+-- history is append-only by trigger. Data reset: these five tables are operational journals/config,
+-- KEEP rows in data_reset_plan() (patched below, with pmis_reset_owner grants, data-reset.md rows and
+-- rls-allowlist rows), like legal_holds in #1551.
 
 CREATE TABLE IF NOT EXISTS public.gap2_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  kind text NOT NULL CHECK (kind IN ('auto_po','auto_wo','report_delivery','client_error_alert','sandbox_promote','retention_scan','retention_delete')),
+  kind text NOT NULL CHECK (kind IN ('auto_po','auto_wo','report_delivery','sandbox_promote','retention_scan','retention_delete')),
   dedupe_key text NOT NULL UNIQUE,
   status text NOT NULL DEFAULT 'done' CHECK (status IN ('done','skipped','failed')),
   payload jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -44,20 +49,6 @@ CREATE TABLE IF NOT EXISTS public.gap2_report_subscriptions (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (schedule_id, subscriber_user_id, channel)
-);
-CREATE TABLE IF NOT EXISTS public.gap2_client_errors (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  fingerprint text NOT NULL UNIQUE CHECK (char_length(fingerprint) BETWEEN 8 AND 128),
-  message text NOT NULL CHECK (char_length(message) BETWEEN 1 AND 500),
-  stack text CHECK (stack IS NULL OR char_length(stack) <= 4000),
-  path text CHECK (path IS NULL OR char_length(path) <= 300),
-  occurrences integer NOT NULL DEFAULT 1 CHECK (occurrences >= 1),
-  first_seen_at timestamptz NOT NULL DEFAULT now(),
-  last_seen_at timestamptz NOT NULL DEFAULT now(),
-  last_actor uuid REFERENCES public.users(id),
-  alerted_at timestamptz,
-  acked_at timestamptz,
-  acked_by uuid REFERENCES public.users(id)
 );
 CREATE TABLE IF NOT EXISTS public.gap2_sandbox_drafts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -103,7 +94,7 @@ CREATE TABLE IF NOT EXISTS public.gap2_deletion_queue (
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['gap2_runs','gap2_report_subscriptions','gap2_client_errors','gap2_sandbox_drafts','gap2_retention_holds','gap2_deletion_queue'] LOOP
+  FOREACH t IN ARRAY ARRAY['gap2_runs','gap2_report_subscriptions','gap2_sandbox_drafts','gap2_retention_holds','gap2_deletion_queue'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -112,6 +103,9 @@ BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
       EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+      EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_definer', t);
+      EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t || '_definer', t);
+      EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
     END IF;
   END LOOP;
 END $$;
@@ -151,7 +145,6 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
     'pm_auto_wo', jsonb_build_object('enabled', false, 'lead_days', 0),
     'pm_profiles', '[]'::jsonb,
     'report_subscriptions', jsonb_build_object('enabled', false, 'max_subscribers', 20),
-    'client_error_alert', jsonb_build_object('enabled', false, 'threshold', 5, 'window_minutes', 60, 'cooldown_minutes', 1440),
     'settings_sandbox', jsonb_build_object('enabled', true, 'require_test_before_promote', true),
     'retention', jsonb_build_object('enabled', false, 'deletion_enabled', false, 'grace_days', 30, 'per_type', '[]'::jsonb))
 $$;
@@ -175,7 +168,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/config', 'required', 'A config object is required.')));
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_config) LOOP
-    IF k NOT IN ('warehouse_auto_po','pm_auto_wo','pm_profiles','report_subscriptions','client_error_alert','settings_sandbox','retention') THEN
+    IF k NOT IN ('warehouse_auto_po','pm_auto_wo','pm_profiles','report_subscriptions','settings_sandbox','retention') THEN
       errs := errs || public.reg_err_item('/config/' || k, 'unknown_key', 'Unknown key.');
     END IF;
   END LOOP;
@@ -221,49 +214,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT result FROM public.gap2_runs WHERE dedupe_key = p_dedupe
 $$;
 
-CREATE OR REPLACE FUNCTION public.gap2_client_error_report(p_fingerprint text, p_message text, p_stack text, p_path text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE cfg jsonb := public.gap2_ops_json() -> 'config' -> 'client_error_alert';
-        r public.gap2_client_errors%ROWTYPE; due boolean := false;
-BEGIN
-  INSERT INTO public.gap2_client_errors (fingerprint, message, stack, path, last_actor)
-    VALUES (p_fingerprint, left(p_message, 500), left(p_stack, 4000), left(p_path, 300), public.app_actor())
-    ON CONFLICT (fingerprint) DO UPDATE SET occurrences = public.gap2_client_errors.occurrences + 1,
-      last_seen_at = now(), last_actor = public.app_actor(),
-      message = EXCLUDED.message, stack = EXCLUDED.stack, path = EXCLUDED.path
-    RETURNING * INTO r;
-  IF coalesce((cfg ->> 'enabled')::boolean, false)
-     AND r.occurrences >= coalesce((cfg ->> 'threshold')::int, 5)
-     AND r.first_seen_at >= now() - make_interval(mins => coalesce((cfg ->> 'window_minutes')::int, 60))
-     AND (r.alerted_at IS NULL OR r.alerted_at < now() - make_interval(mins => coalesce((cfg ->> 'cooldown_minutes')::int, 1440))) THEN
-    UPDATE public.gap2_client_errors SET alerted_at = now() WHERE id = r.id RETURNING * INTO r;
-    due := true;
-  END IF;
-  RETURN jsonb_build_object('id', r.id, 'occurrences', r.occurrences, 'alert_due', due);
-END $$;
-
-CREATE OR REPLACE FUNCTION public.gap2_client_errors_json() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  PERFORM public.calc_require_admin('admin.settings', false);
-  RETURN coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.last_seen_at DESC) FROM (
-    SELECT id, fingerprint, message, path, occurrences, first_seen_at, last_seen_at, alerted_at, acked_at
-    FROM public.gap2_client_errors ORDER BY last_seen_at DESC LIMIT 200) x), '[]'::jsonb);
-END $$;
-
-CREATE OR REPLACE FUNCTION public.gap2_client_error_ack(p_id uuid, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r public.gap2_client_errors%ROWTYPE;
-BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
-  PERFORM public.calc_require_reason(p_reason);
-  UPDATE public.gap2_client_errors SET acked_at = now(), acked_by = public.app_actor() WHERE id = p_id RETURNING * INTO r;
-  IF r.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
-  PERFORM public.log_audit_write('gap2_client_error_ack', 'gap2_client_error', r.id::text, NULL,
-    jsonb_build_object('fingerprint', r.fingerprint, 'occurrences', r.occurrences), btrim(p_reason));
-  RETURN jsonb_build_object('id', r.id, 'acked_at', r.acked_at);
-END $$;
-
 CREATE OR REPLACE FUNCTION public.gap2_subscriptions_json(p_schedule text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -304,6 +254,12 @@ DECLARE r public.gap2_sandbox_drafts%ROWTYPE; base int;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
+  IF p_key NOT IN ('gap2.ops', 'pm.schedules') THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only gap2.ops and pm.schedules can be sandboxed.'));
+  END IF;
+  IF jsonb_typeof(p_proposed) IS DISTINCT FROM 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/proposed', 'required', 'A proposed settings object is required.')));
+  END IF;
   IF NOT coalesce((public.gap2_ops_json() #>> '{config,settings_sandbox,enabled}')::boolean, true) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The settings sandbox is switched off.'));
   END IF;
@@ -336,28 +292,38 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.gap2_sandbox_promote(p_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r public.gap2_sandbox_drafts%ROWTYPE; live jsonb; live_v int; new_value jsonb;
+DECLARE r public.gap2_sandbox_drafts%ROWTYPE; applied jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO r FROM public.gap2_sandbox_drafts WHERE id = p_id FOR UPDATE;
   IF r.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  -- Allow-list checked here, at the write door, not only by the table check / API schema: a draft for
+  -- any other settings key can never be promoted, and no key is written directly in the settings table.
+  IF r.setting_key NOT IN ('gap2.ops', 'pm.schedules') THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only gap2.ops and pm.schedules can be promoted from the sandbox.'));
+  END IF;
   IF coalesce((public.gap2_ops_json() #>> '{config,settings_sandbox,require_test_before_promote}')::boolean, true)
      AND r.status <> 'tested' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Test the draft before promoting it.'));
   END IF;
   IF r.status NOT IN ('draft','tested') THEN PERFORM public.wf_err('invalid_transition'); END IF;
-  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-    VALUES (r.setting_key, '{"version":0}'::jsonb, 'Promoted from the settings sandbox (migration 9121).', NULL, now())
-    ON CONFLICT (key) DO NOTHING;
-  SELECT value, coalesce((value ->> 'version')::int, 0) INTO live, live_v FROM public.settings WHERE key = r.setting_key FOR UPDATE;
-  IF live_v <> r.base_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  new_value := r.proposed || jsonb_build_object('version', live_v + 1);
-  UPDATE public.settings SET value = new_value, updated_by = public.app_actor(), updated_at = now() WHERE key = r.setting_key;
+  -- Each allow-listed key goes through its own setter (its validation, version check against the
+  -- draft's base version, and its audit row); the proposed value may be the stored envelope
+  -- ({version, config} / {version, schedules}) or the bare config the setter takes.
+  IF r.setting_key = 'gap2.ops' THEN
+    applied := public.admin_save_gap2_ops(coalesce(r.proposed -> 'config', r.proposed), p_reason, r.base_version);
+  ELSE
+    applied := public.admin_save_pm_schedules(
+      CASE WHEN r.proposed ? 'schedules' THEN jsonb_build_object('schedules', r.proposed -> 'schedules')
+           ELSE r.proposed END, p_reason, r.base_version);
+  END IF;
   UPDATE public.gap2_sandbox_drafts SET status = 'promoted', promoted_by = public.app_actor(), promoted_at = now()
     WHERE id = p_id RETURNING * INTO r;
-  PERFORM public.log_audit_write('gap2_sandbox_promote', 'setting', r.setting_key, live, new_value, btrim(p_reason));
-  RETURN jsonb_build_object('id', r.id, 'status', r.status, 'setting_key', r.setting_key, 'version', live_v + 1);
+  PERFORM public.log_audit_write('gap2_sandbox_promote', 'setting', r.setting_key, NULL,
+    jsonb_build_object('version', (applied ->> 'version')::int), btrim(p_reason));
+  RETURN jsonb_build_object('id', r.id, 'status', r.status, 'setting_key', r.setting_key,
+    'version', (applied ->> 'version')::int);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.gap2_sandbox_reject(p_id uuid, p_reason text) RETURNS jsonb
@@ -419,9 +385,11 @@ BEGIN
     SELECT pol ->> 'type_key', r.id::text,
            now() + make_interval(days => coalesce((cfg ->> 'grace_days')::int, 30)),
            CASE WHEN EXISTS (SELECT 1 FROM public.gap2_retention_holds h
-                              WHERE h.active AND h.type_key = pol ->> 'type_key' AND h.entity_id = r.id::text)
+                              WHERE h.active AND h.type_key = pol ->> 'type_key'
+                                AND h.entity_id IN (r.id::text, r.entity_id::text, coalesce(r.site_id::text, '')))
                 THEN 'held' ELSE 'pending' END,
-           jsonb_build_object('register_key', r.register_key, 'state', r.state, 'created_at', r.created_at)
+           jsonb_build_object('register_key', r.register_key, 'state', r.state, 'created_at', r.created_at,
+             'entity_id', r.entity_id, 'site_id', r.site_id)
     FROM public.register_records r
     WHERE r.register_key = pol ->> 'type_key'
       AND coalesce(pol ->> 'action', 'hide') = 'delete'
@@ -434,14 +402,17 @@ BEGIN
   RETURN jsonb_build_object('queued', n);
 END $$;
 
--- Legal deletion of one queued row: admin + step-up + reason, deletion switch on, grace passed, no hold
--- (retention hold here; #1551 legal_holds checked dynamically when that table exists). The snapshot is
--- kept in the queue row and the audit log; a database guard that refuses the delete marks the row failed
--- with the error instead of hiding it.
+-- Legal deletion of one queued row: admin + step-up + reason, deletion switch on, grace passed, no hold.
+-- Holds are checked by the record itself, its logical entity and its site (never only by comparing a
+-- file/site hold to the record id): the retention holds here, and #1551 legal_holds dynamically when
+-- that table exists (file_id = record or entity, site_id = the record's site_id). Every version of the
+-- logical record (same entity_id) is snapshotted and deleted, newest first so the supersedes chain
+-- does not block it; the snapshot is kept in the queue row and the audit log. A database guard that
+-- refuses a delete marks the row failed with the error instead of hiding it.
 CREATE OR REPLACE FUNCTION public.gap2_retention_delete(p_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE q public.gap2_deletion_queue%ROWTYPE; cfg jsonb := public.gap2_ops_json() -> 'config' -> 'retention';
-        held boolean; snap jsonb;
+        rec public.register_records%ROWTYPE; held boolean; snap jsonb; v_id uuid;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -453,18 +424,37 @@ BEGIN
   IF q.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF q.status <> 'pending' THEN PERFORM public.wf_err('invalid_transition'); END IF;
   IF q.due_at > now() THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The grace period has not passed.')); END IF;
-  held := EXISTS (SELECT 1 FROM public.gap2_retention_holds h WHERE h.active AND h.type_key = q.type_key AND h.entity_id = q.entity_id);
+  SELECT * INTO rec FROM public.register_records WHERE id::text = q.entity_id AND register_key = q.type_key;
+  held := EXISTS (SELECT 1 FROM public.gap2_retention_holds h
+                   WHERE h.active AND h.type_key = q.type_key
+                     AND h.entity_id IN (q.entity_id, coalesce(rec.entity_id::text, q.entity_id),
+                                         coalesce(rec.site_id::text, '')));
   IF NOT held AND to_regclass('public.legal_holds') IS NOT NULL THEN
-    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.legal_holds WHERE released_at IS NULL AND (file_id::text = $1 OR site_id::text = $1))'
-      INTO held USING q.entity_id;
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.legal_holds WHERE released_at IS NULL '
+         || 'AND (file_id::text = ANY($1) OR site_id::text = $2))'
+      INTO held USING ARRAY[q.entity_id, coalesce(rec.entity_id::text, q.entity_id)],
+                      coalesce(rec.site_id::text, '');
   END IF;
   IF held THEN
     UPDATE public.gap2_deletion_queue SET status = 'held' WHERE id = p_id;
     PERFORM public.wf_err('legal_hold', jsonb_build_object('detail', 'This record is under a legal hold.'));
   END IF;
-  SELECT to_jsonb(r) INTO snap FROM public.register_records r WHERE r.id::text = q.entity_id AND r.register_key = q.type_key;
+  IF rec.id IS NOT NULL THEN
+    SELECT jsonb_build_object('entity_id', rec.entity_id, 'site_id', rec.site_id,
+             'versions', coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.version_no), '[]'::jsonb))
+      INTO snap
+      FROM public.register_records r WHERE r.entity_id = rec.entity_id AND r.register_key = q.type_key;
+  ELSE
+    snap := q.snapshot;
+  END IF;
   BEGIN
-    DELETE FROM public.register_records WHERE id::text = q.entity_id AND register_key = q.type_key;
+    IF rec.id IS NOT NULL THEN
+      FOR v_id IN SELECT id FROM public.register_records
+                   WHERE entity_id = rec.entity_id AND register_key = q.type_key
+                   ORDER BY version_no DESC LOOP
+        DELETE FROM public.register_records WHERE id = v_id;
+      END LOOP;
+    END IF;
   EXCEPTION WHEN others THEN
     UPDATE public.gap2_deletion_queue SET status = 'failed', error = SQLERRM, snapshot = coalesce(snap, q.snapshot),
       executed_by = public.app_actor(), executed_at = now() WHERE id = p_id;
@@ -473,7 +463,8 @@ BEGIN
   UPDATE public.gap2_deletion_queue SET status = 'deleted', snapshot = coalesce(snap, q.snapshot),
     executed_by = public.app_actor(), executed_at = now() WHERE id = p_id;
   PERFORM public.log_audit_write('gap2_legal_delete', 'gap2_deletion_queue', p_id::text, snap,
-    jsonb_build_object('type_key', q.type_key, 'entity_id', q.entity_id), btrim(p_reason));
+    jsonb_build_object('type_key', q.type_key, 'entity_id', q.entity_id,
+      'record_entity_id', rec.entity_id, 'site_id', rec.site_id), btrim(p_reason));
   RETURN jsonb_build_object('id', p_id, 'status', 'deleted');
 END $$;
 
@@ -490,13 +481,34 @@ BEGIN
       ORDER BY due_at LIMIT 200) q), '[]'::jsonb));
 END $$;
 
+
+-- Data reset coverage (0152): the five tables above are operational journals/config (KEEP).
+-- data_reset_plan() is patched in place, once, and raises when the anchor is gone (same pattern as 0930).
+DO $$
+DECLARE def text; anchor text := '''ui_assets'''; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''gap2_runs''' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one ui_assets row to patch, found %', hits; END IF;
+    def := replace(def, anchor, anchor || ', ''gap2_runs'', ''gap2_report_subscriptions'', ''gap2_sandbox_drafts'', ''gap2_retention_holds'', ''gap2_deletion_queue''');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.gap2_runs, public.gap2_report_subscriptions, public.gap2_sandbox_drafts,
+      public.gap2_retention_holds, public.gap2_deletion_queue TO pmis_reset_owner;
+  END IF;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'gap2_ops_default()','gap2_ops_json()','admin_save_gap2_ops(jsonb,text,integer)',
-    'gap2_record_run(text,text,jsonb,jsonb)','gap2_run_lookup(text)','gap2_client_error_report(text,text,text,text)',
-    'gap2_client_errors_json()','gap2_client_error_ack(uuid,text)',
+    'gap2_record_run(text,text,jsonb,jsonb)','gap2_run_lookup(text)',
     'gap2_subscriptions_json(text)','gap2_subscription_save(text,uuid,boolean,text)',
     'gap2_sandbox_create(text,jsonb,text)','gap2_sandbox_test(uuid)','gap2_sandbox_promote(uuid,text)',
     'gap2_sandbox_reject(uuid,text)','gap2_sandbox_json()',

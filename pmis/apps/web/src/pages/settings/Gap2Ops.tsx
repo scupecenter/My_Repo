@@ -1,21 +1,21 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useGap2Action, useGap2ClientErrors, useGap2Ops, useGap2Retention, useGap2Sandbox, useGap2Subscriptions, type Gap2OpsConfig } from "@/api/gap2Ops";
+import { useGap2Action, useGap2Ops, useGap2Retention, useGap2Sandbox, useGap2Subscriptions, type Gap2OpsConfig } from "@/api/gap2Ops";
 import { errText } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 
 /**
  * Settings > Data > Operations automation (GAP2-12..18, migration 9121): auto purchase requests from low
- * stock, auto PM work orders with per-visit checklists and spare parts, report subscriptions, client-error
- * alerting, the settings sandbox (test before apply, then promote) and retention/legal deletion with holds.
+ * stock, auto PM work orders with per-visit checklists and spare parts, report subscriptions, the settings
+ * sandbox (test before apply, then promote) and retention/legal deletion with holds. Client errors are
+ * the canonical receiver in #3422, not duplicated here.
  * Every switch defaults off; runs create drafts only through the existing register doors.
  */
 export function Gap2OpsScreen() {
   const { t } = useTranslation();
   const toast = useToast();
   const q = useGap2Ops();
-  const errors = useGap2ClientErrors();
   const sandbox = useGap2Sandbox();
   const retention = useGap2Retention();
   const subs = useGap2Subscriptions();
@@ -80,22 +80,6 @@ export function Gap2OpsScreen() {
         {check(t("gap2ops.enabled"), cfg.report_subscriptions.enabled, (v) => patch({ report_subscriptions: { ...cfg.report_subscriptions, enabled: v } }), "gap2-sub-enabled")}
         {num(t("gap2ops.max_subscribers"), cfg.report_subscriptions.max_subscribers, (v) => patch({ report_subscriptions: { ...cfg.report_subscriptions, max_subscribers: v } }), "gap2-sub-max")}
         <p className="text-sm text-mute" data-testid="gap2-sub-count">{t("gap2ops.sub_count", { n: subs.data?.length ?? 0 })}</p>
-      </fieldset>
-
-      <fieldset className="space-y-2 rounded border border-line p-3">
-        <legend className="font-semibold">{t("gap2ops.client_errors")}</legend>
-        {check(t("gap2ops.enabled"), cfg.client_error_alert.enabled, (v) => patch({ client_error_alert: { ...cfg.client_error_alert, enabled: v } }), "gap2-ce-enabled")}
-        {num(t("gap2ops.threshold"), cfg.client_error_alert.threshold, (v) => patch({ client_error_alert: { ...cfg.client_error_alert, threshold: v } }), "gap2-ce-threshold")}
-        {num(t("gap2ops.window"), cfg.client_error_alert.window_minutes, (v) => patch({ client_error_alert: { ...cfg.client_error_alert, window_minutes: v } }), "gap2-ce-window")}
-        <ul className="text-sm" data-testid="gap2-ce-list">
-          {(errors.data ?? []).slice(0, 20).map((e) => (
-            <li key={String(e.id)} className="flex items-center gap-2">
-              <span>{String(e.message)} ×{String(e.occurrences)}</span>
-              {!e.acked_at && <button type="button" className="btn" data-testid={`gap2-ce-ack-${String(e.id)}`}
-                onClick={() => run(`/settings/client-errors/${String(e.id)}/ack`, { reason: reason.trim() || "acknowledged" })}>{t("gap2ops.ack")}</button>}
-            </li>
-          ))}
-        </ul>
       </fieldset>
 
       <fieldset className="space-y-2 rounded border border-line p-3">
