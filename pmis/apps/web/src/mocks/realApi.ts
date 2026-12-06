@@ -257,6 +257,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.12.9: P4b contractors, contracts and the team / scope match (apps/api: contractors; migration 0061, Q110, Q142 to Q147, D145b).
   ['get', '/settings/contractor-rules'],
   ['put', '/settings/contractor-rules'],
+  ['get', '/settings/company-status-policy'],
+  ['put', '/settings/company-status-policy'],
+  ['get', '/registers/contractor-companies/:id/status'],
+  ['get', '/registers/contractor-companies/:id/orders'],
   ['get', '/settings/company-score'],
   ['put', '/settings/company-score'],
   ['get', '/settings/company-score/custom-factors'],

@@ -29,6 +29,20 @@ describe('Company page', () => {
     expect(await screen.findByTestId('company-records-body')).toBeInTheDocument();
     expect(screen.getByTestId('company-tab-records')).toHaveAttribute('aria-selected', 'true');
   });
+  it('shows the company status and its history as a tab', async () => {
+    await signIn('pm');
+    view(`/companies/${ID}?tab=status`);
+    expect(await screen.findByTestId('company-status')).toBeInTheDocument();
+    expect(await screen.findByTestId('company-status-current')).toHaveTextContent('Blacklisted');
+    expect(await screen.findByTestId('company-status-row-3')).toHaveTextContent('Fake invoices');
+  });
+  it('shows the company order totals as a read-only tab', async () => {
+    await signIn('pm');
+    view(`/companies/${ID}?tab=orders`);
+    expect(await screen.findByTestId('company-orders')).toBeInTheDocument();
+    expect(await screen.findByTestId('company-orders-row-Delivered-LYD')).toHaveTextContent('125000');
+    expect(await screen.findByTestId('company-orders-row-Ordered-USD')).toHaveTextContent('4200');
+  });
   it('says so when the company does not exist', async () => {
     await signIn('pm');
     view('/companies/5b0c1d4e-0000-4000-8000-0000000000ff');
