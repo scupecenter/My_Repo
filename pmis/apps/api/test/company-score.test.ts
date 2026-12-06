@@ -93,4 +93,24 @@ describe('company score API', () => {
     const r = await api.call('get', '/reports/company-score');
     expect(r.body.items.some((i: { party_id: string }) => i.party_id === id)).toBe(true);
   });
+
+  it('with the cap set to no limit (100) the largest adjustment (50, the table limit) is accepted, and 5 refuses what 10 would allow', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const p = await db.query(`INSERT INTO external_parties (name, type) VALUES ('Score Cap Co', 'cw_contractor') RETURNING id`);
+    const id = p.rows[0].id;
+    const put = async (bound: number) => {
+      const g = await api.call('get', '/settings/company-score');
+      return api.call('put', '/settings/company-score', { reason: 'test cap', weights: g.body.weights, adjust_bound: bound, delay_ceiling: g.body.delay_ceiling, grace_days: g.body.grace_days, cost_ceiling_pct: g.body.cost_ceiling_pct }, { 'If-Match': `"${g.body.version}"` });
+    };
+    try {
+      expect((await put(5)).status).toBe(200);
+      expect((await api.call('post', `/companies/${id}/score/adjustment`, { points: 8, reason: 'over the cap of 5' })).status).toBe(422);
+      expect((await put(100)).status).toBe(200);
+      const big = await api.call('post', `/companies/${id}/score/adjustment`, { points: 50, reason: 'no limit set' });
+      expect(big.status, JSON.stringify(big.body)).toBe(200);
+      expect((await api.call('get', `/companies/${id}/score`)).body.adjustment.points).toBe(50);
+    } finally {
+      await put(10);
+    }
+  });
 });
