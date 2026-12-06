@@ -42,6 +42,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
 | `car_dispatcher` | Car Dispatcher bookings (the vehicles stay) | sites, procurement | booking records, vehicle_reservations. |
 | `financial_advances` | Financial Advances | sites, procurement | advance, expense and settlement records. |
+| `site_access` | Site Access Register | sites | its register records with their steps, holders, locks, documents, comments and drafts, and site_access_secrets (lock-code ciphertext only, never plaintext; migration 8101). |
 | `users` | Users: deactivate every account except the System Admins | none (optional, never in everything) | `users` rows stay; status `disabled`. |
 | `roles` | Roles, groups and delegations | none (optional) | user_role_assignments with their regions, modules and profiles; delegations with their grants and regions; groups but the System Admins group, with their members. |
 | `staff` | Staff registry and absences | none (optional) | staff_registry, absences. |
@@ -529,6 +530,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
+| site_access_secrets | Site Access lock-code ciphertext (migration 8101): deleted with the site_access part, following its register record; the plaintext is never stored. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | baseline_entries | Baseline dates per site. |

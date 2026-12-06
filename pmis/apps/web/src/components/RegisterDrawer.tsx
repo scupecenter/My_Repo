@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { SiteAccessLockCode } from '@/components/SiteAccessLockCode';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -411,6 +412,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
         {record && act('transfer') && <p className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="reg-transfer-note">{t('registers.transfer_note')}</p>}
         {record && key === 'meetings' && <LegacyConversion record={record} canEdit={act('edit')} />}
+        {record && key === 'site_access' && <SiteAccessLockCode recordId={record.id} />}
         {record?.last_return_note && record.state === 'entry' && <div className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="reg-return-note">{t('approvals.returned_note', { note: record.last_return_note })}</div>}
         {record && record.state !== 'entry' && record.state !== 'approved' && record.state !== 'voided' && (
           <section aria-label={t('grid.ball')}>
