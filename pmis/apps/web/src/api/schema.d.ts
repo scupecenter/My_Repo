@@ -11110,6 +11110,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/mfa-admins": {
     "/time/week": {
         parameters: {
             query?: never;
@@ -11118,9 +11119,20 @@ export interface paths {
             cookie?: never;
         };
         /**
+         * The two-factor policy for System Admin accounts (0.15.908)
+         * @description 0.15.908 (migration 0908). System Admin only (403 `action_forbidden` otherwise). While `enabled` is on, a System Admin without two-factor cannot sign in with a
+         *     password alone (401 `mfa_required`), the same door as the global `require_mfa` setting (which stays as it is). Off in the database so an upgrade changes nothing;
+         *     fresh installs leave it off. The MFA exemption rules of 0143 still count.
+         */
+        get: operations["getMfaAdmins"];
+        /**
+         * Save the two-factor policy for System Admin accounts (System Admin, step-up, reason, If-Match, audited)
+         * @description 0.15.908. Audited as `mfa_admins_update` with before and after. A save that changes nothing is 422 `invalid_transition`. Turning it on while the caller is a System
+         *     Admin without two-factor is allowed: the caller's current session stays, the policy binds from the next sign-in.
+         */
+        put: operations["setMfaAdmins"];
          * My timesheet week (0.15.1452, ENG-12)
          * @description 0.15.1452. The signed-in person's entries for the week that starts on `start` (YYYY-MM-DD), the tasks they can log on, and the week state (`open`, `submitted`, `approved`, `returned`). 404 while Settings > Screens > Time tracking is off.
-         */
         get: operations["getTimeWeek"];
         put?: never;
         post?: never;
@@ -11138,10 +11150,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
          * Set the minutes of one task and day (0.15.1452, ENG-12)
          * @description 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
-         */
         put: operations["putTimeEntry"];
         post?: never;
         delete?: never;
@@ -11159,10 +11169,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
          * Submit the week (0.15.1452, ENG-12)
          * @description 0.15.1452. Locks the week for the person; 422 `empty_week` with no entries. Writes an audit row.
-         */
         post: operations["submitTimeWeek"];
         delete?: never;
         options?: never;
@@ -11179,10 +11187,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
          * Approve or return a submitted week (0.15.1452, ENG-12)
          * @description 0.15.1452. Needs approvals.approve in every region the entries touch. A return needs a note. Not for your own week. Writes an audit row.
-         */
         post: operations["decideTimeWeek"];
         delete?: never;
         options?: never;
@@ -11199,10 +11205,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
          * Start the timer on a task (0.15.1452, ENG-12)
          * @description 0.15.1452. Needs the setting `allow_timer`. One running timer per person; 409 `timer_running`. A manual row for the same task and day keeps its minutes; the elapsed time is added at stop. Writes an audit row.
-         */
         post: operations["startTimeTimer"];
         delete?: never;
         options?: never;
@@ -11219,10 +11223,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
          * Stop the running timer (0.15.1452, ENG-12)
          * @description 0.15.1452. The elapsed whole minutes (at least 1, capped at what is left of the daily maximum) are added to the entry. 404 `timer_not_running` with no running timer.
-         */
         post: operations["stopTimeTimer"];
         delete?: never;
         options?: never;
@@ -11237,10 +11239,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
          * Submitted weeks of other people you may see (0.15.1452, ENG-12)
          * @description 0.15.1452. Rows follow row level security (the grant `time.view` in the region of the entries empty without it).
-         */
         get: operations["getTimeTeam"];
         put?: never;
         post?: never;
@@ -26522,6 +26522,18 @@ export interface components {
         MailNotificationKindsInput: components["schemas"]["WithReason"] & {
             /** @description Notification kinds that are also mailed to the person. An empty list keeps every notification in-app. */
             kinds: string[];
+        };
+        MfaAdminsInput: {
+            /** @description Two-factor required for System Admin accounts (0908). */
+            enabled: boolean;
+        };
+        /** @description 0.15.908. The setting `security.mfa_admins` (migration 0908). */
+        MfaAdmins: components["schemas"]["MfaAdminsInput"] & {
+            version: number;
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         /** @description 0.15.1097. One named tick of the scheduler loop. */
         JobRegistryRow: {
@@ -51385,6 +51397,7 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getMfaAdmins: {
     getTimeWeek: {
         parameters: {
             query: {
@@ -51570,42 +51583,61 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Stopped. */
+            /** @description The setting. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MfaAdmins"];
                 };
             };
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
+            403: components["responses"]["Forbidden"];
         };
     };
-    getTimeTeam: {
+    setMfaAdmins: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["MfaAdminsInput"];
+            };
+        };
         responses: {
-            /** @description The weeks. */
+            /** @description Saved. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MfaAdmins"];
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Stopped. */
+                    "application/json": {
+                        [key: string]: unknown;
+            404: components["responses"]["NotFound"];
+    getTimeTeam: {
+            header?: never;
+        requestBody?: never;
+            /** @description The weeks. */
+                    "application/json": {
+                        [key: string]: unknown;
         };
     };
     getStartChecklist: {
