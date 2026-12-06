@@ -258,11 +258,11 @@ import { FileSourcesService } from './relations/file-sources.service';
 import { EntityFeaturesController } from './relations/entity-features.controller';
 import { EntityFeaturesService } from './relations/entity-features.service';
 import { EntityCommentsController } from './relations/entity-comments.controller';
+import { EntityCommentsService } from './relations/entity-comments.service';
 import { EntityActionsController } from './relations/entity-actions.controller';
 import { EntityActionsService } from './relations/entity-actions.service';
 import { RecordLocksController } from './relations/record-locks.controller';
 import { RecordLocksService } from './relations/record-locks.service';
-import { EntityCommentsService } from './relations/entity-comments.service';
 import { P4cController } from './registers/p4c.controller';
 import { FleetController } from './registers/fleet.controller';
 import { FleetService } from './registers/fleet.service';
@@ -458,6 +458,7 @@ GuestAccessService,
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
+      // 0.15.924 (own line)
       DashboardFinanceService, // 0.15.206 (own line)
       MediaService, // 0.15.292
       GeoService, // 0.15.539 (own line)
