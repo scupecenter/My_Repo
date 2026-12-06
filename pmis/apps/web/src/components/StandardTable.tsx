@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { loadPref, savePref } from '@/lib/localPref';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -34,7 +34,25 @@ export type StdCol<T> = {
   num?: (r: T) => number | null;
   /** the column can be grouped by: its text is the group name */
   groupable?: boolean;
+  /** DS-3: the role of the column in the phone card: the record title, the status, or one of the two key lines */
+  card?: 'title' | 'status' | 'line';
 };
+
+/** DS-3: below 640px a table is a list of cards (the full table stays one tap away) */
+export const NARROW = '(max-width: 639px)';
+export function useNarrow(): boolean {
+  const get = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(NARROW).matches;
+  const [n, setN] = useState(get);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const m = window.matchMedia(NARROW);
+    const on = () => setN(m.matches);
+    on();
+    m.addEventListener?.('change', on);
+    return () => m.removeEventListener?.('change', on);
+  }, []);
+  return n;
+}
 
 export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
   screen: string;
@@ -120,6 +138,15 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     const r = a === 'avg' ? v.reduce((x, y) => x + y, 0) / v.length : a === 'min' ? Math.min(...v) : a === 'max' ? Math.max(...v) : v.reduce((x, y) => x + y, 0);
     return String(Math.round(r * 100) / 100);
   };
+  // DS-3: the card list under 640px; the person can switch to the full scrolling table
+  const narrow = useNarrow();
+  const [fullTable, setFullTable] = useState(false);
+  const visCols = tbl.cols.map((v) => byId.get(v.id)).filter((c): c is StdCol<T> => !!c);
+  const titleCol = visCols.find((c) => c.card === 'title') ?? visCols.find((c) => !c.action);
+  const statusCol = visCols.find((c) => c.card === 'status');
+  const marked = visCols.filter((c) => c.card === 'line');
+  const lineCols = (marked.length ? marked : visCols.filter((c) => !c.action && c !== titleCol && c !== statusCol)).slice(0, 2);
+  const cardMode = narrow && !fullTable && !!titleCol;
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
@@ -141,8 +168,9 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     <div data-testid={testid}>
       {bar}
       {children}
-      <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
-        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
+      {narrow && titleCol && <div className="mb-2 text-end"><button type="button" className="btn" data-testid={`${testid}-view-toggle`} onClick={() => setFullTable((f) => !f)}>{fullTable ? t('tstd.show_cards') : t('tstd.show_full')}</button></div>}
+      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto'} data-view={cardMode ? 'cards' : 'table'} role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
+        {!cardMode && <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />}
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {(groups ?? [['', shown] as [string, T[]]]).map(([g, list]) => {
             const isFolded = !!groups && folded.has(g);
@@ -162,6 +190,17 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
             const id = rowId(r), on = id === activeId;
             return (
               <Fragment key={id}>
+              {cardMode && titleCol ? (
+                <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} data-card="1" aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)}
+                  onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
+                  className={`card p-3 text-sm ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : ''}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div role="cell" data-col={titleCol.id} className="min-w-0 break-words font-medium">{titleCol.cell(r)}</div>
+                    {statusCol && <div role="cell" data-col={statusCol.id} className="shrink-0">{statusCol.cell(r)}</div>}
+                  </div>
+                  {lineCols.map((c) => <div key={c.id} role="cell" data-col={c.id} className="mt-1 flex gap-2 text-xs text-mute"><span className="shrink-0">{c.label}</span><span className="min-w-0 break-words text-ink">{c.cell(r)}</span></div>)}
+                </div>
+              ) : (
               <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)}
                 onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
                 style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}
@@ -171,6 +210,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                   return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>
+              )}
               {rowExpand?.(r)}
               </Fragment>
             );
@@ -180,7 +220,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
           })}
         </div>
       </div>
-      {numCols.length > 0 && shown.length > 0 && (
+      {!cardMode && numCols.length > 0 && shown.length > 0 && (
         <div role="row" data-testid={`${testid}-summary`} className="mt-1 grid items-center border-t border-line bg-card2 text-sm font-medium"
           style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}>
           {tbl.cols.map((v, i) => {
