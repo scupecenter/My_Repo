@@ -243,6 +243,17 @@ export const registerHandlers = [
     const hits = R().records.filter((r) => r.register_key === params.key && isLatest(r) && r.state !== 'voided' && r.entity_id !== self && String((r.data as Record<string, unknown>)[field] ?? '').trim().toLowerCase() === value);
     return HttpResponse.json({ field, count: hits.length, sites: [...new Set(hits.map((r) => (r.site_index === null ? undefined : siteMeta(r.site_index).code)).filter((c): c is string => !!c))].slice(0, 5) });
   }),
+  http.get(`${B}/registers/approvals-inbox`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const tab = new URL(request.url).searchParams.get('tab') ?? 'all';
+    const mine = R().records.filter((r) => isLatest(r) && (r.state === 'in_review' || r.state === 'in_approval') && viewer()!.nav.includes(defOf(r.register_key)?.module_key ?? ''))
+      .map(toRecord).filter((r) => (r.allowed_actions ?? []).some((a) => a === 'review' || a === 'approve'))
+      .sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)));
+    const items = mine.filter((r) => tab === 'all' || (tab === 'review') === (r.state === 'in_review'));
+    const by = new Map<string, number>(); for (const r of items) by.set(r.register_key, (by.get(r.register_key) ?? 0) + 1);
+    return HttpResponse.json({ items, counts: { total: mine.length, review: mine.filter((r) => r.state === 'in_review').length, approve: mine.filter((r) => r.state === 'in_approval').length },
+      by_register: [...by.entries()].map(([register_key, count]) => ({ register_key, count })) });
+  }),
   http.get(`${B}/registers/:key/records`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
