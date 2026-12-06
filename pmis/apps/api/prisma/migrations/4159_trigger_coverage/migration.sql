@@ -9,6 +9,21 @@
 -- Mirror: apps/api/prisma/migrations/4159_trigger_coverage/migration.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
+-- The generic check takes its entity from the FieldEntityType enum, which had no value for these 12 registers: the values are added here (additive,
+-- nothing uses them in this transaction; the triggers below only carry the name as text, custom_validate casts it when a row is written).
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'warehouse';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'dismantle';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'car_booking';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'advance';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'invoice';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'incident';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'lesson';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'deliverable';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'equipment';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'daily_plan';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'boq_line';
+ALTER TYPE "FieldEntityType" ADD VALUE IF NOT EXISTS 'warranty';
+
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('links.entry_checks',
         '{"incidents": true, "lessons_learned": true, "contract_boq": true, "warranty_dlp": true}'::jsonb,
@@ -64,9 +79,9 @@ CREATE TRIGGER b_reg_link_entry_checks BEFORE INSERT OR UPDATE OF data, state ON
 DO $$
 DECLARE r record;
 BEGIN
-  FOR r IN SELECT * FROM (VALUES ('warehouse', 'warehouse'), ('dismantle', 'dismantle'), ('car_dispatcher', 'car booking'),
+  FOR r IN SELECT * FROM (VALUES ('warehouse', 'warehouse'), ('dismantle', 'dismantle'), ('car_dispatcher', 'car_booking'),
     ('financial_advances', 'advance'), ('invoices', 'invoice'), ('incidents', 'incident'), ('lessons_learned', 'lesson'),
-    ('deliverables', 'deliverable'), ('tools_equipment', 'equipment'), ('daily_plan', 'daily plan'), ('contract_boq', 'boq line'),
+    ('deliverables', 'deliverable'), ('tools_equipment', 'equipment'), ('daily_plan', 'daily_plan'), ('contract_boq', 'boq_line'),
     ('warranty_dlp', 'warranty')) AS v(k, e) LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS custom_validate_%s ON register_records', r.k);
     EXECUTE format('CREATE TRIGGER custom_validate_%s BEFORE INSERT OR UPDATE OF custom ON register_records FOR EACH ROW WHEN (NEW.register_key = %L) EXECUTE FUNCTION custom_validate(%L)', r.k, r.k, r.e);

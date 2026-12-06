@@ -223,6 +223,18 @@ enum FieldEntityType {
   as_built
   meeting
   external_party
+  warehouse
+  dismantle
+  car_booking
+  advance
+  invoice
+  incident
+  lesson
+  deliverable
+  equipment
+  daily_plan
+  boq_line
+  warranty
 }
 
 enum WorkflowStatus {
