@@ -9,6 +9,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
+  { key: 'unified_query', to: '/query', icon: 'search', group: 'home' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
   { key: 'dismantle', to: '/registers/dismantle', icon: 'dismantle', group: 'registers' },
@@ -83,7 +84,7 @@ export const BY_GRANT: Record<string, string> = {
   'admin.security_log': 'view_security_log', 'admin.online': 'manage_users', audit: 'view_audit', 'logs.field_changes': 'view_audit', 'logs.activity_report': 'view_audit',
 };
 /** Entries shown when the caller may use any one of these modules (0.12.9, P4b: the contractors reports and the read-only match table, Q147). */
-export const ANY_OF: Record<string, string[]> = { contractors: ['procurement', 'contractors'], data_hub: ['templates'], finance_hub: ['financial_advances', 'invoices'], column_mapping: ['templates'], field: ['my_work'] };
+export const ANY_OF: Record<string, string[]> = { contractors: ['procurement', 'contractors'], data_hub: ['templates'], finance_hub: ['financial_advances', 'invoices'], column_mapping: ['templates'], field: ['my_work'], unified_query: ['my_work'] };
 /**
  * Entries opened by `view` on a module that is not a screen of the server's module list (the rule of the API: a System Admin, or view on the module; a full
  * delegation holds view on every module). The System Log (owner request 2026-11-09): GET /system-log answers 403 to anyone else (log_can_read_ops).
