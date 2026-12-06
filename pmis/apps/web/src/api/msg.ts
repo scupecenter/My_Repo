@@ -180,10 +180,10 @@ export function useSetIdentity(user: UserDetail) {
  * The numbers beside Approvals and My Work in the menu: the totals the two lists already answer (`counts.total` of GET /approvals and of the do-now bucket of
  * GET /me/tasks) read by one light call, GET /me/menu-counts. Read again every minute like the unread messages, not while the tab is hidden.
  */
-export function useMenuCounts(approvals: boolean, myWork: boolean): { approvals: number; my_work: number } {
+export function useMenuCounts(approvals: boolean, myWork: boolean): { approvals: number; my_work: number; link_proposals: number } {
   const poll = usePollMs().menu;
   // one light call for both numbers (N-002); the poll pauses while the tab is hidden (refetchIntervalInBackground false, N-024)
-  const q = useQuery({ queryKey: ['menu-count'], enabled: approvals || myWork, refetchInterval: poll, refetchIntervalInBackground: false,
-    queryFn: () => api.get<{ approvals: number | null; my_work: number | null }>('/me/menu-counts', { headers: LIVE }) });
-  return { approvals: approvals ? q.data?.approvals ?? 0 : 0, my_work: myWork ? q.data?.my_work ?? 0 : 0 };
+  const q = useQuery({ queryKey: ['menu-count'], enabled: true, // 9111: also carries the link-proposals badge count refetchInterval: poll, refetchIntervalInBackground: false,
+    queryFn: () => api.get<{ approvals: number | null; my_work: number | null; link_proposals?: number | null }>('/me/menu-counts', { headers: LIVE }) });
+  return { approvals: approvals ? q.data?.approvals ?? 0 : 0, my_work: myWork ? q.data?.my_work ?? 0 : 0, link_proposals: q.data?.link_proposals ?? 0 };
 }
