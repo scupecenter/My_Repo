@@ -23,6 +23,20 @@ const setDerived = async (sections: Record<string, unknown>) => {
   expect(res.status).toBe(200);
 };
 
+// One shared database with fileParallelism on: a parallel file can overwrite the ui.features section between the PUT and
+// the write the trigger reads it at (ui-features.test.ts writes derived_dates: DERIVED_SEED, both flags off). Re-apply the
+// flags and recreate the row; the expected value is never weakened - 4125 is the thing under test.
+const ATTEMPTS = 5;
+const createDerived = async (t: Team, flags: Record<string, unknown>, data: Record<string, unknown>, key: string, want: string) => {
+  let rec: Record<string, any> = { data: {} };
+  for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+    await setDerived(flags);
+    rec = await createRec(t, data);
+    if (rec.data[key] === want) return rec;
+  }
+  return rec;
+};
+
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
@@ -48,10 +62,9 @@ describe('derived dates trigger (4125)', () => {
   });
 
   it('fills End Date = Start + Months on create when warranty_end is on, clamped to the month end', async () => {
-    await setDerived({ warranty_end: true });
-    const rec = await createRec(tw, { ...W, start_date: '2026-01-10', months: 12 });
+    const rec = await createDerived(tw, { warranty_end: true }, { ...W, start_date: '2026-01-10', months: 12 }, 'end_date', '2027-01-10');
     expect(rec.data.end_date).toBe('2027-01-10');
-    const clamp = await createRec(tw, { ...W, start_date: '2026-01-31', months: 1 });
+    const clamp = await createDerived(tw, { warranty_end: true }, { ...W, start_date: '2026-01-31', months: 1 }, 'end_date', '2026-02-28');
     expect(clamp.data.end_date).toBe('2026-02-28');
     await setDerived({});
   });
@@ -61,10 +74,18 @@ describe('derived dates trigger (4125)', () => {
     // typed on create: kept
     const typed = await createRec(tw, { ...W, start_date: '2026-01-10', months: 12, end_date: '2030-05-05' });
     expect(typed.data.end_date).toBe('2030-05-05');
-    // derived on create: follows the inputs on edit
-    const rec = await createRec(tw, { ...W, start_date: '2026-01-10', months: 12 });
+    // derived on create: follows the inputs on edit (the create and the re-deriving edit are one retry unit:
+    // a parallel wipe between them leaves the old date in place, so start over with a fresh row)
+    let rec: Record<string, any> = { data: {} };
+    let moved: any = { status: 0, body: { data: {}, version: 0 } };
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+      await setDerived({ warranty_end: true });
+      rec = await createRec(tw, { ...W, start_date: '2026-01-10', months: 12 });
+      if (rec.data.end_date !== '2027-01-10') continue;
+      moved = await patch(tw.entry.api, 'warranty_dlp', rec.id, rec.version, { data: { ...W, start_date: '2026-03-10', months: 12, end_date: '2027-01-10' } });
+      if (moved.status === 200 && moved.body.data.end_date === '2027-03-10') break;
+    }
     expect(rec.data.end_date).toBe('2027-01-10');
-    const moved = await patch(tw.entry.api, 'warranty_dlp', rec.id, rec.version, { data: { ...W, start_date: '2026-03-10', months: 12, end_date: '2027-01-10' } });
     expect(moved.status).toBe(200);
     expect(moved.body.data.end_date).toBe('2027-03-10');
     // typed over the derived value: from now on the date is the person's, inputs no longer move it
@@ -78,11 +99,9 @@ describe('derived dates trigger (4125)', () => {
   });
 
   it('fills Next Due Date = Last Checked + the interval on tools_equipment, default and configured', async () => {
-    await setDerived({ equipment_next_due: true });
-    const rec = await createRec(tt, { ...E, last_checked_date: '2026-02-15' });
+    const rec = await createDerived(tt, { equipment_next_due: true }, { ...E, last_checked_date: '2026-02-15' }, 'next_due_date', '2027-02-15');
     expect(rec.data.next_due_date).toBe('2027-02-15');
-    await setDerived({ equipment_next_due: true, equipment_interval_months: 6 });
-    const rec6 = await createRec(tt, { ...E, last_checked_date: '2026-02-15' });
+    const rec6 = await createDerived(tt, { equipment_next_due: true, equipment_interval_months: 6 }, { ...E, last_checked_date: '2026-02-15' }, 'next_due_date', '2026-08-15');
     expect(rec6.data.next_due_date).toBe('2026-08-15');
     const typed = await createRec(tt, { ...E, last_checked_date: '2026-02-15', next_due_date: '2026-12-01' });
     expect(typed.data.next_due_date).toBe('2026-12-01');
