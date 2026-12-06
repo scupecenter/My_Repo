@@ -19,7 +19,6 @@ Type: Behavior change (API and/or web code).
 Web screens and components:
 - `apps/web/src/pages/IntakeReview.tsx`
 - `apps/web/src/pages/TemplateMapping.tsx`
-- `apps/web/src/pages/settings/ContractorMerge.tsx`
 - `apps/web/src/pages/settings/HeaderAliases.tsx`
 - `apps/web/src/pages/settings/Imports.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
@@ -40,13 +39,12 @@ Migrations:
 - `apps/api/prisma/migrations/3993_dedupe_suggestions/migration.sql`
 - `apps/api/prisma/migrations/3994_merge_gate/migration.sql`
 - `apps/api/prisma/migrations/3996_file_inbox/migration.sql`
-- `apps/api/prisma/migrations/3997_contractor_merge/migration.sql`
 - `apps/api/prisma/migrations/3998_quality_board/migration.sql`
 - `apps/api/prisma/migrations/3999_header_aliases/migration.sql`
 - and 6 more
 
 ## Contract and settings
-Routes added to the contract: `/import-header-aliases`, `/import-intake/duplicates`, `/import-intake/inbox`, `/settings/contractor-merge`, `/settings/contractor-merge/log`, `/settings/contractor-merge/preview`, `/settings/imports/inbox`, `/settings/imports/merge`, `/settings/site-merge/log`.
+Routes added to the contract: `/import-header-aliases`, `/import-intake/duplicates`, `/import-intake/inbox`, `/settings/imports/inbox`, `/settings/imports/merge`, `/settings/site-merge/log`.
 Setting or catalogue keys seen in the diff: `admin.settings`, `common.save`, `e.is_active`, `imports.inbox`, `imports.merge`, `public.external_parties`, `settings.audited`.
 
 ## Language
@@ -65,3 +63,5 @@ New EN keys: 63. New AR keys: 63.
 
 ## Not covered
 Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
+
+Deduplicated (decision: single carrier per piece): the contractor merge (3997: admin_merge_contractors, the /settings/contractor-merge routes, the ContractorMerge page) is carried by #3348 (8460, System Admin gate). It is removed from this PR. Follow-up for #3348: the merge door here used merge_allowed(), which also lets a holder of the delegated templates-edit right merge while the setting `imports.merge` is on; the carrier should allow the same gate (row FOLLOWUP-3348-GATE).
