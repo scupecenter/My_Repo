@@ -95,9 +95,6 @@ describe("goals (contract 0.15.160)", () => {
     expect(p.period_start <= p.period_end).toBe(true);
     expect(["behind", "at_risk", "on_track"]).toContain(p.status);
 
-    // DAY1-44: a goal may leave the target empty (fully automatic)
-    const auto = await admin.api.call("put", "/settings/goals", body([goal({ target: null })]), { "If-Match": ok.headers.etag as string });
-    expect(auto.status, JSON.stringify(auto.body)).toBe(200);
     // DAY1-44: with the manual override on (the door of 0524), the typed number is the target in force
     await db.query(`UPDATE settings SET value = jsonb_set(coalesce(value, '{}'::jsonb), '{manual_override}', 'true'::jsonb) WHERE key = 'dashboard.target_policy'`);
     const pr2 = await admin.api.call("get", "/goals/progress");
@@ -107,5 +104,12 @@ describe("goals (contract 0.15.160)", () => {
     await db.query(`UPDATE settings SET value = jsonb_set(coalesce(value, '{}'::jsonb), '{manual_override}', 'false'::jsonb) WHERE key = 'dashboard.target_policy'`);
     const pr3 = await admin.api.call("get", "/goals/progress");
     expect(pr3.body.goals[0]).toMatchObject({ target: sitesInScope.rows[0].n, target_source: "derived" });
+    // DAY1-44: a goal may leave the target empty (fully automatic): there is no typed number, so even with the override on the derived target is in force
+    const auto = await admin.api.call("put", "/settings/goals", body([goal({ target: null })]), { "If-Match": ok.headers.etag as string });
+    expect(auto.status, JSON.stringify(auto.body)).toBe(200);
+    await db.query(`UPDATE settings SET value = jsonb_set(coalesce(value, '{}'::jsonb), '{manual_override}', 'true'::jsonb) WHERE key = 'dashboard.target_policy'`);
+    const pr4 = await admin.api.call("get", "/goals/progress");
+    expect(pr4.body.goals[0]).toMatchObject({ target: sitesInScope.rows[0].n, target_source: "derived" });
+    await db.query(`UPDATE settings SET value = jsonb_set(coalesce(value, '{}'::jsonb), '{manual_override}', 'false'::jsonb) WHERE key = 'dashboard.target_policy'`);
   });
 });
