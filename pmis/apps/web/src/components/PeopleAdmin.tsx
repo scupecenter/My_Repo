@@ -102,7 +102,7 @@ export function PeopleAdminLayout() {
               <>
                 <button type="button" className={`${tabCls(false)} ps-0`} aria-haspopup="menu" aria-expanded={more} aria-label={t('users.tab_more')} title={t('users.tab_more')} data-testid="users-tab-invitations-menu" onClick={() => setMore((v) => !v)}><ChevronDown size={14} /></button>
                 {more && (
-                  <div role="menu" className="absolute end-0 top-full z-20 mt-1 min-w-44 rounded-md border border-line bg-card p-1 shadow-lg" data-testid="users-tab-invitations-items">
+                  <div role="menu" data-state="open" className="mo-menu absolute end-0 top-full z-20 mt-1 min-w-44 rounded-md border border-line bg-card p-1 shadow-lg" data-testid="users-tab-invitations-items">
                     {(['invitations', 'email_changes', 'phone_changes'] as const).map((k) => (
                       <NavLink key={k} role="menuitem" to={`/admin/users?view=${k}`} data-testid={k === 'invitations' ? 'users-menu-invitations' : `users-tab-${k}`} onClick={() => setMore(false)}
                         className="block rounded px-3 py-2 text-sm hover:bg-hover">{t(k === 'invitations' ? 'users.tab_invitations' : k === 'email_changes' ? 'emailChange.tab' : 'phoneChange.tab')}</NavLink>

@@ -126,8 +126,8 @@ function LeaveDialog({ pending, onClose }: { pending: Pending | null; onClose: (
   return (
     <Dialog.Root open={!!pending} onOpenChange={(o) => { if (!o) { setFailed(false); onClose(); } }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="motion-overlay fixed inset-0 z-[90] bg-scrim/60" />
-        <Dialog.Content data-testid="unsaved-dialog" className="motion-panel card fixed inset-x-0 top-[20vh] z-[90] mx-auto w-[min(440px,94vw)] space-y-3 p-5"
+        <Dialog.Overlay className="mo-overlay motion-overlay fixed inset-0 z-[90] bg-scrim/60" />
+        <Dialog.Content data-testid="unsaved-dialog" className="mo-dialog motion-panel card fixed inset-x-0 top-[20vh] z-[90] mx-auto w-[min(440px,94vw)] space-y-3 p-5"
           onOpenAutoFocus={(e) => { e.preventDefault(); document.querySelector<HTMLElement>('[data-testid="unsaved-stay"]')?.focus(); }}>
           <Dialog.Title className="text-lg font-bold">{t('unsaved.title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('unsaved.body')}{names ? ` (${names})` : ''}</Dialog.Description>
