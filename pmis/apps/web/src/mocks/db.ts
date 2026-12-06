@@ -111,6 +111,9 @@ const fresh = () => ({
   /** 0.15.97 (migration 0242): Settings, Screens, Login page (setting ui.login_page). */
   loginPage: initLoginPage(),
   capacityPlan: initCapacityPlan(),
+  /** 0.15.830 (migration 0830, N-056): time tracking. The switch and the caller's own entries live here so a page reload keeps them. */
+  timeCfg: { enabled: false, edit_days: 14, max_day_minutes: 960, version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null } },
+  timeRows: [] as { id: string; task_id: string; work_date: string; started_at: string | null; ended_at: string | null; minutes: number | null; note: string; source: 'timer' | 'manual'; running: boolean; hidden: boolean }[],
   /** ENG-12 (migration 1452): the weekly timesheet mock - weeks by start day, entries by task|day, the one running timer. Here so a page reload keeps them. */
   time12: {
     weeks: {} as Record<string, { state: 'open' | 'submitted' | 'approved' | 'returned'; note: string | null }>,
