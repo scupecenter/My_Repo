@@ -1077,6 +1077,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // Contract 0.15.3150 (migration 9112; apps/api: settings-screens): the switch badges and the backend doors of the Settings screens.
+  ['get', '/settings/switch-badges'],
+  ['get', '/settings/backend-doors'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
