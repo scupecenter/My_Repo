@@ -75,6 +75,27 @@ describe('portfolio rollup (N-133)', () => {
     expect(rows[0]!.progress).not.toBeNull();
   });
 
+  it('seeds PMIS membership, lists only member projects and saves full settings off by default', async () => {
+    const c = (await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.project_members'::regclass`)).rows[0];
+    expect(c).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+    const dir = await viewer.api.call('get', '/projects');
+    expect(dir.status).toBe(200);
+    expect(dir.body.settings).toMatchObject({ enabled: false, picker_after_login: false, default_project_code: 'PMIS', allow_cross_project_links: false });
+    expect(dir.body.current_project_code).toBe('PMIS');
+    expect(dir.body.projects.map((p: { code: string }) => p.code)).toEqual(['PMIS']);
+    const settings = await admin.api.call('get', '/settings/multi-project');
+    expect(settings.status).toBe(200);
+    const put = await admin.api.call('put', '/settings/multi-project', {
+      reason: 'Multi Project fixture: enable picker', enabled: true, picker_after_login: true, switcher_visible: true,
+      default_project_code: 'PMIS', allow_cross_project_links: false, portfolio_readonly: true,
+    }, { 'if-match': `"${settings.body.version}"` });
+    expect(put.status).toBe(200);
+    expect(put.body).toMatchObject({ enabled: true, picker_after_login: true });
+    const def = await viewer.api.call('put', '/projects/default', { code: 'PMIS' });
+    expect(def.status).toBe(200);
+    expect((await viewer.api.call('put', '/projects/default', { code: 'NOPE' })).status).toBe(422);
+  });
+
   it('keeps the rollup off the API while the hub setting is off, and without the grant', async () => {
     // No portfolio.view grant: the route refuses.
     expect((await reader.api.call('get', '/portfolio/rollup')).status).toBe(403);
