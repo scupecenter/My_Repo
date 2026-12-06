@@ -290,30 +290,45 @@ describe('template versions', () => {
 
   it('issues a new version of TPL-MASTER when a sheet changes and refuses the file of the old version', async () => {
     const m = await masterTeam();
-    const v0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v;
+    // Several suites that change template inputs do not hold the 770101 lock, and every active register is a Master sheet,
+    // so a parallel file can bump TPL-MASTER at any moment: assert on the durable version history (rows are retired, never
+    // deleted) instead of exact current-version arithmetic.
+    const masterTransition = (marker: string) =>
+      q<{ v: number }>(
+        db,
+        `SELECT tv.version AS v
+           FROM template_versions tv JOIN template_definitions td ON td.id = tv.template_def_id
+          WHERE td.template_id = 'TPL-MASTER' AND tv.columns::text LIKE $1
+            AND NOT EXISTS (SELECT 1 FROM template_versions p WHERE p.template_def_id = tv.template_def_id AND p.version = tv.version - 1 AND p.columns::text LIKE $1)
+          ORDER BY tv.version`,
+        [`%${marker}%`],
+      );
     const dl = await downloadTemplate(m.as.entry.api, 'TPL-MASTER');
+    const oldV = Number(kvOf(await load(dl.buffer)).get('version'));
     const oldFile = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: day('2026-02-02') }], { sheet: 'Master' });
     await db.query(`UPDATE template_parts SET sheet_name = 'As Built Register' WHERE template_id = 'TPL-MASTER' AND register_key = 'as_built'`);
     try {
-      expect((await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v).toBe(v0 + 1);
+      // the rename issued exactly one new Master version: the one whose columns first name the new sheet
+      const renamed = await masterTransition('As Built Register');
+      expect(renamed).toHaveLength(1);
       const res = await uploadFile(m.as.entry.api, oldFile);
       expect(res.status).toBe(422);
       expect(res.body).toMatchObject({ code: 'template_rejected', reason: 'outdated_version' });
-      expect(res.body.detail).toContain(`version ${v0} of TPL-MASTER`);
-      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'template_version_issued' AND entity_id = 'TPL-MASTER' AND (after ->> 'version')::int = $1`, [v0 + 1]);
+      expect(res.body.detail).toContain(`version ${oldV} of TPL-MASTER`);
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'template_version_issued' AND entity_id = 'TPL-MASTER' AND (after ->> 'version')::int = $1`, [renamed[0]!.v]);
       expect(au).toHaveLength(1);
       const fresh = await load((await downloadTemplate(m.as.entry.api, 'TPL-MASTER')).buffer);
       expect(fresh.worksheets.map((w) => w.name)).toContain('As Built Register');
-      expect(kvOf(fresh).get('version')).toBe(v0 + 1);
+      expect(Number(kvOf(fresh).get('version'))).toBeGreaterThanOrEqual(renamed[0]!.v);
     } finally {
       await db.query(`UPDATE template_parts SET sheet_name = 'As-Built' WHERE template_id = 'TPL-MASTER' AND register_key = 'as_built'`);
     }
     // a change of a register field issues a new Master version as well (a register sheet is part of the Master)
-    const v1 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v;
-    expect(v1).toBe(v0 + 2);
     const f = await db.query(`INSERT INTO field_definitions (entity_type, code, label_en, data_type, in_templates, is_active) VALUES ('meeting', 'tpl_probe_m', 'Probe M', 'text', true, true) RETURNING id`);
     try {
-      expect((await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v).toBe(v1 + 1);
+      // the field change issued exactly one new Master version: the one whose columns first carry the probe field
+      const probe = await masterTransition('tpl_probe_m');
+      expect(probe).toHaveLength(1);
     } finally {
       await db.query(`UPDATE field_definitions SET is_active = false WHERE id = $1`, [f.rows[0].id]);
     }
