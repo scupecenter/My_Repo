@@ -10,7 +10,7 @@ vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: str
 
 /**
  * Item 12 (contract 0.15.110): the region health board of the Weekly status page, the region_health dashboard card (registered in the
- * Dashboard Settings catalogue) and the missing-update flag. The mock seeds a current-week update for Tripoli (on track) and Benghazi (at risk).
+ * Dashboard Settings catalogue) and the missing-update flag. The mock seeds a current-week update for Region 1 (on track) and Region 5 (at risk).
  */
 describe('Region health (item 12)', () => {
   it('the Weekly status page opens with the health of every region and flags the missing updates', async () => {
@@ -23,7 +23,7 @@ describe('Region health (item 12)', () => {
     expect(within(board).getByTestId('region-health-chip-5')).toHaveTextContent('At risk');
     expect(within(board).getByTestId('region-health-chip-2')).toHaveTextContent('Missing update');
     expect(within(board).getByTestId('region-health-2')).toHaveAttribute('data-health', 'missing');
-    expect(within(board).getByTestId('region-health-summary-1')).toHaveTextContent('Civil works on plan in Tripoli.');
+    expect(within(board).getByTestId('region-health-summary-1')).toHaveTextContent('Civil works on plan in Region 1.');
   });
 
   it('the dashboard card shows the same health and links to the Weekly status page', async () => {

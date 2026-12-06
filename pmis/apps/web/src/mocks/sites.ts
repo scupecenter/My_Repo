@@ -6,7 +6,7 @@ import { STAGE_CODES } from './matrixData';
 export const TODAY = '2026-10-25';
 export const SITE_COUNT = 150;
 const REG = ['TR', 'MI', 'WM', 'ZW', 'BG', 'GM', 'SB'];
-const NAMES = ['Souq Al Juma', 'Ain Zara', 'Tajoura', 'Janzour', 'Gargaresh', 'Hay Al Andalus', 'Abu Salim', 'Fashloum', 'Misurata Port', 'Zliten', 'Khoms', 'Gharyan', 'Yefren', 'Nalut', 'Zawia Center', 'Sabratha', 'Derna Road', 'Marj', 'Brak', 'Ubari'];
+const NAMES = ['Souq Al Juma', 'Ain Zara', 'Tajoura', 'Janzour', 'Gargaresh', 'Hay Al Andalus', 'Abu Salim', 'Fashloum', 'Misurata Port', 'Zliten', 'Point 4', 'Point 5', 'Yefren', 'Nalut', 'Region 4 Center', 'Sabratha', 'Derna Road', 'Marj', 'Brak', 'Ubari'];
 const SCEN = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'] as const;
 const STAGE_AR = ['إطلاق الموقع', 'ما قبل الأعمال المدنية', 'الأعمال المدنية', 'جاهزية الموقع', 'تركيب TE', 'البث', 'استلام مبدئي TE', 'قبول مؤشرات الأداء', 'التسليم والتسلّم', 'الإغلاق النهائي'];
 const STAGE_EN = ['Site Release', 'PRE-CW', 'CW', 'Site RFI', 'TE Installation', 'On-Air', 'TE PAC', 'KPI Acceptance', 'HOTO', 'Final Closure'];

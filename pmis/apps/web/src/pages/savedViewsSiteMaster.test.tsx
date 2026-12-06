@@ -49,14 +49,14 @@ describe('saved views of a Site Master sub-menu', () => {
       'site360-cw',
     );
     await u.click(screen.getByTestId('views-save'));
-    await u.type(screen.getByTestId('views-name'), 'CW Tripoli');
+    await u.type(screen.getByTestId('views-name'), 'CW Region 1');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('CW Tripoli'));
+    await waitFor(() => expect(options()).toContain('CW Region 1'));
     // the server keeps it under the menu's own screen key, with the layout as a quick parameter
     const mine = await api.get<{ items: SavedView[] }>('/saved-views', {
       query: { screen_key: 'site360-cw' },
     });
-    expect(mine.items.map((v) => v.name)).toEqual(['CW Tripoli']);
+    expect(mine.items.map((v) => v.name)).toEqual(['CW Region 1']);
     expect(mine.items[0]!.filters).toMatchObject({
       region_id: '1',
       layout: 'list',
@@ -172,12 +172,12 @@ describe('saved views of the dashboard', () => {
     await u.click(await screen.findByTestId('filter-field-region_id'));
     await u.click(await screen.findByTestId('filter-value-opt-5'));
     expect(await screen.findByTestId('filter-chip-0')).toHaveTextContent(
-      'Region: Benghazi',
+      'Region: Region 5',
     );
     await u.click(screen.getByTestId('views-save'));
-    await u.type(screen.getByTestId('views-name'), 'Benghazi');
+    await u.type(screen.getByTestId('views-name'), 'Region 5');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Benghazi'));
+    await waitFor(() => expect(options()).toContain('Region 5'));
     const saved = await api.get<{ items: SavedView[] }>('/saved-views', {
       query: { screen_key: 'dashboard' },
     });
@@ -194,10 +194,10 @@ describe('saved views of the dashboard', () => {
     );
     await u.selectOptions(
       screen.getByTestId('views-select'),
-      screen.getByRole('option', { name: 'Benghazi' }),
+      screen.getByRole('option', { name: 'Region 5' }),
     );
     expect(await screen.findByTestId('filter-chip-0')).toHaveTextContent(
-      'Region: Benghazi',
+      'Region: Region 5',
     );
   }, 30_000);
 });

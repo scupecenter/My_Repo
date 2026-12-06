@@ -22,7 +22,7 @@ const norm = async (t: string): Promise<string> => (await q<{ n: string }>(db, '
 
 describe('alias_norm', () => {
   it('compares names without case, accents, Arabic letter forms, tashkeel, digit script or punctuation', async () => {
-    expect(await norm('  Tripoli-Central  (Site)! ')).toBe('tripoli central site');
+    expect(await norm('  Region 1-Central  (Site)! ')).toBe('region1 central site');
     expect(await norm('Café  Ünit')).toBe('cafe unit');
     expect(await norm('أَحْمَد')).toBe(await norm('احمد'));
     expect(await norm('إبراهيم')).toBe(await norm('ابراهيم'));

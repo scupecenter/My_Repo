@@ -24,43 +24,43 @@ const codes = (body: { items: { site_code: string }[] }): string[] => body.items
 
 describe('visibility: region RLS and the module scope (B3)', () => {
   it('lists only the sites of the regions the caller holds for the sites module; a site outside answers 404', async () => {
-    const tripoli = await site(1);
-    const benghazi = await site(5);
+    const region1 = await site(1);
+    const region5 = await site(5);
     const a = await actor(app, db, { regions: [1] });
     const list = await a.api.call('get', `/sites?q=${PREFIX}&limit=200`);
     expect(list.status).toBe(200);
-    expect(codes(list.body)).toContain(tripoli.code);
-    expect(codes(list.body)).not.toContain(benghazi.code);
-    expect((await a.api.call('get', `/sites/${tripoli.id}`)).status).toBe(200);
-    const hidden = await a.api.call('get', `/sites/${benghazi.id}`);
+    expect(codes(list.body)).toContain(region1.code);
+    expect(codes(list.body)).not.toContain(region5.code);
+    expect((await a.api.call('get', `/sites/${region1.id}`)).status).toBe(200);
+    const hidden = await a.api.call('get', `/sites/${region5.id}`);
     expect(hidden.status).toBe(404);
     expect(hidden.body.code).toBe('not_found');
-    expect((await a.api.call('get', `/sites/${benghazi.id}/tasks`)).status).toBe(404);
+    expect((await a.api.call('get', `/sites/${region5.id}/tasks`)).status).toBe(404);
     expect((await a.api.call('get', `/sites/not-a-uuid`)).status).toBe(404);
     // the region filter cannot widen the scope
     const widen = await a.api.call('get', `/sites?q=${PREFIX}&region_id=5&region_id=1`);
-    expect(codes(widen.body)).toEqual([tripoli.code]);
+    expect(codes(widen.body)).toEqual([region1.code]);
 
     const admin = await plainAdmin(app, db);
-    expect(codes((await admin.api.call('get', `/sites?q=${PREFIX}&limit=200`)).body)).toEqual(expect.arrayContaining([tripoli.code, benghazi.code]));
+    expect(codes((await admin.api.call('get', `/sites?q=${PREFIX}&limit=200`)).body)).toEqual(expect.arrayContaining([region1.code, region5.code]));
   });
 
-  it('scopes never cross: Tripoli for all modules plus Benghazi for the Warehouse only shows Tripoli sites', async () => {
-    const tripoli = await site(1);
-    const benghazi = await site(5);
+  it('scopes never cross: Region 1 for all modules plus Region 5 for the Warehouse only shows Region 1 sites', async () => {
+    const region1 = await site(1);
+    const region5 = await site(5);
     const user = await makeUser(db, { status: 'active' });
     await addAssignment(db, user.id, { level: 'entry', regions: [1], modules: null, grants: [['sites', 'view']] });
     await addAssignment(db, user.id, { level: 'entry', regions: [5], modules: ['warehouse'], grants: [['sites', 'view'], ['warehouse', 'view']] });
     const api = await loggedIn(app, user);
     const list = await api.call('get', `/sites?q=${PREFIX}&limit=200`);
-    expect(codes(list.body)).toContain(tripoli.code);
-    expect(codes(list.body)).not.toContain(benghazi.code);
-    expect((await api.call('get', `/sites/${benghazi.id}`)).status).toBe(404);
+    expect(codes(list.body)).toContain(region1.code);
+    expect(codes(list.body)).not.toContain(region5.code);
+    expect((await api.call('get', `/sites/${region5.id}`)).status).toBe(404);
 
-    // add Benghazi for the sites module as well: now both
+    // add Region 5 for the sites module as well: now both
     await addAssignment(db, user.id, { level: 'entry', regions: [5], modules: ['sites'], grants: [['sites', 'view']] });
     const both = await api.call('get', `/sites?q=${PREFIX}&limit=200`);
-    expect(codes(both.body)).toEqual(expect.arrayContaining([tripoli.code, benghazi.code]));
+    expect(codes(both.body)).toEqual(expect.arrayContaining([region1.code, region5.code]));
   });
 
   it('a caller without the sites module gets 403 module_forbidden everywhere', async () => {

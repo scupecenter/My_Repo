@@ -114,7 +114,7 @@ describe('legacy Master import: identification, preview and the comparison repor
       { A: 1, B: f.site.code, E: 'WM Area', AM: 'Eng Legacy', AO: day('2026-02-03'), V: { formula: 'MAX(U5)', result: day('2026-01-05') } },
       { A: 2, B: f.other.code, E: 'Nowhere Area' },
       { A: 3, B: 'NOT-A-SITE-XYZ', AO: day('2026-02-04') },
-    ], { staff: [['Demo Test 1', 'Team Lead (CW)', 'Tripoli Area'], ['Demo Test 2', 'Site Engineer', 'Mars Area']] });
+    ], { staff: [['Demo Test 1', 'Team Lead (CW)', 'Region 1 Area'], ['Demo Test 2', 'Site Engineer', 'Mars Area']] });
     const res = await uploadMaster(admin.api, buf);
     expect(res.status).toBe(201);
     const run = res.body;
@@ -325,7 +325,7 @@ describe('role and region aliases (Q8, Q10)', () => {
     const admin = await plainAdmin(app, db);
     const regions = await admin.api.call('get', '/import-aliases?kind=region');
     expect(regions.status).toBe(200);
-    expect(regions.body.items.find((x: { alias: string }) => x.alias === 'tripoli area')).toMatchObject({ target: '1', status: 'mapped' });
+    expect(regions.body.items.find((x: { alias: string }) => x.alias === 'region 1 area')).toMatchObject({ target: '1', status: 'mapped' });
     const roles = await admin.api.call('get', '/import-aliases?kind=role');
     expect(roles.body.items.find((x: { alias: string }) => x.alias === 'site engineer')).toMatchObject({ status: 'ambiguous', target: null });
     expect(roles.body.items.filter((x: { status: string }) => x.status === 'mapped')).toHaveLength(0);

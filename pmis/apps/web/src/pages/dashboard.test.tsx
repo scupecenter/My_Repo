@@ -7,7 +7,7 @@ import { API_BASE } from '@/api/client';
 import { buildDashboard } from '@/mocks/dashboardData';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { Dashboard } from './Dashboard';
 
 // ECharts draws in the browser (the Playwright case checks it); here the chart is a placeholder with its text alternative.
@@ -151,7 +151,7 @@ describe('Dashboard', () => {
     const u = userEvent.setup();
     page();
     await screen.findByTestId('dash-progress-value');
-    expect(screen.getByTestId('dash-ref-date')).toHaveAttribute('max', tripoliToday());
+    expect(screen.getByTestId('dash-ref-date')).toHaveAttribute('max', region1Today());
     expect(screen.getByTestId('dash-today')).toBeDisabled();
     await u.click(screen.getByTestId('dash-snapshot-2026-10-29'));
     await waitFor(() => expect(screen.getByTestId('dash-basis')).toHaveAttribute('data-source', 'snapshot'));

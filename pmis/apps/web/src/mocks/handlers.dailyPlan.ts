@@ -13,7 +13,7 @@ interface SiteSeed { id: string; code: string; name: string; region: number; aut
 interface Stored { overrides: Record<string, string>; reason: string | null; remark: string | null; removed: boolean; origin: 'auto' | 'added' }
 interface Plan { version: number; locked: boolean; lock_kind: 'manual' | 'auto' | null; rows: Map<string, Stored>; unlocked: boolean }
 
-const REGIONS: Record<number, { code: string; en: string; ar: string }> = { 1: { code: 'TRIPOLI', en: 'Tripoli', ar: 'طرابلس' }, 5: { code: 'BENGHAZI', en: 'Benghazi', ar: 'بنغازي' } };
+const REGIONS: Record<number, { code: string; en: string; ar: string }> = { 1: { code: 'TRIPOLI', en: 'Region 1', ar: 'منطقة 1' }, 5: { code: 'BENGHAZI', en: 'Region 5', ar: 'منطقة 5' } };
 const base = (code: string, region: number, owner: string, contractor: string, se: string): Auto => ({
   tower_owner: owner, owner_id: `OWN-${code}`, latitude: region === 1 ? '32.887200' : '32.116700', longitude: region === 1 ? '13.191300' : '20.066700',
   site_type: 'Greenfield', sow: 'New Build: Tower Erection, TE Full Scope', contractor, aat_se: se, access_valid: 'Yes (to 2026-12-31)',
@@ -21,11 +21,11 @@ const base = (code: string, region: number, owner: string, contractor: string, s
 /** The synthetic work of a day: the same sites every day, with the planned and done items. */
 function seeds(): SiteSeed[] {
   return [
-    { id: '7d1a0000-0000-4000-8000-000000000001', code: 'TR101', name: 'Tripoli Port (synthetic)', region: 1, auto: base('TR101', 1, 'Libyana Towers (synthetic)', 'North Build Co (synthetic)', 'Demo User 06'),
+    { id: '7d1a0000-0000-4000-8000-000000000001', code: 'TR101', name: 'Region 1 Port (synthetic)', region: 1, auto: base('TR101', 1, 'Libyana Towers (synthetic)', 'North Build Co (synthetic)', 'Demo User 06'),
       planned: ['B5 CW start', 'CW (PO-1001)'], actual: ['B5 CW start'] },
     { id: '7d1a0000-0000-4000-8000-000000000002', code: 'TR102', name: 'Souq Al Juma (synthetic)', region: 1, auto: base('TR102', 1, 'Aljeel (synthetic)', 'North Build Co (synthetic)', 'Demo User 02'),
       planned: ['B9 MOS'], actual: [] },
-    { id: '7d1a0000-0000-4000-8000-000000000003', code: 'BG009', name: 'Benghazi Centre (synthetic)', region: 5, auto: { ...base('BG009', 5, 'Al Madar (synthetic)', 'East Works (synthetic)', 'Demo User 03'), access_valid: 'No' },
+    { id: '7d1a0000-0000-4000-8000-000000000003', code: 'BG009', name: 'Region 5 Centre (synthetic)', region: 5, auto: { ...base('BG009', 5, 'Al Madar (synthetic)', 'East Works (synthetic)', 'Demo User 03'), access_valid: 'No' },
       planned: ['D2 TE installation'], actual: ['D2 TE installation'] },
   ];
 }

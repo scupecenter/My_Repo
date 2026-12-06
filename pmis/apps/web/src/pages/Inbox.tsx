@@ -13,7 +13,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { byPriority, INBOX_TABS, inTab, isPriority, type InboxTab } from '@/lib/inboxPriority';
 import { notificationTarget, snoozeDate } from '@/lib/x';
@@ -24,7 +24,7 @@ function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | n
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState('');
-  const today = tripoliToday();
+  const today = region1Today();
   const pick = (until: string | null) => { setOpen(false); onPick(until); };
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
