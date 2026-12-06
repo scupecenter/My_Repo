@@ -14,7 +14,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { setVia, viaSchema } from '../common/via';
-import { resolveMentions } from '../common/mentions';
+import { RECORD_REF_KINDS, resolveMentions, saveRecordRefs } from '../common/mentions';
 import { evidenceDot } from '../site-master/site-master.service';
 import { DUPLICATE_WARNED_FIELDS, normaliseNumber } from './duplicate-numbers';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
@@ -70,7 +70,7 @@ const noteSchema = z
     rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
   })
   .strict();
-const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional(), parent_id: z.guid().optional(), cell_key: z.string().trim().min(1).max(80).optional() }).strict();
+const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional(), mention_refs: z.array(z.object({ kind: z.enum(RECORD_REF_KINDS as [string, ...string[]]), id: z.guid() }).strict()).max(20).optional(), parent_id: z.guid().optional(), cell_key: z.string().trim().min(1).max(80).optional() }).strict();
 const transferSchema = z.object({ note: z.string().trim().max(2000).optional() }).strict();
 const convertSchema = z
   .object({
@@ -1139,6 +1139,7 @@ export class RegistersService {
     const { row } = await this.rowFor(auth, key, id);
     const mentions = await resolveMentions(this.db.tx, body.body, body.mention_user_ids);
     const cid = await this.call<string>(auth, Prisma.sql`SELECT reg_add_comment(${key}::text, ${row.id}::uuid, ${body.body}::text, ${mentions}::uuid[])::text AS r`);
+    await saveRecordRefs(this.db.tx, cid, body.body, body.mention_refs as never);
     // N-062 (0833): a reply and/or a field; the same transaction, so a refused reply writes no comment
     if (body.parent_id || body.cell_key) await this.call<string>(auth, Prisma.sql`SELECT comment_thread_attach(${cid}::uuid, ${body.parent_id ?? null}::uuid, ${body.cell_key ?? null}::text)::text AS r`);
     const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null }[]>(
