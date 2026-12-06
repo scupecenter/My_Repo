@@ -7,6 +7,7 @@ import { fmtNum } from "@/lib/format";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
+import { fmtNum } from '@/lib/format';
 
 export interface SiteMasterGridRow {
   id: string;
