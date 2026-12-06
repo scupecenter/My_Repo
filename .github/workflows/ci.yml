@@ -198,6 +198,11 @@ jobs:
         working-directory: pmis
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
 
+      # Lane B: the contract and the Nest controllers must not drift apart silently. Known unbuilt/alias operations are allow-listed in the script with reasons; any new difference, or a stale allow-list entry, fails.
+      - name: Contract drift (OpenAPI vs controllers)
+        working-directory: pmis
+        run: python3 tools/checks/check-contract-drift.py
+
   rls-coverage:
     name: RLS coverage
     runs-on: ubuntu-24.04
