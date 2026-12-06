@@ -7,10 +7,13 @@ import type { Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
+import { decryptSecret, encryptSecret, parseEncKey } from './totp';
 
 export const COOKIE_NAME = 'pmis_session';
 /** __Host- form (Secure, Path=/, no Domain): a subdomain cannot plant or overwrite the session cookie. */
 export const HOST_COOKIE_NAME = '__Host-pmis_session';
+/** Authenticated data for the session-cookie envelope: binds the ciphertext to this use, so a TOTP envelope cannot be replayed as a cookie. */
+const COOKIE_AAD = 'pmis-session-cookie';
 
 interface LoadedRow {
   id: string;
@@ -60,10 +63,16 @@ export function safeEqual(a: string, b: string): boolean {
  */
 @Injectable()
 export class SessionService {
+  private readonly cookieKey: Buffer;
+
   constructor(
     private readonly db: DbService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
+  ) {
+    const cookieKey = parseEncKey(config.totpEncKey);
+    if (!cookieKey) throw new Error('TOTP_ENC_KEY must be 32 bytes (64 hex characters or base64)');
+    this.cookieKey = cookieKey;
+  }
 
   async create(userId: string, method: AuthMethod, ip: string | null, userAgent: string | undefined): Promise<{ token: string; csrf: string; id: string }> {
     const token = randomBytes(32).toString('base64url');
@@ -78,7 +87,9 @@ export class SessionService {
 
   /** Finds the live session behind a cookie token, with its user. Null when unknown, revoked or past a limit. */
   async load(token: string, onExpired?: (sessionId: string) => void): Promise<{ session: SessionRow; user: UserRow } | null> {
-    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    // A cookie issued after encryption holds the v1: envelope; a plain cookie issued before it still works until it ends.
+    const raw = token.startsWith('v1:') ? this.decryptCookie(token) : token;
+    if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw)) return null;
     const rows = await this.db.client.$queryRaw<LoadedRow[]>(Prisma.sql`
       SELECT s.id::text AS id, s.auth_method::text AS auth_method, s.csrf_token, s.created_at, s.last_activity_at, s.expires_at,
              s.stepup_at, s.two_factor, now() AS db_now,
@@ -87,7 +98,7 @@ export class SessionService {
              u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme,
              u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
       FROM user_sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ${sha256Hex(token)}`);
+      WHERE s.token_hash = ${sha256Hex(raw)}`);
     const r = rows[0];
     if (r && !r.valid && !r.revoked && onExpired) onExpired(r.id); // migration 0045: security log session_expired (once per session)
     if (!r || !r.valid) return null;
@@ -166,7 +177,8 @@ export class SessionService {
    */
   setCookie(res: Response, token: string): void {
     const secure = this.config.cookieSecure;
-    res.cookie(secure ? HOST_COOKIE_NAME : COOKIE_NAME, token, {
+    // The cookie holds the token encrypted (AES-256-GCM, the TOTP envelope): the raw session token is never stored as clear text.
+    res.cookie(secure ? HOST_COOKIE_NAME : COOKIE_NAME, encryptSecret(this.cookieKey, COOKIE_AAD, Buffer.from(token, 'utf8')), {
       httpOnly: true,
       secure,
       sameSite: 'strict',
@@ -179,5 +191,14 @@ export class SessionService {
   clearCookie(res: Response): void {
     res.clearCookie(HOST_COOKIE_NAME, { httpOnly: true, secure: true, sameSite: 'strict', path: '/' });
     res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
+  }
+
+  /** Decrypts a session-cookie envelope; null when it is not a cookie this key issued (tampered, or another key). */
+  private decryptCookie(envelope: string): string | null {
+    try {
+      return decryptSecret(this.cookieKey, COOKIE_AAD, envelope).toString('utf8');
+    } catch {
+      return null;
+    }
   }
 }
