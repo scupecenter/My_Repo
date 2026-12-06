@@ -57,7 +57,7 @@ export function useNarrow(): boolean {
   return n;
 }
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, ariaLabel, views, filter, rowExpand, headTestId, groupBy, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, ariaLabel, views, filter, rowExpand, headTestId, headHint, groupBy, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -84,6 +84,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   headTestId?: (id: string) => string | undefined;
   /** the screen pins grouping to this column (TA-2): the group menu is hidden and the person's saved group choice is ignored */
   groupBy?: string;
+  /** a tooltip for a column header */
+  headHint?: (id: string) => string | undefined;
   /** a panel opened in place under a row (an inline edit); null for the rows that have none */
   rowExpand?: (r: T) => ReactNode;
   primary?: ReactNode;
@@ -180,7 +182,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {children}
       {narrow && titleCol && !cardsOff && <div className="mb-2 text-end"><button type="button" className="btn" data-testid={`${testid}-view-toggle`} onClick={() => setFullTable((f) => !f)}>{fullTable ? t('tstd.show_cards') : t('tstd.show_full')}</button></div>}
       <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto'} data-view={cardMode ? 'cards' : 'table'} role="table" aria-label={ariaLabel ?? testid} {...displayAttrs(tbl.display)}>
-        {!cardMode && <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />}
+        {!cardMode && <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} hint={headHint} />}
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {(groups ?? [['', shown] as [string, T[]]]).map(([g, list]) => {
             const isFolded = !!groups && folded.has(g);
