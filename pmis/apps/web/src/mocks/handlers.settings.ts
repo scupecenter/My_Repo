@@ -696,6 +696,37 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 
+/** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
+type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
+type MpaRel = { id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
+const MPA_SYSTEM_CONTRACT = 5072;
+let mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
+let mpaReqs: MpaReq[] = [];
+let mpaRels: MpaRel[] = [];
+export const resetMarketplaceApprovalsMock = () => {
+  mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
+  const iso = '2026-12-06T06:00:00.000Z';
+  mpaReqs = [{ id: uid('7301'), card_key: 'switch:weather', action: 'install', release_id: null, requested_by: uid('7001'), requester_name: 'Sara', note: 'Needed for the site map', status: 'open', created_at: iso, expires_at: '2027-01-05T06:00:00.000Z', decided_by: null, decider_name: null, decided_at: null, decision_reason: null, applied_by: null, applier_name: null, applied_at: null, row_version: 1 }];
+  mpaRels = [
+    { id: uid('7401'), card_key: 'switch:weather', version: '1.0.0', fingerprint: 'sha256:aaaa1111bbbb2222', compat_min: '0.15.5000', compat_max: '0.15.5999', changelog_en: 'First release.', changelog_ar: 'الإصدار الأول.', scan_status: 'scan_pass', scan_result: 'gitleaks, semgrep and grype clean', scanned_at: iso, depends_on: [], conflicts: [], enabled: false, released_by_name: 'System Admin', released_at: iso, row_version: 1 },
+    { id: uid('7402'), card_key: 'switch:outbound', version: '2.0.0', fingerprint: 'sha256:cccc3333dddd4444', compat_min: '0.15.6000', compat_max: null, changelog_en: null, changelog_ar: null, scan_status: 'scan_fail', scan_result: 'one high finding', scanned_at: iso, depends_on: [], conflicts: [], enabled: false, released_by_name: 'System Admin', released_at: iso, row_version: 1 },
+  ];
+};
+resetMarketplaceApprovalsMock();
+const mpaCompat = (r: MpaRel): string[] => {
+  const why: string[] = [];
+  const num = (v: string | null) => (v ? Number(v.split('.')[2]) : null);
+  const lo = num(r.compat_min); const hi = num(r.compat_max);
+  if (lo !== null && MPA_SYSTEM_CONTRACT < lo) why.push(`The system contract is below the minimum ${r.compat_min}.`);
+  if (hi !== null && MPA_SYSTEM_CONTRACT > hi) why.push(`The system contract is above the maximum ${r.compat_max}.`);
+  if (r.scan_status === 'scan_fail') why.push('The security scan of this release failed.');
+  for (const d of r.depends_on) if (!mpaRels.some((x) => x.card_key === d && x.enabled && x.scan_status === 'scan_pass')) why.push(`Dependency ${d} has no enabled, scanned release.`);
+  return why;
+};
+const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, compatible: why.length === 0, compat_reasons: why }; };
+const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
+const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
+
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -2327,6 +2358,100 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     C().tableDisplay = { defaults: d as TableDisplaySetting['defaults'], version: TD().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(TD(), tag(TD().version));
+  }),
+  // 0.15.5073 (FT-32 PART 2, migrations 7222 and 7223): the approval workflow and the release records of the App Marketplace.
+  http.get(`${B}/settings/marketplace/approvals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaSettings, tag(mpaSettings.version)); }),
+  http.put(`${B}/settings/marketplace/approvals`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = ver(request, mpaSettings.version); if (p) return p;
+    const b = await body<{ request_ttl_days?: number; alerts?: boolean; retention_days?: number; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (!int(b.request_ttl_days, 1, 365)) errs.push({ path: '/request_ttl_days', code: 'out_of_range' });
+    if (typeof b.alerts !== 'boolean') errs.push({ path: '/alerts', code: 'required' });
+    if (!int(b.retention_days, 30, 3650)) errs.push({ path: '/retention_days', code: 'out_of_range' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    mpaSettings = { request_ttl_days: b.request_ttl_days!, alerts: b.alerts!, retention_days: b.retention_days!, version: mpaSettings.version + 1 };
+    return HttpResponse.json(mpaSettings, tag(mpaSettings.version));
+  }),
+  http.get(`${B}/settings/marketplace/requests`, () => { const g = needAdmin(); if (g) return g; mpaExpire(); return HttpResponse.json([...mpaReqs].reverse()); }),
+  http.post(`${B}/settings/marketplace/requests`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ card_key?: string; action?: string; note?: string | null; release_id?: string | null }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (!/^[a-z]+:[a-z0-9_.-]{1,79}$/.test(b.card_key ?? '')) errs.push({ path: '/card_key', code: 'invalid' });
+    if (!['install', 'remove', 'suspend', 'resume', 'rollback'].includes(b.action ?? '')) errs.push({ path: '/action', code: 'invalid' });
+    if (b.action === 'rollback' && !b.release_id) errs.push({ path: '/release_id', code: 'required' });
+    if (errs.length) return fields(...errs);
+    const open = mpaReqs.find((r) => r.status === 'open' && r.requested_by === mpaMe() && r.card_key === b.card_key && r.action === b.action);
+    if (open) return HttpResponse.json({ id: open.id });
+    const now = Date.now();
+    const rec: MpaReq = { id: crypto.randomUUID(), card_key: b.card_key!, action: b.action!, release_id: b.release_id ?? null, requested_by: mpaMe(), requester_name: viewer()!.name, note: b.note ?? null, status: 'open', created_at: new Date(now).toISOString(), expires_at: new Date(now + mpaSettings.request_ttl_days * 86400000).toISOString(), decided_by: null, decider_name: null, decided_at: null, decision_reason: null, applied_by: null, applier_name: null, applied_at: null, row_version: 1 };
+    mpaReqs.push(rec);
+    return HttpResponse.json({ id: rec.id });
+  }),
+  http.post(`${B}/settings/marketplace/requests/:id/withdraw`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = mpaReqs.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'The request does not exist.');
+    if (r.requested_by !== mpaMe()) return problem(403, 'action_forbidden', 'Only the requester withdraws.');
+    if (r.status !== 'open') return problem(409, 'invalid_transition', 'Only an open request can be withdrawn.');
+    Object.assign(r, { status: 'withdrawn', decided_by: mpaMe(), decider_name: viewer()!.name, decided_at: new Date().toISOString(), row_version: r.row_version + 1 });
+    return HttpResponse.json({ ok: true });
+  }),
+  http.put(`${B}/settings/marketplace/requests/:id/decision`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const r = mpaReqs.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'The request does not exist.');
+    const p = ver(request, r.row_version); if (p) return p;
+    const b = await body<{ approve?: boolean; reason?: string }>(request);
+    if (typeof b.approve !== 'boolean' || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (r.status !== 'open') return problem(409, 'invalid_transition', 'The request was already decided.');
+    if (r.requested_by === mpaMe()) return problem(409, 'invalid_transition', 'The requester may not decide an own request.');
+    Object.assign(r, { status: b.approve ? 'approved' : 'declined', decided_by: mpaMe(), decider_name: viewer()!.name, decided_at: new Date().toISOString(), decision_reason: b.reason!.trim(), row_version: r.row_version + 1 });
+    return HttpResponse.json({ id: r.id, status: r.status, row_version: r.row_version }, tag(r.row_version));
+  }),
+  http.post(`${B}/settings/marketplace/requests/:id/apply`, ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const r = mpaReqs.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'The request does not exist.');
+    const p = ver(request, r.row_version); if (p) return p;
+    if (r.status !== 'approved') return problem(409, 'invalid_transition', 'Only an approved request can be applied.');
+    if (r.requested_by === mpaMe()) return problem(409, 'invalid_transition', 'The requester may not apply an own request.');
+    if (r.action === 'rollback') {
+      const rel = mpaRels.find((x) => x.id === r.release_id);
+      if (!rel) return problem(404, 'not_found', 'The rollback target release does not exist.');
+      const why = mpaCompat(rel);
+      if (why.length) return fields({ path: '/release_id', code: 'incompatible' });
+    }
+    Object.assign(r, { status: 'applied', applied_by: mpaMe(), applier_name: viewer()!.name, applied_at: new Date().toISOString(), row_version: r.row_version + 1 });
+    return HttpResponse.json({ id: r.id, status: 'applied', row_version: r.row_version }, tag(r.row_version));
+  }),
+  http.get(`${B}/settings/marketplace/releases`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaRels.map(mpaRelView)); }),
+  http.post(`${B}/settings/marketplace/releases`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Partial<MpaRel> & { reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (!/^[a-z]+:[a-z0-9_.-]{1,79}$/.test(b.card_key ?? '')) errs.push({ path: '/card_key', code: 'invalid' });
+    if (!(b.version ?? '').trim()) errs.push({ path: '/version', code: 'required' });
+    if (!['scan_pending', 'scan_pass', 'scan_fail'].includes(b.scan_status ?? '')) errs.push({ path: '/scan_status', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (mpaRels.some((x) => x.card_key === b.card_key && x.version === b.version)) return problem(409, 'duplicate', 'That version is already recorded.');
+    const rec: MpaRel = { id: crypto.randomUUID(), card_key: b.card_key!, version: b.version!, fingerprint: b.fingerprint ?? null, compat_min: b.compat_min ?? null, compat_max: b.compat_max ?? null, changelog_en: b.changelog_en ?? null, changelog_ar: b.changelog_ar ?? null, scan_status: b.scan_status!, scan_result: b.scan_result ?? null, scanned_at: b.scanned_at ?? null, depends_on: b.depends_on ?? [], conflicts: b.conflicts ?? [], enabled: false, released_by_name: viewer()!.name, released_at: new Date().toISOString(), row_version: 1 };
+    mpaRels.push(rec);
+    return HttpResponse.json({ id: rec.id });
+  }),
+  http.put(`${B}/settings/marketplace/releases/:id/enabled`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const r = mpaRels.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'The release does not exist.');
+    const p = ver(request, r.row_version); if (p) return p;
+    const b = await body<{ enabled?: boolean; reason?: string }>(request);
+    if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (b.enabled && mpaCompat(r).length) return fields({ path: '/enabled', code: 'incompatible' });
+    r.enabled = b.enabled; r.row_version += 1;
+    return HttpResponse.json({ id: r.id, enabled: r.enabled, row_version: r.row_version }, tag(r.row_version));
   }),
   // 0.15.102 (migration 0196): the interface features; read by every signed-in user, saved by an admin with a reason and If-Match
   http.get(`${B}/settings/ui-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(UF(), tag(UF().version)); }),

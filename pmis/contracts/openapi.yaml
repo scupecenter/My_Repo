@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5073 (2026-12-06): FT-32 PART 2, App Marketplace approval workflow and release records (migrations 7222 and 7223, mirrors `db/sql/7222_marketplace_releases.sql` and `db/sql/7223_marketplace_requests.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. New tables `marketplace_releases` (version, fingerprint, compatibility window, changelog, scan record, settings snapshot) and `marketplace_requests` (requester, approver, installer, expiry), both with row-level security and no policy (only SECURITY DEFINER doors), classified KEEP in the data reset. No new permission key. New paths under `/settings/marketplace`: `GET`/`PUT approvals` (`getMarketplaceApprovals`/`putMarketplaceApprovals`; request lifetime, alerts, retention; System Admin writes, reason, If-Match, audited), `GET`/`POST requests` (`listMarketplaceRequests`/`createMarketplaceRequest`), `POST requests/{id}/withdraw`, `PUT requests/{id}/decision`, `POST requests/{id}/apply`, `GET`/`POST releases` and `PUT releases/{id}/enabled`. Role separation is enforced in the database: the requester cannot decide or apply an own request, and deciding and applying are System Admin only; an open request expires after `request_ttl_days` (default 30) and the requester may withdraw it. A release records the fingerprint, the scan result (`scan_pending`, `scan_pass`, `scan_fail`) and its date; enabling a release runs the compatibility check (the system contract range, dependencies with an enabled scanned release, conflicts) and a failed scan can never be enabled. A rollback request names a target release and restores its settings snapshot by update only (nothing is deleted).
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -16877,6 +16878,248 @@ paths:
               schema: {$ref: '#/components/schemas/OutboundOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/marketplace/approvals:
+    get:
+      tags: [settings]
+      operationId: getMarketplaceApprovals
+      summary: The approval settings of the App Marketplace (0.15.5073)
+      description: 0.15.5073. `admin.settings` view.
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceApprovals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putMarketplaceApprovals
+      summary: Save the approval settings (System Admin; reason, If-Match, audited)
+      description: 0.15.5073. System Admin only. Audited as `marketplace_approvals_update`.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MarketplaceApprovalsInput'}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceApprovals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/marketplace/requests:
+    get:
+      tags: [settings]
+      operationId: listMarketplaceRequests
+      summary: The change requests of the App Marketplace (0.15.5073)
+      description: 0.15.5073. `admin.settings` view. Open requests past their lifetime are marked `expired` when read. `status` filters.
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [open, approved, declined, withdrawn, expired, applied]}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/MarketplaceRequest'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createMarketplaceRequest
+      summary: Ask for a part to be installed, removed, suspended, resumed or rolled back
+      description: 0.15.5073. Any signed-in user. One open request per person, part and action (a repeat returns the open one). Approvers are told through the existing notice kind; audited as `marketplace_requested`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MarketplaceRequestInput'}
+      responses:
+        '201':
+          description: The request id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                additionalProperties: false
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/marketplace/requests/{id}/withdraw:
+    post:
+      tags: [settings]
+      operationId: withdrawMarketplaceRequest
+      summary: The requester withdraws an open request
+      description: 0.15.5073. Only the requester, only while open. Audited as `marketplace_withdrawn`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: {type: [string, 'null'], minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                additionalProperties: false
+                properties:
+                  ok: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/marketplace/requests/{id}/decision:
+    put:
+      tags: [settings]
+      operationId: decideMarketplaceRequest
+      summary: Approve or decline an open request (System Admin, not the requester; reason, If-Match, audited)
+      description: 0.15.5073. Audited as `marketplace_decided`. The requester is told through the existing notice kind.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve, reason]
+              additionalProperties: false
+              properties:
+                approve: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceRequestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/marketplace/requests/{id}/apply:
+    post:
+      tags: [settings]
+      operationId: applyMarketplaceRequest
+      summary: Apply an approved request (System Admin, not the requester; If-Match, audited)
+      description: 0.15.5073. The flip of the part stays with the owning route's own door. A rollback restores the target release's settings snapshot by update only and needs the compatibility check to pass. Audited as `marketplace_applied`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceRequestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/marketplace/releases:
+    get:
+      tags: [settings]
+      operationId: listMarketplaceReleases
+      summary: The release records of the App Marketplace parts (0.15.5073)
+      description: 0.15.5073. `admin.settings` view. Each row carries the scan record and the live compatibility check. `card` filters by part key.
+      parameters:
+      - {name: card, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/MarketplaceRelease'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: recordMarketplaceRelease
+      summary: Record a release with its fingerprint and scan result (System Admin; reason, audited)
+      description: 0.15.5073. Audited as `marketplace_release_recorded`. A new release is not enabled.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MarketplaceReleaseInput'}
+      responses:
+        '201':
+          description: The release id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                additionalProperties: false
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/marketplace/releases/{id}/enabled:
+    put:
+      tags: [settings]
+      operationId: setMarketplaceReleaseEnabled
+      summary: Enable or disable a release (System Admin; reason, If-Match, compatibility-checked, audited)
+      description: 0.15.5073. Enabling needs the compatibility check to pass (contract range, dependencies, conflicts); a release whose scan failed can never be enabled. Audited as `marketplace_release_enabled`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceRequestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/integrations/outbound/enabled:
     put:
       tags: [settings]
@@ -36348,6 +36591,110 @@ components:
           minimum: 1
           maximum: 30
           description: '0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value.'
+    MarketplaceApprovals:
+      type: object
+      required: [request_ttl_days, alerts, retention_days, version]
+      additionalProperties: false
+      properties:
+        request_ttl_days: {type: integer, minimum: 1, maximum: 365, description: '0.15.5073. Days an open request stays open before it expires.'}
+        alerts: {type: boolean, description: '0.15.5073. Approvers are told when a request arrives.'}
+        retention_days: {type: integer, minimum: 30, maximum: 3650, description: '0.15.5073. How long request records are kept (informational: records are never deleted).'}
+        version: {type: integer, description: '0.15.5073. The If-Match counter.'}
+    MarketplaceApprovalsInput:
+      allOf:
+      - {$ref: '#/components/schemas/WithReason'}
+      - type: object
+        required: [request_ttl_days, alerts, retention_days]
+        additionalProperties: false
+        properties:
+          request_ttl_days: {type: integer, minimum: 1, maximum: 365}
+          alerts: {type: boolean}
+          retention_days: {type: integer, minimum: 30, maximum: 3650}
+    MarketplaceRequestInput:
+      type: object
+      required: [card_key, action]
+      additionalProperties: false
+      properties:
+        card_key: {type: string, pattern: '^[a-z]+:[a-z0-9_.-]{1,79}$', description: '0.15.5073. A catalogue key such as switch:weather.'}
+        action: {type: string, enum: [install, remove, suspend, resume, rollback]}
+        note: {type: [string, 'null'], maxLength: 300}
+        release_id: {type: [string, 'null'], format: uuid, description: '0.15.5073. Required for a rollback: the release to return to.'}
+    MarketplaceRequest:
+      type: object
+      required: [id, card_key, action, release_id, requested_by, requester_name, note, status, created_at, expires_at, decided_by, decider_name, decided_at, decision_reason, applied_by, applier_name, applied_at, row_version]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        card_key: {type: string}
+        action: {type: string, enum: [install, remove, suspend, resume, rollback]}
+        release_id: {type: [string, 'null'], format: uuid}
+        requested_by: {type: string, format: uuid}
+        requester_name: {type: string}
+        note: {type: [string, 'null']}
+        status: {type: string, enum: [open, approved, declined, withdrawn, expired, applied]}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+        decided_by: {type: [string, 'null'], format: uuid}
+        decider_name: {type: [string, 'null']}
+        decided_at: {type: [string, 'null'], format: date-time}
+        decision_reason: {type: [string, 'null']}
+        applied_by: {type: [string, 'null'], format: uuid}
+        applier_name: {type: [string, 'null']}
+        applied_at: {type: [string, 'null'], format: date-time}
+        row_version: {type: integer}
+    MarketplaceRequestResult:
+      type: object
+      required: [id, row_version]
+      additionalProperties: true
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string}
+        enabled: {type: boolean}
+        row_version: {type: integer}
+    MarketplaceReleaseInput:
+      allOf:
+      - {$ref: '#/components/schemas/WithReason'}
+      - type: object
+        required: [card_key, version, scan_status]
+        additionalProperties: false
+        properties:
+          card_key: {type: string, pattern: '^[a-z]+:[a-z0-9_.-]{1,79}$'}
+          version: {type: string, minLength: 1, maxLength: 40}
+          fingerprint: {type: [string, 'null'], minLength: 8, maxLength: 128, description: '0.15.5073. The release fingerprint (a content hash).'}
+          compat_min: {type: [string, 'null'], pattern: '^0\.15\.[0-9]+$'}
+          compat_max: {type: [string, 'null'], pattern: '^0\.15\.[0-9]+$'}
+          changelog_en: {type: [string, 'null'], maxLength: 1000}
+          changelog_ar: {type: [string, 'null'], maxLength: 1000}
+          scan_status: {type: string, enum: [scan_pending, scan_pass, scan_fail]}
+          scan_result: {type: [string, 'null'], maxLength: 1000}
+          scanned_at: {type: [string, 'null'], format: date-time}
+          depends_on: {type: [array, 'null'], items: {type: string}, maxItems: 50}
+          conflicts: {type: [array, 'null'], items: {type: string}, maxItems: 50}
+          settings_snapshot: {type: [object, 'null'], additionalProperties: true, description: '0.15.5073. Settings keys and values a rollback to this release restores (update only).'}
+    MarketplaceRelease:
+      type: object
+      required: [id, card_key, version, fingerprint, compat_min, compat_max, changelog_en, changelog_ar, scan_status, scan_result, scanned_at, depends_on, conflicts, enabled, released_by_name, released_at, row_version, compatible, compat_reasons]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        card_key: {type: string}
+        version: {type: string}
+        fingerprint: {type: [string, 'null']}
+        compat_min: {type: [string, 'null']}
+        compat_max: {type: [string, 'null']}
+        changelog_en: {type: [string, 'null']}
+        changelog_ar: {type: [string, 'null']}
+        scan_status: {type: string, enum: [scan_pending, scan_pass, scan_fail]}
+        scan_result: {type: [string, 'null']}
+        scanned_at: {type: [string, 'null'], format: date-time}
+        depends_on: {type: array, items: {type: string}}
+        conflicts: {type: array, items: {type: string}}
+        enabled: {type: boolean}
+        released_by_name: {type: [string, 'null']}
+        released_at: {type: string, format: date-time}
+        row_version: {type: integer}
+        compatible: {type: boolean, description: '0.15.5073. The live compatibility check passes.'}
+        compat_reasons: {type: array, items: {type: string}, description: '0.15.5073. Why the check fails or is unverified; empty when compatible.'}
     OutboundOverview:
       description: '0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on.'
       type: object
