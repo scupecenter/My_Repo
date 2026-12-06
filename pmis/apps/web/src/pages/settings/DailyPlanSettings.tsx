@@ -9,16 +9,24 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 type Tab = 'progress' | 'tomorrow';
-interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean }
+interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean; selectAll: boolean; carry: boolean; ready: boolean; types: string }
 const toForm = (c: Cfg): Form => ({
   progress: [...c.columns.progress], tomorrow: [...c.columns.tomorrow], scope: c.default_region_scope, lock: c.auto_lock_time ?? '', hour: c.reminder_hour === null || c.reminder_hour === undefined ? '' : String(c.reminder_hour),
   discipline: c.discipline_view?.enabled ?? true,
   gateProc: c.request_gate?.procurement ?? true, gateAccess: c.request_gate?.access ?? true,
+  selectAll: c.select_all_default ?? true, carry: c.carry_over ?? true, ready: c.ready_check ?? true,
+  types: (c.work_types ?? []).map((w) => `${w.code} | ${w.label_en} | ${w.label_ar ?? ''}`).join('\n'),
+});
+/** One work type per line: code | English | Arabic. An empty list means one work type per stage. */
+const typesOf = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+  const [code = '', en = '', ar = ''] = l.split('|').map((x) => x.trim());
+  return { code, label_en: en || code, label_ar: ar || null };
 });
 const bodyOf = (f: Form, q: { version: number }, reason: string) => ({
   version: q.version, reason, columns: { progress: f.progress, tomorrow: f.tomorrow }, default_region_scope: f.scope,
   auto_lock_time: f.lock || null, reminder_hour: f.hour === '' ? null : Number(f.hour), discipline_view: { enabled: f.discipline },
   request_gate: { procurement: f.gateProc, access: f.gateAccess },
+  work_types: typesOf(f.types), select_all_default: f.selectAll, carry_over: f.carry, ready_check: f.ready,
 });
 
 /** The visible columns of one tab and their order: a checkbox per known column, up and down for the shown ones. Site ID is always shown. */
@@ -116,6 +124,23 @@ export function DailyPlanSettings() {
           <FieldErr errs={errs} path="/request_gate" />
         </fieldset>
       </div>
+      <fieldset className="card space-y-2 p-4" data-testid="dps-work">
+        <legend className="px-1 text-sm font-semibold">{t('dailyPlanSettings.work')}</legend>
+        <label className="block text-sm font-semibold">{t('dailyPlanSettings.work_types')}
+          <textarea className="input mt-1 min-h-24 font-normal" data-testid="dps-work-types" value={f.types} onChange={(e) => setForm({ ...f, types: e.target.value })} />
+          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.work_types_hint')}</span>
+          <FieldErr errs={errs} path="/work_types" />
+        </label>
+        <label className="flex items-center gap-2 text-sm" data-testid="dps-select-all">
+          <input type="checkbox" checked={f.selectAll} onChange={(e) => setForm({ ...f, selectAll: e.target.checked })} />{t('dailyPlanSettings.select_all')}
+        </label>
+        <label className="flex items-center gap-2 text-sm" data-testid="dps-carry">
+          <input type="checkbox" checked={f.carry} onChange={(e) => setForm({ ...f, carry: e.target.checked })} />{t('dailyPlanSettings.carry_over')}
+        </label>
+        <label className="flex items-center gap-2 text-sm" data-testid="dps-ready">
+          <input type="checkbox" checked={f.ready} onChange={(e) => setForm({ ...f, ready: e.target.checked })} />{t('dailyPlanSettings.ready_check')}
+        </label>
+      </fieldset>
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
         <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>

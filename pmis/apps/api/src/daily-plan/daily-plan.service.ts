@@ -103,6 +103,35 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT dp_save_row(${region(r)}::integer, ${date(d)}::date, ${site}::uuid, ${JSON.stringify(body)}::jsonb, ${version}::integer) AS j`);
   }
 
+  /** GET /daily-plans/rows/{row_id}/tasks (1534) */
+  rowTasks(row: string): Promise<J> {
+    if (!uuidSchema.safeParse(row).success) throw problems.notFound('The plan row does not exist.');
+    return this.one(Prisma.sql`SELECT dp_row_tasks_json(${row}::uuid) AS j`);
+  }
+
+  /** PUT /daily-plans/rows/{row_id}/work-type (1534) */
+  setRowWorkType(row: string, body: unknown): Promise<J> {
+    if (!uuidSchema.safeParse(row).success) throw problems.notFound('The plan row does not exist.');
+    const b = body as J | null;
+    if (b === null || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some((k) => k !== 'work_type') || !('work_type' in b)) {
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is {work_type}.' }]);
+    }
+    const t = b.work_type;
+    if (t !== null && (typeof t !== 'string' || t.trim() === '' || t.length > 60)) throw problems.validation([{ path: '/work_type', code: 'invalid', message: 'A work type code, or null.' }]);
+    return this.one(Prisma.sql`SELECT dp_row_set_work_type(${row}::uuid, ${t as string | null}::text) AS j`);
+  }
+
+  /** PUT /daily-plans/rows/{row_id}/tasks/{task_id} (1534) */
+  setRowTask(row: string, task: string, body: unknown): Promise<J> {
+    if (!uuidSchema.safeParse(row).success) throw problems.notFound('The plan row does not exist.');
+    if (!uuidSchema.safeParse(task).success) throw problems.notFound('The task does not exist.');
+    const b = body as J | null;
+    if (b === null || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some((k) => k !== 'selected') || typeof b.selected !== 'boolean') {
+      throw problems.validation([{ path: '/selected', code: 'invalid', message: 'The body is {selected: true|false}.' }]);
+    }
+    return this.one(Prisma.sql`SELECT dp_row_task_set(${row}::uuid, ${task}::uuid, ${b.selected}::boolean) AS j`);
+  }
+
   /** POST /daily-plans/{date}/regions/{region_id}/sites */
   addSite(d: string, r: string, ifMatch: string | undefined, body: unknown): Promise<J> {
     const version = parseIfMatch(ifMatch);
