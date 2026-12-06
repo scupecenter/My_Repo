@@ -1,6 +1,6 @@
 -- 9110_report2_automation_reliability (Report 2 full-automation gap: A3, A7, A8, A10, opportunity 1)
 -- Mirror: db/sql/9110_report2_automation_reliability.sql (kept byte-identical).
--- Additive. External delivery stays OFF by default: outbound keeps its existing switch, push keeps its environment (VAPID) gate.
+-- Additive. External delivery stays OFF by default: outbound keeps its existing switch, push keeps its environment (VAPID) gate, and the automation email/push channels (A6) are OFF until an admin enables them (reason + audit). Mandatory/security mail is not gated.
 -- A3 push dedupe: an atomic claim (claimed_until/claim_token) so two API processes cannot push
 --    the same browser for the same notifications; push_mark clears the claim.
 -- A7 gate event: see #1649/8108 (not duplicated here).
@@ -13,8 +13,27 @@
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at) VALUES
-  ('automation.push_claim_seconds', '120'::jsonb, 'Report2 A3: seconds a push sender claims a browser before another process may retry it.', now())
+  ('automation.push_claim_seconds', '120'::jsonb, 'Report2 A3: seconds a push sender claims a browser before another process may retry it.', now()),
+  ('automation.email_channel_enabled', 'false'::jsonb, 'Report2 A6: automation email channel. OFF by default.', now()),
+  ('automation.push_channel_enabled', 'false'::jsonb, 'Report2 A6: automation push channel. OFF by default.', now())
 ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION automation_channel_enabled(p_channel text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT coalesce((SELECT (value #>> '{}')::boolean FROM public.settings
+                   WHERE key = 'automation.' || p_channel || '_channel_enabled'), false)
+$$;
+
+CREATE OR REPLACE FUNCTION automation_channels_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'view') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object('email', public.automation_channel_enabled('email'),
+                            'push', public.automation_channel_enabled('push'),
+                            'push_claim_seconds', coalesce((SELECT (value #>> '{}')::int FROM public.settings WHERE key = 'automation.push_claim_seconds'), 120));
+END $$;
+
 
 -- A3 ---------------------------------------------------------------------
 ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS claimed_until timestamptz;
@@ -25,6 +44,7 @@ RETURNS TABLE (sub_id uuid, endpoint text, p256dh text, auth text, newest timest
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_token uuid := gen_random_uuid();
 BEGIN
+  IF NOT public.automation_channel_enabled('push') THEN RETURN; END IF;
   RETURN QUERY
   WITH due AS (
     SELECT s.id, max(n.created_at) AS newest, count(*)::int AS cnt
@@ -81,7 +101,7 @@ BEGIN
     RAISE EXCEPTION 'unknown delivery kind' USING ERRCODE = 'check_violation';
   END IF;
   IF n = 0 THEN RAISE EXCEPTION 'delivery not retryable' USING ERRCODE = 'no_data_found'; END IF;
-  PERFORM public.log_audit_write('delivery_retry', 'delivery', p_id::text, NULL,
+  PERFORM public.audit_write_safe('delivery_retry', 'delivery', p_id::text, NULL,
     jsonb_build_object('kind', p_kind), btrim(p_reason));
   RETURN jsonb_build_object('kind', p_kind, 'id', p_id, 'retried', true);
 END $$;
@@ -130,6 +150,9 @@ BEGIN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN jsonb_build_object(
     'outbound_enabled', public.outbound_enabled_now(),
+    'channels', jsonb_build_object('email', public.automation_channel_enabled('email'), 'push', public.automation_channel_enabled('push')),
+    'mail', (SELECT coalesce(jsonb_object_agg(status, c), '{}'::jsonb) FROM
+      (SELECT status, count(*) c FROM public.mail_outbox GROUP BY status) s),
     'gate_event_enabled', coalesce((SELECT value #>> '{}' FROM public.settings WHERE key = 'integrations.gate_passed_enabled'), 'false') = 'true',
     'outbound', (SELECT coalesce(jsonb_object_agg(status, c), '{}'::jsonb) FROM
       (SELECT status, count(*) c FROM public.outbound_deliveries GROUP BY status) s),
@@ -141,12 +164,75 @@ BEGIN
       FROM public.job_registry), '[]'::jsonb));
 END $$;
 
+CREATE OR REPLACE FUNCTION admin_set_automation_channels(p_email boolean, p_push boolean, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before jsonb;
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    RAISE EXCEPTION 'a reason is required' USING ERRCODE = 'check_violation'; END IF;
+  before := jsonb_build_object('email', public.automation_channel_enabled('email'), 'push', public.automation_channel_enabled('push'));
+  INSERT INTO public.settings (key, value, description, updated_at) VALUES
+    ('automation.email_channel_enabled', to_jsonb(coalesce(p_email, false)), 'Report2 A6: automation email channel. OFF by default.', now()),
+    ('automation.push_channel_enabled', to_jsonb(coalesce(p_push, false)), 'Report2 A6: automation push channel. OFF by default.', now())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
+  PERFORM public.audit_write_safe('automation_channels_update', 'setting', 'automation.channels', before,
+    jsonb_build_object('email', coalesce(p_email, false), 'push', coalesce(p_push, false)), btrim(p_reason));
+  RETURN public.automation_channels_json();
+END $$;
+
+CREATE OR REPLACE FUNCTION audit_fallback_replay(p_id bigint, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.audit_fallback;
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    RAISE EXCEPTION 'a reason is required' USING ERRCODE = 'check_violation'; END IF;
+  SELECT * INTO r FROM public.audit_fallback WHERE id = p_id AND replayed_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'audit fallback row not pending' USING ERRCODE = 'no_data_found'; END IF;
+  PERFORM public.log_audit_write(r.action, r.entity_type, r.entity_id, r.before, r.after, r.reason);
+  UPDATE public.audit_fallback SET replayed_at = now() WHERE id = p_id;
+  PERFORM public.log_audit_write('audit_fallback_replay', 'audit_fallback', p_id::text, NULL,
+    jsonb_build_object('action', r.action, 'entity_type', r.entity_type), btrim(p_reason));
+  RETURN jsonb_build_object('id', p_id, 'replayed', true);
+END $$;
+
+-- A6 email channel: automation alert mail only (kind alert_rule); mandatory/security mail paths are untouched.
+DO $$
+DECLARE def text; anchor text := 'IF coalesce(public.notif_policy_email(NEW.kind)';
+BEGIN
+  def := pg_get_functiondef('public.mail_on_notification()'::regprocedure);
+  IF position('automation_channel_enabled' IN def) = 0 AND position(anchor IN def) > 0 THEN
+    EXECUTE replace(def, anchor,
+      'IF NEW.kind = ''alert_rule'' AND NOT public.automation_channel_enabled(''email'') THEN RETURN NULL; END IF;' || E'\n  ' || anchor);
+  END IF;
+END $$;
+
+-- A10: existing admin audit paths write through audit_write_safe (fallback row instead of a lost audit).
+DO $$
+DECLARE sig text; def text;
+BEGIN
+  FOREACH sig IN ARRAY ARRAY['public.admin_alert_rule_save(jsonb,text,uuid,integer)',
+                             'public.admin_save_mail_policy(jsonb,text,integer)',
+                             'public.admin_save_job_registry(jsonb,text,integer)'] LOOP
+    IF to_regprocedure(sig) IS NOT NULL THEN
+      def := pg_get_functiondef(to_regprocedure(sig));
+      IF position('audit_write_safe' IN def) = 0 AND position('PERFORM public.log_audit_write(' IN def) > 0 THEN
+        EXECUTE replace(def, 'PERFORM public.log_audit_write(', 'PERFORM public.audit_write_safe(');
+      END IF;
+    END IF;
+  END LOOP;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['push_claim_due(integer,integer)', 'push_mark_claimed(uuid,timestamptz,text,uuid)',
     'delivery_retry(text,uuid,text)', 'audit_write_safe(text,text,text,jsonb,jsonb,text)',
-    'audit_fallback_json()', 'automation_health_json()'] LOOP
+    'audit_fallback_json()', 'automation_health_json()', 'automation_channel_enabled(text)', 'automation_channels_json()',
+    'admin_set_automation_channels(boolean,boolean,text)', 'audit_fallback_replay(bigint,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -155,7 +241,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION push_claim_due(integer, integer), push_mark_claimed(uuid, timestamptz, text, uuid),
       delivery_retry(text, uuid, text), audit_write_safe(text, text, text, jsonb, jsonb, text),
-      audit_fallback_json(), automation_health_json() TO pmis_app;
+      audit_fallback_json(), automation_health_json(), automation_channel_enabled(text), automation_channels_json(),
+      admin_set_automation_channels(boolean, boolean, text), audit_fallback_replay(bigint, text) TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
     GRANT SELECT, UPDATE ON public.audit_fallback TO pmis_reset_owner;
