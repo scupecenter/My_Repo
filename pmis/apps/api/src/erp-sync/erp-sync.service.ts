@@ -53,7 +53,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** The `erp` system-values group as flat config, with the catalogue defaults when nothing is set. */
   private async erpConfig(): Promise<ErpConfig> {
-    const r = await this.db.tx.$queryRaw<{ j: { items: { key: string; value: unknown }[] }[] }[]>`SELECT system_values_json('erp'::text) AS j`;
+    const r = await this.db.tx.$queryRaw<{ j: { items: { key: string; value: unknown }[] } }[]>`SELECT system_values_json('erp'::text) AS j`;
     const items = r[0]!.j.items;
     const val = (k: string) => items.find((i) => i.key === k)?.value;
     return {

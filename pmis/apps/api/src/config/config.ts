@@ -129,7 +129,7 @@ export interface AppConfig {
   /** The virus scan of uploads. */
   scan: ScanConfig;
   /** FT-34 (0.15.7231): the ERP connection of the inbound mirror, from the environment, never the database. */
-  erp: ErpConfig;
+  erp?: ErpConfig;
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
   /** Base of the links in mails. */
