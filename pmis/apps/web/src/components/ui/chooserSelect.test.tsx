@@ -22,6 +22,20 @@ describe('ChooserSelect', () => {
     expect(screen.queryByTestId('demo-opt-b')).not.toBeInTheDocument();
     expect(input).toHaveAttribute('placeholder', 'Beta');
   });
+  it('passes id, aria-invalid and aria-describedby to its input (field validation wiring survives the swap)', () => {
+    renderApp(<ChooserSelect testid="val" label="Validated" value="" onChange={() => {}} placeholder="Pick" inputId="val-input" invalid describedBy="val-error"
+      options={[{ id: 'a', label: 'Alpha' }]} />);
+    const input = screen.getByTestId('val');
+    expect(input).toHaveAttribute('id', 'val-input');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'val-error');
+  });
+  it('omits the validation attributes when they are not set', () => {
+    renderApp(<Demo />);
+    const input = screen.getByTestId('demo');
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(input).not.toHaveAttribute('aria-describedby');
+  });
   it('offers the none choice when allowed', async () => {
     const u = userEvent.setup();
     renderApp(<Demo none />);

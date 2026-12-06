@@ -1,5 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+/** Pick an option from a ChooserSelect: open it, then click the option (the list portals to document.body). */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
@@ -91,7 +98,8 @@ describe('Q114: the Dismantle contractor comes from the Procurement order', () =
     await signIn('pm');
     renderApp(<Routed />, at('dismantle', `?record=${recId(13)}`));
     const u = userEvent.setup();
-    await u.selectOptions(await screen.findByTestId('reg-field-execution_mode', {}, { timeout: 15000 }), 'Outsourced');
+    await screen.findByTestId('reg-field-execution_mode', {}, { timeout: 15000 });
+    await pickChooser(u, 'reg-field-execution_mode', 'Outsourced');
     const sel = await screen.findByTestId('reg-field-procurement_order_id');
     await waitFor(() => expect(within(sel).getByText(/WO-2026-061 · Desert Lift Services/)).toBeInTheDocument());
     await u.selectOptions(sel, recId(16));

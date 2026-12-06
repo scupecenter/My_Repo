@@ -1,5 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+/** Pick an option from a ChooserSelect: open it, then click the option (the list portals to document.body). */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +31,12 @@ const CW_ONLY: PermitEntryType[] = [
   { code: 'Access - Dismantle', stream: null, choose_stream: true, streams: ['CW'] },
   { code: 'Access - QC / Maintenance', stream: null, choose_stream: true, streams: ['CW'] },
 ];
-const optionValues = (testid: string) => within(screen.getByTestId(testid)).getAllByRole('option').map((o) => (o as HTMLOptionElement).value).filter(Boolean);
+const optionValues = async (testid: string) => {
+  await userEvent.click(screen.getByTestId(testid));
+  const ids = (await screen.findAllByTestId(new RegExp(`^${testid}-opt-`))).map((o) => o.dataset.testid!.slice(`${testid}-opt-`.length)).filter(Boolean);
+  await userEvent.keyboard('{Escape}');
+  return ids;
+};
 
 describe('the permit form follows the catalogue (Q222, D220b)', () => {
   it('offers only the permit types the caller may enter, and the stream only for a purpose-based type, limited to the caller\'s streams', () => {
@@ -51,15 +63,19 @@ describe('the permit form follows the catalogue (Q222, D220b)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await screen.findByTestId('reg-field-permit_type');
-    expect(optionValues('reg-field-permit_type')).toEqual(['Access - CW', 'Access - Dismantle', 'Access - QC / Maintenance']);
+    expect(await optionValues('reg-field-permit_type')).toEqual(['Access - CW', 'Access - Dismantle', 'Access - QC / Maintenance']);
     expect(screen.queryByTestId('reg-field-permit_stream')).not.toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('reg-field-permit_type'), 'Access - Dismantle');
+    await pickChooser(u, 'reg-field-permit_type', 'Access - Dismantle');
     expect(await screen.findByTestId('reg-field-permit_stream')).toBeInTheDocument();
-    expect(optionValues('reg-field-permit_stream')).toEqual(['CW']);
-    expect(screen.getByText('Civil Works (CW)')).toBeInTheDocument();
+    expect(await optionValues('reg-field-permit_stream')).toEqual(['CW']);
+    await u.click(screen.getByTestId('reg-field-permit_stream'));
+    expect(await screen.findByTestId('reg-field-permit_stream-opt-CW')).toHaveTextContent('Civil Works (CW)');
+    await u.keyboard('{Escape}');
     await i18n.changeLanguage('ar');
     try {
-      expect(await screen.findByText('الأعمال المدنية (CW)')).toBeInTheDocument();
+      await u.click(screen.getByTestId('reg-field-permit_stream'));
+      expect(await screen.findByTestId('reg-field-permit_stream-opt-CW')).toHaveTextContent('الأعمال المدنية (CW)');
+      await u.keyboard('{Escape}');
       expect(screen.getAllByText(/المسار \(حسب الغرض\)/).length).toBeGreaterThan(0);
     } finally {
       await i18n.changeLanguage('en');

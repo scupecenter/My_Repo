@@ -6,7 +6,7 @@ import { planReplace, type FrChange } from '@/lib/findReplace';
 import { fieldLabel } from './RegisterFields';
 import { FormDialog } from './FormDialog';
 import { useToast } from './Toast';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 type Done = { id: string; label: string; field: string; before: string; record: RegisterRecord };
 
@@ -73,9 +73,8 @@ export function FindReplaceDialog({ open, onClose, registerKey, def, rows, admin
       submitLabel={t('findReplace.apply', { count: plan.length })} busy={busy} disabled={plan.length === 0 || done.length > 0} onSubmit={() => void apply()}>
       <div className="space-y-3">
         <label className="block text-sm font-semibold">{t('findReplace.field')}
-          <Select className="input mt-1 font-normal" data-testid="fr-field" value={code} onChange={(e) => setField(e.target.value)}>
-            {fields.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
-          </Select></label>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="fr-field" label={t('findReplace.field')} value={code} onChange={(v) => setField(v)} placeholder={t('findReplace.field')} width="w-full"
+            options={fields.map((f) => ({ id: f.code, label: fieldLabel(f, i18n.language) }))} /></span></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">{t('findReplace.find')}
             <input className="input mt-1 font-normal" data-testid="fr-find" value={find} onChange={(e) => setFind(e.target.value)} /></label>

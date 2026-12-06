@@ -1,5 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+/** Pick an option from a ChooserSelect: open it, then click the option (the list portals to document.body). */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
@@ -77,8 +84,8 @@ describe('Manual entry: create, submit, approve (L1 then L2)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await chooseSite(u);
-    await u.selectOptions(screen.getByTestId('reg-field-scope'), 'CW');
-    await u.selectOptions(screen.getByTestId('reg-field-delivery'), 'Outsourced');
+    await pickChooser(u, 'reg-field-scope', 'CW');
+    await pickChooser(u, 'reg-field-delivery', 'Outsourced');
     await u.type(screen.getByTestId('reg-field-order_status'), 'Open'); // a free list until the owner fixes its values (Q95)
     await u.type(screen.getByTestId('reg-field-pr_no'), 'PR-2026-100');
     await u.click(screen.getByTestId('reg-submit'));
@@ -97,7 +104,7 @@ describe('Manual entry: create, submit, approve (L1 then L2)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await chooseSite(u);
-    await u.selectOptions(screen.getByTestId('reg-field-delivery'), 'In-House');
+    await pickChooser(u, 'reg-field-delivery', 'In-House');
     await u.type(screen.getByTestId('reg-field-pr_no'), 'PR-1');
     await u.click(screen.getByTestId('reg-submit'));
     expect(await screen.findByTestId('reg-error-scope')).toHaveTextContent('Scope is required.');
@@ -141,8 +148,8 @@ describe('Permits: has expiry date (Q63c)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await chooseSite(u);
-    await u.selectOptions(screen.getByTestId('reg-field-permit_type'), 'Access - CW');
-    await u.selectOptions(screen.getByTestId('reg-field-status'), 'Approved');
+    await pickChooser(u, 'reg-field-permit_type', 'Access - CW');
+    await pickChooser(u, 'reg-field-status', 'Approved');
     await u.type(screen.getByTestId('reg-field-valid_from'), '2026-09-10');
     expect(screen.getByTestId('reg-field-has_expiry')).toBeChecked();
     expect(screen.getByTestId('reg-field-valid_to')).toBeInTheDocument();
@@ -166,7 +173,7 @@ describe('Permits: has expiry date (Q63c)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     expect(screen.queryByTestId('reg-section-ptw')).not.toBeInTheDocument();
-    await u.selectOptions(await screen.findByTestId('reg-field-permit_type'), 'PTW - CW');
+    await pickChooser(u, 'reg-field-permit_type', 'PTW - CW');
     expect(screen.getByTestId('reg-section-ptw')).toBeInTheDocument();
   });
 });

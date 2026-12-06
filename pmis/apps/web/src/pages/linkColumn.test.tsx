@@ -19,7 +19,8 @@ describe('add column as a link to a register', () => {
     await u.click(await screen.findByTestId('regcols-add'));
     await u.type(await screen.findByTestId('col-label-en'), 'Order link');
     await u.click(await screen.findByTestId('col-link-on'));
-    await u.selectOptions(await screen.findByTestId('col-link-to'), 'procurement');
+    await u.click(await screen.findByTestId('col-link-to'));
+    await u.click(await screen.findByTestId('col-link-to-opt-procurement'));
     await u.type(screen.getByTestId('column-dialog-reason'), 'Link GECOL to the order');
     await u.click(screen.getByTestId('column-dialog-submit'));
     await waitFor(async () => {

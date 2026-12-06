@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -16,6 +16,12 @@ import { RegisterPage } from './Register';
  */
 const Routed = () => <Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>;
 const at = (key: string) => ({ route: `/registers/${key}` });
+
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, el: HTMLElement, id: string) => {
+  await u.click(el);
+  await u.click(await screen.findByTestId(`reg-record-type-opt-${id}`));
+};
 
 describe('the fields of a record type (registerForms)', () => {
   it('keeps the vehicle fields for a vehicle and the booking fields for a booking, and none before a type is chosen', () => {
@@ -50,16 +56,18 @@ describe('the record drawer: the type selector of the registers that are not sit
     await u.click(await screen.findByTestId('register-new'));
     const select = await screen.findByTestId('reg-record-type');
     expect(screen.queryByTestId('reg-site-search')).toBeNull();                         // not site-scoped: no site picker, the selector is there anyway
-    expect(within(select).getAllByRole('option').slice(1).map((o) => o.textContent)).toEqual(['Vehicle', 'Booking']);
+    await u.click(select);
+    expect((await screen.findAllByTestId(/^reg-record-type-opt-/)).filter((o) => !o.getAttribute('data-testid')!.endsWith('opt-')).map((o) => o.textContent)).toEqual(['Vehicle', 'Booking']);
+    await u.keyboard('{Escape}');
     expect(screen.queryByTestId('reg-field-plate_no')).toBeNull();                     // no fields before a type is chosen
     await u.click(screen.getByTestId('reg-save'));
     expect(await screen.findByTestId('reg-error-record_type')).toHaveTextContent('Choose the type of the record first');
     expect(sent).toBeNull();
-    await u.selectOptions(select, 'booking');
+    await pickChooser(u, select, 'booking');
     expect(screen.getByTestId('reg-field-from_date')).toBeInTheDocument();
     expect(screen.queryByTestId('reg-field-plate_no')).toBeNull();
     await u.type(screen.getByTestId('reg-field-waiting_reason'), 'no car yet');
-    await u.selectOptions(select, 'vehicle');
+    await pickChooser(u, select, 'vehicle');
     expect(screen.queryByTestId('reg-field-from_date')).toBeNull();
     await u.type(screen.getByTestId('reg-field-plate_no'), 'TST-1');
     await u.click(screen.getByTestId('reg-save'));
@@ -74,11 +82,12 @@ describe('the record drawer: the type selector of the registers that are not sit
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     const select = await screen.findByTestId('reg-record-type');
-    expect(within(select).getByRole('option', { name: 'Contract' })).toBeInTheDocument();
-    await u.selectOptions(select, 'team');
+    await u.click(select);
+    expect(await screen.findByRole('option', { name: 'Contract' })).toBeInTheDocument();
+    await u.click(await screen.findByTestId('reg-record-type-opt-team'));
     expect(screen.getByTestId('reg-field-team_name')).toBeInTheDocument();
     expect(screen.queryByTestId('reg-field-contractor_name')).toBeNull();
-    await u.selectOptions(select, 'company');
+    await pickChooser(u, select, 'company');
     expect(screen.getByTestId('reg-field-contractor_name')).toBeInTheDocument();
     expect(screen.queryByTestId('reg-field-team_name')).toBeNull();
   });
@@ -89,8 +98,10 @@ describe('the record drawer: the type selector of the registers that are not sit
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     const select = await screen.findByTestId('reg-record-type');
-    expect(within(select).getByRole('option', { name: 'سيارة' })).toBeInTheDocument();
-    expect(within(select).getByRole('option', { name: 'حجز' })).toBeInTheDocument();
+    await u.click(select);
+    expect(await screen.findByRole('option', { name: 'سيارة' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'حجز' })).toBeInTheDocument();
+    await u.keyboard('{Escape}');
     await u.click(screen.getByTestId('reg-save'));
     expect(await screen.findByTestId('reg-error-record_type')).toHaveTextContent('اختر نوع السجل أولاً');
   });

@@ -13,6 +13,12 @@ const App = () => <><Routes><Route path="/registers/:key" element={<RegisterPage
 const where = () => screen.getByTestId('where').textContent ?? '';
 const T = 20_000;
 
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 describe('register pivot table', () => {
   it('is a layout of every register and offers the state, the region and the list fields as axes', () => {
     const def = { site_scoped: true, fields: [{ code: 'scope', type: 'list' }, { code: 'qty', type: 'number' }, { code: 'note', type: 'text' }] } as unknown as RegisterDefinition;
@@ -39,10 +45,10 @@ describe('register pivot table', () => {
     expect(Number(table.getAttribute('data-total'))).toBeGreaterThan(0);
     expect(screen.getByTestId('register-pivot-grand')).toBeInTheDocument();
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-pivot-cols'), 'none');
+    await pickChooser(u, 'register-pivot-cols', 'none');
     expect(where()).toContain('pvc=none');
     expect(screen.queryAllByTestId(/register-pivot-coltotal-/)).toHaveLength(0);
-    await u.selectOptions(screen.getByTestId('register-pivot-cols'), 'scope');
+    await pickChooser(u, 'register-pivot-cols', 'scope');
     expect(where()).toContain('pvc=scope');
     const cell = (await screen.findAllByTestId(/^register-pivot-cell-/)).find((c) => c.tagName === 'BUTTON' && !(c as HTMLButtonElement).disabled);
     expect(cell).toBeTruthy();

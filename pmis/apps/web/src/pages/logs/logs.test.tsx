@@ -92,7 +92,8 @@ describe('Audit Log screen', () => {
     await u.type(screen.getByTestId('views-name'), 'API writes');
     await u.click(screen.getByTestId('views-name-ok'));
     await u.click(screen.getByTestId('chips-clear'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'API writes' }));
+    await u.click(screen.getByTestId('views-select'));
+    await u.click(await screen.findByRole('option', { name: 'API writes' }));
     expect(screen.getByTestId('f-via')).toHaveValue('api');
     // P10: the view is kept on the server (mocked), never in the browser
     expect(localStorage.getItem('pmis.logviews.audit-log')).toBeNull();

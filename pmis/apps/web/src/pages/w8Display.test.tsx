@@ -80,12 +80,15 @@ describe('W8 Display menu', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Small text');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getAllByRole('option').map((o) => o.textContent)).toContain('Small text'));
+    await u.click(screen.getByTestId('views-select'));
+    await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toContain('Small text'));
+    await u.keyboard('{Escape}');
     await u.click(screen.getByTestId('sites-view'));
     await u.click(await screen.findByTestId('display-reset'));
     await u.keyboard('{Escape}');
     expect(card()).toHaveAttribute('data-tsize', 'md');
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Small text' }));
+    await u.click(screen.getByTestId('views-select'));
+    await u.click(await screen.findByRole('option', { name: 'Small text' }));
     await waitFor(() => expect(card()).toHaveAttribute('data-tsize', 'sm'));
   });
 });
