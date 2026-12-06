@@ -7850,6 +7850,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/data-reset/requests/{request_id}/restore-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the files of a completed reset back from its quarantine
+         * @description Migration 2804 (quarantine with restore). A System Admin acting without delegation, a reason and a step-up, while the request is `completed` and has a quarantine directory (409 `invalid_transition` otherwise, 409 `reset_running` while a reset runs). Each file the reset moved goes back to its own place; a file is never replaced (a key that exists in the store is refused and stays in the quarantine) and never deleted. The claim and the outcome counts are audited (`data_reset_files_restore_begin`, `data_reset_files_restored`). The database rows are not touched here; they come back from the archive (template upload) or the backup.
+         */
+        post: operations["restoreDataResetFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/data-reset/requests/{request_id}/approve": {
         parameters: {
             query?: never;
@@ -45786,6 +45808,40 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    restoreDataResetFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description What was put back. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        restored: number;
+                        missing: number;
+                        refused: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     approveDataReset: {
