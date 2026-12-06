@@ -156,7 +156,7 @@ export function Chooser(p: ChooserProps) {
           <Popover.Anchor asChild>{field}</Popover.Anchor>
           <Popover.Portal>
             <Popover.Content align="start" sideOffset={4} onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => { if (e.target instanceof Node && input.current?.contains(e.target)) e.preventDefault(); }}
-              className="card z-50 max-h-72 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-auto p-1 shadow-lg" data-testid={`${testid}-panel`}>{list}</Popover.Content>
+              className="card z-50 max-h-72 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-auto p-1 pop" data-testid={`${testid}-panel`}>{list}</Popover.Content>
           </Popover.Portal>
         </Popover.Root>
       )}
