@@ -5,7 +5,7 @@ import { startApp, superDb } from "./helpers";
 import { actor, plainAdmin } from "./wf-helpers";
 
 /**
- * Migration 1391 (contract 0.15.1391): GET /settings/defaults says which saved settings differ from what the system shipped with, read from the audit rows
+ * Migration 8501 (contract 0.15.1391): GET /settings/defaults says which saved settings differ from what the system shipped with, read from the audit rows
  * every save already writes. Needs admin.settings view. Uses its own database (TEST_DB_NAME=settings_defaults_test, set by the run command).
  */
 let app: NestExpressApplication;
