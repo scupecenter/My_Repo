@@ -14,11 +14,17 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
+import { callModel, modelPayload, type GeneratedQuery } from './ask-model';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
 
-const askSchema = z.object({ question: z.string().trim().min(2).max(500) }).strict();
+const askSchema = z
+  .object({
+    question: z.string().trim().min(2).max(500),
+    confirmed: z.object({ screen: z.enum(['sites']), filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1).max(10) }).strict(), note: z.string().max(300).optional() }).strict().optional(),
+  })
+  .strict();
 const saveSchema = z
   .object({
     enabled: z.boolean().optional(),
@@ -90,8 +96,12 @@ export class AskService {
 
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {
     const f = await this.open();
-    const { question } = parse(askSchema, raw);
+    const { question, confirmed } = parse(askSchema, raw);
     const intent = resolveAsk(question);
+    // 3220: with the local-model tier on, an unrecognised question (and any `confirmed` echo) takes the model path.
+    if (f.tier === 'local_model' && (confirmed !== undefined || intent.engine === 'none')) {
+      return this.askModel(auth, f as Json & { tier: 'local_model' }, question, confirmed);
+    }
     const out = await this.execute(auth, intent);
     const counts = {
       kpis: (out.kpis as unknown[] | undefined)?.length ?? 0,
@@ -114,40 +124,87 @@ export class AskService {
     return {};
   }
 
+  /** Stage B: the model path. `confirmed` echoes the generated query the caller approved and executes without a call. */
+  private async askModel(auth: AuthContext, f: Json & { tier: 'local_model' }, question: string, confirmed: GeneratedQuery | undefined): Promise<Json> {
+    let gen: GeneratedQuery;
+    if (confirmed) {
+      gen = confirmed;
+    } else {
+      const cfg = await this.run<Json>(Prisma.sql`SELECT ask_model_config() AS r`);
+      const endpoint = typeof cfg.endpoint === 'string' ? cfg.endpoint : null;
+      if (!endpoint) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The local model endpoint is not configured.' });
+      const desc = (await this.filters.describe('sites')) as { items: { key: string; type: string; label_en: string }[] };
+      const fields = desc.items.filter((x) => !/^[fc]:/.test(x.key)).map((x) => ({ key: x.key, type: x.type, label_en: x.label_en }));
+      let reply;
+      try {
+        reply = await callModel(endpoint, modelPayload(question, fields));
+      } catch {
+        throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The local model endpoint did not answer. Try again, or ask a simpler question.' });
+      }
+      if (reply.kind === 'none') {
+        return { engine: 'none', resolved: { engine: 'model' }, confirm_query: f.confirm_query !== false, hints: ['no_reliable_answer'] };
+      }
+      gen = reply.query;
+      if (f.confirm_query !== false) {
+        await this.filters.validate(gen.screen, gen.filter); // a query that fails validation is never offered
+        await this.syslog.write('info', 'ask_model_query', { phase: 'generated', question, generated: gen as unknown as Json }, auth.user.id);
+        return {
+          engine: 'model',
+          resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null },
+          confirm_query: true,
+          pending: true,
+          generated: { screen: gen.screen, filter: gen.filter, note: gen.note ?? null },
+        };
+      }
+    }
+    await this.filters.validate(gen.screen, gen.filter);
+    const out = await this.countSites(auth, gen.screen, JSON.stringify(gen.filter));
+    await this.syslog.write('info', 'ask_model_query', { phase: 'executed', question, generated: gen as unknown as Json, total: (out.count as { total: number }).total }, auth.user.id);
+    return { engine: 'model', resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null }, confirm_query: f.confirm_query !== false, ...out };
+  }
+
+  /** The Sites count for a filter tree (JSON text or null), evaluated as the caller: shared by the deterministic count and the model path. */
+  private async countSites(_auth: AuthContext, screen: 'sites', filter: string | null): Promise<Json> {
+    await this.access.requireRegions('sites', 'view');
+    const { where, joins } = await this.filters.compile('sites', filter ? { filter } : {});
+    const regs = await this.access.regions('sites', 'view');
+    const scope = regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`;
+    const cond = where ?? Prisma.sql`true`;
+    const rows = await this.db.tx.$queryRaw<{ total: number; id: string; code: string; name: string }[]>(Prisma.sql`
+      SELECT count(*) OVER ()::int AS total, s.id::text AS id, s.site_code AS code, s.name AS name
+      FROM sites s ${joins} WHERE s.is_active ${scope} AND ${cond}
+      ORDER BY s.site_code LIMIT 6`);
+    const total = rows[0]?.total ?? 0;
+    const sample = rows.slice(0, 5).map((r) => ({ title: `${r.code} - ${r.name}`, href: `/sites/${r.id}` }));
+    return { count: { screen, total, sample }, links: [{ key: 'sites', href: '/sites' }] };
+  }
+
+  /** The deterministic on-demand checks: the dashboard alerts strip already computes them for the caller's scope; Ask only re-shapes the result. */
+  private async checkFlags(): Promise<Json> {
+    // On-demand checks (the plan's item 4): the dashboard alerts strip already computes the deterministic checks for
+    // the caller's scope on read; Ask only re-shapes its result. Structured kinds so the web renders EN/AR.
+    const s = await this.alertsStrip.strip();
+    const checks: Json[] = [];
+    for (const e of s.expiries)
+      checks.push({ kind: 'expiry', register_key: e.register_key, name_en: e.name_en, name_ar: e.name_ar, expired: e.expired, soon: e.soon, lead_days: e.lead_days, href: `/registers/${e.register_key}` });
+    if (s.failed_jobs && s.failed_jobs.count > 0)
+      checks.push({ kind: 'failed_jobs', count: s.failed_jobs.count, names: s.failed_jobs.names, href: '/admin/logs/job-runs' });
+    if (s.link_health && s.link_health.orphan_rows > 0)
+      checks.push({ kind: 'link_health', count: s.link_health.orphan_rows, href: '/admin/logs/integrity' });
+    if (s.team_certs && (s.team_certs.expired > 0 || s.team_certs.soon > 0))
+      checks.push({ kind: 'team_certs', expired: s.team_certs.expired, soon: s.team_certs.soon, lead_days: s.team_certs.lead_days, href: '/companies' });
+    return checks.length ? { checks } : { checks: [], hints: ['checks_clear'] };
+  }
+
   private async execute(auth: AuthContext, intent: AskIntent): Promise<Json> {
     if (intent.engine === 'count') {
       // Status and counts (the plan's item 1): the phrasing becomes a filter tree of the Sites list, compiled by the
       // existing catalogue machinery (whitelist fields, bound values) and evaluated for the caller, as dash_sites does:
       // the tree only narrows the caller's own scoped list. The Site Register right is needed, as for the list itself.
-      await this.access.requireRegions('sites', 'view');
       const tree = intent.conditions.length ? { op: 'and', items: intent.conditions } : null;
-      const { where, joins } = await this.filters.compile('sites', tree ? { filter: JSON.stringify(tree) } : {});
-      const regs = await this.access.regions('sites', 'view');
-      const scope = regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`;
-      const cond = where ?? Prisma.sql`true`;
-      const rows = await this.db.tx.$queryRaw<{ total: number; id: string; code: string; name: string }[]>(Prisma.sql`
-        SELECT count(*) OVER ()::int AS total, s.id::text AS id, s.site_code AS code, s.name AS name
-        FROM sites s ${joins} WHERE s.is_active ${scope} AND ${cond}
-        ORDER BY s.site_code LIMIT 6`);
-      const total = rows[0]?.total ?? 0;
-      const sample = rows.slice(0, 5).map((r) => ({ title: `${r.code} - ${r.name}`, href: `/sites/${r.id}` }));
-      return { count: { screen: intent.screen, total, sample }, links: [{ key: 'sites', href: '/sites' }] };
+      return this.countSites(auth, intent.screen, tree ? JSON.stringify(tree) : null);
     }
-    if (intent.engine === 'check') {
-      // On-demand checks (the plan's item 4): the dashboard alerts strip already computes the deterministic checks for
-      // the caller's scope on read; Ask only re-shapes its result. Structured kinds so the web renders EN/AR.
-      const s = await this.alertsStrip.strip();
-      const checks: Json[] = [];
-      for (const e of s.expiries)
-        checks.push({ kind: 'expiry', register_key: e.register_key, name_en: e.name_en, name_ar: e.name_ar, expired: e.expired, soon: e.soon, lead_days: e.lead_days, href: `/registers/${e.register_key}` });
-      if (s.failed_jobs && s.failed_jobs.count > 0)
-        checks.push({ kind: 'failed_jobs', count: s.failed_jobs.count, names: s.failed_jobs.names, href: '/admin/logs/job-runs' });
-      if (s.link_health && s.link_health.orphan_rows > 0)
-        checks.push({ kind: 'link_health', count: s.link_health.orphan_rows, href: '/admin/logs/integrity' });
-      if (s.team_certs && (s.team_certs.expired > 0 || s.team_certs.soon > 0))
-        checks.push({ kind: 'team_certs', expired: s.team_certs.expired, soon: s.team_certs.soon, lead_days: s.team_certs.lead_days, href: '/companies' });
-      return checks.length ? { checks } : { checks: [], hints: ['checks_clear'] };
-    }
+    if (intent.engine === 'check') return this.checkFlags();
     if (intent.engine === 'kpi') {
       const d = (await this.extras.get(auth, {} as Query)) as { kpis?: KpiLine[] };
       const kpis = (d.kpis ?? []).map((k) => ({ code: k.code, unit: k.unit, value: k.value, colour: k.colour }));

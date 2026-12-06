@@ -8,6 +8,7 @@ export type AskFeatures = S['AskFeatures'];
 export type AskFeaturesState = S['AskFeaturesState'];
 export type AskSaveInput = S['AskSaveInput'];
 export type AskAnswer = S['AskAnswer'];
+export type AskGenerated = S['AskGenerated'];
 
 /** The public flags, for every signed-in user (`GET /ask/features`). Fails closed: an error reads as off. */
 export const useAskFeatures = () =>
@@ -37,7 +38,7 @@ export function useSetAskSettings() {
 
 /** Ask a question (`POST /ask`). */
 export function useAsk() {
-  return useMutation<AskAnswer, ApiError, { question: string }>({
+  return useMutation<AskAnswer, ApiError, { question: string; confirmed?: AskGenerated }>({
     mutationFn: (body) => api.post('/ask', { body }),
   });
 }
