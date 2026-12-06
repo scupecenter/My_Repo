@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { ProblemException } from '../common/problem';
+import { limit } from '../ops/ops-limits';
 
 export interface PdfOptions {
   orientation?: 'portrait' | 'landscape';
@@ -15,8 +16,6 @@ export interface PdfOptions {
 }
 
 const CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
-const TIMEOUT_MS = 30_000;
-const MAX_PARALLEL = 2;
 export const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.';
 
 export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
@@ -59,7 +58,7 @@ export class PdfService {
         `--user-data-dir=${join(dir, 'profile')}`, `--print-to-pdf=${out}`, ...(process.env.PDF_CHROMIUM_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), `file://${src}`,
       ];
       await new Promise<void>((resolve, reject) => {
-        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
+        execFile(bin, args, { timeout: limit('pdf.timeout_seconds') * 1000, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
       }).catch(() => {
         throw new ProblemException(502, 'internal_error', { detail: 'The PDF engine could not render this report.' });
       });
@@ -81,7 +80,7 @@ export class PdfService {
   }
 
   private slot(): Promise<void> {
-    if (this.running < MAX_PARALLEL) { this.running++; return Promise.resolve(); }
+    if (this.running < limit('pdf.max_parallel')) { this.running++; return Promise.resolve(); }
     return new Promise((resolve) => this.waiting.push(() => { this.running++; resolve(); }));
   }
 
