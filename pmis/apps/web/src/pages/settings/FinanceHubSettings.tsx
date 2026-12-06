@@ -55,6 +55,17 @@ export function FinanceHubSettings() {
           <input type="number" min={1} max={365} disabled={!can} data-testid="fh-aging-1" className="input w-24" value={v.aging_days[1]} onChange={(e) => setAging(1, e.target.value)} />
         </div>
         <FieldErr errs={errs} path="/sections/finance_hub/aging_days" />
+        <label className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t('fhs.match_tolerance')}</span>
+          <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })} />
+        </label>
+        <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
+        <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>
+          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} />
+          {t('fhs.block_payment')}
+        </label>
+        <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>
+        <FieldErr errs={errs} path="/sections/finance_hub/block_payment" />
       </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
