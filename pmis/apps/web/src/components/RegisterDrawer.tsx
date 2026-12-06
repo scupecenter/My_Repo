@@ -22,7 +22,8 @@ import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
 import { DUPLICATE_WARNED_FIELDS, DuplicateNumberNote } from './DuplicateNumberNote';
 import { ChangeDiff } from './logs/ChangeDiff';
-import { FieldInput, fieldLabel, issueText, showValue, SiteCodeField, SitePicker } from './RegisterFields';
+import { FieldInput, fieldLabel, issueText, showValue, SitePicker } from './RegisterFields';
+import { drawerFieldOverride } from './registerFieldOverrides';
 import { CommentsPanel } from './Comments';
 import { RegisterActivity } from './RegisterActivity';
 import { DrawerFrame, DrawerTabs, panelProps, useDrawerSettled, useReportDirty } from './DrawerFrame';
@@ -31,13 +32,11 @@ import { FollowButton } from './FollowButton';
 import { DocumentsPanel } from './RecordTools';
 import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
-import { SiteTaskField } from './SiteTaskField';
-import { SiteGateField } from './SiteGateField';
 import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
-import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
+import { RiskIssues, HlcPurchaseRequests, OrderReceipts } from './P4cPanels';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
-import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
+import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
 import { LabelPicker } from './LabelPicker';
 import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
@@ -470,27 +469,10 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         {!record && prefilled.has(f.code) && <span className="chip bg-card2 text-[10px] text-mute" data-testid={`reg-prefilled-${f.code}`} title={t('registers.prefilled_hint')}>{t('registers.prefilled')}</span>}
                         {f.list?.status === 'pending' && <span className="chip bg-waitBg text-[10px] text-waitInk" data-testid={`reg-list-pending-${f.code}`} title={t('lists.pending_hint')}>{t('lists.pending')}</span>}
                         {record && <FieldHistory entityType="register_record" entityId={record.entity_id} field={f.code} label={fieldLabel(f, lang)} onRestore={editable && ['text', 'number', 'date', 'yes_no'].includes(f.type) ? (v) => set(f.code, v) : undefined} />}</div>
-                      {rk === 'car_dispatcher' && f.code === 'vehicle_id'
-                        ? <VehiclePicker value={data.vehicle_id} onChange={(v) => set('vehicle_id', v)} from={data.from_date as string} to={data.to_date as string} vehicleType={data.required_type as string} bookingId={record?.id} disabled={!editable} invalid={!!show} />
-                        : ((rk as string) === 'rf_design' && (f.code === 'mw_far_end_site' || f.code === 'backup_site')) || (rk === 'risks' && f.code === 'affected_site_ids')
-                        ? <SiteCodeField id={`reg-field-${f.code}`} value={data[f.code]} onChange={(v) => set(f.code, v)} multi={f.code === 'affected_site_ids'} naOption={f.code === 'mw_far_end_site'} selfCode={site?.code} disabled={!editable} invalid={!!show} />
-                        : key === 'issues' && f.code === 'risk_entity_id'
-                        ? <IssueRiskSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
-                        : key === 'dismantle' && f.code === 'procurement_order_id'
-                        ? <DismantleOrderSelect siteId={site?.id} part={rtype} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
-                        : key === 'dismantle' && f.code === 'closing_rn_id'
-                        ? <DismantleRnSelect siteId={site?.id} part={rtype} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
-                        : ((key === 'issues' && f.code === 'blocked_gate_or_task') || (key === 'change_control' && f.code === 'affected_task_code') || (key === 'deliverables' && f.code === 'task_code'))
-                        ? <SiteTaskField id={`reg-field-${f.code}`} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} disabled={!editable} invalid={!!show} />
-                        : key === 'deliverables' && f.code === 'gate_code'
-                        ? <SiteGateField id={`reg-field-${f.code}`} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} disabled={!editable} invalid={!!show} />
-                        : key === 'invoices' && f.code === 'supplier_party_id'
-                        ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
-                        : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
-                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
-                        : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
+                      {drawerFieldOverride({ f, registerKey: key, data, rtype, site, record, editable, invalid: !!show, set, declaredLinks }) ?? (editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id)
+                        ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
-                        : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
+                        : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>)}
                       {editable && DUPLICATE_WARNED_FIELDS[key]?.includes(f.code) && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
@@ -607,12 +589,6 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 }
 
 /** `recordId`: an id opens that record, 'new' opens an empty form, null is closed. `nav` = the ids of the list shown behind, for next/previous. */
-/** L2: the number typed in the record (a text field whose code ends in _no, _number or _ref) that the closest-record suggestion matches against. */
-function linkHint(data: Record<string, unknown>, except: string): string {
-  for (const [k, v] of Object.entries(data)) if (k !== except && /(_no|_number|_ref)$/.test(k) && typeof v === 'string' && v.trim() !== '') return v.trim().slice(0, 100);
-  return '';
-}
-
 export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: RegisterDefinition; recordId: string | null; onClose: () => void; onOpen: (id: string) => void; nav?: string[] }) {
   const { t } = useTranslation();
   const isNew = recordId === 'new';
