@@ -48,6 +48,12 @@ export function useSettingsPageBar(b: PageBar): boolean {
   return !!store;
 }
 
+/** True inside the Settings shell. A page uses it to hide its own Save and Discard. */
+export function useInSettingsShell(): boolean { return useContext(Ctx) !== null; }
+
+/** Registers one card's Save and Discard in the shell bar. Render it where the card's own Save button would be, so it needs no hook above early returns. */
+export function PageBarSlot(b: PageBar) { useSettingsPageBar(b); return null; }
+
 const slug = (s: string) => s.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
 function useAnchors(root: React.RefObject<HTMLElement | null>, resetKey: string) {
