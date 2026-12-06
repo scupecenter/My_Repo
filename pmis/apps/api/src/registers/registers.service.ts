@@ -1013,13 +1013,12 @@ export class RegistersService {
   }
 
   /** FT2-10: refuse a submit that leaves a "required when" column empty (shown and its conditions hold). Nothing to do for a register with no such column. */
-  private async formRulesGate(key: string, id: string): Promise<void> {
+  private async formRulesGate(key: string, data: Record<string, unknown> | null): Promise<void> {
     const fields = await this.db.tx.$queryRaw<FormRuleField[]>(Prisma.sql`
       SELECT code, label_en, required, derived, show_when, required_when FROM register_fields
       WHERE register_key = ${key} AND is_active AND required_when IS NOT NULL`);
     if (fields.length === 0) return;
-    const rows = await this.db.tx.$queryRaw<{ data: Record<string, unknown> | null }[]>(Prisma.sql`SELECT data FROM register_records WHERE id = ${id}::uuid AND register_key = ${key}`);
-    const issues = formRuleIssues(fields, rows[0]?.data ?? {});
+    const issues = formRuleIssues(fields, data ?? {});
     if (issues.length > 0) throw problems.validation(issues, 'A column the form asks for in this case is empty.');
   }
 
@@ -1036,14 +1035,14 @@ export class RegistersService {
     if (action === 'reject' && (!body.note || body.note.trim() === '')) {
       throw new ProblemException(422, 'note_required', { detail: 'A rejection needs a note.', errors: [{ path: '/note', code: 'required', message: 'A note is required.' }] });
     }
-    await this.rowFor(auth, key, id);
+    const { row } = await this.rowFor(auth, key, id);
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     if (body.rejected_slots && action !== 'reject') {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);
     }
     // FT2-10 (8610): a column the form designer made required under a condition is needed here too, so a client that skips the form is held to it
-    if (action === 'submit') await this.formRulesGate(key, id);
+    if (action === 'submit') await this.formRulesGate(key, row.data);
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
     const info = await this.call<TransitionInfo>(

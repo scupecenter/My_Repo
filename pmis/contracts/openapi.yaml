@@ -17809,6 +17809,8 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /registers/{register_key}/form:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
     put:
       tags: [registers]
       operationId: saveRegisterForm

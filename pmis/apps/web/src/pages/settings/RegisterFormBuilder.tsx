@@ -6,6 +6,7 @@ import { useRegisterDefs } from '@/api/registers';
 import type { FormCondition, RegisterColumn, RegisterFormRule } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { matches, OPS, takesValue } from '@/lib/formRules';
 
 type Draft = { help_en: string; help_ar: string; form_width: '' | 'full' | 'half'; show_when: FormCondition[]; required_when: FormCondition[] };
@@ -128,6 +129,8 @@ export function RegisterFormBuilder({ register }: { register: string }) {
   if (scr.isError) return <p role="alert" className="text-lateInk">{t('errors.generic')}</p>;
   return (
     <section className="space-y-3" data-testid="page-register-form">
+      <UnsavedGuard scope="settings" dirty={changed.length > 0 && !problem} needsReason label={t('ui.guard_settings')}
+        onSave={async (reason) => { try { await save.mutateAsync({ rules: Object.fromEntries(changed.map((c) => [c.code, ruleOf(c)])), reason }); setEdits({}); return true; } catch { return false; } }} />
       <div className="card space-y-2 p-4">
         <h2 className="font-bold">{t('regform.title')}</h2>
         <p className="text-sm text-mute">{t('regform.note')}</p>
