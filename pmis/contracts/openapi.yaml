@@ -11,6 +11,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4430 (2026-12-03): U-04, one delivery record per notification and channel (migration 4430, mirror `db/sql/4430_notification_deliveries.sql`). Additive. New table `notification_deliveries` (in_app, push, mail, webhook; queued, sent, failed, skipped), written by database triggers and the push sender, read only through `GET /admin/notification-deliveries` (`getNotificationDeliveries`, System Admin or a delegate of admin.settings; filters channel, status, limit). No existing operation, field or grant changes.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -1045,6 +1046,25 @@ paths:
               schema: {$ref: '#/components/schemas/AdminWebPush'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/notification-deliveries:
+    get:
+      tags: [notifications]
+      operationId: getNotificationDeliveries
+      summary: Did the notification reach them, per channel (System Admin, read only)
+      description: 0.15.4430. Counts by channel and status, and the latest delivery rows with the person and the kind. 403 for anyone without admin.settings view.
+      parameters:
+        - {name: channel, in: query, required: false, schema: {type: string, enum: [in_app, push, mail, webhook]}}
+        - {name: status, in: query, required: false, schema: {type: string, enum: [queued, sent, failed, skipped]}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The counts and rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationDeliveries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/document-search-index:
     get:
       tags: [documents]
@@ -26525,6 +26545,40 @@ components:
         public_key: { type: [string, 'null'], description: 'The VAPID public key (public by design); null while push is off.' }
         count: { type: integer }
         this_browser: { type: boolean }
+    NotificationDeliveries:
+      type: object
+      additionalProperties: false
+      required: [counts, items]
+      properties:
+        counts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [channel, status, count]
+            properties:
+              channel: { type: string, enum: [in_app, push, mail, webhook] }
+              status: { type: string, enum: [queued, sent, failed, skipped] }
+              count: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, notification_id, kind, title, user, channel, status, attempts, next_attempt_at, last_error, created_at, updated_at]
+            properties:
+              id: { type: string, format: uuid }
+              notification_id: { type: string, format: uuid }
+              kind: { type: string }
+              title: { type: string }
+              user: { type: [object, 'null'], additionalProperties: true }
+              channel: { type: string, enum: [in_app, push, mail, webhook] }
+              status: { type: string, enum: [queued, sent, failed, skipped] }
+              attempts: { type: integer }
+              next_attempt_at: { type: [string, 'null'], format: date-time }
+              last_error: { type: [string, 'null'] }
+              created_at: { type: string, format: date-time }
+              updated_at: { type: string, format: date-time }
     AdminWebPush:
       type: object
       additionalProperties: false
