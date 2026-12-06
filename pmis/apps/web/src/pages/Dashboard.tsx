@@ -391,7 +391,9 @@ function F13Panel({
                     className="flex flex-wrap items-center gap-2"
                     data-testid="dash-risk-item"
                   >
-                    <span className="font-mono text-xs">{r.risk_code}</span>
+                    {r.record_id
+                      ? <Link className="font-mono text-xs text-accentText hover:underline" to={`/registers/risks?record=${r.record_id}`} data-testid="dash-risk-link">{r.risk_code}</Link>
+                      : <span className="font-mono text-xs">{r.risk_code}</span>}
                     <span className="flex-1">{r.statement}</span>
                     <span className={`chip ${BAND_CELL[r.band]}`}>
                       {t(`dash.f13.band.${r.band}`)} {r.score}

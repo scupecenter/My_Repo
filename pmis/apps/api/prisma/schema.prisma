@@ -2577,6 +2577,10 @@ model Issue {
   status      RegisterStatus @default(open)
   closed_date DateTime?      @db.Date
   delay_days  Int?
+  // ML-01: the source link the change-control feed writes (migration 0062): the register record this row was projected from, its version and the blocking gate or task as typed
+  register_record_id    String? @db.Uuid
+  record_version        Int?
+  blocked_gate_or_task  String?
   custom      Json           @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
   @@index([site_id, status])
@@ -2605,6 +2609,9 @@ model Risk {
   next_review    DateTime?      @db.Date
   region_id      Int?
   is_global      Boolean        @default(false) // explicit global row; NULL region alone never means global
+  // ML-01: the source link the change-control feed writes (migration 0062): the register record this row was projected from and its version
+  register_record_id String? @db.Uuid
+  record_version     Int?
   custom         Json           @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
   @@index([status])
