@@ -11607,8 +11607,10 @@
   },
   "noAccess": {
     "line": "No access"
+  },
   "title": {
     "product": "Telecom Site Delivery Workspace"
+  },
   "assignTpl": {
     "title": "Template",
     "choose": "Choose a template",
