@@ -17,8 +17,8 @@ export const DASH_TV_ZOOMS = { standard: 1.2, large: 1.4, xlarge: 1.6 } as const
 export type DashTvZoom = keyof typeof DASH_TV_ZOOMS;
 export const DASH_TV_SECONDS = [15, 30, 60, 120] as const;
 
-export type DashPrefs = { density: DashDensity; number_size: DashNumberSize; tv_zoom: DashTvZoom; tv_rotate: boolean; tv_rotate_seconds: number };
-export const DASH_PREF_DEFAULTS: DashPrefs = { density: 'comfortable', number_size: 'standard', tv_zoom: 'standard', tv_rotate: false, tv_rotate_seconds: 30 };
+export type DashPrefs = { density: DashDensity; number_size: DashNumberSize; tv_zoom: DashTvZoom; tv_rotate: boolean; tv_rotate_seconds: number; lazy: boolean };
+export const DASH_PREF_DEFAULTS: DashPrefs = { density: 'comfortable', number_size: 'standard', tv_zoom: 'standard', tv_rotate: false, tv_rotate_seconds: 30, lazy: true };
 const KEY = 'dash.prefs';
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; value: DashPrefs } | null = null;
@@ -33,6 +33,7 @@ export function sanitizeDashPrefs(raw: unknown): DashPrefs {
     number_size: (DASH_NUMBER_SIZES as readonly unknown[]).includes(r.number_size) ? (r.number_size as DashNumberSize) : DASH_PREF_DEFAULTS.number_size,
     tv_zoom: typeof r.tv_zoom === 'string' && r.tv_zoom in DASH_TV_ZOOMS ? (r.tv_zoom as DashTvZoom) : DASH_PREF_DEFAULTS.tv_zoom,
     tv_rotate: r.tv_rotate === true,
+    lazy: r.lazy !== false,
     tv_rotate_seconds: (DASH_TV_SECONDS as readonly unknown[]).includes(r.tv_rotate_seconds) ? (r.tv_rotate_seconds as number) : DASH_PREF_DEFAULTS.tv_rotate_seconds,
   };
 }
