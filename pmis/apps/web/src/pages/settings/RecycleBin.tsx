@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBinItem } from '@/api/recycleBin';
-import { useRecentlyRemoved } from '@/api/recentlyRemoved';
+import { useRecentlyRemoved, useSetRecentlyRemoved } from '@/api/recentlyRemoved';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -17,6 +17,8 @@ export function RecycleBinScreen() {
   const toast = useToast();
   const q = useRecycleBin();
   const rr = useRecentlyRemoved();
+  const setRr = useSetRecentlyRemoved();
+  const [rrDialog, setRrDialog] = useState<'on' | 'off' | null>(null);
   const restore = useRestoreRecord();
   const setRet = useSetRecycleRetention();
   const [reg, setReg] = useState('');
@@ -61,20 +63,35 @@ export function RecycleBinScreen() {
       )}
       <h3 className="pt-2 font-bold">{t('recentRemoved.title')}</h3>
       <p className="text-sm text-mute">{t('recentRemoved.note')}</p>
-      {!rr.data ? <QueryFallback queries={[rr]} testid="rr-loading" /> : rr.data.items.length === 0 ? <p className="text-sm text-mute" data-testid="rr-none">{t('recentRemoved.none')}</p> : (
-        <table className="w-full text-sm" data-testid="rr-table">
-          <thead><tr className="text-mute"><th className="text-start">{t('recentRemoved.kind')}</th><th className="text-start">{t('recentRemoved.item')}</th><th className="text-start">{t('recentRemoved.removed')}</th></tr></thead>
-          <tbody>
-            {rr.data.items.map((i, n) => (
-              <tr key={n} data-testid={`rr-row-${n}`}>
-                <td>{t(`recentRemoved.kind_${i.kind}`)}</td>
-                <td>{i.label}</td>
-                <td>{i.removed_at ? new Date(i.removed_at).toLocaleDateString() : '-'}{i.removed_by ? ` · ${i.removed_by}` : ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {!rr.data ? <QueryFallback queries={[rr]} testid="rr-loading" /> : !rr.data.enabled ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="rr-off">
+          <p className="text-sm text-mute">{t('recentRemoved.off_note')}</p>
+          {rr.data.can_edit && <button type="button" className="btn" data-testid="rr-enable" onClick={() => setRrDialog('on')}>{t('recentRemoved.enable')}</button>}
+        </div>
+      ) : (
+        <>
+          {rr.data.can_edit && <div className="flex justify-end"><button type="button" className="btn" data-testid="rr-disable" onClick={() => setRrDialog('off')}>{t('recentRemoved.disable')}</button></div>}
+          {rr.data.items.length === 0 ? <p className="text-sm text-mute" data-testid="rr-none">{t('recentRemoved.none')}</p> : (
+            <table className="w-full text-sm" data-testid="rr-table">
+              <thead><tr className="text-mute"><th className="text-start">{t('recentRemoved.kind')}</th><th className="text-start">{t('recentRemoved.item')}</th><th className="text-start">{t('recentRemoved.removed')}</th></tr></thead>
+              <tbody>
+                {rr.data.items.map((i, n) => (
+                  <tr key={n} data-testid={`rr-row-${n}`}>
+                    <td title={t(`recentRemoved.hint_${i.kind}`)}>{t(`recentRemoved.kind_${i.kind}`)}</td>
+                    <td title={i.label}>{i.label}</td>
+                    <td title={i.removed_at ? `${new Date(i.removed_at).toLocaleString()}${i.removed_by ? ` · ${i.removed_by}` : ''}` : t('recentRemoved.no_time')}>{i.removed_at ? new Date(i.removed_at).toLocaleDateString() : '-'}{i.removed_by ? ` · ${i.removed_by}` : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
       )}
+      <FormDialog open={rrDialog !== null} onClose={() => setRrDialog(null)} title={t(rrDialog === 'on' ? 'recentRemoved.enable' : 'recentRemoved.disable')} testid="rr-switch-dialog"
+        busy={setRr.isPending} error={setRr.error ? errText(setRr.error, t) : null}
+        onSubmit={(reason) => rrDialog && rr.data && setRr.mutate({ enabled: rrDialog === 'on', version: rr.data.version, reason }, { onSuccess: () => { toast(t('settings.audited')); setRrDialog(null); } })}>
+        <p className="text-sm">{t(rrDialog === 'on' ? 'recentRemoved.enable_note' : 'recentRemoved.disable_note')}</p>
+      </FormDialog>
       <p className="text-xs text-mute"><Link className="link" to="/audit">{t('recycleBin.audit_link')}</Link></p>
       <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('recycleBin.restore_title', { label: target?.label ?? '' })} testid="rb-restore-dialog"
         busy={restore.isPending} error={restore.error ? errText(restore.error, t) : null} submitLabel={t('recycleBin.restore')}

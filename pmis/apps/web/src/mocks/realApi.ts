@@ -827,6 +827,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard'],
   ['get', '/settings/automation-overview'],
   ['get', '/settings/recently-removed'],
+  ['put', '/settings/recently-removed'],
   ['get', '/settings/dashboard/snapshot-schedule'],
   ['put', '/settings/dashboard/snapshot-schedule'],
   ['get', '/settings/dashboard/tab-activities'],
