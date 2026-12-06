@@ -137,4 +137,13 @@ describe('SiteGantt', () => {
     expect(screen.getByTestId('net-edge-C').getAttribute('data-conflict')).toBe('true');
     expect(screen.queryByTestId('gantt-row-A')).toBeNull();
   });
+
+  it('shows the CPM total and free float of each dated stage (migration 8107)', () => {
+    const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    // B may slip 19 days before it pushes C; C sets the finish, so its float is 0
+    expect(screen.getByTestId('gantt-float-B').getAttribute('data-total-float')).toBe('19');
+    expect(screen.getByTestId('gantt-float-B').getAttribute('data-free-float')).toBe('19');
+    expect(screen.getByTestId('gantt-float-C').getAttribute('data-total-float')).toBe('0');
+  });
 });
