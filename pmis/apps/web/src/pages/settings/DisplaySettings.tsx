@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useSaveTableDisplay, useTableDisplaySetting } from '@/api/display';
+import { SELECT_ALL_SEED, useSaveTableDisplay, useTableDisplaySetting, type DisplayDefaults } from '@/api/display';
 import { useMe } from '@/api/hooks';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults, displayAttrs } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
-import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
+import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
 import { Switch } from '@/components/ui';
 
@@ -22,9 +22,9 @@ export function DisplaySettings() {
   const toast = useToast();
   const me = useMe(true).data;
   const q = useTableDisplaySetting(), save = useSaveTableDisplay();
-  const [f, setF] = useState<Display | null>(null);
+  const [f, setF] = useState<DisplayDefaults | null>(null);
   const [open, setOpen] = useState(false);
-  const v: Display = f ?? { ...DISPLAY_SEED, ...q.data?.defaults };
+  const v: DisplayDefaults = f ?? { ...DISPLAY_SEED, select_all_max: SELECT_ALL_SEED, ...q.data?.defaults };
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, set: (x: T) => void, label: (x: T) => string) => (

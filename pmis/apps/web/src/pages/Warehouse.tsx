@@ -30,6 +30,7 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { Select } from '@/components/Select';
+import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
 import { MaterialsFlowTab } from './WarehouseFlow';
 
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
@@ -53,6 +54,7 @@ function Items() {
   const save = useSaveItem<WarehouseItem>('/warehouse/items', 'wh-items');
   const del = useDeleteItem();
   const [hist, setHist] = useState<WarehouseItem | null>(null);
+  const [sup, setSup] = useState<{ id: string; code: string } | null>(null);
   const histQ = useItemHistory(hist?.id ?? null);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [f, setF] = useState<Form>(EMPTY);
@@ -132,6 +134,7 @@ function Items() {
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
+      <button className="btn" data-testid={`wh-sup-open-${x.code}`} title={t('wh.sup_open_hint')} onClick={() => setSup({ id: x.id, code: x.code })}>{t('wh.sup_open')}</button>
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>
       {x.is_active && <>
       <button className="btn" data-testid={`wh-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>
@@ -151,6 +154,7 @@ function Items() {
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
         extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
+      {sup && <ItemSuppliersDialog item={sup} onClose={() => setSup(null)} />}
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
           // Restore = the old values through the normal writer (PATCH items/:id): rights, locks, reason and audit as for any edit
@@ -518,10 +522,10 @@ function GateLog() {
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
           onSubmit={() => add.mutate({ movement_id: mv, direction: dir, ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}), ...(driver.trim() ? { driver: driver.trim() } : {}) }, { onSuccess: () => { setOpen(false); setMv(''); setVehicle(''); setDriver(''); } })}>
           <label className="block text-sm font-semibold">{t('wh.gate_movement')}
-            <select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
+            <Select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
               <option value="">{t('wh.gate_pick')}</option>
               {siteDocs.map((m) => <option key={m.id} value={m.id}>{m.doc_no ?? m.id.slice(0, 8)} · {m.site_code ?? ''} · {(m.record_type ?? m.kind).toUpperCase()}</option>)}
-            </select>
+            </Select>
           </label>
           <div className="flex gap-1" role="radiogroup" aria-label={t('wh.gate_direction')}>
             {(['in', 'out'] as const).map((x) => <button key={x} type="button" role="radio" aria-checked={dir === x} data-testid={`wh-gate-dir-${x}`} onClick={() => setDir(x)} className={`btn px-2 py-1 text-xs ${dir === x ? 'btn-accent' : ''}`}>{t(`wh.gate_${x}`)}</button>)}
@@ -544,9 +548,9 @@ function Demand() {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm text-mute">{t('wh.demand_note')}</p>
         <label className="ms-auto flex items-center gap-2 text-sm">{t('wh.demand_days')}
-          <select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          <Select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
             {[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (

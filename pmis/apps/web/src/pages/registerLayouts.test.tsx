@@ -60,7 +60,7 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     expect(table).toHaveAttribute('data-depth', '2');
     expect(screen.getByTestId('wide-col-num').style.position).toBe('sticky');
     expect(screen.getByTestId('wide-col-site').style.position).toBe('sticky');
-    expect(screen.getByTestId('wide-col-num')).toHaveAttribute('rowspan', '2');
+    expect(screen.getByTestId('wide-col-num')).toHaveAttribute('aria-rowspan', '2');
     // every field of the register, the ones the list hides by default too, under its section
     expect(screen.getByTestId('wide-col-f:scope')).toBeTruthy();
     expect(screen.getByTestId('wide-col-f:order_status')).toBeTruthy();
@@ -85,7 +85,7 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     expect(ro.getAttribute('title')).toMatch(/Approved/);
     expect(screen.queryByTestId(`wide-edit-${APPROVED}-f:po_wo_no`)).toBeNull();
     // the state and the ball in court belong to the workflow
-    expect(screen.getByTestId(`wide-row-${ENTRY}`).querySelector('td[data-col="state"]')).not.toHaveAttribute('data-editable');
+    expect(screen.getByTestId(`wide-row-${ENTRY}`).querySelector('[role="cell"][data-col="state"]')).not.toHaveAttribute('data-editable');
     // an entry record: the typed editor, Save, and the new value in the cell
     await u.click(screen.getByTestId(`wide-edit-${ENTRY}-f:po_wo_no`));
     const input = screen.getByTestId(`wide-input-${ENTRY}-f:po_wo_no`);
