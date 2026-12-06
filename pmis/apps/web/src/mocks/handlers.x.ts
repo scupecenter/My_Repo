@@ -316,6 +316,21 @@ export const xHandlers = [
       { code: 'MS4', seq: 4, name_en: 'Installation', name_ar: 'التركيب', state: 'not_started', started: null, finished: null, days: null, planned_days: null, over_plan_days: null, tasks: 5, done: 0, rank: null },
     ] });
   }),
+  http.get(`${B}/sites/:siteId/schedule-risk`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!/^[0-9a-f-]{36}$/i.test(String(params.siteId))) return problem(404, 'not_found', 'Site not found');
+    const target = new URL(request.url).searchParams.get('target') || '2026-12-30';
+    const settings = { enabled: true, iterations: 2000, optimistic_pct: 80, pessimistic_pct: 150, default_duration_days: 5, confidence_pct: 80 };
+    return HttpResponse.json({ site_id: params.siteId, site_code: 'TRP-0001', as_of: '2026-12-06', enabled: true, simulated: true, open_tasks: 14, settings, iterations: 2000,
+      planned_finish: '2026-12-30', target, target_wd: 17, chance_pct: target >= '2027-01-10' ? 92.5 : 41.3, most_likely: { wd: 16, date: '2026-12-28' },
+      percentiles: [{ pct: 50, wd: 18.4, date: '2026-12-31' }, { pct: 80, wd: 21.2, date: '2027-01-05' }, { pct: 90, wd: 22.8, date: '2027-01-07' }],
+      mean_wd: 18.6, min_wd: 13.1, max_wd: 27.9,
+      histogram: [3, 9, 22, 41, 66, 80, 71, 52, 34, 15, 6, 1].map((count, i) => ({ from_wd: 13 + i, to_wd: 14 + i, count })),
+      critical: [
+        { task_id: '00000000-0000-4000-8000-000000000a01', code: 'T-CIV-02', name_en: 'Foundation', name_ar: 'الأساسات', state: 'entry', pct: 96.4, days_left: 8 },
+        { task_id: '00000000-0000-4000-8000-000000000a02', code: 'T-INS-01', name_en: 'Mast installation', name_ar: 'تركيب الصاري', state: 'locked', pct: 71.2, days_left: 5 },
+      ] });
+  }),
   http.get(`${B}/knowledge/lessons`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url);

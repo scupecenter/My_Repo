@@ -15532,6 +15532,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/schedule-risk": {
+        parameters: {
+            query?: {
+                /** @description The date to price. Default the latest planned date of the open tasks. */
+                target?: string;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Monte Carlo schedule risk of a site (0.15.8601)
+         * @description 0.15.8601 (FT2-14). Needs `view` on `sites`; a site outside the caller's regions answers 404. With the setting `schedule_risk.enabled` off the answer is `enabled=false` and `simulated=false`. Durations are working days of the work calendar. Nothing is written.
+         */
+        get: operations["getSiteScheduleRisk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/stage-times": {
         parameters: {
             query?: never;
@@ -30880,6 +30905,60 @@ export interface components {
                 label_en: string;
                 label_ar?: string | null;
                 count: number;
+            }[];
+        };
+        SiteScheduleRisk: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            /** Format: date */
+            as_of: string;
+            enabled: boolean;
+            simulated: boolean;
+            open_tasks: number;
+            settings: {
+                enabled: boolean;
+                iterations: number;
+                optimistic_pct: number;
+                pessimistic_pct: number;
+                default_duration_days: number;
+                confidence_pct: number;
+            };
+            iterations?: number;
+            /** Format: date */
+            planned_finish?: string | null;
+            /** Format: date */
+            target?: string | null;
+            target_wd?: number | null;
+            chance_pct?: number | null;
+            most_likely?: {
+                wd: number;
+                /** Format: date */
+                date: string | null;
+            };
+            percentiles?: {
+                pct: number;
+                wd: number;
+                /** Format: date */
+                date: string | null;
+            }[];
+            mean_wd?: number;
+            min_wd?: number;
+            max_wd?: number;
+            histogram?: {
+                from_wd: number;
+                to_wd: number;
+                count: number;
+            }[];
+            critical?: {
+                /** Format: uuid */
+                task_id: string;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                state: string;
+                pct: number;
+                days_left: number;
             }[];
         };
         SiteStageTimes: {
@@ -60374,6 +60453,32 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+    getSiteScheduleRisk: {
+        parameters: {
+            query?: {
+                /** @description The date to price. Default the latest planned date of the open tasks. */
+                target?: string;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The simulation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteScheduleRisk"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

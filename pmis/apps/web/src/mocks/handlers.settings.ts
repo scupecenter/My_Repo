@@ -133,6 +133,12 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'drafts.retention_days', kind: 'int', min: 1, max: 365, default: 30 },
   { group: 'timing', key: 'dashboard.snapshot_catchup_days', kind: 'int', min: 1, max: 31, default: 7 },
   { group: 'timing', key: 'mail.retry_minutes', kind: 'int_list', min: 1, max: 1440, min_items: 1, max_items: 10, default: [1, 5, 15, 60, 240] },
+  { group: 'schedule_risk', key: 'schedule_risk.enabled', kind: 'bool', default: false },
+  { group: 'schedule_risk', key: 'schedule_risk.iterations', kind: 'int', min: 200, max: 20000, default: 2000 },
+  { group: 'schedule_risk', key: 'schedule_risk.optimistic_pct', kind: 'int', min: 1, max: 100, default: 80 },
+  { group: 'schedule_risk', key: 'schedule_risk.pessimistic_pct', kind: 'int', min: 100, max: 500, default: 150 },
+  { group: 'schedule_risk', key: 'schedule_risk.default_duration_days', kind: 'int', min: 0, max: 365, default: 5 },
+  { group: 'schedule_risk', key: 'schedule_risk.confidence_pct', kind: 'int', min: 50, max: 99, default: 80 },
   { group: 'knowledge', key: 'knowledge.page_size', kind: 'int', min: 5, max: 50, default: 20 },
   { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
 ];
