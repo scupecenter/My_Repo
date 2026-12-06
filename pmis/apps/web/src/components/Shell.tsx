@@ -14,7 +14,11 @@ import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
-import { useTrainingMode, useUiIdentity } from '@/api/settings';
+import { useComfortDefaults, useTrainingMode, useUiIdentity } from '@/api/settings';
+import { useUiProfileDefault, useUiProfiles } from '@/api/uiProfiles';
+import { applyProfile, favouriteDue, seedDefaultProfile, type ProfileValues } from '@/lib/uiProfile';
+import { setAdminDefaults } from '@/lib/uiExtras';
+import { ScrollMemory } from './ScrollMemory';
 import { useOpenAlertCount } from '@/api/logs';
 import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
@@ -277,6 +281,9 @@ function ShellFrame() {
         </div>
       )}
       <div className="min-w-0 flex-1">
+        <ComfortDefaultsSync />
+        <ScrollMemory />
+        <UiProfileSync />
         <TrainingBanner />
         {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
@@ -371,6 +378,33 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
       </Popover.Portal>
     </Popover.Root>
   );
+}
+
+/**
+ * Favourite UI profile (migration 0881). Once per tab session the favourite profile is applied; once per admin default (by version) the choices this browser has not set are filled
+ * from it. When something changed the page reloads once, so every screen reads the new choices. Draws nothing.
+ */
+function UiProfileSync() {
+  const profiles = useUiProfiles();
+  const def = useUiProfileDefault();
+  const fav = profiles.data?.items.find((p) => p.favourite);
+  const defVersion = def.data?.version, defValues = def.data?.values;
+  useEffect(() => {
+    if (!profiles.data || !def.data) return;
+    let changed = false;
+    if (defValues && defVersion !== undefined && seedDefaultProfile(defValues as ProfileValues, defVersion)) changed = true;
+    if (fav && favouriteDue(fav.id, fav.updated_at) && applyProfile(fav.values as ProfileValues)) changed = true;
+    if (changed) window.location.reload();
+  }, [profiles.data, def.data, fav, defVersion, defValues]);
+  return null;
+}
+
+/** Reads the admin default of the comfort switches (migration 0876) once the person is signed in and hands it to lib/uiExtras. Draws nothing. */
+function ComfortDefaultsSync() {
+  const q = useComfortDefaults();
+  const v = q.data?.values;
+  useEffect(() => { if (v) setAdminDefaults(v); }, [v]);
+  return null;
 }
 
 /**

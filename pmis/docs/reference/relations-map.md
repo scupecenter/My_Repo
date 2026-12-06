@@ -298,6 +298,9 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 
+**Favourite UI profiles (Settings > Screens > Interface, migration 0881).** New table `user_ui_profiles` (user, name, values, is_favourite): each person's named combinations of the interface choices, read and written only through its own doors. The organization default of the display choices is the settings row `ui.profile_default`, written only by `admin_set_ui_profile_default` (reason, If-Match, audit). No register reads either.
+
+**Comfort switches (Settings > Screens > Interface, migration 0876).** No table. The organization default of the comfort switches is the settings row `ui.comfort_defaults`, written only by `admin_set_comfort_defaults` (reason, If-Match, audit); each person's own choice stays in their browser. No register reads it.
 **Phone layout (0946, UX-5).** No new table and no new link: the section `field_first` {tab_bar, pull_refresh, one_hand} of the setting `ui.features` switches the shell's phone layout; the tabs come from the menu the person already has and the refresh reuses the reads of the page.
 **Entity aliases (0930, DI-1).** `entity_aliases` (kind `site`, `contractor` or `user`, the name after `alias_norm`, the target record id) sits beside `region_aliases` and `role_aliases` and uses the same endpoint, screen, right and audit. It points at `sites`, `external_parties` or `users` by id (no foreign key: those records are hidden, never deleted). `entity_alias_resolve(kind, text)` answers `mapped` or `unknown`; an inactive alias never resolves. Nothing reads it yet except that function; the match engine (DI-2) is the first caller.
 
