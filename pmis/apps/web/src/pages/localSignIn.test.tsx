@@ -282,7 +282,7 @@ describe('hybrid mode list', () => {
       'GET /reports/time-in-state', 'GET /sites/:siteId/stage-times', 'GET /reports/stage-times', 'GET /settings/assignment-rules',
       'POST /settings/assignment-rules', 'PATCH /settings/assignment-rules/:id', 'GET /reports/site-compare', 'GET /reports/workload',
       'GET /status-updates', 'GET /status-updates/region-health', 'POST /status-updates', 'PATCH /status-updates/:id',
-      'GET /reports/time-in-state', 'GET /sites/:siteId/stage-times', 'GET /reports/stage-times', 'GET /reports/team-calendar', 'GET /reports/site-compare', 'GET /reports/workload', 'GET /status-updates', 'GET /status-updates/region-health', 'POST /status-updates', 'PATCH /status-updates/:id',
+      'GET /reports/team-calendar', 
       // contract 0.15.402 (0561): dashboard share links
       'GET /dashboard/share-links', 'POST /dashboard/share-links', 'POST /dashboard/share-links/:id/revoke', 'GET /dashboard/shared/:token',
       // contract 0.7.2: the main dashboard, Project Status, weight sets
