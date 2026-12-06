@@ -96,7 +96,7 @@ export function FinanceHubPage() {
                   <Stat key={st} label={t(`fhub.inv_state_${st}`)} value={inv!.by_state?.[st] ?? 0} testid={`fh-inv-state-${st}`} />
                 ))}
                 <p className="mb-1 mt-2 text-xs font-semibold text-mute">{t('fhub.inv_aging')}</p>
-                {inv!.aging.map((bk, i, all) => {
+                {(inv!.aging ?? []).map((bk, i, all) => {
                   const prev = i === 0 ? 0 : (all[i - 1]!.upto ?? 0);
                   const label = i === 0 ? t('fhub.inv_age_first', { days: bk.upto }) : bk.upto == null ? t('fhub.inv_age_third', { days: prev }) : t('fhub.inv_age_second', { from: prev + 1, to: bk.upto });
                   return <Stat key={i} label={label} value={bk.count} testid={`fh-inv-age-${i}`} />;

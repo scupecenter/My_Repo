@@ -233,3 +233,12 @@
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
+
+/* Visual review (OWASP v2): no horizontal page overflow on narrow/Arabic mobile layouts, and interactive
+   targets are at least 24px (WCAG 2.5.8 minimum) even where a utility class shrinks padding. Wide tables
+   keep scrolling inside their own overflow-x-auto containers. */
+html, body { overflow-x: clip; }
+#root { min-width: 0; }
+img, video, canvas, svg { max-width: 100%; }
+button, [role='tab'], [role='button'] { min-height: 24px; min-width: 24px; }
+select, textarea, input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='file']):not([type='range']):not([type='color']) { min-height: 24px; }
