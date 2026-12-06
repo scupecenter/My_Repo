@@ -394,6 +394,13 @@ export const dashboardHandlers = [
         available: true, stale_days: 30, risks: { open: 14, stale: 5 }, issues: { open: 22, stale: 7 },
         idle_aging: { buckets: [{ key: 'd0_7', count: 0 }, { key: 'd8_14', count: 0 }, { key: 'd15_30', count: 8 }, { key: 'over_30', count: 4 }], total: 12, oldest_days: 91 },
       },
+      registers_open: {
+        available: true, total: 9, overdue: 2, idle: 4, idle_days: 30,
+        registers: [
+          { register_key: 'deliverables', name_en: 'Deliverables', name_ar: 'المخرجات', waiting: 6, entry: 2, in_review: 3, in_approval: 1, oldest_days: 21, due_field: 'due_date', overdue: 2, idle: 3 },
+          { register_key: 'meetings', name_en: 'Meetings', name_ar: 'الاجتماعات', waiting: 3, entry: 3, in_review: 0, in_approval: 0, oldest_days: 4, due_field: null, overdue: null, idle: 1 },
+        ],
+      },
       // 0.15.205: change requests and overdue meeting actions, synthetic figures
       changes_meetings: {
         available: true,

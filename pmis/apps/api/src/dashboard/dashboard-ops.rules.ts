@@ -639,3 +639,34 @@ export function staleSummary(rows: StaleRow[]): StaleSummary {
   out.idle_aging = bucketAges(idle);
   return out;
 }
+
+export interface RegistersOpenRow { register_key: string; name_en: string; name_ar: string | null; state: string; days: number | null; due_field: string | null; overdue: boolean; idle: boolean }
+export interface RegistersOpenItem {
+  register_key: string; name_en: string; name_ar: string | null; waiting: number;
+  entry: number; in_review: number; in_approval: number; oldest_days: number | null;
+  /** The date field that decides "overdue" for this register, or null (then `overdue` is null: the register has no such field). */
+  due_field: string | null; overdue: number | null; idle: number;
+}
+
+/**
+ * The records still in entry, review or approval, per register (most waiting first, the register key breaks a tie); a register with nothing waiting is left out.
+ * Idle = no change for the idle days of the setting; overdue = the date field of the register lies before today (null without such a field).
+ */
+export function registersOpenSummary(rows: RegistersOpenRow[]): { total: number; overdue: number; idle: number; registers: RegistersOpenItem[] } {
+  const by = new Map<string, RegistersOpenItem>();
+  for (const r of rows) {
+    if (r.state !== "entry" && r.state !== "in_review" && r.state !== "in_approval") continue;
+    let it = by.get(r.register_key);
+    if (!it) {
+      it = { register_key: r.register_key, name_en: r.name_en, name_ar: r.name_ar, waiting: 0, entry: 0, in_review: 0, in_approval: 0, oldest_days: null, due_field: r.due_field, overdue: r.due_field ? 0 : null, idle: 0 };
+      by.set(r.register_key, it);
+    }
+    it.waiting += 1;
+    it[r.state as "entry" | "in_review" | "in_approval"] += 1;
+    if (r.idle) it.idle += 1;
+    if (r.overdue && it.overdue !== null) it.overdue += 1;
+    if (r.days !== null && Number.isFinite(r.days) && r.days >= 0 && (it.oldest_days === null || r.days > it.oldest_days)) it.oldest_days = r.days;
+  }
+  const registers = [...by.values()].sort((a, b) => b.waiting - a.waiting || a.register_key.localeCompare(b.register_key));
+  return { total: registers.reduce((n, x) => n + x.waiting, 0), overdue: registers.reduce((n, x) => n + (x.overdue ?? 0), 0), idle: registers.reduce((n, x) => n + x.idle, 0), registers };
+}
