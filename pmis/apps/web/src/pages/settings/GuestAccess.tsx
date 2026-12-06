@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { GuestAlertsStripOption } from './GuestAlertsStripOption';
 
 type Pending = { kind: 'set' } | { kind: 'create' } | { kind: 'extend'; id: string } | { kind: 'end'; id: string };
 
@@ -65,6 +66,8 @@ export function GuestAccess() {
         </div>
         <button className="btn btn-accent" data-testid="guest-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('guestaccess.save')}</button>
       </div>
+
+      <GuestAlertsStripOption />
 
       <div className="space-y-2 border-t border-line pt-4">
         <h3 className="font-semibold">{t('guestaccess.create')}</h3>
