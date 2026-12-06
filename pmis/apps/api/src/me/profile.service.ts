@@ -317,8 +317,11 @@ export class ProfileService {
     await this.db.tx.$queryRaw`SELECT idm_update_own_profile(${JSON.stringify(body)}::jsonb) AS n`;
   }
 
-  /** POST /me/password: the local password change (same rules as POST /auth/local/password), for a full session. */
-  async changePassword(auth: AuthContext, raw: unknown): Promise<SessionBody> {
+  /**
+   * POST /me/password: the local password change (same rules as POST /auth/local/password), for a full session. The session rotates, so the
+   * caller gets the new token to set as the cookie (the old cookie is dead) and the new session body.
+   */
+  async changePassword(auth: AuthContext, raw: unknown): Promise<{ token: string; body: SessionBody }> {
     this.needLocal(auth, 'Your account signs in with Microsoft 365. Change your password there.');
     return this.auth.changePassword(auth, raw);
   }
