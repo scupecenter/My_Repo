@@ -12,3 +12,5 @@ Design (additive, no permission change):
 Not in this change: the entity feature layer (FR-5), a files panel on the record, new sources.
 
 Registers adjusted: none. Reuses: entity_kinds (FR-1), the link-types settings pattern (FR-2), the data reset plan.
+
+N-126 (migration 2351): one more source, `register_record_file` (owner kind `register_record`, module `registers`), over the view `register_record_files` (security invoker over document_files and document_slots.register_entity_id). Same rows the caller can already read. No table, permission key or role; upload, download and scan unchanged. Lets Document Transmittals (2350) and every register show their files through files_of.
