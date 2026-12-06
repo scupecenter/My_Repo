@@ -300,6 +300,9 @@ function SidebarSection({ p }: { p: MyProfile }) {
     if (n.hidden?.length) o.hidden = n.hidden;
     if (n.order?.length) o.order = n.order;
     if (n.pins?.length) o.pins = n.pins;
+    // 0926: the Settings favourites and recent pages are kept as they are (this form does not edit them, and a save must not drop them)
+    if (n.settings_favs?.length) o.settings_favs = n.settings_favs;
+    if (n.settings_recent?.length) o.settings_recent = n.settings_recent;
     return o;
   };
   const saved = sanitizeUiNav(p.ui_prefs.sidebar ?? {});
