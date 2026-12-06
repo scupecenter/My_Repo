@@ -29,7 +29,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
 - **Generic register framework**: typed records with validation, child lists, file references, list catalogues, and governed import/export templates — new registers are defined by configuration, not new code.
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide table, board, feed, map, calendar, chart) chosen from one View menu, remembered per user and register, with saved views.
-- **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
+- **Row quick actions and key C**: when the pointer rests on a list row, small buttons show the controls the row already has (edit, assign, change status, duplicate); key C starts a new row (the inline add row of the screen, or its New button); both are switched on in Settings > Screens > Interface (off by default).
 - **Pinned dashboard cards**: the star on a dashboard card pins it to your own list, and the pinned cards strip on the dashboard home lets you order and unpin them; the strip sits in the dashboard layout like every other card.
 - **Pinned records and sites follow you**: record and site pins are kept in your profile pin list instead of one browser's storage, so they show on every device; the browser keeps the name, path and changed-since-you-opened-it dot, and a pin it has not seen fills in from the live read.
 - **Dashboard screen settings**: Settings > Screens > Dashboard opens with a card that gathers the dashboard display options: a preview written with the saved format, the state of each option, a reset of all options to their defaults (with a reason), and a reset of the dashboard choices kept in this browser.
@@ -100,6 +100,7 @@ pmis/
   infra/          CI notes, backup scripts, runbook
   tools/          Installer, capacity sizer, import tooling
   tests/          Database security test cases
+  scripts/        Small helper scripts
 ```
 
 ## Getting Started
@@ -107,8 +108,8 @@ pmis/
 Prerequisites: Node.js 24 and PostgreSQL 16.
 
 ```bash
-# API
-cd pmis/apps/api && npm ci   # from the repository root
+# API (from the repository root)
+cd pmis/apps/api && npm ci
 export TEST_PG_ADMIN_URL=postgresql://postgres:<password>@127.0.0.1:5432/postgres
 export TEST_PG_APP_PASSWORD=<pmis_app-password>
 npm run typecheck && npm run lint && npm run build && npm test

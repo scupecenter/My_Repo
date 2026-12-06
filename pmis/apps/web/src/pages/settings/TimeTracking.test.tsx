@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import type { TimeEntry, TimeTrackingSettings } from '@/api/types';
-import { Timesheet } from '@/pages/Timesheet';
+import { MyTimesheet } from '@/pages/Timesheet';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
@@ -48,7 +48,7 @@ describe('Time tracking', () => {
     const before = await api.get<TimeTrackingSettings>('/settings/time-tracking');
     if (!before.enabled) { await api.post('/__mock/step-up'); await api.put('/settings/time-tracking', { version: before.version, body: { enabled: true, edit_days: 14, max_day_minutes: 960, reason: REASON } }); }
     await api.post('/time-entries', { body: { task_id: TASK, work_date: today(), minutes: 30 } });
-    renderApp(<Timesheet />, { route: '/timesheet' });
+    renderApp(<MyTimesheet />, { route: '/timesheet' });
     await screen.findByTestId('page-timesheet');
     expect(await screen.findByTestId('week-grid')).toBeInTheDocument();
     expect(screen.getByTestId('week-total')).toBeInTheDocument();
