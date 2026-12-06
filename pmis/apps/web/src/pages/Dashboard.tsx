@@ -1219,7 +1219,7 @@ export function Dashboard() {
             !d ||
             (d.filters.views ?? []).some((v) => v.code === tabView(k));
           return (
-            <button type="button"
+            <button
               key={k}
               type="button"
               role="tab"
