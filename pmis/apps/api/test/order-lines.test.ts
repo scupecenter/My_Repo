@@ -51,6 +51,9 @@ afterAll(async () => {
   // assignments that granted region 8 go whole (an assignment may not end with zero regions); the region rows cascade
   await db.query(`DELETE FROM user_role_assignments WHERE id IN (SELECT assignment_id FROM user_role_assignment_regions WHERE region_id = 8)`);
   await db.query(`DELETE FROM region_aliases WHERE region_id = 8`);
+  // this suite's orders are register_records with a region-8 site; they must go before the sites (register_records_site_fkey)
+  await db.query(`DELETE FROM order_lines WHERE order_id IN (SELECT entity_id FROM register_records WHERE region_id = 8)`);
+  await db.query(`DELETE FROM register_records WHERE region_id = 8`);
   await db.query(`DELETE FROM sites WHERE region_id = 8`);
   await db.query(`DELETE FROM regions WHERE id = 8`);
   await db.end();

@@ -29,7 +29,7 @@ BEGIN
   IF NOT FOUND THEN
     PERFORM public.sv_fail('validation_failed', 'Not an approved, active Procurement order that you can see.', '{"errors":[{"path":"/entity_id","code":"order_not_active"}]}');
   END IF;
-  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'item_id', l.item_id, 'item_code', i.item_code, 'item_name', i.name,
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'order_id', l.order_id, 'item_id', l.item_id, 'item_code', i.item_code, 'item_name', i.name,
                                                      'qty', l.qty::float8, 'unit_cost', l.unit_cost::float8, 'version', l.version) ORDER BY i.item_code), '[]'::jsonb)
           FROM public.order_lines l JOIN public.warehouse_items i ON i.id = l.item_id WHERE l.order_id = p_order);
 END $$;
@@ -89,7 +89,7 @@ BEGIN
     SET qty = EXCLUDED.qty, unit_cost = EXCLUDED.unit_cost, version = order_lines.version + 1, updated_at = now(), updated_by = public.app_actor();
   after_ := (SELECT coalesce(jsonb_agg(to_jsonb(l)), '[]'::jsonb) FROM public.order_lines l WHERE l.order_id = p_order);
   PERFORM public.log_audit_write('order_lines_save', 'order_lines', p_order::text, before_, after_, btrim(p_reason));
-  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'item_id', l.item_id, 'item_code', i.item_code, 'item_name', i.name,
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'order_id', l.order_id, 'item_id', l.item_id, 'item_code', i.item_code, 'item_name', i.name,
                                                        'qty', l.qty::float8, 'unit_cost', l.unit_cost::float8, 'version', l.version) ORDER BY i.item_code), '[]'::jsonb)
           FROM public.order_lines l JOIN public.warehouse_items i ON i.id = l.item_id WHERE l.order_id = p_order);
 END $$;

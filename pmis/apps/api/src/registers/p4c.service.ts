@@ -13,7 +13,8 @@ import { RegistersService } from './registers.service';
 
 const linksSchema = z.object({ procurement_entity_ids: z.array(z.guid()).max(20) }).strict();
 const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().min(3).max(2000).optional() }).strict();
-const orderLinesSchema = z.object({ lines: z.array(z.object({ item_id: z.guid(), qty: z.number().positive(), unit_cost: z.number().nonnegative().nullish() }).strict()).max(500), reason: z.string().trim().min(3).max(2000) }).strict();
+// qty and unit_cost limits live in order_lines_save, which pins the contract's 422 codes (not_positive, invalid); zod only types them
+const orderLinesSchema = z.object({ lines: z.array(z.object({ item_id: z.guid(), qty: z.number(), unit_cost: z.number().nullish() }).strict()).max(500), reason: z.string().trim().min(3).max(2000) }).strict();
 
 /**
  * Work package P4c (migration 0063, contract 0.12.11): the HLC record names its purchase requests (Q150), the Dismantle order picker (Q114) and the one-time
