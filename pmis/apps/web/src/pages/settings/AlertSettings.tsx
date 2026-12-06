@@ -1,4 +1,5 @@
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RULES_WITH_SEVERITY, SEVERITIES, useAlertSettings, useSetAlertSettings, type AlertSettings, type Severity } from '@/api/logs';
@@ -20,17 +21,24 @@ export function weakens(cur: AlertSettings, sev: Record<string, Severity>, floor
  * the trusted networks that soften a new-address alert by one level. The thresholds of 0.10.0 are sent back unchanged.
  */
 export function AlertSettingsPanel() {
+  const q = useAlertSettings();
+  if (!q.data) return null;
+  return <AlertSettingsForm data={q.data} />;
+}
+
+function AlertSettingsForm({ data }: { data: NonNullable<ReturnType<typeof useAlertSettings>['data']> }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = useAlertSettings(), set = useSetAlertSettings();
+  const set = useSetAlertSettings();
   const [edit, setEdit] = useState<{ sev: Record<string, Severity>; floor: Severity; nets: string } | null>(null);
   const [open, setOpen] = useState(false);
-  const cur = q.data;
-  if (!cur) return null;
+  const cur = data;
   const v = edit ?? { sev: { ...(cur.severity as Record<string, Severity>) }, floor: (cur.email_min_severity ?? 'low') as Severity, nets: (cur.trusted_networks ?? []).join('\n') };
   const nets = v.nets.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
   const badNets = nets.filter((n) => !CIDR.test(n));
   const weaker = weakens(cur, v.sev, v.floor, nets);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button. The weakening warning, reason dialog, step-up and audit are unchanged.
+  const inShell = useSettingsPageBar({ dirty: !!edit, saving: set.isPending, saveDisabled: badNets.length > 0, saveTestId: 'rules-save', onSave: () => setOpen(true), onDiscard: () => setEdit(null) });
   return (
     <section className="card space-y-3 p-4" aria-labelledby="alert-rules-h" data-testid="alert-rules">
       <h2 id="alert-rules-h" className="font-bold">{t('rules.title')}</h2>
@@ -59,7 +67,7 @@ export function AlertSettingsPanel() {
           version: cur.version,
           body: { reason, failed_sign_ins: cur.failed_sign_ins, failed_by_ip: cur.failed_by_ip, large_export_rows: cur.large_export_rows, new_ip: cur.new_ip, severity: v.sev, email_min_severity: v.floor, trusted_networks: nets },
         }, { onSuccess: () => { setEdit(null); res(true); }, onError: () => res(false) }))} />
-      <button className="btn btn-accent" data-testid="rules-save" disabled={!edit || badNets.length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {inShell ? null : <button className="btn btn-accent" data-testid="rules-save" disabled={!edit || badNets.length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="rules-dialog" title={t('rules.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({
