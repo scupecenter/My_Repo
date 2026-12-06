@@ -9,7 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { cleanScreen, LoginPreviewDialog, LoginScreenFields, SCREEN_DEFAULTS, screenOf, screenValid, type ScreenDraft } from './LoginScreenSettings';
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 type Draft = ScreenDraft & {
   announcement_en: string;
@@ -80,16 +80,14 @@ export function LoginPageSettings() {
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t('loginPage.announcement')}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-semibold text-mute" htmlFor="lp-ann-en">{t('loginPage.ann_en')}</label>
-            <textarea id="lp-ann-en" dir="ltr" rows={2} maxLength={280} className="input mt-1 w-full" data-testid="lp-ann-en" disabled={ro}
+          <Field label={t('loginPage.ann_en')}>
+            <textarea id="lp-ann-en" dir="ltr" rows={2} maxLength={280} className="input" data-testid="lp-ann-en" disabled={ro}
               value={v.announcement_en} onChange={(e) => patch({ announcement_en: e.target.value })} />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-mute" htmlFor="lp-ann-ar">{t('loginPage.ann_ar')}</label>
-            <textarea id="lp-ann-ar" dir="rtl" rows={2} maxLength={280} className="input mt-1 w-full" data-testid="lp-ann-ar" disabled={ro}
+          </Field>
+          <Field label={t('loginPage.ann_ar')}>
+            <textarea id="lp-ann-ar" dir="rtl" rows={2} maxLength={280} className="input" data-testid="lp-ann-ar" disabled={ro}
               value={v.announcement_ar} onChange={(e) => patch({ announcement_ar: e.target.value })} />
-          </div>
+          </Field>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t('loginPage.ann_kind')}>
           {(['info', 'maintenance'] as const).map((k) => (
@@ -109,10 +107,10 @@ export function LoginPageSettings() {
           <Switch label={<>{t(`loginPage.${label}`)}</>} data-testid={`lp-${k}`} checked={v[k]} disabled={ro} onChange={(e) => patch({ [k]: e.target.checked })} />
         ))}
         <div className="grid gap-2 sm:grid-cols-2">
-          <div><label className="block text-sm font-semibold" htmlFor="lp-title-en">{t('loginPage.title_en')}</label><input id="lp-title-en" dir="ltr" maxLength={80} className="input mt-1 w-full" data-testid="lp-welcome-title-en" value={v.welcome_title_en} disabled={ro} placeholder={t('login.title')} onChange={(e) => patch({ welcome_title_en: e.target.value })} /></div>
-          <div><label className="block text-sm font-semibold" htmlFor="lp-title-ar">{t('loginPage.title_ar')}</label><input id="lp-title-ar" dir="rtl" maxLength={80} className="input mt-1 w-full" data-testid="lp-welcome-title-ar" value={v.welcome_title_ar} disabled={ro} onChange={(e) => patch({ welcome_title_ar: e.target.value })} /></div>
-          <div><label className="block text-sm font-semibold" htmlFor="lp-sub-en">{t('loginPage.sub_en')}</label><input id="lp-sub-en" dir="ltr" maxLength={160} className="input mt-1 w-full" data-testid="lp-welcome-sub-en" value={v.welcome_subtitle_en} disabled={ro} onChange={(e) => patch({ welcome_subtitle_en: e.target.value })} /></div>
-          <div><label className="block text-sm font-semibold" htmlFor="lp-sub-ar">{t('loginPage.sub_ar')}</label><input id="lp-sub-ar" dir="rtl" maxLength={160} className="input mt-1 w-full" data-testid="lp-welcome-sub-ar" value={v.welcome_subtitle_ar} disabled={ro} onChange={(e) => patch({ welcome_subtitle_ar: e.target.value })} /></div>
+          <Field label={t('loginPage.title_en')}><input id="lp-title-en" dir="ltr" maxLength={80} className="input" data-testid="lp-welcome-title-en" value={v.welcome_title_en} disabled={ro} placeholder={t('login.title')} onChange={(e) => patch({ welcome_title_en: e.target.value })} /></Field>
+          <Field label={t('loginPage.title_ar')}><input id="lp-title-ar" dir="rtl" maxLength={80} className="input" data-testid="lp-welcome-title-ar" value={v.welcome_title_ar} disabled={ro} onChange={(e) => patch({ welcome_title_ar: e.target.value })} /></Field>
+          <Field label={t('loginPage.sub_en')}><input id="lp-sub-en" dir="ltr" maxLength={160} className="input" data-testid="lp-welcome-sub-en" value={v.welcome_subtitle_en} disabled={ro} onChange={(e) => patch({ welcome_subtitle_en: e.target.value })} /></Field>
+          <Field label={t('loginPage.sub_ar')}><input id="lp-sub-ar" dir="rtl" maxLength={160} className="input" data-testid="lp-welcome-sub-ar" value={v.welcome_subtitle_ar} disabled={ro} onChange={(e) => patch({ welcome_subtitle_ar: e.target.value })} /></Field>
         </div>
         <p className="text-xs text-mute">{t('loginPage.card_empty')}</p>
       </fieldset>

@@ -5,6 +5,7 @@ import { useOpsLimits, useSetOpsLimits } from '@/api/settings';
 import type { OpsLimitItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { Field } from '@/components/ui';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
@@ -55,21 +56,22 @@ export function OpsLimits() {
           {cur.items.filter((i) => i.group === g).map((i) => {
             const isCustom = num(i) !== i.default;
             return (
-              <div key={i.key} className="grid gap-1 sm:grid-cols-[minmax(0,18rem)_1fr] sm:items-start sm:gap-4">
-                <label htmlFor={`oplimits-${id(i.key)}`} className="text-sm font-medium">
-                  <Tip text={t(`oplimits.${id(i.key)}_hint`)}><span className="cursor-help border-b border-dotted border-mute">{t(`oplimits.${id(i.key)}`)}</span></Tip>
-                  {isCustom && <span className="chip ms-2 bg-state-locked-bg text-state-locked-fg" data-testid={`oplimits-${id(i.key)}-custom`}>{t('oplimits.custom')}</span>}
-                </label>
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input id={`oplimits-${id(i.key)}`} type="text" inputMode="numeric" dir="ltr" className="input w-32 text-end" data-testid={`oplimits-${id(i.key)}`}
-                      value={text(i)} disabled={ro} aria-invalid={bad(i)} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.value })} />
+              <div key={i.key}>
+                <Field
+                  label={<>
+                    <Tip text={t(`oplimits.${id(i.key)}_hint`)}><span className="cursor-help border-b border-dotted border-mute">{t(`oplimits.${id(i.key)}`)}</span></Tip>
+                    {isCustom && <span className="chip ms-2 bg-state-locked-bg text-state-locked-fg" data-testid={`oplimits-${id(i.key)}-custom`}>{t('oplimits.custom')}</span>}
+                  </>}
+                  hint={<>{t(`oplimits.${id(i.key)}_hint`)} {t('oplimits.default', { value: i.default, unit: unit(i) })}. {t('oplimits.range', { min: i.min, max: i.max })}.</>}
+                  suffix={<>
                     <span className="text-sm text-mute">{unit(i)}</span>
                     {!ro && isCustom && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`oplimits-${id(i.key)}-reset`} onClick={() => setDraft({ ...draft, [i.key]: String(i.default) })}>{t('oplimits.reset')}</button>}
-                  </div>
-                  <p className="text-xs text-mute">{t(`oplimits.${id(i.key)}_hint`)} {t('oplimits.default', { value: i.default, unit: unit(i) })}. {t('oplimits.range', { min: i.min, max: i.max })}.</p>
-                  {bad(i) && <p className="text-xs text-danger" role="alert" data-testid={`oplimits-${id(i.key)}-error`}>{t('oplimits.bad_value', { min: i.min, max: i.max })}</p>}
-                </div>
+                  </>}
+                  after={bad(i) && <p className="mt-1 text-xs text-danger" role="alert" data-testid={`oplimits-${id(i.key)}-error`}>{t('oplimits.bad_value', { min: i.min, max: i.max })}</p>}
+                >
+                  <input id={`oplimits-${id(i.key)}`} type="text" inputMode="numeric" dir="ltr" className="input w-32 text-end" data-testid={`oplimits-${id(i.key)}`}
+                    value={text(i)} disabled={ro} aria-invalid={bad(i)} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.value })} />
+                </Field>
               </div>
             );
           })}
