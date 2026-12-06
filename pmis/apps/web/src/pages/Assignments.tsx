@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { UserPlus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,11 +40,8 @@ export function Assignments() {
       </div>
       <AccessGuide />
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <select className="input w-auto" data-testid="assignments-role" aria-label={t('users.role')} value={roleId} onChange={(e) => { setRoleId(e.target.value); setSel(new Set()); }}>
-          <option value="">{t('assign.all_roles')}</option>
-          {(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{rname(r)}</option>)}
-        </select>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="assignments-ended" checked={ended} onChange={(e) => setEnded(e.target.checked)} />{t('assign.include_ended')}</label>
+        <PlainInput type="list" code="role" value={roleId} onChange={(v) => { setRoleId(v); setSel(new Set()); }} extra={{ testid: 'assignments-role', className: 'input w-auto', 'aria-label': t('users.role') }} options={[{ value: '', label: t('assign.all_roles') }, ...(roles.data ?? []).map((r) => ({ value: r.id, label: rname(r) }))]} />
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="ended" value={ended ? 'true' : ''} onChange={(v) => setEnded(v === 'true')} extra={{ testid: 'assignments-ended' }} />{t('assign.include_ended')}</label>
         <UnifiedFilter screen="assignments" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         <span className="text-sm text-mute" data-testid="assignments-total">{t('assign.total', { count: total })}</span>
       </div>
@@ -55,7 +53,7 @@ export function Assignments() {
         <tbody data-testid="assignments-list">
           {rows.map((a) => (
             <tr key={a.id} className="border-b border-line" data-testid={`assignment-row-${a.user.employee_id}-${a.role.code}`}>
-              <td className="p-2"><input type="checkbox" aria-label={t('assign.select_row')} data-testid={`assignment-select-${a.user.employee_id}-${a.role.code}`} disabled={!a.is_active_now} checked={sel.has(a.id)} onChange={(e) => toggle(a.id, e.target.checked)} /></td>
+              <td className="p-2"><PlainInput type="yes_no" code={`select_${a.id}`} disabled={!a.is_active_now} value={sel.has(a.id) ? 'true' : ''} onChange={(v) => toggle(a.id, v === 'true')} extra={{ testid: `assignment-select-${a.user.employee_id}-${a.role.code}`, 'aria-label': t('assign.select_row') }} /></td>
               <td className="p-2"><PersonTag name={a.user.display_name} employeeId={a.user.employee_id} /></td>
               <td className="p-2">{rname(a.role)}</td>
               <td className="p-2">{t(`level_name.${a.permission_level}`)} · {t(`team.${a.team ?? 'none'}`)}</td>

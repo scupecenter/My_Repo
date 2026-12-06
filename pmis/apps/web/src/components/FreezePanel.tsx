@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -50,7 +51,7 @@ export function FreezeCard({ compact, canLock = true }: { compact?: boolean; can
         <FormDialog open onClose={() => setDlg(null)} testid="freeze-dialog" title={t('rules.lift')} disabled={typed !== FREEZE_CONFIRM} busy={lift.isPending} error={lift.isError && !liftErrs['/confirm_text'] ? errText(lift.error, t) : null}
           onSubmit={(reason) => lift.mutate({ version: f.version, reason, confirm_text: typed }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } })}>
           <label className="block text-sm font-semibold">{t('rules.type_to_confirm', { text: FREEZE_CONFIRM })}
-            <input className="input mono mt-1 font-normal" dir="ltr" data-testid="freeze-confirm" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
+            <PlainInput type="text" code="confirm" value={typed} onChange={setTyped} extra={{ testid: 'freeze-confirm', className: 'input mono mt-1 font-normal', dir: 'ltr', autoComplete: 'off' }} /></label>
           {liftErrs['/confirm_text'] && <p role="alert" className="text-sm text-lateInk">{t('errors.confirmation_mismatch')}</p>}
         </FormDialog>
       )}

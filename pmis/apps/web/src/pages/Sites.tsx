@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
 import { errText } from '@/components/FormDialog';
 import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
@@ -364,7 +365,7 @@ export function Sites() {
           <PastedChip search={pasted} />
           {real && (
             <label className="flex items-center gap-2 text-sm" title={t('sites.na_hint')}>
-              <input type="checkbox" data-testid="sites-show-na" checked={showNa} onChange={(e) => setShowNa(e.target.checked)} />
+              <PlainInput type="yes_no" code="show_na" value={showNa ? 'true' : ''} onChange={(v) => setShowNa(v === 'true')} extra={{ testid: 'sites-show-na' }} />
               <span data-testid="sites-show-na-label">{t('sites.show_na', { count: naItems.length })}</span>
             </label>
           )}
@@ -378,15 +379,11 @@ export function Sites() {
           views={{ value: asMap ? 'map' : asTimeline ? 'timeline' : asCalendar ? 'calendar' : asBoard ? 'board' : asWide ? 'wide' : layout === 'grid' ? 'grid' : 'list', options: viewOptions, onChange: pickView }}
           options={asCalendar ? (
             <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('calview.field')}</span>
-              <select className="input w-auto py-1" data-testid="sites-calendar-field" value={calFieldOk} onChange={(e) => setParams({ calf: e.target.value })}>
-                {calDateCols.map((c) => <option key={c.ord} value={c.ord}>{(i18n.language === 'ar' && c.name_ar) || c.header}</option>)}
-              </select>
+              <PlainInput type="list" code="calf" value={String(calFieldOk)} onChange={(v) => setParams({ calf: v })} extra={{ testid: 'sites-calendar-field', className: 'input w-auto py-1' }} options={calDateCols.map((c) => ({ value: String(c.ord), label: (i18n.language === 'ar' && c.name_ar) || c.header }))} />
             </label>
           ) : asBoard ? (
             <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('board.swimlane')}</span>
-              <select className="input w-auto py-1" data-testid="sites-board-swimlane" value={lane} onChange={(e) => setParams({ lane: e.target.value === 'none' ? '' : e.target.value })}>
-                {SWIMLANES.map((s) => <option key={s} value={s}>{t(`board.lane_${s}`)}</option>)}
-              </select>
+              <PlainInput type="list" code="lane" value={lane} onChange={(v) => setParams({ lane: v === 'none' ? '' : v })} extra={{ testid: 'sites-board-swimlane', className: 'input w-auto py-1' }} options={SWIMLANES.map((s) => ({ value: s, label: t(`board.lane_${s}`) }))} />
             </label>
           ) : undefined}
           cards={asBoard ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
@@ -417,7 +414,7 @@ export function Sites() {
       ) : menu && layout === 'grid' ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-start gap-2">
-            <textarea rows={2} className="input min-w-[240px] font-mono text-xs" value={siteIdsDraft} onChange={(e) => setSiteIdsDraft(e.target.value)} placeholder={t('siteMaster.site_ids_placeholder')} aria-label={t('siteMaster.site_ids')} data-testid="site-master-site-ids" />
+            <PlainInput type="longtext" code="site_ids" value={siteIdsDraft} onChange={setSiteIdsDraft} extra={{ testid: 'site-master-site-ids', rows: 2, className: 'input min-w-[240px] font-mono text-xs', placeholder: t('siteMaster.site_ids_placeholder'), 'aria-label': t('siteMaster.site_ids') }} />
             <button type="button" className="btn" data-testid="site-master-site-ids-apply" onClick={applySiteIds}>{t('siteMaster.site_ids_apply')}</button>
           </div>
           {saveCell.isError && <p role="alert" className="text-sm text-red-600" data-testid="site-master-cell-error">{errText(saveCell.error, t)}</p>}
