@@ -365,6 +365,7 @@ describe('hybrid mode list', () => {
       'GET /warehouse/rma/prefill',
       // contract 0.12.5 (P5): the list catalogue and the conversion of the old text of a meeting
       'PATCH /list-catalogues/:code/values/:valueId', 'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion', 'POST /registers/:key/records/:id/legacy-conversion',
+      // contract 0.12.6 (P8): email code, phone change and its decision
       'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change',
       'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide', 'POST /sites/:id/change-proposals', 'GET /saved-views',
       'POST /saved-views', 'POST /saved-views/import', 'GET /saved-views/filter-fields', 'GET /saved-views/filter-fields/:field/values',
@@ -470,6 +471,7 @@ describe('hybrid mode list', () => {
       // contract 0.13.2: follow-up group C (Q267 cancel of a mistaken Quality snag record)
       // contract 0.14.0: site creation (Q460): the draft and its life
       // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
+      'GET /settings/calendar/engine', 'PUT /settings/calendar/engine', 
       // contract 0.14.3: the one-time historical-load document waiver (Q462)
       // contract 0.14.5: the site map of the dashboard (OV-12)
       // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
