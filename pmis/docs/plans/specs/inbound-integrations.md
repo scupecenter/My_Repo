@@ -16,11 +16,13 @@ Status: backend built in this PR; the Settings screen is the stacked PR after it
 ## Screen
 Settings > Alerts > Inbound (system administrators): add and edit a source, switch it on or to dry run, create a key (the secret is shown once), revoke a key, view the request log and retry, and test a sample body against the field map. Every change asks for a reason.
 
+## Extensions (migration 4085)
+- **Update existing records.** A source has a handling: open an entry draft (default) or stage a change (`propose_change`) with a match field that is in its field map. A push finds the one current record of the register whose value in that field equals the pushed value (several or none: rejected, `ambiguous_match` or `no_match`; a body without the key: `no_match_key`). The change is staged in `inbound_proposals`; the push itself never writes to a record, because a job has no signed-in person. A system administrator applies or declines each staged change on the screen. Applying edits an open entry record in place, or opens a new version of an approved record and edits that (never submitted by this feature), under the administrator's own rights (`reg_save_record`). A record in review, or one that is no longer the current version, makes the change stale. A dry run logs the match and stages nothing.
+- **User and external team fields.** A user is named by e-mail address (one active account), a team by its name (one active team). Anything else is rejected (`unknown_user`, `unknown_team`).
+- **Entry holder notice.** `fa_new_draft` is given the site's region and notifies the entry holders of the register row; a row with nobody notifies nobody and the draft is in the Data Entry list.
+
 ## Not covered
-- Updating an existing record: inbound requests only open drafts.
-- The notice to entry holders that `fa_new_draft` sends: a job context has no region, so no notice is sent; drafts appear in the register's Data Entry list.
-- Fields of type user or external team cannot be mapped.
 - Attachments and files.
 
 ## Tests
-`test/inbound-signing.test.ts` (pure: signature, window, nonce), `test/inbound-integrations.test.ts` (DB: validation, off by default, dry run, replay, caps, live draft, log, allowlist, key revoke).
+`test/inbound-signing.test.ts` (pure: signature, window, nonce), `test/inbound-extensions.test.ts` (DB: staged change, no match, decline, apply, user mapping), `test/inbound-integrations.test.ts` (DB: validation, off by default, dry run, replay, caps, live draft, log, allowlist, key revoke).

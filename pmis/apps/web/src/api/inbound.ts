@@ -17,6 +17,9 @@ export interface InboundSource {
   rate_per_min: number;
   ip_allowlist: string[];
   archived: boolean;
+  mode: "create_draft" | "propose_change";
+  match_field: string | null;
+  pending_proposals: number;
   rev: number;
   keys: InboundKey[];
   today: { accepted: number; dry_run: number; rejected: number; retry: number };
@@ -93,3 +96,31 @@ export function useRetryInboundRequest() {
 }
 export const previewInbound = (id: string, body: Record<string, unknown>) =>
   api.post<{ mapped: Record<string, unknown>; errors: string[]; register_key: string }>(`${BASE}/sources/${id}/preview`, { body: { body } });
+
+export interface InboundProposal {
+  id: string;
+  record_id: string;
+  patch: Record<string, unknown>;
+  current_data: Record<string, unknown> | null;
+  status: "pending" | "applied" | "declined" | "stale";
+  created_at: string;
+  decided_at: string | null;
+  decision_reason: string | null;
+  result_record_id: string | null;
+}
+export const useInboundProposals = (id: string | null) =>
+  useQuery({ queryKey: ["inboundProposals", id], enabled: !!id, queryFn: () => api.get<{ items: InboundProposal[] }>(`${BASE}/sources/${id}/proposals`) });
+export function useSetInboundMode() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { id: string; mode: "create_draft" | "propose_change"; match_field: string | null; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`${BASE}/sources/${id}/mode`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export function useDecideInboundProposal() {
+  const qc = useQueryClient();
+  return useMutation<{ status: string; record_id?: string }, ApiError, { id: string; apply: boolean; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`${BASE}/proposals/${id}/decide`, { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["inboundProposals"] }); void qc.invalidateQueries({ queryKey: KEY }); },
+  });
+}
