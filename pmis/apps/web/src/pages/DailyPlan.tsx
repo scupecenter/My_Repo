@@ -5,7 +5,7 @@ import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type DailyPlanRowInput, type NeedsActionSite } from '@/api/dailyPlan';
 import { useListCatalogues } from '@/api/lists';
 import { useContractorCompanies } from '@/api/registers';
@@ -32,6 +32,7 @@ import {
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { RecordLink } from '../components/RecordLink';
 
 const SCREEN = 'daily-plan';
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);
@@ -216,7 +217,7 @@ export function DailyPlan() {
                       const v = cellValue(r, id, i + 1);
                       return (
                         <td key={id} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
-                          {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
+                          {id === 'site_code' ? <RecordLink className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</RecordLink> : v}
                           {id === 'site_code' && <TripDots siteId={r.site_id} testid={`daily-plan-dots-${r.site_code}`} />}
                           {id === 'site_code' && shownDate && <WeatherBadge siteId={r.site_id} date={shownDate} testid={`daily-plan-weather-${r.site_code}`} />}
                           {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}

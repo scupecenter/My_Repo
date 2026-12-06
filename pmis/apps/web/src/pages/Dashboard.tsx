@@ -111,6 +111,8 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { RecordLink } from '../components/RecordLink';
+import { NoAccess } from "./dashboardNoAccess";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -2521,12 +2523,12 @@ export function Dashboard() {
                               data-testid={`dash-late-${x.task_id}`}
                             >
                               <span>
-                                <Link
+                                <RecordLink
                                   className="mono font-bold hover:underline"
                                   to={`/sites/${x.site_id}`}
                                 >
                                   {x.site_code}
-                                </Link>{" "}
+                                </RecordLink>{" "}
                                 {x.task_code} · {x.task_name}
                               </span>
                               <span className="chip bg-lateBg text-lateInk">
@@ -2597,12 +2599,12 @@ export function Dashboard() {
                               data-testid={`dash-gate-${g.site_code}-${g.gate_code}`}
                             >
                               <div>
-                                <Link
+                                <RecordLink
                                   className="mono font-bold hover:underline"
                                   to={`/sites/${g.site_id}`}
                                 >
                                   {g.site_code}
-                                </Link>{" "}
+                                </RecordLink>{" "}
                                 · {g.gate_code}{" "}
                                 {ar && g.name_ar ? g.name_ar : g.name_en}
                               </div>

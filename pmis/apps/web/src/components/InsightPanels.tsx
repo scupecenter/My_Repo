@@ -1,11 +1,11 @@
 import { Hourglass, Link2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { useBlockedBy, useTimeInState } from '@/api/x';
 import { fmtDateTime } from '@/lib/time';
 import { fmtDuration } from '@/lib/x';
 import { ErrorState, LoadingSkeleton } from './States';
 import { PersonTag } from './PersonTag';
+import { RecordLink } from './RecordLink';
 
 /** The unit words of `fmtDuration` in the language of the screen. */
 export function useDurationUnits() {
@@ -70,7 +70,7 @@ export function BlockedByPanel({ taskId, siteId }: { taskId: string; siteId: str
           <li key={n} data-kind={i.kind} className="flex flex-wrap items-baseline gap-2">
             <span className="chip bg-lockBg text-lockInk">{t(`blocked.kind_${i.kind}`, { defaultValue: t('blocked.kind_other') })}</span>
             <span>{i.message}</span>
-            {i.task && <Link className="font-semibold text-link underline" data-testid={`blocked-task-${i.task.task_code}`} to={`/sites/${siteId}?task=${i.task.id}`}>{i.task.task_code} · {t(`taskState.${i.task.state}`, { defaultValue: i.task.state })}</Link>}
+            {i.task && <RecordLink className="font-semibold text-link underline" data-testid={`blocked-task-${i.task.task_code}`} to={`/sites/${siteId}?task=${i.task.id}`}>{i.task.task_code} · {t(`taskState.${i.task.state}`, { defaultValue: i.task.state })}</RecordLink>}
           </li>
         ))}
       </ol>

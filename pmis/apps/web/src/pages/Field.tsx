@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
 import { useMe } from '@/api/hooks';
 import { useMapSettings } from '@/api/mapSettings';
@@ -17,6 +16,7 @@ import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
+import { RecordLink } from '../components/RecordLink';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -198,7 +198,7 @@ export function Field() {
           <ul className="space-y-1">
             {tasks.data.data.slice(0, 60).map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="field-task">
-                <Link to={`/sites/${x.site_id}`} className="font-mono text-link">{x.site_code}</Link>
+                <RecordLink to={`/sites/${x.site_id}`} className="font-mono text-link">{x.site_code}</RecordLink>
                 <span>{x.name_en}</span><span className="chip bg-card text-ink">{x.state}</span>
                 {x.planned_date && <span className="text-mute">{x.planned_date}</span>}
               </li>

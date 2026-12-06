@@ -1,6 +1,5 @@
 import { ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import type { SiteMasterMenuItem } from '@/api/siteMaster';
 import type { SiteMasterCellTarget } from '@/components/SiteMasterGrid';
 import { bareHeader } from '@/components/TableStandard';
@@ -9,6 +8,7 @@ import type { Display } from '@/lib/tablePrefs';
 import { optionsOf } from '@/lib/siteBulkEdit';
 import { fmtDate } from '@/lib/time';
 import { useFixedListCodes } from '@/api/lists';
+import { RecordLink } from './RecordLink';
 
 export type { WideInput } from '@/components/WideTable';
 export interface WideRow { site_id: string; site_code: string; row_no?: number | null; values: Record<string, string | null>; cells?: Record<string, SiteMasterCellTarget> }
@@ -87,7 +87,7 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
   return (
     <WideTable<Row> testid="sites-wide" tableTestid="sites-wide-table" scrollTestid="sites-wide-scroll" label={t('sites.wide_label')} dataMenu={menu.key} depth={3}
       idHeader={idCol ? bareHeader(idCol) : t('sites.code')}
-      idCell={(r) => <Link to={`/sites/${r.site_id}`} className="rounded p-0.5 text-link hover:bg-hover" aria-label={t('sites.wide_open', { code: r.site_code })} title={t('sites.wide_open', { code: r.site_code })} data-testid={`site-row-${r.site_code}`}><ExternalLink size={14} /></Link>}
+      idCell={(r) => <RecordLink to={`/sites/${r.site_id}`} className="rounded p-0.5 text-link hover:bg-hover" aria-label={t('sites.wide_open', { code: r.site_code })} title={t('sites.wide_open', { code: r.site_code })} data-testid={`site-row-${r.site_code}`}><ExternalLink size={14} /></RecordLink>}
       columns={cols} rows={wide} cell={cell} display={display} busy={busy} height={height} sel={sel}
       onSave={(r, c, value) => onEdit({ row: r, ord: Number(c.key), target: r.cells![c.key]!, value })}
       picked={picked} onPick={onPick} onPickAll={onPickAll} hasMore={hasMore} loadingMore={loadingMore} onMore={onMore} moreTestid="site-master-more"
