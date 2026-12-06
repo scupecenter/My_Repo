@@ -77,6 +77,20 @@ export class SettingsScreensController {
     return r;
   }
 
+  @Get('due-date-escalation')
+  async dueDateEscalation(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.dueDateEscalation();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('due-date-escalation')
+  async setDueDateEscalation(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setDueDateEscalation(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('notification-policy/catalogue')
   catalogue() {
     return this.screens.catalogue();
