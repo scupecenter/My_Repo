@@ -32,7 +32,7 @@ export function FieldPwaSettings() {
   if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiFieldPwa = f ?? { ...FIELD_PWA_SEED, ...saved.field_pwa };
-  const ci: FieldCheckinSettings = { ...FIELD_CHECKIN_SEED, ...(v.checkin ?? {}) };
+  const ci: FieldCheckinSettings = { ...FIELD_CHECKIN_SEED, ...((saved as { field_checkin?: Partial<FieldCheckinSettings> }).field_checkin ?? v.checkin ?? {}) };
   const setCi = (patch: Partial<FieldCheckinSettings>) => setF({ ...v, checkin: { ...ci, ...patch } });
   const CI_BOOLS = ['checkin_enabled', 'require_inside_geofence', 'allow_outside_override_with_reason', 'signoff_required', 'require_customer_company', 'require_customer_role', 'require_typed_signature', 'require_consent', 'completion_requires_checkin', 'completion_requires_signoff'] as const;
   const CI_NUMS: { key: 'geofence_radius_m' | 'max_gps_accuracy_m' | 'max_gps_age_seconds'; min: number; max: number }[] = [
@@ -95,7 +95,7 @@ export function FieldPwaSettings() {
       ) : <p className="text-sm text-mute" data-testid="fps-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="fps-dialog" title={t('fps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+          onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_checkin: ci } as never, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
     </div>
   );
