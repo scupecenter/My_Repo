@@ -56,12 +56,12 @@ export function OrderLinesPanel({ entityId }: { entityId: string }) {
               return (
                 <tr key={i} className="border-t border-line" data-testid={`order-line-${i}`}>
                   <td className="p-1">{editable
-                    ? <input className="input w-full" data-testid={`order-line-code-${i}`} maxLength={60} value={r.item_code} onChange={(e) => setRow(i, { item_code: e.target.value })} />
+                    ? <input className="input w-full" aria-label={t('poLines.item')} data-testid={`order-line-code-${i}`} maxLength={60} value={r.item_code} onChange={(e) => setRow(i, { item_code: e.target.value })} />
                     : <span className="mono">{r.item_code}</span>}</td>
-                  {editable && <td className="p-1"><input className="input w-full" data-testid={`order-line-name-${i}`} maxLength={200} value={r.name ?? ''} onChange={(e) => setRow(i, { name: e.target.value })} /></td>}
-                  {editable && <td className="p-1"><input className="input w-20" data-testid={`order-line-unit-${i}`} maxLength={40} value={r.unit ?? ''} onChange={(e) => setRow(i, { unit: e.target.value })} /></td>}
+                  {editable && <td className="p-1"><input className="input w-full" aria-label={t('poLines.name')} data-testid={`order-line-name-${i}`} maxLength={200} value={r.name ?? ''} onChange={(e) => setRow(i, { name: e.target.value })} /></td>}
+                  {editable && <td className="p-1"><input className="input w-20" aria-label={t('poLines.unit')} data-testid={`order-line-unit-${i}`} maxLength={40} value={r.unit ?? ''} onChange={(e) => setRow(i, { unit: e.target.value })} /></td>}
                   <td className="p-1 text-end">{editable
-                    ? <input className="input w-24 text-end" data-testid={`order-line-qty-${i}`} type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: Number(e.target.value) })} />
+                    ? <input className="input w-24 text-end" aria-label={t('poLines.ordered')} data-testid={`order-line-qty-${i}`} type="number" min={0} step="any" value={r.qty} onChange={(e) => setRow(i, { qty: Number(e.target.value) })} />
                     : <span className="tnum" data-testid={`order-line-ordered-${i}`}>{r.qty}</span>}</td>
                   {!dirty && <td className="p-1 text-end tnum" data-testid={`order-line-received-${i}`}>{stl?.received ?? 0}</td>}
                   {!dirty && <td className="p-1 text-end tnum" data-testid={`order-line-pending-${i}`}>{stl?.pending ?? 0}</td>}
