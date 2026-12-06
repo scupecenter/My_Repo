@@ -28,6 +28,7 @@ import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
 import { Switch } from '@/components/ui';
+import { Button } from '@/components/ui';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -266,9 +267,9 @@ export function DashboardSettings() {
                   data-testid={`dsettings-row-${tab}-${r.code}`}
                 >
                   <Switch label={label(cardsOf[r.code]!)} data-testid={`dsettings-shown-${tab}-${r.code}`} checked={r.shown} onChange={(e) => setTab( tab, rows.map((x) => x.code === r.code ? { ...x, shown: e.target.checked } : x, ), ) } />
-                  <button
+                  <Button priority="ghost"
                     type="button"
-                    className="btn btn-ghost p-1"
+                    className="p-1"
                     aria-label={t("dashSettings.move_up", {
                       name: label(cardsOf[r.code]!),
                     })}
@@ -277,10 +278,10 @@ export function DashboardSettings() {
                     onClick={() => setTab(tab, moveRow(rows, i, -1))}
                   >
                     <ArrowUp size={14} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button priority="ghost"
                     type="button"
-                    className="btn btn-ghost p-1"
+                    className="p-1"
                     aria-label={t("dashSettings.move_down", {
                       name: label(cardsOf[r.code]!),
                     })}
@@ -289,23 +290,23 @@ export function DashboardSettings() {
                     onClick={() => setTab(tab, moveRow(rows, i, 1))}
                   >
                     <ArrowDown size={14} />
-                  </button>
+                  </Button>
                   {/* DB-R: the default width, left/right arrows of a half card and the heading above it, for everyone who has no layout of their own */}
                   {r.half && (
                     <>
-                      <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-left-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, -1))}>
+                      <Button priority="ghost" type="button" className="p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-left-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, -1))}>
                         <ArrowLeft size={14} className="rtl:hidden" />
                         <ArrowRight size={14} className="hidden rtl:block" />
-                      </button>
-                      <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.right_hint")} aria-label={t("dashWidgets.right", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-right-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, 1))}>
+                      </Button>
+                      <Button priority="ghost" type="button" className="p-1" disabled={i === rows.length - 1} title={t("dashWidgets.right_hint")} aria-label={t("dashWidgets.right", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-right-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, 1))}>
                         <ArrowRight size={14} className="rtl:hidden" />
                         <ArrowLeft size={14} className="hidden rtl:block" />
-                      </button>
+                      </Button>
                     </>
                   )}
-                  <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-width-${tab}-${r.code}`} onClick={() => setTab(tab, toggleWidth(rows, r.code))}>
+                  <Button priority="ghost" type="button" className="p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-width-${tab}-${r.code}`} onClick={() => setTab(tab, toggleWidth(rows, r.code))}>
                     {r.half ? <Columns2 size={14} /> : <Square size={14} />}
-                  </button>
+                  </Button>
                   <input
                     type="text"
                     className="input w-40"
@@ -359,14 +360,14 @@ export function DashboardSettings() {
         </p>
       )}
       <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { ...toInput(cur), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
-      <button
-        className="btn btn-accent"
+      <Button
+        className="btn-accent"
         data-testid="dsettings-save"
         disabled={!draft || invalid}
         onClick={() => setOpen(true)}
       >
         {t("scopeMatch.save")}
-      </button>
+      </Button>
       {open && (
         <FormDialog
           open
@@ -417,9 +418,9 @@ function PartialCreditCard() {
       <p className="text-sm" data-testid="partial-credit-state">
         {s.enabled ? t("dashSettings.partial_credit_on") : t("dashSettings.partial_credit_off")}
       </p>
-      <button className="btn" data-testid="partial-credit-change" onClick={() => setOpen(true)}>
+      <Button data-testid="partial-credit-change" onClick={() => setOpen(true)}>
         {s.enabled ? t("dashSettings.partial_credit_turn_off") : t("dashSettings.partial_credit_turn_on")}
-      </button>
+      </Button>
       {open && (
         <FormDialog
           open
