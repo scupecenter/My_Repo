@@ -3,7 +3,8 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
-import { actor } from './wf-helpers';
+import { newSite } from './calc-helpers';
+import { actor, plainAdmin } from './wf-helpers';
 
 /** Migration 1131: G-2, the Acceptance Tests & Commissioning register. */
 let app: NestExpressApplication;
@@ -56,5 +57,32 @@ describe('acceptance_tests register', () => {
       has_function_privilege('public', 'acc_refresh_site(uuid)', 'EXECUTE') AS pub`);
     expect(g.rows[0]).toEqual({ wrapper: true, core: false, pub: false });
     await expect(db.query(`SELECT acc_refresh_site('00000000-0000-0000-0000-000000000000'::uuid)`)).rejects.toThrow(/no signed-in actor/);
+  });
+
+  it('migration 1421: gate_eval holds a named gate until an approved Pass exists; off by default; released by an approved Pass', async () => {
+    const admin = await plainAdmin(app, db);
+    const bare = await newSite(db);
+    const held = async (siteId: string): Promise<boolean> => {
+      const r = (await db.query(`SELECT reasons FROM gate_eval($1, 'G3')`, [siteId])).rows[0].reasons as { kind: string; ref_code: string | null }[];
+      return r.some((x) => x.kind === 'condition_not_met' && x.ref_code === 'acceptance_tests');
+    };
+    const saveAcc = async (acc: Record<string, unknown>, reason: string) => {
+      const cur = await admin.api.call('get', '/settings/ui-features');
+      const res = await admin.api.call('put', '/settings/ui-features', { sections: { acceptance: acc }, reason }, { 'If-Match': cur.headers.etag as string });
+      expect(res.status).toBe(200);
+    };
+    const OFF = { fail_opens_snag: false, snag_type_id: '', snag_severity: '', snag_scope: 'TE', gate_requires_pass: false, gate_codes: [], pass_rate_in_report: false, pass_rate_amber: 90, pass_rate_red: 75 };
+    try {
+      expect(await held(bare.id)).toBe(false);                             // off by default: nothing changes
+      await saveAcc({ ...OFF, gate_requires_pass: true, gate_codes: ['G3'] }, 'Hold G3 until an acceptance test passes');
+      expect(await held(bare.id)).toBe(true);                              // no approved Pass: the gate is held
+      const rec = await createRec(t, { ...OK, test_no: 'AT-GATE' });
+      await approveAll(t, rec.id, rec.version);
+      expect(await held(t.site.id)).toBe(false);                           // an approved Pass releases it
+      await saveAcc({ ...OFF, gate_requires_pass: true, gate_codes: ['G9'] }, 'A gate that is not named is not held');
+      expect(await held(bare.id)).toBe(false);
+    } finally {
+      await saveAcc(OFF, 'Back to the default');
+    }
   });
 });
