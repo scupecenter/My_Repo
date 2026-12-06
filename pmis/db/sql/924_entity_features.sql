@@ -22,6 +22,8 @@ CREATE TABLE entity_features (
   updated_by   uuid,
   UNIQUE (kind, feature)
 );
+-- S-13: the features of one kind are read by kind everywhere (feature list, labels check); this index keeps that lookup off a scan. The row-level rules below follow the S-13 coverage guard (tools/check-rls.mjs).
+CREATE INDEX entity_features_kind_idx ON entity_features (kind);
 ALTER TABLE entity_features ENABLE ROW LEVEL SECURITY;
 ALTER TABLE entity_features FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON entity_features FOR SELECT USING (true);
