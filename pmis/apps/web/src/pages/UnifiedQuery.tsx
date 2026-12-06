@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { SEARCH_GROUP_ORDER, useUnifiedGroup, useUnifiedOverview, type SearchGroup, type SearchHit, type SearchType } from '@/api/search';
 import { regionChoice, useRegions } from '@/api/sites';
 import { Highlighted } from '@/components/CommandPalette';
+import { SavedViews } from '@/components/SavedViews';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 
 const RECENT_KEY = 'pmis.unified-query.recent';
@@ -34,7 +35,9 @@ function Hit({ hit, type, snippets }: { hit: SearchHit; type: SearchType; snippe
 /**
  * Unified query (FT2-15, contract 0.15.8602): one screen over the same global search as Ctrl+K, with room to work. Type a text, narrow it to one or more kinds
  * of record and one region, open a kind to read all of its hits page by page, and export what is loaded as CSV. Visibility is decided per group by the
- * server exactly as in the palette, so a person never sees a record the lists would hide. Recent texts are kept in this browser only.
+ * server exactly as in the palette, so a person never sees a record the lists would hide. Saved queries are the server saved views of screen
+ * `unified-query` (save, list, run, update, deactivate, share by audience, default, pin): the database decides who reads or shares one
+ * (views.share scope, module `my_work` for a shared reader, region scope of a shared region filter) and audits every change. Recent texts stay local.
  */
 export function UnifiedQuery() {
   const { t, i18n } = useTranslation();
@@ -80,6 +83,13 @@ export function UnifiedQuery() {
         <h1 className="text-xl font-bold">{t('unifiedQuery.title')}</h1>
         <p className="text-sm text-mute">{t('unifiedQuery.note')}</p>
       </header>
+      <SavedViews screen="unified-query" value={{ q, region_id: region, types: kinds.join(',') }} empty={{ q: '', region_id: '', types: '' }}
+        onApply={(v: { q?: unknown; region_id?: unknown; types?: unknown }) => set({
+          q: typeof v.q === 'string' && v.q.trim() ? v.q.trim().slice(0, 100) : null,
+          region: typeof v.region_id === 'string' && /^\d{1,3}$/.test(v.region_id) ? v.region_id : null,
+          types: typeof v.types === 'string' ? v.types.split(',').filter((x) => (SEARCH_GROUP_ORDER as string[]).includes(x)).join(',') || null : null,
+          open: null,
+        })} />
       <form className="card flex flex-wrap items-end gap-3 p-3" onSubmit={(e) => { e.preventDefault(); run(typed); }} role="search">
         <label className="block min-w-0 grow basis-60 text-sm">
           <span className="font-semibold">{t('unifiedQuery.text')}</span>
