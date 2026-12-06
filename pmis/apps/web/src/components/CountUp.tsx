@@ -9,7 +9,7 @@ import { motionReduced } from '@/lib/motion';
  * or the reduced-motion choice (OS or Settings > Screens > Motion) renders the final number at once.
  */
 export function useCountUp(value: number | null | undefined): number | null | undefined {
-  const { enabled, countUpMs } = useLoadingPolish();
+  const { countUp: enabled, countUpMs } = useLoadingPolish();
   const [shown, setShown] = useState<number | null | undefined>(value);
   const last = useRef<number | null | undefined>(value);
   useEffect(() => {
