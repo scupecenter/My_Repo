@@ -28,11 +28,11 @@ BEGIN
          SET revoked_at = clock_timestamp(), revoked_by = NEW.user_id,
              revoke_reason = 'session_limit_replaced'
        WHERE s.id IN (
-         SELECT old.id FROM public.user_sessions old
-          WHERE old.user_id = NEW.user_id AND old.revoked_at IS NULL
-            AND old.expires_at > now()
-            AND old.last_activity_at > now() - make_interval(hours => public.ops_limit('session.idle_hours'))
-          ORDER BY old.created_at DESC, old.id DESC OFFSET (cap - 1)
+         SELECT sess_old.id FROM public.user_sessions sess_old
+          WHERE sess_old.user_id = NEW.user_id AND sess_old.revoked_at IS NULL
+            AND sess_old.expires_at > now()
+            AND sess_old.last_activity_at > now() - make_interval(hours => public.ops_limit('session.idle_hours'))
+          ORDER BY sess_old.created_at DESC, sess_old.id DESC OFFSET (cap - 1)
        )
        RETURNING s.id
     LOOP

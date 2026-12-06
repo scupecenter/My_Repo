@@ -28,3 +28,30 @@ it('unlimited stays unbound; cap replaces oldest live sessions and audits each r
     expect(audits.rows[0].n).toBe(2);
   } finally { await db.query('ROLLBACK'); }
 });
+
+it('parallel sign-ins of one user never overrun the cap, and another user is untouched', async () => {
+  // Committed rows on separate connections: the advisory lock in session_policy_on_create must serialize the count and the insert.
+  const admin = await superDb(true);
+  const conns = await Promise.all(Array.from({ length: 8 }, () => superDb(true)));
+  const before = (await admin.query(`SELECT value FROM settings WHERE key='ops.limits'`)).rows[0].value;
+  try {
+    const user = await makeUser(admin, { status: 'active' });
+    const other = await makeUser(admin, { status: 'active' });
+    await admin.query(`UPDATE settings SET value = coalesce(value, '{}'::jsonb) || jsonb_build_object('session.max_concurrent', 3, 'session.bind_device', 0) WHERE key='ops.limits'`);
+    const add = (c: Client, userId: string) => c.query(`INSERT INTO user_sessions (user_id, token_hash, auth_method, csrf_token, expires_at) VALUES ($1,$2,'local',$3,now()+interval '12 hours') RETURNING id`, [userId, randomBytes(32).toString('hex'), randomBytes(32).toString('hex')]);
+    await add(admin, other.id);
+    await Promise.all(conns.map((c) => add(c, user.id)));
+    const live = await admin.query(`SELECT count(*)::int AS n FROM user_sessions WHERE user_id=$1 AND revoked_at IS NULL`, [user.id]);
+    expect(live.rows[0].n).toBe(3);
+    const replaced = await admin.query(`SELECT count(*)::int AS n FROM user_sessions WHERE user_id=$1 AND revoke_reason='session_limit_replaced'`, [user.id]);
+    expect(replaced.rows[0].n).toBe(5);
+    const audits = await admin.query(`SELECT count(*)::int AS n FROM audit_log WHERE action='session_limit_replaced' AND after->>'user_id'=$1`, [user.id]);
+    expect(audits.rows[0].n).toBe(5);
+    const untouched = await admin.query(`SELECT count(*)::int AS n FROM user_sessions WHERE user_id=$1 AND revoked_at IS NULL`, [other.id]);
+    expect(untouched.rows[0].n).toBe(1);
+  } finally {
+    await admin.query(`UPDATE settings SET value = $1::jsonb WHERE key='ops.limits'`, [JSON.stringify(before)]);
+    await Promise.all(conns.map((c) => c.end()));
+    await admin.end();
+  }
+});
