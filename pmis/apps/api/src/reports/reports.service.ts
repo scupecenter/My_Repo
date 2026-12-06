@@ -12,6 +12,7 @@ import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
 import { joinRuns, joinSchema } from './report-join';
 import { applyCanvas, applyLayout, layoutShape } from './report-layout';
+import { sortRunRows } from './report-sort';
 import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
@@ -37,11 +38,18 @@ const runShape = {
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+  /** Sort the rows by one column of the report (0.15.1742). */
+  sort_by: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/).optional(),
+  sort_dir: z.enum(['asc', 'desc']).optional(),
   join: joinSchema.optional(),
   ...layoutShape,
 };
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
+
+/** 1871: a notice to the saved contacts of a company. The same run options as a send, the contacts instead of the system users. */
+const sendContactsBody = z.object({ ...runShape, contact_ids: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
+const companySwitchBody = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean() }).strict();
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date'; width?: 'narrow' | 'normal' | 'wide' };
 type Item = Record<string, unknown>;
@@ -191,6 +199,60 @@ export class ReportsService {
     return { id, as_of: run.as_of, recipients: recipients.length };
   }
 
+  /**
+   * 1871: the switch "send to company contacts" (Settings > Data > Reports). OFF by default; while OFF nothing leaves the system for a contact.
+   * Read by everyone signed in (the send form shows why it is disabled); changed only by a System Admin or an all-regions settings delegate (a reason, If-Match; audited).
+   */
+  async getCompanyContactsSwitch() {
+    const r = await this.db.tx.$queryRaw<{ j: { enabled: boolean; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean } }[]>(Prisma.sql`SELECT reports_company_contacts_json() AS j`);
+    return r[0]!.j;
+  }
+
+  async putCompanyContactsSwitch(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(companySwitchBody, raw);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_reports_company_contacts(${b.enabled}::boolean, ${b.reason}::text, ${version}::int)`);
+    return this.getCompanyContactsSwitch();
+  }
+
+  /**
+   * 1871: a notice to the saved contacts of a company (text only: the report name, the as-of time and the note; no figures, no file, no link, because a contact has no sign-in).
+   * The gate is the database: while the switch is OFF this refuses (403 action_forbidden) before the report is even run. The caller needs the Companies view; the contacts must
+   * be active, with an address, of an active company. The run is saved as a snapshot like a send to users and each contact is logged with the address used.
+   */
+  async sendToContacts(auth: AuthContext, key: string, raw: unknown) {
+    const b = parse(sendContactsBody, raw ?? {});
+    const { contact_ids, note, ...params } = b;
+    const regs = await this.access.regions('contractors', 'view');
+    if (regs !== null && regs.length === 0) throw problems.forbidden('action_forbidden', 'You need view on Companies to send to company contacts.');
+    await this.requireFormat('email');
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT report_company_prepare(${contact_ids}::uuid[])`); // refuses while the switch is OFF, before anything is run
+    const run = await this.run(auth, key, params);
+    const sent = await this.db.tx.$queryRaw<{ r: { id: string; contacts: { id: string; name: string; email: string; company: string }[] } }[]>(Prisma.sql`
+      SELECT report_company_delivery_send(${key}::text, ${JSON.stringify(run.params)}::jsonb, ${JSON.stringify(run)}::jsonb, ${run.as_of}::timestamptz, ${run.totals.count}::int, ${contact_ids}::uuid[], ${note ?? null}::text) AS r`);
+    const { id, contacts } = sent[0]!.r;
+    const flat = (v: string): string => v.replace(/[\r\n]+/g, ' ');
+    const nm = flat(run.title_en).slice(0, 80);
+    const nmAr = flat(run.title_ar).slice(0, 80);
+    const when = run.as_of.slice(0, 16).replace('T', ' ');
+    for (const c of contacts) {
+      const co = flat(c.company).slice(0, 80);
+      const en = `Telecom Site Delivery Workspace: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
+      const ar = `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''} هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.`;
+      await this.db.tx.$executeRaw`SAVEPOINT pmis_report_company_mail`;
+      try {
+        const mailId = await this.mail.sendToAddress(c.email, { kind: 'report_ready', subject: `Telecom Site Delivery Workspace: report notice, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_company:${id}:${c.id}` });
+        await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_report_company_mail`;
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT report_company_delivery_mark(${id}::uuid, ${c.id}::uuid, ${mailId ? 'queued' : 'skipped'}::text, ${mailId}::text, ${mailId ? null : 'The mail was not queued.'}::text)`);
+      } catch (e) {
+        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_report_company_mail`;
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT report_company_delivery_mark(${id}::uuid, ${c.id}::uuid, 'failed'::text, NULL::text, ${(e instanceof Error ? e.message : 'failed').slice(0, 200)}::text)`);
+      }
+    }
+    return { id, as_of: run.as_of, contacts: contacts.length };
+  }
+
   /** The delivery log: the caller's own sends (all of them for a System Admin with Settings view). */
   async deliveries(limit?: number) {
     const rows = await this.db.tx.$queryRaw<{ r: unknown[] }[]>(Prisma.sql`SELECT report_delivery_list(${limit ?? 50}::int) AS r`);
@@ -208,7 +270,11 @@ export class ReportsService {
     const p = parse(runBody, raw ?? {});
     let base = await this.runBase(auth, key, raw);
     if (p.join) base = await this.joinRun(auth, key, base, p);
-    return applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
+    const out = applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
+    // m076 (0.15.1742): the sort applies last, so a joined (r_) or calculated column can be sorted on too; groups, totals and the chart do not depend on the row order
+    const sorted = sortRunRows(out, p.sort_by, p.sort_dir);
+    if (!sorted) throw problems.validation([{ path: '/sort_by', code: 'invalid', message: 'The report has no such column.' }]);
+    return sorted;
   }
 
   /** Join (R3 add-on): the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
@@ -243,6 +309,8 @@ export class ReportsService {
         const day = created.slice(0, 10);
         if (p.from && day && day < p.from) continue;
         if (p.to && day && day > p.to) continue;
+        // m076: the company option of the Report Center narrows the run to the records that name the company (record column external_party_id)
+        if (p.company_id && String(it.external_party_id ?? '') !== p.company_id) continue;
         if (it.state === 'voided') continue;
         if (rows.length >= cfg.row_limit) { truncated = true; break; }
         rows.push(this.flat(it, created, columns));
@@ -334,6 +402,7 @@ export class ReportsService {
       else out[c.code] = data[c.code] ?? null;
     }
     out.record_type = it.record_type ?? null;
+    out.external_party_id = it.external_party_id ?? null;
     out.id = it.id ?? it.entity_id ?? null;
     return out;
   }

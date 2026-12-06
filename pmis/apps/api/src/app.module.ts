@@ -214,6 +214,14 @@ import { PasskeyController, PasskeySettingController } from './security/passkeys
 import { PasskeyService } from './security/passkeys.service';
 import { ExportLockInterceptor } from './security/export-lock';
 import { UiIdentityService } from './settings/ui-identity.service';
+import { ReportsController } from './reports/reports.controller';
+import { ReportSharesController } from './reports/report-shares.controller';
+import { ReportSharesService } from './reports/report-shares.service';
+import { ReportsService } from './reports/reports.service';
+// the BI feed imports the Report Center source: it stays below the Report Center imports (an import cycle otherwise leaves SitesService without its dependency)
+import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
+import { ReportSchedulesService } from './reports/report-schedules.service';
+import { ReportDesignsService } from './reports/report-designs.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { LoginPageController } from './settings/login-page.controller';
@@ -320,10 +328,6 @@ import { ExportsController } from './exports/exports.controller';
 import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
-import { ReportsController } from './reports/reports.controller';
-import { ReportsService } from './reports/reports.service';
-import { ReportSchedulesService } from './reports/report-schedules.service';
-import { ReportDesignsService } from './reports/report-designs.service';
 import { ExportSchedulesService } from './exports/export-schedules.service';
 import { AbsencesController, ReassignmentController } from './reassignment/reassignment.controller';
 import { AbsencesService } from './reassignment/absences.service';
@@ -350,6 +354,7 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -365,6 +370,7 @@ StartChecklistController,
 LinkTriggersController,
 GuestAccessController,
       ReportsController,
+      ReportsController, ReportSharesController, // Report Center (own line: the long lines above conflict on every merge)
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -418,6 +424,7 @@ GuestAccessController,
       SchedulesController, // 0.15.2772 (own line)
     ],
     providers: [
+      ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
@@ -435,6 +442,8 @@ StartChecklistService,
 LinkTriggersService,
 GuestAccessService,
       ReportsService, ReportSchedulesService, ReportDesignsService,
+      ReportsService, ReportSharesService, ReportSchedulesService, ReportDesignsService, // Report Center (own line: the long lines above conflict on every merge; PdfService already registered below)
+
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
       MediaExportService, // media export (own line)
