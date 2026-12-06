@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.8603
+  version: 0.15.9120
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
+
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -26617,6 +26619,318 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/advanced-ops:
+    get:
+      tags: [settings]
+      operationId: getAdvancedOpsSettings
+      summary: The advanced operations setting (GAP2-06..09, 9120)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, version: {type: integer}, can_edit: {type: boolean}, updated_at: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setAdvancedOpsSettings
+      summary: Save the advanced operations setting (reason, If-Match, audited)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, reason: {type: string}}}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, version: {type: integer}, can_edit: {type: boolean}, updated_at: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /approval-quorum/policies:
+    post:
+      tags: [approvals]
+      operationId: saveApprovalQuorumPolicy
+      summary: Save an N-of-M approval quorum policy (GAP2-06)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /approval-quorum/evaluate:
+    post:
+      tags: [approvals]
+      operationId: evaluateApprovalQuorum
+      summary: Evaluate approval quorum state (GAP2-06)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /approval-quorum/votes:
+    post:
+      tags: [approvals]
+      operationId: castApprovalQuorumVote
+      summary: Cast an append-only approval quorum vote (GAP2-06)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /vendor-sla/rules:
+    post:
+      tags: [settings]
+      operationId: saveVendorSlaRule
+      summary: Save a contractor/vendor SLA rule (GAP2-07)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /vendor-sla/assess:
+    post:
+      tags: [settings]
+      operationId: assessVendorSla
+      summary: Assess vendor SLA penalties/deductions (GAP2-07)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /vendor-sla/scorecards/generate:
+    post:
+      tags: [settings]
+      operationId: generateVendorScorecard
+      summary: Generate a periodic vendor scorecard (GAP2-07)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /vendor-sla/scorecards:
+    get:
+      tags: [settings]
+      operationId: listVendorScorecards
+      summary: List vendor scorecards (GAP2-07)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      parameters:
+      - {name: party_id, in: query, required: false, schema: {type: string}}
+      - {name: period, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /document-review/compare:
+    post:
+      tags: [documents]
+      operationId: compareDocumentVersions
+      summary: Compare document versions / redline (GAP2-08)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /document-review/stamps:
+    post:
+      tags: [documents]
+      operationId: stampDocumentReview
+      summary: Add a multi-reviewer document stamp (GAP2-08)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /document-review/files/{file_id}/stamps:
+    get:
+      tags: [documents]
+      operationId: listDocumentReviewStamps
+      summary: List document review stamps for a file (GAP2-08)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      parameters:
+      - {name: file_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /incident-investigations:
+    post:
+      tags: [registers]
+      operationId: saveIncidentInvestigation
+      summary: Save a structured incident investigation (GAP2-09)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /incident-investigations/capa:
+    post:
+      tags: [registers]
+      operationId: saveIncidentCapa
+      summary: Save an incident CAPA action (GAP2-09)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /incident-investigations/close:
+    post:
+      tags: [registers]
+      operationId: closeIncidentInvestigation
+      summary: Close an incident investigation (GAP2-09)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /incident-investigations/indicators:
+    get:
+      tags: [registers]
+      operationId: getIncidentSafetyIndicators
+      summary: Incident safety indicators (GAP2-09)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      parameters:
+      - {name: from, in: query, required: false, schema: {type: string}}
+      - {name: to, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:
