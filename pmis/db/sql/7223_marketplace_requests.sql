@@ -210,7 +210,7 @@ END $$;
 -- (updates only, nothing is deleted) and the release must pass the compatibility check.
 CREATE OR REPLACE FUNCTION public.marketplace_request_apply(p_id uuid, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); r public.marketplace_requests%ROWTYPE; rel public.marketplace_releases%ROWTYPE; c jsonb; k text;
+DECLARE a uuid := public.app_actor(); r public.marketplace_requests%ROWTYPE; rel public.marketplace_releases%ROWTYPE; c jsonb; k text; old jsonb;
 BEGIN
   IF a IS NULL OR NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'marketplace requests: System Admin only' USING ERRCODE = 'insufficient_privilege';
@@ -229,7 +229,13 @@ BEGIN
     END IF;
     IF rel.settings_snapshot IS NOT NULL THEN
       FOR k IN SELECT jsonb_object_keys(rel.settings_snapshot) LOOP
-        UPDATE public.settings SET value = rel.settings_snapshot -> k, updated_by = a, updated_at = clock_timestamp() WHERE key = k;
+        IF NOT public.marketplace_snapshot_key_allowed(k) THEN
+          PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/release_id', 'code', 'invalid', 'message', 'The snapshot holds a key a card cannot own: ' || k))));
+        END IF;
+        FOR old IN SELECT s.value FROM public.settings s WHERE s.key = k LOOP
+          UPDATE public.settings SET value = rel.settings_snapshot -> k, updated_by = a, updated_at = clock_timestamp() WHERE key = k;
+          PERFORM public.log_audit_write('marketplace_rollback_setting', 'setting', k, old, rel.settings_snapshot -> k, r.decision_reason);
+        END LOOP;
       END LOOP;
     END IF;
   END IF;

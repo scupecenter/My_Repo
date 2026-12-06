@@ -87,6 +87,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   ORDER BY r.released_at DESC, r.id LIMIT 200
 $$;
 
+-- The settings keys a marketplace snapshot may carry: only keys the cards own. Locked/owner-routed keys (the
+-- activation keys, integrations.external_suspended, SMTP, jobs, auth, ...) can never be written by a snapshot.
+CREATE OR REPLACE FUNCTION public.marketplace_snapshot_key_allowed(p_key text) RETURNS boolean
+LANGUAGE sql IMMUTABLE STRICT AS $$
+  SELECT p_key IN ('weather.config', 'documents.ocr_enabled', 'integrations.outbound_enabled', 'ui.features', 'marketplace.approvals')
+$$;
+
 -- Records a release (System Admin only, reason, audited). The scan record carries the fingerprint, the result and the date.
 CREATE OR REPLACE FUNCTION public.admin_record_marketplace_release(
   p_card_key text, p_version text, p_fingerprint text, p_compat_min text, p_compat_max text,
@@ -100,6 +107,9 @@ BEGIN
     RAISE EXCEPTION 'marketplace releases: System Admin only' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
+  IF p_settings_snapshot IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_object_keys(p_settings_snapshot) k WHERE NOT public.marketplace_snapshot_key_allowed(k)) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/settings_snapshot', 'code', 'invalid', 'message', 'Only settings keys a card owns.'))));
+  END IF;
   IF p_scan_status NOT IN ('scan_pending', 'scan_pass', 'scan_fail') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scan_status', 'code', 'invalid', 'message', 'scan_pending, scan_pass or scan_fail.'))));
   END IF;
