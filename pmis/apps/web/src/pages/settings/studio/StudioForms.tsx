@@ -16,6 +16,7 @@ import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { Combobox } from '@/components/Combobox';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
 export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
@@ -140,8 +141,9 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
           <p className="text-sm font-semibold">{t('wfe.parallel_with')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span data-testid="studio-parallel" className="text-sm">{beside.length ? beside.map((x) => <Chip key={x} code={x} testid={`studio-parallel-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />) : <span className="text-mute">{t('wfe.none')}</span>}</span>
-            <select className="input min-h-11 w-auto" aria-label={t('wfe.parallel_pick')} data-testid="studio-parallel-pick" disabled={dis} value={other} onChange={(e) => setOther(e.target.value)}>
-              <option value="">{t('wfe.parallel_pick')}</option>{rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => <option key={r.task_code} value={r.task_code}>{r.task_code}</option>)}</select>
+            <Combobox testid="studio-parallel-pick" disabled={dis} label={t('wfe.parallel_pick')} placeholder={t('wfe.parallel_pick')} emptyText={t('picker.none')} value={other}
+
+                options={[{ id: '', label: t('wfe.parallel_pick') }, ...rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => ({ id: r.task_code, label: r.task_code }))]} onChange={(id) => setOther(id)} />
             <button type="button" className="btn min-h-11" data-testid="studio-parallel-go" disabled={dis || !target || !!loop}
               onClick={() => target && c.askReason({ title: t('wfe.parallel_title', { code, other: target.task_code }), hint: t('wfe.parallel_hint'), run: (reason, cb) => c.W.setPreds.mutate({ code, predecessors: target.predecessors ?? [], reason }, cb) })}>{t('wfe.parallel_go')}</button>
           </div>

@@ -155,9 +155,9 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           </div>
         )}
         <div><label className="text-sm font-semibold" htmlFor="col-section">{t('regcols.section')}</label>
-          <select id="col-section" data-testid="col-section" className="input mt-1" value={section} onChange={(e) => setSection(e.target.value)}>
-            <option value="">{t('regcols.no_section')}</option>{sections.map((s) => <option key={s.id} value={s.name_en}>{secName(s)}</option>)}
-          </select></div>
+          <Combobox testid="col-section" inputId="col-section" label={t('regcols.no_section')} placeholder={t('regcols.no_section')} emptyText={t('picker.none')} value={section}
+
+              options={[{ id: '', label: t('regcols.no_section') }, ...sections.map((s) => ({ id: s.name_en, label: secName(s) }))]} onChange={(id) => setSection(id)} /></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'auto_number' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} />{t('regcols.required')}</label>
       <p className="-mt-2 text-xs text-mute">{t('regcols.required_note')}</p>

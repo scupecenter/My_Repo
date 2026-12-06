@@ -8,6 +8,7 @@ import {
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { QueryFallback } from './States';
 import { useToast } from './Toast';
+import { Combobox } from '@/components/Combobox';
 
 export const ONBOARDING_STATES: OnboardingState[] = ['not_started', 'in_progress', 'approved'];
 export const stateChip: Record<string, string> = { not_started: 'bg-card2 text-mute', in_progress: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', none: 'bg-card2 text-mute' };
@@ -36,9 +37,9 @@ export function CompanyOnboarding({ party, canEdit }: { party: string; canEdit: 
             {i.status === 'approved' && i.approver_name && <span className="text-xs text-mute">{t('companyOnb.approved_by', { name: i.approver_name, date: (i.decided_at ?? '').slice(0, 10) })}</span>}
             {canEdit ? (
               <>
-                <select className="input w-40" aria-label={t('companyOnb.status')} data-testid={`company-onb-status-${i.code}`} value={i.status} onChange={(e) => change(i.code, e.target.value as OnboardingState, notes[i.code])}>
-                  {ONBOARDING_STATES.map((s) => <option key={s} value={s}>{t(`companyOnb.s_${s}`)}</option>)}
-                </select>
+                <Combobox testid={`company-onb-status-${i.code}`} label={t('companyOnb.status')} placeholder={t('companyOnb.status')} emptyText={t('picker.none')} value={i.status}
+
+                    options={ONBOARDING_STATES.map((s) => ({ id: s, label: `${t(`companyOnb.s_${s}`)}` }))} onChange={(id) => change(i.code, id as OnboardingState, notes[i.code])} />
                 <input className="input min-w-48 flex-1" aria-label={t('companyOnb.note_label')} placeholder={t('companyOnb.note_label')} data-testid={`company-onb-note-${i.code}`}
                   value={notes[i.code] ?? i.note ?? ''} onChange={(e) => setNotes({ ...notes, [i.code]: e.target.value })}
                   onBlur={() => { if (notes[i.code] !== undefined && notes[i.code] !== (i.note ?? '')) change(i.code, i.status, notes[i.code]); }} />
