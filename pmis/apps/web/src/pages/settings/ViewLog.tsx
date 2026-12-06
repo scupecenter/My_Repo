@@ -1,5 +1,6 @@
 import { Eye } from 'lucide-react';
 import { useState } from 'react';
+import { OptionRow } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useSetViewLogSettings, useViewLog, useViewLogSettings } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -44,10 +45,8 @@ export function ViewLogSettingsPage() {
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">{t('viewlog.types')}</legend>
         {TYPE_KEYS.map((k) => (
-          <label key={k} className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" data-testid={`viewlog-type-${k}`} checked={v.includes(k)} onChange={() => toggle(k)} />
-            <span><span className="font-semibold">{t(`viewlog.type_${k}`)}</span><span className="block text-xs text-mute">{t(`viewlog.type_${k}_note`)}</span></span>
-          </label>
+          <OptionRow key={k} control={<input type="checkbox" className="mt-1" data-testid={`viewlog-type-${k}`} checked={v.includes(k)} onChange={() => toggle(k)} />}
+            label={<span className="font-semibold">{t(`viewlog.type_${k}`)}</span>} hint={t(`viewlog.type_${k}_note`)} className="items-start" />
         ))}
       </fieldset>
       <p className="text-xs text-mute" data-testid="viewlog-updated">
