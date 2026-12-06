@@ -68,6 +68,19 @@ BEGIN
   END IF;
 END $$;
 
+-- data reset: a log of the feed's deletions (KEEP), patched in place into data_reset_plan() (0361 pattern); pmis_reset_owner gets its grants
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''bi_tombstones''' IN def) = 0 THEN
+    IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''bi_tombstones''');
+  END IF;
+END $$;
+
+GRANT SELECT, UPDATE ON public.bi_tombstones TO pmis_reset_owner;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('bi_feed_applied', 'workflow', NULL,
         jsonb_build_object('table', 'bi_tombstones', 'write', 'bi_tombstone_record', 'read', 'bi_tombstones_read', 'rls', 'region'),
