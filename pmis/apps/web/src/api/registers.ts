@@ -10,6 +10,10 @@ export type RecordOp = 'submit' | 'review' | 'approve' | 'reject' | 'void';
 export const useRegisterDefs = () =>
   useQuery({ queryKey: ['register-defs'], staleTime: 300_000, queryFn: () => api.get<{ items: RegisterDefinition[] }>('/registers').then((r) => r.items) });
 
+/** 0.15.2776 (migration 5163): the board-style layouts record cap (Ops limit register.board_max_rows). */
+export const useRegisterLimits = () =>
+  useQuery({ queryKey: ['register-limits'], staleTime: 300_000, queryFn: () => api.get<{ board_max_rows: number }>('/registers/limits') });
+
 export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true) =>
   useInfiniteQuery({
     queryKey: ['register-records', key, f], enabled, initialPageParam: '' as string, placeholderData: keepPreviousData,

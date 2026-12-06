@@ -370,3 +370,39 @@ describe('compareContractors (0.15.207, item 10)', () => {
     expect(compareContractors([])).toEqual([]);
   });
 });
+
+describe("L4 thresholds as settings (0.15.2775)", () => {
+  it("staleSummary counts idle days against the given limit and reports it as stale_days", async () => {
+    const { staleSummary } = await import("../src/dashboard/dashboard-ops.rules");
+    const rows = [
+      { register_key: "risks", days_idle: 10 },
+      { register_key: "risks", days_idle: 14 },
+      { register_key: "issues", days_idle: 15 },
+      { register_key: "issues", days_idle: null },
+    ];
+    const at14 = staleSummary(rows, 14);
+    expect(at14.stale_days).toBe(14);
+    expect(at14.risks).toEqual({ open: 2, stale: 1 });
+    expect(at14.issues).toEqual({ open: 2, stale: 1 });
+    const at30 = staleSummary(rows);
+    expect(at30.stale_days).toBe(30);
+    expect(at30.risks.stale).toBe(0);
+    expect(at30.issues.stale).toBe(0);
+  });
+
+  it("invoicesSummary counts due soon against the given window", async () => {
+    const { invoicesSummary } = await import("../src/dashboard/dashboard-ops.rules");
+    const rows = [
+      { days_to_due: -2, age_days: 40 },
+      { days_to_due: 3, age_days: 10 },
+      { days_to_due: 10, age_days: 5 },
+      { days_to_due: null, age_days: null },
+    ];
+    const at7 = invoicesSummary(rows);
+    expect(at7.due_soon).toBe(1);
+    expect(at7.overdue).toBe(1);
+    expect(at7.no_due_date).toBe(1);
+    expect(invoicesSummary(rows, 10).due_soon).toBe(2);
+    expect(invoicesSummary(rows, 0).due_soon).toBe(0);
+  });
+});

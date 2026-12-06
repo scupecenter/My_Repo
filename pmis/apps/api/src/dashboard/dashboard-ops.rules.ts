@@ -547,6 +547,7 @@ export function targetInForce(override: boolean, manual: number | null, derived:
 
 // ---------------------------------------------------------------- L4 (0.15.563): invoices, pending warehouse movements, stale open risks and issues
 
+/** 0.15.2775 (migration 5162): the defaults of the dashboard settings ops_stale_days and invoice_due_soon_days. */
 export const STALE_DAYS = 30;
 export const DUE_SOON_DAYS = 7;
 
@@ -568,9 +569,10 @@ export interface InvoicesSummary {
 
 /**
  * The open invoices (approved, not paid, not cancelled): how many are late (due date before today, aged in days late), due within
- * DUE_SOON_DAYS days, without a due date, and the ages since the invoice date in the usual buckets.
+ * dueSoonDays days (the dashboard setting invoice_due_soon_days, default DUE_SOON_DAYS), without a due date, and the ages since
+ * the invoice date in the usual buckets.
  */
-export function invoicesSummary(rows: OpenInvoiceRow[]): InvoicesSummary {
+export function invoicesSummary(rows: OpenInvoiceRow[], dueSoonDays: number = DUE_SOON_DAYS): InvoicesSummary {
   const late: number[] = [];
   const ages: number[] = [];
   let soon = 0;
@@ -578,7 +580,7 @@ export function invoicesSummary(rows: OpenInvoiceRow[]): InvoicesSummary {
   for (const r of rows) {
     if (r.days_to_due === null) none += 1;
     else if (r.days_to_due < 0) late.push(-r.days_to_due);
-    else if (r.days_to_due <= DUE_SOON_DAYS) soon += 1;
+    else if (r.days_to_due <= dueSoonDays) soon += 1;
     if (r.age_days !== null) ages.push(r.age_days > 0 ? r.age_days : 0);
   }
   return { open: rows.length, overdue: late.length, due_soon: soon, no_due_date: none, overdue_aging: bucketAges(late), age_aging: bucketAges(ages) };
@@ -623,15 +625,15 @@ export interface StaleSummary {
   idle_aging: AgeBuckets;
 }
 
-/** The open risks and issues, and how many have not changed for STALE_DAYS days or more (the idle days of the stale ones in the usual buckets). */
-export function staleSummary(rows: StaleRow[]): StaleSummary {
-  const out: StaleSummary = { stale_days: STALE_DAYS, risks: { open: 0, stale: 0 }, issues: { open: 0, stale: 0 }, idle_aging: bucketAges([]) };
+/** The open risks and issues, and how many have not changed for staleDays days or more (the dashboard setting ops_stale_days, default STALE_DAYS; the idle days of the stale ones in the usual buckets). */
+export function staleSummary(rows: StaleRow[], staleDays: number = STALE_DAYS): StaleSummary {
+  const out: StaleSummary = { stale_days: staleDays, risks: { open: 0, stale: 0 }, issues: { open: 0, stale: 0 }, idle_aging: bucketAges([]) };
   const idle: number[] = [];
   for (const r of rows) {
     const part = r.register_key === "risks" ? out.risks : r.register_key === "issues" ? out.issues : null;
     if (!part) continue;
     part.open += 1;
-    if (r.days_idle !== null && r.days_idle >= STALE_DAYS) {
+    if (r.days_idle !== null && r.days_idle >= staleDays) {
       part.stale += 1;
       idle.push(r.days_idle);
     }
