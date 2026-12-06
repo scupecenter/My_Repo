@@ -403,8 +403,12 @@ export function Sites() {
         <Navigate to="/registers/dismantle" replace />
       ) : asBoard ? (
         // F5: the same filters as the list (the F3 tree included); stage, bucket and stream are list views and do not apply to the board
+        <>
+        {/* the board has no add-card (a site is created on its own page, with its own rights); this is the same entry as the header button */}
+        {canCreate && <div className="flex justify-end"><Link className="btn btn-primary px-2 py-1 text-xs" to="/sites/new" data-testid="sites-board-new"><FilePlus2 size={14} />{t('sites.new_site')}</Link></div>}
         <SitesBoard swimlane={lane} size={tbl.display.card}
           query={{ q: f.q || undefined, region_id: f.region_id || undefined, scenario: f.scenario || undefined, overall_status: f.overall_status || undefined, ...extra }} />
+        </>
       ) : asTimeline ? (
         // Item 7: read only, the same filters as the list
         <SitesTimeline query={{ q: f.q || undefined, region_id: f.region_id || undefined, scenario: f.scenario || undefined, status: f.overall_status || undefined, site_code: siteCodes || undefined }} />
