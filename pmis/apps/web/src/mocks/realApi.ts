@@ -997,10 +997,17 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:id/act-on-behalf'],
   // Contract 0.15.56 (migration 0142; apps/api: staff-registry): the hover card (visibility applied by the database), the email and phone visibility settings,
   // and the edit of a registry row (also hiding a field for one employee). Moved from NOT_AVAILABLE.
+  ['get', '/staff-registry'],
+  ['post', '/staff-registry'],
   ['get', '/staff-registry/visibility'],
   ['put', '/staff-registry/visibility'],
+  ['post', '/staff-registry/bulk-deactivate'],
+  ['get', '/staff-registry/import/template'],
+  ['post', '/staff-registry/import'],
   ['get', '/staff-registry/:employeeId'],
   ['patch', '/staff-registry/:employeeId'],
+  ['post', '/staff-registry/:employeeId/deactivate'],
+  ['post', '/staff-registry/:employeeId/reactivate'],
   // Contract 0.15.60 (migration 0143): the MFA exemption, creating a group, the pending user's request to the System Admins, the employee-ID link.
   ['get', '/users/:id/effective-access'],
   ['get', '/users/:id/mfa-exemption'],
