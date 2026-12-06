@@ -48,7 +48,7 @@ export function resolveAsk(question: string): AskIntent {
   if (COUNT_WORD.test(q) && SITE_WORD.test(q)) {
     const conditions: CountCondition[] = [];
     const region = q.match(REGION);
-    if (region) conditions.push({ field: 'region_id', operator: 'is', value: region[1] ?? region[2] });
+    if (region) conditions.push({ field: 'region_id', operator: 'is', value: region[1] ?? region[2] ?? '' });
     for (const [re, status] of STATUSES) if (re.test(q)) conditions.push({ field: 'overall_status', operator: 'is', value: status });
     return { engine: 'count', screen: 'sites', conditions };
   }

@@ -79,6 +79,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/tables': { en: 'The Display menu of the tables: default columns, density and page size.', ar: 'قائمة العرض في الجداول: الأعمدة الافتراضية والكثافة وحجم الصفحة.' },
   'screens/records': { en: 'How a record opens (page, side panel or dialog). Personal to each user.', ar: 'طريقة فتح السجل (صفحة أو لوحة جانبية أو نافذة). شخصي لكل مستخدم.' },
   'screens/daily-plan': { en: 'The My Work Daily Plan: what it lists and in what order.', ar: 'الخطة اليومية في عملي: ما تعرضه وبأي ترتيب.' },
+  'screens/ask': { en: 'The Ask screen: which question types it answers, its answer limits and the data it may read. Applies to everyone who opens Ask.', ar: 'شاشة اسأل: أنواع الأسئلة التي تجيب عنها وحدود الإجابة والبيانات التي يمكنها قراءتها. تنطبق على كل من يفتح اسأل.' },
   'screens/goals': { en: 'The goals and targets shown in the goals progress card.', ar: 'الأهداف والمستهدفات في بطاقة تقدم الأهداف.' },
   'screens/pm-schedules': { en: 'The preventive maintenance schedules and the tasks they generate.', ar: 'جداول الصيانة الوقائية والمهام التي تولدها.' },
   'screens/motion': { en: 'Animation on every screen. Reduces motion for people who prefer it.', ar: 'الحركة في كل الشاشات. تقليلها لمن يفضل ذلك.' },
