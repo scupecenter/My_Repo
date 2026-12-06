@@ -272,7 +272,7 @@ export class SavedViewsService {
       await this.access.requireModuleView(auth, admin);
       return screen;
     }
-    if (screen === 'audit-log' || screen === 'security-log') {
+    if (screen === 'audit-log' || screen === 'security-log' || screen === 'master-diffs') {
       await this.catalog.requireLogReader(screen); // the reader right of the log function itself
       return screen;
     }

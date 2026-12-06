@@ -9,6 +9,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { z } from 'zod';
 import { DbService } from '../db/db.service';
 import { DashboardService } from './dashboard.service';
+import { FilterCatalogService } from '../views/filter-catalog.service';
 
 type Json = Record<string, unknown>;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,6 +44,7 @@ export class ProjectStatusService {
     private readonly db: DbService,
     private readonly access: AccessService,
     private readonly dash: DashboardService,
+    private readonly filters: FilterCatalogService,
   ) {}
 
   private async ref(id: string): Promise<Json> {
@@ -141,7 +143,7 @@ export class ProjectStatusService {
    * GET /project-status/manual-items: the central items of the weight set in force, the value in force today and the full history of each (with its
    * source, Q176, and the historical-correction flag, Q178), and the plan of each item (Q177).
    */
-  async manualItems(): Promise<Json> {
+  async manualItems(q: Record<string, unknown> = {}): Promise<Json> {
     await this.access.requireRegions('dashboard', 'view');
     await this.access.requireDashboardTab(undefined);
     const items = await this.db.tx.$queryRaw<{ item_code: string; name_en: string; name_ar: string | null; weight: string; activity_code: string; activity_name_en: string; activity_name_ar: string | null }[]>`
@@ -161,7 +163,10 @@ export class ProjectStatusService {
       FROM ps_manual_plans p LEFT JOIN users u ON u.id = p.entered_by ORDER BY p.item_code, p.version DESC`;
     const can = await this.db.tx.$queryRaw<{ ok: boolean; corr: boolean; today: string; month: string }[]>`
       SELECT ps_manual_can_edit() AS ok, ps_manual_can_correct() AS corr, cal_today()::text AS today, date_trunc('month', cal_today())::date::text AS month`;
-    const out = items.map((i) => {
+    // the + Filter tree of the screen manual-items: it keeps only the items it selects among those the caller may already read
+    const adv = await this.filters.fromQuery('manual-items', q);
+    const keep = adv ? new Set((await this.db.tx.$queryRaw<{ k: string }[]>(Prisma.sql`SELECT c.item_code AS k FROM ps_central_items(cal_today()) c WHERE (${adv})`)).map((r) => r.k)) : null;
+    const out = items.filter((i) => !keep || keep.has(i.item_code)).map((i) => {
       const h = hist.filter((x) => x.item_code === i.item_code).map((x) => ({
         id: x.id, version: x.version, value_pct: Number(x.value_pct), effective_date: x.effective_date, reason: x.reason, created_at: x.created_at.toISOString(), in_force: x.in_force,
         entered_by: { id: x.by_id, display_name: x.by_name ?? '', employee_id: x.by_emp?.trim() ?? null },
