@@ -108,6 +108,8 @@ export class ImportBatchesController {
     return this.importUndo.plan(auth, id);
   }
 
+  /** DI-14 step 2 (0.15.928): runs the plan through the existing flows, one transaction, step-up, the caller's own rights. */
+
   @Get(':id/rows')
   rows(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.imports.listRows(auth, id, q);

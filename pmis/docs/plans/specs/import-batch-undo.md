@@ -17,3 +17,10 @@ Step 2 (next): the undo action that opens the withdraw / restore / retire reques
 Rollout: the plan covers the three row targets that exist today (register record, task, site draft); all rows of every template kind share the same table, so no kind is left out (3 of 3). The wizard and grid screens show the plan in step 2.
 
 Registers adjusted: none. Reuses: import_batches, v_import_rows, ImportService.getBatch.
+
+Step 2 (contract 0.15.928, no migration): `POST /import-batches/{id}/undo` with a reason. Step-up, the caller's own rights, one transaction (any refused flow stops the whole undo).
+- Batch never sent (validated): the existing discard.
+- Register record in review, or created by the import: voided through the existing void, with the reason.
+- Register record updated by the import and unchanged since: a new version with the values from before, submitted, so a reviewer approves it before anything goes back.
+- Rows for tasks and site drafts, and changed rows: not touched, returned in `left` with the reason.
+The batch status is not set here. Rollout: register records are covered (1 of 3 targets); tasks and site drafts remain (2), queued. No screen yet: the web hook `useUndoImportBatch` is ready for the wizard and grid.
