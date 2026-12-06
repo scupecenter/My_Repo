@@ -11,7 +11,7 @@ import { sortByTiming } from './TaskTiming';
 /** F2 (contract 0.15.30): ball in court with its working days, the SLA overrun in working days with its colour, the stale badge, and the filters. */
 const holder = (id: string, label: string) => ({ kind: 'user' as const, ref_id: id, user_id: id, label, employee_id: id.slice(-4) });
 const mk = (id: string, o: { colour: 'green' | 'amber' | 'red'; elapsed: number; late: number; left: number | null; held: number; stale: boolean; who: ReturnType<typeof holder> }): TaskSummary => ({
-  id, site_id: 's-f2', site_code: 'F2-SYN', task_code: id.toUpperCase(), name_en: `Task ${id}`, name_ar: `مهمة ${id}`, stage_code: 'MS1', state: 'entry', version: 1,
+  id, site_id: 's-f2', site_code: 'F2-SYN', site_cancelled: false, task_code: id.toUpperCase(), name_en: `Task ${id}`, name_ar: `مهمة ${id}`, stage_code: 'MS1', state: 'entry', version: 1,
   current_level: 1, levels_required: 2, planned_date: null, actual_date: null, slots_filled: 0, slots_required: 0, return_count: 0, lock_reasons: [],
   ball_in_court: { level: 1, level_kind: 'entry', holders: [o.who], since: '2026-11-10T10:00:00.000Z', held_wd: o.held },
   sla: { min_wd: 3, max_wd: 5, elapsed_wd: o.elapsed, colour: o.colour, late_wd: o.late, left_wd: o.left, measured: true },

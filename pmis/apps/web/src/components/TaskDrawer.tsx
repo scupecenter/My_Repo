@@ -22,7 +22,7 @@ import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
 import { OverrideBadge } from './OverrideBadge';
 import { TaskRegisterFields } from './TaskRegisterFields';
-import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from './TaskTiming';
+import { BallSince, ExternalParty, SiteCancelledBadge, SlaOverrun, StaleBadge } from './TaskTiming';
 import { FieldHistory } from './logs/FieldHistory';
 import { ChangeDiff } from './logs/ChangeDiff';
 import { RejectDialog } from './RejectDialog';
@@ -139,7 +139,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <div className="mb-1 text-sm text-mute">{t('grid.ball')}</div>
           <Holders holders={task.ball_in_court?.holders ?? []} />
           {/* F2 (0.15.30): the external party responsible, since when the ball is held (working days), and the stale badge */}
-          <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="drawer-ball-timing"><ExternalParty task={task} /><BallSince task={task} testid="drawer-ball-since" /><StaleBadge task={task} testid="drawer-stale" /></div>
+          <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="drawer-ball-timing"><SiteCancelledBadge task={task} testid="drawer-site-cancelled" /><ExternalParty task={task} /><BallSince task={task} testid="drawer-ball-since" /><StaleBadge task={task} testid="drawer-stale" /></div>
           {claimedBy && <p className="mt-1 text-sm text-openInk" data-testid="drawer-claimed-by">{t('drawer.claimed_by', { name: claimedBy.display_name })}</p>}
           <ol className="mt-2 flex flex-wrap gap-2 text-sm" data-testid="approval-path">
             {task.approval_path.map((l) => <li key={l.level} data-status={l.status} className={`chip ${l.status === 'current' ? 'bg-openBg text-openInk' : l.status === 'done' ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{l.level}. {t(`level.${l.kind}`)}{l.will_skip ? ` · ${t('drawer.will_skip')}` : ''}</li>)}

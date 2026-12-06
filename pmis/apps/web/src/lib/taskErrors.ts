@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 
 /** Problem fields that the contract sends next to `code`. */
-type Extras = { missing?: unknown; claimed_by?: { display_name?: string } };
+type Extras = { missing?: unknown; claimed_by?: { display_name?: string }; existing_id?: unknown; existing_code?: unknown; existing_name_en?: unknown; existing_name_ar?: unknown };
 
 /** Codes that have their own sentence in `taskErrors.*`. */
 export const TASK_ERROR_CODES = ['open_snags', 'mandatory_fields_missing', 'mandatory_slots_missing', 'note_required', 'already_claimed', 'not_eligible_holder', 'invalid_transition'] as const;
@@ -28,6 +28,10 @@ export function taskErrorMessage(t: TFunction, e: unknown): string {
     case 'invalid_transition':
     case 'duplicate':
       return t(`taskErrors.${e.code}`);
+    case 'duplicate_active_site': {
+      const name = typeof x.existing_code === 'string' ? (x.existing_code as string) : '';
+      return name ? t('taskErrors.duplicate_active_site_at', { code: name }) : t('taskErrors.duplicate_active_site');
+    }
     case 'precondition_failed':
       return t('errors.precondition_failed');
     case 'step_up_required':
