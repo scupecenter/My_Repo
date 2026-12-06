@@ -97,6 +97,7 @@ import { PhotoProofSettingsCard } from './PhotoProofSettings';
 import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
+import { MeetingCarryOption } from './MeetingCarryOption';
 import { TimeTrackingSettings } from './TimeTrackingSettings';
 import { MapSettings } from './MapSettings';
 import { FinanceBudgets } from './FinanceBudgets';
@@ -369,7 +370,7 @@ export function SettingsRoutes() {
         </Route>
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
-          <Route path="columns" element={<RegisterColumns />} />
+          <Route path="columns" element={<><RegisterColumns /><MeetingCarryOption /></>} />
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="lists" element={<Lists />} />
           <Route path="warehouse-lots" element={<WarehouseLots />} />
