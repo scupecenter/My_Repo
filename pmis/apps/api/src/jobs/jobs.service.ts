@@ -39,6 +39,8 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
+  /** 1164: recurring-record due notices written by this run */
+  pmDueNotices?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -150,6 +152,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (reset > 0) result.calendarReset = reset;
         const escalated = await this.slaEscalations();
         if (escalated > 0) result.slaEscalations = escalated;
+        const pmDue = await this.pmDueNotices();
+        if (pmDue > 0) result.pmDueNotices = pmDue;
         const ruleNotes = await this.alertRules();
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
@@ -327,6 +331,18 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('weekly digest failed');
       await this.syslog.write('error', 'weekly digest failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 1164: the optional "recurring record due" notice (Settings switch, OFF by default). The database function does nothing while the switch is off, writes one
+   * in-app notice per person per schedule per due date, and never creates a record. A failure is logged and leaves the other steps alone. */
+  private async pmDueNotices(): Promise<number> {
+    const n = await this.runs.run('pm_due_notice', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT pm_due_notice_run() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('pm due notice failed');
+      await this.syslog.write('error', 'pm due notice failed', {});
       return 0;
     }
     return n;

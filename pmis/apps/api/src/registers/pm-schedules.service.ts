@@ -21,6 +21,7 @@ interface Sched {
 interface PmJson {
   version: number;
   schedules: Sched[];
+  notify_due?: boolean;
   updated_at: string | null;
   updated_by: string | null;
   today: string;
@@ -48,7 +49,7 @@ export class PmSchedulesService {
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "" };
     }
     const schedules = visible ? j.schedules.filter((s) => visible.has(s.register_key)) : j.schedules;
-    return { version: j.version, schedules, today: j.today, catalogue: j.catalogue, updated_at: j.updated_at, updated_by };
+    return { version: j.version, schedules, notify_due: j.notify_due ?? false, today: j.today, catalogue: j.catalogue, updated_at: j.updated_at, updated_by };
   }
 
   /** The register keys the caller may view, or null for an administrator who may edit the settings (sees every schedule). */
@@ -74,7 +75,7 @@ export class PmSchedulesService {
     const version = parseIfMatch(ifMatch);
     const b = parse(pmSchedulesPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: PmJson }[]>`
-      SELECT admin_save_pm_schedules(${JSON.stringify({ schedules: b.schedules })}::jsonb, ${b.reason}::text, ${version}::int) AS j`;
+      SELECT admin_save_pm_schedules(${JSON.stringify({ schedules: b.schedules, ...(b.notify_due === undefined ? {} : { notify_due: b.notify_due }) })}::jsonb, ${b.reason}::text, ${version}::int) AS j`;
     return this.dto(r[0]!.j, null);
   }
 
