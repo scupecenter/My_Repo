@@ -4439,6 +4439,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit-log/gate-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The gate histories as Audit Log rows (0.15.4823)
+         * @description 0.15.4823. Site gate events (`site_gate`) and warehouse gate passes (`wh_gate`) in the audit row shape, `stream` is `gate`, `action` is `gate.<event>`. Same reader right and scope as `listAuditLog` (`log_gate_read`): 403 when the caller reads nothing. The read is audited. Cursor paging.
+         */
+        get: operations["listGateEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit-log/gate-events/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One CSV of the gate stream (0.15.4823)
+         * @description 0.15.4823. Same filters as `listGateEvents`, same export right as `exportAuditLog` (403 without it), same row cap: above it 422 `too_many_rows` with the count. The export is audited.
+         */
+        get: operations["exportGateEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit-log/exports": {
         parameters: {
             query?: never;
@@ -39577,6 +39617,76 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listGateEvents: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                site_id?: string;
+                region_id?: components["schemas"]["RegionId"];
+                entity_type?: "site_gate" | "wh_gate";
+                action?: string;
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gate rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportGateEvents: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                site_id?: string;
+                region_id?: components["schemas"]["RegionId"];
+                entity_type?: "site_gate" | "wh_gate";
+                action?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];

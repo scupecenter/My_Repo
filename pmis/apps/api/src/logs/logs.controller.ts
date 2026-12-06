@@ -22,6 +22,17 @@ export class AuditLogController {
     return this.logs.auditList(q);
   }
 
+  @Get('gate-events')
+  gateEvents(@Query() q: Q) {
+    return this.logs.gateList(q);
+  }
+
+  @ExportAction()
+  @Get('gate-events/export')
+  async gateExport(@Auth() auth: AuthContext, @Query() q: Q) {
+    return (await this.logs.gateExport(auth, q)).file;
+  }
+
   @Get('field-changes')
   fieldChanges(@Query() q: Q) {
     return this.logs.fieldChanges(q);
