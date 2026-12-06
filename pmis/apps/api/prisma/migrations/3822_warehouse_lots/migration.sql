@@ -420,3 +420,21 @@ END $$;
 -- reads it (SELECT) and empties it (DELETE), the same two privileges the reset framework gives every delete table. No UPDATE (that is for keep tables), no other role.
 -- The reset itself is audited (data_reset_requests and the System Log rows of the reset, with the reason and the step-up).
 GRANT SELECT, DELETE ON public.wh_movement_lots TO pmis_reset_owner;
+
+-- The delete order of data_reset_core lists every table once, children before parents. wh_movement_lots points at wh_movement_lines
+-- (line_id, ON DELETE CASCADE), so it goes before wh_movement_lines, like wh_gate_log before it (0851). Patched in place on the stored
+-- function text, idempotent; data_reset_core has two overloads and only the one with the table list carries the anchor.
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_movement_lots''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_movement_lots'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;
