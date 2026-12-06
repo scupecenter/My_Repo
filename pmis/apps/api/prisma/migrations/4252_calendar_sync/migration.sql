@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS public.calendar_task_links (
 
 CREATE INDEX IF NOT EXISTS calendar_task_links_task_idx ON public.calendar_task_links (task_id);
 
+REVOKE ALL ON public.calendar_connections, public.calendar_task_links FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.calendar_connections, public.calendar_task_links TO pmis_definer;
 
 -- The connections of the caller (tokens never returned).

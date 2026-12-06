@@ -81,3 +81,5 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC, definer functions only (4084_inbound_integrations)
 inbound_keys # inbound integration keys; definer functions only (4084_inbound_integrations)
 inbound_requests # inbound request log; definer functions only (4084_inbound_integrations)
+calendar_connections # calendar sync OAuth tokens (encrypted); REVOKE ALL from PUBLIC and pmis_app, definer functions only (4252_calendar_sync)
+calendar_task_links # calendar sync task links; REVOKE ALL from PUBLIC and pmis_app, definer functions only (4252_calendar_sync)
