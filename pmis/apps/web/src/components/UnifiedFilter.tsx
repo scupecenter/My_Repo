@@ -22,6 +22,7 @@ import {
 import { Check, ChoiceList } from "./ChoiceList";
 import { FormDialog } from "./FormDialog";
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 /**
  * The unified filter (owner request 2026-11-22): ONE "+ Filter" button opens one dropdown (Radix Popover) with a search box and the fields grouped
@@ -426,7 +427,7 @@ function FieldEditor({
         )}
         {mode === "rel" && (
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
               className="input min-h-11 w-auto"
               aria-label={t("filterBuilder.operator")}
               data-testid="filter-date-relop"
@@ -440,7 +441,7 @@ function FieldEditor({
                     {t(`filterBuilder.op.${o}`)}
                   </option>
                 ))}
-            </select>
+            </Select>
             <span className="text-sm">{t("filterBuilder.today")}</span>
             <input
               type="number"

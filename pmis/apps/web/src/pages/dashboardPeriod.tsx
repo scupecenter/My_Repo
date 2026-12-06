@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { COMPARE_MODES, parseCompare, type CompareMode } from '@/lib/periodCompare';
+import { Select } from '@/components/Select';
 
 /** The "Compare with" choice of the Dashboard filter bar. It lives in the URL (`cmp`) like the other filters, so a shared link keeps it. */
 export function PeriodCompareSelect({ value, onChange }: { value: string; onChange: (v: CompareMode | '') => void }) {
@@ -7,10 +8,10 @@ export function PeriodCompareSelect({ value, onChange }: { value: string; onChan
   return (
     <label className="text-sm font-semibold" title={t('dash.compare.hint')}>
       {t('dash.compare.label')}
-      <select className="input mt-1 w-auto font-normal" data-testid="dash-compare" value={parseCompare(value)} onChange={(e) => onChange(parseCompare(e.target.value))}>
+      <Select className="input mt-1 w-auto font-normal" data-testid="dash-compare" value={parseCompare(value)} onChange={(e) => onChange(parseCompare(e.target.value))}>
         <option value="">{t('dash.compare.none')}</option>
         {COMPARE_MODES.map((m) => <option key={m} value={m}>{t(`dash.compare.${m}`)}</option>)}
-      </select>
+      </Select>
     </label>
   );
 }

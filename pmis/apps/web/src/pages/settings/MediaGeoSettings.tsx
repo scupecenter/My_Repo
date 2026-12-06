@@ -5,6 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Switch } from '@/components/ui';
 
 type Draft = Pick<MediaGeoSettings, 'enabled' | 'max_distance_m' | 'flag_missing' | 'panorama' | 'panorama_min_ratio' | 'panorama_min_width_px' | 'drone_makes'>;
 
@@ -26,8 +27,7 @@ export function MediaGeoSettingsCard() {
   const ro = !cur.can_edit;
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
   const bool = (id: string, label: string, note: string, val: boolean, on: (b: boolean) => void) => (
-    <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid={id} checked={val} disabled={ro} onChange={(e) => on(e.target.checked)} />
-      <span><span className="font-semibold">{label}</span><span className="block text-xs text-mute">{note}</span></span></label>);
+    <Switch label={label} description={note} data-testid={id} checked={val} disabled={ro} onChange={(e) => on(e.target.checked)} />);
   const num = (id: string, label: string, note: string, val: number, on: (n: number) => void, min: number, max: number, step = 1) => (
     <label className="block text-xs font-semibold text-mute">{label}<input type="number" min={min} max={max} step={step} className="input mt-1 w-full" data-testid={id} value={val} disabled={ro} onChange={(e) => on(Number(e.target.value))} /><span className="font-normal">{note}</span></label>);
   const done = () => { setDraft(null); setMakes(null); };
