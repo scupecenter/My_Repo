@@ -7,6 +7,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RecordRefs, RegisterField, RegisterFieldColumn, SiteListItem } from '@/api/types';
 import { DateInput } from '@/components/DateInput';
+import { DataTable } from '@/components/DataTable';
 
 /**
  * Contract 0.12.5 (work package P5): the inputs of the new register field types. Values are ids, as the API stores them; `refs` (RegisterRecord.refs)
@@ -162,23 +163,24 @@ export function ChildListInput({ field, value, onChange, ctx, disabled }: { fiel
   const set = (i: number, code: string, v: unknown) => onChange(rows.map((r, j) => (j === i ? { ...r, [code]: v === '' || v === null ? undefined : v } : r)));
   return (
     <div className="overflow-x-auto" data-testid={id}>
-      <table className="w-full text-sm">
-        <thead className="text-mute"><tr>{cols.map((c) => <th key={c.code} className="p-1 text-start">{label(i18n.language, c)}{c.required && <RequiredMark />}</th>)}<th /></tr></thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={(r.id as string) ?? `new-${i}`} className="border-t border-line" data-testid={`${id}-row-${i}`}>
-              {cols.map((c) => (
-                <td key={c.code} className="p-1 align-top">
-                  {disabled ? <span data-testid={`${id}-${i}-${c.code}`}>{showCell(c, r[c.code], i18n.language, t, ctx)}</span>
-                    : <Cell col={c} value={r[c.code]} onChange={(v) => set(i, c.code, v)} id={`${id}-${i}-${c.code}`} ctx={ctx} lang={i18n.language} />}
-                </td>
-              ))}
-              <td className="p-1">{!disabled && <button type="button" className="btn btn-ghost p-1" data-testid={`${id}-remove-${i}`} aria-label={t('fieldTypes.remove_row')} onClick={() => onChange(rows.filter((_, j) => j !== i))}><Trash2 size={14} /></button>}</td>
-            </tr>
-          ))}
-          {!rows.length && <tr><td colSpan={cols.length + 1} className="p-2 text-mute">{t('fieldTypes.no_rows')}</td></tr>}
-        </tbody>
-      </table>
+      <DataTable
+        headClass="text-mute"
+        thClass="p-1 text-start"
+        tdClass="p-1"
+        rows={rows}
+        rowKey={(r) => String((r.id as string) ?? `new-${rows.indexOf(r)}`)}
+        rowClass="border-t border-line"
+        rowTestId={(r) => `${id}-row-${rows.indexOf(r)}`}
+        emptyRow={!rows.length ? <tr><td colSpan={cols.length + 1} className="p-2 text-mute">{t('fieldTypes.no_rows')}</td></tr> : null}
+        cols={[
+          ...cols.map((c) => ({ id: c.code, head: <>{label(i18n.language, c)}{c.required && <RequiredMark />}</>, td: 'align-top', cell: (r: (typeof rows)[number]) => {
+            const i = rows.indexOf(r);
+            return disabled ? <span data-testid={`${id}-${i}-${c.code}`}>{showCell(c, r[c.code], i18n.language, t, ctx)}</span>
+              : <Cell col={c} value={r[c.code]} onChange={(v) => set(i, c.code, v)} id={`${id}-${i}-${c.code}`} ctx={ctx} lang={i18n.language} />;
+          } })),
+          { id: '__remove', head: '', th: '', cell: (r: (typeof rows)[number]) => { const i = rows.indexOf(r); return !disabled && <button type="button" className="btn btn-ghost p-1" data-testid={`${id}-remove-${i}`} aria-label={t('fieldTypes.remove_row')} onClick={() => onChange(rows.filter((_, j) => j !== i))}><Trash2 size={14} /></button>; } },
+        ]}
+      />
       {!disabled && <button type="button" className="btn mt-1" data-testid={`${id}-add`} onClick={() => onChange([...rows, {}])}><Plus size={14} />{t('fieldTypes.add_row')}</button>}
     </div>
   );
