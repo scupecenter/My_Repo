@@ -25523,6 +25523,11 @@ export interface components {
              */
             more_menu?: "list" | "grid";
             /**
+             * @description 0.15.580 (0653): the profile-completion checklist on the follow-up hub (/follow-up): shown (default) or hidden.
+             * @enum {string}
+             */
+            followup_checklist?: "show" | "hide";
+            /**
              * @description 0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).
              * @enum {string}
              */
