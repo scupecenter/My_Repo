@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -60,13 +61,13 @@ export function CompanyPage() {
       {tab === 'performance' && (
         <section className="card space-y-2 p-4" data-testid="company-performance">
           {!row ? <p className="text-sm text-mute">{t('company.no_perf')}</p> : (
-            <table className="w-full text-sm"><tbody>
+            <ResponsiveTable className="w-full text-sm"><tbody>
               <tr><th className="p-2 text-start">{t('contractorPerf.delay_days')}</th><td className="p-2">{row.delay_days} <span className="text-xs text-mute">({t('contractorPerf.open_note', { open: row.issues_open, total: row.issues_total })})</span></td></tr>
               <tr><th className="p-2 text-start">{t('contractorPerf.overdue')}</th><td className="p-2"><Chip level={row.snags.overdue_level} label={pctText(row.snags.overdue_pct)} /> <span className="text-xs text-mute">{t('contractorPerf.open_note', { open: row.snags.open, total: row.snags.total })}</span></td></tr>
               <tr><th className="p-2 text-start">{t('contractorPerf.returned')}</th><td className="p-2"><Chip level={row.snags.returned_level} label={pctText(row.snags.returned_pct)} /></td></tr>
               <tr><th className="p-2 text-start">{t('contractorPerf.quality')}</th><td className="p-2"><Chip level={row.quality.fail_level} label={pctText(row.quality.fail_pct)} /> <span className="text-xs text-mute">{row.quality.failed} / {row.quality.total}</span></td></tr>
               <tr><th className="p-2 text-start">{t('contractorPerf.contract')}</th><td className="p-2"><Chip level={row.contract.level} label={contractText} /></td></tr>
-            </tbody></table>
+            </tbody></ResponsiveTable>
           )}
           <p className="text-xs text-mute">{t('contractorPerf.note')}</p>
         </section>

@@ -1,3 +1,4 @@
+import { ResponsiveTable } from './ResponsiveTable';
 import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -71,7 +72,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
         {canManage && anyOpen && <button type="button" className="btn px-2 py-1 text-xs" data-testid="import-sites-lock-all" onClick={() => setLock(true)}><Lock size={14} />{t('locks.lock_all')}</button>}
       </div>
       {q.isLoading ? <p className="text-mute">{t('common.loading')}</p> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
-        <table className="w-full text-sm">
+        <ResponsiveTable className="w-full text-sm">
           <thead><tr className="text-start text-mute">
             <th className="px-2 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.status')}</th><th className="px-2 text-start">{t('locks.stream')}</th>
             <th className="px-2 text-start">{t('locks.milestone')}</th><th className="px-2 text-start">{t('locks.done')}</th><th className="px-2 text-start">{t('locks.column')}</th>
@@ -91,7 +92,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
               </> : '—'}</td>
             </tr>
           ))}</tbody>
-        </table>
+        </ResponsiveTable>
       )}
       {lock && <LocksDialog target={source === 'run' ? { master_run_id: id } : { import_batch_id: id }} locked onClose={() => setLock(false)} testid="import-sites-lock-dialog" count={items.length} />}
     </section>
