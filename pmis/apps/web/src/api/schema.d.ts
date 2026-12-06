@@ -23339,6 +23339,36 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1570: due date reminders, off by default (Settings > Notifications > Due dates). `lead_days` (up to 6 values, 0 to 90) are the days before the due date; each source switch turns one source on or off. */
+        UiDueDates: {
+            enabled?: boolean;
+            lead_days?: number[];
+            snag?: boolean;
+            issue?: boolean;
+            risk?: boolean;
+            meeting_action?: boolean;
+            document?: boolean;
+        };
+        /** @description 0.15.1560: SLA alerts, each one off by default (Settings > Notifications > SLA). `start_alert`: a step still not started after `start_after_pct` percent of its SLA duration alerts the assignee (`to_assignee`) and the Team Leads (`to_leads`). `missing_attachment` (after `missing_after_pct`), `warn_before_breach` (at `warn_at_pct`), `overdue_escalate` (after `overdue_after_days`) and `clocks` (per-register SLA clocks, up to 20) are the keys of the following parts of the block. */
+        UiSlaAlerts: {
+            start_alert?: boolean;
+            start_after_pct?: number;
+            to_assignee?: boolean;
+            to_leads?: boolean;
+            missing_attachment?: boolean;
+            missing_after_pct?: number;
+            warn_before_breach?: boolean;
+            warn_at_pct?: number;
+            overdue_escalate?: boolean;
+            overdue_after_days?: number;
+            clocks?: {
+                register_key: string;
+                from_field: string;
+                to_field: string;
+                days: number;
+                enabled?: boolean;
+            }[];
+        };
         /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
         UiCalendarFeed: {
             dlp_end?: boolean;
@@ -23417,6 +23447,8 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            due_dates?: components["schemas"]["UiDueDates"];
+            sla_alerts?: components["schemas"]["UiSlaAlerts"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -23442,6 +23474,8 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            due_dates?: components["schemas"]["UiDueDates"];
+            sla_alerts?: components["schemas"]["UiSlaAlerts"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];

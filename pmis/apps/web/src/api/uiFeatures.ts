@@ -25,6 +25,8 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
   dash_print: { filter_header: false, card_csv: false },
+  due_dates: { enabled: false, lead_days: [7, 3, 1, 0], snag: true, issue: true, risk: true, meeting_action: true, document: true },
+  sla_alerts: { start_alert: false, start_after_pct: 50, to_assignee: true, to_leads: true, missing_attachment: false, missing_after_pct: 80, warn_before_breach: false, warn_at_pct: 80, overdue_escalate: false, overdue_after_days: 1, clocks: [] },
   calendar_feed: { dlp_end: false, tool_calibration: false, meeting: false, field_trip: false, vehicle_due: false, pm_due: false },
   derived_dates: { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
