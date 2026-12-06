@@ -11897,6 +11897,12 @@
     "manage_schedules": "Manage scheduled exports"
   },
   "health": {
+    "c_migrations": "Database version",
+    "c_storage": "Document store",
+    "c_pdf": "PDF engine",
+    "v_behind": "Behind the code",
+    "v_unmanaged": "Not tracked",
+    "v_missing": "Not installed",
     "title": "System health",
     "note": "A read-only overview for System Admins: the health answer, the mail queue, the last run of each job and the last deployment. Nothing is changed or sent here.",
     "refresh": "Refresh",
