@@ -287,6 +287,8 @@ describe('navigation keys of phase 4b (GET /me)', () => {
     const both = await reports();
     const reportsOnly = await actor(app, db, { level: 'view', grants: G('reports', 'view'), regions: [R7], modules: null });
     expect(await nav(plain)).toContain('inbox');
+    // 0961 (R2-10): My day is on the menu of every active user
+    expect(await nav(plain)).toContain('my_day');
     expect(await nav(plain)).not.toContain('status_updates');
     expect(await nav(sites)).toEqual(expect.arrayContaining(['inbox', 'status_updates']));
     expect(await nav(sites)).not.toContain('workload');

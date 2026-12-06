@@ -43,6 +43,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1846 (2026-12-02): R2-10, the My day page gets a side-menu entry and per-block switches (migration 1846, mirror `db/sql/1846_my_day_menu_blocks.sql`). Additive and display only. The key `my_day` joins `nav_item_catalogue` and the side menu under My Work for every active user (menu only: the page and its blocks read with the caller's own rights, and it hides with the Inbox when a role hides it). The `my_day` section of `UiFeatures` and `UiFeaturesPatch` gains `blocks` (`UiMyDay.blocks`: `late`, `due_today`, `awaiting`, `mentions`, `followups`, `plan`; booleans, a missing block is on), saved from Settings > Screens > Interface > My day. No grant, role, permission, visibility or audit change.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
@@ -27760,6 +27761,16 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+        blocks:
+          type: object
+          description: '0.15.1846 (R2-10): which blocks of the My day page show (Settings > Screens > Interface > My day). A missing block is on. Display only: each block still reads with the caller''s own rights.'
+          properties:
+            late: { type: boolean }
+            due_today: { type: boolean }
+            awaiting: { type: boolean }
+            mentions: { type: boolean }
+            followups: { type: boolean }
+            plan: { type: boolean }
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
