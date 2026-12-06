@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, viewFile } from './client';
 import type { Job, Page, TaskDetail } from './types';
 import type { components } from './schema';
@@ -98,6 +98,14 @@ export const useDocuments = (f: DocFilters) =>
   useQuery({
     queryKey: ['documents', f],
     queryFn: () => api.get<Page<DocumentListItem>>('/documents', { query: { ...f, limit: 200 } }).then((r) => r.items),
+  });
+
+/** The site Documents list, cursor-paged: a longer list shows its count and Show more instead of being cut at 200. */
+export const useDocumentsPaged = (f: DocFilters) =>
+  useInfiniteQuery({
+    queryKey: ['documents', 'paged', f], initialPageParam: '',
+    queryFn: ({ pageParam }) => api.get<Page<DocumentListItem>>('/documents', { query: { ...f, limit: 200, cursor: pageParam || undefined } }),
+    getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 
 /** Bulk zip: starts the job, polls it, then downloads the file (audited). Resolves with the downloaded name. */
