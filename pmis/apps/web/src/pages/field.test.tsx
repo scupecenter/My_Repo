@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -94,5 +94,55 @@ describe('Field mode page', () => {
     await pickFirstSite();
     expect(await screen.findByTestId('field-snags')).toBeInTheDocument();
     expect(screen.queryByTestId('field-weather')).toBeNull();
+  });
+});
+
+// GAP2-11: the report is raised on a site of the quality register (the 50000000 id space of the mock), so the task list names one of those sites here.
+const QC_SITE = '50000000-0000-4000-8000-000000000001';
+function qcSiteTask() {
+  const task = { id: '30000000-0000-4000-8000-0000000000a1', site_id: QC_SITE, site_code: 'QC001', name_en: 'Site engineer round', state: 'in_progress', planned_date: null };
+  server.use(http.get('http://localhost/api/v1/me/tasks', () => HttpResponse.json({ items: [task], page: { limit: 100, next_cursor: null } })));
+}
+
+describe('Field snag report (GAP2-11)', () => {
+  it('queues a new snag report and the automatic sync raises it on the site', async () => {
+    await signIn('pm');
+    await enableFieldMode();
+    qcSiteTask();
+    renderApp(<App />, { route: '/field' });
+    await pickFirstSite();
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('field-new-snag'));
+    const panel = await screen.findByTestId('field-new-snag-panel');
+    const typeSel = (await within(panel).findByTestId('field-ns-type')) as HTMLSelectElement;
+    await waitFor(() => expect([...typeSel.options].length).toBeGreaterThan(1));
+    await u.selectOptions(typeSel, [...typeSel.options].find((o) => o.textContent === 'General QC snag')!.value);
+    // a type free of a stream lets the person choose it
+    await u.click(await within(panel).findByTestId('field-ns-scope-TE'));
+    await u.selectOptions(within(panel).getByTestId('field-ns-severity'), 'MAJOR');
+    await u.type(within(panel).getByTestId('field-ns-title'), 'Loose scaffold brace');
+    await u.click(within(panel).getByTestId('field-ns-send'));
+    // the panel closes, and the sync raises the report: the new snag shows in the site list
+    await waitFor(() => expect(screen.queryByTestId('field-new-snag-panel')).toBeNull());
+    expect(await screen.findByText('Loose scaffold brace')).toBeInTheDocument();
+  });
+
+  it('fixes the stream when the chosen type is bound to one stream', async () => {
+    await signIn('pm');
+    await enableFieldMode();
+    renderApp(<App />, { route: '/field' });
+    await pickFirstSite();
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('field-new-snag'));
+    const panel = await screen.findByTestId('field-new-snag-panel');
+    const typeSel = (await within(panel).findByTestId('field-ns-type')) as HTMLSelectElement;
+    await waitFor(() => expect([...typeSel.options].length).toBeGreaterThan(1));
+    await u.selectOptions(typeSel, [...typeSel.options].find((o) => o.textContent === 'Concrete crack')!.value);
+    expect(await within(panel).findByTestId('field-ns-scope-fixed')).toHaveTextContent('CW');
+    expect(within(panel).queryByTestId('field-ns-scope')).toBeNull();
+    // the report cannot be sent without a title and a severity
+    expect(within(panel).getByTestId('field-ns-send')).toBeDisabled();
+    await u.click(within(panel).getByTestId('field-ns-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('field-new-snag-panel')).toBeNull());
   });
 });
