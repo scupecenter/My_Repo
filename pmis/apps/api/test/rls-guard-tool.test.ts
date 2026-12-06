@@ -28,7 +28,7 @@ afterAll(() => {
 
 describe('RLS coverage guard (tools/check-rls.mjs)', () => {
   it('passes when every table has row-level security', () => {
-    const r = run({ '0001_a': 'CREATE TABLE public.alpha (id int);\nALTER TABLE public.alpha ENABLE ROW LEVEL SECURITY;\n' });
+    const r = run({ '0001_a': 'CREATE TABLE public.alpha (id int);\nALTER TABLE public.alpha ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.alpha FORCE ROW LEVEL SECURITY;\n' });
     expect(r.code).toBe(0);
   });
 
@@ -44,7 +44,7 @@ describe('RLS coverage guard (tools/check-rls.mjs)', () => {
   });
 
   it('a later migration that enables security (or drops the table) closes the gap', () => {
-    expect(run({ '0001_a': 'CREATE TABLE gamma (id int);\n', '0002_b': 'ALTER TABLE gamma ENABLE ROW LEVEL SECURITY;\n' }).code).toBe(0);
+    expect(run({ '0001_a': 'CREATE TABLE gamma (id int);\n', '0002_b': 'ALTER TABLE gamma ENABLE ROW LEVEL SECURITY;\nALTER TABLE gamma FORCE ROW LEVEL SECURITY;\n' }).code).toBe(0);
     expect(run({ '0001_a': 'CREATE TABLE delta (id int);\n', '0002_b': 'DROP TABLE delta;\n' }).code).toBe(0);
   });
 
