@@ -203,7 +203,7 @@ The pending list (fixed, plan only — 5 items, not current execution):
 
 | # | Item | When |
 |---|---|---|
-| 1 | Final security review, ASVS level 3 (SEC-ASVS) | end of the build |
+| 1 | OWASP system-wide compliance and security review (SEC-OWASP) | end of the build |
 | 2 | Final tests and end reviews (HOLD-FINAL-TESTS): functional tests; security tests; database tests; performance tests; load test on the real server; penetration test; end reviews | end of the build |
 | 3 | OWASP ZAP automated scan on a local demo copy (HOLD-ZAP) | end of the build, with the final tests |
 | 4 | Live email/SMTP password-reset test after merge (HOLD-EMAIL-RESET-TEST) | end phase, after merge |
@@ -213,13 +213,14 @@ Remaining five plan items — executor detail (items 1-5 above):
 
 Common conditions for all five: start only in the end phase on a frozen final candidate merged on `main`; record the candidate SHA in every report; take/verify a dated backup first; use synthetic/test data unless a step explicitly says otherwise; never put passwords, tokens, reset links or secret values in evidence; log every defect as a separate tracked item, fix it in a ready (non-draft) PR through checks/audit/merge, then retest on the new merged SHA; a candidate change restarts every affected check. No item below is executed, and none is removed from the plan, until its success criteria and evidence are complete and signed off.
 
-1. **Final security review, ASVS level 3 (SEC-ASVS) — one item only.**
-   - Goal: prove every applicable ASVS Level 3 requirement passes on the final merged candidate, or is documented not-applicable with rationale.
+1. **OWASP system-wide compliance and security review (SEC-OWASP) — one item only.**
+   - Decision: Ahmed, 2026-12-06 13:53 EET — the whole system follows OWASP guidelines. This replaces the former standalone ASVS Level 3 plan item; plan count remains 5 and there is no duplicate item. ASVS is OWASP's Application Security Verification Standard, so it is a reference within OWASP guidance, not a separate competing plan item.
+   - Goal: prove the whole final merged system follows applicable OWASP guidelines, or document each non-applicable control with rationale.
    - Prerequisites: build/feature freeze; candidate merged on `main` with recorded SHA and green checks; architecture, data-flow, roles/permissions and deployment configuration available; test accounts for every role; backup taken; final-test/ZAP findings available or run in parallel without changing the candidate mid-review.
-   - Steps: record SHA, scope, environments and exclusions; map every ASVS L3 requirement to applicable/not-applicable with rationale; assess architecture, authentication, session, access control, validation/encoding, cryptography, error handling/logging, data protection, communications, malicious code, business logic, files/resources, API/web service and configuration controls by code/config review plus manual negative tests; verify RLS/grants, least privilege, secrets handling, audit trails and secure defaults directly; log each finding with severity, requirement, reproduction and owner; fix in separate ready PRs (never weaken a control to pass); retest every fix on the new merged SHA and update the matrix.
+   - Steps: record SHA, scope, environments and exclusions; map applicable OWASP guidance (including Top 10, API Security Top 10, ASVS, WSTG and Cheat Sheet Series) to applicable/not-applicable with rationale; assess architecture, authentication, session, access control, validation/encoding, cryptography, error handling/logging, data protection, communications, malicious code, business logic, files/resources, API/web service and configuration controls by code/config review plus manual negative tests; verify RLS/grants, least privilege, secrets handling, audit trails and secure defaults directly; log each finding with severity, affected OWASP guidance/control, reproduction and owner; fix in separate ready PRs (never weaken a control to pass); retest every fix on the new merged SHA and update the matrix.
    - Conditions: read-only review first; no production data or secret values in evidence; no deploy.
-   - Success criteria: 100% of L3 requirements assessed; zero open critical/high findings; every applicable requirement passes; not-applicable items have written rationale; medium/low findings fixed or formally accepted with owner and date.
-   - Evidence: dated ASVS matrix (requirement/result/method/candidate SHA), findings register, retest results and final sign-off note.
+   - Success criteria: 100% of applicable OWASP guidance/controls assessed; zero open critical/high findings; every applicable control passes; not-applicable items have written rationale; medium/low findings fixed or formally accepted with owner and date.
+   - Evidence: dated OWASP compliance matrix (guidance/control/result/method/candidate SHA), findings register, retest results and final sign-off note.
 
 2. **Final tests and end reviews (HOLD-FINAL-TESTS) — one umbrella item; load test and penetration test are subpoints here, not separate plan items.**
    - Goal: prove the complete merged system is functionally correct, secure, data-safe and performant before acceptance.
@@ -247,7 +248,7 @@ Common conditions for all five: start only in the end phase on a frozen final ca
 
 5. **End-of-work review items m102, m109, m111, m112 (HOLD-END-OF-WORK-ITEMS) — one unified item, no duplicate rows.**
    - Goal: close the four end-of-work review points with evidence, or convert any real remaining gap into a tracked execution item.
-   - Prerequisites: build complete, candidate merged with SHA recorded; final-test, ZAP and ASVS results available; source definition/record for each of m102, m109, m111, m112 retrieved and quoted in the review note; owner/reviewer assigned.
+   - Prerequisites: build complete, candidate merged with SHA recorded; final-test, ZAP and OWASP review results available; source definition/record for each of m102, m109, m111, m112 retrieved and quoted in the review note; owner/reviewer assigned.
    - Steps: for each code separately, state its original requirement, scope and acceptance criterion from the source record — if a definition cannot be found, stop that subpoint and escalate for owner clarification, do not invent scope; check the merged system, settings, documents and evidence against that criterion; mark each subpoint pass, fail or not-applicable with rationale; for every fail, create/link one tracked execution item with owner and ready-PR carrier, fix, merge and retest; update documents/settings only through the normal ready-PR route; obtain final owner sign-off for all four.
    - Conditions: one master row only; no silent scope change; no closing on assumption; any new build follows full-features/full-settings, ready PR, checks, audit and merge gates.
    - Success criteria: each of m102, m109, m111, m112 has a written verdict with evidence; zero unresolved fails; converted gaps merged and retested; owner sign-off recorded.
