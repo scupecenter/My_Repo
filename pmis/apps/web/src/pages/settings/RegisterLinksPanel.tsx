@@ -5,7 +5,7 @@ import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue, type RegisterLi
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
 type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | null;
@@ -38,7 +38,7 @@ export function RegisterLinksPanel() {
     <div className="card space-y-3 p-4" data-testid="register-links-panel">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-bold">{t('links.title')}</h2>
-        {q.data?.can_edit && <button type="button" className="btn ms-auto" data-testid="links-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</button>}
+        {q.data?.can_edit && <Button className="ms-auto" data-testid="links-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</Button>}
       </div>
       <p className="text-sm text-mute">{t('links.note')}</p>
       <div className="overflow-x-auto">
@@ -63,7 +63,7 @@ export function RegisterLinksPanel() {
         </table>
       </div>
       {!q.data && <QueryFallback queries={[q]} testid="links-loading" />}
-      {q.data && !links.length && <EmptyState testid="links-empty" title={t('links.empty')} hint={t('links.empty_hint')} action={q.data.can_edit ? <button type="button" className="btn" data-testid="links-empty-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</button> : undefined} />}
+      {q.data && !links.length && <EmptyState testid="links-empty" title={t('links.empty')} hint={t('links.empty_hint')} action={q.data.can_edit ? <Button data-testid="links-empty-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</Button> : undefined} />}
       <FormDialog inline open={dlg?.k === 'flag'} onClose={close} testid="link-flag-dialog" title={t('links.toggle_title')} error={err} busy={save.isPending}
         onSubmit={(reason) => {
           if (dlg?.k !== 'flag') return;
