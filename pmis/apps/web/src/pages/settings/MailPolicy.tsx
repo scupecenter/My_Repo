@@ -1,3 +1,4 @@
+import { useSettingsPageBar } from './SettingsShell';
 import { ShieldAlert } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -16,15 +17,12 @@ interface Draft { enabled: boolean; mode: string; domains: string; kinds: Kinds 
  * Settings, Mail (migration 0364, contract 0.15.261): who may be mailed. A global switch, internal only or internal plus external, the internal domains, and a switch and
  * a mode per notification kind. System Admin only; saving needs a reason and step-up. Off by default for outside addresses; the security lock blocks them while it is on.
  */
-export function MailPolicy() {
+function MailPolicyForm({ cur }: { cur: NonNullable<ReturnType<typeof useMailPolicy>['data']> }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = useMailPolicy(), set = useSetMailPolicy();
+  const set = useSetMailPolicy();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
-  if (q.isError && q.error instanceof ApiError && q.error.status === 403) return null;
-  if (!q.data) return <QueryFallback queries={[q]} testid="mail-policy-loading" />;
-  const cur = q.data;
   const base: Draft = { enabled: cur.enabled, mode: cur.mode, domains: cur.internal_domains.join(', '), kinds: cur.kinds as Kinds };
   const d = draft ?? base;
   const patch = (p: Partial<Draft>) => setDraft({ ...d, ...p });
@@ -33,6 +31,8 @@ export function MailPolicy() {
   const domains = d.domains.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(base);
   const errs = fieldErrors(set.error);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own button
+  const inShell = useSettingsPageBar({ id: 'mp', dirty: dirty, saveDisabled: false, enabled: true, saveTestId: 'mail-policy-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-3 p-4" data-testid="page-mail-policy">
       <h2 className="font-bold">{t('mailPolicy.title')}</h2>
@@ -65,7 +65,7 @@ export function MailPolicy() {
       </ul>
       {Object.keys(errs).map((p) => <p key={p} role="alert" className="text-xs text-lateInk" data-testid={`mp-err${p.replace(/\//g, '-')}`}>{p}: {errs[p]}</p>)}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, enabled: d.enabled, mode: d.mode as 'internal_only' | 'internal_external', internal_domains: domains, kinds: d.kinds as never }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
-      <button className="btn btn-accent" data-testid="mail-policy-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {inShell ? null : <button className="btn btn-accent" data-testid="mail-policy-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="mail-policy-dialog" title={t('mailPolicy.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, reason, enabled: d.enabled, mode: d.mode as 'internal_only' | 'internal_external', internal_domains: domains, kinds: d.kinds as never }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
@@ -75,3 +75,11 @@ export function MailPolicy() {
     </section>
   );
 }
+
+export function MailPolicy() {
+  const q = useMailPolicy();
+  if (q.isError && q.error instanceof ApiError && q.error.status === 403) return null;
+  if (!q.data) return <QueryFallback queries={[q]} testid="mail-policy-loading" />;
+  return <MailPolicyForm cur={q.data} />;
+}
+
