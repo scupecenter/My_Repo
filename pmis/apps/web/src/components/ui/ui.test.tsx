@@ -23,6 +23,18 @@ describe('DS-4 stage 1 primitives', () => {
     expect(screen.getByText('w').className).toBe('chip bg-warnSoft text-warnText');
     expect(screen.getByText('d').className).toBe('chip bg-dangerSoft text-dangerText');
   });
+  it('Button accent priority keeps the accent classes', () => {
+    render(<Button priority="accent">acc</Button>);
+    expect(screen.getByText('acc').className).toBe('btn btn-accent');
+  });
+  it('StatusChip renders a router link or an anchor with the same chip classes', () => {
+    render(<MemoryRouter><StatusChip tone="late" to="/x" data-testid="c1">l</StatusChip><StatusChip tone="wait" href="https://example.com" data-testid="c2">a</StatusChip></MemoryRouter>);
+    expect(screen.getByTestId('c1').tagName).toBe('A');
+    expect(screen.getByTestId('c1')).toHaveAttribute('href', '/x');
+    expect(screen.getByTestId('c1').className).toBe('chip bg-lateBg text-lateInk');
+    expect(screen.getByTestId('c2')).toHaveAttribute('href', 'https://example.com');
+    expect(screen.getByTestId('c2')).toHaveAttribute('data-tone', 'wait');
+  });
   it('Button renders a router link or an anchor with the same classes', () => {
     render(<MemoryRouter><Button to="/somewhere" className="ms-auto">l</Button><Button href="https://example.com" priority="ghost">e</Button></MemoryRouter>);
     const l = screen.getByText('l');
