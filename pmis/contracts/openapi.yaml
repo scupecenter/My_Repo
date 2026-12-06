@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4285 (2026-12-06): FT-28, FT-29, FT-30, sprints, agile reports and cumulative flow (migration 4285, mirror `db/sql/4285_agile_sprints.sql`). Additive. New tables `agile_sprints`, `agile_sprint_items`, `agile_sprint_events`. `GET`/`POST /agile/sprints`, `GET`/`PATCH /agile/sprints/{id}`, `POST /agile/sprints/{id}/transition`, `GET /agile/backlog`, `POST /agile/sprints/{id}/items`, `PATCH`/`DELETE /agile/sprint-items/{id}`, `GET /agile/sprints/{id}/report`, `GET /agile/sprints/{id}/series` (burndown, burnup and cumulative flow per day), `GET /agile/velocity`. `GET`/`PUT /settings/agile` (System Admin, reason, step-up, If-Match, audit `agile_settings_update`). Reading needs the sites view right in the region, writing the sites edit right; the sprint board never writes the workflow task. No permission key is added.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -5138,6 +5139,280 @@ paths:
                       items: { type: array, items: { $ref: '#/components/schemas/WorkflowStep' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /agile/sprints:
+    get:
+      tags: [tasks]
+      operationId: listAgileSprints
+      summary: Sprints, newest first (0.15.4285, FT-28)
+      x-db-path: agile_sprints_list
+      parameters:
+        - { name: region_id, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The sprints of the regions the caller can view.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AgileSprint' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [tasks]
+      operationId: createAgileSprint
+      summary: Plan a sprint (0.15.4285, FT-28)
+      description: Needs the sites edit right in the region (403). Off in Settings or a length over the settings limit is 422. Audit `agile_sprint_created`.
+      x-db-path: agile_sprint_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileSprintInput' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprint' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /agile/sprints/{sprint_id}:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [tasks]
+      operationId: getAgileSprint
+      summary: A sprint and its items (0.15.4285, FT-28)
+      x-db-path: agile_sprint_detail
+      responses:
+        '200':
+          description: The sprint.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprintDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [tasks]
+      operationId: updateAgileSprint
+      summary: Change a sprint's name, goal, dates or capacity (0.15.4285, FT-28)
+      x-db-path: agile_sprint_update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileSprintUpdateInput' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprint' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /agile/sprints/{sprint_id}/transition:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [tasks]
+      operationId: transitionAgileSprint
+      summary: Start, complete or cancel a sprint (0.15.4285, FT-28)
+      description: One active sprint per region (409 `conflict` otherwise). Audited.
+      x-db-path: agile_sprint_transition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileTransitionInput' }
+      responses:
+        '200':
+          description: The sprint.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprint' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /agile/backlog:
+    get:
+      tags: [tasks]
+      operationId: listAgileBacklog
+      summary: Open tasks of a region that are in no sprint (0.15.4285, FT-28)
+      x-db-path: agile_backlog
+      parameters:
+        - { name: region_id, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The backlog, soonest due date first.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AgileBacklogItem' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /agile/sprints/{sprint_id}/items:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [tasks]
+      operationId: addAgileSprintItem
+      summary: Put a task into a planned or active sprint (0.15.4285, FT-28)
+      description: A task is in one live sprint (409). Another region is 422. A scope change after the start is refused when Settings say so. Recorded as a scope-change event.
+      x-db-path: agile_sprint_add_item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileAddItemInput' }
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileItemRef' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /agile/sprint-items/{item_id}:
+    parameters:
+      - { name: item_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [tasks]
+      operationId: setAgileSprintItem
+      summary: Move a sprint item on the board or change its points (0.15.4285, FT-28)
+      description: The board never writes the workflow task. Recorded as an event.
+      x-db-path: agile_sprint_set_item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileSetItemInput' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileItemRef' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [tasks]
+      operationId: removeAgileSprintItem
+      summary: Take an item out of its sprint (0.15.4285, FT-28)
+      x-db-path: agile_sprint_remove_item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithReason' }
+      responses:
+        '200':
+          description: Removed (the task is back in the backlog).
+          content:
+            application/json:
+              schema: { type: object, required: [id, removed], properties: { id: { type: string, format: uuid }, removed: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /agile/sprints/{sprint_id}/report:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [tasks]
+      operationId: getAgileSprintReport
+      summary: The sprint report (0.15.4285, FT-29)
+      x-db-path: agile_sprint_report
+      responses:
+        '200':
+          description: Committed, scope, done, remaining, completion, carried over, scope added and removed after the start, and counts by status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprintReport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /agile/sprints/{sprint_id}/series:
+    parameters:
+      - { name: sprint_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [tasks]
+      operationId: getAgileSprintSeries
+      summary: Burndown, burnup and cumulative flow per day (0.15.4285, FT-29, FT-30)
+      x-db-path: agile_sprint_series
+      responses:
+        '200':
+          description: One row per day of the sprint, rebuilt from the item events.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSprintSeries' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /agile/velocity:
+    get:
+      tags: [tasks]
+      operationId: getAgileVelocity
+      summary: Velocity of the last completed sprints of a region (0.15.4285, FT-29)
+      x-db-path: agile_velocity
+      parameters:
+        - { name: region_id, in: query, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Done points per completed sprint (the settings window) and the average.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileVelocity' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/agile:
+    get:
+      tags: [tasks]
+      operationId: getAgileSettings
+      summary: The sprint settings (0.15.4285)
+      description: Every signed-in user reads them. `can_edit` is true for a System Admin only. On by default.
+      x-db-path: agile_settings_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [tasks]
+      operationId: setAgileSettings
+      summary: Change the sprint settings (System Admin, reason, step-up, If-Match, audited) (0.15.4285)
+      description: System Admin only (403 `action_forbidden` otherwise). Saving what is already in force is 409 `invalid_transition`. Audit action `agile_settings_update` with the before and after.
+      x-step-up: true
+      x-db-path: admin_set_agile_settings
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgileSettingsInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgileSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/comment-threads:
     get:
       tags: [tasks]
@@ -29358,6 +29633,207 @@ components:
           properties:
             enabled: { type: boolean }
             notify_parent_author: { type: boolean }
+    AgileSprint:
+      type: object
+      description: '0.15.4285 (FT-28). One sprint with its totals.'
+      required: [id, name, region_id, starts_on, ends_on, status, items, scope_points, done_points, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        goal: { type: [string, 'null'] }
+        region_id: { type: integer }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
+        status: { type: string, enum: [planned, active, completed, cancelled] }
+        capacity_points: { type: [integer, 'null'] }
+        created_by: { type: string, format: uuid }
+        started_at: { type: [string, 'null'], format: date-time }
+        completed_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        version: { type: integer }
+        items: { type: integer }
+        scope_points: { type: integer }
+        done_points: { type: integer }
+    AgileSprintItem:
+      type: object
+      required: [id, task_id, points, status, site_code, task_code, task_name]
+      properties:
+        id: { type: string, format: uuid }
+        task_id: { type: string, format: uuid }
+        points: { type: integer, minimum: 1, maximum: 100 }
+        status: { type: string, enum: [todo, in_progress, in_review, blocked, done] }
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        site_name: { type: [string, 'null'] }
+        task_code: { type: string }
+        task_name: { type: string }
+        task_name_ar: { type: [string, 'null'] }
+        task_state: { type: string }
+        due_date: { type: [string, 'null'], format: date }
+        holder_id: { type: [string, 'null'], format: uuid }
+        added_at: { type: string, format: date-time }
+    AgileSprintDetail:
+      type: object
+      required: [sprint, items]
+      properties:
+        sprint: { $ref: '#/components/schemas/AgileSprint' }
+        items: { type: array, items: { $ref: '#/components/schemas/AgileSprintItem' } }
+    AgileBacklogItem:
+      type: object
+      required: [task_id, site_code, task_code, task_name, state]
+      properties:
+        task_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        site_name: { type: [string, 'null'] }
+        task_code: { type: string }
+        task_name: { type: string }
+        task_name_ar: { type: [string, 'null'] }
+        state: { type: string }
+        due_date: { type: [string, 'null'], format: date }
+        planned_date: { type: [string, 'null'], format: date }
+        holder_id: { type: [string, 'null'], format: uuid }
+    AgileItemRef:
+      type: object
+      required: [id, sprint_id, task_id]
+      properties:
+        id: { type: string, format: uuid }
+        sprint_id: { type: string, format: uuid }
+        task_id: { type: string, format: uuid }
+        points: { type: integer }
+        status: { type: string }
+    AgileSprintInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [name, region_id, starts_on, ends_on]
+          properties:
+            name: { type: string, minLength: 1, maxLength: 120 }
+            goal: { type: string, maxLength: 1000 }
+            region_id: { type: integer, minimum: 1 }
+            starts_on: { type: string, format: date }
+            ends_on: { type: string, format: date }
+            capacity_points: { type: integer, minimum: 1, maximum: 100000 }
+    AgileSprintUpdateInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          properties:
+            name: { type: string, minLength: 1, maxLength: 120 }
+            goal: { type: [string, 'null'], maxLength: 1000 }
+            starts_on: { type: string, format: date }
+            ends_on: { type: string, format: date }
+            capacity_points: { type: [integer, 'null'], minimum: 1, maximum: 100000 }
+    AgileTransitionInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [to]
+          properties:
+            to: { type: string, enum: [active, completed, cancelled] }
+    AgileAddItemInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [task_id, points]
+          properties:
+            task_id: { type: string, format: uuid }
+            points: { type: integer, minimum: 1, maximum: 100 }
+    AgileSetItemInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          description: Say the new status, the new points, or both.
+          properties:
+            status: { type: string, enum: [todo, in_progress, in_review, blocked, done] }
+            points: { type: integer, minimum: 1, maximum: 100 }
+    AgileSprintReport:
+      type: object
+      required: [sprint, committed_points, scope_points, done_points, remaining_points, completion_pct, done_items, carried_over_items, scope_added_points, scope_removed_points, by_status]
+      properties:
+        sprint: { $ref: '#/components/schemas/AgileSprint' }
+        committed_points: { type: integer, description: The scope present when the sprint started (now, while planned). }
+        scope_points: { type: integer }
+        done_points: { type: integer }
+        remaining_points: { type: integer }
+        completion_pct: { type: number }
+        done_items: { type: integer }
+        carried_over_items: { type: integer, description: Unfinished items of a completed sprint. }
+        scope_added_points: { type: integer, description: Points added after the start. }
+        scope_removed_points: { type: integer, description: Points removed after the start. }
+        by_status:
+          type: object
+          additionalProperties:
+            type: object
+            required: [items, points]
+            properties:
+              items: { type: integer }
+              points: { type: integer }
+    AgileSprintDay:
+      type: object
+      required: [date, scope_points, done_points, remaining_points, todo, in_progress, in_review, blocked, done]
+      properties:
+        date: { type: string, format: date }
+        scope_points: { type: integer }
+        done_points: { type: integer }
+        remaining_points: { type: integer }
+        todo: { type: integer }
+        in_progress: { type: integer }
+        in_review: { type: integer }
+        blocked: { type: integer }
+        done: { type: integer }
+    AgileSprintSeries:
+      type: object
+      required: [sprint_id, days]
+      properties:
+        sprint_id: { type: string, format: uuid }
+        days: { type: array, items: { $ref: '#/components/schemas/AgileSprintDay' } }
+    AgileVelocity:
+      type: object
+      required: [region_id, window, sprints, average_done_points]
+      properties:
+        region_id: { type: integer }
+        window: { type: integer }
+        average_done_points: { type: number }
+        sprints:
+          type: array
+          items:
+            type: object
+            required: [sprint_id, name, done_points]
+            properties:
+              sprint_id: { type: string, format: uuid }
+              name: { type: string }
+              starts_on: { type: string, format: date }
+              ends_on: { type: string, format: date }
+              done_points: { type: integer }
+              done_items: { type: integer }
+              scope_points: { type: integer }
+    AgileSettings:
+      type: object
+      description: '0.15.4285. The setting `agile.sprints` (migration 4285). On by default.'
+      required: [enabled, default_length_days, max_length_days, allow_scope_change_after_start, velocity_window, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: Planning a sprint is accepted. Off refuses new sprints; existing ones read as before. }
+        default_length_days: { type: integer, minimum: 1, maximum: 60, description: The length the planning form starts with. }
+        max_length_days: { type: integer, minimum: 1, maximum: 90, description: The longest sprint accepted. }
+        allow_scope_change_after_start: { type: boolean, description: Items can be added to an active sprint. }
+        velocity_window: { type: integer, minimum: 1, maximum: 24, description: How many completed sprints velocity covers. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    AgileSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, default_length_days, max_length_days, allow_scope_change_after_start, velocity_window]
+          properties:
+            enabled: { type: boolean }
+            default_length_days: { type: integer, minimum: 1, maximum: 60 }
+            max_length_days: { type: integer, minimum: 1, maximum: 90 }
+            allow_scope_change_after_start: { type: boolean }
+            velocity_window: { type: integer, minimum: 1, maximum: 24 }
     CommentReactionInput:
       type: object
       required: [emoji]

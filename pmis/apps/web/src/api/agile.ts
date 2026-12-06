@@ -8,9 +8,15 @@ export interface Sprint {
   items: number; scope_points: number; done_points: number; version: number;
 }
 export interface SprintItem {
-  id: string; task_id: string; points: number; status: string; site_code: string; site_name: string;
+  id: string; task_id: string; points: number; status: string; site_code: string; site_name: string | null;
   task_code: string; task_name: string; task_state: string; due_date: string | null;
 }
+export interface BacklogItem { task_id: string; site_code: string; site_name: string | null; task_code: string; task_name: string; state: string; due_date: string | null }
+export interface AgileSettings {
+  enabled: boolean; default_length_days: number; max_length_days: number; allow_scope_change_after_start: boolean; velocity_window: number;
+  updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean;
+}
+export const ITEM_STATUSES = ['todo', 'in_progress', 'in_review', 'blocked', 'done'] as const;
 export interface SprintDay {
   date: string; scope_points: number; done_points: number; remaining_points: number;
   todo: number; in_progress: number; in_review: number; blocked: number; done: number;
@@ -42,8 +48,39 @@ export const useSprintTransition = () => {
 };
 export const useSprintItemStatus = () => {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { itemId: string; status: string; reason: string }>({
+  return useMutation<unknown, ApiError, { itemId: string; status?: string; points?: number; reason: string }>({
     mutationFn: ({ itemId, ...body }) => api.patch(`/agile/sprint-items/${itemId}`, { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['agile'] }); },
+  });
+};
+export const useAgileSettings = () => useQuery({ queryKey: ['agile-settings'], queryFn: () => api.get<AgileSettings>('/settings/agile'), staleTime: 60_000 });
+export const useSetAgileSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<AgileSettings, ApiError, { version: number; enabled: boolean; default_length_days: number; max_length_days: number; allow_scope_change_after_start: boolean; velocity_window: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/agile', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['agile-settings'] }); void qc.invalidateQueries({ queryKey: ['agile'] }); },
+  });
+};
+export const useBacklog = (regionId: number) =>
+  useQuery({ queryKey: ['agile', 'backlog', regionId], queryFn: () => api.get<{ items: BacklogItem[] }>('/agile/backlog', { query: { region_id: regionId } }) });
+export const useCreateSprint = () => {
+  const qc = useQueryClient();
+  return useMutation<Sprint, ApiError, { name: string; goal?: string; region_id: number; starts_on: string; ends_on: string; capacity_points?: number; reason: string }>({
+    mutationFn: (body) => api.post<Sprint>('/agile/sprints', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['agile'] }); },
+  });
+};
+export const useAddSprintItem = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { sprintId: string; task_id: string; points: number; reason: string }>({
+    mutationFn: ({ sprintId, ...body }) => api.post(`/agile/sprints/${sprintId}/items`, { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['agile'] }); },
+  });
+};
+export const useRemoveSprintItem = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { itemId: string; reason: string }>({
+    mutationFn: ({ itemId, ...body }) => api.del(`/agile/sprint-items/${itemId}`, { body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['agile'] }); },
   });
 };

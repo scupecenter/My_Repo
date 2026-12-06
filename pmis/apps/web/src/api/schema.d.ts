@@ -3153,6 +3153,210 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agile/sprints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sprints, newest first (0.15.4285, FT-28) */
+        get: operations["listAgileSprints"];
+        put?: never;
+        /**
+         * Plan a sprint (0.15.4285, FT-28)
+         * @description Needs the sites edit right in the region (403). Off in Settings or a length over the settings limit is 422. Audit `agile_sprint_created`.
+         */
+        post: operations["createAgileSprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agile/sprints/{sprint_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        /** A sprint and its items (0.15.4285, FT-28) */
+        get: operations["getAgileSprint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a sprint's name, goal, dates or capacity (0.15.4285, FT-28) */
+        patch: operations["updateAgileSprint"];
+        trace?: never;
+    };
+    "/agile/sprints/{sprint_id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start, complete or cancel a sprint (0.15.4285, FT-28)
+         * @description One active sprint per region (409 `conflict` otherwise). Audited.
+         */
+        post: operations["transitionAgileSprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agile/backlog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open tasks of a region that are in no sprint (0.15.4285, FT-28) */
+        get: operations["listAgileBacklog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agile/sprints/{sprint_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a task into a planned or active sprint (0.15.4285, FT-28)
+         * @description A task is in one live sprint (409). Another region is 422. A scope change after the start is refused when Settings say so. Recorded as a scope-change event.
+         */
+        post: operations["addAgileSprintItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agile/sprint-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take an item out of its sprint (0.15.4285, FT-28) */
+        delete: operations["removeAgileSprintItem"];
+        options?: never;
+        head?: never;
+        /**
+         * Move a sprint item on the board or change its points (0.15.4285, FT-28)
+         * @description The board never writes the workflow task. Recorded as an event.
+         */
+        patch: operations["setAgileSprintItem"];
+        trace?: never;
+    };
+    "/agile/sprints/{sprint_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        /** The sprint report (0.15.4285, FT-29) */
+        get: operations["getAgileSprintReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agile/sprints/{sprint_id}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        /** Burndown, burnup and cumulative flow per day (0.15.4285, FT-29, FT-30) */
+        get: operations["getAgileSprintSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agile/velocity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Velocity of the last completed sprints of a region (0.15.4285, FT-29) */
+        get: operations["getAgileVelocity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/agile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sprint settings (0.15.4285)
+         * @description Every signed-in user reads them. `can_edit` is true for a System Admin only. On by default.
+         */
+        get: operations["getAgileSettings"];
+        /**
+         * Change the sprint settings (System Admin, reason, step-up, If-Match, audited) (0.15.4285)
+         * @description System Admin only (403 `action_forbidden` otherwise). Saving what is already in force is 409 `invalid_transition`. Audit action `agile_settings_update` with the before and after.
+         */
+        put: operations["setAgileSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/comment-threads": {
         parameters: {
             query?: never;
@@ -20096,6 +20300,206 @@ export interface components {
         CommentThreadSettingsInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
             notify_parent_author: boolean;
+        };
+        /** @description 0.15.4285 (FT-28). One sprint with its totals. */
+        AgileSprint: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            goal?: string | null;
+            region_id: number;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            /** @enum {string} */
+            status: "planned" | "active" | "completed" | "cancelled";
+            capacity_points?: number | null;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            started_at?: string | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            version: number;
+            items: number;
+            scope_points: number;
+            done_points: number;
+        };
+        AgileSprintItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            task_id: string;
+            points: number;
+            /** @enum {string} */
+            status: "todo" | "in_progress" | "in_review" | "blocked" | "done";
+            /** Format: uuid */
+            site_id?: string;
+            site_code: string;
+            site_name?: string | null;
+            task_code: string;
+            task_name: string;
+            task_name_ar?: string | null;
+            task_state?: string;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: uuid */
+            holder_id?: string | null;
+            /** Format: date-time */
+            added_at?: string;
+        };
+        AgileSprintDetail: {
+            sprint: components["schemas"]["AgileSprint"];
+            items: components["schemas"]["AgileSprintItem"][];
+        };
+        AgileBacklogItem: {
+            /** Format: uuid */
+            task_id: string;
+            /** Format: uuid */
+            site_id?: string;
+            site_code: string;
+            site_name?: string | null;
+            task_code: string;
+            task_name: string;
+            task_name_ar?: string | null;
+            state: string;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: date */
+            planned_date?: string | null;
+            /** Format: uuid */
+            holder_id?: string | null;
+        };
+        AgileItemRef: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sprint_id: string;
+            /** Format: uuid */
+            task_id: string;
+            points?: number;
+            status?: string;
+        };
+        AgileSprintInput: components["schemas"]["WithReason"] & {
+            name: string;
+            goal?: string;
+            region_id: number;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            capacity_points?: number;
+        };
+        AgileSprintUpdateInput: components["schemas"]["WithReason"] & {
+            name?: string;
+            goal?: string | null;
+            /** Format: date */
+            starts_on?: string;
+            /** Format: date */
+            ends_on?: string;
+            capacity_points?: number | null;
+        };
+        AgileTransitionInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            to: "active" | "completed" | "cancelled";
+        };
+        AgileAddItemInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            task_id: string;
+            points: number;
+        };
+        AgileSetItemInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            status?: "todo" | "in_progress" | "in_review" | "blocked" | "done";
+            points?: number;
+        };
+        AgileSprintReport: {
+            sprint: components["schemas"]["AgileSprint"];
+            /** @description The scope present when the sprint started (now */
+            committed_points: number;
+            scope_points: number;
+            done_points: number;
+            remaining_points: number;
+            completion_pct: number;
+            done_items: number;
+            /** @description Unfinished items of a completed sprint. */
+            carried_over_items: number;
+            /** @description Points added after the start. */
+            scope_added_points: number;
+            /** @description Points removed after the start. */
+            scope_removed_points: number;
+            by_status: {
+                [key: string]: {
+                    items: number;
+                    points: number;
+                };
+            };
+        };
+        AgileSprintDay: {
+            /** Format: date */
+            date: string;
+            scope_points: number;
+            done_points: number;
+            remaining_points: number;
+            todo: number;
+            in_progress: number;
+            in_review: number;
+            blocked: number;
+            done: number;
+        };
+        AgileSprintSeries: {
+            /** Format: uuid */
+            sprint_id: string;
+            days: components["schemas"]["AgileSprintDay"][];
+        };
+        AgileVelocity: {
+            region_id: number;
+            window: number;
+            average_done_points: number;
+            sprints: {
+                /** Format: uuid */
+                sprint_id: string;
+                name: string;
+                /** Format: date */
+                starts_on?: string;
+                /** Format: date */
+                ends_on?: string;
+                done_points: number;
+                done_items?: number;
+                scope_points?: number;
+            }[];
+        };
+        /** @description 0.15.4285. The setting `agile.sprints` (migration 4285). On by default. */
+        AgileSettings: {
+            /** @description Planning a sprint is accepted. Off refuses new sprints; existing ones read as before. */
+            enabled: boolean;
+            /** @description The length the planning form starts with. */
+            default_length_days: number;
+            /** @description The longest sprint accepted. */
+            max_length_days: number;
+            /** @description Items can be added to an active sprint. */
+            allow_scope_change_after_start: boolean;
+            /** @description How many completed sprints velocity covers. */
+            velocity_window: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        AgileSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            default_length_days: number;
+            max_length_days: number;
+            allow_scope_change_after_start: boolean;
+            velocity_window: number;
         };
         CommentReactionInput: {
             /**
@@ -37118,6 +37522,393 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listAgileSprints: {
+        parameters: {
+            query?: {
+                region_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sprints of the regions the caller can view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AgileSprint"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createAgileSprint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgileSprintInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileSprint"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAgileSprint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileSprintDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAgileSprint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgileSprintUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileSprint"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionAgileSprint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgileTransitionInput"];
+            };
+        };
+        responses: {
+            /** @description The sprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileSprint"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listAgileBacklog: {
+        parameters: {
+            query: {
+                region_id: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The backlog, soonest due date first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AgileBacklogItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addAgileSprintItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgileAddItemInput"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileItemRef"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeAgileSprintItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Removed (the task is back in the backlog). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        removed: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setAgileSprintItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgileSetItemInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileItemRef"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAgileSprintReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed, scope, done, remaining, completion, carried over, scope added and removed after the start, and counts by status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileSprintReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAgileSprintSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sprint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per day of the sprint, rebuilt from the item events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileSprintSeries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAgileVelocity: {
+        parameters: {
+            query: {
+                region_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done points per completed sprint (the settings window) and the average. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileVelocity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAgileSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setAgileSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgileSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgileSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getCommentThreadSettings: {
