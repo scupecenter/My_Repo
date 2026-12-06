@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of
@@ -46,10 +47,10 @@ export function DisplaySettings() {
       {radio('size', ['sm', 'md', 'lg'] as const, v.size, (x) => setF({ ...v, size: x }), (x) => t(`tstd.size_${x}`))}
       {radio('align', ['start', 'center'] as const, v.align, (x) => setF({ ...v, align: x }), (x) => t(`tstd.align_${x}`))}
       {radio('density', DENSITIES, v.density, (x) => setF({ ...v, density: x }), (x) => t(`table.${x}`))}
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-wrap" checked={v.wrap} onChange={(e) => setF({ ...v, wrap: e.target.checked })} />{t('tstd.display_wrap')}</label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-zebra" checked={v.zebra} onChange={(e) => setF({ ...v, zebra: e.target.checked })} />{t('tstd.display_zebra')}</label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-groupbar" checked={v.groupbar} onChange={(e) => setF({ ...v, groupbar: e.target.checked })} />{t('tstd.display_groupbar')}</label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-rangeedit" checked={v.rangeedit} onChange={(e) => setF({ ...v, rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-wrap" value={(v.wrap) ? 'true' : ''} onChange={(nv) => setF({ ...v, wrap: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-wrap" }} />{t('tstd.display_wrap')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-zebra" value={(v.zebra) ? 'true' : ''} onChange={(nv) => setF({ ...v, zebra: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-zebra" }} />{t('tstd.display_zebra')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-groupbar" value={(v.groupbar) ? 'true' : ''} onChange={(nv) => setF({ ...v, groupbar: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-groupbar" }} />{t('tstd.display_groupbar')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-rangeedit" value={(v.rangeedit) ? 'true' : ''} onChange={(nv) => setF({ ...v, rangeedit: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-rangeedit" }} />{t('tstd.display_rangeedit')}</label>
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (

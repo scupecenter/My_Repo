@@ -8,6 +8,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { DocumentMarksSettings } from './DocumentMarksSettings';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Col = (typeof ARCHIVE_COLUMNS)[number];
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
@@ -40,8 +41,7 @@ export function ArchiveSettings() {
           <ol className="space-y-1">
             {d.order.map((code, i) => (
               <li key={code} className="flex items-center gap-2 text-sm" data-testid={`as-card-${code}`}>
-                <input type="checkbox" aria-label={`${t('as.show')}: ${nameOf(code)}`} data-testid={`as-show-${code}`} checked={!d.hidden.includes(code)}
-                  onChange={(e) => setDraft({ ...d, hidden: e.target.checked ? d.hidden.filter((x) => x !== code) : [...d.hidden, code] })} />
+                <PlainInput type="yes_no" code="field" value={(!d.hidden.includes(code)) ? 'true' : ''} onChange={(nv) => setDraft({ ...d, hidden: (nv === 'true') ? d.hidden.filter((x) => x !== code) : [...d.hidden, code] })} extra={{ 'aria-label': `${t('as.show')}: ${nameOf(code)}`, testid: `as-show-${code}` }} />
                 <span className="mono w-28">{code}</span><span className="flex-1">{nameOf(code)}</span>
                 <button type="button" className="btn px-1.5 py-0.5" aria-label={t('as.up')} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
                 <button type="button" className="btn px-1.5 py-0.5" aria-label={t('as.down')} disabled={i === d.order.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
@@ -52,13 +52,12 @@ export function ArchiveSettings() {
       <fieldset className="card p-3"><legend className="px-1 font-semibold">{t('as.columns')}</legend>
         <div className="flex flex-wrap gap-3">
           {ARCHIVE_COLUMNS.map((c) => (
-            <label key={c} className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid={`as-col-${c}`} checked={d.cols.includes(c)}
-              onChange={(e) => setDraft({ ...d, cols: e.target.checked ? ARCHIVE_COLUMNS.filter((x) => x === c || d.cols.includes(x)) : d.cols.filter((x) => x !== c) })} />{t(`lib.col.${c}`)}</label>
+            <label key={c} className="flex items-center gap-1 text-sm"><PlainInput type="yes_no" code="field" value={(d.cols.includes(c)) ? 'true' : ''} onChange={(nv) => setDraft({ ...d, cols: (nv === 'true') ? ARCHIVE_COLUMNS.filter((x) => x === c || d.cols.includes(x)) : d.cols.filter((x) => x !== c) })} extra={{ testid: `as-col-${c}` }} />{t(`lib.col.${c}`)}</label>
           ))}
         </div>
       </fieldset>
       <DocumentMarksSettings types={known.map((c) => ({ code: c.doc_code, name: nameOf(c.doc_code) }))} />
-      <label className="block max-w-xs text-sm font-semibold">{t('as.zip_limit')}<input type="number" min={1} max={5000} className="input mt-1 w-full" data-testid="as-zip" value={d.zip} onChange={(e) => setDraft({ ...d, zip: e.target.value })} /></label>
+      <label className="block max-w-xs text-sm font-semibold">{t('as.zip_limit')}<PlainInput type="number" code="as-zip" value={String((d.zip) ?? '')} onChange={(nv) => setDraft({ ...d, zip: nv })} extra={{ min: 1, max: 5000, className: "input mt-1 w-full", testid: "as-zip" }} /></label>
       <UnsavedGuard scope="settings" dirty={!!draft && valid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ hidden: d.hidden, order: d.order, default_columns: d.cols, zip_limit: zip, reason, version: s.data!.version }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <button type="button" className="btn btn-primary" data-testid="as-save" disabled={!valid || !draft} onClick={() => setSaving(true)}>{t('as.save')}</button>
       <FormDialog open={saving} onClose={() => setSaving(false)} title={t('as.title')} testid="as-save-dialog" busy={save.isPending} error={save.isError ? errText(save.error) : null}

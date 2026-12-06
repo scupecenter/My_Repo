@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P10, migration 1074): one Compare with period for all dashboard cards. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_compare_all). Display only.
@@ -29,11 +30,11 @@ export function DashCompareAllSettings() {
     <section className="card space-y-3 p-4" data-testid="page-dca">
       <div><h2 className="font-bold">{t('dca.title')}</h2><p className="text-sm text-mute">{t('dca.note')}</p></div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dca-all-cards" checked={v.all_cards} onChange={(e) => setF({ ...v, all_cards: e.target.checked })} />
+        <PlainInput type="yes_no" code="dca-all-cards" value={(v.all_cards) ? 'true' : ''} onChange={(nv) => setF({ ...v, all_cards: (nv === 'true') })} disabled={!can} extra={{ testid: "dca-all-cards" }} />
         {t('dca.all_cards')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dca-remember" checked={v.remember} onChange={(e) => setF({ ...v, remember: e.target.checked })} />
+        <PlainInput type="yes_no" code="dca-remember" value={(v.remember) ? 'true' : ''} onChange={(nv) => setF({ ...v, remember: (nv === 'true') })} disabled={!can} extra={{ testid: "dca-remember" }} />
         {t('dca.remember')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_compare_all/all_cards" />

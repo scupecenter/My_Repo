@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P9, migration 1073): a default filter per user on the dashboard. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_default_filter). Display only.
@@ -29,11 +30,11 @@ export function DashDefaultFilterSettings() {
     <section className="card space-y-3 p-4" data-testid="page-ddf">
       <div><h2 className="font-bold">{t('ddf.title')}</h2><p className="text-sm text-mute">{t('ddf.note')}</p></div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="ddf-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
+        <PlainInput type="yes_no" code="ddf-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setF({ ...v, enabled: (nv === 'true') })} disabled={!can} extra={{ testid: "ddf-enabled" }} />
         {t('ddf.enabled')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="ddf-banner" checked={v.banner} onChange={(e) => setF({ ...v, banner: e.target.checked })} />
+        <PlainInput type="yes_no" code="ddf-banner" value={(v.banner) ? 'true' : ''} onChange={(nv) => setF({ ...v, banner: (nv === 'true') })} disabled={!can} extra={{ testid: "ddf-banner" }} />
         {t('ddf.banner')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_default_filter/enabled" />

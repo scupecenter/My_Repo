@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Alerts > Comment threads, second card (N-062, migration 1049): whether a resolved thread is shown collapsed and whether a comment list opens on the
@@ -30,11 +31,11 @@ export function DashPrintSettings() {
     <section className="card space-y-3 p-4" data-testid="page-dpr">
       <div><h2 className="font-bold">{t('dpr.title')}</h2><p className="text-sm text-mute">{t('dpr.note')}</p></div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dpr-filter-header" checked={v.filter_header} onChange={(e) => setF({ ...v, filter_header: e.target.checked })} />
+        <PlainInput type="yes_no" code="dpr-filter-header" value={(v.filter_header) ? 'true' : ''} onChange={(nv) => setF({ ...v, filter_header: (nv === 'true') })} disabled={!can} extra={{ testid: "dpr-filter-header" }} />
         {t('dpr.filter_header')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dpr-card-csv" checked={v.card_csv} onChange={(e) => setF({ ...v, card_csv: e.target.checked })} />
+        <PlainInput type="yes_no" code="dpr-card-csv" value={(v.card_csv) ? 'true' : ''} onChange={(nv) => setF({ ...v, card_csv: (nv === 'true') })} disabled={!can} extra={{ testid: "dpr-card-csv" }} />
         {t('dpr.card_csv')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_print/filter_header" />

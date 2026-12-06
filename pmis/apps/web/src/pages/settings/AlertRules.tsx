@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings, Alerts, Rules (admin only): the generic if/then alert rules (contract 0.15.242, migration 0342; item 13 of the 2026-11-27
@@ -161,7 +162,7 @@ export function AlertRules() {
           <legend className="text-sm font-semibold">{v.id ? t('alertRules.edit') : t('alertRules.new')}</legend>
           <div className="flex flex-wrap gap-3">
             <label className="text-sm font-semibold">{t('alertRules.code')}
-              <input className="input mt-1 font-normal" data-testid="ar-code" value={v.code} disabled={v.id !== null} onChange={(e) => setF({ ...v, code: e.target.value })} /></label>
+              <PlainInput type="text" code="ar-code" value={v.code} onChange={(nv) => setF({ ...v, code: nv })} disabled={v.id !== null} extra={{ className: "input mt-1 font-normal", testid: "ar-code" }} /></label>
             <label className="text-sm font-semibold">{t('alertRules.kind')}
               <select className="input mt-1 font-normal" data-testid="ar-kind" value={v.kind} disabled={v.id !== null}
                 onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'stuck_site' ? '14' : e.target.value === 'dlp_ending' ? '30' : '7' })}>
@@ -188,9 +189,9 @@ export function AlertRules() {
                   {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}
                 </select></label>
               <label className="text-sm font-semibold">{t('alertRules.state')}
-                <input className="input mt-1 w-36 font-normal" data-testid="ar-state" value={v.state} onChange={(e) => setF({ ...v, state: e.target.value })} /></label>
+                <PlainInput type="text" code="ar-state" value={v.state} onChange={(nv) => setF({ ...v, state: nv })} extra={{ className: "input mt-1 w-36 font-normal", testid: "ar-state" }} /></label>
               <label className="text-sm font-semibold">{t('alertRules.days')}
-                <input type="number" min={1} max={3650} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-days" value={String((v.days) ?? '')} onChange={(nv) => setF({ ...v, days: nv })} extra={{ min: 1, max: 3650, className: "input mt-1 w-28 font-normal", testid: "ar-days" }} /></label>
             </div>
           )}
           {v.kind === 'date_approaching' && (
@@ -206,21 +207,21 @@ export function AlertRules() {
                   {(catalogue.date_fields ?? []).filter((d) => d.register_key === v.register_key).map((d) => <option key={d.code} value={d.code}>{i18n.language === 'ar' && d.label_ar ? d.label_ar : d.label_en}</option>)}
                 </select></label>
               <label className="text-sm font-semibold">{t('alertRules.days_before')}
-                <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-days" value={String((v.days) ?? '')} onChange={(nv) => setF({ ...v, days: nv })} extra={{ min: 0, max: 365, className: "input mt-1 w-28 font-normal", testid: "ar-days" }} /></label>
             </div>
           )}
           {(v.kind === 'advance_unsettled' || v.kind === 'invoice_due_soon') && (
             <label className="block text-sm font-semibold">{t('alertRules.days')}
-              <input type="number" min={v.kind === 'advance_unsettled' ? 1 : 0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" placeholder={v.kind === 'advance_unsettled' ? t('alertRules.days_hub') : '7'} value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+              <PlainInput type="number" code="ar-days" value={String((v.days) ?? '')} onChange={(nv) => setF({ ...v, days: nv })} extra={{ min: v.kind === 'advance_unsettled' ? 1 : 0, max: 365, className: "input mt-1 w-28 font-normal", testid: "ar-days", placeholder: v.kind === 'advance_unsettled' ? t('alertRules.days_hub') : '7' }} /></label>
           )}
           {v.kind === 'sla_breach' && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold" title={t('alertRules.party_type_hint')}>{t('alertRules.party_type')}
-                <input className="input mt-1 w-44 font-normal" dir="ltr" data-testid="ar-party-type" placeholder={t('alertRules.any_party')} value={v.party_type} onChange={(e) => setF({ ...v, party_type: e.target.value })} /></label>
+                <PlainInput type="text" code="ar-party-type" value={v.party_type} onChange={(nv) => setF({ ...v, party_type: nv })} extra={{ className: "input mt-1 w-44 font-normal", dir: "ltr", testid: "ar-party-type", placeholder: t('alertRules.any_party') }} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.min_late_days_hint')}>{t('alertRules.min_late_days')}
-                <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-late-days" value={v.min_late_days} onChange={(e) => setF({ ...v, min_late_days: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-min-late-days" value={String((v.min_late_days) ?? '')} onChange={(nv) => setF({ ...v, min_late_days: nv })} extra={{ min: 1, max: 100000, className: "input mt-1 w-28 font-normal", testid: "ar-min-late-days" }} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.min_snags_hint')}>{t('alertRules.min_snags')}
-                <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-snags" value={v.min_snags} onChange={(e) => setF({ ...v, min_snags: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-min-snags" value={String((v.min_snags) ?? '')} onChange={(nv) => setF({ ...v, min_snags: nv })} extra={{ min: 1, max: 100000, className: "input mt-1 w-28 font-normal", testid: "ar-min-snags" }} /></label>
             </div>
           )}
           {(v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (
@@ -232,29 +233,29 @@ export function AlertRules() {
                 </select></label>
               {v.register_key !== '' && (
                 <label className="text-sm font-semibold">{t('alertRules.field_code')}
-                  <input className="input mt-1 w-44 font-normal" dir="ltr" data-testid="ar-field-code" value={v.field_code} onChange={(e) => setF({ ...v, field_code: e.target.value })} /></label>
+                  <PlainInput type="text" code="ar-field-code" value={v.field_code} onChange={(nv) => setF({ ...v, field_code: nv })} extra={{ className: "input mt-1 w-44 font-normal", dir: "ltr", testid: "ar-field-code" }} /></label>
               )}
               <label className="text-sm font-semibold">{t('alertRules.min_rows')}
-                <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-rows" value={v.min_rows} onChange={(e) => setF({ ...v, min_rows: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-min-rows" value={String((v.min_rows) ?? '')} onChange={(nv) => setF({ ...v, min_rows: nv })} extra={{ min: 1, max: 100000, className: "input mt-1 w-28 font-normal", testid: "ar-min-rows" }} /></label>
             </div>
           )}
           {v.kind === 'stock_below_reorder' && (
             <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" data-testid="ar-draft-pr" checked={v.draft_pr} onChange={(e) => setF({ ...v, draft_pr: e.target.checked })} />
+              <PlainInput type="yes_no" code="ar-draft-pr" value={(v.draft_pr) ? 'true' : ''} onChange={(nv) => setF({ ...v, draft_pr: (nv === 'true') })} extra={{ className: "mt-1", testid: "ar-draft-pr" }} />
               <span><span className="font-semibold">{t('alertRules.draft_pr')}</span><span className="block text-xs text-mute">{t('alertRules.draft_pr_help')}</span></span>
             </label>
           )}
           {v.kind === 'region_progress_drop' && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold" title={t('alertRules.points_hint')}>{t('alertRules.points')}
-                <input type="number" min={0.1} max={100} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-points" value={v.points} onChange={(e) => setF({ ...v, points: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-points" value={String((v.points) ?? '')} onChange={(nv) => setF({ ...v, points: nv })} extra={{ min: 0.1, max: 100, step: "any", className: "input mt-1 w-28 font-normal", testid: "ar-points" }} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.window_hint')}>{t('alertRules.window_days')}
-                <input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-days" value={String((v.days) ?? '')} onChange={(nv) => setF({ ...v, days: nv })} extra={{ min: 1, max: 90, className: "input mt-1 w-28 font-normal", testid: "ar-days" }} /></label>
             </div>
           )}
           {v.kind === 'dlp_ending' && (
             <label className="block text-sm font-semibold" title={t('alertRules.dlp_hint')}>{t('alertRules.dlp_days')}
-              <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+              <PlainInput type="number" code="ar-days" value={String((v.days) ?? '')} onChange={(nv) => setF({ ...v, days: nv })} extra={{ min: 0, max: 365, className: "input mt-1 w-28 font-normal", testid: "ar-days" }} /></label>
           )}
           {v.kind === 'result_failed' && (
             <div className="flex flex-wrap gap-3">
@@ -264,20 +265,20 @@ export function AlertRules() {
                   {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}
                 </select></label>
               <label className="text-sm font-semibold">{t('alertRules.result_field')}
-                <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-field-code" value={v.field_code} onChange={(e) => setF({ ...v, field_code: e.target.value })} /></label>
+                <PlainInput type="text" code="ar-field-code" value={v.field_code} onChange={(nv) => setF({ ...v, field_code: nv })} extra={{ className: "input mt-1 w-40 font-normal", dir: "ltr", testid: "ar-field-code" }} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.fail_values_hint')}>{t('alertRules.fail_values')}
-                <input className="input mt-1 w-48 font-normal" dir="ltr" data-testid="ar-fail-values" value={v.fail_values} onChange={(e) => setF({ ...v, fail_values: e.target.value })} /></label>
+                <PlainInput type="text" code="ar-fail-values" value={v.fail_values} onChange={(nv) => setF({ ...v, fail_values: nv })} extra={{ className: "input mt-1 w-48 font-normal", dir: "ltr", testid: "ar-fail-values" }} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.snag_field_hint')}>{t('alertRules.snag_field')}
-                <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-snag-field" value={v.snag_field} onChange={(e) => setF({ ...v, snag_field: e.target.value })} /></label>
+                <PlainInput type="text" code="ar-snag-field" value={v.snag_field} onChange={(nv) => setF({ ...v, snag_field: nv })} extra={{ className: "input mt-1 w-40 font-normal", dir: "ltr", testid: "ar-snag-field" }} /></label>
               <div className="basis-full" data-testid="ar-auto-snag-box">
                 <label className="flex items-center gap-2 text-sm font-semibold" title={t('alertRules.auto_snag_hint')}>
-                  <input type="checkbox" data-testid="ar-auto-snag" checked={v.auto_snag} onChange={(e) => setF({ ...v, auto_snag: e.target.checked })} />{t('alertRules.auto_snag')}</label>
+                  <PlainInput type="yes_no" code="ar-auto-snag" value={(v.auto_snag) ? 'true' : ''} onChange={(nv) => setF({ ...v, auto_snag: (nv === 'true') })} extra={{ testid: "ar-auto-snag" }} />{t('alertRules.auto_snag')}</label>
                 {v.auto_snag && (
                   <div className="mt-2 flex flex-wrap gap-3">
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_type')}
-                      <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-as-type" value={v.as_type} onChange={(e) => setF({ ...v, as_type: e.target.value })} /></label>
+                      <PlainInput type="text" code="ar-as-type" value={v.as_type} onChange={(nv) => setF({ ...v, as_type: nv })} extra={{ className: "input mt-1 w-40 font-normal", dir: "ltr", testid: "ar-as-type" }} /></label>
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_severity')}
-                      <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-as-severity" value={v.as_severity} onChange={(e) => setF({ ...v, as_severity: e.target.value })} /></label>
+                      <PlainInput type="text" code="ar-as-severity" value={v.as_severity} onChange={(nv) => setF({ ...v, as_severity: nv })} extra={{ className: "input mt-1 w-40 font-normal", dir: "ltr", testid: "ar-as-severity" }} /></label>
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_scope')}
                       <select className="input mt-1 font-normal" data-testid="ar-as-scope" value={v.as_scope} onChange={(e) => setF({ ...v, as_scope: e.target.value })}>
                         <option value="CW">CW</option><option value="TE">TE</option></select></label>
@@ -289,16 +290,16 @@ export function AlertRules() {
           )}
           {v.kind === 'stuck_site' && (
             <label className="block text-sm font-semibold" title={t('alertRules.idle_hint')}>{t('alertRules.idle_days')}
-              <input type="number" min={1} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+              <PlainInput type="number" code="ar-days" value={String((v.days) ?? '')} onChange={(nv) => setF({ ...v, days: nv })} extra={{ min: 1, max: 365, className: "input mt-1 w-28 font-normal", testid: "ar-days" }} /></label>
           )}
           {v.kind === 'contractor_rejection_spike' && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold" title={t('alertRules.window_hint')}>{t('alertRules.window_days')}
-                <input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-days" value={String((v.days) ?? '')} onChange={(nv) => setF({ ...v, days: nv })} extra={{ min: 1, max: 90, className: "input mt-1 w-28 font-normal", testid: "ar-days" }} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.min_rej_hint')}>{t('alertRules.min_rej')}
-                <input type="number" min={1} max={1000} className="input mt-1 w-28 font-normal" data-testid="ar-min-rej" value={v.min_rej} onChange={(e) => setF({ ...v, min_rej: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-min-rej" value={String((v.min_rej) ?? '')} onChange={(nv) => setF({ ...v, min_rej: nv })} extra={{ min: 1, max: 1000, className: "input mt-1 w-28 font-normal", testid: "ar-min-rej" }} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.factor_hint')}>{t('alertRules.factor')}
-                <input type="number" min={1} max={100} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-factor" value={v.factor} onChange={(e) => setF({ ...v, factor: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-factor" value={String((v.factor) ?? '')} onChange={(nv) => setF({ ...v, factor: nv })} extra={{ min: 1, max: 100, step: "any", className: "input mt-1 w-28 font-normal", testid: "ar-factor" }} /></label>
             </div>
           )}
           {v.kind === 'kpi_threshold' && (
@@ -314,27 +315,27 @@ export function AlertRules() {
                   <option value="below">{t('alertRules.op_below')}</option>
                 </select></label>
               <label className="text-sm font-semibold">{t('alertRules.value')}
-                <input type="number" min={0} max={100000} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-value" value={v.value} onChange={(e) => setF({ ...v, value: e.target.value })} /></label>
+                <PlainInput type="number" code="ar-value" value={String((v.value) ?? '')} onChange={(nv) => setF({ ...v, value: nv })} extra={{ min: 0, max: 100000, step: "any", className: "input mt-1 w-28 font-normal", testid: "ar-value" }} /></label>
             </div>
           )}
           {kindDef && <p className="text-xs text-mute">{t(`alertRules.kind_${v.kind}_help`)}</p>}
           <div className="grid gap-3 md:grid-cols-2">
             <label className="text-sm font-semibold">{t('alertRules.title_en')}
-              <input className="input mt-1 font-normal" data-testid="ar-title_en" dir="ltr" value={v.title_en} onChange={(e) => setF({ ...v, title_en: e.target.value })} /></label>
+              <PlainInput type="text" code="ar-title_en" value={v.title_en} onChange={(nv) => setF({ ...v, title_en: nv })} extra={{ className: "input mt-1 font-normal", testid: "ar-title_en", dir: "ltr" }} /></label>
             <label className="text-sm font-semibold">{t('alertRules.title_ar')}
-              <input className="input mt-1 font-normal" data-testid="ar-title_ar" dir="rtl" value={v.title_ar} onChange={(e) => setF({ ...v, title_ar: e.target.value })} /></label>
+              <PlainInput type="text" code="ar-title_ar" value={v.title_ar} onChange={(nv) => setF({ ...v, title_ar: nv })} extra={{ className: "input mt-1 font-normal", testid: "ar-title_ar", dir: "rtl" }} /></label>
             <label className="text-sm font-semibold">{t('alertRules.body_en')}
-              <textarea className="input mt-1 font-normal" rows={2} data-testid="ar-body_en" dir="ltr" value={v.body_en} onChange={(e) => setF({ ...v, body_en: e.target.value })} /></label>
+              <PlainInput type="longtext" code="ar-body_en" value={v.body_en} onChange={(nv) => setF({ ...v, body_en: nv })} extra={{ className: "input mt-1 font-normal", rows: 2, testid: "ar-body_en", dir: "ltr" }} /></label>
             <label className="text-sm font-semibold">{t('alertRules.body_ar')}
-              <textarea className="input mt-1 font-normal" rows={2} data-testid="ar-body_ar" dir="rtl" value={v.body_ar} onChange={(e) => setF({ ...v, body_ar: e.target.value })} /></label>
+              <PlainInput type="longtext" code="ar-body_ar" value={v.body_ar} onChange={(nv) => setF({ ...v, body_ar: nv })} extra={{ className: "input mt-1 font-normal", rows: 2, testid: "ar-body_ar", dir: "rtl" }} /></label>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-sm font-semibold">{t('alertRules.link')}
-              <input className="input mt-1 w-64 font-normal" data-testid="ar-link" dir="ltr" placeholder="/registers/issues" value={v.link} onChange={(e) => setF({ ...v, link: e.target.value })} /></label>
+              <PlainInput type="text" code="ar-link" value={v.link} onChange={(nv) => setF({ ...v, link: nv })} extra={{ className: "input mt-1 w-64 font-normal", testid: "ar-link", dir: "ltr", placeholder: "/registers/issues" }} /></label>
             <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="ar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('alertRules.enabled')}</label>
+              <PlainInput type="yes_no" code="ar-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setF({ ...v, enabled: (nv === 'true') })} extra={{ testid: "ar-enabled" }} />{t('alertRules.enabled')}</label>
             <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="ar-locked" checked={v.locked} onChange={(e) => setF({ ...v, locked: e.target.checked })} />{t('alertRules.locked')}</label>
+              <PlainInput type="yes_no" code="ar-locked" value={(v.locked) ? 'true' : ''} onChange={(nv) => setF({ ...v, locked: (nv === 'true') })} extra={{ testid: "ar-locked" }} />{t('alertRules.locked')}</label>
           </div>
           {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">
