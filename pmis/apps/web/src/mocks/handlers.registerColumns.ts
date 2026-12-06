@@ -9,6 +9,7 @@ import type {
 import { stepUpValid, viewer } from "./db";
 import { guard, problem, stepUp } from "./handlers";
 import { REGISTER_DEFS } from "./registersData";
+import { SITE_FIELD_ID, SITE_FIELD_USED_ID } from "./handlers.siteColumns";
 
 /**
  * Contract 0.15.15: the columns, sections and name of a register, as admin_reg_field_save, admin_reg_field_delete, admin_reg_fields_order, admin_reg_section_save
@@ -121,7 +122,46 @@ const impactOf = (c: RegisterColumn, to?: string): RegisterColumnImpact => ({
   conversion: to ? conversion(c, to) : null,
 });
 
+/** UX-4 (migration 4760, contract 0.15.1004): the show-if rules of the Site Master columns (by order) and the site custom fields (by id, served by code). Synthetic, per session. */
+const SHOW_IF_MASTER: Record<string, unknown> = {};
+const SHOW_IF_CUSTOM: Record<string, unknown> = {};
+const SHOW_IF_CODE: Record<string, string> = { [SITE_FIELD_ID]: "tower_owner", [SITE_FIELD_USED_ID]: "near_airport" };
+const showIfVersion: Record<string, number> = {};
+const showIfSiteHandlers = [
+  http.get(`${B}/show-if`, () => {
+    const g = guard();
+    if (g) return g;
+    return HttpResponse.json({ master: SHOW_IF_MASTER, custom: SHOW_IF_CUSTOM });
+  }),
+  http.put(`${B}/show-if/master/:ord`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const ord = String(params.ord);
+    if (!/^[0-9]{1,4}$/.test(ord)) return problem(404, "not_found", "No such Site Master column.");
+    const b = (await request.json()) as { rule?: unknown; reason?: string };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    if (b.rule) SHOW_IF_MASTER[ord] = b.rule;
+    else delete SHOW_IF_MASTER[ord];
+    showIfVersion[`m${ord}`] = (showIfVersion[`m${ord}`] ?? 1) + 1;
+    return HttpResponse.json({ ord: Number(ord), version: showIfVersion[`m${ord}`], show_if: b.rule ?? null });
+  }),
+  http.put(`${B}/show-if/custom/:id`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const code = SHOW_IF_CODE[String(params.id)];
+    if (!code) return problem(404, "not_found", "No such site custom field.");
+    const b = (await request.json()) as { rule?: unknown; reason?: string };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    if (b.rule) SHOW_IF_CUSTOM[code] = b.rule;
+    else delete SHOW_IF_CUSTOM[code];
+    showIfVersion[`c${code}`] = (showIfVersion[`c${code}`] ?? 1) + 1;
+    return HttpResponse.json({ id: String(params.id), code, version: showIfVersion[`c${code}`], show_if: b.rule ?? null });
+  }),
+];
 export const registerColumnHandlers = [
+  ...showIfSiteHandlers,
   http.get(`${B}/registers/:key/fields`, ({ params }) => {
     const g = guard();
     if (g) return g;

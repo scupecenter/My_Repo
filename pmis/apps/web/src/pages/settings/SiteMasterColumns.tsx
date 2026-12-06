@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SiteShowIf } from './SiteShowIf';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { SITE_MASTER_MOVABLE_MENUS, useSetSiteMasterColumnSections, useSiteMasterSections } from '@/api/siteMaster';
@@ -111,6 +112,7 @@ export function SiteMasterColumns() {
           ))}
         </fieldset>
       </FormDialog>
+      <SiteShowIf columns={columns} />
     </div>
   );
 }

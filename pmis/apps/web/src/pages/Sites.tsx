@@ -9,6 +9,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
+import { roleCodesOf, useShowIfRules } from '@/api/showIfRules';
+import { showIfHolds } from '@/lib/showIf';
 import { downloadTemplate, useTemplates } from '@/api/registers';
 import { useRegions, useSiteCounts, useSites, useStageCodes, useStreams, useViews } from '@/api/sites';
 import { batchPath } from '@/api/types';
@@ -107,7 +109,21 @@ export function Sites() {
   const gridPages = gridRowsQ.data?.pages ?? [];
   const gridTotal = gridPages[0]?.total;
   const gridFiltered = gridPages[0]?.filtered;
-  const gridRows = gridPages.flatMap((p) => p.rows);
+  // UX-4 (display only): a Master value whose column has a show-if rule that does not hold for the row (other columns of the row, the viewer's roles) shows blank in every Master view.
+  const ruleQ = useShowIfRules(true).data;
+  const meForRules = useMe(true).data;
+  const viewerRolesKey = roleCodesOf(meForRules).join('|');
+  const gridRows = useMemo(() => {
+    const rows = gridPages.flatMap((p) => p.rows);
+    const rules = Object.entries(ruleQ?.master ?? {});
+    if (!rules.length) return rows;
+    const roles = viewerRolesKey ? viewerRolesKey.split('|') : [];
+    return rows.map((r) => {
+      let values = r.values;
+      for (const [ord, rule] of rules) if (values?.[ord] != null && !showIfHolds(rule, { data: r.values ?? {}, state: 'new', roles })) values = { ...values, [ord]: null };
+      return values === r.values ? r : { ...r, values };
+    });
+  }, [gridRowsQ.data, ruleQ, viewerRolesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Stable identity per fetched page: SiteMasterGrid reports its selection from an effect keyed on `rows`, so a new array on every render loops forever.
   const grid360Rows = useMemo(() => gridRows.map((r) => ({ id: r.site_id, site_code: r.site_code, row_no: r.row_no, values: r.values, cells: r.cells })), [gridRowsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [siteIdsDraft, setSiteIdsDraft] = useState(() => (sp.get('site_code') ?? '').split(',').join('\n'));
