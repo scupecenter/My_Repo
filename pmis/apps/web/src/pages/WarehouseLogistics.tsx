@@ -133,7 +133,7 @@ export function SupplierReturns() {
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
           onSubmit={(reason) => create.mutate({ item_id: f.item_id, qty: Number(f.qty), supplier: f.supplier.trim(), reason, ...(f.party ? { supplier_party_id: f.party } : {}), ...(f.movement ? { movement_id: f.movement } : {}) }, { onSuccess: () => { toast(t('wh.rma_saved'), 'ok'); setAdd(false); }, onError: (e) => setErr(errText(e, t)) })}>
           <label className="block text-sm font-semibold">{t('wh.code')}
-            <Select className="input mt-1 font-normal" data-testid="wh-rma-item" value={f.item_id} onChange={(e) => setF({ ...f, item_id: e.target.value })}>
+            <Select className="input mt-1 font-normal" data-testid="wh-rma-item" value={f.item_id} onChange={(e) => pickItem(e.target.value)}>
               <option value="" />{items.map((s) => <option key={s.item_id} value={s.item_id}>{s.item_code} ({s.quarantine})</option>)}
             </Select></label>
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}

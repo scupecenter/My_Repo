@@ -156,7 +156,12 @@
     "tab_snags": "Snags",
     "tab_queue": "Queue",
     "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?",
-    "photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each."
+    "photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.",
+    "weather_title": "Weather and access",
+    "weather_none": "No forecast for this site yet.",
+    "weather_failed": "The forecast could not be read.",
+    "w_good": "Good",
+    "w_poor": "Poor access"
   },
   "fps": {
     "show_distance": "Show the distance to each site and offer Nearest first",
@@ -230,7 +235,16 @@
     "coords_all_good": "All live sites have valid coordinates.",
     "coords_more_one": "and {{count}} more site",
     "coords_more_other": "and {{count}} more sites",
-    "coords_error": "The coordinates check could not be loaded."
+    "coords_error": "The coordinates check could not be loaded.",
+    "weather_title": "Weather and access window",
+    "weather_note": "A weather and access note on the field screen. Off: nothing is shown. Manual: the office writes the note itself. Forecast: the days of the chosen site from the forecast of the weather overlay (Settings > Screens > Weather).",
+    "weather_mode": "Weather note",
+    "weather_mode_off": "Off",
+    "weather_mode_manual": "Manual note (written by the office)",
+    "weather_mode_forecast": "Forecast (from the weather overlay)",
+    "weather_external": "The forecast is the one the server already keeps for the weather overlay. Nothing is sent from the browser to a weather service. It shows only while the weather overlay is on (Settings > Screens > Weather).",
+    "weather_note_en": "The note in English",
+    "weather_note_ar": "The note in Arabic"
   },
   "fhs": {
     "title": "Finance hub settings",
@@ -241,9 +255,9 @@
     "widget_quick_links": "Quick links",
     "widget_templates": "Templates",
     "thresholds_title": "Thresholds",
-    "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days)",
+    "aging_days": "Invoice aging bounds (days, 2 to 6)",
     "widget_controls": "Finance controls",
     "match_tolerance": "3-way match tolerance (%)",
     "block_payment": "Block saving an invoice as Paid while its 3-way match is flagged",
@@ -508,7 +522,8 @@
     "incidents": "Incidents & Security",
     "capacity": "Capacity planning",
     "contract_boq": "Contract Quantities (BOQ)",
-    "warranty_dlp": "Warranty / DLP Tracker"
+    "warranty_dlp": "Warranty / DLP Tracker",
+    "timesheet": "Timesheet"
   },
   "toast": {
     "done": "Done",
@@ -1360,7 +1375,10 @@
     "load_more": "Load more",
     "title_page": "Assignments",
     "subtitle": "Who holds which role. Pick a role, select many people, preview, then confirm.",
-    "select_row": "Select row"
+    "select_row": "Select row",
+    "unknown_title": "{{count}} module key(s) in current assignments name no module",
+    "unknown_note": "They grant nothing. Fix them with a bulk update; nothing is changed automatically.",
+    "unknown_counts": "{{assignments}} assignment(s), {{users}} person(s)"
   },
   "mfa": {
     "title": "MFA requirement",
@@ -1756,7 +1774,10 @@
     "section_alerts_automation": "Automation centre",
     "section_alerts_triggers": "Link triggers",
     "section_data_schedules": "Schedules",
-    "section_data_file-limits": "Files and exports limits"
+    "section_data_file-limits": "Files and exports limits",
+    "section_screens_time-tracking": "Time tracking",
+    "section_screens_weather": "Weather",
+    "section_data_values": "System values"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -2781,7 +2802,7 @@
     "duplicate": "This site already has a row in this register. A new request is a new version of that row.",
     "not_found": "This record or register was not found.",
     "too_large": "The file is too large.",
-    "freeze_active": "Structural changes are frozen during the pilot.",
+    "freeze_active": "Structural changes are frozen while the freeze window is active.",
     "unknown_site": "Site not in the Site Master.",
     "template_unknown": "This file is not an approved template.",
     "template_tpl_missing": "This file is not an approved template: it has no template ID. Download the template and use that file.",
@@ -3330,7 +3351,20 @@
     "flow_installed_over_issued": "installed more than issued",
     "flow_not_installed": "issued to sites, not yet installed",
     "expiry_date": "Expiry date",
-    "expiry_hint": "The Warehouse team is reminded 30, 14 and 7 days before this date. Leave empty when the item does not expire."
+    "expiry_hint": "The Warehouse team is reminded 30, 14 and 7 days before this date. Leave empty when the item does not expire.",
+    "sup_open": "Suppliers",
+    "sup_open_hint": "The preferred supplier of this item and the other suppliers it may be bought from",
+    "sup_title": "Suppliers of {{item}}",
+    "sup_preferred": "Preferred",
+    "sup_preferred_hint": "The supplier the draft purchase request names. Only one per item.",
+    "sup_empty": "No supplier listed for this item.",
+    "sup_party": "Supplier",
+    "sup_state": "Set as",
+    "sup_state_hint": "Preferred replaces the current preferred supplier, which stays in the list. Removed takes the supplier off the list.",
+    "sup_s_listed": "In the list",
+    "sup_s_preferred": "Preferred",
+    "sup_s_removed": "Removed",
+    "sup_saved": "Supplier saved."
   },
   "asb": {
     "title": "As-Built items",
@@ -3414,7 +3448,9 @@
     "filter_reached": "Milestone reached: {{v}}",
     "filter_ref_date": "As of {{v}}",
     "filter_cluster": "Cluster: {{v}}",
-    "normal": "Normal"
+    "normal": "Normal",
+    "select_all_matching": "Select all {{total}} matching rows",
+    "select_all_capped": "Selected the first {{count}} of {{total}} matching rows (the limit in Settings > Screens > Tables)."
   },
   "twoFactor": {
     "badge_label": "2FA",
@@ -4545,7 +4581,12 @@
       "finance_assignments": "Assignments with an advance",
       "finance_completed": "Completed",
       "finance_on_done": "Disbursed on completed work (LYD)",
-      "finance_on_open": "Disbursed on open work (LYD)"
+      "finance_on_open": "Disbursed on open work (LYD)",
+      "cscore_title": "Company score",
+      "cscore_avg_hint": "Average of the companies that have a total.",
+      "cscore_best": "Highest",
+      "cscore_low": "Lowest",
+      "cscore_open": "Open the ranking"
     },
     "scurve": {
       "title": "Progress curve",
@@ -4689,7 +4730,32 @@
       "mixed_hint": "This group holds items with different units, so its quantities add numbers in different units.",
       "no_regions": "No site issues or returns in this period.",
       "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today."
-    }
+    },
+    "flow": {
+      "tab": "Flow metrics",
+      "settings": "Flow metrics",
+      "settings_note": "Uses recorded dates only. Pipeline style defaults stay unchanged. Motion follows Appearance settings.",
+      "enabled": "Show the Flow metrics tab",
+      "weeks": "Weekly window (2 to 26 weeks)",
+      "task_toggle": "Offer task completions as a second throughput series",
+      "no_data": "No dated samples",
+      "wd": "working days",
+      "samples": "{{n}} samples, {{excluded}} excluded",
+      "mean": "Mean",
+      "disabled": "Flow metrics are hidden in Dashboard settings.",
+      "basis": "Recorded dates as of {{date}}, not frozen snapshot values.",
+      "throughput": "Weekly throughput",
+      "sites": "Sites reaching On-Air",
+      "tasks": "Task completions",
+      "week_note": "Weeks start Monday. The current week may be partial.",
+      "partial": "partial",
+      "cycle": "Stage cycle time (median)",
+      "cycle_note": "First actual task start to milestone completion, completed sites only. Missing or reversed dates are excluded.",
+      "lead": "RFI to On-Air lead time (median)",
+      "lead_note": "MS4 to MS6, valid completed date pairs only. Missing or reversed dates are excluded."
+    },
+    "collapse_all": "Collapse all",
+    "expand_all": "Expand all"
   },
   "docs": {
     "open": "Open",
@@ -5286,7 +5352,8 @@
       "unknown_cluster": "There is no such cluster. A cluster is created with its first site, not by a change.",
       "cluster_other_region": "This cluster belongs to another region than the site would have.",
       "unknown_field": "This field cannot be proposed."
-    }
+    },
+    "navigate": "Navigate to the site"
   },
   "siteFields": {
     "title": "Site details",
@@ -5360,7 +5427,9 @@
     "evidence_accept_prompt": "Why is this photo accepted as proof of the fix? (3 characters or more)",
     "evidence_reject_prompt": "Why is this photo rejected? (3 characters or more)",
     "evidence_accepted": "The photo was accepted as proof.",
-    "evidence_rejected": "The photo was rejected."
+    "evidence_rejected": "The photo was rejected.",
+    "outside_geofence": "Outside geofence ({{m}} m)",
+    "outside_geofence_hint": "Taken more than {{radius}} m from the registered site point. Accepted; check it on review."
   },
   "snagState": {
     "open": "Open",
@@ -6293,7 +6362,8 @@
     "review_why_similar": "Similar name",
     "review_decision_match": "Match",
     "review_decision_review": "Needs review",
-    "review_decision_none": "No match"
+    "review_decision_none": "No match",
+    "source_learned": "Learned"
   },
   "contractorPerf": {
     "title": "Contractor performance",
@@ -6520,7 +6590,13 @@
     "event_record_approved": "Record approved",
     "event_record_deleted": "Record deleted (voided)",
     "registers": "Registers (empty means all)",
-    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
+    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system.",
+    "kind_chat": "Slack or Teams",
+    "chat_url": "Incoming webhook URL (Slack or Microsoft Teams)",
+    "chat_hint": "Paste the incoming-webhook URL of the channel. It is stored encrypted and cannot be read back. The message is the notice title only.",
+    "chat_keep": "The saved URL is kept. Paste a new URL only to replace it.",
+    "event_approval_due": "Approval due",
+    "event_sla_escalation": "SLA escalation"
   },
   "forecastMethod": {
     "title": "Forecast method",
@@ -6851,7 +6927,10 @@
     "pin_home": "Pin to home",
     "unpin_home": "Unpin from home",
     "pinned_home": "Pinned to the home dashboard",
-    "unpinned_home": "Unpinned from the home dashboard"
+    "unpinned_home": "Unpinned from the home dashboard",
+    "copy_link": "Copy link to this view",
+    "copy_link_hint": "Copy the address of this view with its filters. Whoever opens it signs in first and sees only what their own role allows.",
+    "link_copied": "Link copied"
   },
   "draft": {
     "found": "You have an unsaved draft from {{at}}.",
@@ -7563,7 +7642,7 @@
       "has_active_tasks": "Active tasks are in an inactive milestone: move or deactivate them first.",
       "unknown_stage": "The milestone does not exist or is inactive.",
       "too_many_rows": "Too many rows.",
-      "master_impact_unconfirmed": "The parallel run is on: confirm the Master impact.",
+      "master_impact_unconfirmed": "The freeze window is active: confirm the Master impact.",
       "workflow_invalid": "The version cannot be published:"
     }
   },
@@ -7925,7 +8004,19 @@
     "partial": "Saving stopped after {{done}} writes. The rest is still waiting here.",
     "bad_row": "Check {{code}}: the English name is empty or the SLA minimum is above the maximum.",
     "save_first": "Save or discard the changes waiting in the lists first.",
-    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents."
+    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents.",
+    "bulk_title": "Change {{count}} selected tasks",
+    "bulk_hint": "The same change is applied to every selected task, one after the other, with one reason. It stops at the first refusal.",
+    "bulk_selected": "{{count}} selected",
+    "bulk_counts": "Counts toward the milestone",
+    "bulk_active": "Active",
+    "bulk_stage": "Move to milestone",
+    "bulk_keep": "No change",
+    "bulk_pending": "Save or discard the edits waiting in the table first.",
+    "bulk_clear": "Clear selection",
+    "bulk_apply": "Apply to selected",
+    "bulk_all": "Select all tasks in the list",
+    "bulk_row": "Select task {{code}}"
   },
   "handoverWarn": {
     "title": "Open items on this site",
@@ -8387,7 +8478,10 @@
     "export_view": "Export current view",
     "noun_documents": "documents",
     "display_pin": "Freeze the first columns",
-    "display_rangeedit": "Spreadsheet editing: copy, paste and fill down a range of cells"
+    "display_rangeedit": "Spreadsheet editing: copy, paste and fill down a range of cells",
+    "display_select_all_max": "Select all: the most rows one select-all may take",
+    "display_select_all_max_hint": "How many rows \"Select all matching rows\" takes at most on a register table (100 to 5000).",
+    "align_end": "End"
   },
   "riskmx": {
     "title": "Risk matrix",
@@ -8483,7 +8577,7 @@
     "rule_files": "The files of the deleted rows are moved to a quarantine folder inside the document store, never deleted.",
     "rule_expiry": "A request expires after {{minutes}} minutes; either admin can cancel it.",
     "admin_only": "Only a System Admin acting without delegation can see this screen.",
-    "single_admin": "There is only one active System Admin. The reset needs a second System Admin to approve it; with one admin, the reset is done on the server with the operator script (infra/scripts/reset-project-data.sh).",
+    "single_admin": "There is only one active System Admin. The reset needs a second System Admin to approve it; with one admin, the reset is done on the server with the operator script (tools/data-reset/reset-project-data.sh).",
     "storage_s3": "The documents are stored in S3/MinIO: this screen moves files on local disk only, so the run is refused. Use the operator procedure in docs/ops/data-reset.md.",
     "script_running": "The operator script is running a reset on the server.",
     "backup": "Database backup",
@@ -8944,7 +9038,13 @@
     "cl_items": "Items, one per line",
     "cl_count": "{{count}} items",
     "cl_build": "Use as the file below",
-    "cl_built": "The file is ready below. Set the code and the task code, then upload."
+    "cl_built": "The file is ready below. Set the code and the task code, then upload.",
+    "pac_source": "CW PAC quantities",
+    "pac_source_as_built": "The CW PAC form takes the As-Built quantity of the site when it has one, otherwise delivery notes minus return notes.",
+    "pac_source_net": "The CW PAC form takes delivery notes minus return notes only.",
+    "pac_source_edit": "Change",
+    "pac_opt_as_built": "As-Built quantity first",
+    "pac_opt_net": "Delivery minus return only"
   },
   "dsi": {
     "title": "Document search index",
@@ -8956,7 +9056,15 @@
     "too_large": "Too large (over 25 MB)",
     "failed": "Could not be read (retried daily)",
     "last": "Last indexed: {{at}}",
-    "never": "Nothing indexed yet."
+    "never": "Nothing indexed yet.",
+    "ocr_title": "OCR of scanned documents",
+    "ocr_note": "When on, scanned image files (photos or scans of pages) are read with OCR (English and Arabic) in the background, and the found text joins the search above. Each file is read once; scanned PDF files without a text layer are read through their pages (the first 20 pages). Off by default.",
+    "ocr_on": "OCR is on.",
+    "ocr_off": "OCR is off.",
+    "ocr_turn_on": "Turn OCR on",
+    "ocr_turn_off": "Turn OCR off",
+    "ocr_done": "Read with OCR",
+    "ocr_pending": "Waiting for OCR"
   },
   "npp": {
     "title": "My notifications",
@@ -9329,7 +9437,7 @@
   "slaTasks": {
     "title": "Tasks and their SLA",
     "note": "Every active task of the workflow in force and of the open draft is listed here. A task has an SLA, or it was explicitly marked as having none, or it is not decided yet. Nothing is decided for you.",
-    "banner_undecided": "{{n}} tasks are not decided yet: set an SLA for them or mark them as having no SLA.",
+    "banner_undecided": "{{n}} tasks are waiting for an SLA choice. You can set one below, or mark a task as having no SLA, whenever you are ready.",
     "banner_ok": "Every task has an SLA or an explicit \"no SLA\".",
     "filter": "Show",
     "f_all": "All tasks",
@@ -9887,7 +9995,14 @@
     "cf_vehicle_due": "Vehicle inspection and insurance due",
     "cf_vehicle_due_hint": "A line on the inspection and insurance expiry dates of the vehicles in your bookings.",
     "cf_pm_due": "Preventive maintenance due",
-    "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created."
+    "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
+    "draft_found": "A draft of what you typed here was kept.",
+    "draft_restore": "Restore",
+    "draft_discard": "Discard",
+    "extra_totals_row": "Totals row in grids",
+    "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
+    "guard_pages": "Full pages",
+    "guard_pages_hint": "Standalone data-entry pages with typed input (never the sign-in or security pages)"
   },
   "scan": {
     "button": "Scan",
@@ -10148,7 +10263,15 @@
     "min_late_days": "Minimum days late",
     "min_late_days_hint": "Days late summed over the party's late snags.",
     "min_snags": "Minimum late snags",
-    "min_snags_hint": "Snags past their target date, open or closed late."
+    "min_snags_hint": "Snags past their target date, open or closed late.",
+    "col_last_fired": "Last fired",
+    "last_run": "Last run {{at}}: {{count}} target(s)",
+    "never_run": "Has not run yet",
+    "log": "Log",
+    "log_hide": "Hide log",
+    "log_loading": "Loading…",
+    "log_empty": "This rule has not fired yet.",
+    "log_failed": "Could not load. Try again."
   },
   "rel": {
     "today": "today",
@@ -10807,7 +10930,7 @@
   },
   "training": {
     "label": "Training mode",
-    "default": "This is a training session. Nothing here is a real decision.",
+    "default": "A training session is in progress. Follow your trainer's instructions. This is the live system: what you save is real data.",
     "title": "Training mode",
     "note": "Shows a Training mode banner at the top of every screen. It only shows a banner: no data is separated, and mail, notifications and permissions do not change.",
     "on": "Show the training mode banner",
@@ -11261,7 +11384,24 @@
     "preview": "Warns {{days}} days before the date in \"{{field}}\".",
     "add": "Watch another register",
     "add_pick": "Choose a register",
-    "undo": "Discard changes"
+    "undo": "Discard changes",
+    "list_title": "Coming up and overdue",
+    "list_hint": "The records behind these reminders, from the registers you can already open. Save a view for yourself, or export what is on screen to CSV.",
+    "list_register": "Register",
+    "list_record": "Record",
+    "list_field": "Date",
+    "list_date": "Date value",
+    "list_days": "When",
+    "list_overdue": "{{n}} days overdue",
+    "list_in": "In {{n}} days",
+    "list_empty": "Nothing is due or overdue.",
+    "list_status": "Show",
+    "list_s_due": "Due soon and overdue",
+    "list_s_overdue": "Overdue only",
+    "list_s_all": "All dates",
+    "list_all_registers": "All registers",
+    "list_trunc": "Only the first {{n}} records of a register are read. Open the register for the rest.",
+    "list_skipped": "Not listed here (no register list): {{names}}."
   },
   "regions": {
     "sites_count_one": "{{count}} site",
@@ -11336,7 +11476,18 @@
     "m_issue_delay_days": "Delay days of issues",
     "m_sites_started_in_time_pct": "Sites started within the grace (%)",
     "m_avg_days_access_to_start": "Days from access to first work start",
-    "m_avg_days_assigned_to_access": "Days from assignment to access"
+    "m_avg_days_assigned_to_access": "Days from assignment to access",
+    "view": "View",
+    "view_table": "Table",
+    "view_cards": "Cards",
+    "view_table_hint": "One row per company; open a row for the figures behind its score.",
+    "view_cards_hint": "One card per company with its rank, total and the eight factors.",
+    "by_type": "Company type",
+    "type_all": "All types",
+    "type_all_hint": "Every company, ranked together.",
+    "type_hint": "Ranked among companies of this type. Average score: {{avg}}.",
+    "avg": "Average",
+    "rank_hint": "Rank among the companies shown"
   },
   "scopeFlags": {
     "title": "Scope flags",
@@ -11890,5 +12041,155 @@
     "scheduled": "Scheduled. It runs with your rights each time.",
     "rights_note": "Every run checks your export right, your regions and the field rules again, so a report never gives anyone more than they may see.",
     "manage_schedules": "Manage scheduled exports"
+  },
+  "teamCal": {
+    "toggle": "Show the team's planned tasks",
+    "hint": "Open tasks with a planned date in your own regions, one colour per person.",
+    "unclaimed": "not claimed"
+  },
+  "rqk": {
+    "title": "Row quick actions",
+    "note": "For every list and table that has row actions. Nothing new can be done: the buttons are the controls the row already has.",
+    "hover_actions": "Show quick actions when the pointer rests on a row (edit, assign, change status, duplicate)",
+    "add_key": "Key C starts a new row: the inline add row when the screen has one, otherwise its New button"
+  },
+  "rowQuick": {
+    "label": "Quick actions"
+  },
+  "weather": {
+    "title": "Weather",
+    "none_yet": "No forecast for this site yet. It appears after the next refresh.",
+    "panel_title": "Weather risk",
+    "panel_count": "{{risk}} of {{covered}} sites with a forecast cross a limit",
+    "all_clear": "No site crosses a rain, wind or heat limit in the next {{days}} days.",
+    "more": "{{n}} more sites not shown.",
+    "cond": {
+      "clear": "Clear",
+      "partly": "Partly cloudy",
+      "cloudy": "Cloudy",
+      "fog": "Fog",
+      "rain": "Rain",
+      "storm": "Thunderstorm",
+      "snow": "Snow",
+      "dust": "Dust"
+    },
+    "risk": {
+      "rain": "Heavy rain",
+      "wind": "Strong wind",
+      "heat": "Heat"
+    }
+  },
+  "weatherSettings": {
+    "title": "Weather overlay",
+    "note": "Shows the weather forecast of each site on the site map and in the Daily Plan, because weather is a common reason a task is not finished or a plan is postponed. Off by default. Free sources only, no key and no cost. The server asks the source; the browser never does.",
+    "enabled": "Show the weather forecast",
+    "provider": "Free source",
+    "p_open_meteo": "Open-Meteo",
+    "p_met_no": "MET Norway",
+    "n_open_meteo": "Free for non-commercial use only (under 10,000 calls a day, credit required). If the workspace counts as commercial use, choose MET Norway or ask Open-Meteo for a plan.",
+    "n_met_no": "Free, no key. Credit required. Asks clients to call rarely; the cache keeps calls low.",
+    "days": "Forecast days",
+    "days_hint": "{{min}} to {{max}}",
+    "refresh_minutes": "Refresh every (minutes)",
+    "refresh_minutes_hint": "{{min}} to {{max}}; the forecast of a site is fetched again after this time.",
+    "rain_mm": "Heavy rain from (mm a day)",
+    "rain_mm_hint": "{{min}} to {{max}}",
+    "wind_kmh": "Strong wind from (km/h)",
+    "wind_kmh_hint": "{{min}} to {{max}}; gusts count too.",
+    "heat_c": "Heat from (°C)",
+    "heat_c_hint": "{{min}} to {{max}}; the day's high.",
+    "invalid": "Check the highlighted numbers: each must be a whole number inside its range."
+  },
+  "issueStopped": {
+    "title_one": "1 site is stopped",
+    "title_other": "{{count}} sites are stopped",
+    "uplink_count_one": "1 waits for an uplink site",
+    "uplink_count_other": "{{count}} wait for an uplink site",
+    "note": "Computed from the live data, never stored. A line closes by itself when its cause is gone: the task is done, or the uplink site is On-Air.",
+    "why_late": "A task is late",
+    "why_rejected": "A task was rejected",
+    "why_suspended": "A task is suspended",
+    "why_uplink_not_ready": "Uplink site not ready",
+    "uplink_of": "Uplink {{site}} is not On-Air",
+    "more_one": "1 more not shown.",
+    "more_other": "{{count}} more not shown."
+  },
+  "totals": {
+    "label": "Totals",
+    "sum": "Sum",
+    "avg": "Average",
+    "count": "Count",
+    "min": "Min",
+    "max": "Max",
+    "of_rows": "Total of {{count}} loaded rows",
+    "fn_for": "Function for the total of {{col}}"
+  },
+  "photoProof": {
+    "title": "Photo proof",
+    "note": "Rules for the photos that prove a QC fix.",
+    "radius": "Geofence radius (m)",
+    "radius_note": "A snag photo taken farther than this from the registered site point is accepted and flagged outside the geofence for the reviewer. 50 to 5000, default 300.",
+    "radius_invalid": "Enter a whole number from 50 to 5000.",
+    "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
+  },
+  "systemValues": {
+    "group_timing": "Timing",
+    "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
+    "key_invitations_expiry_hours": "Invitation link validity (hours)",
+    "hint_invitations_expiry_hours": "From {{min}} to {{max}}. Default {{def}}.",
+    "key_drafts_retention_days": "Keep drafts (days)",
+    "hint_drafts_retention_days": "From {{min}} to {{max}}. A draft not saved again in this time is removed. Default {{def}}.",
+    "key_dashboard_snapshot_catchup_days": "Snapshot catch-up (days)",
+    "hint_dashboard_snapshot_catchup_days": "From {{min}} to {{max}}. A weekly or month-end dashboard snapshot missed within this many days is taken by the daily job. Default {{def}}.",
+    "key_mail_retry_minutes": "Mail retry waits (minutes)",
+    "hint_mail_retry_minutes": "{{min_items}} to {{max_items}} numbers separated by commas, each from {{min}} to {{max}}. One wait before each new attempt of a failed mail; after the last one the mail is given up. Default {{def}}.",
+    "invalid": "A value is outside its limits."
+  },
+  "tt": {
+    "title": "Timesheet",
+    "subtitle": "Your hours per task and day, for the week.",
+    "off": "Time tracking is switched off",
+    "off_hint": "A System Admin can switch it on in Settings > Screens > Time tracking.",
+    "prev": "Previous week",
+    "next": "Next week",
+    "task": "Task",
+    "pick_task": "Pick a task",
+    "start": "Start timer",
+    "stop": "Stop timer",
+    "timer_running": "Timer running on {{task}}",
+    "timer_stopped": "Timer stopped, {{minutes}} minutes added to today",
+    "week_total": "Week total {{hours}}",
+    "day_total": "Day total",
+    "bad_hours": "Enter hours as a number, for example 1.5",
+    "note_label": "Note for the hours you enter",
+    "submit": "Submit the week",
+    "submitted": "Week submitted",
+    "locked": "This week is locked.",
+    "no_tasks": "No tasks to log time on.",
+    "state_open": "Open",
+    "state_submitted": "Submitted",
+    "state_approved": "Approved",
+    "state_returned": "Returned",
+    "team_title": "Timesheets of your team",
+    "return_note": "Reason, when returning",
+    "approve": "Approve",
+    "return": "Return"
+  },
+  "tts": {
+    "title": "Time tracking",
+    "note": "The weekly timesheet in My Work. Off by default. A submitted or approved week is locked.",
+    "enabled": "Switch time tracking on",
+    "allow_timer": "Allow a start and stop timer",
+    "billable_flag": "Allow a billable mark on entries",
+    "require_note": "Require a note with every entry",
+    "week_start": "The week starts on",
+    "day_sat": "Saturday",
+    "day_sun": "Sunday",
+    "day_mon": "Monday",
+    "max_hours_per_day": "Most hours per person per day",
+    "lock_days": "Days after approval until the week cannot be reopened"
+  },
+  "noAccess": {
+    "line": "No access"
   }
 }
