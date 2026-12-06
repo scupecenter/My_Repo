@@ -26,7 +26,7 @@ export function ReportShareDialog({ reportKey, params, open, onClose }: { report
       {made && (
         <div className="space-y-1" data-testid="rc-share-made">
           <p className="text-sm font-semibold">{t('reportCenter.share_once')}</p>
-          <input className="input w-full" readOnly dir="ltr" data-testid="rc-share-url" value={url} onFocus={(e) => e.currentTarget.select()} />
+          <input className="input w-full" aria-label={t('reportCenter.share_title')} readOnly dir="ltr" data-testid="rc-share-url" value={url} onFocus={(e) => e.currentTarget.select()} />
           <p className="text-xs text-mute">{t('reportCenter.share_expires', { when: fmt(made.expires_at) })}</p>
           <button type="button" className="btn" data-testid="rc-share-copy" onClick={() => void navigator.clipboard?.writeText(url).then(() => toast(t('reportCenter.share_copied')))}>{t('reportCenter.share_copy')}</button>
         </div>
