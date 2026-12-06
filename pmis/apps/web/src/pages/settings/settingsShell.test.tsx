@@ -65,4 +65,20 @@ describe('Settings page shell (SL-2)', () => {
     await u.click(screen.getByTestId('settings-bar-discard'));
     expect(screen.getByTestId('capset-save')).toBeDisabled();
   });
+
+  it('SL-2 rollout: Map, Data hub and Field mode use the bar; Map keeps Save off while the tile address is unsafe', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    open('/admin/settings/screens/map');
+    const save = await screen.findByTestId('maps-save');
+    expect(save.closest('[data-testid="settings-bar"]')).not.toBeNull();
+    expect(save).toBeDisabled();
+    expect(screen.getAllByTestId('maps-save')).toHaveLength(1);
+    await u.clear(screen.getByTestId('maps-tile-url'));
+    await u.type(screen.getByTestId('maps-tile-url'), 'http://bad.example/{z}/{x}/{y}.png');
+    expect(screen.getByTestId('maps-save')).toBeDisabled();
+    await u.click(screen.getByTestId('settings-bar-discard'));
+    expect(screen.getByTestId('maps-save')).toBeDisabled();
+    expect(screen.getByTestId('maps-tile-url')).not.toHaveValue('http://bad.example/{z}/{x}/{y}.png');
+  });
 });
