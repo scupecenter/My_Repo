@@ -52,6 +52,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/messages/threads/:id'],
   ['post', '/messages/threads/:id/replies'],
   ['post', '/messages/threads/:id/read'],
+  ['put', '/messages/:id/reactions'],
+  ['delete', '/messages/:id/reactions'],
   ['get', '/announcements'],
   ['post', '/announcements'],
   ['get', '/announcements/:id'],
@@ -59,6 +61,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/announcements/:id/responses/export'],
   ['post', '/announcements/:id/respond'],
   ['get', '/me/announcements/pending'],
+  ['get', '/me/conversations/unread'],
   // Contract 0.4.0: regions, roles, permission profiles, assignments, delegations (apps/api: regions, roles, permissions, assignments, delegations).
   ['get', '/regions'],
   ['get', '/roles'],
