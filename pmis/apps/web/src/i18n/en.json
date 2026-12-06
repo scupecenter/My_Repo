@@ -5924,6 +5924,10 @@
     "change_title": "Change: {{rule}}"
   },
   "links": {
+    "all_enforce": "Enforce all links",
+    "all_same_site": "Same-site all links",
+    "all_off": "All link checks off",
+    "all_title": "Apply to every declared link",
     "empty": "No register links",
     "empty_hint": "Links between registers appear here once they are defined.",
     "title": "Register links",

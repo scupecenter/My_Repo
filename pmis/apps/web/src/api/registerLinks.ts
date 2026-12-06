@@ -23,3 +23,16 @@ export function useSaveRegisterLinkCatalogue() {
     },
   });
 }
+
+/** FINAL-R5 (0.15.1096): the one switch for every declared link: enforce all, same-site all, or all off. Reason, If-Match, audited; OFF by default. */
+export function useEnforceAllLinks() {
+  const qc = useQueryClient();
+  return useMutation<RegisterLinkCatalogue, ApiError, { version?: number; mode: 'off' | 'same_site' | 'enforce'; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.post('/settings/register-links/enforce-all', { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: K });
+      void qc.invalidateQueries({ queryKey: ['register-links'] });
+      void qc.invalidateQueries({ queryKey: ['link-options'] });
+    },
+  });
+}
