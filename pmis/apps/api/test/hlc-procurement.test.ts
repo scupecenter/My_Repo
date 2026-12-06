@@ -8,7 +8,7 @@ import { Actor, actor, setCell } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
 /**
- * Migration 0042: the HLC fiber purchasing redesign (owner decision 2026-11-02) and Q91.
+ * Migration 0042: the HLC fiber purchasing redesign (recorded decision 2026-11-02) and Q91.
  *   - the HLC purchase request is a Procurement record of scope HLC, entered only by the holders of the Matrix row `procurement_hlc` (the HLC Fiber Team);
  *   - the HLC register holds execution only and is linked to the approved scope-HLC order;
  *   - C3 closes on the HLC approval date (its SLA runs from the PR issue), C4 on the in-service date, C1 on the GECOL request date (Q91).

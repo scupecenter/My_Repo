@@ -30,7 +30,7 @@ for (const c of CASES) {
       await page.getByTestId('reg-field-order_status').fill('Open');
       await page.getByTestId('reg-field-pr_no').fill('PR-2026-E2E');
       await page.getByTestId('reg-submit').click();
-      // two fixed levels (owner decision 2026-11-01): the submission goes straight to L2, there is no middle review step
+      // two fixed levels (recorded decision 2026-11-01): the submission goes straight to L2, there is no middle review step
       await expect(page.getByTestId('register-drawer-body')).toHaveAttribute('data-state', 'in_approval');
       await expect(page.getByTestId('reg-review')).toHaveCount(0);
       await page.getByTestId('reg-approve').click();

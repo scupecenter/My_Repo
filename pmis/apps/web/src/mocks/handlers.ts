@@ -186,7 +186,7 @@ export const handlers = [
       if (t.state !== 'in_review' && t.state !== 'in_approval') return problem(409, 'invalid_transition', 'Task is not waiting for review');
       if (!canAct(t.level_kind) || (op === 'review' && t.level_kind !== 'review') || (op === 'approve' && t.level_kind !== 'approve')) return problem(403, 'not_eligible_holder', 'You do not hold this level');
       if (t.claimed_by && t.claimed_by.id !== uid(viewer()!.employee_id ?? '9999')) return problem(409, 'already_claimed', 'Another holder has claimed this level', { claimed_by: t.claimed_by } as never);
-      // An acceptance (PAC) cannot be approved while snags are open on the site (owner decision 2026-10-29); the mock reads the site's open_snags count (i % 4).
+      // An acceptance (PAC) cannot be approved while snags are open on the site (recorded decision 2026-10-29); the mock reads the site's open_snags count (i % 4).
       if (op === 'approve' && t.gen && ['B13', 'D16'].includes(t.task_code) && Number(t.site_id.slice(-12)) > 0 && (Number(t.site_id.slice(-12)) - 1) % 4 > 0) return problem(422, 'open_snags', 'Snags are still open');
       if (op === 'approve' && !stepUpValid()) return stepUp();
       const sp = t.gen && op === 'review' ? skipPath(t, viewer()!.employee_id, t.current_level ?? 2) : null;

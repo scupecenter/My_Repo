@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor, makeSite, makeTask, plainAdmin, Site } from './wf-helpers';
 
-/** The CW / TE / O&M views of the Site Register (owner decision 2026-10-31, Q98): task-level groups beside the four streams. */
+/** The CW / TE / O&M views of the Site Register (recorded decision 2026-10-31, Q98): task-level groups beside the four streams. */
 const PREFIX = `WFV${randomBytes(3).toString('hex').toUpperCase()}`;
 let app: NestExpressApplication;
 let db: PgClient;

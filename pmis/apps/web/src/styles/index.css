@@ -99,7 +99,7 @@
 [data-tzebra='0'] .gx-row[data-zebra='1']:hover{background:var(--gx-hover)}
 [data-tzebra='0'] .gx-row[data-zebra='1'][data-picked]{background:var(--gx-pick)}
 
-/* F6/F13 (owner decisions 2026-11-15): the dashboard sheet prints on A4 landscape */
+/* F6/F13 (recorded decisions 2026-11-15): the dashboard sheet prints on A4 landscape */
 @page { size: A4 landscape; margin: 10mm; }
 @media print {
   /* N-088: one Dashboard card printed alone (the card carries data-print-card while the Print dialog is open) */

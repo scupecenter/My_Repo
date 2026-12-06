@@ -20,7 +20,7 @@ export interface MatrixAssigneeDto {
   account_status?: 'active' | 'deactivated' | 'deleted';
 }
 
-/** L1 = Data Entry, L2 = Data Reviewer & Approver (owner decision 2026-11-01). The old middle level, still met on tasks submitted before migration 0032, is part of L2. */
+/** L1 = Data Entry, L2 = Data Reviewer & Approver (recorded decision 2026-11-01). The old middle level, still met on tasks submitted before migration 0032, is part of L2. */
 export type LevelCode = 'L1' | 'L2';
 export const levelCode = (kind: string): LevelCode => (kind === 'entry' ? 'L1' : 'L2');
 

@@ -10,7 +10,7 @@ import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 import { G } from './reg-helpers';
 
 /**
- * Migration 0492 (owner decision D49 part 3, 2026-11-27): the upload policy of the imports. The setting imports.upload_policy is enforce (default, no behaviour
+ * Migration 0492 (recorded decision D49 part 3, 2026-11-27): the upload policy of the imports. The setting imports.upload_policy is enforce (default, no behaviour
  * change) or accept_incomplete. With accept_incomplete the apply of a Master import run opens the sites of the file first through the door of the screens
  * (site_workflow_locks_set: unlock right, reason, step-up, audit per site). Synthetic data only. Region 6.
  */

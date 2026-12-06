@@ -1,5 +1,7 @@
 # ADR 0010: Versioned workflow definition (milestones, gates, stage membership)
 
+- Status: Proposed, 2026-10-25. It records the recorded decision of 2026-10-25, which supersedes "milestones and gates are fixed". The schema is being reworked by database-engineer (item 7). Items 5 and 6 carry risks the owner must accept (gate report, R-01 to R-05).
+- Related: CLAUDE.md "Milestones and phase gates are configurable by the admin", "Rollout" (parallel run, 100% milestone match); rules.md §2 and §6; ADR 0004 (engine), 0005 (templates and Master export), 0007 (snapshot-on-open) and 0009 (task definitions). It supersedes the `stage_definitions_protect` and `phase_gate_rules_protect` triggers of migration 0007.
 - Status: Proposed, 2026-10-25. It records the owner decision of 2026-10-25, which supersedes "milestones and gates are fixed". The schema is being reworked by database-engineer (item 7). Items 5 and 6 carry risks the owner must accept (gate report, R-01 to R-05).
 - Related: owner-answers-2026-11-04.md "Milestones and phase gates are configurable by the admin", the Master comparison; rules.md §2 and §6; ADR 0004 (engine), 0005 (templates and Master export), 0007 (snapshot-on-open) and 0009 (task definitions). It supersedes the `stage_definitions_protect` and `phase_gate_rules_protect` triggers of migration 0007.
 - Update 2026-12-04 (checked against main): built: `workflow_versions` exists in the database and the `/workflow/versions/{v}` route exists in the API. Items 5 and 7 were not re-checked.
@@ -73,7 +75,7 @@ The 10 milestones and 9 gates are now seed version 1 of an admin-configurable **
    - **Revert.** A site can be migrated back to its previous version only while no task has been approved since the migration. Otherwise it returns 409 `migration_not_revertible`.
    - Sites never change version silently. Nothing but this function writes `sites.workflow_version_id`, and a trigger enforces it.
 7. **Templates.** A structural publish bumps `TPL-SITE` and every other template whose columns depend on tasks. An uploaded row for a task that is not in the site's version is a row error: `task_not_in_site_workflow`.
-8. **Roles are admin-defined** (same owner decision). This is covered in ADR 0003 §2 and ADR 0009 §5. A stage's matrix cells may only hold roles with `can_hold_matrix_levels`.
+8. **Roles are admin-defined** (same recorded decision). This is covered in ADR 0003 §2 and ADR 0009 §5. A stage's matrix cells may only hold roles with `can_hold_matrix_levels`.
 
 ## Consequences
 - The calculation service becomes data-driven for gates, which is good for testing (condition items are explicit). The seeded ten milestones still need code formulas, so two calculation paths exist: `master` and `generic`.
