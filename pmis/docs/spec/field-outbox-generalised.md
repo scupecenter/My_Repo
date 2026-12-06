@@ -13,3 +13,13 @@ No migration, no API change, web only. The Field queue (0.15.340) was keyed by s
 
 ## Next steps (one PR each)
 1. Equipment check-out/in with scan. 2. Receiving against a PO. 3. Comments. 4. Snag status. 5. Checklist ticks. Each registers a sender and adds its Field screen entry.
+
+## Step 5: checklist ticks (migration 1605, contract 0.15.1605)
+- Kind `checklist_tick`, group `task-{id}` (ticks of one task go in the order made). Payload `{ taskId, itemId, done }`. Sent with `PATCH /tasks/{task_id}/checklist/{item_id}` and `{done}`. Setting a value is repeatable, so a replay changes nothing and no idempotency key is needed.
+- The Field task list shows a checklist button only while `field_pwa.checklist_outbox` is true (Settings > Screens > Field mode, default false). The list is kept on the device like the other lists; items show the state they will have once the waiting ticks are sent (the last tick of an item wins).
+- The server checks the rights of the person again on every tick; a refused tick needs attention with the server words and holds the later actions of that task.
+- The migration only adds the key to the interface features seed and validation. No new table, role, grant or permission.
+- Not in this step: adding or removing checklist items.
+
+## Step 4: snag status (not built)
+- No queue kind for a snag state change. Submit is already queued as `snag_submit`. Approve and reject stay online only, as the Field screen states. Nothing changes in the Field rule.
