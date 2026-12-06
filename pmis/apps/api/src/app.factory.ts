@@ -3,6 +3,7 @@ import { json } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
+import { redactPathForLog } from './common/redact';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
@@ -30,7 +31,7 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     const log = new Logger('http');
     app.use((req: { method: string; originalUrl: string; id?: string }, res: { statusCode: number; on(e: string, f: () => void): void }, next: () => void) => {
       const t0 = Date.now();
-      res.on('finish', () => log.log(`${req.method} ${req.originalUrl.split('?')[0]} ${res.statusCode} ${Date.now() - t0}ms request_id=${req.id ?? ''}`));
+      res.on('finish', () => log.log(`${req.method} ${redactPathForLog(req.originalUrl)} ${res.statusCode} ${Date.now() - t0}ms request_id=${req.id ?? ''}`));
       next();
     });
   }
