@@ -339,7 +339,7 @@ function ShellFrame() {
       <RowQuick />
       <CardSwipe />
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
-      <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />
+      <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to, group: i.group }))} />
     </div>
   );
 }
