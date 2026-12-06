@@ -111,8 +111,8 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { TabList } from "@/components/TabList";
 import { RecordLink } from '../components/RecordLink';
-import { NoAccess } from "./dashboardNoAccess";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -1206,10 +1206,9 @@ export function Dashboard() {
       <DashboardAlertsStrip />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
-      <div
-        role="tablist"
+      <TabList
         aria-label={t("dash.tabs.label")}
-        className="flex flex-wrap gap-2 print:hidden"
+        className="flex flex-wrap gap-2 border-b border-line print:hidden"
         data-testid="dash-tabs"
         onKeyDown={onTabsKeyDown}
       >
@@ -1230,7 +1229,7 @@ export function Dashboard() {
               aria-disabled={!available || undefined}
               tabIndex={on ? 0 : -1}
               title={available ? undefined : t("dash.tabs.unavailable")}
-              className={`btn ${on ? "btn-primary" : ""} ${available ? "" : "cursor-not-allowed opacity-50"}`}
+              className={`px-3 py-2 text-sm font-semibold ${available ? "" : "cursor-not-allowed opacity-50"} ${on ? "border-b-2 border-accent text-accent" : "text-mute"}`}
               data-testid={`dash-tab-${k}`}
               onClick={() => { if (available) selectTab(k); }}
             >
@@ -1238,7 +1237,7 @@ export function Dashboard() {
             </button>
           );
         })}
-      </div>
+      </TabList>
 
       {/* filters, reference date, export */}
       <div
