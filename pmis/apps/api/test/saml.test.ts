@@ -243,7 +243,7 @@ describe('SAML SSO (4264)', () => {
     expect(login.status).toBe(302);
     expect(login.headers.location as string).toContain(sso);
     expect(login.headers.location as string).toContain('SAMLRequest=');
-    const setCookie = (login.headers['set-cookie'] as string[]).join(' ');
+    const setCookie = (login.headers['set-cookie'] as unknown as string[]).join(' ');
     expect(setCookie).toContain('pmis_saml_request=');
     expect(setCookie).toContain('HttpOnly');
     expect(setCookie).toContain('SameSite=None');
