@@ -11,6 +11,7 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { limit as opsLimit } from '../ops/ops-limits';
 import { TaskViewService } from '../workflow/task-view.service';
 import { createHash } from 'node:crypto';
 import { cleanOriginalName } from './naming';
@@ -126,7 +127,7 @@ export class LibraryService {
 
   async list(auth: AuthContext, q: Query) {
     await this.requireRead(auth);
-    const limit = parseLimit(q.limit);
+    const limit = parseLimit(q.limit, opsLimit('library.page_max'));
     const cur = decodeCursor(typeof q.cursor === 'string' ? q.cursor : undefined, 1);
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
     const ref = oneParam(q, 'placement_ref');
