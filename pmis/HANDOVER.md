@@ -378,7 +378,6 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-12-04 (U-27 step 4, migration 4833, contract 0.15.4833): register field fold into field_definitions behind the off-by-default setting fields.register_fold; fold/unfold/parity functions (not run by the migration), doors register_fold_state and admin_set_register_fold; routes GET/PUT /settings/register-fold. register_fields stays; no key, no permission change. Settings screen: next slice.
 
 
-=======
 - 2026-12-03 (U-09 first slice, migration 4814, contract 0.15.4814): view `locks_open` (every open lock, security invoker) and door `lock_set` routing to the existing lock doors. No table or data move, no key. Remaining: one table and one check for all kinds.
 - 2026-12-03 (U-09 fold step 1, migration 4819, contract 0.15.4819): register record locks mirrored into entity_locks (kind register_record, trigger, `lock_parity()`); no check or door changed, no key. Remaining: re-point the checks, column locks, site setting.
 - 2026-12-03 (U-09 re-pointing step 1, migration 4824, contract 0.15.4824): reg_lock_check and the register list `locked` flag read entity_locks for the record lock (patched in place, refuses to run if not in parity with the 4819 mirror). Same answers, no key.
