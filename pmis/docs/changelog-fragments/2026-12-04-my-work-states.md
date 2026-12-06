@@ -1,0 +1,1 @@
+- My Work: each bucket (late, do now, waiting) shows its own loading skeleton and, on failure, an error card with a retry. Before, a failed bucket read as an empty one. No contract change, no new table, grant or permission.
