@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
 import { DateInput } from "@/components/DateInput";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
+import { useUiFeatures } from "@/api/uiFeatures";
+import { formatClipboard, parseClipboard, pastePlan } from "@/lib/gridClipboard";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
 
@@ -106,7 +108,7 @@ export function SiteMasterGrid({
   onEditCell,
   onSelectRows,
   onOpenCell,
-  rangeEdit = false,
+  rangeEdit,
 }: {
   menu: SiteMasterMenuItem;
   rows: SiteMasterGridRow[];
@@ -144,6 +146,9 @@ export function SiteMasterGrid({
   const [menuOrd, setMenuOrd] = useState<number | null>(null);
   const [filterSearch, setFilterSearch] = useState("");
   const [sel, setSel] = useState<{ a: CellPos; b: CellPos } | null>(null);
+  // R2-14 keyboard and clipboard follow the grid_keyboard setting; the N-054 rangeEdit prop wins when the screen sets it (false turns the clipboard and keys off here)
+  const kb = useUiFeatures().grid_keyboard.enabled && rangeEdit !== false;
+  const [notice, setNotice] = useState("");
   const dragRef = useRef<{
     ord: number;
     startX: number;
@@ -726,6 +731,81 @@ export function SiteMasterGrid({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selKey, rows, sort, filters, hidden]);
 
+  // R2-14: keyboard and clipboard. Every pasted or filled cell goes through onEditCell, the same save as a typed edit (the server checks the value).
+  const MAX_CELLS = 500;
+  const cellAt = (r: number, c: number) => {
+    const item = shown[r];
+    const ord = visibleOrds[c];
+    if (!item || ord === undefined) return null;
+    return { item, ord, target: item.row.cells?.[String(ord)] };
+  };
+  const applyCells = (list: { r: number; c: number; text: string }[]) => {
+    let done = 0;
+    let skipped = 0;
+    for (const x of list) {
+      const cell = cellAt(x.r, x.c);
+      if (!cell) continue;
+      if (!cell.target?.editable || !onEditCell) { skipped++; continue; }
+      if (x.text === value(cell.ord, cell.item.index, cell.item.row)) continue;
+      onEditCell({ row: cell.item.row, ord: cell.ord, target: cell.target, value: x.text });
+      done++;
+    }
+    setNotice(t("siteMaster.paste_done", { count: done, skipped }));
+  };
+  const onGridCopy = (e: React.ClipboardEvent) => {
+    if (!kb || !rect || editing) return;
+    const cells: string[][] = [];
+    for (let r = rect.r0; r <= rect.r1; r++) {
+      const line: string[] = [];
+      for (let c = rect.c0; c <= rect.c1; c++) { const cell = cellAt(r, c); line.push(cell ? value(cell.ord, cell.item.index, cell.item.row) : ""); }
+      cells.push(line);
+    }
+    e.clipboardData.setData("text/plain", formatClipboard(cells));
+    e.preventDefault();
+    setNotice(t("siteMaster.copied", { count: cells.length * (cells[0]?.length ?? 0) }));
+  };
+  const onGridPaste = (e: React.ClipboardEvent) => {
+    if (!kb || !rect || editing) return;
+    const block = parseClipboard(e.clipboardData.getData("text/plain"));
+    if (block.length === 0) return;
+    e.preventDefault();
+    const plan = pastePlan(block, rect.r1 - rect.r0 + 1, rect.c1 - rect.c0 + 1, MAX_CELLS);
+    applyCells(plan.map((p) => ({ r: rect.r0 + p.dr, c: rect.c0 + p.dc, text: p.text })));
+  };
+  const onGridKey = (e: React.KeyboardEvent) => {
+    if (!kb || editing || !sel || !rect || e.target !== e.currentTarget) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === "d") {
+      e.preventDefault();
+      const list: { r: number; c: number; text: string }[] = [];
+      for (let c = rect.c0; c <= rect.c1; c++) {
+        const top = cellAt(rect.r0, c);
+        if (!top) continue;
+        const text = value(top.ord, top.item.index, top.item.row);
+        for (let r = rect.r0 + 1; r <= rect.r1; r++) list.push({ r, c, text });
+      }
+      if (list.length > 0) applyCells(list.slice(0, MAX_CELLS));
+      return;
+    }
+    const step: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, ar ? 1 : -1], ArrowRight: [0, ar ? -1 : 1] };
+    const d = step[e.key];
+    if (d) {
+      e.preventDefault();
+      const to = { r: Math.max(0, Math.min(shown.length - 1, sel.b.r + d[0])), c: Math.max(0, Math.min(visibleOrds.length - 1, sel.b.c + d[1])) };
+      setSel(e.shiftKey ? { a: sel.a, b: to } : { a: to, b: to });
+      return;
+    }
+    if (e.key === "Enter" || e.key === "F2") {
+      const cell = cellAt(sel.b.r, sel.b.c);
+      if (cell?.target?.editable && onEditCell) {
+        e.preventDefault();
+        setEditing({ row: cell.item.row.id, ord: cell.ord, draft: value(cell.ord, cell.item.index, cell.item.row) });
+      }
+      return;
+    }
+    if (e.key === "Escape") { setSel(null); setNotice(""); }
+  };
+
   return (
     <div
       className="card gx overflow-hidden"
@@ -747,16 +827,18 @@ export function SiteMasterGrid({
       <div
         className="overflow-auto"
         style={{ maxHeight: 560 }}
-        tabIndex={rangeEdit ? 0 : undefined}
+        tabIndex={rangeEdit || kb ? 0 : undefined}
         data-range-edit={rangeEdit ? "true" : undefined}
         data-testid={`${testid}-scroll`}
-        onCopy={copyRange}
-        onPaste={pasteRange}
+        onCopy={rangeEdit ? copyRange : onGridCopy}
+        onPaste={rangeEdit ? pasteRange : onGridPaste}
         onKeyDown={(e) => {
           if (rangeEdit && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && !editing) {
             e.preventDefault();
             fillDown();
+            return;
           }
+          onGridKey(e);
         }}
       >
         <table
@@ -928,6 +1010,7 @@ export function SiteMasterGrid({
           </tfoot>
         </table>
       </div>
+      {notice ? <div role="status" data-testid={`${testid}-notice`} className="border-t border-line px-2 py-1 text-xs text-mute">{notice}</div> : null}
     </div>
   );
 }

@@ -117,4 +117,21 @@ describe('Avatar component', () => {
     expect(av.length).toBe(2);
     // whether the badge shows depends on the real date; the window itself is tested in avatar.test.ts
   });
+
+  it('saves the grid keyboard switch', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const puts: { body: unknown }[] = [];
+    server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
+    settings();
+    const box = await screen.findByTestId('ui-gk-enabled');
+    expect(box).toBeChecked();
+    await u.click(box);
+    await u.click(screen.getByTestId('ui-save'));
+    const dlg = await screen.findByTestId('ui-dialog');
+    await u.type(within(dlg).getByRole('textbox'), 'No grid keyboard');
+    await u.click(within(dlg).getByRole('button', { name: /save|confirm|submit/i }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]!.body).toMatchObject({ sections: { grid_keyboard: { enabled: false } } });
+  });
 });

@@ -324,7 +324,7 @@ describe("Site Master grid", () => {
 
     it("does nothing when the option is off", () => {
       const onEditCell = vi.fn();
-      renderApp(<SiteMasterGrid menu={cw} rows={rrows} onEditCell={onEditCell} />);
+      renderApp(<SiteMasterGrid menu={cw} rows={rrows} rangeEdit={false} onEditCell={onEditCell} />);
       fireEvent.mouseDown(cell("S-A", 3), { button: 0 });
       fireEvent.paste(screen.getByTestId("site-master-grid-scroll"), clip("9"));
       expect(onEditCell).not.toHaveBeenCalled();
@@ -343,5 +343,47 @@ describe("Site Master grid", () => {
     expect(screen.getByTestId("site-master-grid-field-C").style.width).toBe(
       `${Math.max(40, "Site Owner ID".length * 7 + 24)}px`,
     );
+  });
+
+  describe("keyboard and paste (R2-14)", () => {
+    const kbRows = [
+      { id: "c", site_code: "S-003", values: { "3": "2026-03-10", "4": "Name three" }, cells: { "3": { task_id: "t-1", version: 1, editable: true, field: "actual_date" as const }, "4": { task_id: "t-1", version: 1, editable: false } } },
+      { id: "d", site_code: "S-004", values: { "3": "2026-03-11", "4": "Name four" }, cells: { "3": { task_id: "t-2", version: 1, editable: true, field: "actual_date" as const }, "4": { task_id: "t-2", version: 1, editable: false } } },
+    ];
+    const clip = (text: string) => ({ clipboardData: { getData: () => text, setData: vi.fn() } });
+    const pick = (code: string, ord: number) => fireEvent.mouseDown(screen.getByTestId(`site-master-grid-cell-${code}-${ord}`));
+
+    it("pastes a block from the selected cell through the cell save, skipping read-only cells", () => {
+      const onEditCell = vi.fn();
+      renderApp(<SiteMasterGrid menu={cw} rows={kbRows} onEditCell={onEditCell} />);
+      pick("S-003", 3);
+      fireEvent.paste(screen.getByTestId("site-master-grid-scroll"), clip("2026-05-01\tnew name\n2026-05-02\tnew name 2\n"));
+      expect(onEditCell).toHaveBeenCalledTimes(2);
+      expect(onEditCell).toHaveBeenCalledWith(expect.objectContaining({ ord: 3, value: "2026-05-01", target: expect.objectContaining({ task_id: "t-1" }) }));
+      expect(onEditCell).toHaveBeenCalledWith(expect.objectContaining({ ord: 3, value: "2026-05-02", target: expect.objectContaining({ task_id: "t-2" }) }));
+      expect(screen.getByTestId("site-master-grid-notice").textContent).toBe("Pasted 2 cells, 2 read-only skipped");
+    });
+
+    it("fills one pasted value over the selection, fills down with Ctrl+D, copies the selection, and moves with the arrows", () => {
+      const onEditCell = vi.fn();
+      renderApp(<SiteMasterGrid menu={cw} rows={kbRows} onEditCell={onEditCell} />);
+      const box = screen.getByTestId("site-master-grid-scroll");
+      pick("S-003", 3);
+      fireEvent.mouseDown(screen.getByTestId("site-master-grid-cell-S-004-3"), { shiftKey: true });
+      fireEvent.paste(box, clip("2026-06-01"));
+      expect(onEditCell).toHaveBeenCalledTimes(2);
+      onEditCell.mockClear();
+      fireEvent.keyDown(box, { key: "d", ctrlKey: true });
+      expect(onEditCell).toHaveBeenCalledTimes(1);
+      expect(onEditCell).toHaveBeenCalledWith(expect.objectContaining({ value: "2026-03-10", target: expect.objectContaining({ task_id: "t-2" }) }));
+      const c = clip("");
+      fireEvent.copy(box, c);
+      expect(c.clipboardData.setData).toHaveBeenCalledWith("text/plain", "2026-03-10\n2026-03-11");
+      fireEvent.keyDown(box, { key: "ArrowDown" });
+      expect(screen.getByTestId("site-master-grid-cell-S-004-3").getAttribute("data-selected")).toBe("true");
+      expect(screen.getByTestId("site-master-grid-cell-S-003-3").getAttribute("data-selected")).toBeNull();
+      fireEvent.keyDown(box, { key: "Enter" });
+      expect(screen.getByTestId("site-master-grid-input-S-004-3")).toBeTruthy();
+    });
   });
 });
