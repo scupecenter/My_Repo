@@ -28,6 +28,31 @@ afterEach(async () => {
   await db.query('SELECT pg_advisory_unlock(770103)');
 });
 afterAll(async () => {
+  // the shared database keeps its 7 seeded regions: drop this suite's region 8 and everything under it (same list as plan-freezes)
+  await db.query(`DELETE FROM procurement_records WHERE region_id = 8`);
+  await db.query(`DELETE FROM baseline_entries WHERE region_id = 8`);
+  await db.query(`DELETE FROM task_instances WHERE region_id = 8`);
+  await db.query(`DELETE FROM notifications WHERE region_id = 8`);
+  await db.query(`DELETE FROM status_updates WHERE region_id = 8`);
+  await db.query(`DELETE FROM watches WHERE region_id = 8`);
+  await db.query(`DELETE FROM progress_snapshots WHERE region_id = 8`);
+  await db.query(`DELETE FROM site_snapshots WHERE region_id = 8`);
+  await db.query(`DELETE FROM task_delay_periods WHERE region_id = 8`);
+  await db.query(`DELETE FROM site_drafts WHERE region_id = 8`);
+  await db.query(`DELETE FROM daily_plan_rows WHERE region_id = 8`);
+  await db.query(`DELETE FROM daily_plans WHERE region_id = 8`);
+  await db.query(`DELETE FROM doc_sequences WHERE region_id = 8`);
+  await db.query(`DELETE FROM sla_rules WHERE region_id = 8`);
+  await db.query(`DELETE FROM warehouse_region_vendors WHERE region_id = 8`);
+  await db.query(`DELETE FROM saved_view_region_targets WHERE region_id = 8`);
+  await db.query(`DELETE FROM task_cover_decisions WHERE region_id = 8`);
+  await db.query(`DELETE FROM delegation_regions WHERE region_id = 8`);
+  await db.query(`DELETE FROM role_default_regions WHERE region_id = 8`);
+  // assignments that granted region 8 go whole (an assignment may not end with zero regions); the region rows cascade
+  await db.query(`DELETE FROM user_role_assignments WHERE id IN (SELECT assignment_id FROM user_role_assignment_regions WHERE region_id = 8)`);
+  await db.query(`DELETE FROM region_aliases WHERE region_id = 8`);
+  await db.query(`DELETE FROM sites WHERE region_id = 8`);
+  await db.query(`DELETE FROM regions WHERE id = 8`);
   await db.end();
   await app.close();
 });
@@ -45,7 +70,8 @@ async function approvedOrder(state: 'approved' | 'draft' = 'approved') {
 }
 
 async function makeItem(tag: string): Promise<string> {
-  const res = await admin.api.call('post', '/warehouse/items', { code: `OL-${tag}-${randomUUID().slice(0, 6)}`, name_en: 'Order line item', uom: 'pcs', reason: 'order lines test' });
+  // the item code pattern takes capitals only: ^[A-Z0-9][A-Z0-9_-]{1,40}$
+  const res = await admin.api.call('post', '/warehouse/items', { code: `OL-${tag}-${randomUUID().slice(0, 6).toUpperCase()}`, name_en: 'Order line item', uom: 'pcs', reason: 'order lines test' });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body.id as string;
 }
