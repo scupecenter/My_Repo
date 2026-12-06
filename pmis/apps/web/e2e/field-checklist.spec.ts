@@ -32,6 +32,8 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('ffset-dialog-submit').click();
     await stepUp(page);
     await expect(page.getByTestId('toast').first()).toBeVisible();
+    // wait for the save itself, not a leftover toast: the save button goes off once the draft is saved
+    await expect(page.getByTestId('ffset-save')).toBeDisabled();
     await page.evaluate(() => { history.pushState({}, '', '/field'); dispatchEvent(new PopStateEvent('popstate')); });
     await expect(page.getByTestId('page-field')).toBeVisible();
     await page.getByTestId('field-tab-snags').click();
