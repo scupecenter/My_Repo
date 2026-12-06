@@ -17,6 +17,9 @@ const matchSchema = z.object({
 
 const mergeSchema = z.object({ reason: z.string().trim().min(3).max(1000), templates_owner: z.boolean() }).strict();
 
+const ruleSchema = z.object({ kind: z.enum(['site', 'contractor', 'user']), words: z.array(z.string().trim().min(1).max(60)).min(1).max(50) }).strict();
+const inboxSchema = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), min_score: z.number().int().min(1).max(10), rules: z.array(ruleSchema).min(1).max(20) }).strict();
+
 const matchTestSchema = z.object({ kind: z.enum(['site', 'contractor', 'user']), values: z.array(z.string().max(200)).min(1).max(50) }).strict();
 
 interface MatchJson {
@@ -152,6 +155,24 @@ export class ImportsSettingsService {
     const b = parse(mergeSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`
       SELECT admin_set_imports_merge(${b.templates_owner}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+    const j = r[0]!.j;
+    return { ...j, updated_by: await this.who(j.updated_by) };
+  }
+
+  /** GET /settings/imports/inbox (DI-7, migration 1636): the rules of the file inbox. */
+  async getInbox() {
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT imports_inbox_json() AS j`);
+    const j = r[0]!.j;
+    return { ...j, updated_by: await this.who(j.updated_by) };
+  }
+
+  /** PUT /settings/imports/inbox */
+  async putInbox(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(inboxSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`
+      SELECT admin_set_imports_inbox(${b.enabled}::boolean, ${b.min_score}::int, ${JSON.stringify(b.rules)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
     const j = r[0]!.j;
     return { ...j, updated_by: await this.who(j.updated_by) };
   }
