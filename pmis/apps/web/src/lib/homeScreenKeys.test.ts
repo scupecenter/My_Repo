@@ -15,7 +15,7 @@ const navKeys = [...nav.matchAll(/\{ key: '([a-z_0-9.]+)', to: '\//g)].map((m) =
 
 describe('home_screen keys vs navigation registry', () => {
   it('the migration lists default + every plain-route nav screen, nothing more', () => {
-    expect(navKeys.length).toBe(66);
+    expect(navKeys.length).toBe(67);
     expect(sqlKeys[0]).toBe('default');
     expect([...sqlKeys.slice(1)].sort()).toEqual([...navKeys].sort());
   });
