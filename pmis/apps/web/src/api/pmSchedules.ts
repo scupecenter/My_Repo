@@ -5,8 +5,9 @@ import type { components } from "./schema";
 /** Preventive-maintenance schedules that create drafts only (contract 0.15.161). */
 type S = components["schemas"];
 export type PmSchedules = S["PmSchedules"];
-export type PmSchedule = S["PmSchedule"];
-export type PmScheduleInput = S["PmScheduleInput"];
+/** 4234: the timer fields of a schedule (gen:api adds them to PmSchedule/PmScheduleInput on the next regen). */
+export type PmSchedule = S["PmSchedule"] & { auto_create?: boolean; auto_create_by?: string | null };
+export type PmScheduleInput = S["PmScheduleInput"] & { auto_create?: boolean; auto_create_by?: string | null };
 
 export const usePmSchedules = () =>
   useQuery({ queryKey: ["pmSchedules"], queryFn: () => api.get<PmSchedules>("/settings/pm-schedules") });
