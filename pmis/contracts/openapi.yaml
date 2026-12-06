@@ -11,6 +11,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.5096 (2026-12-02): N-128, Asset QR labels (migration 2450, mirror `db/sql/2450_asset_qr_labels.sql`). Additive; the module switch `asset_labels.module` is OFF by default. New `GET/PUT /settings/asset-labels-module` (the switch, like `template-change-notice`). While the module is ON: new `GET /warehouse/asset-lookup` (what one scanned code is: an active item or a serial) and `GET /warehouse/serials` (the serial list a counting round works against); both need `warehouse` view, respect region scope, and are 404 while the module is OFF. No table, grant, role or permission change.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -47,6 +48,7 @@ info:
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
+    - 0.15.3550 (2026-12-02): warehouse inbound chain, SSCC pallet labels and scan to receive (migration 3550, mirror `db/sql/3550_wh_sscc_scan.sql`). Additive, off by default. New `GET/PUT /warehouse/inbound/sscc-settings`, `GET/POST /warehouse/inbound/receipts/{movement_id}/pallet-labels`, `GET .../receive-progress`, `GET /warehouse/inbound/receive-worklist`, `GET /warehouse/inbound/pallet-find`, `PUT /warehouse/inbound/pallets/{id}/sscc`, `POST .../scans`, `POST .../receive`. Pallets are derived from the packs of 3250. Receiving does not post stock.
     - 0.15.3250 (2026-12-02): warehouse inbound chain P2 + P3 (migration 3250, mirror `db/sql/3250_wh_inbound_packing.sql`). Additive. A receipt line takes optional `variant_code`, `packs` (or flat `pack_no`, `pallet_no`, `pallet_type`) in `POST /warehouse/movements`; the serial box number is written from the pack; a retro receipt may carry fewer serials than units while the setting allows. New `GET/PUT /warehouse/inbound/packing-settings`, `GET /warehouse/inbound/shipments` and `/{entity_id}` (parent receipt plus parts, totals rolled up), `GET /warehouse/inbound/packing-problems`, `GET/PUT /warehouse/items/{id}/variants` (aliases of one primary item code), `GET /warehouse/item-lookup`. New tables `warehouse_item_variants` and `wh_line_packs`; no new permission key.
     - 0.15.3240 (2026-12-02): warehouse inbound chain P1 (migration 3240, mirror `db/sql/3240_wh_inbound_shipment.sql`). Additive. A receipt (PL / OPEN) carries optional `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date` and `parent_receipt_id` (a part of a split shipment names its parent receipt; one level) and the derived `inbound_status` (`complete` / `incomplete`). New `GET/PUT /warehouse/inbound/settings` (`getWhInboundSettings`, `setWhInboundSettings`, setting `warehouse.inbound`, on by default) and `GET /warehouse/inbound/report` (`getWhInboundReport`, the receipts that miss a required field). No new table, permission key, role or wider grant.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
@@ -12549,6 +12551,50 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/asset-labels-module:
+    get:
+      tags: [settings]
+      operationId: getAssetLabelsModule
+      summary: The Asset QR labels module switch (asset_labels.module)
+      description: |
+        0.15.5096 (N-128). Every signed-in user may read it. `enabled` (default false): the printable QR labels, scan-to-open and count-by-scanning for warehouse items, serials and equipment records. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssetLabelsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setAssetLabelsModule
+      summary: Switch the Asset QR labels module (reason, If-Match, audited)
+      description: |
+        0.15.5096. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `asset_labels_module_update` with the value before and after.
+      x-db-path: admin_set_asset_labels_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssetLabelsModuleInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssetLabelsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/template-change-notice:
     get:
       tags: [settings]
@@ -21019,6 +21065,205 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/sscc-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhSsccSettings
+      summary: The SSCC labels and scan-to-receive setting (0.15.3550)
+      x-db-path: wh_sscc_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhSsccState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhSsccSettings
+      summary: Set the SSCC labels and scan-to-receive setting (reason, step-up, If-Match, audited) (0.15.3550)
+      x-step-up: true
+      x-db-path: admin_set_wh_sscc
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhSsccInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhSsccState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/receipts/{movement_id}/pallet-labels:
+    get:
+      tags: [warehouse]
+      operationId: getWhPalletLabels
+      summary: The pallets of a receipt with their label data (read only) (0.15.3550)
+      x-db-path: wh_pallet_labels
+      parameters:
+      - {name: movement_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhPalletLabels'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [warehouse]
+      operationId: printWhPalletLabels
+      summary: Give every pallet of a receipt a code and count one print (warehouse create grant) (0.15.3550)
+      x-db-path: wh_pallet_labels
+      parameters:
+      - {name: movement_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhPalletLabels'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/receipts/{movement_id}/receive-progress:
+    get:
+      tags: [warehouse]
+      operationId: getWhReceiveProgress
+      summary: Pallets of a receipt expected, received and with a discrepancy (0.15.3550)
+      x-db-path: wh_receive_progress
+      parameters:
+      - {name: movement_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhReceiveProgress'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/receive-worklist:
+    get:
+      tags: [warehouse]
+      operationId: getWhReceiveWorklist
+      summary: Receipts that still wait for scanning (0.15.3550)
+      x-db-path: wh_receive_worklist
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhReceiveWorklist'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/pallet-find:
+    get:
+      tags: [warehouse]
+      operationId: findWhPallet
+      summary: A pallet by SSCC, pallet number, carton number or serial (404 when none) (0.15.3550)
+      x-db-path: wh_pallet_find
+      parameters:
+      - {name: code, in: query, required: true, schema: {type: string, maxLength: 200}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhPalletFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/pallets/{id}/sscc:
+    put:
+      tags: [warehouse]
+      operationId: setWhPalletSscc
+      summary: Give a pallet a generated code (empty body) or one entered by hand (code and reason; audited) (0.15.3550)
+      x-db-path: wh_pallet_assign_sscc
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhPalletSsccInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhPallet'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/pallets/{id}/scans:
+    post:
+      tags: [warehouse]
+      operationId: scanWhPallet
+      summary: Log one scan (pallet, carton or serial) against a pallet (0.15.3550)
+      x-db-path: wh_pallet_scan
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhPalletScanInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhPalletScanResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/pallets/{id}/receive:
+    post:
+      tags: [warehouse]
+      operationId: receiveWhPallet
+      summary: Close a pallet as received or as discrepancy; stock is not posted here (0.15.3550)
+      x-db-path: wh_pallet_receive
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhPalletReceiveInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhPalletReceiveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/inbound/packing-settings:
     get:
       tags: [warehouse]
@@ -21982,6 +22227,62 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/asset-lookup:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseAssetLookup
+      summary: What one scanned code is (N-128)
+      description: |
+        0.15.5096 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; a serial outside the caller's warehouse regions is not found. `code` is an active item code or a serial number (case-insensitive item match); a pasted label address resolves too (its `?code=` or `/warehouse/scan/{code}` part is taken).
+      parameters:
+      - name: code
+        in: query
+        required: true
+        schema: {type: string, maxLength: 500}
+      responses:
+        '200':
+          description: What the code is.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseAssetLookup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/serials:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseSerials
+      summary: Serial units (N-128)
+      description: |
+        0.15.5096 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; dispatched serials respect the caller's warehouse regions. Filters: item_id, status, q (serial text). At most 1000 rows, ordered by serial number.
+      parameters:
+      - name: item_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: status
+        in: query
+        schema: {type: string, enum: ['In Stock', 'Dispatched', 'Returned']}
+      - name: q
+        in: query
+        schema: {type: string}
+      - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: The serial units.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/WarehouseSerial'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/pac-settings:
     get:
       tags: [warehouse]
@@ -26404,6 +26705,173 @@ components:
         pallet_types: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 40 } }
         retro_serials: { type: boolean }
         reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhSsccInput:
+      type: object
+      description: '0.15.3550. Every field of the setting plus the reason.'
+      required: [enabled, company_prefix, extension_digit, label_size, show_contents, scan_receive, scan_serials, scan_cartons, manual_entry, over_scan, block_receive_with_gaps, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        company_prefix: { type: string, pattern: '^([0-9]{7,10})?$' }
+        extension_digit: { type: string, pattern: '^[0-9]$' }
+        label_size: { type: string, enum: [a6, a5, a4, l100x150] }
+        show_contents: { type: boolean }
+        scan_receive: { type: boolean }
+        scan_serials: { type: boolean }
+        scan_cartons: { type: boolean }
+        manual_entry: { type: boolean }
+        over_scan: { type: string, enum: [warn, block] }
+        block_receive_with_gaps: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhSsccState:
+      type: object
+      description: '0.15.3550. Setting `warehouse.sscc` (migration 3550). Off by default.'
+      required: [enabled, company_prefix, extension_digit, label_size, show_contents, scan_receive, scan_serials, scan_cartons, manual_entry, over_scan, block_receive_with_gaps, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        company_prefix: { type: string }
+        extension_digit: { type: string }
+        label_size: { type: string }
+        show_contents: { type: boolean }
+        scan_receive: { type: boolean }
+        scan_serials: { type: boolean }
+        scan_cartons: { type: boolean }
+        manual_entry: { type: boolean }
+        over_scan: { type: string }
+        block_receive_with_gaps: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    WhPalletItem:
+      type: object
+      properties:
+        item_id: { type: string, format: uuid }
+        item_code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: string }
+        qty: { type: number }
+        cartons: { type: integer }
+        serial_count: { type: integer }
+    WhPallet:
+      type: object
+      description: '0.15.3550. One pallet of a receipt, derived from the packs of its lines.'
+      required: [id, movement_id, pallet_no, status, label_count]
+      properties:
+        id: { type: string, format: uuid }
+        movement_id: { type: string, format: uuid }
+        entity_id: { type: string, format: uuid }
+        record_type: { type: string }
+        doc_no: { type: string }
+        site_id: { type: string, format: uuid }
+        pallet_no: { type: string }
+        sscc: { type: string, description: 'The 18 digits.' }
+        sscc_human: { type: string, description: '(00) x xxxxxxx xxxxxxxxx x' }
+        gs1: { type: string, description: 'The GS1 element string (00) + SSCC.' }
+        sscc_source: { type: string, enum: [generated, entered, manual] }
+        status: { type: string, enum: [expected, received, discrepancy] }
+        label_count: { type: integer }
+        received_at: { type: string, format: date-time }
+        note: { type: string }
+        pallet_type: { type: string }
+        shipment_no: { type: string }
+        bol_awb_no: { type: string }
+        invoice_no: { type: string }
+        is_retro: { type: boolean }
+        cartons: { type: array, items: { type: string } }
+        items: { type: array, items: {$ref: '#/components/schemas/WhPalletItem'} }
+        scans:
+          type: object
+          properties:
+            ok: { type: integer }
+            duplicate: { type: integer }
+            unknown: { type: integer }
+    WhPalletExpected:
+      type: object
+      properties:
+        cartons: { type: array, items: { type: string } }
+        serials: { type: array, items: { type: string } }
+        scanned: { type: array, items: { type: object, properties: { kind: { type: string }, value: { type: string }, result: { type: string }, at: { type: string } } } }
+    WhPalletLabels:
+      type: object
+      required: [movement_id, size, show_contents, items]
+      properties:
+        movement_id: { type: string, format: uuid }
+        doc_no: { type: string }
+        size: { type: string }
+        show_contents: { type: boolean }
+        items: { type: array, items: {$ref: '#/components/schemas/WhPallet'} }
+    WhPalletFound:
+      description: '0.15.3550. A pallet with what it should hold.'
+      allOf:
+      - {$ref: '#/components/schemas/WhPallet'}
+      - type: object
+        properties:
+          found_by: { type: string, enum: [sscc, pallet_no, carton_or_serial] }
+          expected: {$ref: '#/components/schemas/WhPalletExpected'}
+    WhPalletSsccInput:
+      type: object
+      additionalProperties: false
+      properties:
+        sscc: { type: [string, 'null'], maxLength: 60 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhPalletScanInput:
+      type: object
+      required: [kind, value]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [pallet, carton, serial] }
+        value: { type: string, minLength: 1, maxLength: 200 }
+    WhPalletScanResult:
+      type: object
+      required: [result, pallet, expected]
+      properties:
+        result: { type: string, enum: [ok, duplicate, unknown] }
+        pallet: {$ref: '#/components/schemas/WhPallet'}
+        expected: {$ref: '#/components/schemas/WhPalletExpected'}
+    WhReceiveProgress:
+      type: object
+      required: [movement_id, pallets, expected, received, discrepancy, complete]
+      properties:
+        movement_id: { type: string, format: uuid }
+        pallets: { type: integer }
+        expected: { type: integer }
+        received: { type: integer }
+        discrepancy: { type: integer }
+        complete: { type: boolean }
+    WhPalletReceiveInput:
+      type: object
+      additionalProperties: false
+      properties:
+        note: { type: [string, 'null'], maxLength: 500 }
+        accept_gaps: { type: boolean }
+        received_at: { type: [string, 'null'], format: date-time, description: 'A past date, for a retro receipt only.' }
+    WhPalletReceiveResult:
+      type: object
+      required: [pallet, missing_serials, missing_cartons, unexpected, receipt]
+      properties:
+        pallet: {$ref: '#/components/schemas/WhPallet'}
+        missing_serials: { type: array, items: { type: string } }
+        missing_cartons: { type: array, items: { type: string } }
+        unexpected: { type: integer }
+        receipt: {$ref: '#/components/schemas/WhReceiveProgress'}
+    WhReceiveWorklist:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              movement_id: { type: string, format: uuid }
+              entity_id: { type: string, format: uuid }
+              doc_no: { type: string }
+              site_id: { type: string, format: uuid }
+              shipment_no: { type: string }
+              bol_awb_no: { type: string }
+              state: { type: string }
+              progress: {$ref: '#/components/schemas/WhReceiveProgress'}
     WhPackingState:
       type: object
       description: '0.15.3250. Setting `warehouse.packing` (migration 3250). `enabled` and `retro_serials` are true by default.'
@@ -34816,6 +35284,23 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+    AssetLabelsModule:
+      type: object
+      description: '0.15.5096 (N-128). The setting `asset_labels.module`.'
+      required: [enabled, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'Default false.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    AssetLabelsModuleInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     ImportsUploadPolicyInput:
       type: object
       additionalProperties: false
@@ -37723,6 +38208,36 @@ components:
           required: [code, label_en, data_type]
           properties:
             code: { type: string, pattern: '^[a-z][a-z0-9_]{1,40}$' }
+    WarehouseSerial:
+      type: object
+      description: '0.15.5096 (N-128). One serial unit with its item and where it is now.'
+      required: [serial_no, status, item_id, item_code, name_en]
+      properties:
+        serial_no: { type: string }
+        status: { type: string, enum: ['In Stock', 'Dispatched', 'Returned'] }
+        item_id: { type: string, format: uuid }
+        item_code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        uom: { type: [string, 'null'] }
+        site_id: { type: [string, 'null'], format: uuid }
+        site_code: { type: [string, 'null'] }
+        pl_invoice_no: { type: [string, 'null'] }
+        dn_no: { type: [string, 'null'] }
+        rn_no: { type: [string, 'null'] }
+        return_condition: { type: [string, 'null'], enum: ['Good', 'Faulty', 'Damaged', null] }
+    WarehouseAssetLookup:
+      oneOf:
+      - type: object
+        required: [kind, item]
+        properties:
+          kind: { type: string, enum: [item] }
+          item: { $ref: '#/components/schemas/WarehouseItem' }
+      - type: object
+        required: [kind, serial]
+        properties:
+          kind: { type: string, enum: [serial] }
+          serial: { $ref: '#/components/schemas/WarehouseSerial' }
     WarehouseItem:
       allOf:
         - $ref: '#/components/schemas/WarehouseItemFields'
