@@ -8,3 +8,5 @@ In Reports > Workload, the section "Plan baselines" keeps frozen copies of the p
 - Variance is in calendar days: actual minus the frozen date. Negative is early. An open stage past its date counts up to today.
 - Who sees it: anyone with the dashboard view, only for their own regions. Only a System Admin freezes or hides a frozen plan. Hiding keeps the data.
 - Up to 50 frozen plans can be kept.
+
+The "On plan" column is the plan accuracy: of the milestones finished, the share finished on or before the frozen date, per stage and per region.
