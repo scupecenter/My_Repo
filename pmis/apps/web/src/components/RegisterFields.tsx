@@ -46,6 +46,24 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
   const ro = disabled || field.read_only;
   const common = { id, 'data-testid': id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined };
   switch (field.type) {
+    case 'long_text':
+      return <textarea className="input min-h-20" rows={3} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+    case 'email':
+      return <input type="email" dir="ltr" className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+    case 'phone':
+      return <input type="tel" dir="ltr" className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+    case 'link':
+      return <input type="url" dir="ltr" className="input" placeholder="https://" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+    case 'datetime':
+      return <input type="datetime-local" className="input mono" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+    case 'currency':
+      return <input type="number" step="0.01" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
+    case 'percentage':
+      return <input type="number" min={0} max={100} className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
+    case 'computed':
+    case 'auto_number':
+      // filled by the server, never typed
+      return <input className="input mono" readOnly disabled value={(value as string | number) ?? ''} data-testid={id} aria-describedby={common['aria-describedby']} />;
     case 'date':
       return <DateInput className="input mono" min={DATE_MIN} max={DATE_MAX} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
     case 'number':
