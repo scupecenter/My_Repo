@@ -9,6 +9,7 @@ import { guard, problem } from './handlers';
 const B = API_BASE;
 const needAdmin = () => guard() ?? (viewer()?.key === 'pm' ? null : problem(403, 'action_forbidden', 'Administrators only'));
 
+let mailRetention = { days: 30, version: 1 };
 let status: MailStatus = {
   enabled: true, state: 'unverified', verified_at: null, last_sent_at: '2026-11-03T08:00:00.000000Z', last_error: '451 4.3.0 try later',
   settings: { host: 'relay.aljeel.local', port: 587, tls: 'starttls', from: 'GSDN Workspace <pmis@aljeel.example>', auth: true, verify_certificate: true },
@@ -30,6 +31,7 @@ let runs: LogIntegrityRun[] = [
 
 /** Resets the state between tests. */
 export function resetP9Mocks(): void {
+  mailRetention = { days: 30, version: 1 };
   status = { ...status, state: 'unverified', verified_at: null };
   outbox = outbox.map((m) => (m.id.endsWith('3') ? { ...m, status: 'dead' } : m));
   runs = runs.slice(-1);
@@ -79,4 +81,19 @@ export const p9Handlers = [
     return HttpResponse.json(run, { status: 202 });
   }),
   http.get(`${B}/health`, () => HttpResponse.json({ status: 'ok', checks: { database: 'ok', mail: status.enabled ? 'ok' : 'disabled', integrity: 'ok', jobs: 'ok' } })),
+  // Settings deep review item 27 (contract 0.15.3272): the retention of the non-security logs in one place; the mail outbox is edited here.
+  http.get(`${B}/settings/log-retention-overview`, () => needAdmin() ?? HttpResponse.json({
+    recycle_bin_days: 90, mail_outbox_days: mailRetention.days, mail_outbox_version: mailRetention.version,
+    inbox_days: 180, system_log_days: 365, view_log_years: 10, push_logged: false, push_subscription_failures: 10,
+  })),
+  http.put(`${B}/settings/mail-outbox-retention`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { retention_days?: number; reason?: string };
+    const errs = [...(typeof b.retention_days !== 'number' || b.retention_days < 7 || b.retention_days > 365 ? [{ path: '/retention_days', code: 'out_of_range' }] : []),
+      ...((b.reason ?? '').trim().length < 3 ? [{ path: '/reason', code: 'required' }] : [])];
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    if (b.retention_days === mailRetention.days) return problem(409, 'invalid_transition', 'The retention is unchanged');
+    mailRetention = { days: b.retention_days as number, version: mailRetention.version + 1 };
+    return HttpResponse.json({ retention_days: mailRetention.days, version: mailRetention.version }, { headers: { ETag: `"${mailRetention.version}"` } });
+  }),
 ];
