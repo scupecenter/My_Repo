@@ -286,3 +286,7 @@ END $$;
 
 GRANT SELECT, DELETE ON public.wiki_page_versions TO pmis_reset_owner;
 GRANT SELECT, DELETE ON public.wiki_page_sites TO pmis_reset_owner;
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('library.wiki', 'library', 8066, '8066'),
+       ('library.docs', 'library', 8067, '8066')
+ON CONFLICT (key) DO NOTHING;
