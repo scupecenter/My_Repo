@@ -6,6 +6,7 @@ import { fmtDateTime } from '@/lib/time';
 import { fmtDuration } from '@/lib/x';
 import { ErrorState, LoadingSkeleton } from './States';
 import { PersonTag } from './PersonTag';
+import { DataTable } from '@/components/DataTable';
 
 /** The unit words of `fmtDuration` in the language of the screen. */
 export function useDurationUnits() {
@@ -29,16 +30,23 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
       <h3 id="dr-tis" className="mb-1 flex items-center gap-1 font-semibold"><Hourglass size={14} aria-hidden />{t('tis.title')}</h3>
       <p className="mb-2 text-sm text-mute">{t('tis.hint')}</p>
       {d.current_state && <p className="mb-2 text-sm" data-testid="tis-current">{t('tis.now_at', { level: t(`level.${d.current_state}`) })}</p>}
-      <table className="w-full text-sm" data-testid="tis-table">
-        <thead><tr className="text-start text-mute"><th className="py-1 text-start font-semibold">{t('tis.level')}</th><th className="text-start font-semibold">{t('tis.visits')}</th><th className="text-start font-semibold">{t('tis.total')}</th><th className="text-start font-semibold">{t('tis.longest')}</th><th className="text-start font-semibold">{t('tis.working_days')}</th></tr></thead>
-        <tbody>
-          {rows.map((i) => (
-            <tr key={i.state} data-testid={`tis-row-${i.state}`} className="border-t border-line">
-              <td className="py-1">{t(`level.${i.state}`)}</td><td className="mono">{i.visits}</td><td className="mono">{fmtDuration(i.total_seconds, units)}</td><td className="mono">{fmtDuration(i.longest_seconds, units)}</td><td className="mono">{i.working_days}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable
+  testid="tis-table"
+  headRowClass="text-start text-mute"
+  rows={rows}
+  rowKey={(i) => i.state}
+  rowClass="border-t border-line"
+  rowTestId={(i) => `tis-row-${i.state}`}
+  thClass="text-start font-semibold"
+  tdClass=""
+  cols={[
+    { id: 'c0', head: t('tis.level'), th: 'py-1', td: 'py-1', cell: (i) => t(`level.${i.state}`) },
+    { id: 'c1', head: t('tis.visits'), td: 'mono', cell: (i) => i.visits },
+    { id: 'c2', head: t('tis.total'), td: 'mono', cell: (i) => fmtDuration(i.total_seconds, units) },
+    { id: 'c3', head: t('tis.longest'), td: 'mono', cell: (i) => fmtDuration(i.longest_seconds, units) },
+    { id: 'c4', head: t('tis.working_days'), td: 'mono', cell: (i) => i.working_days },
+  ]}
+/>
       {none ? <p className="mt-2 text-mute" data-testid="tis-none">{t('tis.none')}</p> : (
         <ol className="mt-3 space-y-1 text-sm" data-testid="tis-segments">
           {d.segments.map((s, i) => (
