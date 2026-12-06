@@ -8,8 +8,9 @@ export type UiFieldPwa = UiFeatures['field_pwa'] & { checkin?: Partial<FieldChec
 export const FIELD_PWA_SEED: UiFieldPwa = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', checkin: FIELD_CHECKIN_SEED };
 
 export function useFieldPwaSettings(): UiFieldPwa {
-  const d = useUiFeatures().field_pwa as Partial<UiFieldPwa> | undefined;
-  return { ...FIELD_PWA_SEED, ...d, checkin: normalizeFieldCheckinSettings(d?.checkin) };
+  const sections = useUiFeatures() as UiFeatures & { field_checkin?: Partial<FieldCheckinSettings> };
+  const d = sections.field_pwa as Partial<UiFieldPwa> | undefined;
+  return { ...FIELD_PWA_SEED, ...d, checkin: normalizeFieldCheckinSettings(sections.field_checkin ?? d?.checkin) };
 }
 
 /** Registers the worker while the switch is on and removes it when it goes off (the shell cache goes with it). */
