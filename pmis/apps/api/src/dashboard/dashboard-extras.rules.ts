@@ -5,17 +5,41 @@
 
 export type RiskBand = "low" | "medium" | "high" | "critical";
 
-/** The bands of the 5x5 matrix (owner default of 2026-11-15, a setting for the administrator): score = probability x impact, each 1 to 5. */
-export const RISK_BANDS: readonly {
+/** One band of the 5x5 matrix: the scores from min to max carry its label. */
+export interface RiskBandDef {
   band: RiskBand;
   min: number;
   max: number;
-}[] = [
+}
+
+/** The bands of the 5x5 matrix (owner default of 2026-11-15, a setting for the administrator): score = probability x impact, each 1 to 5. */
+export const RISK_BANDS: readonly RiskBandDef[] = [
   { band: "low", min: 1, max: 4 },
   { band: "medium", min: 5, max: 9 },
   { band: "high", min: 10, max: 16 },
   { band: "critical", min: 20, max: 25 },
 ];
+
+/**
+ * The bands from the setting dashboard.risk_band_limits (System values, 2795): three ascending whole numbers 1 to 25, the top score of the low, medium and
+ * high bands; critical is every score above the third up to 25. Anything else (missing, not three ascending whole numbers, out of range) gives the owner default.
+ */
+export function riskBandsFromLimits(limits: unknown): readonly RiskBandDef[] {
+  const ok =
+    Array.isArray(limits) &&
+    limits.length === 3 &&
+    limits.every((n) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 25) &&
+    (limits[0] as number) < (limits[1] as number) &&
+    (limits[1] as number) < (limits[2] as number);
+  if (!ok) return RISK_BANDS;
+  const [low, medium, high] = limits as number[];
+  return [
+    { band: "low", min: 1, max: low },
+    { band: "medium", min: low + 1, max: medium },
+    { band: "high", min: medium + 1, max: high },
+    { band: "critical", min: high + 1, max: 25 },
+  ];
+}
 
 /** The score of a risk, or null when probability or impact is not a whole number from 1 to 5. */
 export function riskScore(probability: number, impact: number): number | null {
@@ -23,9 +47,9 @@ export function riskScore(probability: number, impact: number): number | null {
   return ok(probability) && ok(impact) ? probability * impact : null;
 }
 
-/** The band of a score (1 to 25), or null for a score that no 5x5 cell can give. */
-export function riskBand(score: number): RiskBand | null {
-  const hit = RISK_BANDS.find((b) => score >= b.min && score <= b.max);
+/** The band of a score (1 to 25) under the given bands (the owner default when omitted), or null for a score that no 5x5 cell can give. */
+export function riskBand(score: number, bands: readonly RiskBandDef[] = RISK_BANDS): RiskBand | null {
+  const hit = bands.find((b) => score >= b.min && score <= b.max);
   return hit ? hit.band : null;
 }
 
@@ -40,7 +64,7 @@ export interface RiskPoint {
 }
 
 /** The 25 cells in the order of probability (rows) then impact (columns), with the count of open risks in each, the bands and the risks left out. */
-export function buildRiskMatrix(points: RiskPoint[]): {
+export function buildRiskMatrix(points: RiskPoint[], bands: readonly RiskBandDef[] = RISK_BANDS): {
   cells: {
     probability: number;
     impact: number;
@@ -76,18 +100,18 @@ export function buildRiskMatrix(points: RiskPoint[]): {
         probability,
         impact,
         score,
-        band: riskBand(score) as RiskBand,
+        band: riskBand(score, bands) as RiskBand,
         count: counts.get(`${probability}:${impact}`) ?? 0,
       });
     }
   }
-  const bands = RISK_BANDS.map((b) => ({
+  const bandCounts = bands.map((b) => ({
     ...b,
     count: cells
       .filter((c) => c.band === b.band)
       .reduce((n, c) => n + c.count, 0),
   }));
-  return { cells, bands, invalid_total: invalid };
+  return { cells, bands: bandCounts, invalid_total: invalid };
 }
 
 /** Open risks sorted for the top list: highest score first, then by code. */

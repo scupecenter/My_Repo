@@ -135,6 +135,7 @@ describe('System values, timing (Settings > Data)', () => {
     expect(screen.getByTestId('sv-dashboard_curve_max_weeks')).toHaveValue(26);
     expect(screen.getByTestId('sv-exports_weekly_pack_scurve_weeks')).toHaveValue(26);
     expect(screen.getByTestId('sv-exports_weekly_pack_top_risks')).toHaveValue(10);
+    expect(screen.getByTestId('sv-dashboard_risk_band_limits')).toHaveValue('4, 9, 16');
     await u.clear(f);
     await u.type(f, '400');
     expect(screen.getByTestId('sv-dash-invalid')).toBeInTheDocument();

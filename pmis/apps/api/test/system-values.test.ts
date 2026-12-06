@@ -130,3 +130,15 @@ describe('system values', () => {
     expect(systemValuesGroupSchema.safeParse('../x').success).toBe(false);
   });
 });
+
+describe('system values, dash group, risk band limits (migration 2795, SET-GAP-G)', () => {
+  it('mirror is identical, the catalogue keeps the earlier rows and adds the risk band limits with the owner default', () => {
+    const f = readFileSync(join(root, 'db', 'sql', '2795_system_values_risk.sql'), 'utf8');
+    expect(readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2795_system_values_risk', 'migration.sql'), 'utf8')).toBe(f);
+    const cat = JSON.parse(/SELECT '(\[[\s\S]*?\])'::jsonb/.exec(f)![1]!) as { group: string; key: string; kind: string; min?: number; max?: number; min_items?: number; max_items?: number; default: unknown }[];
+    expect(cat).toHaveLength(20);
+    const row = cat.find((c) => c.key === 'dashboard.risk_band_limits')!;
+    expect(row).toMatchObject({ group: 'dash', kind: 'int_list', min: 1, max: 25, min_items: 3, max_items: 3, default: [4, 9, 16] });
+    expect(f).not.toMatch(/CREATE TABLE/i);
+  });
+});

@@ -4,6 +4,7 @@ import {
   buildRiskMatrix,
   decisionTag,
   riskBand,
+  riskBandsFromLimits,
   riskScore,
   roundDays,
   sharePct,
@@ -132,5 +133,38 @@ describe("dashboard extras: data quality totals", () => {
       field: "delivery_scenario",
       count: 1,
     });
+  });
+});
+
+describe("dashboard extras: risk bands from the setting (2795, SET-GAP-G)", () => {
+  it("three ascending whole numbers 1 to 25 give the bands; critical is everything above the third", () => {
+    const bands = riskBandsFromLimits([3, 8, 15]);
+    expect(bands).toEqual([
+      { band: "low", min: 1, max: 3 },
+      { band: "medium", min: 4, max: 8 },
+      { band: "high", min: 9, max: 15 },
+      { band: "critical", min: 16, max: 25 },
+    ]);
+    expect(riskBand(3, bands)).toBe("low");
+    expect(riskBand(4, bands)).toBe("medium");
+    expect(riskBand(15, bands)).toBe("high");
+    expect(riskBand(16, bands)).toBe("critical");
+  });
+
+  it("the owner default [4, 9, 16] reproduces the former bands on every real 5x5 score", () => {
+    const bands = riskBandsFromLimits([4, 9, 16]);
+    for (let p = 1; p <= 5; p += 1) for (let i = 1; i <= 5; i += 1) expect(riskBand(p * i, bands)).toBe(riskBand(p * i));
+  });
+
+  it("anything else falls back to the owner default", () => {
+    for (const bad of [undefined, null, "4,9,16", [4, 9], [4, 9, 16, 20], [9, 4, 16], [4, 9, 26], [0, 9, 16], [4, 9, 15.5], [4, 9, "16"]]) {
+      expect(riskBandsFromLimits(bad)).toBe(RISK_BANDS);
+    }
+  });
+
+  it("the matrix counts follow the bands in force", () => {
+    const m = buildRiskMatrix([{ probability: 2, impact: 2 }], riskBandsFromLimits([3, 8, 15]));
+    expect(m.bands.find((b) => b.band === "medium")!.count).toBe(1);
+    expect(m.cells.find((c) => c.score === 4)!.band).toBe("medium");
   });
 });

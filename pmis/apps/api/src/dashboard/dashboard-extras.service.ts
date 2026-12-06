@@ -16,10 +16,12 @@ import {
   buildRiskMatrix,
   decisionTag,
   riskBand,
+  riskBandsFromLimits,
   riskScore,
   sortRisksForTop,
   SiteGapReport,
   RiskBand,
+  RiskBandDef,
 } from "./dashboard-extras.rules";
 
 const OVERALL = [
@@ -160,6 +162,12 @@ export class DashboardExtrasService {
     };
   }
 
+  /** The bands of the 5x5 risk matrix from the settings table (System values dashboard.risk_band_limits, 2795); the owner default when missing or invalid. */
+  private async riskBands(): Promise<readonly RiskBandDef[]> {
+    const r = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT calc_setting('dashboard.risk_band_limits', '[4, 9, 16]'::jsonb) AS v`);
+    return riskBandsFromLimits(r[0]?.v);
+  }
+
   private async riskSection(scope: number[] | null, region: number | null) {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${scope}::int[]))`}
@@ -167,8 +175,10 @@ export class DashboardExtrasService {
     const rows = await this.db.tx.$queryRaw<RiskRow[]>(Prisma.sql`
       SELECT r.risk_code, r.statement, r.probability, r.impact, r.status::text AS status, r.risk_owner, r.region_id, r.is_global
       FROM risks r WHERE r.status IN ('open', 'in_progress') ${where}`);
+    const bands = await this.riskBands();
     const matrix = buildRiskMatrix(
       rows.map((r) => ({ probability: r.probability, impact: r.impact })),
+      bands,
     );
     const scored: {
       risk_code: string;
@@ -184,7 +194,7 @@ export class DashboardExtrasService {
     }[] = [];
     for (const r of rows) {
       const score = riskScore(r.probability, r.impact);
-      const band = score === null ? null : riskBand(score);
+      const band = score === null ? null : riskBand(score, bands);
       if (score === null || band === null) continue;
       scored.push({
         risk_code: r.risk_code,
