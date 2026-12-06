@@ -169,6 +169,29 @@ describe('weekly throughput per milestone (SC-09)', () => {
   });
 });
 
+describe('where sites wait (SC-21)', () => {
+  it('counts each site once at its next milestone, split into waiting, in work and blocked', async () => {
+    const res = await admin.api.call('get', '/dashboard/waiting');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const b = res.body as J;
+    expect(b.items.length).toBeGreaterThan(0);
+    for (const i of b.items) {
+      expect(i.waiting + i.in_work + i.blocked).toBe(i.sites);
+      expect(i.older_30).toBeLessThanOrEqual(i.sites);
+      expect(i.behind_baseline).toBeLessThanOrEqual(i.sites);
+    }
+    const total = b.items.reduce((n: number, i: J) => n + i.sites, 0);
+    const sites = await admin.api.call('get', '/dashboard');
+    expect(total).toBeLessThanOrEqual(sites.body.headline.sites_total ?? total);
+  });
+  it('follows the caller regions', async () => {
+    const all = (await admin.api.call('get', '/dashboard/waiting')).body.items.reduce((n: number, i: J) => n + i.sites, 0);
+    const r = await tripoli.api.call('get', '/dashboard/waiting');
+    expect(r.status).toBe(200);
+    expect(r.body.items.reduce((n: number, i: J) => n + i.sites, 0)).toBeLessThanOrEqual(all);
+  });
+});
+
 describe('pipeline for the reference date', () => {
   it('splits every milestone into done, in work, waiting for its gate, blocked, and counts the baseline outcomes', async () => {
     const d = await get(admin);

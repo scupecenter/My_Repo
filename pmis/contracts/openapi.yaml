@@ -23173,6 +23173,54 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/waiting:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardWaiting
+      summary: Where sites wait (migration 7209)
+      description: 'Per next milestone (the first open milestone of a site): the sites waiting for readiness (gate not open), in work, blocked, older than 30 days since the previous milestone was achieved, behind baseline, and with an open issue (null without issues.view), and the gate name as the hint. Read-only, the same dashboard region, tab and filter path as GET /dashboard.'
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: cluster_code, in: query, schema: {type: string}}
+      - {name: scenario, in: query, schema: {type: string}}
+      - {name: stream, in: query, schema: {type: string}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: One row per next milestone, in pipeline order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref_date, age_days, items]
+                properties:
+                  ref_date: {type: string, format: date}
+                  age_days: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [milestone, sites, waiting, in_work, blocked, older_30, behind_baseline]
+                      properties:
+                        milestone: {type: string}
+                        milestone_name: {type: [string, 'null']}
+                        milestone_name_ar: {type: [string, 'null']}
+                        sites: {type: integer}
+                        waiting: {type: integer}
+                        in_work: {type: integer}
+                        blocked: {type: integer}
+                        older_30: {type: integer}
+                        behind_baseline: {type: integer}
+                        open_issues: {type: [integer, 'null'], description: 'Null when the caller has no issues.view.'}
+                        gate_name: {type: [string, 'null']}
+                        gate_name_ar: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/flow:
     get:
       tags: [settings]

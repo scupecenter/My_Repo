@@ -192,7 +192,7 @@ The config is at LD L917–L930.
   - Gap G-D11 (DB-10).
 
 ### 4.5 Tab 5, Constraints and ownership (LD L1108–L1150)
-- **SC-21, Where sites wait.** For each next milestone: Waiting for readiness, In work, Older than 30 d, Behind baseline, Open issues, and the gate hint text (LD GATE_HINT L126). G-D12.
+- **SC-21, Where sites wait.** For each next milestone: Waiting for readiness, In work, Older than 30 d, Behind baseline, Open issues, and the gate hint text (LD GATE_HINT L126). G-D12. **Built: `GET /dashboard/waiting` (migration 7209), card `waiting`.**
 - **SC-22 (CW), What holds RFI.** Among sites whose next milestone is RFI:
   - CW applies and BV is empty;
   - BW = Pending;
