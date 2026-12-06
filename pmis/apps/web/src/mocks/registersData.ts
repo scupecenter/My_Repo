@@ -246,6 +246,7 @@ export const contractBoq: RegisterDefinition = {
   ],
 };
 
+<<<<<<< HEAD
 // FT2-06 (migration 8260): Bids & Tenders.
 export const tenders: RegisterDefinition = {
   register_key: 'tenders', name_en: 'Bids & Tenders', name_ar: 'العطاءات والمناقصات', module_key: 'tenders', site_scoped: false, multiple_per_site: true, approval_levels: 2,
@@ -266,6 +267,25 @@ export const tenders: RegisterDefinition = {
     F('award_value', 'Award Value', 'قيمة الترسية', 'number', 'Award'),
     F('award_date', 'Award Date', 'تاريخ الترسية', 'date', 'Award'),
     F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', 'text', 'Award'),
+=======
+// FT2-09 (migration 8263): Look-Ahead Plan.
+export const lookAhead: RegisterDefinition = {
+  register_key: 'look_ahead', name_en: 'Look-Ahead Plan', name_ar: 'خطة التطلع القريب', module_key: 'look_ahead', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('week_start', 'Week Starting', 'أسبوع يبدأ في', 'date', 'Plan', { required: true, in_list: true }),
+    F('horizon_weeks', 'Horizon', 'الأفق', 'list', 'Plan', { options: ['2', '3', '4', '6'] }),
+    F('activity', 'Activity', 'النشاط', 'text', 'Plan', { required: true, in_list: true }),
+    F('planned_start', 'Planned Start', 'البداية المخططة', 'date', 'Plan', { required: true, in_list: true }),
+    F('planned_end', 'Planned End', 'النهاية المخططة', 'date', 'Plan', { required: true, in_list: true }),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Plan', { in_list: true }),
+    F('readiness', 'Readiness', 'الجاهزية', 'list', 'Constraint', { required: true, in_list: true, options: ['Ready', 'AtRisk', 'Blocked'] }),
+    F('constraint_kind', 'Constraint', 'القيد', 'list', 'Constraint', { in_list: true, options: ['None', 'Material', 'Access', 'Permit', 'Design', 'Manpower', 'Equipment', 'Weather', 'Other'] }),
+    F('constraint_note', 'Constraint Note', 'تفاصيل القيد', 'text', 'Constraint'),
+    F('constraint_due', 'Constraint Cleared By', 'موعد رفع القيد', 'date', 'Constraint', { in_list: true }),
+    F('permit_record_id', 'Permit', 'التصريح', 'text', 'Links'),
+    F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', 'text', 'Links'),
+    F('issue_record_id', 'Issue', 'المشكلة', 'text', 'Links'),
+>>>>>>> b37d28bb96 (FT2-09: Near-term look-ahead planning register)
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
@@ -370,7 +390,11 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
+<<<<<<< HEAD
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment,
+=======
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, lookAhead, invoices, deliverables, toolsEquipment,
+>>>>>>> b37d28bb96 (FT2-09: Near-term look-ahead planning register)
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
@@ -389,7 +413,11 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+<<<<<<< HEAD
   tenders: 'TPL-TENDERS',
+=======
+  look_ahead: 'TPL-LOOK-AHEAD',
+>>>>>>> b37d28bb96 (FT2-09: Near-term look-ahead planning register)
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
 
