@@ -11364,6 +11364,12 @@
     "hint_logs_field_changes_ignore_actions": "أسماء إجراءات، والرمز % أي نص (مثل %export%)، مفصولة بفواصل. الافتراضي {{def}}.",
     "key_logs_field_changes_ignore_keys": "حقول لا تُعرض كتغيير أبداً",
     "hint_logs_field_changes_ignore_keys": "أسماء حقول، والرمز * في البداية أو النهاية أي نص (مثل *_hash)، مفصولة بفواصل. الافتراضي {{def}}.",
+    "group_misc": "أخرى",
+    "group_misc_note": "قيمتان أخريان كان النظام يقرؤهما أصلاً.",
+    "key_dashboard_health_approved_factors": "عوامل مؤشر الصحة المعتمدة",
+    "hint_dashboard_health_approved_factors": "رموز العوامل D و I و P و B و S و F مفصولة بفواصل. العامل غير المذكور يحمل وسم «مسودة» في لوحة المعلومات. الافتراضي {{def}}.",
+    "key_warehouse_central_name": "اسم المخزن في نماذج CW",
+    "hint_warehouse_central_name": "يُطبع على إشعاري التسليم والإرجاع لـ CW. حتى {{max_len}} حرفاً. الافتراضي {{def}}.",
     "invalid": "قيمة خارج حدودها."
   },
   "fileLimits": {

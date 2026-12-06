@@ -43,6 +43,21 @@ describe('system values, logs group (migration 2788)', () => {
   });
 });
 
+describe('system values, misc group (migration 2789)', () => {
+  it('mirror is identical, the catalogue keeps the earlier rows and adds two, and the writer checks the text kind', () => {
+    const f = readFileSync(join(root, 'db', 'sql', '2789_system_values_misc.sql'), 'utf8');
+    expect(readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2789_system_values_misc', 'migration.sql'), 'utf8')).toBe(f);
+    const cat = JSON.parse(/SELECT '(\[[\s\S]*?\])'::jsonb/.exec(f)![1]!) as { group: string; key: string; pattern?: string; default: unknown }[];
+    expect(cat).toHaveLength(13);
+    expect(cat.filter((c) => c.group === 'misc').map((c) => c.key).sort()).toEqual(['dashboard.health_approved_factors', 'warehouse.central_name']);
+    const fac = cat.find((c) => c.key === 'dashboard.health_approved_factors')!;
+    for (const d of fac.default as string[]) expect(new RegExp(fac.pattern!).test(d)).toBe(true);
+    expect(new RegExp(fac.pattern!).test('Z')).toBe(false);
+    expect(f).toContain("c ->> 'kind' = 'text'");
+    expect(f).not.toMatch(/CREATE TABLE/i);
+  });
+});
+
 describe('system values', () => {
   it('the migration and its mirror are identical', () => {
     expect(mig).toBe(mirror);

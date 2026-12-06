@@ -99,6 +99,31 @@ describe('System values, timing (Settings > Data)', () => {
     expect(cfg.items.find((i) => i.key === 'logs.field_changes.ignore_actions')!.value).toEqual(['%.read', '%preview%']);
   }, T);
 
+  it('misc: factors and the warehouse name', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const f = await screen.findByTestId('sv-dashboard_health_approved_factors');
+    expect(f).toHaveValue('D, I');
+    const w = screen.getByTestId('sv-warehouse_central_name');
+    expect(w).toHaveValue('Central Warehouse');
+    await u.clear(f);
+    await u.type(f, 'd, i, z');
+    expect(screen.getByTestId('sv-misc-invalid')).toBeInTheDocument();
+    await u.clear(f);
+    await u.type(f, 'd, i, p');
+    await u.clear(w);
+    expect(screen.getByTestId('sv-misc-save')).toBeDisabled();
+    await u.type(w, 'Tripoli Central Store');
+    await u.click(screen.getByTestId('sv-misc-save'));
+    await u.type(await screen.findByTestId('sv-misc-dialog-reason'), 'P approved, new store name');
+    await u.click(screen.getByTestId('sv-misc-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('sv-misc-save')).toBeDisabled());
+    const cfg = await api.get<{ items: { key: string; value: unknown }[] }>('/settings/system-values/misc');
+    expect(cfg.items.find((i) => i.key === 'dashboard.health_approved_factors')!.value).toEqual(['D', 'I', 'P']);
+    expect(cfg.items.find((i) => i.key === 'warehouse.central_name')!.value).toBe('Tripoli Central Store');
+  }, T);
+
   it('checks values against the limits of the key', () => {
     const it = { key: 'x', kind: 'int', min: 1, max: 5, default: 2, value: 2, is_set: false } as const;
     expect(itemInvalid(it, 5)).toBe(false);
@@ -114,5 +139,9 @@ describe('System values, timing (Settings > Data)', () => {
     expect(itemInvalid(c, ['MS1', 'MS2'])).toBe(false);
     expect(itemInvalid(c, ['MS1', 'MS1'])).toBe(true);
     expect(itemInvalid(c, ['X'])).toBe(true);
+    const t = { key: 't', kind: 'text', min_len: 1, max_len: 5, default: 'a', value: 'a', is_set: false } as const;
+    expect(itemInvalid(t, 'abc')).toBe(false);
+    expect(itemInvalid(t, '   ')).toBe(true);
+    expect(itemInvalid(t, 'abcdef')).toBe(true);
   });
 });
