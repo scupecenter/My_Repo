@@ -1970,13 +1970,18 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     wlState = { ...wlState, list_cap: b.list_cap as number, flow_cap: b.flow_cap as number, version: wlState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...wlState, ranges: WL_RANGES }, tag(wlState.version));
+  }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, svState.version); if (p) return p;
     const grp = String(params.group);
     if (!svOut(grp)) return problem(404, 'not_found', 'Unknown group');
     const b = (await request.json()) as { values?: Record<string, unknown>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     for (const [k, v] of Object.entries(b.values ?? {})) {
       const it = SV_CATALOGUE.find((c) => c.group === grp && c.key === k);
       if (!it) { errs.push({ path: `/values/${k}`, code: 'unknown_key' }); continue; }
@@ -1984,6 +1989,7 @@ export const settingsHandlers = [
       const good = it.kind === 'int' ? ok(v) : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
       if (!good) errs.push({ path: `/values/${k}`, code: 'invalid' });
     }
+    if (errs.length) return fields(...errs);
     Object.assign(svState.values, b.values);
     svState.version += 1;
     return HttpResponse.json(svOut(grp), tag(svState.version));
