@@ -16,6 +16,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **Related panel: full link surface (2026-12-05, migration 4147, G-B16):** `record_related()` also lists the table links (cluster, company contact, document slot; through the door `record_related_table_links()`) and the optical-fiber PR set both directions; items can carry `href` (nullable) which the web uses instead of the register route. Plan: `docs/plans/2026-12-05-record-related-full.md`.
 
+> **Column and party links (2026-12-05, migration 4204, G-B17):** `contract_boq.warehouse_item_id` is a declared link, and the Related panel shows the company a record names (party column or `supplier_party_id`) with a link to the company page. Stacked on 4147. Plan: `docs/plans/2026-12-05-column-links-surface.md`.
+
 > **Outbound links (2026-12-05, migration 4146):** `permits_hse`, `procurement` and `contractors` gained outbound link fields (`register_links`, enforce off), and the five site-scoped procurement links are now same-site (G-B08, G-B22, G-B23, G-B24). Plan: `docs/plans/2026-12-05-p1-outbound-links.md`.
 
 ## 1. Read in this order
