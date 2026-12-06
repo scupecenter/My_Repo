@@ -40,6 +40,7 @@ function GecolOrderWarningsForm({ data }: { data: NonNullable<ReturnType<typeof 
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" data-testid="gow-enabled" checked={cur.enabled} onChange={(e) => setDraft({ ...cur, enabled: e.target.checked })} />{t('gecolOrder.enabled')}
       </label>
+      {cur.chains.length === 0 && <p className="text-sm text-mute" data-testid="gow-empty">{t('gecolOrder.none')}</p>}
       {cur.chains.map((chain, i) => (
         <fieldset key={i} className="rounded-md border border-line p-2" data-testid={`gow-chain-${i}`}>
           <legend className="px-1 text-sm font-semibold">{t('gecolOrder.chain', { n: i + 1 })}</legend>
