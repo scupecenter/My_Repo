@@ -102,7 +102,9 @@ describe('Q245: calendar.official_confirmed resets when the year changes', () =>
       await db.query('ROLLBACK');
     }
   });
-});
+  // The daily job runs a dozen sequential transactions: on a busy runner one runOnce takes longer than the 30 s default
+  // (this file took 32 s against 13 s on a passing run). 120 s per test; what is asserted does not change.
+}, 120_000);
 
 describe('Q253: mail bodies are kept 30 days', () => {
   const migrationSql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '0067_followup_operations', 'migration.sql'), 'utf8');
