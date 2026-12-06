@@ -11854,5 +11854,16 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "techQueriesPolicy": {
+    "title": "Technical Queries & Submittals SLA",
+    "note": "Review SLA clock, warning days and linked-task blocking for the Technical Queries & Submittals register. Off until you turn it on; in-app notices only, checked every hour.",
+    "enabled": "Send SLA warnings for technical queries",
+    "review_sla_days": "Review SLA (days)",
+    "warn_days": "Warn days before due (up to 6 numbers from 0 to 90, separated by commas)",
+    "expiry_lead_days": "Expiry lead days (up to 6 numbers from 0 to 90, separated by commas)",
+    "open_statuses": "Open statuses (separated by commas)",
+    "block_linked_task": "Block the linked task while a query is open",
+    "bad": "Check the day lists and open statuses."
   }
 }
