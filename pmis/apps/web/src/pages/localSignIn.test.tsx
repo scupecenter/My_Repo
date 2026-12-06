@@ -409,6 +409,7 @@ describe('hybrid mode list', () => {
       'GET /settings/task-source-rules', 'PUT /settings/task-source-rules', 'GET /settings/register-links', 'PUT /settings/register-links', 'GET /settings/link-fills',
       'PUT /settings/link-fills', 'GET /settings/register-state', 'PUT /settings/register-state/:key', 'GET /registers/issues/risk-options', 'GET /registers/risks/:entity_id/issues',
       'GET /registers/procurement/:entity_id/receipts', 'GET /registers/:key/:entity_id/related', 'GET /entities/:kind/:id/related', 'GET /entity-kinds', 'PATCH /settings/entity-kinds/:kind',
+      'GET /link-types', 'PATCH /settings/link-types/:code', 'GET /record-links',
       'GET /registers/contractor-companies', 'POST /registers/hlc/legacy-migration', 'GET /registers/:key/fields', 'POST /registers/:key/fields', 'PUT /registers/:key/fields-order',
       'GET /registers/:key/fields/:code/impact', 'PATCH /registers/:key/fields/:code', 'PUT /registers/:key/fields/:code/default', 'PUT /registers/:key/fields/:code/prefill-from-last', 'DELETE /registers/:key/fields/:code',
       'POST /registers/:key/sections', 'PATCH /registers/:key/sections/:id', 'DELETE /registers/:key/sections/:id', 'PATCH /registers/:key', 'POST /registers/:key/records/:id/transfer',
