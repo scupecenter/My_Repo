@@ -1,15 +1,17 @@
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
-import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useEffect, useState } from 'react';
+import { UnsavedGuard, useGuardApi } from '@/lib/unsavedGuard';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { useMarkRead, useMessageContacts, useMessageThreads, useReply, useStartThread, useThread } from '@/api/msg';
 import type { MessageItem, MessageThread, MessageThreadSummary, UserPickerItem } from '@/api/types';
+import { DraftNote } from '@/components/DraftNote';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
+import { useFormDraft } from '@/lib/formDraft';
 import { fmtDateTime } from '@/lib/time';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
@@ -58,6 +60,9 @@ function ThreadView({ id }: { id: string }) {
   const read = useMarkRead();
   const reply = useReply(id);
   const [body, setBody] = useState('');
+  // E6 (R3-6): the reply being typed is kept on the server for this user (same server draft as the dialogs, owner answer Q115) and offered back when the thread is opened again
+  const replyBox = useRef<HTMLDivElement>(null);
+  const draft = useFormDraft(`message-reply.${id}`, replyBox, useGuardApi().enabledFor('composers'));
   // Opening a thread marks it read, once per thread.
   const { mutate: markRead } = read;
   const loaded = q.data?.id;
@@ -71,7 +76,8 @@ function ThreadView({ id }: { id: string }) {
     const text = body.trim();
     if (!text) return;
     setBody('');
-    reply.mutate({ body: text, author }, { onError: () => setBody(text) }); // the text comes back with the error
+    draft.clear();
+    reply.mutate({ body: text, author }, { onError: () => { setBody(text); draft.touch(); } }); // the text comes back with the error
   };
   return (
     <div className="space-y-3 p-4" data-testid="thread-detail">
@@ -82,7 +88,8 @@ function ThreadView({ id }: { id: string }) {
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
       <Bubble m={th.original} testid="msg-original" label={t('messages.original')} />
-      <div className="card p-3" data-testid="reply-box">
+      <div ref={replyBox} className="card p-3" data-testid="reply-box" onInput={draft.touch}>
+        <DraftNote dr={draft} root={replyBox} testid="reply-box" />
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />

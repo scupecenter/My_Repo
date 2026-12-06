@@ -35,7 +35,7 @@ function Comments({ task }: { task: TaskDetail }) {
   const c = useComments(task.id), add = useAddComment(task.id);
   const react = useCommentReaction(['task-comments', task.id]), resolve = useCommentResolved(['task-comments', task.id]);
   return (
-    <CommentsPanel items={c.data?.items} loaded={c.isSuccess} pending={add.isPending} error={add.isError ? errText(add.error, t) : null}
+    <CommentsPanel draftId={`task.${task.id}`} items={c.data?.items} loaded={c.isSuccess} pending={add.isPending} error={add.isError ? errText(add.error, t) : null}
       cells={[{ key: 'actual_date', label: t('comment.cell_actual_date') }, { key: 'due_date', label: t('comment.cell_due_date') }]}
       onSend={(body, ids, o) => add.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}), ...o })}
       onReact={(commentId, emoji, on) => react.mutate({ commentId, emoji, on })}
