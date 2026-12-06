@@ -29921,6 +29921,8 @@ export interface components {
             to_state?: "entry" | "in_review" | "in_approval" | "voided" | null;
             /** @description true: the event sends a notice to the entry holders and opens no draft. Default false. */
             notice_only?: boolean | null;
+            /** @description The code of a mandatory document type; the opened draft carries it as a mandatory slot. Omit or null: no required attachment. */
+            require_upload?: string | null;
             /** @description A record type of register_key. */
             record_type?: string | null;
             map?: {
@@ -29972,7 +29974,7 @@ export interface components {
                 action_kind: "propose_change" | "open_draft";
                 /** @enum {string} */
                 event_kind?: "approved" | "target_state_changed";
-                /** @description open_draft: record_type, map, daily_cap. */
+                /** @description open_draft: record_type, map, daily_cap, to_state, notice_only, require_upload. */
                 params?: {
                     [key: string]: unknown;
                 };
