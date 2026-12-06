@@ -2,9 +2,10 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { pageSave } from '@/lib/formKeys';
 import { GO_KEYS, goTarget, isTyping } from '@/lib/shortcuts';
 
-/** "?" opens the shortcut list; "g" then d/s/w/a/i/m/l/r goes to a page. Ignored while typing or with Ctrl/Alt/Meta. Navigation only. */
+/** "?" opens the shortcut list; Ctrl+S presses the page Save button (E10); "g" then d/s/w/a/i/m/l/r goes to a page. Ignored while typing or with Ctrl/Alt/Meta. Navigation only. */
 export function ShortcutsHelp() {
   const { t } = useTranslation();
   const nav = useNavigate();
@@ -13,6 +14,7 @@ export function ShortcutsHelp() {
   useEffect(() => {
     let timer: number | undefined;
     const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') { if (pageSave()) e.preventDefault(); return; }
       if (e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target)) return;
       if (e.key === '?') { setOpen(true); seq.current = null; return; }
       const r = goTarget(seq.current, e.key);
@@ -36,6 +38,10 @@ export function ShortcutsHelp() {
             <li data-testid="shortcut-jk"><kbd className="chip">J</kbd> <kbd className="chip">K</kbd> {t('shortcuts.rows')}</li>
             <li data-testid="shortcut-dash-cards"><kbd className="chip">J</kbd> <kbd className="chip">K</kbd> {t('shortcuts.dash_cards')}</li>
             <li data-testid="shortcut-rowkeys"><kbd className="chip">Enter</kbd> <kbd className="chip">X</kbd> <kbd className="chip">E</kbd> <kbd className="chip">N</kbd> {t('shortcuts.row_keys')}</li>
+            <li data-testid="shortcut-save"><kbd className="chip">Ctrl S</kbd> {t('shortcuts.save')}</li>
+            <li data-testid="shortcut-submit"><kbd className="chip">Ctrl Enter</kbd> {t('shortcuts.submit')}</li>
+            <li data-testid="shortcut-fields"><kbd className="chip">Enter</kbd> / <kbd className="chip">Tab</kbd> {t('shortcuts.fields')}</li>
+            <li data-testid="shortcut-esc"><kbd className="chip">Esc</kbd> {t('shortcuts.esc')}</li>
             <li data-testid="shortcut-search"><kbd className="chip">/</kbd> {t('shortcuts.search_focus')}</li>
             <li data-testid="shortcut-row-open"><kbd className="chip">Enter</kbd> / <kbd className="chip">Space</kbd> {t('shortcuts.row_open')}</li>
             <li data-testid="shortcut-context"><kbd className="chip">{t('shortcuts.right_click')}</kbd> {t('shortcuts.row_menu')}</li>
