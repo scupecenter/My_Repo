@@ -50,6 +50,25 @@ export function CustomFactorsSettings() {
       {!cur.length && <p className="text-sm" data-testid="cfactor-none">{t('companyScore.custom_none')}</p>}
       {!!cur.length && (
         <StandardTable<CustomFactor> screen="custom-factors" testid="cfactor-table" cols={cols} rows={cur} rowId={(f) => f.code} rowTestId={(f) => `cfactor-${f.code}`} exportName="custom-factors" noun="items" />
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+          <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.custom_measure')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th><th className="p-2" /></tr></thead>
+          <tbody>
+            {cur.map((f, i) => (
+              <tr key={f.code} className="border-t border-line" data-testid={`cfactor-${f.code}`}>
+                <td className="p-2">{f.label_en} / {f.label_ar}{!f.enabled && <span className="chip ms-1 bg-card2">{t('companyScore.custom_off')}</span>}</td>
+                <td className="p-2">{t(`companyScore.m_${f.measure}`)} ({f.bad} → {f.good})</td>
+                <td className="p-2">{f.weight}</td>
+                <td className="p-2">{!ro && (
+                  <span className="flex gap-1">
+                    <button className="btn" data-testid={`cfactor-edit-${f.code}`} onClick={() => setEdit({ i, f, types: f.party_types.join(', ') })}>{t('common.edit')}</button>
+                    <button className="btn" data-testid={`cfactor-toggle-${f.code}`} onClick={() => setList(cur.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)))}>{f.enabled ? t('companyScore.custom_switch_off') : t('companyScore.custom_switch_on')}</button>
+                  </span>)}</td>
+              </tr>
+            ))}
+          </tbody>
+          </table>
+        </div>
       )}
       <p className={over ? 'text-sm text-lateInk' : 'text-sm text-mute'} role={over ? 'alert' : undefined} data-testid="cfactor-sum">{t('companyScore.custom_sum', { n: total })}</p>
       {!ro && (
