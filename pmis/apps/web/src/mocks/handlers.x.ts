@@ -17,6 +17,8 @@ const me = (): UserRef => { const v = viewer()!; return { id: uid(v.employee_id 
 /** A lead in the mock: the System Admin account and the Team Lead account (they hold the reassign right). */
 const isLead = () => ['pm', 'reviewer'].includes(viewer()?.key ?? '');
 const invalid = (path: string, code = 'invalid') => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code, message: code }] });
+/** WH-29 (0.15.1606): comments on status updates, by update id. Survives resetDb so a test can seed a comment another test deep-links to. */
+const suComments: Record<string, Comment[]> = {};
 
 // ---------------------------------------------------------------------------------------------------------------- mentions
 /**
@@ -415,6 +417,23 @@ export const xHandlers = [
     if (b.summary !== undefined) { if (!b.summary.trim() || b.summary.length > 4000) return invalid('/summary'); u.summary = b.summary.trim(); }
     u.version += 1; u.updated_at = new Date().toISOString(); save();
     return HttpResponse.json({ ...u, editable: true }, { headers: { ETag: `"${u.version}"` } });
+  }),
+  // ---- WH-29 item B (0.15.1606): comments on status updates
+  http.get(`${B}/status-updates/:id/comments`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!db().x.statuses.some((x) => x.id === params.id)) return problem(404, 'not_found', 'Not found');
+    return page(suComments[String(params.id)] ?? []);
+  }),
+  http.post(`${B}/status-updates/:id/comments`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const u = db().x.statuses.find((x) => x.id === params.id);
+    if (!u) return problem(404, 'not_found', 'Not found');
+    if (u.region_id === null) return problem(422, 'validation_failed', 'Comments on a team update (no region) are not supported yet.');
+    const b = (await request.json()) as { body?: string; mention_user_ids?: string[] };
+    if (!b.body?.trim() || b.body.length > 4000) return invalid('/body');
+    const c: Comment = { id: crypto.randomUUID(), author: me(), body: b.body.trim(), is_rejection_note: false, mentions: resolveMentions(b.body, b.mention_user_ids), parent_id: null, cell_key: null, created_at: new Date().toISOString() };
+    suComments[u.id] = [...(suComments[u.id] ?? []), c];
+    return HttpResponse.json(c, { status: 201 });
   }),
 ];
 

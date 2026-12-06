@@ -553,6 +553,31 @@ describe('X7 weekly status updates', () => {
     expect(edited).toMatchObject({ version: 2, health: 'at_risk' });
   });
 
+  it('WH-29 (0.15.1606): comments on an update, and a team update refuses them', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await screen.findByTestId('status-update-40000000-0000-4000-8000-000000000001');
+    await u.click(screen.getByTestId('status-comments-40000000-0000-4000-8000-000000000001'));
+    const panel = await screen.findByTestId('status-comments-panel-40000000-0000-4000-8000-000000000001');
+    await u.type(within(panel).getByTestId('comment-input'), 'Generator arrives Wednesday.');
+    await u.click(within(panel).getByTestId('comment-send'));
+    await waitFor(() => expect(within(panel).getByText('Generator arrives Wednesday.')).toBeInTheDocument());
+    const listed = await api.get<Page<Comment>>('/status-updates/40000000-0000-4000-8000-000000000001/comments');
+    expect(listed.items).toHaveLength(1);
+    const err = await fail(api.post('/status-updates/40000000-0000-4000-8000-000000000003/comments', { body: { body: 'No region here' } }));
+    expect(err?.status).toBe(422);
+  });
+
+  it('WH-29 (0.15.1606): a comment deep link opens the thread of the update and rings the comment', async () => {
+    await signIn('pm');
+    const listed = await api.get<Page<Comment>>('/status-updates/40000000-0000-4000-8000-000000000001/comments');
+    const cid = listed.items[0]!.id;
+    renderApp(<Routes><Route path="/status-updates" element={<StatusUpdates />} /></Routes>, { route: `/status-updates?update=40000000-0000-4000-8000-000000000001&comment=${cid}` });
+    expect(await screen.findByTestId('status-comments-panel-40000000-0000-4000-8000-000000000001')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(`comment-${cid}`)).toHaveClass('ring-2'));
+  });
+
   it('renders the page in Arabic', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/status-updates" element={<StatusUpdates />} /></Routes>, { route: '/status-updates', locale: 'ar' });
