@@ -26,6 +26,8 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.export_per_minute': 10,
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
+  // 4876: the per-IP guard of the public read routes (login page, public identity and logo); never 0, a public route keeps its guard
+  'rate.public_per_minute': 120,
   'registers.custom_max': 20,
 } as const;
 
