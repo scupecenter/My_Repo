@@ -24,4 +24,13 @@ describe('measure rule (structured editor)', () => {
     expect(ruleErrors('{"method":"tasks","tasks":["A2"],"plan":"MS10"}', new Set(['A2']))).toEqual([]);
     expect(ruleErrors('{"method":"register","register":" "}')).toEqual(['no_register']);
   });
+  it('keeps the warehouse method (AH-06): parses, round-trips and asks for the progress code', () => {
+    const w = '{"method":"warehouse","warehouse":"BTS","central":true}';
+    expect(parseRule(w).legacy).toBe(false);
+    expect(parseRule(w).rule?.warehouse).toBe('BTS');
+    expect(serializeRule(parseRule(w).rule)).toBe(w);
+    expect(ruleErrors(w)).toEqual([]);
+    expect(ruleErrors('{"method":"warehouse","warehouse":" ","central":true}')).toEqual(['no_warehouse']);
+    expect(serializeRule({ method: 'warehouse', tasks: [], plan: '', central: false, register: '', warehouse: ' CPE ' })).toBe('{"method":"warehouse","warehouse":"CPE"}');
+  });
 });
