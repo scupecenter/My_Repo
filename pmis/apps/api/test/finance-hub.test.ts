@@ -54,6 +54,19 @@ describe('Finance hub', () => {
     expect((await putUiFeatures(plain, { sections: { finance_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
+  it('cost card (1062): the budget per package is validated against the BOQ packages, and the summary carries the derived cost', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const tag = { 'If-Match': String(cur.headers.etag) };
+    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, cost_budget: { NotAPackage: 5, Civil: -1 } } }, reason: 'Bad budget' }, tag);
+    expect(bad.status).toBe(422);
+    expect(codes(bad).every((c) => c.startsWith('/sections/finance_hub/cost_budget'))).toBe(true);
+    const ok = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, widgets: { ...HUB.widgets, cost: true }, cost_budget: { Civil: 1000 } } }, reason: 'Set the budget' }, tag);
+    expect(ok.status).toBe(200);
+    const sum = await admin.api.call('get', '/finance-hub/summary');
+    expect(sum.status).toBe(200);
+    expect(sum.body.cost.packages.find((x: { package: string }) => x.package === 'Civil')).toMatchObject({ budget: 1000, baseline: 0, invoiced: 0, forecast: 0 });
+  });
+
   it('summary: a caller without a finance module gets null cards; the admin gets real counts under the threshold', async () => {
     const set = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(set.status).toBe(200);
@@ -73,7 +86,7 @@ describe('Finance hub', () => {
 
     const mine = await plain.api.call('get', '/finance-hub/summary');
     expect(mine.status).toBe(200);
-    expect(mine.body).toEqual({ advances: null, invoices: null });
+    expect(mine.body).toEqual({ advances: null, cost: null, invoices: null });
 
     const full = await admin.api.call('get', '/finance-hub/summary');
     expect(full.status).toBe(200);
