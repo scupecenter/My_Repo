@@ -496,6 +496,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/record-templates'],
   ['post', '/record-templates'],
   ['post', '/record-templates/:id/archive'],
+  ['post', '/record-templates/:id/default'],
   ['get', '/me/drafts'],
   ['get', '/me/drafts/:key'],
   ['put', '/me/drafts/:key'],

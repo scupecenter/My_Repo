@@ -22,4 +22,10 @@ export class RecordTemplatesController {
   archive(@Param('id') id: string) {
     return this.svc.archive(id);
   }
+
+  @Post(':id/default')
+  @HttpCode(200)
+  setDefault(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.setDefault(id, body);
+  }
 }
