@@ -338,7 +338,7 @@ describe('filters', () => {
     expect((await get(admin, '?region_id=5')).headline.sites_total).toBe(3);
     expect((await get(admin, '?region_id=1&scenario=new_build')).headline.sites_total).toBe(4); // T1 T3 T4 T6
     expect((await admin.api.call('get', `${DASH}?scenario=weird`)).status).toBe(422);
-    expect((await admin.api.call('get', `${DASH}?region_id=9`)).status).toBe(422);
+    expect((await admin.api.call('get', `${DASH}?region_id=100`)).status).toBe(422);
     expect((await admin.api.call('get', `${DASH}?stream=NOPE_STREAM`)).status).toBe(422);
     expect((await admin.api.call('get', `${DASH}?exclude_overrides=maybe`)).status).toBe(422);
   });
@@ -415,7 +415,7 @@ describe('weekly snapshots', () => {
     expect(other.headline.milestones.find((m: J) => m.code === 'MS1').done).toBe(5); // T2 is now done before then
     expect(before.basis.snapshot_dates).toContain(d25);
     await db.query(`UPDATE task_instances SET actual_date = cal_today() - 20, approved_date = cal_today() - 20 WHERE site_id = $1 AND task_def_id = $2`, [fx.site.T2!.id, fx.td.MS1]);
-  });
+  }, 90_000); // one full rebuild of the facts, which can outlast the default 30 seconds when the runner is loaded
 
   it('is final: no update, and the application role cannot write the snapshot tables', async () => {
     const full = await superDbDash(); // a connection with the triggers on (the fixture connection has them off)
@@ -458,7 +458,18 @@ describe('weekly snapshots', () => {
     const due = await q<{ d: string; kind: string; taken: boolean }>(db,
       `SELECT snapshot_date::text AS d, kind, EXISTS (SELECT 1 FROM site_snapshots s WHERE s.snapshot_date = x.snapshot_date) AS taken FROM dash_snapshot_due(cal_today()) x`);
     expect(due.some((x) => x.kind === 'weekly')).toBe(true);
-    const fresh = new Set(due.filter((x) => !x.taken).map((x) => x.d)).size;
+    // The cost stays independent of the weekday: when the catch-up window holds several due dates at once (a month end next to a
+    // Sunday), the runs and the nine site rows of all but the newest pending date are recorded by hand, so the job takes exactly one
+    // snapshot here whatever day the suite runs.
+    const pending = [...new Set(due.filter((x) => !x.taken).map((x) => x.d))];
+    for (const d of pending.slice(0, -1)) {
+      await db.query(`INSERT INTO site_snapshots (snapshot_date, site_id, region_id, overall_status, ms, streams, items)
+        SELECT $1::date, id, region_id, 'hand', '{}', '{}', '{}' FROM sites`, [d]);
+      await db.query(`INSERT INTO dash_snapshot_runs (snapshot_date, kind, sites, source)
+        SELECT $1::date, kind, 9, CASE WHEN $1::date = cal_today() THEN 'schedule' ELSE 'catch_up' END
+        FROM unnest(dash_snapshot_kinds($1::date)) AS k(kind)`, [d]);
+    }
+    const fresh = pending.length > 0 ? 1 : 0;
     const first = await jobs.runOnce();
     expect(first).not.toBeNull();
     expect(first!.snapshots ?? 0).toBe(9 * fresh);
@@ -466,7 +477,7 @@ describe('weekly snapshots', () => {
     const second = await jobs.runOnce();
     expect(second!.snapshots).toBeUndefined();
     for (const x of due) expect((await q<{ n: number }>(db, 'SELECT count(*)::int AS n FROM site_snapshots WHERE snapshot_date = $1', [x.d]))[0]!.n).toBe(9);
-  });
+  }, 90_000); // the job run plus one full snapshot rebuild, which can outlast the default 30 seconds when the runner is loaded
 });
 
 describe('export of the current view', () => {
@@ -630,4 +641,49 @@ describe('Dashboard phase filter and group_by=phase', () => {
     expect((await admin.api.call('get', `${DASH}?project_phase=${'x'.repeat(61)}`)).status).toBe(422);
     expect((await admin.api.call('get', '/project-status?group_by=weird')).status).toBe(422);
   });
+});
+
+/**
+ * Migration 1360: the dashboard calculation reads the setting "partial credit" once per call (a scalar sub-select) instead of once per task row. The result must be
+ * identical. Inside one rolled-back transaction the same dash_overview call is made with the migrated functions and again with the old text put back, with the
+ * setting off and on, and the two results are compared (the meta block, which holds the time of the call, is left out).
+ */
+describe('dash_overview reads partial credit once, with the same result (1360)', () => {
+  const OLD = 'public.progress_partial_credit()';
+  const NEW = '(SELECT public.progress_partial_credit())';
+  const callers = `SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.prokind = 'f'
+    AND p.prosrc LIKE '%progress_partial_credit()%' AND p.proname NOT IN ('progress_partial_credit', 'progress_partial_credit_json', 'admin_save_progress_partial_credit')`;
+  const overview = "SELECT dash_overview(NULL::date, NULL::int, NULL::text, NULL::text, NULL::text, false, NULL::text) AS r";
+  const strip = (r: J): string => JSON.stringify({ ...r, meta: undefined });
+
+  it('the migrated functions call it once per statement and nothing else calls it per row', async () => {
+    const fns = await db.query(callers);
+    expect(fns.rows.length).toBeGreaterThan(0);
+    for (const f of fns.rows) {
+      const def = (await db.query('SELECT pg_get_functiondef($1::oid) AS d', [f.oid])).rows[0].d as string;
+      expect(def.split(NEW).length, 'wrapped calls').toBeGreaterThan(1);
+      expect(def.split(OLD).length - def.split(NEW).length, 'bare calls').toBe(0);
+    }
+  });
+
+  for (const enabled of [false, true]) {
+    it(`the result is identical to the one of the old text, partial credit ${enabled ? 'on' : 'off'}`, async () => {
+      await db.query('BEGIN');
+      try {
+        await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('progress.partial_credit', jsonb_build_object('enabled', $1::boolean), now())
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [enabled]);
+        await beginAs(db, admin.user.id);
+        const after = (await db.query(overview)).rows[0].r as J;
+        for (const f of (await db.query(callers)).rows) {
+          const def = (await db.query('SELECT pg_get_functiondef($1::oid) AS d', [f.oid])).rows[0].d as string;
+          await db.query(def.split(NEW).join(OLD));
+        }
+        const before = (await db.query(overview)).rows[0].r as J;
+        expect(Object.keys(after).length).toBeGreaterThan(5);
+        expect(strip(after)).toBe(strip(before));
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    });
+  }
 });

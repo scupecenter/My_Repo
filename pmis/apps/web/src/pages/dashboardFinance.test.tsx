@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { Dashboard } from './Dashboard';
+import { OpsFinanceCard } from './dashboardFinance';
 import { DashboardSettings } from './settings/DashboardSettings';
 
 // ECharts draws in the browser; here the chart is a placeholder with its text alternative.
@@ -44,4 +45,16 @@ describe('Dashboard ops: restricted financial summary card (0.15.206, item 9)', 
     fireEvent.click(on);
     expect(screen.getByTestId('dsettings-finance-save')).toBeEnabled();
   }, 30_000);
+});
+
+describe('DB-N: a withheld finance card', () => {
+  const withheld = { finance: { available: false } } as never;
+  it('renders nothing by default and one short no-access line when the saved layout lists the card', async () => {
+    await signIn('pm');
+    const none = renderApp(<OpsFinanceCard ops={withheld} />);
+    expect(screen.queryByTestId('dash-ops-finance')).toBeNull();
+    none.unmount();
+    renderApp(<OpsFinanceCard ops={withheld} listed />);
+    expect(await screen.findByTestId('dash-ops-finance-no-access')).toHaveTextContent('No access to this.');
+  });
 });
