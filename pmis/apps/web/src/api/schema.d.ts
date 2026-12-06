@@ -17162,6 +17162,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/{key}/send-contacts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the notice to company contacts (0.15.8405)
+         * @description 0.15.8405. The exact subject, text, addresses and file a send would use. Sends and saves nothing. Same rules and refusals as the send. JSON, or multipart with the field `payload` and the file for the upload format.
+         */
+        post: operations["previewReportContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/send-contacts/preview-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The PDF a send to company contacts would attach (0.15.8405)
+         * @description 0.15.8405. The generated report PDF (format pdf). Nothing is sent or saved. The export lock applies.
+         */
+        post: operations["previewReportContactFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/company-contacts/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the send form offers for one company (0.15.8405)
+         * @description 0.15.8405. Needs view and edit of Contractors (or System Admin). While the switch is OFF it offers nothing.
+         */
+        get: operations["getReportContactOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/deliveries": {
         parameters: {
             query?: never;
@@ -17284,7 +17344,7 @@ export interface paths {
         get: operations["getReportsCompanyContacts"];
         /**
          * Switch sending to company contacts ON or OFF (0.15.8404)
-         * @description 0.15.8404. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+         * @description 0.15.8404, changed in 0.15.8405. System Admin only, with step-up. A reason of 3 or more characters, If-Match required. A key that is not sent keeps its value. Audited as reports_company_contacts_update.
          */
         put: operations["setReportsCompanyContacts"];
         post?: never;
@@ -17415,6 +17475,53 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+            /**
+             * @description 0.15.8405. text is the notice only; pdf attaches the generated report; upload attaches the file sent with the request.
+             * @default text
+             * @enum {string}
+             */
+            format: "text" | "pdf" | "upload";
+        };
+        ReportSendContactsForm: {
+            /** @description The ReportSendContactsInput as JSON text. */
+            payload: string;
+            /** Format: binary */
+            file?: string;
+        };
+        ReportContactPreview: {
+            subject: string;
+            body: string;
+            /** @enum {string} */
+            format: "text" | "pdf" | "upload";
+            attachment: {
+                filename: string;
+                size_bytes: number;
+                /** @enum {string} */
+                source: "generated" | "upload";
+            } | null;
+            recipients: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                email: string;
+            }[];
+        };
+        ReportContactOptions: {
+            enabled: boolean;
+            text_enabled: boolean;
+            attachments_enabled: boolean;
+            allowed_types: string[];
+            allow_upload: boolean;
+            pdf_available: boolean;
+            max_attachment_kb: number;
+            contacts: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                role?: string | null;
+                email: string;
+                is_primary: boolean;
+            }[];
         };
         ReportSendContactsResult: {
             /** Format: uuid */
@@ -17431,7 +17538,18 @@ export interface components {
             /** Format: uuid */
             updated_by?: string | null;
             version: number;
+            /** @description True only for a System Admin (0.15.8405). */
             can_edit: boolean;
+            text_enabled: boolean;
+            /** @description OFF by default. */
+            attachments_enabled: boolean;
+            allowed_types: string[];
+            allow_upload: boolean;
+            allow_executables: boolean;
+            max_attachment_kb: number;
+            file_types: {
+                [key: string]: string;
+            };
         };
         ReportSendResult: {
             /** Format: uuid */
@@ -63030,6 +63148,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReportSendContactsInput"];
+                "multipart/form-data": components["schemas"]["ReportSendContactsForm"];
             };
         };
         responses: {
@@ -63040,6 +63159,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportSendContactsResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewReportContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendContactsInput"];
+                "multipart/form-data": components["schemas"]["ReportSendContactsForm"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportContactPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewReportContactFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendContactsInput"];
+            };
+        };
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportContactOptions: {
+        parameters: {
+            query: {
+                party_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportContactOptions"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -63251,6 +63457,12 @@ export interface operations {
                 "application/json": {
                     enabled: boolean;
                     reason: string;
+                    text_enabled?: boolean;
+                    attachments_enabled?: boolean;
+                    allowed_types?: string[];
+                    allow_upload?: boolean;
+                    allow_executables?: boolean;
+                    max_attachment_kb?: number;
                 };
             };
         };

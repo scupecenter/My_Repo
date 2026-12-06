@@ -434,6 +434,8 @@ describe('hybrid mode list', () => {
       'GET /settings/reports', 'PUT /settings/reports',
       // contract 0.15.8404 (migration 8404): Report Center notice to company contacts
       'GET /settings/reports/company-contacts', 'PUT /settings/reports/company-contacts', 'POST /reports/:key/send-contacts',
+      // contract 0.15.8405 (migration 8405): a file on the notice to company contacts
+      'GET /reports/company-contacts/options', 'POST /reports/:key/send-contacts/preview', 'POST /reports/:key/send-contacts/preview-file',
       'GET /exports/schedules', 'PUT /exports/schedules',
       'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp', 'POST /settings/dlp/versions',
       'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',

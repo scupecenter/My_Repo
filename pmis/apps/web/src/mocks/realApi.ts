@@ -961,6 +961,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/reports/company-contacts'],
   ['put', '/settings/reports/company-contacts'],
   ['post', '/reports/:key/send-contacts'],
+  // Contract 0.15.8405: a file on the notice to company contacts.
+  ['get', '/reports/company-contacts/options'],
+  ['post', '/reports/:key/send-contacts/preview'],
+  ['post', '/reports/:key/send-contacts/preview-file'],
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],

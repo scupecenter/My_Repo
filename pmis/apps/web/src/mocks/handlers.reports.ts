@@ -22,8 +22,17 @@ const CFG = { logo: false, header_en: '', header_ar: '', formats: {} as Record<s
 const cfgBody = (): ReportsSettings => ({ ...CFG, roles: [{ code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع' }, { code: 'CW', name_en: 'Civil Works', name_ar: 'الأعمال المدنية' }],
   reports: ITEMS.map((i) => ({ key: i.key, title_en: i.title_en, title_ar: i.title_ar })), allowed_formats: ['csv', 'pdf', 'email'], updated_by: null, can_edit: true });
 // 0.15.8404: the switch "send to company contacts" is OFF until a System Admin turns it ON
-const SW = { enabled: false, version: 1, updated_at: null as string | null };
-const swBody = (): ReportsCompanyContacts => ({ enabled: SW.enabled, updated_at: SW.updated_at, updated_by: null, version: SW.version, can_edit: true });
+const SW = { enabled: false, text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'] as string[], allow_upload: false, allow_executables: false, max_attachment_kb: 5120, version: 1, updated_at: null as string | null };
+const FILE_TYPES: Record<string, string> = { pdf: 'document', docx: 'document', xlsx: 'sheet', csv: 'text', txt: 'text', png: 'image', exe: 'executable' };
+const swBody = (): ReportsCompanyContacts => ({ enabled: SW.enabled, updated_at: SW.updated_at, updated_by: null, version: SW.version, can_edit: true, text_enabled: SW.text_enabled, attachments_enabled: SW.attachments_enabled, allowed_types: SW.allowed_types, allow_upload: SW.allow_upload, allow_executables: SW.allow_executables, max_attachment_kb: SW.max_attachment_kb, file_types: FILE_TYPES });
+async function readSend(request: Request): Promise<{ b: ReportSendContactsInput; file: File | null }> {
+  if ((request.headers.get('Content-Type') ?? '').includes('multipart')) {
+    const f = await request.formData();
+    const file = f.get('file');
+    return { b: JSON.parse(String(f.get('payload') ?? '{}')) as ReportSendContactsInput, file: file && typeof file === 'object' ? (file as File) : null };
+  }
+  return { b: (await request.json().catch(() => ({}))) as ReportSendContactsInput, file: null };
+}
 const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T-103', 2], ['in_review', 'T-104', 2]] as const;
 
 export const reportsHandlers = [
@@ -82,19 +91,41 @@ export const reportsHandlers = [
   http.put(`${B}/settings/reports/company-contacts`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (request.headers.get('If-Match') !== `"${SW.version}"`) return problem(412, 'precondition_failed', 'Stale');
-    const b = (await request.json().catch(() => ({}))) as { enabled?: boolean; reason?: string };
-    if (typeof b.enabled !== 'boolean' || !b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
-    Object.assign(SW, { enabled: b.enabled, version: SW.version + 1, updated_at: new Date().toISOString() });
+    const { reason, ...b } = (await request.json().catch(() => ({}))) as { enabled?: boolean; reason?: string; max_attachment_kb?: number; allowed_types?: string[] } & Record<string, unknown>;
+    if (typeof b.enabled !== 'boolean' || !reason || reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (b.max_attachment_kb !== undefined && (b.max_attachment_kb < 100 || b.max_attachment_kb > 10240)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/max_attachment_kb', code: 'out_of_range' }] });
+    if (b.allowed_types?.some((x) => !(x in FILE_TYPES))) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/allowed_types', code: 'unknown_type' }] });
+    Object.assign(SW, { ...b, version: SW.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(swBody(), { headers: { ETag: `"${SW.version}"` } });
   }),
-  // a notice to saved company contacts: refused while the switch is OFF, before anything else
+  // what the send form offers for one company (needs the switch ON)
+  http.get(`${B}/reports/company-contacts/options`, () => {
+    const g = guard(); if (g) return g;
+    if (!SW.enabled) return HttpResponse.json({ enabled: false, text_enabled: SW.text_enabled, attachments_enabled: false, allowed_types: [], allow_upload: false, pdf_available: false, max_attachment_kb: SW.max_attachment_kb, contacts: [] });
+    return HttpResponse.json({ enabled: true, text_enabled: SW.text_enabled, attachments_enabled: SW.attachments_enabled, allowed_types: SW.allowed_types, allow_upload: SW.allow_upload && SW.attachments_enabled, pdf_available: true, max_attachment_kb: SW.max_attachment_kb, contacts: [] });
+  }),
+  // a notice to saved company contacts (JSON, or multipart with `payload` and `file`): refused while the switch is OFF, before anything else
+  http.post(`${B}/reports/:key/send-contacts/preview-file`, () => { const g = guard(); if (g) return g; if (!SW.enabled) return problem(403, 'action_forbidden', 'Sending to company contacts is switched off (Settings > Data > Reports).'); return new HttpResponse('%PDF-1.4\n%%EOF', { headers: { 'Content-Type': 'application/pdf' } }); }),
+  http.post(`${B}/reports/:key/send-contacts/preview`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!SW.enabled) return problem(403, 'action_forbidden', 'Sending to company contacts is switched off (Settings > Data > Reports).');
+    const def = ITEMS.find((i) => i.key === params.key);
+    if (!def) return problem(404, 'not_found', 'Not found');
+    const { b, file } = await readSend(request);
+    if (!b.contact_ids?.length) return problem(422, 'validation_failed', 'Pick 1 to 20 contacts.');
+    const fmt = b.format ?? 'text';
+    if (fmt !== 'text' && !SW.attachments_enabled) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/format', code: 'attachments_off' }] });
+    const attachment = fmt === 'pdf' ? { filename: `${def.key}.pdf`, size_bytes: 2048, source: 'generated' as const } : fmt === 'upload' && file ? { filename: file.name, size_bytes: file.size, source: 'upload' as const } : null;
+    return HttpResponse.json({ subject: `Report: ${def.title_en}`, body: `${def.title_en}${b.note ? `\n\n${b.note}` : ''}`, format: fmt, attachment, recipients: b.contact_ids.map((c) => ({ id: c, name: 'Contact', email: 'contact@example.test' })) });
+  }),
   http.post(`${B}/reports/:key/send-contacts`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!SW.enabled) return problem(403, 'action_forbidden', 'Sending to company contacts is switched off (Settings > Data > Reports).');
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as ReportSendContactsInput;
+    const { b } = await readSend(request);
     if (!b.contact_ids?.length) return problem(422, 'validation_failed', 'Pick 1 to 20 contacts.');
+    if ((b.format ?? 'text') !== 'text' && !SW.attachments_enabled) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/format', code: 'attachments_off' }] });
     const now = new Date().toISOString();
     const id = `00000000-0000-4000-8000-${String(DELIVERIES.length + 1).padStart(12, '0')}`;
     DELIVERIES.unshift({ id, report_key: def.key, params: {}, as_of: now, row_count: 4, note: b.note ?? null, created_by: '00000000-0000-4000-8000-0000000000aa', created_by_name: 'Demo', created_at: now,

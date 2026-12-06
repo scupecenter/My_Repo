@@ -152,6 +152,15 @@ export async function fetchBlob(path: string, query?: RequestOptions['query']): 
   return res.blob();
 }
 
+/** POST a JSON body and return the file answered as a Blob (an in-page preview of a report PDF, contract 0.15.8405). Nothing is downloaded. */
+export async function postBlob(path: string, body: unknown): Promise<Blob> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (csrf) headers['X-CSRF-Token'] = csrf;
+  const res = await fetch(buildUrl(path, undefined), { method: 'POST', headers, credentials: 'include', body: JSON.stringify(body ?? {}) });
+  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
+  return res.blob();
+}
+
 /** POST a JSON body and hand the file answered (a report PDF) to the browser as a download. Returns the file name. */
 export async function postDownload(path: string, body: unknown): Promise<string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
