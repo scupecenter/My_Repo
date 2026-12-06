@@ -36,9 +36,11 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     // the Field screen (in-app: the mock keeps its state until a reload)
     await page.evaluate(() => { history.pushState({}, '', '/field'); dispatchEvent(new PopStateEvent('popstate')); });
     await expect(page.getByTestId('page-field')).toBeVisible();
+    await page.getByTestId('field-tab-snags').click();
     const site = page.getByTestId('field-site');
     await site.waitFor();
     await site.selectOption({ index: 1 });
+    await page.getByTestId('field-tab-forms').click();
     await page.getByTestId('field-form-kind').selectOption('handover');
     await page.getByTestId('field-form-queue').click();
     await expect(page.getByTestId('field-form-sig-err')).toBeVisible();
