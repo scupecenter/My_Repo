@@ -161,7 +161,7 @@ describe('A1-18 status update links (migration 5130, switch 5146)', () => {
 
   it('refuses an unknown, invisible or mismatched link and stores nothing', async () => {
     const l = leadA;
-    const { site, task, issue } = await fixture();
+    const { site, issue } = await fixture();
     const other = await makeSite(db, B, { prefix: 'LNK' });
     const otherTask = await makeTask(db, other, 'A1');
     const gone = '00000000-0000-4000-8000-000000000099';
