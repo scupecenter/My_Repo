@@ -406,6 +406,21 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
   });
 
+  // 1390: the confirmation choices are two more appearance dimensions of the same framework (personal choice, organization default, lock, audit).
+  it('show_confirmations and confirm_countdown: in the options, defaulted, chosen personally, validated, defaulted by the organization', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const p = await api.call('get', '/me/profile');
+    expect(p.body.identity.pref_options.show_confirmations).toEqual(['on', 'off']);
+    expect(p.body.identity.pref_options.confirm_countdown).toEqual(['0', '3', '5', '8', '10', '15', '30']);
+    expect(p.body.appearance).toMatchObject({ show_confirmations: 'on', confirm_countdown: '5' });
+    const r = await patchPrefs(api, { show_confirmations: 'off', confirm_countdown: '10' });
+    expect(r.status).toBe(200);
+    expect(r.body.appearance).toMatchObject({ show_confirmations: 'off', confirm_countdown: '10' });
+    expect((await patchPrefs(api, { confirm_countdown: '7' })).status).toBe(422);
+    expect((await patchPrefs(api, { show_confirmations: 'maybe' })).status).toBe(422);
+  });
+
   // 0347 (item 19 of the 2026-11-27 batch): `contrast` is an appearance dimension of the same framework - personal choice,
   // organization default and the admin lock all reach it through the same doors, with no parallel path.
   it('contrast: in the options, chosen personally, defaulted by the organization and locked with the rest', async () => {

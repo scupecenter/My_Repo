@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useRetention, useSetRetention } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -32,7 +33,8 @@ export function Retention() {
         <div className="text-sm font-semibold">{t('ret.audit')}<div className="input mt-1 bg-card2 font-normal" data-testid="ret-audit">{t('ret.audit_fixed', { years: cur.audit_log_years })}</div><span className="text-xs font-normal text-mute">{t('ret.audit_note')}</span></div>
       </div>
       {reduce && <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ret-warning"><AlertTriangle size={16} />{t('ret.warning')}</div>}
-      <button className="btn btn-accent" data-testid="ret-save" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button className="btn btn-accent" data-testid="ret-save" data-sui-save="" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <UnsavedGuard scope="settings" dirty={!!f && Object.keys(retentionErrors(next)).length === 0} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, body: { reason, ...next } }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ret-dialog" title={t('ret.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, body: { reason, ...next } }, { onSuccess: () => { toast(t(reduce ? 'ret.saved_reduced' : 'settings.audited')); setOpen(false); setF(null); } })}>

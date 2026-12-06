@@ -1,12 +1,15 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
+
+// the high-risk dialogs wait for the countdown; these tests exercise the action, the countdown has its own tests (highRiskDialog.test.tsx)
+beforeEach(() => { localStorage.setItem('pmis.confirmCountdown', '0'); });
 
 /** Contract 0.15.62 (migration 0146): Settings > Data > Data reset, two System Admins, the backup precondition, the plan, the result and the restore steps. */
 const stepUpDone = () => api.post('/__mock/step-up');
@@ -49,6 +52,7 @@ describe('Settings, data reset', () => {
   it('the second System Admin approves, then runs it with the phrase; the result shows the counts, the quarantine and how to restore', async () => {
     await signIn('pm'); await stepUpDone();
     await api.post('/__mock/data-reset/request-by-other');
+    localStorage.setItem('pmis.confirmCountdown', '0'); // the countdown gate has its own test below; this flow checks the rest
     const u = userEvent.setup();
     page();
     expect(await screen.findByTestId('dr-requested-by')).toHaveTextContent('Second Admin (synthetic)');
@@ -68,6 +72,26 @@ describe('Settings, data reset', () => {
     expect(screen.getByTestId('dr-result-quarantine')).toHaveTextContent('/var/lib/gsdn-pmis/files/.pre-reset-20261124-101500');
     expect(screen.getByTestId('dr-restore')).toHaveTextContent('cp -a -n /var/lib/gsdn-pmis/files/.pre-reset-20261124-101500/.');
     expect(screen.getByTestId('dr-restore')).toHaveTextContent('db-restore.sh');
+  });
+
+  it('high-risk countdown (Settings redesign): the run OK stays disabled for the set seconds after the phrase matches, then turns red', async () => {
+    await signIn('pm'); await stepUpDone();
+    await api.post('/__mock/data-reset/request-by-other');
+    localStorage.setItem('pmis.confirmCountdown', '2');
+    const u = userEvent.setup();
+    page();
+    await u.click(await screen.findByTestId('dr-approve'));
+    await u.type(screen.getByTestId('dr-approve-dialog-reason'), 'Agreed with the owner today');
+    await u.click(screen.getByTestId('dr-approve-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('dr-request')).toHaveAttribute('data-status', 'approved'));
+    await u.click(screen.getByTestId('dr-run'));
+    expect(screen.getByTestId('dr-run-dialog-cancel')).toHaveFocus();
+    await u.type(screen.getByTestId('dr-run-phrase'), 'RESET pmis');
+    const submit = screen.getByTestId('dr-run-dialog-submit');
+    expect(submit).toBeDisabled();
+    await waitFor(() => expect(submit).toBeEnabled(), { timeout: 5000 });
+    await u.click(submit);
+    expect(await screen.findByTestId('dr-result')).toHaveAttribute('data-status', 'completed');
   });
 
   it('archive before delete (0.15.266): the form offers three modes (download once is the default); the run waits for the archive, which is made, downloaded once, then the run is open', async () => {
@@ -114,6 +138,7 @@ describe('Settings, data reset', () => {
     await signIn('pm'); await stepUpDone();
     await api.post('/__mock/data-reset/backup', { body: { ok: false } });
     await api.post('/__mock/data-reset/request-by-other');
+    localStorage.setItem('pmis.confirmCountdown', '0'); // the countdown gate has its own test below; this flow checks the rest
     const u = userEvent.setup();
     page();
     await u.click(await screen.findByTestId('dr-approve'));
@@ -225,6 +250,7 @@ describe('Settings, data reset', () => {
     await signIn('pm'); await stepUpDone();
     await api.post('/__mock/data-reset/backup', { body: { ok: false } });
     await api.post('/__mock/data-reset/request-by-other');
+    localStorage.setItem('pmis.confirmCountdown', '0'); // the countdown gate has its own test below; this flow checks the rest
     const u = userEvent.setup();
     page();
     expect(await screen.findByTestId('dr-request-backup')).toHaveAttribute('data-require', 'true');
