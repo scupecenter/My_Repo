@@ -504,6 +504,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.1191 (2026-11-29): the progress curve can read the Site Daily Reports (stacked on the daily reports register). Additive. `GET /dashboard/progress-curve` with the setting `dashboard.curve_source` at `tasks_reports`: the latest approved report of a site replaces its task-derived progress when it is newer than the site's last approved task date; each point carries `source` and `report_sites`. No new table, no migration.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
@@ -23565,7 +23566,7 @@ paths:
       operationId: getProgressCurve
       summary: The progress curve computed from task data (0.15.1190)
       description: |
-        0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. `reports_applied` is false until the Site Daily Reports are part of the figure. Needs `dashboard.view`. Nothing is stored.
+        0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. With `tasks_reports` the latest approved Site Daily Report of a site (field `actual_progress`) up to the week date replaces that site's task-derived progress when the report is dated after the site's last approved task date; the project figure moves by the mean difference over the sites in scope. Each point carries `source` and `report_sites`. `reports_applied` is true when the register is present. Needs `dashboard.view`. Nothing is stored.
       parameters:
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
       - {name: weeks, in: query, schema: {type: integer, minimum: 2, maximum: 26}}
@@ -36828,9 +36829,11 @@ components:
           type: array
           items:
             type: object
-            required: [date, progress_pct, planned_pct]
+            required: [date, progress_pct, planned_pct, source, report_sites]
             properties:
               date: { type: string, format: date }
+              source: { type: string, enum: [tasks, tasks_reports], description: 'Which source fed this week: tasks, or tasks_reports when at least one site was fed by a daily report.' }
+              report_sites: { type: integer, minimum: 0, description: 'The number of sites whose progress for this week came from a daily report.' }
               progress_pct: { type: number }
               planned_pct: { type: [number, 'null'] }
     ForecastMethod:
