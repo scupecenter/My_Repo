@@ -245,10 +245,6 @@ jobs:
         working-directory: pmis
         run: bash tools/checks/check-neutral-docs.sh
 
-      - name: Register read-visibility report (report only)
-        working-directory: pmis
-        run: node tools/check-register-visibility.mjs
-
       - name: Register read-visibility guard (strict)
         working-directory: pmis
         run: |
