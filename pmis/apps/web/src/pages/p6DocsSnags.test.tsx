@@ -93,6 +93,20 @@ describe('P6: QC snags', () => {
     const err = new ApiError(403, { type: 'about:blank', title: 'x', status: 403, code: 'self_approval_forbidden' } as never);
     expect(snagError(t, err)).toBe('snags.err.self_approval_forbidden');
   });
+
+  it('DAY1-13: withdrawing a photo asks first, keeps it until OK, then withdraws it', async () => {
+    await signIn('engineer');
+    const u = userEvent.setup({ applyAccept: false });
+    renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags` });
+    const sid = await raise('Cracked tile at the gate');
+    await u.upload(await screen.findByTestId(`snag-input-${sid}`), jpg('fix.jpg'));
+    const btn = await screen.findByTestId(/^snag-photo-withdraw-/);
+    await u.click(btn);
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument(); // the gate appears
+    expect(screen.getByTestId(/^snag-photo-withdraw-/)).toBeInTheDocument(); // the photo is still there
+    await u.click(screen.getByTestId('confirm-ok'));
+    await waitFor(() => expect(screen.queryByTestId(/^snag-photo-withdraw-/)).toBeNull());
+  });
 });
 
 describe('P6: documents', () => {

@@ -105,7 +105,8 @@ describe('Profile, own passkeys', () => {
     expect(create).toHaveBeenCalledTimes(1);
     const id = passkeyState.items.engineer![0]!.id;
     await u.click(screen.getByTestId(`pf-passkey-remove-${id}`));
-    await u.click(await screen.findByTestId('pf-passkey-dialog-submit'));
+    // DAY1-13: the shared confirmation (was the dialog's own submit)
+    await u.click(await screen.findByTestId('confirm-ok'));
     await waitFor(() => expect(screen.getByTestId('pf-passkeys-none')).toBeInTheDocument());
   });
 

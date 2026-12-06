@@ -26,6 +26,7 @@ import {
  */
 const TABS: WidgetTab[] = ["pmo", "cw", "te"];
 
+import { useConfirm } from '@/lib/useConfirm';
 export function DashboardWidgets({
   tab,
   cards,
@@ -44,6 +45,7 @@ export function DashboardWidgets({
   const [draft, setDraft] = useState<CardRow[] | null>(null);
   const [name, setName] = useState("");
   const ops = useMyDashboardWidgetOps();
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   const tpls = useMyDashboardTemplates();
   const codes = cards.map((c) => c.code);
   const labelOf = Object.fromEntries(cards.map((c) => [c.code, c.label]));
@@ -137,7 +139,7 @@ export function DashboardWidgets({
               <button type="button" className="btn" disabled={!draft} title={t("dashWidgets.discard_hint")} data-testid="dw-discard" onClick={done}>
                 {t("dashWidgets.discard")}
               </button>
-              <button type="button" className="btn" disabled={!mine || ops.reset.isPending} title={t("dashWidgets.reset_hint")} data-testid="dw-reset" onClick={() => ops.reset.mutate(tab, { onSuccess: done })}>
+              <button type="button" className="btn" disabled={!mine || ops.reset.isPending} title={t("dashWidgets.reset_hint")} data-testid="dw-reset" onClick={() => void askConfirm({ title: t('confirm.reset_layout'), confirmLabel: t('dashWidgets.reset'), scope: 'personal' }).then((ok) => { if (ok) ops.reset.mutate(tab, { onSuccess: done }); })}>
                 <RotateCcw size={14} aria-hidden />
                 {t("dashWidgets.reset")}
               </button>
@@ -168,6 +170,7 @@ export function DashboardWidgets({
                 {t("dashWidgets.template_save")}
               </button>
             </div>
+            {confirmEl}
             <ul className="mt-2 grid gap-1">
               {(tpls.data ?? []).length === 0 && <li className="text-sm text-mute" data-testid="dw-template-empty">{t("dashWidgets.no_templates")}</li>}
               {(tpls.data ?? []).map((tp) => (
@@ -176,7 +179,7 @@ export function DashboardWidgets({
                   <button type="button" className="btn" title={t("dashWidgets.template_apply_hint")} data-testid={`dw-template-apply-${tp.id}`} onClick={() => ops.applyTemplate.mutate(tp.id, { onSuccess: done })}>
                     {t("dashWidgets.template_apply")}
                   </button>
-                  <button type="button" className="btn btn-ghost p-1" title={t("dashWidgets.template_delete_hint")} aria-label={t("dashWidgets.template_delete", { name: tp.name })} data-testid={`dw-template-delete-${tp.id}`} onClick={() => ops.deleteTemplate.mutate(tp.id)}>
+                  <button type="button" className="btn btn-ghost p-1" title={t("dashWidgets.template_delete_hint")} aria-label={t("dashWidgets.template_delete", { name: tp.name })} data-testid={`dw-template-delete-${tp.id}`} onClick={() => void askConfirm({ title: t('confirm.delete_named', { name: tp.name }), confirmLabel: t('confirm.action_delete'), scope: 'personal' }).then((ok) => { if (ok) ops.deleteTemplate.mutate(tp.id); })}>
                     <Trash2 size={14} />
                   </button>
                 </li>

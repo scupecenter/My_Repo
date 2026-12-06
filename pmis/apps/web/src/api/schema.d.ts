@@ -23466,6 +23466,17 @@ export interface components {
             navigation: boolean;
             pages: boolean;
         };
+        /** @description 0.15.4072 (4072): the confirmation before deleting or cancelling important items: the master switch, one switch per area and the countdown length (0 = off) for high-risk confirmations. */
+        UiConfirmDelete: {
+            enabled: boolean;
+            registers: boolean;
+            plans: boolean;
+            personal: boolean;
+            field: boolean;
+            lists: boolean;
+            documents: boolean;
+            countdown_seconds: number;
+        };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
             avatars: components["schemas"]["UiAvatars"];
@@ -23486,6 +23497,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            confirm_delete?: components["schemas"]["UiConfirmDelete"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
@@ -23511,6 +23523,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            confirm_delete?: components["schemas"]["UiConfirmDelete"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
