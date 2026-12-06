@@ -7,7 +7,7 @@ import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 
 const TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', degraded: 'bg-warnSoft text-warnText', down: 'bg-dangerSoft text-dangerText' };
-const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' ? 'bg-card2 text-mute' : TONE.degraded);
+const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' || v === 'missing' || v === 'unmanaged' ? 'bg-card2 text-mute' : TONE.degraded);
 
 /**
  * Settings > Data > System health (N-095, part 2). A read-only overview for a System Admin: the answer of the public health door, the mail queue, the last run of
@@ -23,7 +23,8 @@ export function SystemHealth() {
   for (const j of jobs.items) if (!last.has(j.name)) last.set(j.name, j);
   const dep = deps.items[0];
   const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); };
-  const checks = ['database', 'mail', 'integrity', 'jobs'] as const;
+  // the first four are the monitor's core answer; migrations, storage and the PDF engine tell an admin whether the server environment is complete (an old API may not send them: shown as unknown)
+  const checks = ['database', 'migrations', 'storage', 'pdf', 'mail', 'integrity', 'jobs'] as const;
   return (
     <section className="card space-y-4 p-4" data-testid="page-system-health">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -37,11 +38,11 @@ export function SystemHealth() {
       </div>
 
       <p className="flex items-center gap-2 text-sm font-semibold">{t('health.status')}<span className={`chip ${toneOf(h.status)}`} data-testid="health-status">{t(`health.s_${h.status}`)}</span></p>
-      <ul className="grid gap-2 sm:grid-cols-4" data-testid="health-checks">
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" data-testid="health-checks">
         {checks.map((c) => (
           <li key={c} className="rounded-md border border-line p-2 text-sm" data-testid={`health-check-${c}`}>
             <p className="text-xs text-mute">{t(`health.c_${c}`)}</p>
-            <span className={`chip ${toneOf(h.checks[c])}`}>{t(`health.v_${h.checks[c]}`)}</span>
+            <span className={`chip ${toneOf(h.checks[c] ?? 'unknown')}`}>{t(`health.v_${h.checks[c] ?? 'unknown'}`)}</span>
           </li>
         ))}
       </ul>
