@@ -39,6 +39,32 @@ const deriveJson = () => {
     registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, fields: d.fields.map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
 };
 
+
+// ------------------------------------------------- WH-2: order lines and the derived received status (migration 1484, contract 0.15.1484)
+// The lines live in the order record's data as the JSON string of the field order_lines (a register_fields text row, no table). The received
+// status is derived: approved PL receipts against the order count as received, receipts in review or approval as pending. A receipt record
+// carries its lines in data.lines ([{ item_code, qty }]), mirroring wh_movement_lines.
+type OrderLine = { item_code: string; qty: number; unit?: string; name?: string; [k: string]: unknown };
+const parseLines = (raw: unknown): OrderLine[] => {
+  try {
+    const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!Array.isArray(v)) return [];
+    return v.filter((l): l is OrderLine => !!l && typeof l === 'object' && typeof (l as OrderLine).item_code === 'string' && typeof (l as OrderLine).qty === 'number');
+  } catch { return []; }
+};
+const orderLineStatus = (o: MockRecord) => {
+  const lines = parseLines(o.data.order_lines);
+  const receipts = R().records.filter((w: MockRecord) => w.register_key === 'warehouse' && w.record_type === 'pl' && w.state !== 'voided' && w.data.procurement_order_id === o.entity_id);
+  const sum = (states: string[], code: string) => receipts.filter((w) => states.includes(w.state)).reduce((a, w) => a + parseLines(w.data.lines).filter((l) => l.item_code === code).reduce((x, l) => x + l.qty, 0), 0);
+  const rows = lines.map((l) => {
+    const received = sum(['approved'], l.item_code), pending = sum(['in_review', 'in_approval'], l.item_code);
+    return { item_code: l.item_code, name: l.name ?? null, unit: l.unit ?? null, ordered: l.qty, received, pending, open: l.qty - received };
+  });
+  const status = rows.some((r) => r.open < 0) ? 'over_received' : rows.length > 0 && rows.every((r) => r.open <= 0) ? 'received' : rows.some((r) => r.received > 0) ? 'partially_received' : 'not_received';
+  return { lines: rows, status, version: o.version, state: o.state };
+};
+const findOrder = (eid: unknown) => R().records.find((o: MockRecord) => o.register_key === 'procurement' && o.entity_id === eid && o.state !== 'voided');
+
 export const p4cHandlers = [
   http.put(`${B}/registers/hlc/records/:id/purchase-requests`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
@@ -138,6 +164,34 @@ export const p4cHandlers = [
       .map((o: MockRecord) => ({ entity_id: o.entity_id, record_id: o.id, state: o.state, pending_issue: o.data.pending_issue, issue_status: o.data.issue_status, raised_date: o.data.raised_date }));
     return HttpResponse.json({ items });
   }),
+  http.get(`${B}/registers/procurement/:entity_id/order-lines`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const o = findOrder(params.entity_id);
+    if (!o) return problem(404, 'not_found', 'The order does not exist or is not visible to you.');
+    return HttpResponse.json(orderLineStatus(o));
+  }),
+  http.put(`${B}/registers/procurement/:entity_id/order-lines`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const o = findOrder(params.entity_id);
+    if (!o) return problem(404, 'not_found', 'The order does not exist or is not visible to you.');
+    const im = ifMatch(request, o.version); if (im) return im;
+    if (o.state !== 'entry') return problem(409, 'invalid_transition', 'Only a draft order can change its lines.');
+    const b = await body<{ reason?: string; lines?: unknown }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const lines = parseLines(b.lines);
+    if (!Array.isArray(b.lines) || lines.length !== (b.lines as unknown[]).length) return fields({ path: '/lines', code: 'invalid' });
+    if (lines.length > 40) return fields({ path: '/lines', code: 'too_many' });
+    const codes = db().wh.items.map((i) => i.code);
+    const bad = lines.map((l, i) => [l, i] as const).filter(([l]) => !codes.includes(l.item_code));
+    if (bad.length) return fields(...bad.map(([, i]) => ({ path: `/lines/${i}/item_code`, code: 'unknown_item' })));
+    if (lines.some((l) => !(l.qty > 0))) return fields({ path: '/lines', code: 'invalid' });
+    if (new Set(lines.map((l) => l.item_code)).size !== lines.length) return fields({ path: '/lines', code: 'duplicate' });
+    o.data = { ...o.data, order_lines: JSON.stringify(lines) };
+    o.version += 1;
+    save();
+    return HttpResponse.json(orderLineStatus(o));
+  }),
+
   http.get(`${B}/registers/procurement/:entity_id/receipts`, ({ params }) => {
     const g = guard(); if (g) return g;
     const items = R().records
