@@ -22,8 +22,8 @@ export class EmailInController {
   @Public()
   @Post('email-in')
   @HttpCode(200)
-  receive(@Req() req: Request, @Body() body: unknown) {
-    const wait = this.limiter.hit(`email-in:${req.ip ?? 'unknown'}`, PER_MINUTE);
+  async receive(@Req() req: Request, @Body() body: unknown) {
+    const wait = await this.limiter.hit(`email-in:${req.ip ?? 'unknown'}`, PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     return this.svc.receive(body);
   }
