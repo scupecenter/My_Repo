@@ -228,7 +228,8 @@ describe('Template entry', () => {
     expect(screen.getByTestId('batch-status')).toHaveTextContent('Checked');
     expect(screen.getByTestId('batch-count-invalid')).toHaveTextContent('2 invalid');
     // the reasons per cell (the column header, then a plain sentence) and the diff per cell
-    expect(screen.getByTestId('batch-reason-7')).toHaveTextContent('Site ID: Unknown site, or a site outside your regions.');
+    // the counts arrive with the batch, the rows with their own request: wait for the first row element
+    await waitFor(() => expect(screen.getByTestId('batch-reason-7')).toHaveTextContent('Site ID: Unknown site, or a site outside your regions.'), { timeout: 4000 });
     expect(screen.getByTestId('batch-cell-error-7-site_code')).toBeInTheDocument();
     expect(screen.getByTestId('batch-diff-old-4-order_status')).toHaveTextContent('Open');
     expect(screen.getByTestId('batch-diff-new-4-order_status')).toHaveTextContent('Issued');
@@ -275,7 +276,7 @@ describe('Template entry', () => {
     await screen.findByTestId('page-register-batch');
     await waitFor(() => expect(screen.getByTestId('batch-count-held')).toHaveTextContent('1 held'));
     expect(screen.getByTestId('batch-held')).toHaveTextContent('1 row waits for the previous version');
-    expect(screen.getByTestId('batch-decision-5')).toHaveTextContent('Held: previous version open');
+    await waitFor(() => expect(screen.getByTestId('batch-decision-5')).toHaveTextContent('Held: previous version open'), { timeout: 4000 });
     await u.click(screen.getByTestId('batch-submit'));
     await waitFor(() => expect(screen.getByTestId('batch-status')).toHaveTextContent('In approval'));
     expect(screen.getByTestId('batch-outcome-held')).toHaveTextContent('1 row is held');
