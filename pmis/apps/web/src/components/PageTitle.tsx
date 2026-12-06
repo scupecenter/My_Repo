@@ -34,7 +34,8 @@ export function PageTitle() {
     const k = pageLabelKey(pathname);
     head = k ? t(k) : null;
   }
-  const title = composeTitle(head, pn.data?.name ?? t(PRODUCT_KEY));
+  // the default product name is localized (title.product); a custom name is one string shown as-is in every language
+  const title = composeTitle(head, pn.data && !pn.data.is_default ? pn.data.name : t(PRODUCT_KEY));
   useEffect(() => { document.title = title; }, [title]);
   // the installed-app manifest carries the same product name (0920)
   useEffect(() => {
