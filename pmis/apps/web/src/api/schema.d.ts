@@ -37332,6 +37332,11 @@ export interface operations {
                      * @description Set to upload a new version of an existing file.
                      */
                     replaces_file_group_id?: string;
+                    /**
+                     * Format: date
+                     * @description 0.15.4117: the expiry of the document (YYYY-MM-DD). Required when the slot document type tracks expiry, refused otherwise; the slot keeps the date of its newest upload in valid_to.
+                     */
+                    expiry_date?: string;
                 };
             };
         };
@@ -53063,6 +53068,11 @@ export interface operations {
                     file: string;
                     /** Format: uuid */
                     replaces_file_group_id?: string;
+                    /**
+                     * Format: date
+                     * @description 0.15.4117: the expiry of the document (YYYY-MM-DD). Required when the slot document type tracks expiry, refused otherwise; the slot keeps the date of its newest upload in valid_to.
+                     */
+                    expiry_date?: string;
                 };
             };
         };

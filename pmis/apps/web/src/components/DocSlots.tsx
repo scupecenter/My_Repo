@@ -90,7 +90,7 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
 export interface GenerateContext { siteId: string; siteCode: string; taskCode: string; /** a register record: the document is generated from this approved record (0711) */ recordId?: string }
 
 function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, onAddCandidate, busy, generate }: {
-  slot: DocumentSlot; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
+  slot: DocumentSlot; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string, expiry?: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }, expiry?: string) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [over, setOver] = useState(false);
@@ -103,7 +103,10 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   const needsMarks = slot.needs_signature === true || slot.needs_stamp === true;
   const [signed, setSigned] = useState(true);
   const [stamped, setStamped] = useState(true);
-  const give = (f: File) => onFile(f, needsMarks ? { signed: slot.needs_signature === true && signed, stamped: slot.needs_stamp === true && stamped } : undefined);
+  // 4117 (TRG-PROP-4): a document whose type tracks expiry takes its date with the upload (the server asks for it when the type tracks one)
+  const [expiry, setExpiry] = useState(slot.valid_to ?? '');
+  const exp = slot.expiry_tracked ? expiry || undefined : undefined;
+  const give = (f: File) => onFile(f, needsMarks ? { signed: slot.needs_signature === true && signed, stamped: slot.needs_stamp === true && stamped } : undefined, exp);
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f && canUpload) give(f); };
   // Item 14 widened to every document slot (tasks and register records): the slot's format list - set in Settings on the document
   // definitions - is the gate. Annotate where a PNG can land, a short field video where the slot allows a video format (or lists no
@@ -122,7 +125,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
         <label className="btn cursor-pointer px-1 py-0.5 text-xs" data-testid={`file-replace-${f.id}`} title={t('docs.replace_hint')}>
           <RefreshCw size={12} className="me-1 inline" />{t('docs.replace')}
           <input type="file" className="sr-only" accept={acceptOf(slot) || undefined} data-testid={`file-replace-input-${f.id}`} disabled={busy}
-            onChange={(e) => { const file = e.target.files?.[0]; if (file) onReplace(file, f.file_group_id); e.target.value = ''; }} />
+            onChange={(e) => { const file = e.target.files?.[0]; if (file) onReplace(file, f.file_group_id, exp); e.target.value = ''; }} />
         </label>
       )}
       <span className="chip bg-card2" data-testid={`file-v-${f.id}`}>v{f.version}</span>
@@ -164,6 +167,12 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
           <button type="button" className="inline-flex items-center gap-1 text-xs text-link" aria-expanded={history} data-testid={`slot-history-${slot.id}`} onClick={() => setHistory(!history)}><History size={12} />{t('docs.history', { count: older.length })}</button>
           {history && <ul className="mt-1 space-y-1 border-s border-line ps-2 text-sm text-mute" data-testid={`slot-history-list-${slot.id}`}>{older.map((f) => fileLine(f, true))}</ul>}
         </div>
+      )}
+      {slot.valid_to && <p className="mt-1 text-xs text-mute" data-testid={`slot-expiry-${slot.id}`}>{t('docs.expiry_date')}: {slot.valid_to}</p>}
+      {canUpload && slot.expiry_tracked && (
+        <label className="mt-2 flex items-center gap-2 text-xs" data-testid={`slot-expiry-input-${slot.id}`}>{t('docs.expiry_date')}
+          <input type="date" className="input px-1 py-0.5 text-xs" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+        </label>
       )}
       {canUpload && needsMarks && (
         <div className="mt-2 flex flex-wrap gap-3 text-xs" data-testid={`slot-marks-${slot.id}`}>
@@ -272,10 +281,10 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
   const active = slots.filter((s) => s.status !== 'not_required' || s.determination_pending);
   const optional = slots.filter((s) => s.status === 'not_required' && !s.determination_pending);
   const uploadable = active.filter((s) => slotUploadable(s, edit));
-  const send = (slot: DocumentSlot, file: File, marks?: { signed: boolean; stamped: boolean }, replaceGroup?: string): Promise<boolean> => {
+  const send = (slot: DocumentSlot, file: File, marks?: { signed: boolean; stamped: boolean }, replaceGroup?: string, expiry?: string): Promise<boolean> => {
     const pre = precheck(t, slot, file);
     if (pre) { toast(`${file.name}: ${pre}`, 'err'); return Promise.resolve(false); }
-    return up.mutateAsync({ slot, file, marks, replaceGroup }).then(() => true, (e) => { toast(`${file.name}: ${uploadMessage(t, e, slot)}`, 'err'); return false; });
+    return up.mutateAsync({ slot, file, marks, replaceGroup, expiry }).then(() => true, (e) => { toast(`${file.name}: ${uploadMessage(t, e, slot)}`, 'err'); return false; });
   };
   const sendMany = async (rows: Pending[]) => {
     setMulti(null);
@@ -299,8 +308,8 @@ export function SlotList({ slots, target, edit, suggestFor, generate }: { slots:
         {active.map((s) => (
           <SlotCard key={s.id} slot={s} canUpload={slotUploadable(s, edit)} busy={busy}
             generate={generate}
-            onFile={(f, m) => void send(s, f, m)}
-            onReplace={(f, group) => void send(s, f, undefined, group)}
+            onFile={(f, m, ex) => void send(s, f, m, undefined, ex)}
+            onReplace={(f, group, ex) => void send(s, f, undefined, group, ex)}
             onWithdraw={(fileId) => act(del.mutateAsync({ slotId: s.id, fileId }))}
             onDeclare={() => act(add.mutateAsync({ doc_code: s.doc_code, candidate_label: s.candidate_label ?? null }))}
             onAddCandidate={(label) => act(add.mutateAsync({ doc_code: s.doc_code, candidate_label: label }))} />
