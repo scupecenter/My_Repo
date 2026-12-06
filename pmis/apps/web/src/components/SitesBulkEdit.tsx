@@ -5,6 +5,7 @@ import { saveSiteMasterCell, type SiteMasterMenuItem } from '@/api/siteMaster';
 import { errText } from '@/components/FormDialog';
 import { anyMissingParent, columnKind, columnOptions, editableOrds, planBulk, runBulk, SKIP_REASONS, toValue, type BulkOutcome, type BulkPlan, type BulkRow } from '@/lib/siteBulkEdit';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Phase = 'form' | 'running' | 'done';
 
@@ -68,7 +69,7 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
                   {kind && (
                     <div>
                       <label className="flex items-center gap-2 text-sm" htmlFor="bulk-edit-clear">
-                        <input id="bulk-edit-clear" data-testid="bulk-edit-clear" type="checkbox" checked={clear} onChange={(e) => setClear(e.target.checked)} />
+                        <PlainInput type="yes_no" code="bulk-edit-clear" value={(clear) ? 'true' : ''} onChange={(nv) => setClear((nv === 'true'))} extra={{ id: "bulk-edit-clear", testid: "bulk-edit-clear" }} />
                         {t('sites.wide_bulk_clear')}
                       </label>
                       {clear ? <p className="mt-1 text-xs text-mute" data-testid="bulk-edit-clear-hint">{t('sites.wide_bulk_clear_note')}</p> : <>
@@ -81,7 +82,7 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
                       ) : (
                         kind === 'date'
                           ? <DateInput id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)} />
-                          : <input id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} type={kind} step={kind === 'number' ? 'any' : undefined} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)} />
+                          : <PlainInput type={kind === 'number' ? 'number' : 'text'} code="bulk-edit-value" value={draft} onChange={setDraft} extra={{ id: 'bulk-edit-value', testid: 'bulk-edit-value', 'data-input': kind, step: kind === 'number' ? 'any' : undefined, className: 'input w-full' }} />
                       )}
                       {kind === 'list' && anyMissingParent(rows, ord) && <p className="mt-1 text-xs text-mute" data-testid="bulk-edit-parent-hint">{t('sites.wide_bulk_pick_parent')}</p>}
                       </>}

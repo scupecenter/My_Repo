@@ -8,6 +8,7 @@ import { displayAttrs } from '@/components/TableStandard';
 import { pin, rowPad } from '@/components/TableKit';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** The editor of one cell of the wide table. */
 export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
@@ -146,7 +147,7 @@ export function WideTable<R extends WideTableRow>({
               const n = r.rowNo ?? i + 1;
               return (
                 <tr key={r.id} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`hover:bg-hover ${bg}`}>
-                  <td className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></td>
+                  <td className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><PlainInput type="yes_no" code="field" value={(picked.has(k)) ? 'true' : ''} onChange={() => onPick(k)} extra={{ className: "h-4 w-4", 'aria-label': t('table.select_row', { code: r.code }), testid: `wide-select-${k}` }} /><span data-wide-row-no={n}>{n}</span></span></td>
                   <td className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></td>
                   {cols.map((c) => {
                     const x = cell(r, c);
@@ -175,11 +176,11 @@ export function WideTable<R extends WideTableRow>({
                                 );
                               }
                               if (kind === 'boolean') {
-                                return <input {...common} type="checkbox" className="h-4 w-4" checked={editing.draft === 'true'} onChange={(e) => setEditing({ ...editing, draft: e.target.checked ? 'true' : 'false', error: null })} onKeyDown={keys} />;
+                                return <PlainInput type="yes_no" code={common['data-testid']} value={editing.draft === 'true' ? 'true' : ''} onChange={(nv) => setEditing({ ...editing, draft: nv === 'true' ? 'true' : 'false', error: null })} disabled={editing.pending} extra={{ autoFocus: true, 'aria-label': c.header, 'aria-invalid': editing.error ? true : undefined, testid: common['data-testid'], 'data-input': kind, className: 'h-4 w-4', onKeyDown: keys }} />;
                               }
                               return kind === 'date'
                                 ? <DateInput {...common} picker={false} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys} />
-                                : <input {...common} type={kind} step={kind === 'number' ? 'any' : undefined} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys} />;
+                                : <PlainInput type={kind === 'number' ? 'number' : 'text'} code={common['data-testid']} value={editing.draft} onChange={(nv) => setEditing({ ...editing, draft: nv, error: null })} disabled={editing.pending} extra={{ autoFocus: true, 'aria-label': c.header, 'aria-invalid': editing.error ? true : undefined, testid: common['data-testid'], 'data-input': kind, step: kind === 'number' ? 'any' : undefined, className: 'input h-7 w-36 px-1 py-0 text-xs', onKeyDown: keys }} />;
                             })()}
                             <button type="button" disabled={editing.pending} className="btn px-2 py-0.5 text-xs" data-testid={`wide-save-${k}-${c.key}`} onClick={() => void save(r, c, x)}>{t('common.save')}</button>
                             <button type="button" disabled={editing.pending} className="btn px-2 py-0.5 text-xs" data-testid={`wide-cancel-${k}-${c.key}`} onClick={() => setEditing(null)}>{t('common.cancel')}</button>

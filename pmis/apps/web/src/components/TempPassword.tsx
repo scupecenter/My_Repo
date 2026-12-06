@@ -3,6 +3,7 @@ import { Check, Copy, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ruleKey } from '@/lib/passwordRules';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** Generate (default) or type a temporary password. `value` is undefined while "generate" is chosen. */
 export function PasswordMode({ id, typed, onTyped, value, onValue, errors }: {
@@ -12,8 +13,8 @@ export function PasswordMode({ id, typed, onTyped, value, onValue, errors }: {
   return (
     <fieldset className="space-y-2" data-testid={`${id}-mode`}>
       <legend className="text-sm font-semibold">{t('tempPw.mode')}</legend>
-      <label className="flex items-center gap-2 text-sm"><input type="radio" name={`${id}-mode`} data-testid={`${id}-mode-generate`} checked={!typed} onChange={() => onTyped(false)} />{t('tempPw.generate')}</label>
-      <label className="flex items-center gap-2 text-sm"><input type="radio" name={`${id}-mode`} data-testid={`${id}-mode-type`} checked={typed} onChange={() => onTyped(true)} />{t('tempPw.type')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="radio" code="field" value={(!typed) ? 'true' : ''} onChange={() => onTyped(false)} extra={{ name: `${id}-mode`, testid: `${id}-mode-generate` }} />{t('tempPw.generate')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="radio" code="field" value={(typed) ? 'true' : ''} onChange={() => onTyped(true)} extra={{ name: `${id}-mode`, testid: `${id}-mode-type` }} />{t('tempPw.type')}</label>
       {typed && (
         <div>
           <input data-testid={`${id}-password`} aria-label={t('tempPw.field')} type="text" className="input" dir="ltr" autoComplete="off" spellCheck={false} value={value} onChange={(e) => onValue(e.target.value)} aria-invalid={!!errors?.length} />

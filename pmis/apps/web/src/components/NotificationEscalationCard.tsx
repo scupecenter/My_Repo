@@ -4,6 +4,7 @@ import { useNotificationEscalation, useSetNotificationEscalation, type Escalatio
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Alerts: notify-only escalation of unread notices (contract 0.15.1010, setting notifications.escalation). Empty means off. Audited, reason required.
@@ -46,7 +47,7 @@ function Card({ s }: { s: NotificationEscalation }) {
               {KINDS.map((k) => <option key={k} value={k}>{t(`npp.k_${k}`)}</option>)}
             </select>
           </label>
-          <label className="text-sm">{t('npp.esc_hours')}<input inputMode="numeric" className="input mt-1 block w-24" data-testid={`esc-hours-${i}`} value={r.hours} onChange={(e) => set(i, { hours: e.target.value })} aria-invalid={!hoursOk(r)} /></label>
+          <label className="text-sm">{t('npp.esc_hours')}<PlainInput type="text" code="field" value={r.hours} onChange={(nv) => set(i, { hours: nv })} extra={{ inputMode: "numeric", className: "input mt-1 block w-24", testid: `esc-hours-${i}`, 'aria-invalid': !hoursOk(r) }} /></label>
           <label className="text-sm">{t('npp.esc_to')}
             <select className="input mt-1 block" data-testid={`esc-to-${i}`} value={r.target} onChange={(e) => set(i, { target: e.target.value as Row['target'] })}>
               <option value="manager">{t('npp.esc_manager')}</option>
@@ -54,8 +55,8 @@ function Card({ s }: { s: NotificationEscalation }) {
             </select>
           </label>
           {r.target === 'role'
-            ? <label className="text-sm">{t('npp.esc_role_name')}<input className="input mt-1 block w-40" data-testid={`esc-role-${i}`} value={r.role} onChange={(e) => set(i, { role: e.target.value })} /></label>
-            : <label className="text-sm">{t('npp.esc_steps')}<input inputMode="numeric" className="input mt-1 block w-20" data-testid={`esc-steps-${i}`} value={r.steps} onChange={(e) => set(i, { steps: e.target.value })} aria-invalid={!stepsOk(r)} /></label>}
+            ? <label className="text-sm">{t('npp.esc_role_name')}<PlainInput type="text" code="field" value={r.role} onChange={(nv) => set(i, { role: nv })} extra={{ className: "input mt-1 block w-40", testid: `esc-role-${i}` }} /></label>
+            : <label className="text-sm">{t('npp.esc_steps')}<PlainInput type="text" code="field" value={r.steps} onChange={(nv) => set(i, { steps: nv })} extra={{ inputMode: "numeric", className: "input mt-1 block w-20", testid: `esc-steps-${i}`, 'aria-invalid': !stepsOk(r) }} /></label>}
           <button type="button" className="btn" data-testid={`esc-remove-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('npp.esc_remove')}</button>
         </div>
       ))}

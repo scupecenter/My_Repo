@@ -5,6 +5,7 @@ import { useProposeSiteChange, useUpdateSite, type SiteCustomField } from '@/api
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * The site's custom fields (owner answer Q130: the yes/no field near_airport). A yes/no field the caller may edit is a switch; the others are shown as
@@ -41,8 +42,7 @@ export function SiteFields({ site }: { site: SiteDetail }) {
             const pending = draft?.code === f.code;
             return (
               <label key={f.code} className="inline-flex items-center gap-2" data-testid={`site-field-${f.code}`}>
-                <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" data-testid={`site-field-input-${f.code}`} checked={pending ? draft!.value === true : v === true}
-                  disabled={propose.isPending} onChange={(e) => setDraft(e.target.checked === (v === true) ? null : { code: f.code, value: e.target.checked, reason: '' })} />
+                <PlainInput type="yes_no" code="field" value={(pending ? draft!.value === true : v === true) ? 'true' : ''} onChange={(nv) => setDraft((nv === 'true') === (v === true) ? null : { code: f.code, value: (nv === 'true'), reason: '' })} disabled={propose.isPending} extra={{ className: "h-4 w-4 accent-[var(--accent)]", testid: `site-field-input-${f.code}` }} />
                 {label(f)}
                 <span className="chip bg-card2 text-xs" data-testid={`site-field-approval-${f.code}`} title={t('siteFields.requires_approval_hint')}>{t('siteFields.requires_approval')}</span>
               </label>
@@ -51,11 +51,10 @@ export function SiteFields({ site }: { site: SiteDetail }) {
           if (f.type === 'bool' && f.can_edit) {
             return (
               <label key={f.code} className="inline-flex items-center gap-2" data-testid={`site-field-${f.code}`}>
-                <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" data-testid={`site-field-input-${f.code}`} checked={v === true} disabled={save.isPending}
-                  onChange={(e) => save.mutate({ version: site.version, custom: { [f.code]: e.target.checked } }, {
+                <PlainInput type="yes_no" code="field" value={(v === true) ? 'true' : ''} onChange={(nv) => save.mutate({ version: site.version, custom: { [f.code]: (nv === 'true') } }, {
                     onSuccess: () => toast(t('siteFields.saved')),
                     onError: (err) => toast(taskErrorMessage(t as never, err) || t('siteFields.failed'), 'err'),
-                  })} />
+                  })} disabled={save.isPending} extra={{ className: "h-4 w-4 accent-[var(--accent)]", testid: `site-field-input-${f.code}` }} />
                 {label(f)}
               </label>
             );
@@ -66,8 +65,7 @@ export function SiteFields({ site }: { site: SiteDetail }) {
       {draft && (
         <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="site-field-proposal">
           <span className="text-mute">{t('siteFields.propose_note', { field: label(fields.find((f) => f.code === draft.code)!), value: show(draft.value) })}</span>
-          <input className="input min-w-[16rem] flex-1" aria-label={t('siteFields.reason')} placeholder={t('siteFields.reason')} data-testid="site-field-proposal-reason"
-            value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} />
+          <PlainInput type="text" code="site-field-proposal-reason" value={draft.reason} onChange={(nv) => setDraft({ ...draft, reason: nv })} extra={{ className: "input min-w-[16rem] flex-1", 'aria-label': t('siteFields.reason'), placeholder: t('siteFields.reason'), testid: "site-field-proposal-reason" }} />
           <button className="btn btn-primary" data-testid="site-field-proposal-send" disabled={!draft.reason.trim() || propose.isPending} onClick={send}>{t('siteFields.propose')}</button>
           <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>
         </div>

@@ -24,6 +24,7 @@ import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const ROWS = { comfortable: 56, normal: 48, compact: 40 } as const;
 const DATE_FIELD = { plan: 'planned_date', actual: 'actual_date' } as const;
@@ -211,9 +212,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
     const isActive = active.row === rowIx && kcols[active.col] === field;
     if (edit?.id === task.id && edit.field === field) {
       return (
-        <input autoFocus className={`input mono px-1 py-1 ${bad ? 'border-late' : ''}`} dir="ltr" inputMode="numeric" placeholder="YYYY-MM-DD" aria-label={t(`grid.${name}`)} aria-invalid={bad} data-testid={`grid-input-${task.id}-${name}`}
-          value={draft} onChange={(e) => { setDraft(e.target.value); setBad(false); }} onBlur={() => commit(task)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(task); } else if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; stop(); } }} />
+        <PlainInput type="text" code="field" value={draft} onChange={(nv) => { setDraft(nv); setBad(false); }} extra={{ autoFocus: true, className: `input mono px-1 py-1 ${bad ? 'border-late' : ''}`, dir: "ltr", inputMode: "numeric", placeholder: "YYYY-MM-DD", 'aria-label': t(`grid.${name}`), 'aria-invalid': bad, testid: `grid-input-${task.id}-${name}`, onBlur: () => commit(task), onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(task); } else if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; stop(); } } }} />
       );
     }
     return (

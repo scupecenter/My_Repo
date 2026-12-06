@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSiteWeeklyDraft } from '@/api/sites';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * 0.15.825 (B5): the weekly status draft of the site. The server assembles it from the current data; the engineer edits the text
@@ -39,13 +40,7 @@ export function SiteWeeklyDraft({ siteId }: { siteId: string }) {
           {copied ? t('site.weekly_draft_copied') : t('site.weekly_draft_copy')}
         </button>
       </div>
-      <textarea
-        className="input min-h-40 w-full font-mono text-sm"
-        data-testid="weekly-draft-text"
-        aria-label={t('site.weekly_draft')}
-        value={text}
-        onChange={(e) => setEdited(e.target.value)}
-      />
+      <PlainInput type="longtext" code="weekly-draft-text" value={text} onChange={(nv) => setEdited(nv)} extra={{ className: "input min-h-40 w-full font-mono text-sm", testid: "weekly-draft-text", 'aria-label': t('site.weekly_draft') }} />
       <p className="mt-1 text-xs text-mute">{t('site.weekly_draft_hint')}</p>
     </div>
   );

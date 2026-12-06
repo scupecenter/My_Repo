@@ -5,6 +5,7 @@ import { useRegisterRecords } from '@/api/registers';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { copyableData, recordName } from '@/lib/recordTemplate';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Item 8, on the record form. A new record: "Start from" a saved template of yours or a previous record of the register; it fills plain values (text, number, list,
@@ -54,8 +55,7 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
     <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="save-template">
       {!naming ? <button type="button" className="btn px-2 py-1 text-xs" data-testid="save-template-open" onClick={() => setNaming(true)}>{t('recTpl.save_as')}</button> : (
         <>
-          <input className="input w-48 py-1 text-xs" maxLength={60} value={name} placeholder={t('recTpl.name')} aria-label={t('recTpl.name')} data-testid="save-template-name"
-            onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } }} />
+          <PlainInput type="text" code="save-template-name" value={name} onChange={(nv) => setName(nv)} extra={{ className: "input w-48 py-1 text-xs", maxLength: 60, placeholder: t('recTpl.name'), 'aria-label': t('recTpl.name'), testid: "save-template-name", onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } } }} />
           <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="save-template-go" disabled={!name.trim() || ops.save.isPending} onClick={save}>{t('recTpl.save')}</button>
           <button type="button" className="btn px-2 py-1 text-xs" onClick={() => { setNaming(false); setName(''); }}>{t('common.cancel')}</button>
         </>

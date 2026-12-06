@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { useTranslation } from 'react-i18next';
 import { UNSAFE_NavigationContext } from 'react-router-dom';
 import { useUiFeatures } from '@/api/uiFeatures';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Decision 11: ONE guard for unsaved input, everywhere data can be edited. A screen (Settings page, inline edit, composer) registers its dirty state
@@ -133,7 +134,7 @@ function LeaveDialog({ pending, onClose }: { pending: Pending | null; onClose: (
           <Dialog.Description className="text-sm text-mute">{t('unsaved.body')}{names ? ` (${names})` : ''}</Dialog.Description>
           {needReason && canSave && (
             <label className="block text-sm font-semibold">{t('common.reason')}
-              <textarea className="input mt-1 min-h-14 font-normal" data-testid="unsaved-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <PlainInput type="longtext" code="unsaved-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input mt-1 min-h-14 font-normal", testid: "unsaved-reason" }} />
               <span className="text-xs font-normal text-mute">{t('unsaved.reason_note')}</span>
             </label>
           )}

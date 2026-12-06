@@ -7,6 +7,7 @@ import { stamp, Who } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { tripoliToday } from '@/lib/today';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const csvCell = (v: unknown) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` : s; };
 /** CSV built in the browser from what is on screen. A leading = + - @ is neutralised so a spreadsheet never runs it as a formula. */
@@ -35,7 +36,7 @@ export function ActivityReport() {
     <div data-testid="page-activity-report" className="space-y-3">
       <PageHeader title={t('nav.logs.activity_report')} subtitle={t('logs.report_subtitle')} />
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm font-semibold">{t('logs.r_month')}<input type="month" className="input mt-1 font-normal" data-testid="report-month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
+        <label className="text-sm font-semibold">{t('logs.r_month')}<PlainInput type="month" code="report-month" value={month} onChange={(nv) => nv && setMonth(nv)} extra={{ className: 'input mt-1 font-normal', testid: 'report-month' }} /></label>
         <button className="btn btn-accent ms-auto" data-testid="report-xlsx" disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void downloadActivityXlsx(month).catch(() => undefined)}><FileSpreadsheet size={14} />{t('logs.r_xlsx')}</button>
         <button className="btn" data-testid="report-csv" disabled={!r.data || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={download}><Download size={14} />{t('logs.r_csv')}</button>
       </div>

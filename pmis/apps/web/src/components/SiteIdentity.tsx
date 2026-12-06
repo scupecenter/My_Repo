@@ -9,6 +9,7 @@ import { ApiError } from '@/api/client';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Technical decision Q473 (contract 0.14.1): the identity of a site (English and Arabic name, address, coordinates, region, cluster) is never edited directly. "Propose a change"
@@ -71,7 +72,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
   const field = (k: 'name' | 'name_ar' | 'address' | 'latitude' | 'longitude' | 'cluster_code', label: string, extra: { dir?: 'rtl'; inputMode?: 'decimal'; path?: string } = {}) => (
     <label className="flex flex-col gap-1 text-sm" key={k}>
       <span className="text-mute">{label}</span>
-      <input className="input" data-testid={`site-identity-${k}`} value={form![k]} dir={extra.dir} inputMode={extra.inputMode} onChange={(e) => set(k, e.target.value)} aria-invalid={!!err(extra.path ?? k)} />
+      <PlainInput type="text" code="field" value={form![k]} onChange={(nv) => set(k, nv)} extra={{ className: "input", testid: `site-identity-${k}`, dir: extra.dir, inputMode: extra.inputMode, 'aria-invalid': !!err(extra.path ?? k) }} />
       {errText(extra.path ?? k) && <span className="text-xs text-lateInk" role="alert" data-testid={`site-identity-error-${extra.path ?? k}`}>{errText(extra.path ?? k)}</span>}
     </label>
   );
@@ -111,8 +112,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
           {err('site_code') && <p className="text-lateInk" role="alert">{errText('site_code')}</p>}
           {other.length > 0 && <ul className="text-xs text-lateInk" role="alert" data-testid="site-identity-errors">{other.map((e, i) => <li key={i}>{e.path}: {t(`siteIdentity.err.${e.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</li>)}</ul>}
           <div className="flex flex-wrap items-center gap-2">
-            <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-identity-reason" value={form.reason}
-              onChange={(e) => set('reason', e.target.value)} />
+            <PlainInput type="text" code="site-identity-reason" value={form.reason} onChange={(nv) => set('reason', nv)} extra={{ className: "input min-w-[16rem] flex-1", 'aria-label': t('siteIdentity.reason'), placeholder: t('siteIdentity.reason'), testid: "site-identity-reason" }} />
             <button className="btn btn-primary" data-testid="site-identity-send" disabled={!form.reason.trim() || Object.keys(body).length === 0 || propose.isPending} onClick={send}>{t('siteIdentity.propose')}</button>
             <button className="btn" data-testid="site-identity-cancel" onClick={() => { setForm(null); setErrors([]); }}>{t('common.cancel')}</button>
           </div>

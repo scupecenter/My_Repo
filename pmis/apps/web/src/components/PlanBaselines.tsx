@@ -5,6 +5,7 @@ import { useRegions } from '@/api/sites';
 import { useCreatePlanFreeze, useHidePlanFreeze, usePlanFreezeReport, usePlanFreezes } from '@/api/x';
 import { errText } from './FormDialog';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const days = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n > 0 ? `+${n}` : String(n));
 
@@ -44,7 +45,7 @@ export function PlanBaselines({ region }: { region: string }) {
         {list.data.can_freeze && (
           <>
             <label title={t('planfreeze.freeze_tip')}>{t('planfreeze.name')}
-              <input className="input ms-1" data-testid="planfreeze-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+              <PlainInput type="text" code="planfreeze-label" value={label} onChange={(nv) => setLabel(nv)} extra={{ className: "input ms-1", testid: "planfreeze-label", maxLength: 120 }} />
             </label>
             <button type="button" className="btn btn-primary" data-testid="planfreeze-create" title={t('planfreeze.freeze_tip')} disabled={create.isPending || label.trim().length === 0}
               onClick={() => create.mutate({ label: label.trim() }, { onSuccess: (x) => { setLabel(''); setPick(x.id); } })}><Snowflake size={14} />{t('planfreeze.freeze')}</button>
