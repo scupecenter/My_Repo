@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
+import { useStandardPaste, type StdPaste } from './useStandardPaste';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
 
 /**
@@ -33,6 +34,8 @@ export type StdCol<T> = {
   multi?: boolean;
   /** TA-9: the cell is an edit control (input, select, checkbox): not cut to one line, always shown on the phone card, and `text` is its current value for search and export */
   edit?: boolean;
+  /** R3-4: the column takes a pasted range and fill down: its editor for a row (null when that cell cannot be edited) and how the screen saves it */
+  paste?: (r: T) => StdPaste;
   /** a number for the group subtotal (TA-2); a column without it shows no sum */
   num?: (r: T) => number | null;
   /** the column can be grouped by: its text is the group name */
@@ -153,6 +156,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const marked = visCols.filter((c) => c.card === 'line');
   const lineCols = [...(chosen.length ? chosen : marked.length ? marked : visCols.filter((c) => !c.action && c !== titleCol && c !== statusCol)).slice(0, 2), ...visCols.filter((c) => c.edit && c !== titleCol && c !== statusCol && !chosen.includes(c) && !marked.slice(0, 2).includes(c))];
   const cardMode = narrow && !fullTable && !cardsOff && !!titleCol;
+  const flat = (groups ?? [['', shown] as [string, T[]]]).flatMap(([g, l]) => (groups && folded.has(g) ? [] : l));
+  const stdPaste = useStandardPaste<T>({ testid, rows: flat, cols: visCols, rowId, rowLabel: (r) => (titleCol ? titleCol.text(r) : '') || rowId(r) });
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
@@ -175,7 +180,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {bar}
       {children}
       {narrow && titleCol && !cardsOff && <div className="mb-2 text-end"><button type="button" className="btn" data-testid={`${testid}-view-toggle`} onClick={() => setFullTable((f) => !f)}>{fullTable ? t('tstd.show_cards') : t('tstd.show_full')}</button></div>}
-      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto'} data-view={cardMode ? 'cards' : 'table'} role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
+      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto'} data-view={cardMode ? 'cards' : 'table'} role="table" aria-label={testid} onPaste={stdPaste.onPaste} onKeyDown={stdPaste.onKeyDown} {...displayAttrs(tbl.display)}>
         {!cardMode && <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />}
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {(groups ?? [['', shown] as [string, T[]]]).map(([g, list]) => {
@@ -207,7 +212,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                   {lineCols.map((c) => <div key={c.id} role="cell" data-col={c.id} className="mt-1 flex gap-2 text-xs text-mute"><span className="shrink-0">{c.label}</span><span className="min-w-0 break-words text-ink">{c.cell(r)}</span></div>)}
                 </div>
               ) : (
-              <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)}
+              <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} data-rowid={id} {...rowAttrs?.(r)}
                 onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
                 style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}
                 className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
@@ -244,6 +249,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
           })}
         </div>
       )}
+      {stdPaste.dialog}
       {!shown.length && <EmptyState title={empty ?? t('tstd.empty')} testid={`${testid}-empty`} />}
       {hasMore && <div className="mt-3 text-center"><button className="btn" data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</button></div>}
     </div>
