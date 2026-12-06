@@ -160,7 +160,8 @@ import { DashboardFinanceService } from './dashboard/dashboard-finance.service';
 import { DelayPeriodsController } from './dashboard/delay-periods.controller';
 import { DelayPeriodsService } from './dashboard/delay-periods.service';
 import { TaskChecklistController } from './workflow/task-checklist.controller';
-import { TimeController } from './time/time.controller'; ShiftHandoverController,
+import { TimeController } from './time/time.controller';
+import { ShiftHandoverController } from './shift-handover/shift-handover.controller';
 import { TimeService } from './time/time.service';
 import { TaskChecklistService } from './workflow/task-checklist.service';
 import { ShiftHandoverService } from './shift-handover/shift-handover.service'; // N-138
