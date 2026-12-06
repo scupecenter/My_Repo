@@ -9556,6 +9556,79 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation/health:
+    get:
+      tags: [settings]
+      operationId: getAutomationHealth
+      summary: Automation health (Report2 opportunity 1, migration 9110)
+      description: System Admin. automation_health_json counts plus channels (email/push, OFF by default), outbound and mail status counts, push claims and audit fallback pending.
+      responses:
+        '200': { description: The automation health counts., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation/channels:
+    get:
+      tags: [settings]
+      operationId: getAutomationChannels
+      summary: Automation email/push channel switches (OFF by default)
+      responses:
+        '200': { description: The channel switches and push claim seconds., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setAutomationChannels
+      summary: Set the automation email/push channels (reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email, push, reason], properties: { email: { type: boolean }, push: { type: boolean }, reason: { type: string } } }
+      responses:
+        '200': { description: The channel switches., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation/delivery-retry:
+    post:
+      tags: [settings]
+      operationId: retryAutomationDelivery
+      summary: Retry one outbound, mail or push delivery (reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [kind, id, reason], properties: { kind: { type: string, enum: [outbound, mail, push] }, id: { type: string, format: uuid }, reason: { type: string } } }
+      responses:
+        '200': { description: The retry result., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation/audit-fallback:
+    get:
+      tags: [settings]
+      operationId: getAuditFallback
+      summary: Pending audit fallback rows
+      responses:
+        '200': { description: Pending count and items., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation/audit-fallback/{id}/replay:
+    post:
+      tags: [settings]
+      operationId: replayAuditFallback
+      summary: Replay one audit fallback row into the audit log (reason, audited)
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: The replay result., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/alert-rules:
     get:
       tags: [settings]
