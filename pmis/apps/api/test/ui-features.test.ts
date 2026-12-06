@@ -59,6 +59,7 @@ const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const MYDAY_SEED = { enabled: true, change_days: 3 };
 const TIME_SEED = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7 };
 const FIRST_SEED = { tab_bar: false, pull_refresh: false, one_hand: false };
+const FORMAT_SEED = { digits: 'latn', date_style: 'medium' };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
 
 describe('Settings > Screens > Interface (ui.features)', () => {
@@ -71,7 +72,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       inbox: INBOX_SEED,
       data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, time_tracking: TIME_SEED, field_first: FIRST_SEED,
       panel: PANEL_SEED,
-      unsaved_guard: GUARD_SEED,
+      unsaved_guard: GUARD_SEED, format: FORMAT_SEED,
       finance_hub: FIN_SEED,
       polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED,
     });
@@ -110,6 +111,11 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await put(admin, { sections: { new_badge: NB }, reason: 'Stale' }, etag(cur))).status).toBe(412);
     const both = await putUiFeatures(admin, { sections: { avatars: AV, new_badge: NB }, reason: 'Both sections' });
     expect(both.status).toBe(200);
+    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, format: FORMAT_SEED });
+    const rows = await db.query("SELECT entity_id, before, after, reason FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
+    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, format: FORMAT_SEED } });
+    expect(rows.rows[0].before.avatars).toEqual(AV);
+    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, format: FORMAT_SEED });
     expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, time_tracking: TIME_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED });
     const rows = await db.query("SELECT entity_id, before, after, reason FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
     expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, time_tracking: TIME_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED } });
@@ -210,5 +216,18 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     try { await db.query("SET ROLE pmis_app; DELETE FROM settings WHERE key = 'ui.features'"); } catch { /* refused */ }
     await db.query('RESET ROLE');
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
+  });
+  it('the format section (0841): saved on its own, closed, values checked, and the other sections keep their value', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const bad = await putUiFeatures(admin, { sections: { format: { digits: 'roman', date_style: 'long', extra: 1 } }, reason: 'Bad format' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/sections/format/date_style:invalid', '/sections/format/digits:invalid', '/sections/format/extra:unknown_key']);
+    const NEXT = { digits: 'native', date_style: 'short' };
+    const ok = await putUiFeatures(admin, { sections: { format: NEXT }, reason: 'Native digits' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.format).toEqual(NEXT);
+    expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
+    const back = await putUiFeatures(admin, { sections: { format: FORMAT_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
   });
 });

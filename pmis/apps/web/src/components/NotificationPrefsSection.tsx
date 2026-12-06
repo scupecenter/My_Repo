@@ -1,4 +1,5 @@
 import { BellOff } from 'lucide-react';
+import { localeOf } from '@/lib/format';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,7 +14,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const minutes = (v: string): number => { const [h, m] = v.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
-const dayName = (d: number, lang: string): string => new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + d)));
+const dayName = (d: number, lang: string): string => new Intl.DateTimeFormat(localeOf(lang), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + d)));
 
 type Draft = { types: Record<string, { in_app: boolean; email: boolean }>; dnd: { enabled: boolean; start: string; end: string; days: number[]; timezone: string } };
 const fromPrefs = (p: NotificationPrefs): Draft => ({

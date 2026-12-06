@@ -17,6 +17,7 @@ import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
+import { fmtWhen, uiLang } from '@/lib/format';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -170,7 +171,7 @@ export function Field() {
     <div className="space-y-4 pb-20" data-testid="page-field">
       <PageHeader title={t('field.title')} subtitle={t('field.subtitle')} settings="field_pwa" />
       {!online && <p role="status" className="card flex items-center gap-2 p-3 text-waitInk" data-testid="field-offline"><CloudOff size={16} aria-hidden />{t('field.offline')}</p>}
-      {(tasks.data?.offline || snags.data?.offline) && <p className="text-sm text-mute" data-testid="field-stale">{t('field.stale', { at: new Date((tasks.data?.at ?? snags.data?.at) as string).toLocaleString() })}</p>}
+      {(tasks.data?.offline || snags.data?.offline) && <p className="text-sm text-mute" data-testid="field-stale">{t('field.stale', { at: fmtWhen((tasks.data?.at ?? snags.data?.at) as string, uiLang(), { time: true }) })}</p>}
 
       {tab === 'queue' && <section className="card space-y-2 p-4" data-testid="field-queue">
         <div className="flex items-center gap-2">

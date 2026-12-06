@@ -47,6 +47,7 @@ import { NAV } from './navItems';
 import { BottomTabBar } from './BottomTabBar';
 import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
+import { setFormatPolicy } from '@/lib/format';
 import { useToast } from './Toast';
 
 export { NAV };
@@ -58,6 +59,8 @@ const AUTO_KEY = 'pmis.nav.auto';
 
 /** The signed-in frame. The unsaved-changes guard (Decision 11) wraps everything inside it: links, the Back button and every screen's dirty state. */
 export function Shell() {
+  // N-012/N-060: the number and date format policy of Settings reaches every screen through lib/format.ts
+  setFormatPolicy(useUiFeatures().format);
   return <UnsavedGuardProvider><ShellFrame /></UnsavedGuardProvider>;
 }
 
