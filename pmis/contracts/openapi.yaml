@@ -20610,20 +20610,7 @@ paths:
         required: true
         content:
           multipart/form-data:
-            schema:
-              type: object
-              required: [file, reason, code, name_en, doc_code, trigger_task_code, numbering_pattern]
-              properties:
-                file: {type: string, format: binary, description: 'The HTML template (.html, UTF-8, 3 MB at most).'}
-                reason: {type: string}
-                code: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
-                name_en: {type: string, maxLength: 200}
-                name_ar: {type: string, maxLength: 200}
-                doc_code: {type: string, description: 'The Document Library type the form produces.'}
-                trigger_task_code: {type: string, description: 'The task that triggers the document: it is due when this task opens.'}
-                numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
-                numbering_reset: {type: string, enum: [never, yearly], default: yearly}
-                bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
+            schema: {$ref: '#/components/schemas/LibraryFormTemplateInput'}
       responses:
         '201':
           description: The draft version.
@@ -27089,19 +27076,20 @@ components:
         updated_at: {type: [string, 'null'], format: date-time}
     LibraryFormTemplateInput:
       type: object
-      description: 'The fields of a form template (the multipart upload of `POST /library/form-templates` sends them as text, with the HTML as the file).'
+      description: 'The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text).'
       additionalProperties: false
-      required: [code, name_en, doc_code, trigger_task_code, numbering_pattern, html]
+      required: [file, reason, code, name_en, doc_code, trigger_task_code, numbering_pattern]
       properties:
+        file: {type: string, format: binary, description: 'The HTML template (.html, UTF-8, 3 MB at most).'}
+        reason: {type: string}
         code: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
         name_en: {type: string, maxLength: 200}
-        name_ar: {type: [string, 'null'], maxLength: 200}
+        name_ar: {type: string, maxLength: 200}
         doc_code: {type: string, description: 'The Document Library type the form produces.'}
         trigger_task_code: {type: string, description: 'The task that triggers the document: it is due when this task opens.'}
         numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
         numbering_reset: {type: string, enum: [never, yearly], default: yearly}
-        html: {type: string, maxLength: 3000000}
-        bindings: {type: object, additionalProperties: {type: string}, description: 'Extra placeholders `fields.<name>`: name to a data path such as `site.tower_owner`.'}
+        bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
     LibraryFormTemplate:
       type: object
       required: [id, code, version, name_en, doc_code, trigger_task_code, numbering_pattern, status]
