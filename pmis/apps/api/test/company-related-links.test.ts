@@ -31,7 +31,7 @@ const found = async (partyId: string) =>
     await db.query(
       `SELECT r.entity_id::text AS id FROM register_records r WHERE r.is_current AND r.register_key = 'deliverables' AND (
          r.external_party_id = $1::uuid
-         OR EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND (f.field_type = 'external_team' OR f.code = 'supplier_party_id') AND r.data ->> f.code = $1)
+         OR EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND (f.field_type = 'external_team' OR f.code = 'supplier_party_id') AND r.data ->> f.code = $1::text)
          OR EXISTS (SELECT 1 FROM register_links l JOIN register_records cr ON cr.register_key = l.target_register AND cr.is_current AND cr.entity_id::text = r.data ->> l.field_code
               WHERE l.register_key = r.register_key AND l.is_active AND coalesce(r.data ->> l.field_code, '') <> '' AND cr.external_party_id = $1::uuid))`,
       [partyId],
