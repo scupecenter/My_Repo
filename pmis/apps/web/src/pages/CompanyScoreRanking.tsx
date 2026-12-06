@@ -1,11 +1,14 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScoreRanking, type CompanyScore } from '@/api/companyScore';
 import { useContractorPerformance } from '@/api/settings';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { bestFirst, scoreTone, typeSummary } from '@/lib/companyScoreGroups';
 import { MonthRanking } from '@/components/ScoreHistory';
+
+type Score = NonNullable<ReturnType<typeof useCompanyScoreRanking>['data']>['items'][number];
 
 const VIEW_KEY = 'pmis.companyScoreView';
 
@@ -34,6 +37,12 @@ export function CompanyScoreRanking() {
       {s.manual && <span className="chip ms-1 bg-card2" title={s.adjustment?.reason}>{t('companyScore.manual')}</span>}
     </>
   );
+  const cols: StdCol<Score>[] = [
+    { id: 'rank', label: '#', w: 60, cell: (s) => String(shown.indexOf(s) + 1), text: (s) => String(shown.indexOf(s) + 1) },
+    { id: 'company', label: t('companyScore.company'), w: 240, pinned: true, cell: (s) => <span className="font-semibold">{s.name}</span>, text: (s) => s.name },
+    { id: 'total', label: t('companyScore.total'), w: 200, cell: (s) => total(s), text: (s) => (s.total === null ? '' : String(s.total)) },
+    { id: 'open', label: '', w: 120, action: true, cell: (s) => <button className="btn" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button>, text: () => '' },
+  ];
   return (
     <section className="card space-y-2 p-4" data-testid="cr-score">
       <div className="flex flex-wrap items-center gap-2">
@@ -60,22 +69,8 @@ export function CompanyScoreRanking() {
       )}
       {q.data && !shown.length && <p className="text-sm">{t('companyScore.none')}</p>}
       {!!shown.length && view === 'table' && (
-        <table className="w-full text-sm">
-          <thead className="text-mute"><tr><th className="p-2 text-start">#</th><th className="p-2 text-start">{t('companyScore.company')}</th><th className="p-2 text-start">{t('companyScore.total')}</th><th className="p-2" /></tr></thead>
-          <tbody>
-            {shown.map((s, i) => (
-              <Fragment key={s.party_id}>
-                <tr className="border-t border-line align-top" data-testid={`rank-${s.name}`}>
-                  <td className="p-2">{i + 1}</td>
-                  <td className="p-2 font-semibold">{s.name}</td>
-                  <td className="p-2">{total(s)}</td>
-                  <td className="p-2"><button className="btn" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button></td>
-                </tr>
-                {open === s.party_id && <tr><td colSpan={4} className="p-2"><CompanyScoreBody s={s} bound={bound} /></td></tr>}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<Score> screen="company-score-ranking" testid="cr-score-table" cols={cols} rows={shown} rowId={(s) => s.party_id} rowTestId={(s) => `rank-${s.name}`} exportName="company-score-ranking" noun="items"
+          rowExpand={(s) => open === s.party_id ? <div role="row" className="border-b border-line p-2"><CompanyScoreBody s={s} bound={bound} /></div> : null} />
       )}
       {!!shown.length && view === 'cards' && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="rank-cards">
