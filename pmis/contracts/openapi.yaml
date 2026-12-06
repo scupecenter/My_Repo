@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -9171,15 +9172,56 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /staff-registry/bulk-deactivate:
+    post:
+      tags: [staff-registry]
+      operationId: bulkDeactivateStaff
+      x-step-up: true
+      summary: Deactivate selected rows (admin only, one step-up)
+      description: 'Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.'
+      x-db-path: people_set_staff_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [employee_ids, reason]
+              properties:
+                employee_ids: {type: array, items: {type: string}, minItems: 1, maxItems: 200}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Done, skipped and failed rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffBulkResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /staff-registry/import/template:
+    get:
+      tags: [staff-registry]
+      operationId: downloadStaffTemplate
+      summary: Download the issued TPL-STAFF template (admin only)
+      description: Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+      responses:
+        '200':
+          description: The TPL-STAFF workbook.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /staff-registry/import:
     post:
       tags: [staff-registry]
       operationId: importStaffRegistry
       x-step-up: true
-      summary: Upload the TPL-STAFF template (creates an import batch)
-      description: Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
-      parameters:
-      - {$ref: '#/components/parameters/IdempotencyKey'}
+      summary: Upload the TPL-STAFF template (preview, then apply)
+      description: 'Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.'
+      x-db-path: people_import_staff
       requestBody:
         required: true
         content:
@@ -9189,24 +9231,14 @@ paths:
               required: [file]
               properties:
                 file: {type: string, format: binary}
+                mode: {type: string, enum: [preview, apply], default: preview}
+                reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
-        '202':
-          description: Batch accepted; parsing runs as a job.
+        '200':
+          description: The preview diff, or the applied batch with its counts.
           content:
             application/json:
-              schema:
-                allOf:
-                - {$ref: '#/components/schemas/ImportBatch'}
-                - type: object
-                  properties:
-                    parts:
-                      type: array
-                      description: 'TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows).'
-                      items: {$ref: '#/components/schemas/ImportBatch'}
-                    warnings:
-                      type: array
-                      description: 'TPL-MASTER only: what GSDN Workspace ignored or skipped.'
-                      items: {$ref: '#/components/schemas/UploadWarning'}
+              schema: {$ref: '#/components/schemas/StaffImportResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
@@ -30936,6 +30968,66 @@ components:
           type: array
           items: { $ref: '#/components/schemas/StaffField' }
           description: Fields hidden for this one employee from everyone except admins.
+    StaffBulkResult:
+      type: object
+      properties:
+        bulk_action_id: {type: string, format: uuid}
+        summary:
+          type: object
+          properties:
+            requested: {type: integer}
+            done: {type: integer}
+            skipped: {type: integer}
+            failed: {type: integer}
+        done:
+          type: array
+          items:
+            type: object
+            properties:
+              employee_id: {type: string}
+              version: {type: integer}
+              already_inactive: {type: boolean}
+              sessions_revoked: {type: integer}
+        skipped: {$ref: '#/components/schemas/StaffBulkIssues'}
+        failed: {$ref: '#/components/schemas/StaffBulkIssues'}
+    StaffBulkIssues:
+      type: array
+      items:
+        type: object
+        properties:
+          employee_id: {type: string}
+          code: {type: string}
+          message: {type: string}
+    StaffImportResult:
+      type: object
+      properties:
+        batch_id: {type: [string, 'null'], format: uuid}
+        applied: {type: boolean}
+        template_id: {type: string}
+        template_version: {type: integer}
+        summary:
+          type: object
+          properties:
+            new: {type: integer}
+            changed: {type: integer}
+            unchanged: {type: integer}
+            error: {type: integer}
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              row_no: {type: integer}
+              employee_id: {type: string}
+              action: {type: string, enum: [new, changed, unchanged, error]}
+              errors:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    field: {type: string}
+                    code: {type: string}
+                    message: {type: string}
     StaffMember:
       description: Full registry row. Returned only to callers allowed to administer the registry.
       allOf:

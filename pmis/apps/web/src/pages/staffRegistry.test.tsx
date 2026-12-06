@@ -49,4 +49,38 @@ describe('Staff registry admin', () => {
     fireEvent.click(screen.getByTestId('sreg-edit-form-submit'));
     await waitFor(() => expect(screen.getByTestId('sreg-row-1103')).toHaveTextContent('Lead Auditor'));
   });
+
+  it('deactivates and reactivates a row, and bulk-deactivates the selected rows', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    page();
+    fireEvent.click(await screen.findByTestId('sreg-status-1102'));
+    fireEvent.change(await screen.findByTestId('sreg-status-form-reason'), { target: { value: 'Left the company' } });
+    fireEvent.click(screen.getByTestId('sreg-status-form-submit'));
+    await waitFor(() => expect(screen.getByTestId('sreg-row-1102')).toHaveTextContent('Inactive'));
+    fireEvent.click(screen.getByTestId('sreg-status-1102'));
+    fireEvent.change(await screen.findByTestId('sreg-status-form-reason'), { target: { value: 'Returned to work' } });
+    fireEvent.click(screen.getByTestId('sreg-status-form-submit'));
+    await waitFor(() => expect(screen.getByTestId('sreg-row-1102')).toHaveTextContent('Active'));
+    fireEvent.click(screen.getByTestId('sreg-select-1001'));
+    fireEvent.click(screen.getByTestId('sreg-bulk'));
+    fireEvent.change(await screen.findByTestId('sreg-bulk-form-reason'), { target: { value: 'Contract ended' } });
+    fireEvent.click(screen.getByTestId('sreg-bulk-form-submit'));
+    expect(await screen.findByTestId('sreg-bulk-result')).toHaveTextContent('Done 1');
+    await waitFor(() => expect(screen.getByTestId('sreg-row-1001')).toHaveTextContent('Inactive'));
+  });
+
+  it('imports through preview then apply', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    page();
+    fireEvent.click(await screen.findByTestId('sreg-import'));
+    const input = await screen.findByTestId('sreg-import-file');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'TPL-STAFF.xlsx')] } });
+    fireEvent.change(screen.getByTestId('sreg-import-form-reason'), { target: { value: 'Monthly registry import' } });
+    fireEvent.click(screen.getByTestId('sreg-import-form-submit'));
+    expect(await screen.findByTestId('sreg-import-preview')).toHaveTextContent('9098');
+    fireEvent.click(screen.getByTestId('sreg-import-form-submit'));
+    expect(await screen.findByTestId('sreg-row-9098')).toBeInTheDocument();
+  });
 });
