@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { DataTable } from '@/components/DataTable';
 
 type Row = { scope: string; exempt: boolean; allowed: string[]; allowed_groups: SpecializationGroup[] };
 type Spec = TeamSpecialization & { is_new?: boolean };
@@ -70,58 +71,50 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
       {!editable && <p className="chip bg-card2 text-xs" data-testid="tsm-readonly">{t('scopeMatch.read_only')}</p>}
       <p className="mono text-xs text-mute" data-testid="tsm-version">{t('scopeMatch.version', { version: q.data?.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="tsm-grid">
-          <thead className="text-mute">
-            <tr>
-              <th className="p-2 text-start">{t('scopeMatch.scope')}</th>
-              <th className="p-2 text-center">{t('scopeMatch.exempt')}</th>
-              {GROUPS.map((g) => <th key={g} className="p-2 text-center" data-testid={`tsm-group-col-${g}`}>{t('scopeMatch.group', { group: g })}</th>)}
-              {cols.map((code) => (
-                <th key={code} className="p-2 text-center" data-testid={`tsm-col-${code}`}>
-                  <span className="inline-flex items-center gap-1">{label(code)}
-                    {groupsOf(code).length > 0 && <span className="chip px-1 text-[10px]">{groupsOf(code).join(' + ')}</span>}
-                    {editable && <button type="button" className="btn btn-ghost p-0.5" aria-label={t('scopeMatch.remove', { name: label(code) })} data-testid={`tsm-remove-col-${code}`}
-                      onClick={() => setDraft({ ...cur, specializations: cur.specializations.filter((x) => x !== code), scopes: cur.scopes.map((s) => ({ ...s, allowed: s.allowed.filter((x) => x !== code) })) })}><X size={12} /></button>}
-                  </span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {cur.scopes.map((s, i) => (
-              <tr key={s.scope} className="border-t border-line" data-testid={`tsm-row-${s.scope}`}>
-                <td className="p-2">
-                  <span className="inline-flex items-center gap-1">{s.scope}
-                    {editable && <button type="button" className="btn btn-ghost p-0.5" aria-label={t('scopeMatch.remove', { name: s.scope })} data-testid={`tsm-remove-row-${s.scope}`}
-                      onClick={() => setDraft({ ...cur, scopes: cur.scopes.filter((x) => x.scope !== s.scope) })}><X size={12} /></button>}
-                  </span>
-                  {errs[`/scopes/${i}/scope`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/scopes/${i}/scope`]}`)}</p>}
-                </td>
-                <td className="p-2 text-center">
-                  <input type="checkbox" data-testid={`tsm-exempt-${s.scope}`} aria-label={`${s.scope}: ${t('scopeMatch.exempt')}`} checked={s.exempt} disabled={!editable}
-                    onChange={(e) => setDraft({ ...cur, scopes: cur.scopes.map((x) => (x.scope === s.scope ? { ...x, exempt: e.target.checked } : x)) })} />
-                </td>
-                {GROUPS.map((g) => (
-                  <td key={g} className="p-2 text-center">
-                    <input type="checkbox" data-testid={`tsm-group-${s.scope}-${g}`} disabled={!editable} aria-label={t('scopeMatch.group_cell', { group: g, scope: s.scope })}
-                      checked={s.allowed_groups.includes(g)} onChange={(e) => toggleGroup(s.scope, g, e.target.checked)} />
-                  </td>
-                ))}
-                {cols.map((code) => {
-                  const viaGroupName = groupsOf(code).find((g) => s.allowed_groups.includes(g));
-                  const viaGroup = !!viaGroupName;
-                  return (
-                    <td key={code} className="p-2 text-center">
-                      <input type="checkbox" data-testid={`tsm-cell-${s.scope}-${code}`} disabled={!editable || viaGroup} aria-label={t('scopeMatch.cell', { specialization: label(code), scope: s.scope })}
-                        title={viaGroup ? t('scopeMatch.via_group', { group: viaGroupName }) : undefined}
-                        checked={viaGroup || s.allowed.includes(code)} onChange={(e) => toggle(s.scope, code, e.target.checked)} />
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          testid="tsm-grid"
+          headClass="text-mute"
+          rowClass="border-t border-line"
+          rows={cur.scopes}
+          rowKey={(s) => s.scope}
+          rowTestId={(s) => `tsm-row-${s.scope}`}
+          cols={[
+            { id: 'scope', head: t('scopeMatch.scope'), cell: (s) => (
+              <>
+                <span className="inline-flex items-center gap-1">{s.scope}
+                  {editable && <button type="button" className="btn btn-ghost p-0.5" aria-label={t('scopeMatch.remove', { name: s.scope })} data-testid={`tsm-remove-row-${s.scope}`}
+                    onClick={() => setDraft({ ...cur, scopes: cur.scopes.filter((x) => x.scope !== s.scope) })}><X size={12} /></button>}
+                </span>
+                {errs[`/scopes/${cur.scopes.indexOf(s)}/scope`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/scopes/${cur.scopes.indexOf(s)}/scope`]}`)}</p>}
+              </>
+            ) },
+            { id: 'exempt', head: t('scopeMatch.exempt'), th: 'text-center', td: 'text-center', cell: (s) => (
+              <input type="checkbox" data-testid={`tsm-exempt-${s.scope}`} aria-label={`${s.scope}: ${t('scopeMatch.exempt')}`} checked={s.exempt} disabled={!editable}
+                onChange={(e) => setDraft({ ...cur, scopes: cur.scopes.map((x) => (x.scope === s.scope ? { ...x, exempt: e.target.checked } : x)) })} />
+            ) },
+            ...GROUPS.map((g) => ({ id: `group-${g}`, head: t('scopeMatch.group', { group: g }), th: 'text-center', td: 'text-center', thAttrs: { 'data-testid': `tsm-group-col-${g}` }, cell: (s: (typeof cur.scopes)[number]) => (
+              <input type="checkbox" data-testid={`tsm-group-${s.scope}-${g}`} disabled={!editable} aria-label={t('scopeMatch.group_cell', { group: g, scope: s.scope })}
+                checked={s.allowed_groups.includes(g)} onChange={(e) => toggleGroup(s.scope, g, e.target.checked)} />
+            ) })),
+            ...cols.map((code) => ({ id: `col-${code}`, th: 'text-center', td: 'text-center', thAttrs: { 'data-testid': `tsm-col-${code}` },
+              head: (
+                <span className="inline-flex items-center gap-1">{label(code)}
+                  {groupsOf(code).length > 0 && <span className="chip px-1 text-[10px]">{groupsOf(code).join(' + ')}</span>}
+                  {editable && <button type="button" className="btn btn-ghost p-0.5" aria-label={t('scopeMatch.remove', { name: label(code) })} data-testid={`tsm-remove-col-${code}`}
+                    onClick={() => setDraft({ ...cur, specializations: cur.specializations.filter((x) => x !== code), scopes: cur.scopes.map((s) => ({ ...s, allowed: s.allowed.filter((x) => x !== code) })) })}><X size={12} /></button>}
+                </span>
+              ),
+              cell: (s: (typeof cur.scopes)[number]) => {
+                const viaGroupName = groupsOf(code).find((g) => s.allowed_groups.includes(g));
+                const viaGroup = !!viaGroupName;
+                return (
+                  <input type="checkbox" data-testid={`tsm-cell-${s.scope}-${code}`} disabled={!editable || viaGroup} aria-label={t('scopeMatch.cell', { specialization: label(code), scope: s.scope })}
+                    title={viaGroup ? t('scopeMatch.via_group', { group: viaGroupName }) : undefined}
+                    checked={viaGroup || s.allowed.includes(code)} onChange={(e) => toggle(s.scope, code, e.target.checked)} />
+                );
+              } })),
+          ]}
+        />
       </div>
       {errs['/specializations'] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/specializations']}`)}</p>}
       {editable && (
