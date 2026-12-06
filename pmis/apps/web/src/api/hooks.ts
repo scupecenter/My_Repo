@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, setCsrfToken } from './client';
-import type { ApprovalItem, BulkResult, CountedPage, Me, Notification, Page, Session, StaffCard, TaskDetail, TaskSummary, TransitionResult } from './types';
+import type { ApprovalItem, BulkResult, CountedPage, Me, MyRecord, Notification, Page, Session, StaffCard, TaskDetail, TaskSummary, TransitionResult } from './types';
 
 export const useSession = () =>
   useQuery({
@@ -20,6 +20,11 @@ export const useSession = () =>
   });
 
 export const useMe = (enabled: boolean) => useQuery({ queryKey: ['me'], enabled, queryFn: () => api.get<Me>('/me') });
+
+/** FT-26: `q` (one word or a pasted list of Site IDs) on the server; the answer has the counts. */
+export const useMyRecords = (bucket: 'assigned' | 'awaiting' | 'created', f: { q?: string } = {}) =>
+  useQuery({ queryKey: ['my-records', bucket, f.q ?? ''], placeholderData: keepPreviousData,
+    queryFn: () => api.get<CountedPage<MyRecord>>('/me/records', { query: { bucket, limit: 200, ...(f.q?.trim() ? { q: f.q.trim() } : {}) } }) });
 
 /** W8 (0.15.64): `q` (one word or a pasted list of Site IDs) and `filter` (the + Filter tree, tasks-board whitelist) on the server; the answer has the counts. */
 export const useMyTasks = (bucket: 'late' | 'do_now' | 'waiting' | 'pool', f: { q?: string; filter?: string } = {}) =>

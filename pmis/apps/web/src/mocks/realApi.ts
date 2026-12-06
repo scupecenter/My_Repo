@@ -926,6 +926,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:id/overrides'],
   ['post', '/overrides/:override_id/revert'],
   ['get', '/me/tasks'],
+  ['get', '/me/records'],
   ['get', '/me/menu-counts'],
   ['get', '/me/day'],
   ['get', '/me/tasks.ics'],
