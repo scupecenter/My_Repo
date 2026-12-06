@@ -30,7 +30,7 @@ export function orderCreatable<T extends { register_key: string }>(defs: T[], al
   return ok.map((d, i) => ({ d, i })).sort((a, b) => rank(a.d.register_key) - rank(b.d.register_key) || a.i - b.i).map((x) => x.d);
 }
 
-export type CreateEntry = { key: string; to: string; label: string };
+export type CreateEntry = { key: string; to: string; label: string; name: string };
 export function useCreatableRegisters(allowed: Set<string>): CreateEntry[] {
   const { t, i18n } = useTranslation();
   const defs = useRegisterDefs();
@@ -41,6 +41,7 @@ export function useCreatableRegisters(allowed: Set<string>): CreateEntry[] {
   return useMemo(() => orderCreatable(list ?? [], allowed, recents).map((d) => ({
     key: d.register_key,
     to: `/registers/${d.register_key}?record=new`,
+    name: ar ? d.name_ar || d.name_en : d.name_en,
     label: t('top.qc_register', { name: (ar ? d.name_ar || d.name_en : d.name_en) }),
   })), [list, allowedKey, recents, ar, t]); // eslint-disable-line react-hooks/exhaustive-deps
 }

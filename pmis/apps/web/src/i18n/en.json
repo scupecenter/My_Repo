@@ -522,6 +522,10 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "recent": "Recent",
+    "actions": "Actions",
+    "action_dark": "Switch to the dark theme",
+    "action_light": "Switch to the light theme",
     "create": "Create",
     "fuzzy": "similar",
     "title": "Go to",
