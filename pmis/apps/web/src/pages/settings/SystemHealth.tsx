@@ -1,5 +1,6 @@
 import { Activity, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useEnvSettings, type EnvSetting } from '@/api/envSettings';
 import { useHealth } from '@/api/health';
 import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
@@ -16,13 +17,13 @@ const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v 
 export function SystemHealth() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
-  const health = useHealth(), mail = useMailStatus(), jobs = useJobRuns(), deps = useDeployments(), alerts = useAlerts('open');
+  const health = useHealth(), mail = useMailStatus(), jobs = useJobRuns(), deps = useDeployments(), alerts = useAlerts('open'), env = useEnvSettings();
   if (!health.data) return <QueryFallback queries={[health]} testid="health-loading" />;
   const h = health.data;
   const last = new Map<string, JobRun>();
   for (const j of jobs.items) if (!last.has(j.name)) last.set(j.name, j);
   const dep = deps.items[0];
-  const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); };
+  const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); void env.refetch(); };
   const checks = ['database', 'mail', 'integrity', 'jobs'] as const;
   return (
     <section className="card space-y-4 p-4" data-testid="page-system-health">
@@ -81,6 +82,29 @@ export function SystemHealth() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+
+      <div data-testid="health-env">
+        <p className="mb-1 text-sm font-semibold">{t('health.env_title')}</p>
+        <p className="mb-2 text-xs text-mute">{t('health.env_note')}</p>
+        {!env.data ? <p className="text-sm text-mute" data-testid="health-env-loading">{t('health.unavailable')}</p> : (
+          <div className="space-y-3">
+            {[...new Set(env.data.items.map((i) => i.group))].map((g) => (
+              <div key={g} data-testid={`health-env-group-${g}`}>
+                <p className="mb-1 text-xs font-semibold text-mute">{t(`health.env_group_${g}`)}</p>
+                <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                  {env.data.items.filter((i) => i.group === g).map((i: EnvSetting) => (
+                    <li key={i.name} className="flex flex-wrap items-center gap-2 rounded-md border border-line p-2 text-sm" data-testid={`health-env-${i.name}`}>
+                      <span className="font-mono text-xs">{i.name}</span>
+                      {i.required && <span className="chip bg-card2 text-mute">{t('health.env_required')}</span>}
+                      <span className={`chip ms-auto ${i.set ? TONE.ok : 'bg-card2 text-mute'}`} data-testid={`health-env-${i.name}-set`}>{t(i.set ? 'health.env_set' : 'health.env_unset')}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         )}
       </div>
