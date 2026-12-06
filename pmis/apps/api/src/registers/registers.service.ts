@@ -419,7 +419,7 @@ export class RegistersService {
         EXISTS (SELECT 1 FROM register_records o WHERE o.entity_id = r.entity_id AND o.state IN ('entry', 'in_review', 'in_approval')) AS has_open,
         (SELECT ro.id::text FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_id,
         (SELECT ro.state FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_state,
-        EXISTS (SELECT 1 FROM register_record_locks rl WHERE rl.record_id = r.id AND rl.unlocked_at IS NULL) AS locked,
+        EXISTS (SELECT 1 FROM entity_locks rl WHERE rl.target_kind = 'register_record' AND rl.target_id = r.id AND rl.unlocked_at IS NULL) AS locked,
         ${Prisma.raw(TS_TEXT('r.created_at'))} AS ts
       FROM register_records r
       LEFT JOIN sites s ON s.id = r.site_id
