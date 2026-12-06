@@ -53,6 +53,10 @@ export class DbService implements OnModuleDestroy {
       connectionString: withPoolSize(config.databaseUrl, config.dbPoolSize),
       max: config.dbPoolSize,
       connectionTimeoutMillis: 5_000,
+      // Every session runs in UTC whatever the server or database default is. The pg driver adapter reads a timestamptz as UTC wall time, so on a
+      // server set to Libya time (UTC+2) every "now" read back was two hours late (a new assignment looked not yet valid and /me returned no grants).
+      // A startup parameter, so it holds from the first statement of each connection.
+      options: '-c timezone=UTC',
     });
     const adapter = new PrismaPg(this.pool);
     this.client = new PrismaClient({ adapter });
