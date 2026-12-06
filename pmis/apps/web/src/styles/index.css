@@ -1,6 +1,7 @@
 @import './fonts.css';
 @import './tokens.css';
 @import './appearance.css';
+@import './settingsUi.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
