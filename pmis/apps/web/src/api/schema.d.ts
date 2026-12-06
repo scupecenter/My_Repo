@@ -193,7 +193,7 @@ export interface paths {
         };
         /**
          * Read a personal calendar feed (secret link, no session)
-         * @description 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
+         * @description 0.15.460 (D4). `file` is the secret followed by `.ics`. An unknown, rotated or revoked link answers 404. AI-3: an address that asks for more than 20 wrong links in a minute waits 2, 4, 8 ... up to 60 seconds and gets 429 `rate_limited` with `Retry-After` meanwhile; only wrong links count. The body is an iCalendar file of the owner's own open tasks pinned to them with a planned date and the Valid To date of their own permits; nothing else. Not cached.
          */
         get: operations["readMyCalendarFeed"];
         put?: never;
@@ -5132,7 +5132,7 @@ export interface paths {
         put?: never;
         /**
          * Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
-         * @description All sheets and the 187 columns of `GSDN_Site_Master.xlsx`, plus custom fields that carry a Master export column.
+         * @description All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
          *     Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
          *     the comparison. Starting the export is audited.
          *
@@ -7632,6 +7632,30 @@ export interface paths {
          *     with the value before and after. 422 `validation_failed` (path `/reminder_days`, code `out_of_range`) outside 1 to 90.
          */
         put: operations["setCalendarReminderDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calendar/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is the shared calendar engine on (ENG-28)
+         * @description 0.15.3150. Every signed-in user may read it. The setting `calendar.engine`, default false. `can_edit` is true for a System Admin or a delegate of `calendars` edit.
+         */
+        get: operations["getCalendarEngine"];
+        /**
+         * Switch the shared calendar engine on or off (reason, If-Match, audited)
+         * @description 0.15.3150. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason and If-Match. Audited as `calendar_engine_update` with the value before and after.
+         */
+        put: operations["setCalendarEngine"];
         post?: never;
         delete?: never;
         options?: never;
@@ -14346,8 +14370,6 @@ export interface paths {
     };
     "/warehouse/valuation": {
         parameters: {
-    "/warehouse/pac-settings": {
-        parameters: {
             query?: never;
             header?: never;
             path?: never;
@@ -14482,9 +14504,6 @@ export interface paths {
         /** Stock per item and store (contract 0.15.1594) */
         get: operations["listStoreStock"];
         put?: never;
-        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
-        get: operations["getWarehousePacSettings"];
-        /** Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions) */
         post?: never;
         delete?: never;
         options?: never;
@@ -14499,6 +14518,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
+        get: operations["getWarehousePacSettings"];
         /**
          * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
          * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
@@ -23502,6 +23523,17 @@ export interface components {
         CalendarReminderDays: {
             /** @description 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins (setting calendar.tentative_reminder_days). */
             reminder_days: number;
+        };
+        /** @description 0.15.3150 (ENG-28). The setting `calendar.engine`. */
+        CalendarEngine: {
+            enabled: boolean;
+            /** @description The ETag. */
+            version: number;
+            can_edit: boolean;
+        };
+        CalendarEngineInput: {
+            enabled: boolean;
+            reason: components["schemas"]["Reason"];
         };
         CalendarReminderDaysInput: {
             reminder_days: number;
@@ -32952,6 +32984,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     subscribeMyPush: {
@@ -33069,6 +33102,43 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    setDocumentSearchOcrEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSearchOcrSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     setDocumentSearchOcrOptions: {
         parameters: {
             query?: never;
@@ -33100,43 +33170,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentSearchOcrOptions"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    setDocumentSearchOcrEnabled: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentSearchOcrSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -45985,6 +46018,61 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getCalendarEngine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEngine"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCalendarEngine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarEngineInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEngine"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getCalendarConfirmation: {
         parameters: {
             query?: never;
@@ -58121,8 +58209,6 @@ export interface operations {
     };
     getWarehouseValuation: {
         parameters: {
-    getWarehousePacSettings: {
-        parameters: {
             query?: never;
             header?: never;
             path?: never;
@@ -58131,7 +58217,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Setting. */
-            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
@@ -58139,14 +58224,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WarehouseValuation"];
-                    "application/json": {
-                        qty_source: "as_built" | "net";
-                        version: number;
-                        /** Format: date-time */
-                        updated_at?: string | null;
-                        /** Format: uuid */
-                        updated_by?: string | null;
-                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -58160,21 +58237,12 @@ export interface operations {
                 /** @description The ETag last read. */
                 "If-Match": components["parameters"]["IfMatch"];
             };
-    putWarehousePacSettings: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WarehouseValuationInput"];
-                "application/json": components["schemas"]["WithReason"] & {
-                    qty_source: "as_built" | "net";
-                };
             };
         };
         responses: {
@@ -58186,14 +58254,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WarehouseValuation"];
-                    "application/json": {
-                        qty_source: "as_built" | "net";
-                        version: number;
-                        /** Format: date-time */
-                        updated_at?: string | null;
-                        /** Format: uuid */
-                        updated_by?: string | null;
-                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
