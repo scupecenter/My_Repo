@@ -5,7 +5,7 @@ import { useRegisterStates, useSetRegisterState, type RegisterState } from '@/ap
 import { errText, FormDialog } from '@/components/FormDialog';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 type Change = { r: RegisterState; enabled?: boolean; locked?: boolean };
 
@@ -57,9 +57,9 @@ export function RegisterStatePanel() {
                   <Switch data-testid={`regstate-enabled-${r.register_key}`} aria-label={t('regstate.enabled_aria', { name: name(r) })} checked={r.enabled} onChange={() => setChg({ r, enabled: !r.enabled })} />
                 </td>
                 <td className="p-2">
-                  <button type="button" className="btn btn-ghost p-1" data-testid={`regstate-locked-${r.register_key}`} aria-pressed={r.locked} aria-label={t(r.locked ? 'regstate.unlock_aria' : 'regstate.lock_aria', { name: name(r) })} onClick={() => setChg({ r, locked: !r.locked })}>
+                  <Button priority="ghost" className="p-1" data-testid={`regstate-locked-${r.register_key}`} aria-pressed={r.locked} aria-label={t(r.locked ? 'regstate.unlock_aria' : 'regstate.lock_aria', { name: name(r) })} onClick={() => setChg({ r, locked: !r.locked })}>
                     {r.locked ? <Lock size={14} /> : <LockOpen size={14} />}
-                  </button>
+                  </Button>
                 </td>
                 <td className="p-2 text-mute">{r.reason ?? ''}</td>
               </tr>
