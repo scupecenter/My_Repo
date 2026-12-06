@@ -24,7 +24,9 @@ export type ErrorCode =
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
-  | 'archive_required' | 'archive_expired' | 'cooloff_active';
+  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 1591 (0.15.1504): change the Site ID, restore a cancelled site
+  | 'duplicate_active_site';
 
 export interface FieldError {
   path: string;

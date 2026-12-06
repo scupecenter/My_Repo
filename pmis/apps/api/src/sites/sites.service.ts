@@ -41,6 +41,11 @@ const proposalSchema = z.object({
 }).strict().refine((b) => b.custom !== undefined || b.identity !== undefined, { message: 'send custom or identity', path: ['custom'] });
 
 /** Migration 0088 (owner decision 2026-11-12 (2)): the direct edit of a System Admin. The values are checked by the database, which answers the field errors; here only the shape is. */
+const changeCodeSchema = z.object({
+  new_code: z.string().min(1),
+  reason: z.string().min(3).max(2000),
+});
+
 const adminEditSchema = z.object({
   reason: z.string().trim().min(3).max(2000),
   identity: z.record(z.string(), z.unknown()).optional(),
@@ -669,6 +674,41 @@ export class SitesService {
       const p = mapDbError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT site_admin_edit`;
+      if (p.code === 'step_up_required') {
+        throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365' });
+      }
+      throw p;
+    }
+    return this.get(auth, id);
+  }
+
+  // ------------------------------------------------------------------ GET /sites/{id}/cancel-impact (SC-1, migration 1591, site_cancel_impact)
+  /** Read-only counts for the warning on the Cancellation approval screen: open tasks, open snags, caller-visible register counts. */
+  async cancelImpact(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    if (!(await this.siteRow(regions, id))) throw problems.notFound('The site does not exist or is not visible to you.');
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT site_cancel_impact(${id}::uuid) AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  // ------------------------------------------------------------------ POST /sites/{id}/change-code (migration 1591, site_admin_change_code)
+  /** A System Admin with the right sites.edit_site_code (granted to nobody by default), a reason and a step-up changes the Site ID. */
+  async changeCode(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    const body = parse(changeCodeSchema, raw);
+    const site = await this.siteRow(regions, id);
+    if (!site) throw problems.notFound('The site does not exist or is not visible to you.');
+    const seen = await this.db.tx.$queryRaw<{ t: string }[]>(Prisma.sql`SELECT updated_at::text AS t FROM sites WHERE id = ${id}::uuid`);
+    checkIfMatch(ifMatch, siteVersion(site.updated_at));
+    await this.db.tx.$executeRaw`SAVEPOINT site_change_code`;
+    try {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT site_admin_change_code(${id}::uuid, ${seen[0]?.t ?? null}::timestamptz, ${body.new_code}::text, ${body.reason}::text)`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT site_change_code`;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT site_change_code`;
       if (p.code === 'step_up_required') {
         throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365' });
       }
