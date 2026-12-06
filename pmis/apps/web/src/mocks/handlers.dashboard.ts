@@ -171,7 +171,18 @@ export const dashboardHandlers = [
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const q = new URL(request.url).searchParams;
-    return bad(q) ?? HttpResponse.json(buildDashboard(q, null, (code, on) => manualInForce(code, on), { variant: S().variant, plan: (code, on) => { const pl = planOf(code); return pl ? planPct(pl.points, on) : undefined; } }));
+    const parts = q.get('parts');
+    const full = (): Record<string, unknown> => (buildDashboard(q, null, (code, on) => manualInForce(code, on), { variant: S().variant, plan: (code, on) => { const pl = planOf(code); return pl ? planPct(pl.points, on) : undefined; } })) as unknown as Record<string, unknown>;
+    // DB-P6: only the asked sections (meta, basis and filters always); an unknown part is 422, as the API says
+    if (parts !== null) {
+      const list = parts.split(',').map((x) => x.trim()).filter(Boolean);
+      if (!list.length || list.some((x) => !['headline', 'pipeline', 'streams', 'sla', 'gates', 'issues', 'health', 'delay', 'regions'].includes(x))) return fields('/parts', 'invalid');
+      if (q.get('fail_parts') === '1') return problem(500, 'internal', 'Parts are not served');
+      const keep = new Set(['meta', 'basis', 'filters', ...list]);
+      const bd = bad(q); if (bd) return bd;
+      return HttpResponse.json(Object.fromEntries(Object.entries(full()).filter(([k]) => keep.has(k))));
+    }
+    return bad(q) ?? HttpResponse.json(full());
   }),
   // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over Libya. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
