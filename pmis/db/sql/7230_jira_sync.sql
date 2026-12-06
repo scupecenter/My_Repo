@@ -6,7 +6,7 @@
 -- database. The Settings > System values group `jira` only switches and tunes the sync: jira.enabled (bool, default false),
 -- jira.sync_interval_minutes (5 to 1440, default 60), jira.max_items_per_run (1 to 200, default 50).
 --   1. system_values_catalogue(): the three `jira` keys added (the 2785 pattern; later groups only add rows to the catalogue).
---   2. jira_issues: the mirror table, a copy of external data. No RLS and no grant on it: reads go through jira_issues_json()
+--   2. jira_issues: the mirror table, a copy of external data. RLS on with no policy, and no grant on it (closed to every non-owner role): reads go through jira_issues_json()
 --      (admin.settings view), writes through jira_mirror_upsert(jsonb) (the sync job). All definer-owned, closed to PUBLIC, open to pmis_app.
 --   3. jira_sync_info_json(): the mirror count and the last sync time, for the status door (admin.settings view).
 --   4. The data reset (0152) deletes the mirror with the sites part, the site_weather decision of 5067: a cache of external data.
@@ -37,6 +37,7 @@ CREATE TABLE public.jira_issues (
 
 ALTER TABLE public.jira_issues OWNER TO pmis_definer;
 REVOKE ALL ON public.jira_issues FROM PUBLIC;
+ALTER TABLE public.jira_issues ENABLE ROW LEVEL SECURITY;
 
 /** Reads: the mirrored issues, newest first (admin.settings view). */
 CREATE FUNCTION public.jira_issues_json() RETURNS jsonb
