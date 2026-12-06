@@ -11277,6 +11277,15 @@
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
   },
+  "dashThresholds": {
+    "title": "Dashboard thresholds",
+    "note": "Two day counts used by the operations cards of the dashboard. Each starts at the number used before, so nothing changes until you save.",
+    "stale_days": "Stale after (days without a change)",
+    "stale_days_hint": "{{min}} to {{max}} (default {{def}}). An open risk or issue that has not changed for this many days counts as stale on the dashboard.",
+    "due_soon_days": "Invoice due soon (days ahead)",
+    "due_soon_days_hint": "{{min}} to {{max}} (default {{def}}). An open invoice due within this many days counts as due soon on the dashboard.",
+    "invalid": "Check the highlighted numbers: each must be a whole number inside its range."
+  },
   "systemValues": {
     "group_timing": "Timing",
     "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
