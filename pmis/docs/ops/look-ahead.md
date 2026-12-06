@@ -15,7 +15,7 @@ The next few weeks of work of a site, activity by activity, with the constraint 
 
 ## Design note
 
-Benchmarked on the Last Planner look-ahead and Procore/Primavera look-ahead schedules: one row per activity per week window with planned dates, a constraint kind, who clears it and by when, and a ready / at risk / blocked flag. Constraints link to the existing Permits, Procurement and Issues registers. The horizon (2 to 6 weeks) is a Settings list. It reads no schedule data and writes none: the master schedule stays the source of truth for dates.
+Benchmarked on industry look-ahead schedules: one row per activity per week window with planned dates, a constraint kind, who clears it and by when, and a ready / at risk / blocked flag. Constraints link to the existing Permits, Procurement and Issues registers. The horizon (2 to 6 weeks) is a Settings list. It reads no schedule data and writes none: the master schedule stays the source of truth for dates.
 
 ## Rollout
 
