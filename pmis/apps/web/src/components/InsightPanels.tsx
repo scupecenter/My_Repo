@@ -6,6 +6,7 @@ import { fmtDateTime } from '@/lib/time';
 import { fmtDuration } from '@/lib/x';
 import { ErrorState, LoadingSkeleton } from './States';
 import { PersonTag } from './PersonTag';
+import { StandardTable } from './StandardTable';
 
 /** The unit words of `fmtDuration` in the language of the screen. */
 export function useDurationUnits() {
@@ -29,16 +30,13 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
       <h3 id="dr-tis" className="mb-1 flex items-center gap-1 font-semibold"><Hourglass size={14} aria-hidden />{t('tis.title')}</h3>
       <p className="mb-2 text-sm text-mute">{t('tis.hint')}</p>
       {d.current_state && <p className="mb-2 text-sm" data-testid="tis-current">{t('tis.now_at', { level: t(`level.${d.current_state}`) })}</p>}
-      <table className="w-full text-sm" data-testid="tis-table">
-        <thead><tr className="text-start text-mute"><th className="py-1 text-start font-semibold">{t('tis.level')}</th><th className="text-start font-semibold">{t('tis.visits')}</th><th className="text-start font-semibold">{t('tis.total')}</th><th className="text-start font-semibold">{t('tis.longest')}</th><th className="text-start font-semibold">{t('tis.working_days')}</th></tr></thead>
-        <tbody>
-          {rows.map((i) => (
-            <tr key={i.state} data-testid={`tis-row-${i.state}`} className="border-t border-line">
-              <td className="py-1">{t(`level.${i.state}`)}</td><td className="mono">{i.visits}</td><td className="mono">{fmtDuration(i.total_seconds, units)}</td><td className="mono">{fmtDuration(i.longest_seconds, units)}</td><td className="mono">{i.working_days}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandardTable screen="time-in-state" testid="tis-table" cols={[
+        { id: 'level', label: t('tis.level'), w: 130, pinned: true, text: (i) => t(`level.${i.state}`), cell: (i) => t(`level.${i.state}`) },
+        { id: 'visits', label: t('tis.visits'), w: 80, text: (i) => String(i.visits), cell: (i) => <span className="mono">{i.visits}</span> },
+        { id: 'total', label: t('tis.total'), w: 110, text: (i) => fmtDuration(i.total_seconds, units), cell: (i) => <span className="mono">{fmtDuration(i.total_seconds, units)}</span> },
+        { id: 'longest', label: t('tis.longest'), w: 110, text: (i) => fmtDuration(i.longest_seconds, units), cell: (i) => <span className="mono">{fmtDuration(i.longest_seconds, units)}</span> },
+        { id: 'wdays', label: t('tis.working_days'), w: 110, text: (i) => String(i.working_days), cell: (i) => <span className="mono">{i.working_days}</span> },
+      ]} rows={rows} rowId={(i) => i.state} rowTestId={(i) => `tis-row-${i.state}`} exportName="time-in-state" noun="items" />
       {none ? <p className="mt-2 text-mute" data-testid="tis-none">{t('tis.none')}</p> : (
         <ol className="mt-3 space-y-1 text-sm" data-testid="tis-segments">
           {d.segments.map((s, i) => (
