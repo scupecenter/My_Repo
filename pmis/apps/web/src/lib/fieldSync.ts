@@ -42,7 +42,7 @@ export async function syncOutbox(store: FieldStore, send: Sender): Promise<SyncR
     }
     const out = await send(a);
     if (out.kind === 'ok' || out.kind === 'skip') {
-      await store.put({ ...a, state: 'done', blob: undefined, reason: undefined, message: out.kind === 'skip' ? out.note : undefined });
+      await store.put({ ...a, state: 'done', blob: undefined, payload: a.payload && 'signature' in a.payload ? { ...a.payload, signature: null } : a.payload, reason: undefined, message: out.kind === 'skip' ? out.note : undefined });
       res.sent++;
     } else if (out.kind === 'refused') {
       await store.put({ ...a, state: 'attention', reason: out.reason, message: out.message });
