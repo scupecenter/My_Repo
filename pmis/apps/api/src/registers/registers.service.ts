@@ -295,6 +295,37 @@ export class RegistersService {
     return { items };
   }
 
+  /**
+   * ENG-17 (0.15.1459): per register, how many current records changed since the caller last opened that register (the register menu counters).
+   * Read under the caller's own rights: only registers the caller may view, only the rows the caller may read (the same region rule as `list`),
+   * voided records left out. A register the caller never opened has no marker and counts 0, so nothing floods on the first day.
+   */
+  async newCounts(auth: AuthContext): Promise<{ items: { register_key: string; count: number }[] }> {
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`
+      SELECT register_key, module_key FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
+    const items: { register_key: string; count: number }[] = [];
+    for (const d of defs) {
+      if (!(await this.access.hasGrant(auth, d.module_key, 'view'))) continue;
+      const regs = await this.access.regions(d.module_key, 'view');
+      const cnt = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+        SELECT count(*) AS n FROM register_records r
+        JOIN register_seen v ON v.register_key = r.register_key AND v.user_id = ${auth.user.id}::uuid
+        WHERE r.register_key = ${d.register_key} AND r.state <> 'voided' AND r.updated_at > v.seen_at
+          AND NOT EXISTS (SELECT 1 FROM register_records x WHERE x.entity_id = r.entity_id AND x.version_no > r.version_no)
+          ${regs === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regs}::int[]))`}`);
+      items.push({ register_key: d.register_key, count: Number(cnt[0]?.n ?? 0) });
+    }
+    return { items };
+  }
+
+  /** ENG-17: the caller opened this register (the counter clears). The view right is checked here; the function writes only the caller's own row. */
+  async markSeen(auth: AuthContext, key: string): Promise<{ register_key: string; seen: true }> {
+    const def = await this.definition(key);
+    await this.access.requireRegions(def.module_key, 'view');
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT reg_mark_seen(${key}::text)`);
+    return { register_key: key, seen: true };
+  }
+
   private async entryPermitTypes(): Promise<unknown[]> {
     const rows = await this.db.tx.$queryRaw<{ r: unknown[] | null }[]>(Prisma.sql`SELECT reg_entry_permit_types() AS r`);
     return rows[0]?.r ?? [];

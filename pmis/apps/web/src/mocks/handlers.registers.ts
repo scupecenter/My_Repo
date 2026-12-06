@@ -224,8 +224,24 @@ export const MOCK_COMPANIES = [
 ];
 const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id === id); return c ? { id: c.id, name: c.name, type: c.type } : null; };
 
+/** ENG-17: the registers the mock user has opened since the page loaded (their counters read 0). */
+export const SEEN_REGISTERS = new Set<string>();
+
 export const registerHandlers = [
   http.get(`${B}/registers/contractor-companies`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MOCK_COMPANIES }); }),
+  // 0.15.1459 (ENG-17): the menu counters. In the mock every visible register shows 2 changed records until it is opened.
+  http.get(`${B}/registers/new-counts`, () => {
+    const g = guard(); if (g) return g;
+    const nav = viewer()!.nav;
+    return HttpResponse.json({ items: REGISTER_DEFS.filter((d) => nav.includes(d.module_key)).map((d) => ({ register_key: d.register_key, count: SEEN_REGISTERS.has(d.register_key) ? 0 : 2 })) });
+  }),
+  http.post(`${B}/registers/:key/seen`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const def = REGISTER_DEFS.find((d) => d.register_key === params.key);
+    if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
+    SEEN_REGISTERS.add(def.register_key);
+    return HttpResponse.json({ register_key: def.register_key, seen: true });
+  }),
   http.get(`${B}/registers`, () => {
     const g = guard(); if (g) return g;
     const nav = viewer()!.nav;
