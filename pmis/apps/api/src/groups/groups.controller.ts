@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -39,5 +39,11 @@ export class GroupsController {
   @HttpCode(204)
   async remove(@Auth() auth: AuthContext, @Param('id') id: string, @Param('userId') userId: string, @Query('reason') reason: unknown): Promise<void> {
     await this.groups.removeMember(auth, id, userId, reason);
+  }
+
+  @Patch(':id/members/:userId')
+  @HttpCode(204)
+  async setEnd(@Auth() auth: AuthContext, @Param('id') id: string, @Param('userId') userId: string, @Body() body: unknown): Promise<void> {
+    await this.groups.setMemberEnd(auth, id, userId, body);
   }
 }

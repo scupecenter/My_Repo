@@ -173,6 +173,13 @@ export const useAddMembers = (groupId: string) => {
   const qc = useQueryClient();
   return useMutation<BulkResult, ApiError, { user_ids: string[]; reason: string }>({ mutationFn: (body) => api.post(`/groups/${groupId}/members`, { body }), onSettled: () => refresh(qc, 'group', 'groups') });
 };
+export const useSetMemberEnd = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { userId: string; ends_on: string | null; reason: string }>({
+    mutationFn: ({ userId, ...body }) => api.patch(`/groups/${groupId}/members/${userId}`, { body }),
+    onSettled: () => refresh(qc, 'group'),
+  });
+};
 export function useRemoveMember(groupId: string) {
   const qc = useQueryClient();
   return useMutation<void, ApiError, { userId: string; reason: string }, Snap>({
