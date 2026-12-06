@@ -2607,7 +2607,7 @@ export const settingsHandlers = [
     if (b.quiet_end !== undefined && !int(b.quiet_end, 0, 23)) errs.push({ path: '/quiet_end', code: 'invalid' });
     if (b.channels && (b.channels.email || b.channels.push)) errs.push({ path: '/channels', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    const { reason: _reason, ...rest } = b;
+    const rest: Partial<DdeState> = { ...b }; delete (rest as { reason?: string }).reason;
     Object.assign(DDE(), rest, { channels: { in_app: rest.channels?.in_app ?? DDE().channels.in_app, email: false, push: false }, version: DDE().version + 1 }); save();
     return HttpResponse.json(DDE(), tag(DDE().version));
   }),
