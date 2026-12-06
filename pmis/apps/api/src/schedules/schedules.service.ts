@@ -8,7 +8,7 @@ import { DbService } from '../db/db.service';
 import { StorageJobsService } from '../documents/storage-jobs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { IntegrityService } from '../logs/integrity.service';
-import { applyJobHours, JOB_HOUR_DEFAULTS, RUN_NOW_CODES, type RunNowCode } from './job-hours';
+import { applyJobHours, applyOrgTimeZone, JOB_HOUR_DEFAULTS, RUN_NOW_CODES, type RunNowCode } from './job-hours';
 import { jobHoursPutSchema, runNowSchema } from './schedules.schema';
 
 interface HoursJson {
@@ -56,6 +56,8 @@ export class SchedulesService implements OnModuleInit, OnModuleDestroy {
     try {
       const rows = await this.db.client.$queryRaw<{ j: HoursJson }[]>`SELECT job_hours_json() AS j`;
       if (rows[0]) applyJobHours(rows[0].j as unknown as Record<string, unknown>);
+      const z = await this.db.client.$queryRaw<{ tz: string }[]>`SELECT org_time_zone() AS tz`;
+      if (z[0]) applyOrgTimeZone(z[0].tz);
     } catch (e) {
       this.log.warn(`could not read the job hours, keeping the last values: ${(e as Error).message}`);
     }
