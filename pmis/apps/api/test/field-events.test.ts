@@ -22,7 +22,7 @@ const signoff = (over: Record<string, unknown> = {}) => ({
   consent: true, work_summary: 'Antenna aligned', note: null,
   signed_at: '2026-12-06T11:30:00Z', verification: 'typed_signature_and_consent', ...over,
 });
-const codes = (kind: unknown, payload: unknown, settings = S, site = POINT) =>
+const codes = (kind: unknown, payload: unknown, settings = S, site: { latitude: number | null; longitude: number | null } = POINT) =>
   fieldEventErrors(kind, payload, SITE, site, settings, NOW).map((e) => e.code);
 
 describe('field events server re-check (3404)', () => {
