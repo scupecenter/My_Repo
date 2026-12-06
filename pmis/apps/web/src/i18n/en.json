@@ -12090,5 +12090,20 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "lockCode": {
+    "title": "Lock code (ciphertext)",
+    "note": "Ciphertext only, as v<key version>:<base64>. Never type the plaintext lock code here. Saving and revealing need a step-up and a reason and are audited. Off until Settings > Security > Locks enables it.",
+    "ciphertext": "Lock-code ciphertext",
+    "key_version": "Key version",
+    "bad": "Ciphertext only, as v<key version>:<base64>.",
+    "save": "Save ciphertext",
+    "reveal": "Reveal ciphertext",
+    "hide": "Hide",
+    "absent": "No lock-code ciphertext is stored for this record.",
+    "settings_title": "Site Access lock codes",
+    "settings_note": "Write and read lock-code ciphertext on Site Access records through the audited doors. Plaintext is never stored or logged. Off by default.",
+    "enabled": "Allow lock-code ciphertext write/read",
+    "max_ciphertext_chars": "Maximum ciphertext length (characters)"
   }
 }
