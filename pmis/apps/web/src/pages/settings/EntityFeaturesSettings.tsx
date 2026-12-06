@@ -46,6 +46,7 @@ export function EntityFeaturesSettings() {
         error={save.isError ? errText(save.error, t) : null}
         onSubmit={(reason) => edit && save.mutate({ code: edit.code, version: edit.version, reason, name_en: en.trim(), name_ar: ar.trim() || null, is_active: active, sort_order: n },
           { onSuccess: () => { setEdit(null); toast(t('settings.ef_saved')); } })}>
+        {edit?.feature === 'locks' && <p className="mb-2 text-sm text-mute" data-testid="ef-locks-note">{t('settings.ef_locks_note')}</p>}
         <label className="block text-sm font-semibold">{t('settings.ef_name_en')}<input className="input mt-1 w-full" data-testid="ef-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
         <label className="mt-2 block text-sm font-semibold">{t('settings.ef_name_ar')}<input className="input mt-1 w-full" dir="rtl" data-testid="ef-name-ar" value={ar} onChange={(e) => setAr(e.target.value)} /></label>
         <label className="mt-2 block text-sm font-semibold">{t('settings.ef_order')}<input type="number" min={0} max={99999} className="input mt-1 w-32" data-testid="ef-order" value={order} onChange={(e) => setOrder(e.target.value)} /></label>

@@ -1520,6 +1520,7 @@
     "ef_name_en": "Name (English)",
     "ef_name_ar": "Name (Arabic)",
     "ef_order": "Order",
+    "ef_locks_note": "The locks row is a catalogue entry only. Whether a lock refuses a write is set in Settings > Registers > Record locks, not here.",
     "section_registers_team-scope": "Team / scope match",
     "section_documents_library": "Document Library",
     "section_documents_mail": "Mail kinds",

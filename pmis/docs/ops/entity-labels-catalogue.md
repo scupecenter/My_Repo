@@ -5,4 +5,4 @@ Personal labels no longer keep their own list of kinds. `label_assign()` and `la
 - **Adding a kind.** A kind that gets a `labels` row in `entity_features` (and exists in `entity_kinds`) gets labels with no code change: the route `/labels/{id}/assign`, `/labels/links` and `/entities/{kind}/{id}/labels` accept it.
 - **Hiding.** Hiding the `labels` row of a kind in Settings > Registers > Entity features stops new labels on that kind. A person can still read and remove their own labels on it.
 - **Unchanged.** Labels stay personal. Same two kinds today (site, register record), same context rule, same messages. No rule about who may read a record changes.
-- **Follows.** Not part of this step. Follows check who may read the record, which is a permission rule decided separately. They still accept site and register record only.
+- **Follows.** The kind check for follows moved to the catalogue in migration 4002 (see `entity-catalogue-locks-follows.md`). The read rule for following is not part of the catalogue.
