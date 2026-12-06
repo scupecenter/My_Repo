@@ -21,6 +21,14 @@ export const registerLinksHandlers = [
     if (g) return g;
     return HttpResponse.json({ links, version, can_edit: isAdmin() }, { headers: { ETag: `"${version}"` } });
   }),
+  http.get(`${B}/settings/register-links/check`, ({ request }) => {
+    const g = guard();
+    if (g) return g;
+    const u = new URL(request.url);
+    const l = links.find((x) => x.from_register === u.searchParams.get('register') && x.field === u.searchParams.get('field'));
+    if (!l) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({ register: l.from_register, field: l.field, target_register: l.to_register, rows_with_value: 12, orphan_rows: 2, other_site_rows: 1 });
+  }),
   http.put(`${B}/settings/register-links`, async ({ request }) => {
     const g = guard();
     if (g) return g;
