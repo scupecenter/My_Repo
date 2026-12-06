@@ -20,7 +20,6 @@ type Row = { grp: string; register_key: string | null; region_id: number | null;
 export class EntityRelatedService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async related(_auth: AuthContext, kind: string, id: string): Promise<{ kind: EntityKind; groups: RelatedGroup[] }> {
     if (!(ENTITY_KINDS as readonly string[]).includes(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
