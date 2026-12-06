@@ -16,7 +16,8 @@ describe('Access transparency', () => {
     const u = userEvent.setup();
     page('/admin/settings/security/explain');
     await screen.findByTestId('page-access-explanation');
-    await u.selectOptions(await screen.findByTestId('accex-user'), (await screen.findByTestId('accex-user')).querySelector('option:not([value=""])')!.getAttribute('value')!);
+    await u.click(await screen.findByTestId('accex-user'));
+    await u.click((await screen.findAllByTestId(/^accex-user-opt-/))[0]!);
     await u.selectOptions(screen.getByTestId('accex-module'), 'sites');
     await u.selectOptions(screen.getByTestId('accex-action'), 'view');
     await u.click(screen.getByTestId('accex-run'));

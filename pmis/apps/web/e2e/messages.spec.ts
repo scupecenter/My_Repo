@@ -69,7 +69,8 @@ for (const locale of ['en', 'ar'] as const) {
       await signIn(page, locale, 'auditor'); // Demo User 03, reports to Demo User 02
       await page.getByTestId('nav-messages').click();
       await page.getByTestId('messages-new').click();
-      await page.getByTestId('new-message-to').selectOption({ index: 1 });
+      await page.getByTestId('new-message-to').click();
+      await page.locator('[data-testid^="new-message-opt-"]').first().click();
       await page.getByTestId('new-message-subject').fill(subject);
       await page.getByTestId('new-message-body').fill('Which site first?\nPlease confirm.');
       await page.getByTestId('new-message-submit').click();

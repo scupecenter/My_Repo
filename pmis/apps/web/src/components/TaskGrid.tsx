@@ -1,4 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
+import { Combobox } from '@/components/Combobox';
 import { ChevronDown, ChevronRight, Download, FileText, Lock, Upload, UserX } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -271,12 +272,10 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         <QuickFilter testid="tf-docs" on={quick.includes('docs')} onClick={() => toggleQuick('docs')}>{t('table.missing_docs')} {t('table.loaded_only')}</QuickFilter>
         <QuickFilter testid="tf-amber" on={quick.includes('amber')} onClick={() => toggleQuick('amber')}>{t('timing.filter_amber')}</QuickFilter>
         <QuickFilter testid="tf-stale" on={quick.includes('stale')} onClick={() => toggleQuick('stale')}>{t('timing.filter_stale')}</QuickFilter>
-        <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.holder')}</span>
-          <select className="input py-1" data-testid="tf-holder" value={holder} onChange={(e) => setParam('tb', e.target.value)}>
-            <option value="">{t('timing.holder_all')}</option>
-            {holderOptions.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </label>
+        <div className="flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.holder')}</span>
+          <div className="w-48"><Combobox testid="tf-holder" label={t('timing.holder')} placeholder={t('timing.holder_all')} emptyText={t('picker.none')} value={holder}
+            options={[{ id: '', label: t('timing.holder_all') }, ...holderOptions.map(([id, label]) => ({ id, label }))]} onChange={(id) => setParam('tb', id)} /></div>
+        </div>
         <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.sort')}</span>
           <select className="input py-1" data-testid="tf-sort" value={sortKey} onChange={(e) => setParam('ts', e.target.value)}>
             {TIMING_SORTS.map((k) => <option key={k} value={k}>{t(`timing.sort_${k}`)}</option>)}
