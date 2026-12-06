@@ -5,8 +5,11 @@ export type P = { task_code: string; stage_code: string; sort_order?: number; na
 export type M = { code: string; name_en: string; name_ar?: string | null; is_active?: boolean; counts_in_project_status?: boolean };
 export type G = { code: string; name_en: string; name_ar?: string | null; from_milestone: string; to_milestone: string; is_active?: boolean; sla_min_wd?: number | null; sla_max_wd?: number | null; conditions?: GateCondition[] };
 
-/** What the signed-in user may do on the shown version, and why not (a banner text), plus whether a write is in flight. */
-export type Can = { edit: boolean; struct: boolean; why: string | null; busy: boolean };
+/** What the signed-in user may do on the shown version, and why not (a banner text), plus whether a write is in flight.
+ * `insertTask` is the narrow exception to the draft-only rule: inserting a new task is allowed on a draft and on a published version
+ * (B8: admin_wf_task_create takes a draft or a published version, and admin_wf_task_insert adds the task to the open sites of a
+ * published version). Milestones and gates stay draft-only (`struct`). */
+export type Can = { edit: boolean; struct: boolean; insertTask: boolean; why: string | null; busy: boolean };
 export type Sel = { kind: 'task' | 'gate'; code: string } | null;
 
 /** The tasks that wait for `code`. */
