@@ -38,7 +38,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
     await shot('announcements-list');
     await page.getByTestId('ann-new-open').click();
     await page.getByTestId('ann-title').fill('Quarterly safety briefing');
-    await page.getByTestId('ann-body').fill('Attendance is required.\nPlease answer.');
+    await page.getByTestId('ann-new').getByTestId('ann-body').fill('Attendance is required.\nPlease answer.');
     await page.getByTestId('ann-dept-CIVIL').check();
     await shot('announcements-new');
     await page.keyboard.press('Escape');
