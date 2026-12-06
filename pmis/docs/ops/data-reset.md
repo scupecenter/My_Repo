@@ -525,6 +525,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |
 | site_gate_events | Gate events per site. |
+| gate_passed_events | Stored gate_passed emit events, one per site, gate and gate date (migration 8108); rederived from the gates after a reset. |
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |

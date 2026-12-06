@@ -36,6 +36,7 @@ export const OUTBOUND_EVENT_KINDS = [
   "risk_changed",
   "approval_due",
   "record_rejected",
+  "record_cancelled",
   "gate_passed",
 ] as const;
 

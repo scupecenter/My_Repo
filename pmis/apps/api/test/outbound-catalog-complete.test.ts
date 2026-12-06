@@ -5,7 +5,7 @@ import { q } from "./calc-helpers";
 import { startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
 
-/** Migration 8108: record_rejected and gate_passed complete the outbound catalog; default mail kinds are the recommended list, sending stays off. */
+/** Migration 8108: record_rejected, record_cancelled and gate_passed complete the outbound catalog; default mail kinds are the recommended list, sending stays off. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -18,7 +18,7 @@ afterAll(async () => {
   await app.close();
 });
 
-const NEW = ["record_rejected", "gate_passed"];
+const NEW = ["record_rejected", "record_cancelled", "gate_passed"];
 
 describe("outbound catalog complete (migration 8108)", () => {
   it("the database list holds the new kinds and keeps the earlier ones", async () => {

@@ -1,6 +1,6 @@
 -- 8108_outbound_catalog_complete: the last outbound webhook/email kinds and the default mail kinds.
---   1. outbound_event_kinds() gains record_rejected and gate_passed, completing the catalog next to
---      expiry_radar (1575) and snag_raised (1601). record_rejected is emitted by the existing
+--   1. outbound_event_kinds() gains record_rejected, record_cancelled and gate_passed, completing the
+--      catalog next to expiry_radar (1575) and snag_raised (1601) (A7: record_cancelled is in the API list). record_rejected is emitted by the existing
 --      outbound_on_register_record() trigger when a register record moves into the rejected state.
 --      gate_passed is emitted from a stored gate event (gate_passed_events): when a gate of a site
 --      first evaluates open (gate_eval) for a gate date, one event row is stored and one delivery is
@@ -15,7 +15,7 @@
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$
-DECLARE def text; kinds text := 'record_rejected,gate_passed'; k text; extra text := '';
+DECLARE def text; kinds text := 'record_rejected,gate_passed,record_cancelled'; k text; extra text := '';
 BEGIN
   def := pg_get_functiondef('public.outbound_event_kinds()'::regprocedure);
   FOREACH k IN ARRAY string_to_array(kinds, ',') LOOP
@@ -50,8 +50,8 @@ ON CONFLICT (key) DO UPDATE
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('outbound_catalog_complete_applied', 'workflow', NULL,
-        jsonb_build_object('kinds', 'record_rejected, gate_passed', 'mail_kinds_default', 'recommended'),
-        'Migration 8108: record_rejected and gate_passed join the outbound catalog; default mail kinds seeded from the recommended list. Sending stays off until an admin turns it on.');
+        jsonb_build_object('kinds', 'record_rejected, record_cancelled, gate_passed', 'mail_kinds_default', 'recommended'),
+        'Migration 8108: record_rejected, record_cancelled and gate_passed join the outbound catalog; default mail kinds seeded from the recommended list. Sending stays off until an admin turns it on.');
 
 -- Stored gate events: the emit point for gate_passed. Gates are computed (gate_eval), so the first
 -- time a gate evaluates open for a gate date is stored here exactly once (unique per site, gate and
@@ -151,16 +151,27 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
   GRANT SELECT, INSERT ON public.gate_passed_events TO pmis_definer;
-  GRANT SELECT, UPDATE ON public.gate_passed_events TO pmis_reset_owner;
+  GRANT SELECT, DELETE ON public.gate_passed_events TO pmis_reset_owner;
 END $$;
 
--- Data reset: gate_passed_events is a log, cleared with the other logs (patched in place, idempotently).
+-- Data reset: gate_passed_events is derived emit state of the sites part, cleared with the project data
+-- (the reset role clears it: SELECT, DELETE; both patches in place, idempotent).
 DO $$
-DECLARE def text; anchor text := '''mail_outbox'', ';
+DECLARE def text; anchor text := '(''site_gate_state'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('gate_passed_events' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list was not found'; END IF;
-    EXECUTE replace(def, anchor, anchor || '''gate_passed_events'', ');
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete list was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ' (''gate_passed_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text; anchor text := '''change_requests'', ''site_gate_state'',';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''gate_passed_events''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete order was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ' ''gate_passed_events'',');
   END IF;
 END $$;
