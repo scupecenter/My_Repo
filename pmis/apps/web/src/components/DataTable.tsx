@@ -7,11 +7,13 @@ export type DataCol<T> = {
   /** classes of this column's header cell (added to `thClass`) */
   th?: string;
   /** classes of this column's cells (added to `tdClass`) */
-  td?: string;
+  td?: string | ((r: T) => string);
   /** attributes of this column's header cell */
   thAttrs?: Record<string, string | undefined>;
   /** attributes of this column's cells */
   tdAttrs?: (r: T) => Record<string, string | undefined>;
+  /** the cells of this column are row headers (th scope=row) */
+  rowHeader?: boolean;
 };
 
 /**
@@ -62,7 +64,7 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
           <Fragment key={rowKey(r)}>
             {before?.(r, i)}
             <tr className={typeof rowClass === 'function' ? rowClass(r) : rowClass} data-testid={rowTestId?.(r)} {...rowAttrs?.(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} tabIndex={rowActivate ? 0 : undefined} onKeyDown={rowActivate && onRowClick ? (e) => { if (e.key === 'Enter') onRowClick(r); } : undefined}>
-              {cols.map((c) => <td key={c.id} className={j(tdClass, c.td)} {...c.tdAttrs?.(r)}>{c.cell(r)}</td>)}
+              {cols.map((c) => (c.rowHeader ? <th key={c.id} scope="row" className={j(tdClass, typeof c.td === 'function' ? c.td(r) : c.td)} {...c.tdAttrs?.(r)}>{c.cell(r)}</th> : <td key={c.id} className={j(tdClass, typeof c.td === 'function' ? c.td(r) : c.td)} {...c.tdAttrs?.(r)}>{c.cell(r)}</td>))}
             </tr>
             {detail?.(r)}
           </Fragment>
