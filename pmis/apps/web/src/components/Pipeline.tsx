@@ -109,6 +109,13 @@ function RingPipeline({ nodes, selected, onSelect, stats, label }: PipelineProps
   );
 }
 
-export function MiniRail({ rail }: { rail: { code: string; state: string }[] }) {
-  return <span className="mr" data-testid="mini-rail" aria-hidden="true">{rail.map((r) => <i key={r.code} className={r.state} title={r.code} />)}</span>;
+/** DS-6: the pipeline as a segmented bar (done, current, late, not applicable) with the current stage named and a tooltip listing every stage. */
+export function MiniRail({ rail, stage }: { rail: { code: string; state: string }[]; stage?: string }) {
+  const tip = rail.map((r) => `${r.code}: ${r.state}`).join(' · ');
+  return (
+    <span className="flex min-w-0 items-center gap-2" data-testid="mini-rail" title={tip}>
+      <span className="mr" aria-hidden="true">{rail.map((r) => <i key={r.code} className={r.state} />)}</span>
+      {stage && stage !== '—' && <span className="truncate text-xs text-mute" data-testid="mini-rail-stage">{stage}</span>}
+    </span>
+  );
 }
