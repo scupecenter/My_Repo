@@ -47,6 +47,14 @@ CREATE TABLE record_locks (
 CREATE UNIQUE INDEX record_locks_open_idx ON record_locks (target_kind, target_id) WHERE unlocked_at IS NULL;
 CREATE INDEX record_locks_target_idx ON record_locks (target_kind, target_id, locked_at);
 REVOKE ALL ON record_locks FROM PUBLIC;
+-- Row-level security: on, and no policy for the app role, so only the definer functions (and the BYPASSRLS reset owner) reach it.
+ALTER TABLE record_locks ENABLE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    DROP POLICY IF EXISTS rls_definer ON record_locks;
+    CREATE POLICY rls_definer ON record_locks FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 GRANT SELECT, INSERT, UPDATE ON record_locks TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 GRANT SELECT ON public.sites, public.external_parties, public.task_instances, public.snags, public.document_slots, public.users TO pmis_definer;
@@ -110,16 +118,19 @@ END $$;
 -- Can the caller read this record? Definer-only helper (pmis_app cannot call it): entity_ref runs here without row-level security, so the caller's region scope is applied
 -- explicitly with the same rule as the row-level policies (app_region_check on the record's region; a record with no region needs a session). The API also checks the record
 -- as the caller before it asks for a lock state; this is the check inside the database.
-CREATE OR REPLACE FUNCTION record_lock_can_read(p_kind text, p_id uuid) RETURNS boolean
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r record;
-BEGIN
-  IF public.app_is_seeding() THEN RETURN true; END IF;
-  IF NOT public.app_has_session() THEN RETURN false; END IF;
-  SELECT e.region_id INTO r FROM public.entity_ref(p_kind, p_id) e LIMIT 1;
-  IF NOT FOUND THEN RETURN false; END IF;
-  RETURN r.region_id IS NULL OR public.app_region_check(r.region_id);
-END $$;
+-- Readability for the API: the record must exist and be readable by the caller (its own region check:
+-- app_region_check / app_region_read, as every other read path). No join against rights tables.
+CREATE OR REPLACE FUNCTION record_lock_can_read(p_kind text, p_id uuid)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT CASE p_kind
+    WHEN 'company' THEN EXISTS (SELECT 1 FROM public.external_parties e WHERE e.id = p_id)
+    WHEN 'site' THEN EXISTS (SELECT 1 FROM public.sites t WHERE t.id = p_id AND public.app_region_check(t.region_id))
+    WHEN 'task' THEN EXISTS (SELECT 1 FROM public.task_instances t WHERE t.id = p_id AND public.app_region_check(t.region_id))
+    WHEN 'snag' THEN EXISTS (SELECT 1 FROM public.snags t WHERE t.id = p_id AND public.app_region_check(t.region_id))
+    WHEN 'document' THEN EXISTS (SELECT 1 FROM public.document_slots t WHERE t.id = p_id AND public.app_region_read(t.is_global, t.region_id))
+    WHEN 'user' THEN EXISTS (SELECT 1 FROM public.users t WHERE t.id = p_id)
+    ELSE false END;
+$$;
 
 CREATE OR REPLACE FUNCTION record_lock_set(p_kind text, p_id uuid, p_locked boolean, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -186,6 +197,7 @@ CREATE TRIGGER record_lock_guard BEFORE UPDATE OR DELETE ON document_slots FOR E
 DO $$
 DECLARE f text;
 BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN ALTER TABLE public.record_locks OWNER TO pmis_definer; END IF;  -- as entity_locks (0565): the app_grants sweep skips definer-owned tables
   FOREACH f IN ARRAY ARRAY['record_lock_kinds()', 'record_locks_json()', 'admin_save_record_locks(jsonb, text, integer)', 'record_lock_exists(text, uuid)', 'record_lock_set(text, uuid, boolean, text)',
     'record_lock_state(text, uuid)', 'record_lock_events(text, uuid)', 'record_lock_guard()', 'record_lock_can_read(text, uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -195,7 +207,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.record_locks FROM pmis_app;  -- no direct right: the lock table is reached only through the definer functions above
     GRANT EXECUTE ON FUNCTION record_lock_kinds(), record_locks_json(), admin_save_record_locks(jsonb, text, integer), record_lock_set(text, uuid, boolean, text),
-      record_lock_state(text, uuid), record_lock_events(text, uuid) TO pmis_app;
+      record_lock_state(text, uuid), record_lock_events(text, uuid), record_lock_can_read(text, uuid) TO pmis_app;
   END IF;
 END $$;
 

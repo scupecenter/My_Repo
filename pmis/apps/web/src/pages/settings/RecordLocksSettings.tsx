@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 interface Draft { enabled: boolean; excluded_kinds: string[] }
 
@@ -40,6 +41,7 @@ export function RecordLocksSettings() {
         </div>
       </fieldset>
       <button className="btn btn-accent" data-testid="record-locks-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, enabled: d.enabled, excluded_kinds: d.excluded_kinds }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="record-locks-dialog" title={t('recordLocks.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, reason, enabled: d.enabled, excluded_kinds: d.excluded_kinds }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>

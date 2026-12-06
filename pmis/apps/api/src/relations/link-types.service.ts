@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -35,6 +35,7 @@ export class LinkTypesService {
     private readonly access: AccessService,
   ) {}
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async list(_auth: AuthContext): Promise<{ items: TypeJson[] }> {
     const r = await this.db.tx.$queryRaw<{ j: TypeJson[] }[]>`SELECT link_types_json() AS j`;
     return { items: r[0]?.j ?? [] };
@@ -72,6 +73,7 @@ export class LinkTypesService {
       const m = String(x.module_key);
       if (!have.has(m)) have.set(m, await this.access.regions(m, "view"));
       if (regionAllows(have.get(m) ?? [], (x.region_id as number | null) ?? null, x.is_global === true)) {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { module_key: _m, type_order: _o, is_global: _g, ...pub } = x;
         items.push(pub);
       } else hidden += 1;

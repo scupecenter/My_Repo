@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -90,6 +90,7 @@ export class RecordLocksService {
   }
 
   /** GET /entities/{kind}/{id}/lock: whether the record is locked, and whether locks are switched on. */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async state(_auth: AuthContext, kind: string, id: string) {
     const s = await this.target(kind, id);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT record_lock_state(${kind}::text, ${id}::uuid) AS j`);

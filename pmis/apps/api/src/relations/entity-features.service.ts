@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -32,6 +32,7 @@ export class EntityFeaturesService {
     private readonly access: AccessService,
   ) {}
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async list(_auth: AuthContext, kind?: string): Promise<{ items: FeatureJson[] }> {
     const r = await this.db.tx.$queryRaw<{ j: FeatureJson[] }[]>`SELECT entity_features_json() AS j`;
     const all = r[0]?.j ?? [];
