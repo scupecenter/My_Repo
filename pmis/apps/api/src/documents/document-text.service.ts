@@ -1,3 +1,5 @@
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -12,6 +14,7 @@ import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
 import { StorageService } from './storage.service';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 export const TEXT_INDEX_EVERY_MS = 5 * 60 * 1000;
 export const TEXT_INDEX_BATCH = 20;
@@ -25,12 +28,12 @@ interface Pending { file_id: string; storage_key: string; original_name: string;
  * Runs only when JOBS_ENABLED is on. Each run is a job_runs row.
  */
 @Injectable()
-export class DocumentTextService implements OnApplicationBootstrap, OnModuleDestroy {
+export class DocumentTextService implements OnApplicationBootstrap {
   private readonly log = new Logger('DocumentText');
-  private timer: NodeJS.Timeout | null = null;
   private busy = false;
 
   constructor(
+    private readonly engine: JobEngineService,
     private readonly storage: StorageService,
     private readonly db: DbService,
     private readonly runs: JobRunsService,
@@ -41,6 +44,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
+    this.engine.every({ code: 'document_text', everyMs: TEXT_INDEX_EVERY_MS }, () => this.indexBatch().catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)));
     this.timer = setInterval(() => { void this.indexBatch().then(() => this.ocrBatch()).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); }, TEXT_INDEX_EVERY_MS);
     this.timer.unref();
   }
