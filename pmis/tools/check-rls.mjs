@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // RLS coverage guard (review item S-13): every table that exists after the migrations ran must have row-level
-// security enabled (with or without a policy; a table with RLS and no policy is closed to every non-owner role) or be
-// named in tools/rls-allowlist.txt with a reason. Fails when a migration adds a table and neither that nor any later
-// migration enables RLS on it. Static: parses CREATE/DROP TABLE and ALTER TABLE ... ENABLE/DISABLE ROW LEVEL SECURITY
-// in migration order; does not need a database. Run: node tools/check-rls.mjs
+// security enabled AND forced (FORCE ROW LEVEL SECURITY, so the table owner is bound by the policies too; a table
+// with RLS and no policy is closed to every role except a superuser) or be named in tools/rls-allowlist.txt with
+// a reason. Fails when a migration adds a table and neither that nor any later migration enables and forces RLS
+// on it. Static: parses CREATE/DROP TABLE and ALTER TABLE ... ENABLE/DISABLE/FORCE/NO FORCE ROW LEVEL SECURITY in
+// migration order; does not need a database. Run: node tools/check-rls.mjs
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,11 +26,13 @@ const createRe = new RegExp(`CREATE TABLE (?:IF NOT EXISTS )?${ident}`, 'gi');
 const dropRe = new RegExp(`DROP TABLE (?:IF EXISTS )?${ident}`, 'gi');
 const enableRe = new RegExp(`ALTER TABLE (?:ONLY )?${ident} ENABLE ROW LEVEL SECURITY`, 'gi');
 const disableRe = new RegExp(`ALTER TABLE (?:ONLY )?${ident} DISABLE ROW LEVEL SECURITY`, 'gi');
+const forceRe = new RegExp(`ALTER TABLE (?:ONLY )?${ident} FORCE ROW LEVEL SECURITY`, 'gi');
+const noForceRe = new RegExp(`ALTER TABLE (?:ONLY )?${ident} NO FORCE ROW LEVEL SECURITY`, 'gi');
 
 const stripComments = (sql) =>
   sql.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
 
-const tables = new Map(); // name -> { rls: boolean, migration: string }
+const tables = new Map(); // name -> { rls: boolean, force: boolean, migration: string }
 const dirs = readdirSync(migDir, { withFileTypes: true })
   .filter((d) => d.isDirectory() && !d.name.endsWith('_squash_rollback'))
   .map((d) => d.name)
@@ -44,7 +47,7 @@ for (const dir of dirs) {
   }
   let m;
   createRe.lastIndex = 0;
-  while ((m = createRe.exec(sql))) tables.set(m[1], { rls: false, migration: dir });
+  while ((m = createRe.exec(sql))) tables.set(m[1], { rls: false, force: false, migration: dir });
   dropRe.lastIndex = 0;
   while ((m = dropRe.exec(sql))) tables.delete(m[1]);
   enableRe.lastIndex = 0;
@@ -55,32 +58,49 @@ for (const dir of dirs) {
   disableRe.lastIndex = 0;
   while ((m = disableRe.exec(sql))) {
     const t = tables.get(m[1]);
-    if (t) t.rls = false;
+    if (t) { t.rls = false; t.force = false; }
   }
-  // Dynamic application: migrations that enable RLS through a helper (_rls_apply / _rls_policies) or an
-  // EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t) loop name their tables as string literals in
-  // ARRAY[...] / VALUES lists or as direct helper arguments. Mark every quoted bare identifier that is a known table.
-  if (/_rls_apply\(|_rls_policies\(|ENABLE ROW LEVEL SECURITY', t\)/.test(sql)) {
+  forceRe.lastIndex = 0;
+  while ((m = forceRe.exec(sql))) {
+    const t = tables.get(m[1]);
+    if (t) t.force = true;
+  }
+  noForceRe.lastIndex = 0;
+  while ((m = noForceRe.exec(sql))) {
+    const t = tables.get(m[1]);
+    if (t) t.force = false;
+  }
+  // Dynamic application: migrations that enable RLS through a helper (_rls_apply / _rls_policies, both of which
+  // also FORCE it) or an EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t) loop name their tables
+  // as string literals in ARRAY[...] / VALUES lists or as direct helper arguments. Mark every quoted bare
+  // identifier that is a known table; the helpers mark force too, a bare ENABLE loop does not.
+  const helper = /_rls_apply\(|_rls_policies\(/.test(sql);
+  if (helper || /ENABLE ROW LEVEL SECURITY', t\)/.test(sql)) {
     const litRe = /'([a-z_][a-z0-9_]*)'/g;
     while ((m = litRe.exec(sql))) {
       const t = tables.get(m[1]);
-      if (t) t.rls = true;
+      if (t) { t.rls = true; if (helper) t.force = true; }
     }
+  }
+  // Blanket forcing (9101): a loop over pg_class that forces RLS on every public table that already has it
+  // enabled. Model it at this point in migration order: every known table with RLS on becomes forced.
+  if (/relrowsecurity/.test(sql) && /FORCE ROW LEVEL SECURITY/.test(sql)) {
+    for (const t of tables.values()) if (t.rls) t.force = true;
   }
 }
 
 const offenders = [];
 for (const [name, t] of [...tables.entries()].sort()) {
-  if (t.rls) continue;
   if (allow.has(name)) continue;
-  offenders.push(`${name} (added by migration ${t.migration})`);
+  if (!t.rls) offenders.push(`${name} (added by migration ${t.migration}): RLS not enabled`);
+  else if (!t.force) offenders.push(`${name} (added by migration ${t.migration}): RLS enabled but not forced, so the table owner bypasses its policies`);
 }
 
 if (offenders.length) {
-  console.error(`RLS coverage: ${offenders.length} table(s) without row-level security and not in tools/rls-allowlist.txt:`);
+  console.error(`RLS coverage: ${offenders.length} table(s) without enabled and forced row-level security and not in tools/rls-allowlist.txt:`);
   for (const o of offenders) console.error(`  - ${o}`);
-  console.error('Enable RLS on the table (ALTER TABLE ... ENABLE ROW LEVEL SECURITY, a policy when it is read through the app)');
-  console.error('or add it to tools/rls-allowlist.txt with the reason it needs none.');
+  console.error('Enable and force RLS on the table (ALTER TABLE ... ENABLE ROW LEVEL SECURITY; ALTER TABLE ... FORCE ROW LEVEL SECURITY,');
+  console.error('a policy when it is read through the app) or add it to tools/rls-allowlist.txt with the reason it needs none.');
   process.exit(1);
 }
 
@@ -89,4 +109,4 @@ if (stale.length) {
   console.error(`RLS coverage: ${stale.length} allowlist entr(ies) name a table that no longer exists: ${stale.join(', ')}`);
   process.exit(1);
 }
-console.log(`RLS coverage: ${tables.size} tables checked, ${allow.size} allow-listed, every other table has row-level security.`);
+console.log(`RLS coverage: ${tables.size} tables checked, ${allow.size} allow-listed, every other table has row-level security enabled and forced.`);
