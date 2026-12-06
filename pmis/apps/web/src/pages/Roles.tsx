@@ -12,6 +12,7 @@ import type { Role, RoleInput, RolePatch } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { Tip } from '@/components/Tip';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -134,28 +135,24 @@ export function Roles() {
   const [dlg, setDlg] = useState<null | 'new' | Role>(null);
   const [copy, setCopy] = useState<Role | null>(null);
   const meaning = roleMeaningOn();
+  const nm = (r: Role) => (i18n.language === 'ar' && r.name_ar) || r.name_en;
+  const cols: StdCol<Role>[] = [
+    { id: 'name', label: t('roles.name'), w: 200, pinned: true, text: nm, cell: (r) => <span className="font-semibold">{nm(r)}</span> },
+    { id: 'code', label: t('roles.code'), w: 150, text: (r) => r.code, cell: (r) => <span className="mono text-xs" dir="ltr">{r.code}</span> },
+    ...(meaning ? [{ id: 'meaning', label: t('roles.meaning'), w: 260, multi: true, text: (r: Role) => roleMeaning(r, i18n.language) || '', cell: (r: Role) => <span className="text-mute" data-testid={`role-meaning-${r.code}`}>{roleMeaning(r, i18n.language) || '-'}</span> }] : []),
+    { id: 'matrix', label: t('roles.matrix'), w: 150, text: (r) => (r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')), cell: (r) => <span className={`chip ${r.can_hold_matrix_levels ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')}</span> },
+    { id: 'people', label: t('roles.people'), w: 90, text: (r) => String(r.active_assignment_count ?? 0), cell: (r) => r.active_assignment_count ?? 0 },
+    { id: 'status', label: t('users.status'), w: 110, text: (r) => (r.is_active ? t('roles.active') : t('roles.inactive')), cell: (r) => <span className={`chip ${r.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.is_active ? t('roles.active') : t('roles.inactive')}</span> },
+    { id: 'actions', label: '', w: 150, action: true, text: () => '', cell: (r) => <span className="text-end"><button className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${nm(r)}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></span> },
+  ];
   return (
     <div data-testid="page-roles">
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('roles.title')}</h2><p className="text-mute">{t('roles.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="role-new" onClick={() => setDlg('new')}><Plus size={16} />{t('roles.new')}</button>
       </div>
-      <div className="card overflow-x-auto"><table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.name')}</th><th className="p-2 text-start">{t('roles.code')}</th>{meaning && <th className="p-2 text-start">{t('roles.meaning')}</th>}<th className="p-2 text-start">{t('roles.matrix')}</th><th className="p-2 text-start">{t('roles.people')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
-        <tbody data-testid="roles-list">
-          {(roles.data ?? []).map((r) => (
-            <tr key={r.id} className="border-b border-line" data-testid={`role-row-${r.code}`}>
-              <td className="p-2 font-semibold">{(i18n.language === 'ar' && r.name_ar) || r.name_en}</td>
-              <td className="mono p-2 text-xs" dir="ltr">{r.code}</td>
-              {meaning && <td className="p-2 text-mute" data-testid={`role-meaning-${r.code}`}>{roleMeaning(r, i18n.language) || '-'}</td>}
-              <td className="p-2"><span className={`chip ${r.can_hold_matrix_levels ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')}</span></td>
-              <td className="p-2">{r.active_assignment_count ?? 0}</td>
-              <td className="p-2"><span className={`chip ${r.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.is_active ? t('roles.active') : t('roles.inactive')}</span></td>
-              <td className="p-2 text-end"><button className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></td>
-            </tr>
-          ))}
-        </tbody>
-      </table></div>
+      <StandardTable<Role> screen="roles" export={false} testid="roles-list" ariaLabel={t('roles.title')} cols={cols} rows={roles.data ?? []} rowId={(r) => r.id} rowTestId={(r) => `role-row-${r.code}`} noun="items"
+        empty={t('roles.empty')} emptyState={<span />} exportName="roles" />
       {!roles.data && <QueryFallback queries={[roles]} testid="roles-loading" />}
       {roles.data && !roles.data.length && <EmptyState testid="roles-empty" title={t('roles.empty')} hint={t('roles.empty_hint')} action={<button type="button" className="btn btn-accent" data-testid="roles-empty-new" onClick={() => setDlg('new')}>{t('roles.new')}</button>} />}
       {copy && <RoleForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
