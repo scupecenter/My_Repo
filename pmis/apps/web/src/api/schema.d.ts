@@ -23411,6 +23411,13 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1048: the inbox pattern (Settings > Screens > Inbox pattern). Whether the notification inbox shows the preview pane, whether the first item is selected when a list opens, and whether My Work (tasks) and the change requests show a preview pane. */
+        UiInboxPattern: {
+            preview?: boolean;
+            auto_select?: boolean;
+            tasks?: boolean;
+            requests?: boolean;
+        };
         /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
         UiRowQuick: {
             hover_actions?: boolean;
@@ -23519,6 +23526,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            inbox_pattern: components["schemas"]["UiInboxPattern"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -23545,6 +23553,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            inbox_pattern?: components["schemas"]["UiInboxPattern"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];

@@ -7,6 +7,8 @@ import { useMe } from '@/api/hooks';
 import { useDeactivateUser, useDeletedUsers, useDeleteUser, usePurgeUser, useRestoreUser } from '@/api/settings';
 import type { DeletedUser, User } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { InboxShell, useAutoSelect } from '@/components/InboxShell';
+import { useInboxPatternSettings } from '@/api/inboxPattern';
 import { useToast } from '@/components/Toast';
 import { AssignDialog } from '@/components/AssignDialog';
 import { InvitationsTab } from '@/components/InvitationsTab';
@@ -104,16 +106,39 @@ function EmailChangesTab() {
   const [act, setAct] = useState<{ r: EmailChangeRequestAdmin; decision: 'approve' | 'reject' } | null>(null);
   const [check, setCheck] = useState('');
   const items = q.data?.items ?? [];
+  const pattern = useInboxPatternSettings();
+  const [sel, setSel] = useState<string | null>(null);
+  useAutoSelect(pattern.requests ? items.map((r) => r.id) : [], sel, setSel);
+  const cur = pattern.requests ? items.find((r) => r.id === sel) ?? null : null;
   if (q.isError) return <p className="card p-4 text-mute" data-testid="email-changes-forbidden">{errText(q.error, t)}</p>;
   // 0.12.6 (Q158): an unverified address is approved only with the documented identity check
   const needsCheck = !!act && act.decision === 'approve' && !act.r.verified_at;
-  return (
+  const pv = !pattern.requests ? null : (
+    <section className="card self-start p-4" data-testid="email-change-preview" aria-live="polite">
+      {cur ? (
+        <div className="space-y-3">
+          <h2 className="text-base font-bold">{cur.user.display_name}{cur.user.employee_id && <> <IdBadge employeeId={cur.user.employee_id} /></>}</h2>
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <div><dt className="text-mute">{t('emailChange.old')}</dt><dd dir="ltr">{cur.old_email}</dd></div>
+            <div><dt className="text-mute">{t('emailChange.new')}</dt><dd className="font-semibold" dir="ltr">{cur.new_email}</dd></div>
+            <div><dt className="text-mute">{t('emailChange.verified')}</dt><dd>{cur.verified_at ? t('emailChange.verified_yes') : t('emailChange.verified_no')}</dd></div>
+            <div><dt className="text-mute">{t('emailChange.requested')}</dt><dd>{fmtDateTime(cur.requested_at, i18n.language)}</dd></div>
+          </dl>
+          <div className="flex flex-wrap gap-1 border-t border-line pt-3">
+            <button className="btn btn-primary" data-testid="email-change-preview-approve" onClick={() => setAct({ r: cur, decision: 'approve' })}><Check size={14} />{t('emailChange.approve')}</button>
+            <button className="btn" data-testid="email-change-preview-reject" onClick={() => setAct({ r: cur, decision: 'reject' })}><X size={14} />{t('emailChange.reject')}</button>
+          </div>
+        </div>
+      ) : <p className="text-mute" data-testid="email-change-preview-empty">{t('inbox.preview_select')}</p>}
+    </section>
+  );
+  const list = (
     <div className="card overflow-x-auto" data-testid="email-changes">
       <table className="w-full text-sm">
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('emailChange.old')}</th><th className="p-2 text-start">{t('emailChange.new')}</th><th className="p-2 text-start">{t('emailChange.verified')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((r) => (
-            <tr key={r.id} className="border-b border-line" data-testid={`email-change-row-${r.user.employee_id ?? r.user.id}`}>
+            <tr key={r.id} className="cursor-default border-b border-line" aria-selected={sel === r.id} data-testid={`email-change-row-${r.user.employee_id ?? r.user.id}`} onClick={(e) => { if (pattern.requests && !(e.target as HTMLElement).closest('button,a')) setSel(r.id); }}>
               <td className="p-2"><span className="inline-flex items-baseline gap-1">{r.user.display_name}{r.user.employee_id && <IdBadge employeeId={r.user.employee_id} />}</span></td>
               <td className="p-2 text-mute" dir="ltr">{r.old_email}</td>
               <td className="p-2 font-semibold" dir="ltr">{r.new_email}</td>
@@ -147,6 +172,7 @@ function EmailChangesTab() {
       )}
     </div>
   );
+  return pattern.requests ? <InboxShell testid="email-change-shell" list={list} preview={pv} /> : list;
 }
 
 /** Contract 0.12.6 (D156): phone change requests waiting for an admin (same deciders as the email change). */
@@ -157,15 +183,37 @@ function PhoneChangesTab() {
   const decide = useDecidePhoneChange();
   const [act, setAct] = useState<{ r: PhoneChangeRequestAdmin; decision: 'approve' | 'reject' } | null>(null);
   const items = q.data?.items ?? [];
+  const pattern = useInboxPatternSettings();
+  const [sel, setSel] = useState<string | null>(null);
+  useAutoSelect(pattern.requests ? items.map((r) => r.id) : [], sel, setSel);
+  const cur = pattern.requests ? items.find((r) => r.id === sel) ?? null : null;
   const shown = (v: string | null) => v ?? t('profile.phone_none');
   if (q.isError) return <p className="card p-4 text-mute" data-testid="phone-changes-forbidden">{errText(q.error, t)}</p>;
-  return (
+  const pv = !pattern.requests ? null : (
+    <section className="card self-start p-4" data-testid="phone-change-preview" aria-live="polite">
+      {cur ? (
+        <div className="space-y-3">
+          <h2 className="text-base font-bold">{cur.user.display_name}{cur.user.employee_id && <> <IdBadge employeeId={cur.user.employee_id} /></>}</h2>
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <div><dt className="text-mute">{t('phoneChange.old')}</dt><dd dir="ltr">{shown(cur.old_phone)}</dd></div>
+            <div><dt className="text-mute">{t('phoneChange.new')}</dt><dd className="font-semibold" dir="ltr">{shown(cur.new_phone)}</dd></div>
+            <div><dt className="text-mute">{t('emailChange.requested')}</dt><dd>{fmtDateTime(cur.requested_at, i18n.language)}</dd></div>
+          </dl>
+          <div className="flex flex-wrap gap-1 border-t border-line pt-3">
+            <button className="btn btn-primary" data-testid="phone-change-preview-approve" onClick={() => setAct({ r: cur, decision: 'approve' })}><Check size={14} />{t('emailChange.approve')}</button>
+            <button className="btn" data-testid="phone-change-preview-reject" onClick={() => setAct({ r: cur, decision: 'reject' })}><X size={14} />{t('emailChange.reject')}</button>
+          </div>
+        </div>
+      ) : <p className="text-mute" data-testid="phone-change-preview-empty">{t('inbox.preview_select')}</p>}
+    </section>
+  );
+  const list = (
     <div className="card overflow-x-auto" data-testid="phone-changes">
       <table className="w-full text-sm">
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('phoneChange.old')}</th><th className="p-2 text-start">{t('phoneChange.new')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((r) => (
-            <tr key={r.id} className="border-b border-line" data-testid={`phone-change-row-${r.user.employee_id ?? r.user.id}`}>
+            <tr key={r.id} className="cursor-default border-b border-line" aria-selected={sel === r.id} data-testid={`phone-change-row-${r.user.employee_id ?? r.user.id}`} onClick={(e) => { if (pattern.requests && !(e.target as HTMLElement).closest('button,a')) setSel(r.id); }}>
               <td className="p-2"><span className="inline-flex items-baseline gap-1">{r.user.display_name}{r.user.employee_id && <IdBadge employeeId={r.user.employee_id} />}</span></td>
               <td className="p-2 text-mute" dir="ltr">{shown(r.old_phone)}</td>
               <td className="p-2 font-semibold" dir="ltr">{shown(r.new_phone)}</td>
@@ -189,6 +237,7 @@ function PhoneChangesTab() {
       )}
     </div>
   );
+  return pattern.requests ? <InboxShell testid="phone-change-shell" list={list} preview={pv} /> : list;
 }
 
 export function Users() {
