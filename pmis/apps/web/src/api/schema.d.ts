@@ -19824,6 +19824,10 @@ export interface components {
             capture_date?: string | null;
             /** @description A photo without an EXIF date: accepted and flagged for the reviewer. */
             unknown_capture_date?: boolean;
+            /** @description MB-02: the stamp of the in-app camera stored with the photo, plus burned_in. */
+            stamp?: {
+                [key: string]: unknown;
+            };
             /**
              * Format: uuid
              * @description The file that replaced this version; null for the current version (and for a withdrawn file).
@@ -28672,6 +28676,10 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
+            stamp?: {
+                [key: string]: unknown;
+            } | null;
             distance_m?: number | null;
             /** @description MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point. */
             geofence_ok?: boolean | null;
@@ -37437,6 +37445,8 @@ export interface operations {
                      * @description Set to upload a new version of an existing file.
                      */
                     replaces_file_group_id?: string;
+                    /** @description MB-02: JSON of the photo stamp, for photo slots (see the snag photo upload). */
+                    stamp?: string;
                 };
             };
         };
@@ -37523,6 +37533,8 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     file: string;
+                    /** @description MB-02: JSON of the photo stamp, stored with the photo and drawn on the image. */
+                    stamp?: string;
                     /** Format: uuid */
                     site_id: string;
                     region_id: number;
@@ -37614,6 +37626,8 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     file: string;
+                    /** @description MB-02: JSON of the photo stamp, stored with the photo and drawn on the image. */
+                    stamp?: string;
                     /** Format: uuid */
                     site_id: string;
                     /** Format: uuid */
@@ -57926,6 +57940,8 @@ export interface operations {
                     device_lat?: number;
                     device_lon?: number;
                     in_app_camera?: boolean;
+                    /** @description MB-02: JSON of the photo stamp (site_id, site_name, address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer, task). Stored with the photo and drawn on the bottom of the image. */
+                    stamp?: string;
                 };
             };
         };
