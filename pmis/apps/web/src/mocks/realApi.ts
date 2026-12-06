@@ -186,6 +186,12 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/sites/:id/follow'],
   ['put', '/registers/:key/records/:id/follow'],
   ['delete', '/registers/:key/records/:id/follow'],
+  ['put', '/issues/:id/follow'],
+  ['delete', '/issues/:id/follow'],
+  ['put', '/risks/:id/follow'],
+  ['delete', '/risks/:id/follow'],
+  ['put', '/snags/:id/follow'],
+  ['delete', '/snags/:id/follow'],
   ['get', '/registers/:key/records/:id/comments'],
   ['post', '/registers/:key/records/:id/comments'],
   // Contract 0.15.247 (0346): a reaction and a resolved flag on any comment.

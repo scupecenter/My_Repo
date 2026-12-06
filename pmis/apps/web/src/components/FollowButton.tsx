@@ -14,7 +14,7 @@ export function FollowButton({ target, entityId }: { target: FollowTarget; entit
   const follows = useFollows();
   const toggle = useFollowToggle();
   const on = !!follows.data?.some((f) => f.entity_id === entityId);
-  const testid = target.kind === 'site' ? 'follow-site' : 'follow-record';
+  const testid = target.kind === 'site' ? 'follow-site' : target.kind === 'record' ? 'follow-record' : `follow-${target.kind}`;
   const go = () => toggle.mutate({ target, follow: !on }, {
     onSuccess: () => toast(t(on ? 'follow.stopped' : 'follow.started')),
     onError: (e) => toast(errText(e, t), 'err'),
