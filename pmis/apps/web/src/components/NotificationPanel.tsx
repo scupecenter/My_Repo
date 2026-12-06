@@ -120,10 +120,8 @@ export function NotificationBell({ count }: { count: number }) {
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger asChild>{trigger}</Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content align="end" sideOffset={6} data-testid="bell-panel" className="card z-50 w-80 p-2">
-            <button type="button" className="btn mb-2 w-full" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
           <Popover.Content align="end" sideOffset={6} data-testid="bell-panel" className={`card z-50 ${PANEL_W} p-2`}>
-            <button className="btn mb-2 w-full" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
+            <button type="button" className="btn mb-2 w-full" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
             {list}
             <Link to="/inbox" data-testid="bell-open-inbox" onClick={() => setOpen(false)} className="mt-1 block rounded-md p-2 text-center text-sm font-semibold text-link hover:bg-hover">{t('top.open_inbox')}</Link>
           </Popover.Content>

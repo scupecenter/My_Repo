@@ -183,33 +183,29 @@ export function AlertRules() {
           <th className="p-1" />
         </tr></thead>
         <tbody>
-          {rules.map((r) => (
-            <tr key={r.id} className="border-t border-line" data-testid={`ar-row-${r.code}`}>
-              <td className="p-1 font-mono text-xs">{r.code}</td>
-              <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
-              <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
-              <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1"><button type="button" className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
-            </tr>
-          ))}
-          {rules.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
           {rules.map((r) => {
             const run = lastRun(r.id);
             return (
               <Fragment key={r.id}>
                 <tr className="border-t border-line" data-testid={`ar-row-${r.code}`}>
+                  <td className="p-1 font-mono text-xs">{r.code}</td>
+                  <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
+                  <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
+                  <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
+                  <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
                   <td className="p-1" data-testid={`ar-last-${r.code}`}>
                     {runs.isPending ? '…' : run ? t('alertRules.last_run', { at: fmtDateTime(run.run_at, i18n.language), count: run.fired }) : t('alertRules.never_run')}
                     {' '}
-                    <button className="btn px-2 py-0.5 text-xs" data-testid={`ar-log-${r.code}`} onClick={() => setOpenLog(openLog === r.code ? null : r.code)}>
+                    <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`ar-log-${r.code}`} onClick={() => setOpenLog(openLog === r.code ? null : r.code)}>
                       {openLog === r.code ? t('alertRules.log_hide') : t('alertRules.log')}
                     </button>
                   </td>
-                  <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
+                  <td className="p-1"><button type="button" className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
+                </tr>
                 {openLog === r.code && (
                   <tr className="border-t border-line">
                     <td colSpan={7} className="p-2"><RuleLog rule={r} /></td>
+                  </tr>
                 )}
               </Fragment>
             );
