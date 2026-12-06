@@ -68,6 +68,10 @@ const TEMPLATES = [
   { id: 'links-orphans', kind: 'link_orphans', params: { min_rows: 1 }, audience: { type: 'system_admin' }, link: '/admin/settings/alerts/rules',
     title_en: 'Broken register links: {{register}}', title_ar: 'روابط سجلات مكسورة: {{register}}',
     body_en: '{{count}} row(s) of {{register}} point to a record that no longer exists ({{field}}).', body_ar: '{{count}} صف في {{register}} يشير إلى سجل غير موجود ({{field}}).' },
+  // RG-QI (D33): a Quality record that blocks its site (an unreleased Hold point, an NCR not closed, an open Major or unrated snag). One notice per record, once.
+  { id: 'qi-itp-blocking', kind: 'quality_blocking', params: {}, audience: { type: 'system_admin' }, link: '/registers/quality',
+    title_en: 'Quality record blocks the site: {{record}}', title_ar: 'سجل جودة يمنع الموقع: {{record}}',
+    body_en: '{{record}} ({{site}}) is open and blocks the site readiness and closure ({{reason}}; RG-QI, D33). Release the hold point, close the NCR or close the snag.', body_ar: '{{record}} ({{site}}) مفتوح ويمنع جاهزية الموقع وإغلاقه ({{reason}}؛ RG-QI، D33). حرّر نقطة الإيقاف أو أغلق عدم المطابقة أو أغلق الملاحظة.' },
 ] as const;
 
 @Injectable()
@@ -109,6 +113,7 @@ export class AlertRulesService {
           { kind: 'stuck_site', params: ['days'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
           { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
+          { kind: 'quality_blocking', params: [] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],
