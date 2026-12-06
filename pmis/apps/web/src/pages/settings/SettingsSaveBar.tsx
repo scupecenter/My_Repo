@@ -11,7 +11,7 @@ import { useDirtyKey, useGuardApi } from '@/lib/unsavedGuard';
  * their own save. One summary toast ("N settings saved") after the saves, an error toast when one fails. Discard puts the page back as loaded (the
  * page is opened again). The Security tab is never given this bar: it keeps its own controls.
  */
-export function SettingsSaveBar({ onDiscard, getRecorded }: { onDiscard: () => void; getRecorded?: () => PendingChange[] }) {
+export function SettingsSaveBar({ onDiscard, onSaved, getRecorded }: { onDiscard: () => void; onSaved?: () => void; getRecorded?: () => PendingChange[] }) {
   const { t } = useTranslation();
   const toast = useToast();
   const api = useGuardApi();
@@ -34,6 +34,10 @@ export function SettingsSaveBar({ onDiscard, getRecorded }: { onDiscard: () => v
         if (r === false) { toast(t('unsaved.save_failed'), 'err'); return; }
         saved += 1;
       }
+      // a page whose own save does not drop its draft would keep the bar open after a good save: when something is still marked changed once the
+      // pages have rendered again, the page is opened again from what is saved (the same as Discard, but the changes are already in)
+      await new Promise((r) => setTimeout(r, 60));
+      if (api.dirtyList('settings').length > 0) onSaved?.();
       const n = Math.max(saved, changes.length);
       if (n > 0) toast(t('sui.n_saved', { count: n }), 'ok');
     } catch { toast(t('unsaved.save_failed'), 'err'); } finally { setBusy(false); }

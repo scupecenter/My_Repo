@@ -42,12 +42,14 @@ export function createRecorder(root: HTMLElement, onOff: [string, string], onCha
     if (!hit || !root.contains(hit) || hit.closest('[data-sui-skip]')) return;
     const target = hit.closest('[role=radiogroup]') ?? hit;
     if (!seen.has(target)) { const read = reader(target, onOff); seen.set(target, { label: labelOf(target), base: read(), read, el: target }); }
-    onChange();
+    setTimeout(onChange, 0);
   };
   const evs = ['focusin', 'pointerdown', 'keydown'] as const;
   const h = (e: Event) => note(e.target);
   evs.forEach((n) => root.addEventListener(n, h, true));
-  const after = () => onChange();
+  // Never inside the event itself: a page render between the capture and the page's own handler puts the old value back into a controlled field
+  // (the save bar's own reason box), so the next keystroke is lost. The bar's own controls are not recorded at all.
+  const after = (e: Event) => { if ((e.target as Element | null)?.closest?.('[data-sui-skip]')) return; setTimeout(onChange, 0); };
   root.addEventListener('input', after, true); root.addEventListener('change', after, true); root.addEventListener('click', after, true);
   return {
     list(): PendingChange[] {
