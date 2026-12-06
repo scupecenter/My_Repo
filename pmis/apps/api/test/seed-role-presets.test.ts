@@ -1,0 +1,54 @@
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import type { Client as Pg } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startApp, superDb } from "./helpers";
+
+/** Migration 1221: seeded roles and teams with default permission presets. Seed rows only: no profile, grant or assignment is changed. */
+let app: NestExpressApplication;
+let db: Pg;
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+afterAll(async () => {
+  await app.close();
+  await db.end();
+});
+
+const NEW = ["RFD_TL", "FIN_ADVISOR", "SITE_ENG", "CW_ENG", "WL_ENG", "IP_ENG", "TE_ENG", "DESIGN_ENG", "ACQ_ENG", "DATA_ENTRY", "REVIEWER", "ADMIN"];
+
+describe("seeded role presets", () => {
+  it("seeds the roles with level 1 = data_entry, level 2 = team_lead, admin = system_admin", async () => {
+    const r = await db.query(
+      `SELECT r.code, p.code AS profile FROM roles r JOIN permission_profiles p ON p.id = r.default_profile_id WHERE r.code = ANY($1::text[])`,
+      [NEW],
+    );
+    const by = Object.fromEntries(r.rows.map((x) => [x.code, x.profile]));
+    expect(Object.keys(by).sort()).toEqual([...NEW].sort());
+    expect(by.RFD_TL).toBe("team_lead");
+    expect(by.ADMIN).toBe("system_admin");
+    expect(by.REVIEWER).toBe("reviewer");
+    for (const c of ["FIN_ADVISOR", "SITE_ENG", "CW_ENG", "WL_ENG", "IP_ENG", "TE_ENG", "DESIGN_ENG", "ACQ_ENG", "DATA_ENTRY"]) expect(by[c]).toBe("data_entry");
+  });
+
+  it("leaves the existing roles and their profiles as they were, and the new ones are not platform-locked", async () => {
+    const r = await db.query(`SELECT r.code, p.code AS profile FROM roles r JOIN permission_profiles p ON p.id = r.default_profile_id WHERE r.code IN ('PM','CW_TL','TE_TL','SITE_ENG_CW','SITE_ENG_TE')`);
+    const by = Object.fromEntries(r.rows.map((x) => [x.code, x.profile]));
+    expect(by.PM).toBe("project_manager");
+    expect(by.CW_TL).toBe("team_lead");
+    expect(by.SITE_ENG_CW).toBe("data_entry");
+    for (const c of NEW) expect((await db.query(`SELECT role_code_protected($1) AS p`, [c])).rows[0].p).toBe(false);
+  });
+
+  it("seeds the five teams as empty groups with no admin flag, and adds no assignment", async () => {
+    const g = await db.query(
+      `SELECT g.name, g.is_system_admins, (SELECT count(*)::int FROM group_members m WHERE m.group_id = g.id) AS members FROM groups g
+       WHERE g.name IN ('TE Team','CW Team','RF & Design Team','Acquisition Team','Procurement Team')`,
+    );
+    expect(g.rowCount).toBe(5);
+    expect(g.rows.every((x) => x.is_system_admins === false && x.members === 0)).toBe(true);
+    const a = await db.query(`SELECT count(*)::int AS n FROM user_role_assignments a JOIN roles r ON r.id = a.role_id WHERE r.code = ANY($1::text[])`, [NEW]);
+    expect(a.rows[0].n).toBe(0);
+  });
+});

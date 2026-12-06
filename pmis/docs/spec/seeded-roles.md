@@ -1,0 +1,20 @@
+# Seeded roles, teams and permission presets
+
+Migration 1221 (mirror `db/sql/1220_seed_role_presets.sql`). Seed rows only, in the existing tables `roles` and `groups`. Nothing in the permission or security logic changes.
+
+## Levels (presets through the existing `roles.default_profile_id`)
+- Level 1, data entry only: profile `data_entry`. All engineers and staff under the leads.
+- Level 2, entry, review and approve: profile `team_lead`. Team leads. The Project Manager keeps the existing PM role and its profile `project_manager`.
+- Admin, everything: profile `system_admin`. Administrator status itself still comes from membership of the System Admins group, which can have more than one member.
+
+## New roles (code, name, profile)
+RFD_TL RF & Design Team Lead (team_lead); FIN_ADVISOR Financial Advisor, SITE_ENG Site Engineer, CW_ENG CW Engineer, WL_ENG WL Engineer, IP_ENG IP Engineer, TE_ENG TE Engineer, DESIGN_ENG Design Engineer, ACQ_ENG Site Acquisition Engineer, DATA_ENTRY Data Entry (all data_entry); REVIEWER Reviewer (reviewer; review itself comes from the Responsibility Matrix); ADMIN Admin (system_admin).
+
+## Already seeded earlier, so not added again
+Project Manager (PM), CW Team Lead (CW_TL), TE Team Lead (TE_TL), Dispatcher (FLEET_DISPATCHER), Inventory Supervisor (INV_SUP, the warehouse role; its name is already "Inventory Supervisor"), CW Site Engineer (SITE_ENG_CW), TE Site Engineer (SITE_ENG_TE), Power Engineer (POWER_ENG), MW Engineer (MW_ENG), RF Engineer (RF_ENG). They keep their profile, name and defaults.
+
+## Teams
+User groups with no members and no admin flag (an empty group grants nothing): TE Team, CW Team, RF & Design Team, Acquisition Team, Procurement Team.
+
+## Safe for existing users
+No assignment is added, moved or removed, so no current right changes. The new role codes are not in `role_code_protected`: every role and team can be edited, deactivated or deleted in Settings (a role in use can only be deactivated, as before). No new table, so no data_reset classification, REVOKE or Settings where-used entry is needed; roles and groups are already classified.
