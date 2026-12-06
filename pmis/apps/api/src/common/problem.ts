@@ -9,7 +9,7 @@ export type ErrorCode =
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
   | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected'
   | 'file_too_large' | 'file_rejected' | 'malware_scan_unavailable' | 'export_expired' | 'team_scope_mismatch' | 'two_factor_enforced'
-  | 'scope_scenario_conflict' | 'override_not_revertible' | 'week_locked' | 'timer_running' | 'timer_not_running'
+  | 'scope_scenario_conflict' | 'override_not_revertible' | 'week_locked' | 'edit_window_closed' | 'timer_running' | 'timer_not_running'
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'unknown_module'
   | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
@@ -57,6 +57,7 @@ const TITLES: Record<string, string> = {
   scope_scenario_conflict: 'The scenario and the scope flags disagree',
   override_not_revertible: 'This override can no longer be reverted',
   week_locked: 'This week is submitted and locked.',
+  edit_window_closed: 'This day is outside the edit window.',
   timer_running: 'A timer is already running',
   timer_not_running: 'No timer is running',
   self_approval_forbidden: 'You may not approve this yourself',

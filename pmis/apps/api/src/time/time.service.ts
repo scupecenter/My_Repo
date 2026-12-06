@@ -8,13 +8,14 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const entrySchema = z.object({ task_id: uuidSchema, day, minutes: z.number().int().min(0).max(1440), note: z.string().max(200).optional(), billable: z.boolean().optional() }).strict();
 const submitSchema = z.object({ week_start: day }).strict();
 const decideSchema = z.object({ person_id: uuidSchema, week_start: day, approve: z.boolean(), note: z.string().max(500).optional() }).strict();
+const voidSchema = z.object({ task_id: uuidSchema, day }).strict();
 const timerStartSchema = z.object({ task_id: uuidSchema, note: z.string().max(200).optional() }).strict();
 
 interface EntryRow { task_id: string; day: string; minutes: number; note: string | null; billable: boolean }
 interface TaskRow { id: string; code: string; title: string }
 
 /**
- * Time tracking (contract 0.15.1452, migration 1452, ENG-12): the weekly timesheet. The database doors (time_entry_set, time_week_submit, time_week_decide)
+ * Time tracking (contract 0.15.1452, migration 1452, ENG-12; edit window and void: contract 0.15.7230, migration 7230): the weekly timesheet. The database doors (time_entry_set, time_week_submit, time_week_decide)
  * check the setting, the actor, the task scope, the daily maximum, the note rule and the week lock; this service validates the shape and reads.
  * Reading follows RLS: a person reads their own rows; the team view needs the grant time.view.
  */
@@ -39,14 +40,14 @@ export class TimeService {
     const start = parse(day, rawStart), me = await this.me();
     const entries = await this.db.tx.$queryRaw<EntryRow[]>`
       SELECT task_id::text AS task_id, to_char(day, 'YYYY-MM-DD') AS day, minutes, note, billable FROM time_entries
-      WHERE person_id = ${me}::uuid AND day >= ${start}::date AND day < ${start}::date + 7 ORDER BY day`;
+      WHERE person_id = ${me}::uuid AND is_active AND day >= ${start}::date AND day < ${start}::date + 7 ORDER BY day`;
     const tasks = await this.db.tx.$queryRaw<TaskRow[]>`
       SELECT DISTINCT ti.id::text AS id, s.site_code || '-' || td.code AS code, td.name_en AS title
       FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id JOIN sites s ON s.id = ti.site_id
-      WHERE ti.ball_in_court_user_id = ${me}::uuid OR ti.id IN (SELECT task_id FROM time_entries WHERE person_id = ${me}::uuid AND day >= ${start}::date AND day < ${start}::date + 7)
+      WHERE ti.ball_in_court_user_id = ${me}::uuid OR ti.id IN (SELECT task_id FROM time_entries WHERE person_id = ${me}::uuid AND is_active AND day >= ${start}::date AND day < ${start}::date + 7)
       ORDER BY 2 LIMIT 200`;
     const w = await this.db.tx.$queryRaw<{ state: string; note: string | null }[]>`SELECT state, note FROM timesheet_weeks WHERE person_id = ${me}::uuid AND week_start = ${start}::date`;
-    const tr = await this.db.tx.$queryRaw<{ task_id: string; started_at: string }[]>`SELECT task_id::text AS task_id, started_at FROM time_entries WHERE person_id = ${me}::uuid AND running`;
+    const tr = await this.db.tx.$queryRaw<{ task_id: string; started_at: string }[]>`SELECT task_id::text AS task_id, started_at FROM time_entries WHERE person_id = ${me}::uuid AND is_active AND running`;
     return { week_start: start, state: w[0]?.state ?? 'open', note: w[0]?.note ?? null, tasks, entries, timer: tr[0] ?? null };
   }
 
@@ -54,6 +55,13 @@ export class TimeService {
     const b = parse(entrySchema, raw);
     await this.db.tx.$executeRaw`SELECT time_entry_set(${b.task_id}::uuid, ${b.day}::date, ${b.minutes}::int, ${b.note ?? null}::text, ${b.billable ?? false}::boolean)`;
     return { task_id: b.task_id, day: b.day, minutes: b.minutes, note: b.note?.trim() || null, billable: b.billable ?? false };
+  }
+
+  /** Voids the person's own entry of one task and day (is_active = false): a running timer on it is stopped first, nothing is deleted. */
+  async voidEntry(raw: unknown) {
+    const b = parse(voidSchema, raw);
+    await this.db.tx.$executeRaw`SELECT public.time_entry_void(${b.task_id}::uuid, ${b.day}::date)`;
+    return { task_id: b.task_id, day: b.day, voided: true };
   }
 
   async timerStart(raw: unknown) {
@@ -84,7 +92,7 @@ export class TimeService {
     await this.on();
     const rows = await this.db.tx.$queryRaw<{ person_id: string; display_name: string; week_start: string; state: string; minutes: number }[]>`
       SELECT w.person_id::text AS person_id, u.display_name, to_char(w.week_start, 'YYYY-MM-DD') AS week_start, w.state,
-             coalesce((SELECT sum(minutes) FROM time_entries e WHERE e.person_id = w.person_id AND e.day >= w.week_start AND e.day < w.week_start + 7), 0)::int AS minutes
+             coalesce((SELECT sum(minutes) FROM time_entries e WHERE e.person_id = w.person_id AND e.is_active AND e.day >= w.week_start AND e.day < w.week_start + 7), 0)::int AS minutes
       FROM timesheet_weeks w JOIN users u ON u.id = w.person_id
       WHERE w.person_id <> public.app_actor() ORDER BY w.submitted_at DESC LIMIT 200`;
     return { items: rows };
