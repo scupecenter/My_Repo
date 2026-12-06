@@ -125,7 +125,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
         )}
         <div ref={body}>{children}</div>
         {bar.length > 0 && (
-          <div className="sticky bottom-0 z-10 mt-3 border-t border-line bg-card p-2" data-testid="settings-bar" role="region" aria-label={t('common.save')}>
+          <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mt-3 border-t border-line bg-card p-2 md:bottom-0 md:z-10" data-testid="settings-bar" role="region" aria-label={t('common.save')}>
             {bar.map((e) => {
               const one = bar.length === 1;
               const sfx = one ? '' : `-${e.id}`;
