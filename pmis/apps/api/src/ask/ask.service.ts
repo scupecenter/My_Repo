@@ -67,11 +67,13 @@ export class AskService {
   }
 
   /** The public feature flags any signed-in user may read (the tab gate). */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the guard has already resolved the caller; the argument keeps the call shape of the other doors
   async features(_auth: AuthContext): Promise<{ enabled: boolean; tier: string; confirm_query: boolean }> {
     const f = await this.run<Json>(Prisma.sql`SELECT ask_features() AS r`);
     return { enabled: f.enabled === true, tier: String(f.tier ?? 'deterministic'), confirm_query: f.confirm_query !== false };
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the guard has already resolved the caller; the argument keeps the call shape of the other doors
   state(_auth: AuthContext): Promise<Json> {
     return this.run<Json>(Prisma.sql`SELECT ask_features_state() AS r`);
   }
