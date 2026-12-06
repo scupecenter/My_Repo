@@ -13,7 +13,7 @@ import { pipelineVariant } from './handlers.dashboard';
 import { accountStatus } from './db';
 import { GROUPS, recomputeSkip, ROLES, rowOf } from './matrixData';
 import { REGISTER_DEFS, TEMPLATE_OF_REGISTER } from './registersData';
-import { detail, gridOf, hasValidCoords, listItem, scopedTasks, siteIndex, SITE_COUNT, siteMeta, STREAMS, TODAY, VIEWS } from './sites';
+import { detail, gridOf, hasValidCoords, listItem, scopedTasks, siteIndex, siteTasks, SITE_COUNT, siteMeta, STREAMS, TODAY, VIEWS } from './sites';
 
 const B = API_BASE;
 const REGIONS = [['Tripoli', 'طرابلس'], ['Middle', 'الوسطى'], ['WM', 'الجبل الغربي'], ['Zawia', 'الزاوية'], ['Benghazi', 'بنغازي'], ['GM', 'الجبل الأخضر'], ['Sebha', 'سبها']];
@@ -98,6 +98,16 @@ export const siteHandlers = [
     if (view && !VIEWS.some((x) => x.code === view)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/view', code: 'unknown_view' }] });
     if (stream && !STREAMS.some((x) => x.code === stream)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/stream', code: 'unknown_stream' }] });
     return i >= 0 && i < SITE_COUNT ? HttpResponse.json(withRegisterFields(gridOf(i, stream ?? undefined, view ?? undefined), i)) : problem(404, 'not_found', 'Site not found');
+  }),
+
+  // 0.15.1458 (ENG-11): the dependency edges of the task Gantt: in the mock each task waits for the one before it in its stage
+  http.get(`${B}/sites/:id/task-edges`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = siteIndex(params.id as string);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'Site not found');
+    const ts = siteTasks(i);
+    const edges = ts.flatMap((t, k) => (k > 0 && ts[k - 1]!.stage_code === t.stage_code ? [{ from: ts[k - 1]!.task_code, to: t.task_code }] : []));
+    return HttpResponse.json({ edges });
   }),
 
   // 0.15.825 (B5): the weekly status draft of one site, read only

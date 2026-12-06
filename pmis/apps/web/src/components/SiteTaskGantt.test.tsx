@@ -1,0 +1,35 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { SiteTaskGantt } from './SiteTaskGantt';
+import { siteMeta } from '@/mocks/sites';
+import { renderApp, signIn } from '@/test/utils';
+
+describe('SiteTaskGantt (ENG-11)', () => {
+  it('draws a bar per task and a line from each predecessor, with the today line', async () => {
+    await signIn('pm');
+    const id = siteMeta(0).id;
+    renderApp(<SiteTaskGantt siteId={id} canCritical today="2026-10-25" />);
+    expect(await screen.findByTestId('site-task-gantt')).toBeInTheDocument();
+    const rows = await screen.findAllByTestId(/^tgantt-row-/);
+    expect(rows.length).toBeGreaterThan(2);
+    expect(document.querySelectorAll('[data-testid^="tgantt-bar-"]').length).toBeGreaterThan(2);
+    expect(document.querySelectorAll('[data-testid^="tgantt-dep-"]').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('tgantt-today')).toBeInTheDocument();
+  });
+
+  it('the Critical path switch marks the chain, and is absent when the setting leaves it out', async () => {
+    await signIn('pm');
+    const id = siteMeta(0).id;
+    const { unmount } = renderApp(<SiteTaskGantt siteId={id} canCritical={false} today="2026-10-25" />);
+    await screen.findByTestId('site-task-gantt');
+    expect(screen.queryByTestId('tgantt-critical')).toBeNull();
+    unmount();
+    renderApp(<SiteTaskGantt siteId={id} canCritical today="2026-10-25" />);
+    const sw = await screen.findByTestId('tgantt-critical');
+    expect(screen.queryByTestId('tgantt-critical-note')).toBeNull();
+    await userEvent.click(sw);
+    expect(await screen.findByTestId('tgantt-critical-note')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-critical="true"]').length).toBeGreaterThan(0);
+  });
+});

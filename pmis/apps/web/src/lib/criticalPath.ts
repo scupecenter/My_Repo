@@ -1,0 +1,57 @@
+/** ENG-11: critical path and slack of a site's tasks, from the dates the task grid already returns (calendar days, read-only). Pure, no I/O. */
+export interface CpNode { code: string; start?: string | null; end?: string | null }
+export interface CpEdge { from: string; to: string }
+export interface CpTask { code: string; start: number; end: number; slack: number; critical: boolean }
+export interface CpConflict { from: string; to: string }
+export interface CpResult { tasks: Record<string, CpTask>; conflicts: CpConflict[]; projectEnd: number | null; criticalCodes: string[]; hasCycle: boolean }
+
+export const isoDay = (d?: string | null): number | null => {
+  if (!d) return null;
+  const t = Date.parse(`${d.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(t) ? null : Math.floor(t / 86_400_000);
+};
+
+export function criticalPath(nodes: CpNode[], edges: CpEdge[]): CpResult {
+  // a task with no end date has no bar and takes no part in a path; its edges are ignored
+  const ends = new Map<string, number>();
+  const given = new Map<string, number | null>();
+  for (const n of nodes) { const e = isoDay(n.end); if (e !== null) { ends.set(n.code, e); given.set(n.code, isoDay(n.start)); } }
+  const es = edges.filter((e) => e.from !== e.to && ends.has(e.from) && ends.has(e.to));
+  const preds = new Map<string, string[]>(); const succs = new Map<string, string[]>();
+  for (const c of ends.keys()) { preds.set(c, []); succs.set(c, []); }
+  for (const e of es) { preds.get(e.to)!.push(e.from); succs.get(e.from)!.push(e.to); }
+
+  // topological order (Kahn); anything left is on a cycle and gets no analysis
+  const indeg = new Map([...preds].map(([c, p]) => [c, p.length] as const));
+  const order: string[] = [];
+  const queue = [...indeg].filter(([, d]) => d === 0).map(([c]) => c).sort();
+  while (queue.length) {
+    const c = queue.shift()!; order.push(c);
+    for (const s of succs.get(c)!) { const d = indeg.get(s)! - 1; indeg.set(s, d); if (d === 0) queue.push(s); }
+  }
+  const hasCycle = order.length < ends.size;
+  if (hasCycle) return { tasks: {}, conflicts: [], projectEnd: null, criticalCodes: [], hasCycle: true };
+
+  // bar start: its own start, else the latest end of its predecessors, else its end; never after its end
+  const start = new Map<string, number>(); const conflicts: CpConflict[] = []; const ok = new Set<string>();
+  for (const c of order) {
+    const end = ends.get(c)!; const ps = preds.get(c)!;
+    const latest = ps.length ? Math.max(...ps.map((p) => ends.get(p)!)) : null;
+    const s = Math.min(given.get(c) ?? latest ?? end, end);
+    start.set(c, s);
+    for (const p of ps) { if (ends.get(p)! > s) conflicts.push({ from: p, to: c }); else ok.add(`${p}>${c}`); }
+  }
+  const projectEnd = ends.size ? Math.max(...ends.values()) : null;
+  // backward pass over the edges without a date conflict
+  const lf = new Map<string, number>();
+  for (const c of [...order].reverse()) {
+    const next = succs.get(c)!.filter((s) => ok.has(`${c}>${s}`));
+    lf.set(c, next.length ? Math.min(...next.map((s) => lf.get(s)! - (ends.get(s)! - start.get(s)!))) : projectEnd!);
+  }
+  const tasks: Record<string, CpTask> = {};
+  for (const c of order) {
+    const slack = Math.max(lf.get(c)! - ends.get(c)!, 0);
+    tasks[c] = { code: c, start: start.get(c)!, end: ends.get(c)!, slack, critical: slack === 0 };
+  }
+  return { tasks, conflicts, projectEnd, criticalCodes: order.filter((c) => tasks[c]!.critical), hasCycle: false };
+}

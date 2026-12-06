@@ -82,6 +82,11 @@ export class SitesController {
     return this.sites.adminEdits(auth, id);
   }
 
+  @Get(':id/task-edges')
+  taskEdges(@Param('id') id: string) {
+    return this.sites.taskEdges(id);
+  }
+
   @Get(':id/tasks')
   tasks(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.sites.tasks(auth, id, query);
