@@ -1,0 +1,21 @@
+# Settings redesign: where each piece applies
+
+Status of the redesign on every Settings tab. Updated with each Settings UI PR.
+
+| Piece | Where | Status |
+|---|---|---|
+| Shared components (toast tones, banner, switch, changed badge, reset, save bar, countdown) | all | PR 1 |
+| Switch look for every setting checkbox | every tab except Security; table row pickers keep the square box | this PR |
+| Confirmation choices (show confirmations, countdown length), saved on the server | Screens > Interface | PR 2, 2b |
+| Countdown on high-risk dialogs | Data reset run, permanent user purge | PR 3 |
+| Changed badge and per-row reset, save bar with review list, section banners | one PR per tab, in this order: Screens, Alerts, Workflow, SLA, Registers, Documents, Data, Identity | in progress |
+
+## Explicitly not suitable
+
+| Place | Reason |
+|---|---|
+| Security tab (staff visibility, retention, DLP, locks, limits, alerts, support, guests, new device, passkeys) | The redesign does not touch security settings or the sign-in mechanism. The frame opts out of the switch look. |
+| Checkboxes inside table rows (row pickers, bulk select) | They select rows, they are not settings. They keep the square box. |
+| Radio groups with two or more named options | A switch is on/off only. They stay radios. |
+| Workflow editor canvas (Studio) | It is an editor with its own undo and publish step, not a list of settings. |
+| Data reset and imports run buttons | They are actions, not settings. They get the countdown (high-risk) or a normal confirmation. |
