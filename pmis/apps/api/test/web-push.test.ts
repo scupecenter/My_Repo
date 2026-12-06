@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { PUSH_PAYLOAD, PushService } from '../src/push/push.service';
+import { PUSH_PAYLOAD, PushService, pushClaimSeconds } from '../src/push/push.service';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -68,6 +68,13 @@ describe('web push', () => {
     await db.query(`UPDATE push_subscriptions SET last_notification_at = now() - interval '1 hour' WHERE endpoint LIKE $1`, [`%/${U}/%`]);
     await db.query(`INSERT INTO notifications (user_id, channel, kind, title, body) VALUES ($1, 'in_app', 'assigned', 'SECRET-SITE-TITLE', 'secret body')`, [a.user.id]);
     await db.query(`INSERT INTO notifications (user_id, channel, kind, title, body) VALUES ($1, 'in_app', 'assigned', 'x', 'y')`, [b.user.id]);
+    expect(pushClaimSeconds(45)).toBe(45);
+    expect(pushClaimSeconds('30')).toBe(30);
+    expect(pushClaimSeconds(undefined)).toBe(120);
+    expect(pushClaimSeconds(99999)).toBe(900);
+    // Report2 A6: the push channel is OFF by default; nothing is claimed until an admin enables it
+    expect((await svc.sendDue()).sent).toBe(0);
+    await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('automation.push_channel_enabled', 'true'::jsonb, now()), ('automation.push_claim_seconds', '45'::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
     const r = await svc.sendDue();
     expect(r.sent).toBeGreaterThanOrEqual(2);
     const mine = calls.filter((c) => c.endpoint.includes(`/${U}/`));
