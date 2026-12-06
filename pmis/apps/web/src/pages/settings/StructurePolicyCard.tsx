@@ -5,7 +5,7 @@ import { useSetStructurePolicy, useStructurePolicy, type StructurePolicy } from 
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 type Draft = Partial<Pick<StructurePolicy, 'who_proposes' | 'who_approves' | 'two_person' | 'max_items' | 'notify_approvers' | 'notify_proposer'>>;
 
@@ -49,7 +49,7 @@ export function StructurePolicyCard() {
       <p className="text-xs text-mute">{t('structp.always_note')}</p>
       {invalid && <p role="alert" className="text-sm text-lateInk">{t('importsSettings.range', { min: 1, max: 500 })}</p>}
       {cur.can_edit
-        ? <button type="button" className="btn btn-accent" data-testid="structp-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <Button priority="accent" data-testid="structp-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</Button>
         : <p className="text-sm text-mute" data-testid="structp-readonly">{t('structp.readonly')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="structp-policy-dialog" title={t('structp.policy_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

@@ -128,8 +128,8 @@ export function DailyPlan() {
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label={t('dailyPlan.title')} className="inline-flex gap-1" data-testid="daily-plan-tabs">
           {(['progress', 'tomorrow', 'week'] as const).map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={k === 'week' ? isWeek : !isWeek && tab === k} data-testid={`daily-plan-tab-${k}`} className={`btn ${(k === 'week' ? isWeek : !isWeek && tab === k) ? 'btn-accent' : ''}`}
-              onClick={() => setParams({ tab: k === 'progress' ? '' : k })}>{t(`dailyPlan.tab_${k}`)}</button>
+            <Button key={k} role="tab" aria-selected={k === 'week' ? isWeek : !isWeek && tab === k} data-testid={`daily-plan-tab-${k}`} priority={(k === 'week' ? isWeek : !isWeek && tab === k) ? 'accent' : 'secondary'}
+              onClick={() => setParams({ tab: k === 'progress' ? '' : k })}>{t(`dailyPlan.tab_${k}`)}</Button>
           ))}
         </div>
         <span className="inline-flex items-center gap-1">
@@ -444,7 +444,7 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
           <span className="flex items-center gap-1 text-sm" data-testid="daily-plan-create-view">
             <span className="font-semibold">{t('dailyPlan.discipline_view')}</span>
             {(['all', 'cw', 'te'] as const).map((v) => (
-              <button key={v} type="button" className={`btn px-2 py-1 text-xs ${active === v ? 'btn-accent' : ''}`} data-testid={`daily-plan-create-view-${v}`} onClick={() => setView(v)}>{t(`dailyPlan.discipline_${v}`)}</button>
+              <Button key={v} className="px-2 py-1 text-xs" priority={active === v ? 'accent' : 'secondary'} data-testid={`daily-plan-create-view-${v}`} onClick={() => setView(v)}>{t(`dailyPlan.discipline_${v}`)}</Button>
             ))}
           </span>
         )}

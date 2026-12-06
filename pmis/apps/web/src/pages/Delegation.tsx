@@ -87,7 +87,7 @@ export function Delegation() {
         <Button priority="accent" data-testid="deleg-new" onClick={() => setDlg('grant')}><Plus size={16} />{t('deleg.grant')}</Button>
       </div>
       <div role="tablist" className="mb-3 flex flex-wrap gap-1">
-        {STATES.map((s) => <button key={s} role="tab" aria-selected={state === s} data-testid={`deleg-tab-${s}`} className={`btn ${state === s ? 'btn-accent' : ''}`} onClick={() => setState(s)}>{t(`deleg.state_${s}`)}</button>)}
+        {STATES.map((s) => <Button key={s} role="tab" aria-selected={state === s} data-testid={`deleg-tab-${s}`} priority={state === s ? 'accent' : 'secondary'} onClick={() => setState(s)}>{t(`deleg.state_${s}`)}</Button>)}
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('deleg.to')}</th><th className="p-2 text-start">{t('deleg.scope')}</th><th className="p-2 text-start">{t('deleg.validity')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('common.reason')}</th><th className="p-2" /></tr></thead>

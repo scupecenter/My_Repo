@@ -32,7 +32,7 @@ export function StudioAdd({ c, tab: first, milestone, task, onTab, onClose, onAd
       <header className="space-y-2">
         <h2 className="text-lg font-bold">{t('studio.add_title')}</h2>
         <div role="tablist" aria-label={t('studio.add_title')} className="flex flex-wrap gap-2">
-          {tabs.map((k) => <button key={k} type="button" role="tab" aria-selected={first === k} className={`btn min-h-11 ${first === k ? 'btn-accent' : ''}`} data-testid={`studio-add-tab-${k}`} onClick={() => onTab(k)}>{t(`studio.new_${k}`)}</button>)}
+          {tabs.map((k) => <Button key={k} role="tab" aria-selected={first === k} className="min-h-11" priority={first === k ? 'accent' : 'secondary'} data-testid={`studio-add-tab-${k}`} onClick={() => onTab(k)}>{t(`studio.new_${k}`)}</Button>)}
         </div>
       </header>
       {first === 'task' && <AddTask c={c} milestone={milestone} onClose={onClose} onAdded={onAdded} />}
