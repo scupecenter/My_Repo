@@ -1,3 +1,5 @@
+import { getOrgCurrency } from './orgCurrency';
+
 /** Money on screen (shared currency formatter): the amount in the language of the screen with the mark Intl gives for the currency code (the code in English, د.ل. in Arabic for LYD), never
  * hand-written text and never a bare number. Display only: values are stored and sent unchanged, nothing is converted.
  * The organisation chooses its currencies in Settings > Screens > Currencies (contract 0.15.2775): the base currency is the default, a listed currency can carry its own symbol, decimals and
@@ -21,24 +23,33 @@ export function setCurrencies(c: { base?: string; list?: CurrencyDef[] } | null 
   registry = { base: c.base, list: c.list };
 }
 
-export const baseCurrency = (): string => registry.base;
+/** The base currency is the organisation currency (setting org.currency, contract 0.15.2779), chosen on the same Currencies screen as the list. */
+export const baseCurrency = (): string => getOrgCurrency().code;
 export const currencyList = (): CurrencyDef[] => (registry.list.length ? registry.list : CURRENCY_DEFAULTS.list);
 
 export function fmtMoney(n: number, lang: string, currency?: string, opts: { grouping?: boolean; arabicDigits?: boolean } = {}): string {
-  const code = currency ?? registry.base;
+  const org = getOrgCurrency();
+  const code = currency ?? org.code;
   const def = registry.list.find((c) => c.code === code);
   const locale = opts.arabicDigits ? 'ar-LY-u-nu-arab' : lang === 'ar' ? 'ar-LY-u-nu-latn' : 'en-US';
   const grouping = opts.grouping ?? true;
+  // the organisation setting decides where the mark sits for the base currency ('locale' leaves it to the currency's own row and the language); a column with its own code keeps its row
+  const forced = code === org.code && org.symbol_position !== 'locale' ? org.symbol_position : null;
   if (def?.symbol) {
     const num = new Intl.NumberFormat(locale, { minimumFractionDigits: 0, maximumFractionDigits: def.decimals, useGrouping: grouping }).format(n);
-    return def.symbol_after ? `${num} ${def.symbol}` : `${def.symbol} ${num}`;
+    const after = forced ? forced === 'after' : def.symbol_after;
+    return after ? `${num} ${def.symbol}` : `${def.symbol} ${num}`;
   }
-  return new Intl.NumberFormat(locale, {
-
+  const nf = new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: code,
     minimumFractionDigits: 0,
     maximumFractionDigits: def ? def.decimals : 3,
     useGrouping: grouping,
-  }).format(n);
+  });
+  if (!forced) return nf.format(n);
+  const parts = nf.formatToParts(n);
+  const mark = parts.filter((p) => p.type === 'currency').map((p) => p.value).join('');
+  const body = parts.filter((p) => p.type !== 'currency').map((p) => p.value).join('').trim();
+  return forced === 'before' ? `${mark} ${body}` : `${body} ${mark}`;
 }
