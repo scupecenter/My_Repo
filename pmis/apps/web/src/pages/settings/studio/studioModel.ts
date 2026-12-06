@@ -7,7 +7,7 @@ export type Struct = { milestones: M[]; gates: G[]; placements: P[] };
 
 export type ChangeKey =
   | 'ms_added' | 'ms_removed' | 'ms_renamed' | 'ms_reordered' | 'g_added' | 'g_removed' | 'g_changed'
-  | 't_added' | 't_deactivated' | 't_moved' | 't_renamed' | 't_relinked' | 't_closing' | 'sla_changed' | 'weight_changed';
+  | 't_added' | 't_deactivated' | 't_moved' | 't_renamed' | 't_relinked' | 't_closing' | 't_pool' | 'sla_changed' | 'weight_changed';
 /** `detail` is the text of the change ("old -> new"); `from` and `to` are its two ends when it has two, and `ltr` says they are codes or numbers (kept left to right) rather than names. */
 export type Change = { id: string; key: ChangeKey; kind: 'light' | 'structural'; area: 'milestone' | 'gate' | 'task' | 'sla' | 'weight'; code: string; detail: string; from?: string; to?: string; ltr?: boolean };
 
@@ -15,7 +15,7 @@ export type Change = { id: string; key: ChangeKey; kind: 'light' | 'structural';
 const STRUCTURAL: ReadonlySet<ChangeKey> = new Set(['ms_added', 'ms_removed', 'ms_reordered', 'g_added', 'g_removed', 't_added', 't_deactivated', 't_moved', 't_relinked', 't_closing']);
 const AREA: Record<ChangeKey, Change['area']> = {
   ms_added: 'milestone', ms_removed: 'milestone', ms_renamed: 'milestone', ms_reordered: 'milestone', g_added: 'gate', g_removed: 'gate', g_changed: 'gate',
-  t_added: 'task', t_deactivated: 'task', t_moved: 'task', t_renamed: 'task', t_relinked: 'task', t_closing: 'task', sla_changed: 'sla', weight_changed: 'weight',
+  t_added: 'task', t_deactivated: 'task', t_moved: 'task', t_renamed: 'task', t_relinked: 'task', t_closing: 'task', t_pool: 'task', sla_changed: 'sla', weight_changed: 'weight',
 };
 
 const sla = (x?: SlaWeightItem) => (x?.sla ? `${x.sla.min_working_days}/${x.sla.max_working_days}` : '-');
@@ -42,6 +42,7 @@ export function pendingChanges(parent: Struct, draft: Struct, parentSw: SlaWeigh
   d.tasks.renamed.forEach((c) => { const f = flow(pt.get(c)?.name_en ?? '', dt.get(c)?.name_en ?? ''); add('t_renamed', c, f.detail, f.ends); });
   d.tasks.relinked.forEach((c) => { const f = flow((pt.get(c)?.predecessors ?? []).join(', ') || '-', (dt.get(c)?.predecessors ?? []).join(', ') || '-', true); add('t_relinked', c, f.detail, f.ends); });
   d.tasks.closing.forEach((c) => add('t_closing', c, dt.get(c)?.name_en ?? ''));
+  d.tasks.pool.forEach((c) => { const f = flow(pt.get(c)?.claim_pool ? 'pool' : '-', dt.get(c)?.claim_pool ? 'pool' : '-', true); add('t_pool', c, f.detail, f.ends); });
   const ps = new Map(parentSw.map((x) => [x.task_code, x])), ds = new Map(draftSw.map((x) => [x.task_code, x]));
   for (const [c, x] of ds) {
     if (!pt.has(c)) continue;
@@ -81,7 +82,7 @@ export const nextMilestone = (milestones: M[], code: string): M | undefined => m
 export type UndoOp =
   | { door: 'msLight'; body: { code: string; name_en: string; name_ar: string } }
   | { door: 'gateLight'; body: { code: string; name_en: string; name_ar: string; sla_min_wd?: number; sla_max_wd?: number; conditions: GateCondition[] } }
-  | { door: 'updateTask'; body: { code: string; name_en?: string; name_ar?: string | null; is_active?: boolean; stage_code?: string } }
+  | { door: 'updateTask'; body: { code: string; name_en?: string; name_ar?: string | null; is_active?: boolean; stage_code?: string; claim_pool?: boolean } }
   | { door: 'setPreds'; body: { code: string; predecessors: string[] } }
   | { door: 'setClosing'; body: { code: string; closing: boolean } }
   | { door: 'saveSla'; body: Omit<SlaRuleInput, 'reason'> & { code: string } }
@@ -138,6 +139,7 @@ export function undoPlan(ch: Change, parent: Struct, draft: Struct, parentSw: Sw
       return ok({ door: 'setPreds', body: { code: ch.code, predecessors: pt.predecessors ?? [] } }, false, 'restore');
     }
     case 't_closing': return pt ? ok({ door: 'setClosing', body: { code: ch.code, closing: !!pt.is_milestone_task } }, true, 'restore') : { ok: false, why: 'removed' };
+    case 't_pool': return pt ? ok({ door: 'updateTask', body: { code: ch.code, claim_pool: !!pt.claim_pool } }, false, 'restore') : { ok: false, why: 'removed' };
     case 'sla_changed': {
       const r = ps?.sla;
       if (r) return ok({ door: 'saveSla', body: { code: ch.code, min_working_days: r.min_working_days, max_working_days: r.max_working_days, start_event: r.start_event, unit: r.unit, calendar_code: r.calendar_code, warning_pct: r.warning_pct, breach_owner_role: r.breach_owner_role, escalation_role: r.escalation_role, pause_on_client_wait: r.pause_on_client_wait } }, false, 'restore');
