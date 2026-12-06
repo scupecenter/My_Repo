@@ -188,6 +188,19 @@ export class AuthService {
     const statusOk = row?.status === 'active' || row?.status === 'pending_assignment';
     const eligible = !!row && !locked && statusOk;
 
+    // FT-03 (4264): an account linked to an enforcing SAML IdP must sign in with SSO; the local password is refused
+    // with the same 401 (and the same dummy verify) as a wrong password, so nothing leaks which accounts are SAML-only.
+    if (row) {
+      const blocked = await this.db.client.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT saml_local_blocked(${row.user_id}::uuid) AS b`);
+      if (blocked[0]?.b) {
+        await this.passwords.dummyVerify(password);
+        await failed();
+        await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'saml_enforced', ip }, row.user_id, requestId);
+        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'saml_enforced' } });
+        throw problems.invalidCredentials();
+      }
+    }
+
     let ok = false;
     if (eligible && row) ok = await this.passwords.verify(row.password_hash, password);
     else await this.passwords.dummyVerify(password);
