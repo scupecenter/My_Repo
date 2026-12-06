@@ -48,7 +48,7 @@ const patchBody = z
     position: z.string().trim().min(1).max(200).optional(),
     team: z.enum(['cw', 'te', 'both', 'none']).optional(),
     main_role: z.string().trim().max(200).nullable().optional(),
-    region: z.enum(['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All']).optional(),
+    region: z.string().trim().min(1).max(40).optional(),
     notes: z.string().trim().max(2000).nullable().optional(),
     hidden_fields: z.array(field).max(2).optional(),
     reason,
