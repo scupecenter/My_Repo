@@ -19,7 +19,7 @@ export interface GanttCritical {
 }
 export interface GanttModel { rows: GanttRow[]; min: number; max: number; today: number | null; deps: GanttDep[]; critical: GanttCritical }
 
-export interface StageLinkIn { from_code: string; to_code: string }
+export interface StageLinkIn { from_code: string; to_code: string; dep_type?: 'FS' | 'SS' | 'FF' | 'SF'; lag_days?: number }
 export interface GanttLink { from: string; to: string; fromDay: number | null; toDay: number | null; conflict: boolean }
 
 /**
