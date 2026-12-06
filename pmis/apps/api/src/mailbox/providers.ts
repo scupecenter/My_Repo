@@ -13,6 +13,9 @@
  * send. The service sanitizes and stores through the database doors; the adapters never touch the database.
  */
 
+import { request as httpsRequest } from 'node:https';
+import { isIP, type LookupFunction } from 'node:net';
+
 export interface MailboxAccountShape {
   id: string;
   provider: string;
@@ -49,9 +52,71 @@ export interface MailProvider {
 
 const UA = 'pmis-mailbox/1.0';
 
+const MAX_RESPONSE_BYTES = 10_000_000;
+const MAIL_TIMEOUT_MS = 15_000;
+
+/** Exact hosts a System Admin allowlisted for legitimate on-prem mail servers (env MAIL_HOST_ALLOWLIST, comma-separated). */
+export function mailHostAllowlisted(host: string): boolean {
+  return (process.env.MAIL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(host.toLowerCase());
+}
+
+function isPrivateAddress(address: string): boolean {
+  const a = address.toLowerCase().replace(/^::ffff:/, '');
+  const v4 = a.split('.').map(Number);
+  if (v4.length === 4 && v4.every((x) => Number.isInteger(x) && x >= 0 && x <= 255)) {
+    return v4[0] === 10 || v4[0] === 127 || v4[0] === 0 || (v4[0] === 172 && v4[1]! >= 16 && v4[1]! <= 31)
+      || (v4[0] === 192 && v4[1] === 168) || (v4[0] === 169 && v4[1] === 254)
+      || (v4[0] === 100 && v4[1]! >= 64 && v4[1]! <= 127) || v4[0]! >= 224
+      || (v4[0] === 192 && v4[1] === 0) || (v4[0] === 198 && (v4[1] === 18 || v4[1] === 19 || v4[1] === 51))
+      || (v4[0] === 203 && v4[1] === 0);
+  }
+  return a === '::1' || a === '::' || /^fe[89ab]/.test(a) || a.startsWith('fc') || a.startsWith('fd') || a.startsWith('ff') || a.startsWith('2001:db8');
+}
+
+export interface ResolvedMailHost { address: string; family: number }
+
+/**
+ * SSRF guard: a mail.self user supplies ews_url/host/smtp_host. Resolve once, refuse loopback/private/link-local/
+ * metadata/reserved targets unless the exact host is admin-allowlisted, and return the validated addresses so the
+ * connection can be pinned to them (no DNS-rebinding window between check and connect).
+ */
+export async function resolveMailHost(host: string): Promise<ResolvedMailHost[]> {
+  const { lookup } = await import('node:dns/promises');
+  const addrs: ResolvedMailHost[] = isIP(host)
+    ? [{ address: host, family: isIP(host) }]
+    : (await lookup(host, { all: true, verbatim: true })).map((x) => ({ address: x.address, family: x.family }));
+  if (addrs.length === 0) throw new Error('mail host did not resolve');
+  if (!mailHostAllowlisted(host) && (host.toLowerCase() === 'localhost' || addrs.some((x) => isPrivateAddress(x.address)))) {
+    throw new Error('mail host is not allowed');
+  }
+  return addrs;
+}
+
+function pinnedLookup(addrs: ResolvedMailHost[]): LookupFunction {
+  return ((_hostname: string, options: { all?: boolean }, callback: (err: Error | null, address?: unknown, family?: number) => void) => {
+    if (options?.all) callback(null, addrs);
+    else callback(null, addrs[0]!.address, addrs[0]!.family);
+  }) as LookupFunction;
+}
+
+async function readCapped(res: Response): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_RESPONSE_BYTES) { await reader.cancel(); throw new Error('mail provider answer is too large'); }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 async function httpJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
-  const res = await fetch(url, { ...init, headers: { ...(init.headers ?? {}), 'User-Agent': UA } });
-  const text = await res.text();
+  const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(MAIL_TIMEOUT_MS), headers: { ...(init.headers ?? {}), 'User-Agent': UA } });
+  const text = await readCapped(res);
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
   return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
 }
@@ -97,6 +162,7 @@ class GraphProvider implements MailProvider {
 
   async fetch(cursor: string | null, limit: number): Promise<ProviderFetch> {
     const top = Math.min(Math.max(limit, 1), 50);
+    if (cursor !== null && !cursor.startsWith('/me/')) throw new Error('graph cursor is not allowed');
     const path = cursor ?? `/me/mailFolders/inbox/messages/delta?$top=${top}&$select=id,subject,from,toRecipients,ccRecipients,bodyPreview,body,receivedDateTime,isRead,hasAttachments`;
     const r = await this.api(path);
     const items = Array.isArray(r.value) ? (r.value as Record<string, unknown>[]) : [];
@@ -120,8 +186,9 @@ class GraphProvider implements MailProvider {
         has_attachments: m.hasAttachments === true,
       };
     });
-    const next = typeof r['@odata.deltaLink'] === 'string' ? (r['@odata.deltaLink'] as string).replace('https://graph.microsoft.com/v1.0', '') : null;
-    const nextLink = typeof r['@odata.nextLink'] === 'string' ? (r['@odata.nextLink'] as string).replace('https://graph.microsoft.com/v1.0', '') : null;
+    const strip = (v: unknown): string | null => typeof v === 'string' && v.startsWith('https://graph.microsoft.com/v1.0/me/') ? v.replace('https://graph.microsoft.com/v1.0', '') : null;
+    const next = strip(r['@odata.deltaLink']);
+    const nextLink = strip(r['@odata.nextLink']);
     return { messages, cursor: next ?? nextLink };
   }
 
@@ -155,13 +222,26 @@ class EwsProvider implements MailProvider {
     const envelope = `<?xml version="1.0" encoding="utf-8"?>` +
       `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages" xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">` +
       `<soap:Header><t:RequestServerVersion Version="Exchange2013"/></soap:Header><soap:Body>${body}</soap:Body></soap:Envelope>`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/xml; charset=utf-8', Authorization: `Basic ${auth}`, SOAPAction: action, 'User-Agent': UA },
-      body: envelope,
+    const u = new URL(url);
+    if (u.protocol !== 'https:' || u.username || u.password) throw new Error('ews_url must be https without credentials');
+    if (u.port !== '' && u.port !== '443' && !mailHostAllowlisted(u.hostname)) throw new Error('ews_url port is 443');
+    const addrs = await resolveMailHost(u.hostname);
+    const { status, text } = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+      const req = httpsRequest({
+        protocol: 'https:', hostname: u.hostname, port: u.port === '' ? 443 : Number(u.port),
+        path: `${u.pathname}${u.search}`, method: 'POST', lookup: pinnedLookup(addrs),
+        servername: isIP(u.hostname) ? undefined : u.hostname, rejectUnauthorized: true, timeout: MAIL_TIMEOUT_MS,
+        headers: { 'Content-Type': 'text/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(envelope), Authorization: `Basic ${auth}`, SOAPAction: action, 'User-Agent': UA },
+      }, (res) => {
+        const chunks: Buffer[] = []; let total = 0;
+        res.on('data', (d: Buffer) => { total += d.byteLength; if (total > MAX_RESPONSE_BYTES) { req.destroy(new Error('mail provider answer is too large')); return; } chunks.push(d); });
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }));
+      });
+      req.on('timeout', () => req.destroy(new Error('ews: timed out')));
+      req.on('error', reject);
+      req.end(envelope);
     });
-    const text = await res.text();
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+    if (status < 200 || status >= 300) throw new Error(`HTTP ${status}: ${text.slice(0, 200)}`);
     if (/<m:ResponseCode>\s*Error/i.test(text)) {
       const m = /<m:MessageText>([^<]*)<\/m:MessageText>/.exec(text);
       throw new Error(`ews: ${m?.[1] ?? 'the server refused the call'}`.slice(0, 300));
@@ -237,12 +317,15 @@ class ImapProvider implements MailProvider {
     const tls = await import('node:tls');
     const host = this.cfg('host');
     const port = Number(this.acc.config.port ?? 993);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('imap config: port is 1-65535');
-    const sock = tls.connect({ host, port, servername: host, rejectUnauthorized: this.acc.config.tls !== false });
+    if (![993, 995].includes(port)) throw new Error('imap config: port is 993 or 995');
+    const addrs = await resolveMailHost(host);
+    const sock = tls.connect({ host, port, servername: isIP(host) ? undefined : host, rejectUnauthorized: true, timeout: MAIL_TIMEOUT_MS, lookup: pinnedLookup(addrs) });
+    sock.on('timeout', () => sock.destroy(new Error('imap: timed out')));
     let buf = '';
     const waiters: { ok: (v: string) => void; bad: (e: Error) => void; tag: string }[] = [];
     sock.on('data', (d: Buffer) => {
       buf += d.toString('utf8');
+      if (buf.length > MAX_RESPONSE_BYTES) { sock.destroy(new Error('imap: answer is too large')); return; }
       for (let i = waiters.length - 1; i >= 0; i--) {
         const w = waiters[i];
         if (!w) continue;
@@ -335,9 +418,13 @@ class ImapProvider implements MailProvider {
     const host = typeof this.acc.config.smtp_host === 'string' ? this.acc.config.smtp_host.trim() : '';
     if (host === '') throw new Error('imap: sending needs the SMTP relay of the account (config smtp_host), set it in Settings → Mail');
     const port = Number(this.acc.config.smtp_port ?? 587);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('imap config: smtp_port is 1-65535');
     const mode = typeof this.acc.config.smtp_tls === 'string' ? this.acc.config.smtp_tls : 'starttls';
     if (!['none', 'starttls', 'tls'].includes(mode)) throw new Error('imap config: smtp_tls is none, starttls or tls');
+    const allowlisted = mailHostAllowlisted(host);
+    if (mode === 'none' && !allowlisted) throw new Error('imap config: smtp_tls none needs an admin-allowlisted host');
+    const allowedPorts = allowlisted ? [25, 465, 587] : mode === 'tls' ? [465] : [587];
+    if (!allowedPorts.includes(port)) throw new Error(`imap config: smtp_port is ${allowedPorts.join(' or ')}`);
+    const addrs = await resolveMailHost(host);
     const user = typeof this.acc.config.smtp_username === 'string' && this.acc.config.smtp_username.trim() !== '' ? this.acc.config.smtp_username.trim() : this.cfg('username');
     const pass = this.smtpSecret ?? this.secret;
     const from = this.acc.email_address;
@@ -389,9 +476,13 @@ class ImapProvider implements MailProvider {
     };
     const onData = (d: Buffer): void => {
       buf += d.toString('utf8');
+      if (buf.length > MAX_RESPONSE_BYTES) sock.destroy(new Error('smtp: answer is too large'));
     };
     sock = await new Promise<Sock>((resolve, reject) => {
-      const s: Sock = mode === 'tls' ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
+      const s: Sock = mode === 'tls'
+        ? tls.connect({ host, port, servername: isIP(host) ? undefined : host, rejectUnauthorized: true, timeout: MAIL_TIMEOUT_MS, lookup: pinnedLookup(addrs) })
+        : net.connect({ host, port, timeout: MAIL_TIMEOUT_MS, lookup: pinnedLookup(addrs) });
+      s.on('timeout', () => s.destroy(new Error('smtp: timed out')));
       s.once('error', reject);
       s.on('data', onData);
       s.once(mode === 'tls' ? 'secureConnect' : 'connect', () => {
@@ -407,7 +498,7 @@ class ImapProvider implements MailProvider {
         // Wrap the live socket; the plain one stops feeding the buffer (its bytes are now TLS records).
         (sock as import('node:net').Socket).removeListener('data', onData);
         sock = await new Promise<Sock>((resolve, reject) => {
-          const secure = tls.connect({ socket: sock as import('node:net').Socket, servername: host }, () => {
+          const secure = tls.connect({ socket: sock as import('node:net').Socket, servername: isIP(host) ? undefined : host, rejectUnauthorized: true, timeout: MAIL_TIMEOUT_MS }, () => {
             secure.off('error', reject);
             resolve(secure);
           });
