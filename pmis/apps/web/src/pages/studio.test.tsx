@@ -96,6 +96,23 @@ describe('Workflow Studio', () => {
     expect(screen.getByTestId('studio-task-A1')).toHaveTextContent('Site acceptance report');
   }, 60_000);
 
+  it('stores the weight of a milestone in a draft and shows the group total (D53b)', async () => {
+    const u = userEvent.setup();
+    await open({ lift: true });
+    await u.click(screen.getByTestId('studio-ms-MS2'));
+    expect(await screen.findByTestId('studio-ms-weight-save')).toBeDisabled();
+    await u.click(screen.getByTestId('studio-ms-weight-on'));
+    await u.type(screen.getByTestId('studio-ms-weight-group'), 'ms');
+    await u.clear(screen.getByTestId('studio-ms-weight-value')); await u.type(screen.getByTestId('studio-ms-weight-value'), '40');
+    expect(screen.getByTestId('studio-ms-weight-total')).toHaveTextContent('MS totals 40 percent');
+    await u.click(await waitForEnabled('studio-ms-weight-save'));
+    await reasonAndSave(u);
+    await waitFor(async () => {
+      const v2 = await api.get<{ milestones: { code: string; counts_in_weight?: boolean; weight_value?: number; weight_group?: string | null }[] }>('/workflow/versions/2');
+      expect(v2.milestones.find((m) => m.code === 'MS2')).toMatchObject({ counts_in_weight: true, weight_value: 40, weight_group: 'MS' });
+    });
+  }, 60_000);
+
   it('flags a task for the claim pool with a reason: the amber dot and the pending count go up (N-097)', async () => {
     const u = userEvent.setup();
     await open();
@@ -109,6 +126,7 @@ describe('Workflow Studio', () => {
     expect(await screen.findByTestId('studio-edited-A1')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('studio-pending')).toHaveTextContent('1 pending change'));
   }, 60_000);
+
 
   it('opens the add menu: the Site Master column is on (it is not part of the draft); task, milestone and gate are off while the structure is locked', async () => {
     const u = userEvent.setup();
