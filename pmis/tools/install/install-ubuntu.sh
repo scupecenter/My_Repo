@@ -181,7 +181,7 @@ command -v openssl >/dev/null || apt-get install -y -qq openssl
 PREV_SERVER_NAME='' PREV_HTTPS_PORT='' PREV_HTTP_PORT='' PREV_CERT_PATH='' PREV_KEY_PATH='' PREV_DB_NAME='' PREV_DB_PORT=''
 PREV_DB_PASSWORD='' PREV_API_PORT='' PREV_LOG_HMAC_KEY='' PREV_TOTP_ENC_KEY='' PREV_FILE_ENC_KEY='' PREV_PMIS_CONTEXT_KEY=''
 PREV_STORAGE_MODE='' PREV_STORAGE_DIR='' PREV_MINIO_PORT='' PREV_MINIO_DIR='' PREV_S3_ACCESS_KEY='' PREV_S3_SECRET_KEY='' PREV_MINIO_ROOT_PASSWORD=''
-PREV_TLS_MODE='' PREV_LE_NAME='' PREV_CSP_MODE=''
+PREV_TLS_MODE='' PREV_LE_NAME='' PREV_CSP_MODE='' PREV_HSTS_INCLUDE_SUBDOMAINS=''
 if [[ -r $CONF_DIR/install.conf ]]; then
   # shellcheck disable=SC1091
   . "$CONF_DIR/install.conf"
@@ -417,9 +417,34 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq curl ca-certificates gnupg lsb-release git python3 nginx openssl
 
-if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 22 )); then
-  say "Installing Node.js 22 LTS"
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 24 )); then
+  # Node.js 24 LTS, the major CI tests (NODE_VERSION in .github/workflows/ci.yml), from the NodeSource apt
+  # repository. No downloaded script is run as root: the repository signing key is fetched, its fingerprint
+  # must equal the pinned one below, and apt then verifies every package against that key (signed-by).
+  say "Installing Node.js 24 LTS (NodeSource signed repository)"
+  NODE_ARCH=$(dpkg --print-architecture)
+  case $NODE_ARCH in amd64|arm64) ;; *) die "NodeSource has no Node.js package for architecture $NODE_ARCH (amd64 and arm64 only). Install Node.js 24 by hand and run this installer again." ;; esac
+  NODE_KEY_TMP=$(mktemp)
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "$NODE_KEY_TMP"
+  NODE_KEY_FPR=$(gpg --batch --show-keys --with-colons "$NODE_KEY_TMP" | awk -F: '$1 == "fpr" { print $10; exit }')
+  if [[ $NODE_KEY_FPR != 6F71F525282841EEDAF851B42F59B5F99B1BE0B4 ]]; then
+    rm -f "$NODE_KEY_TMP"
+    die "The NodeSource signing key fingerprint is ${NODE_KEY_FPR:-unreadable}, not the pinned 6F71F525282841EEDAF851B42F59B5F99B1BE0B4. Nothing was installed from it."
+  fi
+  install -d /usr/share/keyrings
+  gpg --batch --yes --dearmor -o /usr/share/keyrings/nodesource.gpg "$NODE_KEY_TMP"
+  chmod 644 /usr/share/keyrings/nodesource.gpg
+  rm -f "$NODE_KEY_TMP" /etc/apt/sources.list.d/nodesource.list
+  cat > /etc/apt/sources.list.d/nodesource.sources <<NODE_EOF
+Types: deb
+URIs: https://deb.nodesource.com/node_24.x
+Suites: nodistro
+Components: main
+Architectures: $NODE_ARCH
+Signed-By: /usr/share/keyrings/nodesource.gpg
+NODE_EOF
+  printf 'Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 600\n' > /etc/apt/preferences.d/nodejs
+  apt-get update -qq
   apt-get install -y -qq nodejs
 fi
 echo "Node $(node -v), npm $(npm -v)"
@@ -641,9 +666,13 @@ TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
 # could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits (PMIS_IMPORT_*) are kept
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
-KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/pmis.env" || true )
+KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES|PDF_CHROMIUM_PATH|PDF_CHROMIUM_NO_SANDBOX)=' "$CONF_DIR/pmis.env" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
+# The PDF Chromium sandbox stays on unless the operator explicitly set PDF_CHROMIUM_NO_SANDBOX=1 in pmis.env
+# (only for a host that runs the API as root); the explicit choice above is kept, the default is written as 0.
+grep -q '^PDF_CHROMIUM_NO_SANDBOX=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
+}PDF_CHROMIUM_NO_SANDBOX=0"
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
 # they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
 MAIL_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$CONF_DIR/pmis.env" || true )
@@ -656,6 +685,17 @@ SMTP_PASS=
 SMTP_FROM="
 ANCHOR_DIR=$( [[ -r $CONF_DIR/pmis.env ]] && sed -n 's/^LOG_ANCHOR_DIR=//p' "$CONF_DIR/pmis.env" || true )
 ANCHOR_DIR=${ANCHOR_DIR:-/var/lib/gsdn-pmis/log-anchors}
+# SEC-3: Content-Security-Policy mode. enforce (default on a fresh server) blocks what the policy does not allow;
+# report-only only logs violations to the API; off sends nothing. Choose with CSP_MODE on the command line; the
+# choice is kept in install.conf, so an upgrade keeps the mode the server already had.
+CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
+case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
+# HSTS covers subdomains by default. A server whose subdomains cannot all serve HTTPS opts out once with
+# HSTS_INCLUDE_SUBDOMAINS=off; the choice is kept in install.conf like CSP_MODE.
+HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-${PREV_HSTS_INCLUDE_SUBDOMAINS:-on}}
+case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must be on or off (got: $HSTS_INCLUDE_SUBDOMAINS)" ;; esac
+HSTS_VALUE="max-age=31536000"
+[[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
 service_dir "$ANCHOR_DIR" 750
 umask 027
 cat > "$CONF_DIR/pmis.env" <<EOF
@@ -689,6 +729,7 @@ PREV_MINIO_DIR='${MINIO_DIR:-}'
 PREV_TLS_MODE='$SAVED_TLS_MODE'
 PREV_LE_NAME='$SAVED_LE_NAME'
 PREV_CSP_MODE='$CSP_MODE'
+PREV_HSTS_INCLUDE_SUBDOMAINS='$HSTS_INCLUDE_SUBDOMAINS'
 EOF
 umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/pmis.env"; chmod 640 "$CONF_DIR/pmis.env"; chmod 600 "$CONF_DIR/install.conf"
@@ -816,11 +857,10 @@ esac
 
 # ---------------------------------------------------------------- nginx
 say "Configuring nginx"
-# SEC-3: Content-Security-Policy. enforce (default on a fresh server) blocks what the policy does not allow. report-only only logs violations to the API.
-# off sends nothing. Choose with CSP_MODE=report-only (or off) on the command line; the choice is kept in install.conf, so an upgrade keeps the mode the server already had.
-CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
-case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
-CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
+# SEC-3: Content-Security-Policy (mode resolved above, before install.conf is written). Style elements may only
+# come from this server (style-src-elem); inline style attributes stay allowed (style-src-attr) because React
+# sets dynamic widths and colours as style attributes and a nonce or hash cannot cover those.
+CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
   report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
   enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
@@ -846,7 +886,7 @@ if [[ -n "${TILES_DIR:-}" ]]; then
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -886,7 +926,7 @@ server {
   add_header X-Content-Type-Options nosniff always;
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
-  add_header Strict-Transport-Security "max-age=31536000" always;
+  add_header Strict-Transport-Security "$HSTS_VALUE" always;
   $CSP_DIRECTIVE
 
   # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
@@ -940,7 +980,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -949,7 +989,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -958,7 +998,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -967,7 +1007,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -976,7 +1016,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
   }
   location / { try_files \$uri /index.html; }
