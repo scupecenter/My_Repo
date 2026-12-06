@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS public.mail_inbound_attachments (
 CREATE INDEX IF NOT EXISTS mail_inbound_messages_address_idx ON public.mail_inbound_messages (address_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS mail_inbound_attachments_message_idx ON public.mail_inbound_attachments (message_id);
 
+REVOKE ALL ON public.mail_inbound_addresses, public.mail_inbound_messages, public.mail_inbound_attachments FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.mail_inbound_addresses, public.mail_inbound_messages, public.mail_inbound_attachments TO pmis_definer;
 
 -- The addresses a System Admin manages (the token is never returned: the API holds it only at creation or rotation).
