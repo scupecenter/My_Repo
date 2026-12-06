@@ -1365,7 +1365,10 @@
     "load_more": "عرض المزيد",
     "title_page": "الإسنادات",
     "subtitle": "من يحمل أي دور. اختر دورًا، حدد عدة أشخاص، عاين ثم أكّد.",
-    "select_row": "تحديد الصف"
+    "select_row": "تحديد الصف",
+    "unknown_title": "{{count}} مفتاح وحدة في التعيينات الحالية لا يطابق أي وحدة",
+    "unknown_note": "لا تمنح هذه المفاتيح شيئا. صحّحها بالتحديث الجماعي، ولا يتغير شيء تلقائيا.",
+    "unknown_counts": "{{assignments}} تعيين، {{users}} شخص"
   },
   "mfa": {
     "title": "اشتراط المصادقة الثنائية",
@@ -1774,7 +1777,8 @@
     "section_data_training": "وضع التدريب",
     "section_data_schedules": "الجدولة",
     "section_data_file-limits": "حدود الملفات والتصدير",
-    "section_registers_link-health": "صحة الروابط"
+    "section_registers_link-health": "صحة الروابط",
+    "section_registers_final-check": "الفحص النهائي"
   },
   "scopeMatch": {
     "title": "مطابقة الفريق والنطاق (المشتريات)",
@@ -5964,6 +5968,13 @@
     "health_show_healthy": "بلا روابط مكسورة",
     "health_add": "أضف الربط في",
     "health_none": "لا يوجد ربط مطابق.",
+    "final_title": "الفحص النهائي للروابط",
+    "final_hint": "للقراءة فقط. لا يتغير شيء من هذه الصفحة.",
+    "final_orphans": "روابط فيها سجلات مكسورة: {{n}}",
+    "final_on_broken": "روابط فحص الحفظ فيها مفعّل وما زالت فيها سجلات مكسورة: {{n}}",
+    "final_ready": "روابط فحص الحفظ فيها متوقف ولا سجل مكسور فيها ويمكن تفعيله: {{n}}",
+    "final_unlinked": "سجلات بلا أي ربط: {{n}}",
+    "final_script": "التقرير الكامل، ويشمل الحقول النصية التي تشبه الروابط وحارس الرؤية:",
     "health_failed": "تعذر تحميل سلامة الروابط.",
     "health_rows": "{{with}} من {{rows}} سجل له رابط"
   },

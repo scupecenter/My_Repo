@@ -249,7 +249,7 @@ describe('hybrid mode list', () => {
       // contract 0.4.0: regions, roles, permission profiles, assignments, delegations
       'GET /regions', 'GET /roles', 'POST /roles', 'GET /roles/:id', 'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests', 'GET /access-requests/texts', 'PUT /access-requests/texts', 'GET /access-requests', 'POST /access-requests/:id/decision', 'GET /permissions/unopenable-modules',
       'GET /permission-profiles', 'POST /permission-profiles', 'GET /permission-profiles/:id', 'PUT /permission-profiles/:id',
-      'GET /users/:id/assignments', 'GET /assignments', 'POST /assignments/bulk-assign', 'POST /assignments/bulk-update', 'POST /assignments/bulk-end', 'POST /assignments/copy',
+      'GET /users/:id/assignments', 'GET /assignments', 'GET /assignments/unknown-modules', 'POST /assignments/bulk-assign', 'POST /assignments/bulk-update', 'POST /assignments/bulk-end', 'POST /assignments/copy',
       'GET /delegations', 'POST /delegations', 'POST /delegations/:id/revoke',
       // contract 0.4.1: Site Register, tasks, approvals
       'GET /sites', 'GET /sites/:id', 'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft',

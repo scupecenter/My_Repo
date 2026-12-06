@@ -3428,6 +3428,35 @@ paths:
                       items: { type: array, items: { $ref: '#/components/schemas/Assignment' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /assignments/unknown-modules:
+    get:
+      tags: [assignments]
+      operationId: listUnknownAssignmentModules
+      summary: Module keys of current assignments that name no module (read only)
+      description: |
+        Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+        of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+      responses:
+        '200':
+          description: The keys, possibly none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [module_key, assignments, users]
+                      properties:
+                        module_key: {type: string}
+                        assignments: {type: integer}
+                        users: {type: integer}
+                  total: {type: integer}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /assignments/bulk-assign:
     post:
       tags: [assignments]
@@ -36487,6 +36516,25 @@ components:
           max: { type: number }
           default_green: { type: number, description: 'The suggested green (not stored).' }
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
+    LinkDeriveRule:
+      type: object
+      required: [register_key, field, from_field, to_field]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, description: 'The register that holds the link.'}
+        field: {type: string, description: 'The link field of that register.'}
+        from_field: {type: string, description: 'The field of the linked record that is copied.'}
+        to_field: {type: string, description: 'The field of the record that holds the link, filled when empty.'}
+        enabled: {type: boolean, description: 'Default true. A rule is switched off, never removed.'}
+    LinkDerive:
+      description: '0.15.857. The setting registers.link_derive (default no rule).'
+      type: object
+      required: [version, rules]
+      properties:
+        version: {type: integer, minimum: 0}
+        rules: {type: array, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     WeatherConfigInput:
       type: object
       required: [enabled, provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c]
@@ -36545,25 +36593,6 @@ components:
               provider: { type: string, enum: [open_meteo, met_no] }
               fetched_at: { type: string, format: date-time }
               days: { type: array, items: { $ref: '#/components/schemas/WeatherDay' } }
-    LinkDeriveRule:
-      type: object
-      required: [register_key, field, from_field, to_field]
-      additionalProperties: false
-      properties:
-        register_key: {type: string, description: 'The register that holds the link.'}
-        field: {type: string, description: 'The link field of that register.'}
-        from_field: {type: string, description: 'The field of the linked record that is copied.'}
-        to_field: {type: string, description: 'The field of the record that holds the link, filled when empty.'}
-        enabled: {type: boolean, description: 'Default true. A rule is switched off, never removed.'}
-    LinkDerive:
-      description: '0.15.857. The setting registers.link_derive (default no rule).'
-      type: object
-      required: [version, rules]
-      properties:
-        version: {type: integer, minimum: 0}
-        rules: {type: array, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]

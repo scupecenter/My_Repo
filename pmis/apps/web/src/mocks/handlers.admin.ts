@@ -162,6 +162,8 @@ export const adminHandlers = [
   }),
 
   // ------------------------------------------------------------------ assignments
+  // Gap 33: the demo data names only real modules, so the list is empty.
+  http.get(`${B}/assignments/unknown-modules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], total: 0 }); }),
   http.get(`${B}/assignments`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url).searchParams, role = u.get('role_id'), user = u.get('user_id'), ended = u.get('include_ended') === 'true';
