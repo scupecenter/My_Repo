@@ -5224,7 +5224,7 @@ export interface paths {
         };
         /**
          * Preview the merge of a duplicate contractor (read only)
-         * @description 0.15.3151. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. 403 `action_forbidden` unless the caller may merge (`merge_allowed`).
+         * @description 0.15.3151. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. System Admin (`admin.settings` edit); 403 `action_forbidden` otherwise.
          */
         get: operations["getContractorMergePreview"];
         put?: never;

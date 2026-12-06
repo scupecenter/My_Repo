@@ -435,7 +435,7 @@ describe('hybrid mode list', () => {
       'PUT /registers/:key/fields/:code/default', 'PUT /registers/:key/fields/:code/prefill-from-last', 'DELETE /registers/:key/fields/:code', 'POST /registers/:key/sections', 'PATCH /registers/:key/sections/:id',
       'DELETE /registers/:key/sections/:id', 'PATCH /registers/:key', 'POST /registers/:key/records/:id/transfer', 'POST /registers/:key/records/:id/lock', 'DELETE /registers/:key/records/:id/lock',
       'POST /registers/:key/columns/:field/lock', 'DELETE /registers/:key/columns/:field/lock', 'GET /search', 'POST /search/site-ids', 'GET /settings/site-merge/preview',
-      // contract 0.15.3151 (7221): the merge of a duplicate contractor
+      // contract 0.15.3151 (8460): the merge of a duplicate contractor
       'POST /settings/site-merge', 'GET /settings/contractor-merge/preview', 'POST /settings/contractor-merge', 'GET /settings/contractor-merge/log', 'GET /settings/gecol-order-warnings',
       'PUT /settings/gecol-order-warnings', 'GET /settings/derive-rules', 'PUT /settings/derive-rules', 'GET /settings/structural-freeze', 'PUT /settings/structural-freeze',
       'POST /settings/structural-freeze/lift', 'GET /site-master/sections', 'GET /site-master/:menu/rows', 'PATCH /site-master/columns/:ord/sections', 'GET /site-master/columns',

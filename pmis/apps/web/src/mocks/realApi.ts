@@ -742,7 +742,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
-  // Contract 0.15.3151 (migration 7221): the merge of a duplicate contractor.
+  // Contract 0.15.3151 (migration 8460): the merge of a duplicate contractor.
   ['get', '/settings/contractor-merge/preview'],
   ['post', '/settings/contractor-merge'],
   ['get', '/settings/contractor-merge/log'],

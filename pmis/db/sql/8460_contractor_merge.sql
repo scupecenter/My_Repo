@@ -1,4 +1,4 @@
--- 7221 (data intake, contractor merge, contract 0.15.3151): merge a duplicate contractor into the one that stays, the way 0823 does for sites. Depends on 0930 (entity aliases) and 0823 (site merge gate).
+-- 8460 (data intake, contractor merge, contract 0.15.3151): merge a duplicate contractor into the one that stays, the way 0823 does for sites. Depends on 0930 (entity aliases) and 0823 (site merge gate).
 --
 -- Nothing is deleted. The duplicate contractor is hidden (is_active = false) and points at the one that stays (merged_into_party_id, merged_at, merged_by); its row and name stay,
 -- so old references keep resolving. Every column that references external_parties(id) is found from the database catalog (contractor_merge_refs), so a register added later is
@@ -13,7 +13,7 @@
 ALTER TABLE external_parties ADD COLUMN IF NOT EXISTS merged_into_party_id uuid REFERENCES external_parties (id);
 ALTER TABLE external_parties ADD COLUMN IF NOT EXISTS merged_at timestamptz;
 ALTER TABLE external_parties ADD COLUMN IF NOT EXISTS merged_by uuid;
-COMMENT ON COLUMN external_parties.merged_into_party_id IS '7221: the contractor this duplicate was merged into (the row is hidden, never deleted).';
+COMMENT ON COLUMN external_parties.merged_into_party_id IS '8460: the contractor this duplicate was merged into (the row is hidden, never deleted).';
 
 -- Every column that references external_parties(id): table, column, and whether a unique key holds that column alone (one row per contractor).
 CREATE OR REPLACE FUNCTION contractor_merge_refs() RETURNS TABLE (tbl text, col text, one_per_party boolean)

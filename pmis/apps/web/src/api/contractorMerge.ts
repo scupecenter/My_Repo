@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import type { components } from './schema';
 
-/** Contract 0.15.3151 (migration 7221): merge a duplicate contractor into the one that stays (Settings > Imports). Same door and setting as the site merge. */
+/** Contract 0.15.3151 (migration 8460): merge a duplicate contractor into the one that stays (Settings > Imports). Same door and setting as the site merge. */
 export type ContractorMergePreview = components['schemas']['ContractorMergePreview'];
 export type ContractorMergeResult = components['schemas']['ContractorMergeResult'];
 export type ContractorMergeLog = components['schemas']['ContractorMergeLog'];
