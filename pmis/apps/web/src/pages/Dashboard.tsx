@@ -11,6 +11,7 @@ import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
 import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
+import { useDashboardViewDefaults } from "@/api/settings";
 import { useDashPrefs } from "@/lib/dashPrefs";
 import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
@@ -684,12 +685,18 @@ export function Dashboard() {
   const psByPhase = useProjectStatusByPhase(q, !!d);
   const [exporting, setExporting] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [format, setFormat] = useState<ExportFormat>(() => (loadPref<string>("dash.exportFormat", "xlsx") === "csv" ? "csv" : "xlsx"));
+  const viewDefaults = useDashboardViewDefaults();
+  // the user's own remembered choice overrides the server-wide default (Settings, Dashboard, view defaults)
+  const [ownFormat, setOwnFormat] = useState<ExportFormat | null>(() => { const v = loadPref<string | null>("dash.exportFormat", null); return v === "csv" || v === "xlsx" ? v : null; });
+  const format: ExportFormat = ownFormat ?? (viewDefaults.data?.export_format === "csv" ? "csv" : "xlsx");
+  const setFormat = (f: ExportFormat) => setOwnFormat(f);
   const [shareOpen, setShareOpen] = useState(false);
   // the collapsed blocks of this user ("*" = all blocks, "!code" = one block opened again after "collapse all")
   const ckey = collapsedKey(userId);
   const [ownCollapsed, setOwnCollapsed] = useState<{ key: string; list: string[] } | null>(null);
-  const collapsed: string[] = ownCollapsed && ownCollapsed.key === ckey ? ownCollapsed.list : loadPref<string[]>(ckey, []);
+  // no own choice yet: the server-wide default applies (Settings, Dashboard, view defaults)
+  const ownList = ownCollapsed && ownCollapsed.key === ckey ? ownCollapsed.list : loadPref<string[] | null>(ckey, null);
+  const collapsed: string[] = ownList ?? (viewDefaults.data?.collapse === "closed" ? ["*"] : []);
   const setCollapsedSaved = (next: string[]) => { setOwnCollapsed({ key: ckey, list: next }); savePref(ckey, next); };
   const isCollapsed = (code: string) => collapsed.includes(code) || (collapsed.includes("*") && !collapsed.includes(`!${code}`));
   const toggleBlock = (code: string) => {
