@@ -13,7 +13,7 @@ import { DbService } from '../db/db.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
-import { formData, renderForm } from './render';
+import { RenderLimitError, formData, renderForm } from './render';
 import { checkTemplate, sanitizeHtml } from './sanitize';
 
 export const ARCHIVE_SCREEN = 'library-archive';
@@ -197,13 +197,23 @@ export class LibraryMenuService {
     return id;
   }
 
+  /** Rendering is bounded (render.ts); a template or filled copy over a bound is a 422, never a hung request. */
+  private render(html: string, data: Record<string, unknown>, bindings: Record<string, string>) {
+    try {
+      return renderForm(html, formData(data, bindings));
+    } catch (e) {
+      if (e instanceof RenderLimitError) throw new ProblemException(422, 'template_too_large', { detail: e.message });
+      throw e;
+    }
+  }
+
   /** POST /library/forms/{id}/preview: filled with the site data, no number taken. */
   async preview(templateId: string, raw: unknown) {
     const id = this.templateId(templateId);
     const b = parse(siteBody, raw);
     const r = await this.one<{ data: Record<string, unknown>; html: string; bindings: Record<string, string>; task_id: string | null }>(
       Prisma.sql`SELECT lib_preview(${id}::uuid, ${b.site_id}::uuid) AS j`);
-    const out = renderForm(r.html, formData(r.data, r.bindings));
+    const out = this.render(r.html, r.data, r.bindings);
     // the filled copy goes through the allow-list again (the template was checked on save; the data is escaped by the renderer)
     const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
     return { html: sanitizeHtml(out.html).html, task_id: r.task_id ?? null, warnings: [...out.missing, ...asb] };
@@ -215,7 +225,7 @@ export class LibraryMenuService {
     const b = parse(generateBody, raw);
     const g = await this.one<{ id: string; data: Record<string, unknown>; html: string; bindings: Record<string, string> }>(
       Prisma.sql`SELECT lib_generate(${id}::uuid, ${b.site_id}::uuid, ${b.remarks ?? null}::text) AS j`);
-    const out = renderForm(g.html, formData(g.data, g.bindings));
+    const out = this.render(g.html, g.data, g.bindings);
     const doc = await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_attach(${g.id}::uuid, ${sanitizeHtml(out.html).html}::text) AS j`);
     const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
     return { ...doc, warnings: [...out.missing, ...asb] };
