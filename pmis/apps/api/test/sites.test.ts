@@ -161,11 +161,13 @@ describe('streams (owner decision 2026-10-29)', () => {
     const all = await admin.api.call('get', `/sites?q=${s.code}`);
     const item = all.body.items[0];
     const byCode = Object.fromEntries(item.streams.map((x: { code: string }) => [x.code, x]));
-    expect(item.streams.map((x: { code: string }) => x.code)).toEqual(['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE']);
+    expect(item.streams.map((x: { code: string }) => x.code)).toEqual(['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE', 'DISMANTLE']);
     expect(byCode.DESIGN_ACQ).toMatchObject({ state: 'done', current_stage: null, milestone_date: '2026-03-02', done_tasks: 1, total_tasks: 1 });
     expect(byCode.CW).toMatchObject({ state: 'in_progress', current_stage: 'MS2', done_tasks: 0, total_tasks: 3, late_count: 1, milestone_date: null });
     expect(byCode.TE).toMatchObject({ state: 'not_started', current_stage: 'MS5', total_tasks: 1 });
     expect(byCode.CLOSURE).toMatchObject({ state: 'na' });
+    expect(byCode.DISMANTLE).toMatchObject({ state: 'na', name_en: 'Dismantle', name_ar: 'الفك', sort_order: 99, done_tasks: 0, total_tasks: 0 });
+    expect(item.dismantle).toBeUndefined(); // no Dismantle record: the key is absent
     expect(byCode.CW.name_en).toBe('Civil Works');
     expect(byCode.CW.name_ar).toBeTruthy();
 
@@ -191,7 +193,7 @@ describe('streams (owner decision 2026-10-29)', () => {
     expect(grid.body.stages.map((x: { code: string }) => x.code)).toEqual(['MS2', 'MS3', 'MS4']);
     expect(grid.body.stages[0].stream_code).toBe('CW');
     expect(grid.body.stages[0].tasks.map((t: { task_code: string }) => t.task_code)).toEqual(['B1', 'B2', 'B3']);
-    expect(grid.body.streams.map((x: { code: string }) => x.code)).toEqual(['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE']);
+    expect(grid.body.streams.map((x: { code: string }) => x.code)).toEqual(['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE', 'DISMANTLE']);
     expect((await admin.api.call('get', `/sites/${s.id}/tasks?stream=NOPE`)).status).toBe(422);
     const full = await admin.api.call('get', `/sites/${s.id}/tasks`);
     expect(full.body.stages).toHaveLength(10);
@@ -206,7 +208,7 @@ describe('streams (owner decision 2026-10-29)', () => {
     const w = await db.query(`INSERT INTO workflow_definitions (version, status, effective_from, reason) VALUES ((SELECT max(version) + 1 FROM workflow_definitions), 'draft', current_date, 'test') RETURNING id`);
     try {
       const streams = await db.query('SELECT code FROM workflow_streams WHERE workflow_id = $1 ORDER BY sort_order', [w.rows[0].id]);
-      expect(streams.rows.map((r) => r.code)).toEqual(['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE']);
+      expect(streams.rows.map((r) => r.code)).toEqual(['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE', 'DISMANTLE']);
       const st = await db.query(`INSERT INTO stage_definitions (workflow_id, code, seq, name_en, milestone_name) VALUES ($1, 'MS3', 3, 'CW Completion', 'CW Completion') RETURNING stream_code`, [w.rows[0].id]);
       expect(st.rows[0].stream_code).toBe('CW');
       void v1;
@@ -244,7 +246,7 @@ describe('GET /sites/{id} and the task grid', () => {
     expect(b.pipeline.find((n: { code: string }) => n.code === 'G4').state).toBe('locked');
     expect(b.cluster_progress).toMatchObject({ cluster_code: `CL-${PREFIX}`, sites_total: 2, sites_at_te_pac: 1, kpi_acceptance_date: '2026-06-01' });
     expect(b.counts).toEqual({ open_snags: 0, open_issues: 0, documents_missing: 0 });
-    expect(b.streams).toHaveLength(4);
+    expect(b.streams).toHaveLength(5);
     expect(b.current_milestone).toBe('MS1');
     expect(b.next_milestone).toBe('MS2');
     // 0131: the stored columns (Master FX / FY, the Site Master grid and its milestone filter) hold the same values
