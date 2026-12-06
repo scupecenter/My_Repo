@@ -65,6 +65,18 @@ export const useMediaItems = (f: MediaFilter) =>
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 
+/** N-085: the newest image of each record of a register (one call, up to 200 images, the gallery's own visibility), by record id. Off unless the board option is on. */
+export const useRegisterCovers = (registerKey: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['media-covers', registerKey], enabled, staleTime: 60_000, retry: false,
+    queryFn: async () => {
+      const r = await api.get<{ items: MediaItem[] }>('/media/items', { query: { register_key: registerKey, limit: 200 } });
+      const by = new Map<string, MediaItem>();
+      for (const it of r.items) { const id = (it.link as Record<string, unknown>).record_id; if (typeof id === 'string' && it.has_thumbnail && !by.has(id)) by.set(id, it); }
+      return by;
+    },
+  });
+
 /** A page asks for up to a page-size of thumbnails at once; each one holds a database transaction while it is made, so they go through a short queue (2 at a time) and never starve the list request. */
 const MAX_THUMBS = 2;
 let running = 0;

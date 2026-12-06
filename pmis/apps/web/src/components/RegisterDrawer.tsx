@@ -176,7 +176,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     const base = record?.data ?? (copyOf ? copyData(rawDef, copyOf) : defaultsFor(rawDef.register_key, rawDef));
     const remark = shortageSp.get('remark');
     const withLink = linkTo && linkField ? { ...base, [linkField]: linkTo } : base;
-    return fromShortage && remark ? { ...withLink, remark: remark.slice(0, 500) } : withLink;
+    const withRemark = fromShortage && remark ? { ...withLink, remark: remark.slice(0, 500) } : withLink;
+    // N-085: the + of a board column opens a new record with that status (`quick=code~value`, a list field only)
+    const [qCode, ...qRest] = (!record && !copyOf ? shortageSp.get('quick') ?? '' : '').split('~');
+    const qField = qCode ? rawDef.fields.find((f) => f.code === qCode && f.type === 'list' && !f.read_only) : undefined;
+    return qField && qRest.length ? { ...withRemark, [qField.code]: qRest.join('~') } : withRemark;
   });
   // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);

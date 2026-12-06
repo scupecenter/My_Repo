@@ -4,6 +4,8 @@ import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { useMediaThumb, useRegisterCovers, type MediaItem } from '@/api/media';
 import { BoardGrid, type BoardColumn } from '@/components/Board';
 import { CalendarGrid } from '@/components/CalendarGrid';
 import { INLINE_TYPES } from '@/components/GridCellEditor';
@@ -181,6 +183,13 @@ export type RegisterLane = 'none' | 'region' | 'type';
  * the order of its list (values outside the list and "Not set" after them), or one per approval state. Swimlanes by region or by record type.
  * Read only, as the Site Master board: a card opens the record, and a record moves only through its own form and actions.
  */
+/** N-085: the cover of a board card, a small thumbnail of the newest image of the record (the same thumbnail route and visibility as the Media gallery). */
+function CardCover({ item }: { item: MediaItem }) {
+  const q = useMediaThumb(item, 'small');
+  if (!q.data) return null;
+  return <img src={q.data} alt="" loading="lazy" data-testid={`board-cover-${item.id}`} className="mb-1 h-16 w-full rounded object-cover" />;
+}
+
 export function RegisterBoard({ def, records, by, lane, regionName, onOpen, partial, admin, onMove, onRefused, onPreview, size = 'md' }: {
   def: RegisterDefinition; records: RegisterRecord[]; by: string; lane: RegisterLane;
   regionName: (id: number | null | undefined) => string; onOpen: (id: string) => void;
@@ -221,6 +230,14 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
   const laneName = (l: string) => (lane === 'region' ? (l ? regionName(Number(l)) : t('regviews.no_region')) : lane === 'type' ? (l ? t(`regTypes.${def.register_key}.${l}`, { defaultValue: l.toUpperCase() }) : t('regviews.not_set')) : t('regviews.all_records'));
   const cells = new Map<string, RegisterRecord[]>();
   for (const r of records) { const k = `${keys.get(raw(r)) ?? ''}|${laneKey.get(laneOf(r))}`; const a = cells.get(k); if (a) a.push(r); else cells.set(k, [r]); }
+  // N-085: column totals (the first listed number field) and the + of a column (a list field only)
+  const totalField = numericFields(def).find((f) => f.in_list);
+  const totals: Record<string, string> = {};
+  if (totalField) for (const x of values) { const k = keys.get(x.v)!; totals[k] = `${fieldLabel(totalField, lang)}: ${records.filter((r) => raw(r) === x.v).reduce((n, r) => n + (Number(r.data[totalField.code]) || 0), 0).toLocaleString(lang, { maximumFractionDigits: 2 })}`; }
+  const coverOn = useUiFeatures().board.cover_image;
+  const covers = useRegisterCovers(def.register_key, coverOn).data;
+  const [, setBoardSp] = useSearchParams();
+  const addTo = (k: string) => { const v = valueOfKey(k); if (!field || v === undefined || v === '') return; setBoardSp((p) => { const n = new URLSearchParams(p); n.set('record', 'new'); n.set('quick', `${field.code}~${v}`); return n; }); };
   const columns: BoardColumn[] = values.map((x) => ({ key: keys.get(x.v)!, name: x.name, count: records.filter((r) => raw(r) === x.v).length }));
   const valueOfKey = (k: string): string | undefined => values.find((x) => keys.get(x.v) === k)?.v;
   /** why a card may not go to this column (null = it may); the server still has the last word */
@@ -246,7 +263,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
         {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-board-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
         <span className="ms-auto text-xs text-mute" data-testid="register-board-note">{onMove && field ? t('regviews.board_drag_note') : t('regviews.board_read_only')}</span>
       </div>
-      <BoardGrid<RegisterRecord> size={size} testid="register-board-scroll" emptyTestid="register-board-empty" empty={t('registers.empty')} total={records.length} showLanes={lane !== 'none'}
+      <BoardGrid<RegisterRecord> size={size} foldKey={`register.${def.register_key}.${groupBy}`} totals={totals} {...(field && field.type === 'list' ? { onAdd: addTo } : {})} testid="register-board-scroll" emptyTestid="register-board-empty" empty={t('registers.empty')} total={records.length} showLanes={lane !== 'none'}
         columns={columns} lanes={laneIds.map((l) => ({ key: laneKey.get(l)!, name: laneName(l), count: records.filter((r) => laneOf(r) === l).length }))}
         label={(c, l) => `${c.name} · ${l.name}`}
         {...(onMove ? {
@@ -276,6 +293,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
               {...(onPreview ? { onKeyDown: (e: KeyboardEvent) => { if (e.key === ' ') { e.preventDefault(); onPreview(r.id); } }, onKeyUp: (e: KeyboardEvent) => { if (e.key === ' ') e.preventDefault(); } } : {})}
               className={`block w-full rounded-md border border-line bg-card ${size === 'sm' ? 'p-1 text-xs' : size === 'lg' ? 'p-3 text-base' : 'p-2 text-sm'} text-start hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
               aria-label={t('regviews.card', { code: r.site_code ?? '', title: tt })}>
+              {coverOn && covers?.get(r.id) && <CardCover item={covers.get(r.id)!} />}
               <div className="flex items-baseline gap-2">{r.site_code && <b className="mono" dir="ltr">{r.site_code}</b>}<span className="truncate">{tt}</span></div>
               <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-mute">
                 {r.region_id ? <span>{regionName(r.region_id as number)}</span> : null}
