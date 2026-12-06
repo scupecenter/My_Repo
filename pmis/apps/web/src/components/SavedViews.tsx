@@ -1,3 +1,4 @@
+import { Bookmark, ChevronLeft, ChevronRight, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { Bookmark, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { UNDO_MS } from '@/lib/optimistic';
 import { useEffect, useRef, useState } from 'react';
@@ -5,6 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useGroups, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
+import { useUiFeatures } from '@/api/uiFeatures';
 import type { UserPickerItem } from '@/api/types';
 import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
 import { loadPref, savePref } from '@/lib/localPref';
@@ -193,7 +195,25 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
  */
 function ViewTabs({ screen, cur, items, onPick }: { screen: string; cur: string; items: SavedView[]; onPick: (id: string) => void }) {
   const { t } = useTranslation();
-  const tabs = [{ id: '', label: t('savedViews.default'), title: '' }, ...items.filter((v) => v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.shared ? t('savedViews.shared_mark') : '' })), ...items.filter((v) => !v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.owner.display_name }))];
+  const pills = useUiFeatures().view_pills.enabled;
+  const orderKey = `pmis.viewpills.${screen}`;
+  const [order, setOrder] = useState<string[]>(() => loadPref<string[]>(orderKey, []));
+  const rawTabs = [{ id: '', label: t('savedViews.default'), title: '' }, ...items.filter((v) => v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.shared ? t('savedViews.shared_mark') : '' })), ...items.filter((v) => !v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.owner.display_name }))];
+  // N-079: with pills on, each person orders the tabs; the default tab stays first and a view not yet ordered keeps its place at the end
+  const tabs = pills
+    ? [rawTabs[0]!, ...[...rawTabs.slice(1)].sort((a, b) => { const ia = order.indexOf(a.id), ib = order.indexOf(b.id); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); })]
+    : rawTabs;
+  const shift = (dir: -1 | 1) => {
+    const ids = tabs.slice(1).map((x) => x.id);
+    const at = ids.indexOf(cur);
+    const to = at + dir;
+    if (at < 0 || to < 0 || to >= ids.length) return;
+    [ids[at], ids[to]] = [ids[to]!, ids[at]!];
+    setOrder(ids);
+    savePref(orderKey, ids);
+  };
+  const selIdx = tabs.findIndex((x) => x.id === cur);
+  const rtlNow = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
   const move = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const rtl = document.documentElement.dir === 'rtl';
     const at = tabs.findIndex((x) => x.id === cur);
@@ -209,10 +229,16 @@ function ViewTabs({ screen, cur, items, onPick }: { screen: string; cur: string;
       {tabs.map((x) => (
         <button key={x.id || 'default'} type="button" role="tab" aria-selected={cur === x.id} tabIndex={cur === x.id ? 0 : -1} title={x.title || undefined}
           data-testid={`views-tab-${screen}-${x.id || 'default'}`} onClick={() => onPick(x.id)}
-          className={`transition-colors motion-reduce:transition-none whitespace-nowrap rounded-md border px-3 py-1 text-sm ${cur === x.id ? 'border-accent bg-accentSoft font-semibold text-accentText' : 'border-line text-mute hover:border-mute hover:text-ink'}`}>
+          className={`transition-colors motion-reduce:transition-none whitespace-nowrap ${pills ? 'rounded-full' : 'rounded-md'} border px-3 py-1 text-sm ${cur === x.id ? 'border-accent bg-accentSoft font-semibold text-accentText' : 'border-line text-mute hover:border-mute hover:text-ink'}`}>
           {x.label}
         </button>
       ))}
+      {pills && selIdx > 0 && (
+        <>
+          <button type="button" className="btn px-1" data-testid="views-pill-earlier" aria-label={t('savedViews.pill_earlier')} title={t('savedViews.pill_earlier')} disabled={selIdx <= 1} onClick={() => shift(-1)}><ChevronLeft size={14} aria-hidden className={rtlNow ? 'rotate-180' : ''} /></button>
+          <button type="button" className="btn px-1" data-testid="views-pill-later" aria-label={t('savedViews.pill_later')} title={t('savedViews.pill_later')} disabled={selIdx >= tabs.length - 1} onClick={() => shift(1)}><ChevronRight size={14} aria-hidden className={rtlNow ? 'rotate-180' : ''} /></button>
+        </>
+      )}
     </div>
   );
 }
