@@ -48,6 +48,8 @@ import { BottomTabBar } from './BottomTabBar';
 import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
 import { useToast } from './Toast';
+import { useStateKindColours } from '@/api/settings';
+import { applyKindColours } from '@/lib/stateKinds';
 
 export { NAV };
 const WIDTH_KEY = 'pmis.nav.width';
@@ -71,6 +73,8 @@ function RouteAnnouncer() {
 
 function ShellFrame() {
   const skipOn = useExtra("skip_link");
+  const kindColours = useStateKindColours();
+  useEffect(() => { if (kindColours.data) applyKindColours(kindColours.data.colours); }, [kindColours.data]);
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true);

@@ -42,7 +42,7 @@ import { SITE_MASTER_MASTER, SITE_MASTER_NAV } from '@/lib/siteMasterMenus';
 import { fmtDate } from '@/lib/time';
 import { DEFAULT_STREAMS, DEFAULT_VIEWS, DISMANTLE_CODE, isRealStream, statusOf, streamName, viewName } from '@/lib/streams';
 import { useFixedListCodes } from '@/api/lists';
-import { KIND_TONE, toneFor, type StateKind } from '@/lib/stateKinds';
+import { KIND_TONE, SITE_STATUS_KIND, toneFor, type StateKind } from '@/lib/stateKinds';
 
 const ROWS = { comfortable: 52, normal: 45, compact: 38 } as const;
 const DEFS_ALL: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'scenario', w: 120, min: 80 }, { id: 'status', w: 130, min: 90 }, { id: 'pipeline', w: 170, min: 120 }, { id: 'late', w: 80, min: 60 }, { id: 'locks', w: 100, min: 70 }, { id: 'gaps', w: 100, min: 70 }];
@@ -59,7 +59,6 @@ const SITE_COLUMNS: SitesExportColumnCode[] = ['site_code', 'site_name', 'region
 const CHIP_PX = 24;
 // 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
 const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
-const SITE_STATUS_KIND: Record<string, StateKind> = { completed: 'done', in_progress: 'open', on_hold: 'waiting', not_started: 'neutral', cancelled: 'rejected' };
 const STREAM_KIND: Record<string, StateKind> = { done: 'done', in_progress: 'open', not_started: 'neutral', na: 'neutral' };
 
 export function Sites() {
