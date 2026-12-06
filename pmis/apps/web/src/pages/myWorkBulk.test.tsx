@@ -19,6 +19,8 @@ describe('UX-2 My Work bulk', () => {
     expect(screen.queryByTestId('mywork-bulk-bar')).toBeNull();
     await u.click(boxes[0]!); await u.click(boxes[1]!);
     expect(await screen.findByTestId('mywork-bulk-count')).toBeTruthy();
+    // ticking a row must not open the task drawer (its overlay would block the bar)
+    expect(screen.queryByRole('dialog')).toBeNull();
     await u.selectOptions(screen.getByTestId('mywork-bulk-op'), 'claim');
     await u.click(screen.getByTestId('mywork-bulk-status'));
     await waitFor(() => expect(hits.length).toBe(2));

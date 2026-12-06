@@ -72,7 +72,7 @@ function Row({ task, n, tbl, onOpen, checked, onCheck }: { task: TaskSummary; n:
   };
   return (
     <div role="listitem" data-testid={`task-card-${task.id}`} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid cursor-pointer items-center border-b border-line text-sm ${rowPad(tbl.density)}`}
-      style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a')) onOpen(task.id); }}>
+      style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a,input,label')) onOpen(task.id); }}>
       {tbl.cols.map((c) => { const p = pin(c, false, tbl.cols); return <div key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{cell(c.id)}</div>; })}
     </div>
   );
@@ -116,7 +116,7 @@ export function MyWork() {
   ];
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
   const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
-  const everyTask = [late, doNow, waiting].flatMap((x) => x.data?.items ?? []);
+  const everyTask = [late, doNow, waiting, pool].flatMap((x) => x.data?.items ?? []);
   const pickedTasks = everyTask.filter((x) => pick.has(x.id));
   let n = 0;
   return (
