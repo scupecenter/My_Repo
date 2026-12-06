@@ -26,3 +26,14 @@ describe('table link picker (migration 1088)', () => {
     await expect(db.query(`SELECT table_link_options('cluster')`)).rejects.toThrow(/no signed-in actor/);
   });
 });
+
+describe('more table link sources (migration 1089)', () => {
+  it('declares the task and gate links of deliverables and the minutes document of meetings', async () => {
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, source_key FROM register_table_links WHERE register_key IN ('deliverables', 'meetings') ORDER BY 1`);
+    expect(r.rows).toEqual([
+      { k: 'deliverables.gate_code', source_key: 'phase_gate' },
+      { k: 'deliverables.task_code', source_key: 'task_definition' },
+      { k: 'meetings.minutes_doc_id', source_key: 'document_slot' },
+    ]);
+  });
+});

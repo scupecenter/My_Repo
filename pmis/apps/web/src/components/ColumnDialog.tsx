@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast';
 import { parseFormula } from '../lib/columnFormula';
 
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
-export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number'];
+export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
 const FORMULA_OPS = ['sum', 'diff', 'product', 'ratio', 'days_between'] as const;
 const NUMERIC: RegisterColumnType[] = ['number', 'currency', 'percentage'];
 const DATES: RegisterColumnType[] = ['date', 'datetime'];
@@ -51,6 +51,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const [catalogue, setCatalogue] = useState(column?.list_catalogue ?? ''), [newList, setNewList] = useState(false), [listName, setListName] = useState(''), [listValues, setListValues] = useState('');
   const [op, setOp] = useState<(typeof FORMULA_OPS)[number]>('sum'), [fa, setFa] = useState(''), [fb, setFb] = useState(''), [exprMode, setExprMode] = useState(false), [exprText, setExprText] = useState('');
   const [an, setAn] = useState({ prefix: column?.auto_number?.prefix ?? '', pad: column?.auto_number?.pad ?? 4, yearly: column?.auto_number?.yearly ?? false, start: column?.auto_number?.start ?? 1 });
+  const [cur, setCur] = useState(column?.currency ?? '');
   const [vis, setVis] = useState({ in_list: column?.in_list ?? true, in_filter: column?.in_filter ?? true, in_template: column?.in_template ?? true, in_export: column?.in_export ?? true });
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -71,9 +72,10 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const parsed = useMemo(() => (exprMode ? parseFormula(exprText, numCodes) : null), [exprMode, exprText, numCodes]);
   const formulaOk = type !== 'computed' || (exprMode ? !!parsed && parsed.ok : (!!fa && !!fb && fa !== fb));
   const anOk = type !== 'auto_number' || (/^[A-Za-z0-9_./-]{0,12}$/.test(an.prefix) && Number.isInteger(an.pad) && an.pad >= 1 && an.pad <= 10 && Number.isInteger(an.start) && an.start >= 1);
+  const curOk = type !== 'currency' || /^([A-Z]{3})?$/.test(cur);
   const convOk = !typeChanged || (!!conv && conv.failed === 0 && (conv.convertible ?? 0) >= 0 && (!(conv.rewritten ?? 0) || confirm));
   const linkOk = !linkOn || !!linkTo;
-  const ready = linkOk && !!label_en.trim() && (edit || (!!finalCode && !codeTaken)) && listOk && formulaOk && anOk && convOk && !(typeChanged && (impact.isLoading || !conv));
+  const ready = linkOk && !!label_en.trim() && (edit || (!!finalCode && !codeTaken)) && listOk && formulaOk && anOk && curOk && convOk && !(typeChanged && (impact.isLoading || !conv));
   const busy = create.isPending || update.isPending || reorder.isPending || saveLinks.isPending;
   const canLink = !edit && !!linkCat.data?.can_edit;
 
@@ -85,9 +87,10 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       const where = { section: section || null };
       const f = type === 'computed' ? { formula: exprMode && parsed && parsed.ok ? { expr: parsed.expr } : { op, a: fa, b: fb } } : {};
       const f2 = type === 'auto_number' ? { auto_number: an } : {};
+      const f3 = type === 'currency' && cur !== (column?.currency ?? '') ? { currency: cur || null } : {};
       const lst = isList ? (newListBody ? { new_list: newListBody } : { list_catalogue: catalogue }) : {};
       if (!edit) {
-        const body: RegisterColumnCreate = { code: finalCode, field_type: linkOn ? 'text' : type, required, ...names, ...where, ...f, ...f2, ...lst, ...vis, reason };
+        const body: RegisterColumnCreate = { code: finalCode, field_type: linkOn ? 'text' : type, required, ...names, ...where, ...f, ...f2, ...(cur ? f3 : {}), ...lst, ...vis, reason };
         const r = await create.mutateAsync(body);
         if (linkOn && linkTo) {
           await saveLinks.mutateAsync({ version: linkCat.data?.version, links: [...(linkCat.data?.links ?? []), { from_register: registerKey, field: r.code, to_register: linkTo, enabled: true, enforce: false, same_site: false }], reason });
@@ -105,6 +108,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           if (required !== !!column!.required) patch.required = required;
           if (typeChanged) { patch.field_type = type; Object.assign(patch, f, lst); if (conv && (conv.rewritten ?? 0) > 0) patch.confirm_conversion = true; }
           else if (type === 'auto_number') Object.assign(patch, f2);
+          if (type === 'currency') Object.assign(patch, f3);
           else if (isList && (newListBody || catalogue !== (column!.list_catalogue ?? ''))) Object.assign(patch, lst);
         }
         const r = await update.mutateAsync({ code: column!.code, version: column!.version, patch });
@@ -201,6 +205,11 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           </>}
           <p className="text-xs text-mute sm:col-span-3">{t('regcols.computed_note')}</p>
         </fieldset>
+      )}
+      {type === 'currency' && (
+        <div><label className="text-sm font-semibold" htmlFor="col-currency">{t('regcols.currency_code')}</label>
+          <input id="col-currency" className="input mt-1 mono w-32" dir="ltr" maxLength={3} placeholder="USD" data-testid="col-currency" value={cur} onChange={(e) => setCur(e.target.value.toUpperCase())} />
+          <p className="text-xs text-mute">{t('regcols.currency_note')}</p></div>
       )}
       {type === 'auto_number' && (
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-4" data-testid="col-autonum-box">
