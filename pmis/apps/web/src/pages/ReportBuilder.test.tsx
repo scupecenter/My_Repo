@@ -29,6 +29,32 @@ describe('Report builder', () => {
     expect(screen.getByTestId('reports-col-count')).toHaveTextContent('(6)');
   });
 
+  it('previews the first rows of the register with the chosen columns, without exporting', async () => {
+    await signIn('pm');
+    page();
+    const src = (await screen.findByTestId('reports-source')) as HTMLSelectElement;
+    fireEvent.change(src, { target: { value: 'permits_hse' } });
+    await waitFor(() => expect(screen.getByTestId('reports-col-count')).toHaveTextContent('(7)'));
+    fireEvent.click(screen.getByTestId('reports-preview'));
+    await screen.findByTestId('reports-preview-count');
+    // seeded CW permit carries its type in data; the chosen default columns include permit_type
+    expect(screen.getByTestId('reports-pv-0-permit_type')).toHaveTextContent('Access - CW');
+    expect(screen.getByTestId('reports-preview-table').querySelectorAll('tbody tr').length).toBeLessThanOrEqual(10);
+  });
+
+  it('preview table drops a column the builder unchecked', async () => {
+    await signIn('pm');
+    page();
+    const src = (await screen.findByTestId('reports-source')) as HTMLSelectElement;
+    fireEvent.change(src, { target: { value: 'permits_hse' } });
+    await waitFor(() => expect(screen.getByTestId('reports-col-count')).toHaveTextContent('(7)'));
+    fireEvent.click(screen.getByTestId('reports-col-valid_to'));
+    fireEvent.click(screen.getByTestId('reports-preview'));
+    await screen.findByTestId('reports-preview-count');
+    expect(screen.queryByTestId('reports-pv-0-valid_to')).toBeNull();
+    expect(screen.getByTestId('reports-pv-0-permit_type')).toBeInTheDocument();
+  });
+
   it('runs the report as a view export and schedules it', async () => {
     await signIn('pm');
     page();
