@@ -1,3 +1,4 @@
+import { IntegrationGateService } from '../settings/integration-gate.service';
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -91,6 +92,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly gate: IntegrationGateService,
   ) {}
 
   get enabled(): boolean {
@@ -129,6 +131,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async execute(): Promise<DailyJobResult | null> {
+    if (!(await this.gate.allowed('jobs'))) return null;   // 8030: the admin switch holds the daily job; it runs at the next hour after the switch is back on
     // migration 0045: every run is a job_runs row, and its audit rows say via = job, job_name = daily
     const run = await this.runs.start('daily');
     try {
@@ -204,7 +207,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async policyStep(): Promise<PolicyTickResult | null> {
 
-    if (!(await this.jobEnabled('notification_policy'))) return null;    let counts: Record<string, number> = {};
+    if (!(await this.gate.allowed('jobs'))) return null;   // 8030: the admin switch holds the hourly step
+    if (!(await this.jobEnabled('notification_policy'))) return null;
+    let counts: Record<string, number> = {};
     let due = false;
     const tick = await this.runs.run('notification_policy', async (tx) => {
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.notification_policy')) AS ok`;
