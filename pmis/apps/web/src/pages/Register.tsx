@@ -1,26 +1,17 @@
 import {
   ArrowRightLeft,
-  BarChart3,
-  Sigma,
-  CalendarDays,
-  CalendarRange,
   Columns3,
   Download,
-  Grid3x3,
-  Images,
-  Rss,
   Lock,
-  Map as MapIcon,
   Plus,
   RotateCcw,
-  Table2,
-  TableProperties,
   Unlock,
   Warehouse as WarehouseIcon,
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { layoutEmpty, layoutParams, layoutSaved, viewOptions as kindOptions, type SavedLayout } from "@/components/viewKinds";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -137,37 +128,14 @@ import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
-// W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
-type RegisterView = RecordFilters & {
-  advanced?: FilterTree;
-  layout?: string;
-  board_by?: string;
-  lane?: string;
-  calf?: string;
-  chx?: string;
-  chm?: string;
-  chk?: string;
-  tl?: string;
-  pvr?: string;
-  pvc?: string;
-  pvm?: string;
-};
+// W2: a saved view also keeps the layout and the options of the layout that is on (components/viewKinds: one definition for every screen)
+type RegisterView = RecordFilters & SavedLayout & { advanced?: FilterTree };
 const VIEW_EMPTY: RegisterView = {
   q: "",
   region_id: "",
   state: "",
   record_type: "",
-  layout: "",
-  board_by: "",
-  lane: "",
-  calf: "",
-  chx: "",
-  chm: "",
-  chk: "",
-  pvr: "",
-  pvc: "",
-  pvm: "",
+  ...layoutEmpty(),
 };
 // P10: the saved-views control (and its share dialog, people picker and role/group queries) loads on its own, after the records, so it never
 // delays the first paint of the list.
@@ -370,20 +338,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   // One View menu replaces the row of layout buttons: list, wide table, grid, board and (where the records carry a site) map. The choice is kept per
   // user and register on the server (lib/viewPreference).
-  const viewOptions: ViewOption[] = [
-    { id: "list", label: t("view.list"), hint: t("view.list_hint"), icon: <Table2 size={14} />, testid: "register-layout-list" },
-    { id: "wide", label: t("sites.wide"), hint: t("view.wide_hint"), icon: <TableProperties size={14} />, testid: "register-layout-wide" },
-    { id: "grid", label: t("view.grid"), hint: t("view.grid_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-grid" },
-    { id: "board", label: t("board.board"), hint: t("view.board_hint"), icon: <Columns3 size={14} />, testid: "register-layout-board" },
-    { id: "gallery", label: t("view.gallery"), hint: t("view.gallery_hint"), icon: <Images size={14} />, testid: "register-layout-gallery" },
-    { id: "feed", label: t("view.feed"), hint: t("view.feed_hint"), icon: <Rss size={14} />, testid: "register-layout-feed" },
-    ...(layouts.includes("map") ? [{ id: "map", label: t("sites.map"), hint: t("view.map_hint"), icon: <MapIcon size={14} />, testid: "register-layout-map" }] : []),
-    { id: "chart", label: t("chartv.title"), hint: t("view.chart_hint"), icon: <BarChart3 size={14} />, testid: "register-layout-chart" },
-    { id: "pivot", label: t("regviews.pivot_title"), hint: t("view.pivot_hint"), icon: <Sigma size={14} />, testid: "register-layout-pivot" },
-    ...(layouts.includes("matrix") ? [{ id: "matrix", label: t("riskmx.title"), hint: t("view.matrix_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-matrix" }] : []),
-    ...(layouts.includes("calendar") ? [{ id: "calendar", label: t("calview.title"), hint: t("view.calendar_hint"), icon: <CalendarDays size={14} />, testid: "register-layout-calendar" }] : []),
-    ...(layouts.includes("timeline") ? [{ id: "timeline", label: t("timeline.title"), hint: t("view.timeline_hint"), icon: <CalendarRange size={14} />, testid: "register-layout-timeline" }] : []),
-  ];
+  const viewOptions: ViewOption[] = kindOptions(t, [
+    { kind: "list", testid: "register-layout-list" },
+    { kind: "wide", testid: "register-layout-wide" },
+    { kind: "grid", testid: "register-layout-grid" },
+    { kind: "board", testid: "register-layout-board" },
+    { kind: "gallery", testid: "register-layout-gallery" },
+    { kind: "feed", testid: "register-layout-feed" },
+    ...(layouts.includes("map") ? [{ kind: "map" as const, testid: "register-layout-map" }] : []),
+    { kind: "chart", testid: "register-layout-chart" },
+    { kind: "pivot", testid: "register-layout-pivot" },
+    ...(layouts.includes("matrix") ? [{ kind: "matrix" as const, testid: "register-layout-matrix" }] : []),
+    ...(layouts.includes("calendar") ? [{ kind: "calendar" as const, testid: "register-layout-calendar" }] : []),
+    ...(layouts.includes("timeline") ? [{ kind: "timeline" as const, testid: "register-layout-timeline" }] : []),
+  ]);
   const applyView = (id: string) => setParams({ view: id === "grid" ? "grid" : "", layout: id === "grid" || id === "list" ? "" : id });
   const remember = useRememberedView(
     `register-${key}`,
@@ -868,17 +836,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               screen={`register-${key}`}
               value={{
                 ...f,
-                layout: layout === "list" ? "" : layout,
-                board_by: layout === "board" ? (sp.get("board_by") ?? "") : "",
-                lane: layout === "board" ? (sp.get("lane") ?? "") : "",
-                chx: layout === "chart" ? (sp.get("chx") ?? "") : "",
-                chm: layout === "chart" ? (sp.get("chm") ?? "") : "",
-                chk: layout === "chart" ? (sp.get("chk") ?? "") : "",
-                pvr: layout === "pivot" ? (sp.get("pvr") ?? "") : "",
-                pvc: layout === "pivot" ? (sp.get("pvc") ?? "") : "",
-                pvm: layout === "pivot" ? (sp.get("pvm") ?? "") : "",
-                calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
-                tl: layout === "timeline" ? (sp.get("tl") ?? "") : "",
+                ...layoutSaved(layout, (k) => sp.get(k)),
                 ...(advTree ? { advanced: advTree } : {}),
               }}
               empty={VIEW_EMPTY}
@@ -886,11 +844,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onApply={(v) =>
                 setParams({
                   ...Object.fromEntries(
-                    [...RF_KEYS, ...LAYOUT_KEYS].map((k) => [
+                    RF_KEYS.map((k) => [
                       k,
                       String((v as Record<string, unknown>)[k] ?? ""),
                     ]),
                   ),
+                  ...layoutParams(v as Record<string, unknown>),
                   adv: encodeFilter(v.advanced),
                 })
               }
