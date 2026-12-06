@@ -155,6 +155,13 @@ export type SiteLinkedRegister = { register_key: string; name_en: string; name_a
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
 
+/** L-A7: POST /registers/{key}/link-counts: per record of the page, the links it fills (out) and the records that name it (in). */
+export const useLinkCounts = (key: string, entityIds: string[], enabled: boolean) =>
+  useQuery({
+    queryKey: ['link-counts', key, entityIds.join(',')], enabled: enabled && entityIds.length > 0, staleTime: 60_000,
+    queryFn: () => api.post<{ counts: Record<string, { out: number; in: number }> }>(`/registers/${key}/link-counts`, { body: { entity_ids: entityIds.slice(0, 200) } }).then((r) => r.counts),
+  });
+
 /** L7: GET /registers/{key}/save-warnings: the conflicts a draft would meet later (team and scope, contract, expired permit). A warning, never a block. */
 export type SaveWarning = { kind: 'team_scope' | 'no_contract' | 'permit_expired'; message: string };
 export const useRegisterSaveWarnings = (key: string, siteId: string | null | undefined, data: Record<string, unknown>, enabled: boolean) => {

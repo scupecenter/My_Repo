@@ -143,6 +143,13 @@ export class P4cController {
     return this.p4c.relatedRecords(auth, key, entityId, q);
   }
 
+  /** L-A7: the roll-up counts of linked records for the records of a page. */
+  @Post(':register_key/link-counts')
+  @HttpCode(200)
+  linkCounts(@Auth() auth: AuthContext, @Param('register_key') key: string, @Body() body: unknown) {
+    return this.p4c.linkCounts(auth, key, body);
+  }
+
   @Post('hlc/legacy-migration')
   @HttpCode(200)
   legacy(@Auth() auth: AuthContext, @Body() body: unknown) {
