@@ -34,3 +34,9 @@ export const useAiDraftText = () => useMutation<AiAnswer, ApiError, { site_id: s
 export const useAiSummarize = () => useMutation<AiAnswer, ApiError, { site_id: string }>({
   mutationFn: (body) => api.post('/ai/summarize', { body }),
 });
+
+/** POST /ai/search (natural-language site search: the model maps the question to a closed filter; the API applies it as the caller and cites a sample). */
+export interface AiSearchAnswer extends AiAnswer { filter: { overall_status: string | null; region_id: number | null; overdue: true | null; q: string | null }; total: number }
+export const useAiSearch = () => useMutation<AiSearchAnswer, ApiError, { question: string }>({
+  mutationFn: (body) => api.post('/ai/search', { body }),
+});

@@ -22,6 +22,19 @@ const draftBody = z
 
 const siteBody = z.object({ site_id: z.string().uuid() }).strict();
 
+const searchBody = z.object({ question: z.string().trim().min(1).max(500) }).strict();
+
+/** The closed filter a question may map to; anything outside it never reaches SQL. */
+const filterSchema = z
+  .object({
+    overall_status: z.enum(["not_started", "in_progress", "on_hold", "completed", "cancelled"]).nullable(),
+    region_id: z.number().int().min(1).max(7).nullable(),
+    overdue: z.literal(true).nullable(),
+    q: z.string().trim().max(100).nullable(),
+  })
+  .strict();
+export type SiteFilter = z.infer<typeof filterSchema>;
+
 interface TaskStatRow {
   state: string;
   n: number;
@@ -75,6 +88,56 @@ export class AiFeaturesService {
     ].join("\n");
     const r = await this.ai.runFeature("draft_text", prompt);
     return { id: r.id, text: r.text, sources: [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` }] };
+  }
+
+  /**
+   * POST /ai/search: natural-language site search. The model only maps the question onto the closed filter above (strict
+   * JSON; anything else falls back to a plain text search); the API applies the filter as the caller (RLS), counts the
+   * matches and cites a sample. The model never sees the rows.
+   */
+  async search(body: unknown): Promise<{ id: string; text: string; filter: SiteFilter; total: number; sources: AiSource[] }> {
+    const b = parse(searchBody, body);
+    const regions = await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM "Region" ORDER BY id`);
+    const prompt = [
+      "Map the question to a site filter. Answer with ONLY a JSON object, no prose, no code fences.",
+      'Shape: {"overall_status": "not_started"|"in_progress"|"on_hold"|"completed"|"cancelled"|null, "region_id": number|null, "overdue": true|null, "q": "short search text"|null}',
+      `Regions: ${regions.map((r) => `${r.id}=${r.name_en}`).join(", ")}`,
+      "A field that does not apply is null. overdue = true only when the question is about late or overdue work.",
+      `Question: ${b.question}`,
+    ].join("\n");
+    const r = await this.ai.runFeature("nl_search", prompt);
+    const filter = this.parseFilter(r.text, b.question);
+    const where: Prisma.Sql[] = [];
+    if (filter.overall_status) where.push(Prisma.sql`s.overall_status::text = ${filter.overall_status}`);
+    if (filter.region_id) where.push(Prisma.sql`s.region_id = ${filter.region_id}`);
+    if (filter.overdue) where.push(Prisma.sql`EXISTS (SELECT 1 FROM task_instances t WHERE t.site_id = s.id AND t.planned_date < current_date AND t.state IN ('open','entry','in_review','in_approval'))`);
+    if (filter.q) where.push(Prisma.sql`(s.site_code ILIKE ${"%" + filter.q + "%"} OR s.name ILIKE ${"%" + filter.q + "%"} OR coalesce(s.name_ar, '') ILIKE ${"%" + filter.q + "%"})`);
+    const cond = where.length ? Prisma.sql`WHERE ${Prisma.join(where, " AND ")}` : Prisma.empty;
+    const totalRow = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM sites s ${cond}`);
+    const sample = await this.db.tx.$queryRaw<{ id: string; site_code: string; name: string }[]>(Prisma.sql`SELECT s.id::text, s.site_code, s.name FROM sites s ${cond} ORDER BY s.site_code LIMIT 6`);
+    const parts = [
+      filter.overall_status ? `status = ${filter.overall_status.replace(/_/g, " ")}` : null,
+      filter.region_id ? `region = ${regions.find((x) => x.id === filter.region_id)?.name_en ?? filter.region_id}` : null,
+      filter.overdue ? "with overdue open tasks" : null,
+      filter.q ? `matching "${filter.q}"` : null,
+    ].filter(Boolean);
+    const total = totalRow[0]?.n ?? 0;
+    const text = `Filter: ${parts.length ? parts.join(", ") : "all sites"}. ${total} site${total === 1 ? "" : "s"} match.`;
+    return { id: r.id, text, filter, total, sources: sample.map((x) => ({ entity: "site", id: x.id, display: `${x.site_code} ${x.name}` })) };
+  }
+
+  /** The model's strict JSON, or the plain-text fallback: the question itself as the search text. */
+  private parseFilter(text: string, question: string): SiteFilter {
+    const m = text.replace(/```[a-z]*|```/gi, "").match(/\{[\s\S]*\}/);
+    if (m) {
+      try {
+        const parsed = filterSchema.safeParse(JSON.parse(m[0]));
+        if (parsed.success) return parsed.data;
+      } catch {
+        // malformed JSON: fall back to the plain text search
+      }
+    }
+    return { overall_status: null, region_id: null, overdue: null, q: question.slice(0, 100) };
   }
 
   /** POST /ai/summarize: summarizes the task status of one site the caller can see. */
