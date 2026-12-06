@@ -1,4 +1,39 @@
 {
+  "gap2ops": {
+    "title": "Operations automation",
+    "note": "Auto purchase requests, auto PM work orders, report subscriptions, client-error alerting, settings sandbox and retention/legal deletion. Every switch defaults off; runs create drafts only.",
+    "auto_po": "Warehouse: auto purchase requests from low stock",
+    "auto_wo": "Preventive maintenance: auto work orders",
+    "subscriptions": "Report subscriptions",
+    "client_errors": "Client-error alerting",
+    "sandbox": "Settings sandbox (test before apply)",
+    "retention": "Retention and legal deletion",
+    "enabled": "Enabled",
+    "group_supplier": "Group by preferred supplier",
+    "register_key": "Purchase-request register",
+    "run_now": "Run now",
+    "lead_days": "Lead days",
+    "pm_profiles": "PM profiles (JSON: schedule_id, auto_generate, checklist EN/AR, spare_parts)",
+    "max_subscribers": "Maximum subscribers",
+    "sub_count": "{{n}} subscriptions",
+    "threshold": "Alert threshold (occurrences)",
+    "window": "Window (minutes)",
+    "ack": "Acknowledge",
+    "require_test": "Require test before promote",
+    "test": "Test",
+    "promote": "Promote",
+    "reject": "Reject",
+    "deletion_enabled": "Legal deletion enabled",
+    "grace_days": "Grace days",
+    "per_type": "Per-type retention (JSON: type_key, retain_days, action hide/delete)",
+    "scan": "Scan now",
+    "ret_count": "{{holds}} holds · {{queue}} queued",
+    "delete": "Delete legally",
+    "reason": "Reason",
+    "saved": "Saved",
+    "done": "Done",
+    "bad_json": "Invalid JSON"
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
@@ -1795,6 +1830,7 @@
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
+    "section_data_gap2-ops": "Operations automation",
     "section_data_file-limits": "Files and exports limits"
   },
   "scopeMatch": {
