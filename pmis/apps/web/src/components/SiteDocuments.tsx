@@ -74,13 +74,13 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
               options={[{ id: '', label: t('common.all') }, ...stageOptions.map((n) => ({ id: n.code, label: (i18n.language === 'ar' && n.name_ar) || n.name_en }))]} onChange={(id) => set('stage_code', id)} /></label>
         <label className="text-sm">{t('docs.f_doc')}<input className="input mt-1 w-32" data-testid="docs-filter-doc" value={f.doc_code} onChange={(e) => set('doc_code', e.target.value)} placeholder="A2" /></label>
         <label className="text-sm">{t('docs.f_kind')}
-          <select className="input mt-1" data-testid="docs-filter-kind" value={f.kind} onChange={(e) => set('kind', e.target.value)}>
-            <option value="">{t('common.all')}</option>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}
-          </select></label>
+          <Combobox testid="docs-filter-kind" label={t('common.all')} placeholder={t('common.all')} emptyText={t('picker.none')} value={f.kind}
+
+              options={[{ id: '', label: t('common.all') }, ...KINDS.map((k) => ({ id: k, label: `${t(`docs.kind.${k}`)}` }))]} onChange={(id) => set('kind', id)} /></label>
         <label className="text-sm">{t('docs.f_status')}
-          <select className="input mt-1" data-testid="docs-filter-status" value={f.slot_status} onChange={(e) => set('slot_status', e.target.value)}>
-            <option value="">{t('common.all')}</option>{STATUSES.map((k) => <option key={k} value={k}>{t(`slotStatus.${k}`)}</option>)}
-          </select></label>
+          <Combobox testid="docs-filter-status" label={t('common.all')} placeholder={t('common.all')} emptyText={t('picker.none')} value={f.slot_status}
+
+              options={[{ id: '', label: t('common.all') }, ...STATUSES.map((k) => ({ id: k, label: `${t(`slotStatus.${k}`)}` }))]} onChange={(id) => set('slot_status', id)} /></label>
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="docs-filter-history" checked={f.history} onChange={(e) => set('history', e.target.checked)} />{t('docs.f_history')}</label>
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="docs-filter-all-sites" checked={f.all} onChange={(e) => set('all', e.target.checked)} />{t('docs.f_all_sites')}</label>
         <div className="ms-auto flex flex-wrap gap-2">

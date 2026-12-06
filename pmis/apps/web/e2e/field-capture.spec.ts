@@ -14,7 +14,8 @@ for (const locale of ['en', 'ar'] as const) {
     await page.screenshot({ path: `test-results/fc-1-raise-${locale}.png` });
     await page.getByTestId('snag-raise-title').fill(locale === 'ar' ? 'شرخ في العمود' : 'Crack on column');
     await page.getByTestId('snag-raise-type').selectOption({ label: locale === 'ar' ? 'شرخ خرساني' : 'Concrete crack' });
-    await page.getByTestId('snag-raise-severity').selectOption({ label: locale === 'ar' ? 'ثانوية' : 'Minor' });
+    await page.getByTestId('snag-raise-severity').click();
+    await page.getByRole('option', { name: locale === 'ar' ? 'ثانوية' : 'Minor' }).click();
     await page.getByTestId('snag-raise-send').click();
     const card = page.getByTestId('snag-list').locator('li[data-state]').first();
     await expect(card).toBeVisible();

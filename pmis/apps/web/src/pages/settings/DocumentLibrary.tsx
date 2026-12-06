@@ -15,6 +15,7 @@ import { fieldErrors } from '@/lib/fields';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
 import { Switch } from '@/components/ui';
+import { Combobox } from '@/components/Combobox';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
@@ -91,7 +92,8 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
         <select className="input mt-1 font-normal" data-testid="doc-kind" value={d.kind} onChange={(e) => up('kind', e.target.value as Draft['kind'])}>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select>{err('/kind')}</label>
       {d.kind === 'generated_form' && (
         <label className="text-sm font-semibold">{t('docs.lib.form_kind')}
-          <select className="input mt-1 font-normal" data-testid="doc-form-kind" value={d.form_kind} onChange={(e) => up('form_kind', e.target.value)}><option value="">—</option>{FORM_KINDS.map((k) => <option key={k} value={k}>{k.toUpperCase()}</option>)}</select>{err('/form_kind')}</label>
+          <Combobox testid="doc-form-kind" label={'—'} placeholder={'—'} emptyText={t('picker.none')} value={d.form_kind}
+  options={[{ id: '', label: '—' }, ...FORM_KINDS.map((k) => ({ id: k, label: k.toUpperCase() }))]} onChange={(id) => up('form_kind', id)} />{err('/form_kind')}</label>
       )}
       <label className="text-sm font-semibold">{t('docs.lib.name_en')}<input className="input mt-1 font-normal" data-testid="doc-name-en" value={d.name_en} onChange={(e) => up('name_en', e.target.value)} />{err('/name_en')}</label>
       <label className="text-sm font-semibold">{t('docs.lib.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="doc-name-ar" value={d.name_ar} onChange={(e) => up('name_ar', e.target.value)} /></label>
@@ -221,7 +223,8 @@ export function DocumentLibrary() {
     <section className="card space-y-3 p-4" data-testid="page-document-library">
       <div className="flex flex-wrap items-end gap-2">
         <h2 className="me-auto font-bold">{t('docs.lib.title')}</h2>
-        <label className="text-sm">{t('docs.f_kind')}<select className="input mt-1" data-testid="lib-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">{t('common.all')}</option>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select></label>
+        <label className="text-sm">{t('docs.f_kind')}<Combobox testid="lib-filter-kind" label={t('common.all')} placeholder={t('common.all')} emptyText={t('picker.none')} value={f.kind}
+  options={[{ id: '', label: t('common.all') }, ...KINDS.map((k) => ({ id: k, label: `${t(`docs.kind.${k}`)}` }))]} onChange={(id) => setF({ ...f, kind: id })} /></label>
         <label className="text-sm">{t('docs.lib.placement_filter')}<input className="input mt-1 w-32" data-testid="lib-filter-ref" value={f.placement_ref} onChange={(e) => setF({ ...f, placement_ref: e.target.value })} placeholder="B7" /></label>
         <Switch label={t('docs.lib.show_inactive')} data-testid="lib-filter-inactive" checked={f.include_inactive} onChange={(e) => setF({ ...f, include_inactive: e.target.checked })} />
         <button className="btn btn-accent" data-testid="lib-new" onClick={() => setDlg({ kind: 'new', id: null })}><Plus size={14} />{t('docs.lib.new')}</button>

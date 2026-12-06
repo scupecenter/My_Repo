@@ -113,16 +113,14 @@ export function TemplatesPage() {
       {tab === 'templates' && <section aria-labelledby="tpl-batches">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 id="tpl-batches" className="text-lg font-bold">{t('tpl.batches')}</h2>
-          <select className="input ms-auto w-auto" aria-label={t('tpl.col_status')} data-testid="batches-filter-status" value={status} onChange={(e) => set('status', e.target.value)}>
-            <option value="">{t('tpl.all_statuses')}</option>
-            {STATUSES.map((s) => <option key={s} value={s}>{t(`batchStatus.${s}`)}</option>)}
-          </select>
+          <Combobox testid="batches-filter-status" label={t('tpl.col_status')} placeholder={t('tpl.all_statuses')} emptyText={t('picker.none')} value={status}
+
+              options={[{ id: '', label: t('tpl.all_statuses') }, ...STATUSES.map((s) => ({ id: s, label: `${t(`batchStatus.${s}`)}` }))]} onChange={(id) => set('status', id)} />
           <Combobox testid="batches-filter-register" label={t('tpl.col_register')} placeholder={t('tpl.all_registers')} emptyText={t('picker.none')} value={register}
               options={[{ id: '', label: t('tpl.all_registers') }, ...registers.map((x) => ({ id: x.register_key ?? '', label: nameOf(x) }))]} onChange={(id) => set('register', id)} />
-          <select className="input w-auto" aria-label={t('tpl.col_stream')} data-testid="batches-filter-stream" value={stream} onChange={(e) => set('stream', e.target.value)}>
-            <option value="">{t('tpl.all_streams')}</option>
-            {STREAMS.map((s) => <option key={s} value={s}>{t(`tpl.stream_${s}`)}</option>)}
-          </select>
+          <Combobox testid="batches-filter-stream" label={t('tpl.col_stream')} placeholder={t('tpl.all_streams')} emptyText={t('picker.none')} value={stream}
+
+              options={[{ id: '', label: t('tpl.all_streams') }, ...STREAMS.map((s) => ({ id: s, label: `${t(`tpl.stream_${s}`)}` }))]} onChange={(id) => set('stream', id)} />
         </div>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm" data-testid="batches-table">
