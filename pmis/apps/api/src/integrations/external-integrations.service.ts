@@ -43,6 +43,13 @@ const scimBody = z.object({
   active: z.boolean().default(true),
   emails: z.array(z.object({ value: z.string().trim().max(320), primary: z.boolean().optional() }).passthrough()).max(10).optional(),
 }).passthrough();
+const scimPatchBody = z.object({
+  Operations: z.array(z.object({
+    op: z.string().trim().max(20),
+    path: z.string().trim().max(120).optional(),
+    value: z.unknown().optional(),
+  }).passthrough()).min(1).max(50),
+}).passthrough();
 const envelopeBody = z.object({
   subject: z.string().trim().min(1).max(300),
   document_ref: z.string().trim().min(1).max(1000),
@@ -206,6 +213,36 @@ export class ExternalIntegrationsService {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
       totalResults: items.length, startIndex: 1, itemsPerPage: items.length, Resources: items,
     };
+  }
+
+  /** SCIM PATCH (the deprovision/reactivate form Entra ID sends): replace/add of active, displayName, userName, emails. */
+  async scimPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown): Promise<Json> {
+    await this.requireScim(auth, ip);
+    const b = parse(scimPatchBody, raw);
+    const cur = await this.door(Prisma.sql`SELECT scim_get(${id}::text) AS r`);
+    const next: Json = {
+      external_id: cur.external_id, user_name: cur.user_name, email: cur.email,
+      display_name: cur.display_name, active: cur.active, attrs: {},
+    };
+    const apply = (path: string, value: unknown): void => {
+      const p = path.toLowerCase();
+      if (p === 'active') next.active = value === true || value === 'true';
+      else if (p === 'displayname' && typeof value === 'string') next.display_name = value;
+      else if (p === 'username' && typeof value === 'string' && value.trim()) next.user_name = value.trim();
+      else if (p.startsWith('emails') && Array.isArray(value)) {
+        const first = value.find((e) => e && typeof e === 'object' && typeof (e as Json).value === 'string') as Json | undefined;
+        if (first) next.email = String(first.value).trim().toLowerCase();
+      }
+    };
+    for (const operation of b.Operations) {
+      if (!['replace', 'add'].includes(operation.op.toLowerCase())) continue;
+      if (operation.path) apply(operation.path, operation.value);
+      else if (operation.value && typeof operation.value === 'object') {
+        for (const [k, v] of Object.entries(operation.value as Json)) apply(k, v);
+      }
+    }
+    const r = await this.door(Prisma.sql`SELECT scim_upsert(${JSON.stringify(next)}::jsonb) AS r`);
+    return this.scimResource(r);
   }
 
   async scimDeactivate(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
