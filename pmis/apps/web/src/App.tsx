@@ -59,6 +59,7 @@ import { Messages } from '@/pages/Messages';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
 import { MyLabels } from '@/pages/MyLabels';
+import { MyJobs } from '@/pages/MyJobs';
 import { Assignments } from '@/pages/Assignments';
 import { Profiles } from '@/pages/Profiles';
 import { Roles } from '@/pages/Roles';
@@ -206,6 +207,7 @@ function staffRoutes() {
           <Route path="admin/matrix" element={<MatrixPage />} />
         </Route>
         <Route path="my-labels" element={<MyLabels />} />
+        <Route path="my-jobs" element={<MyJobs />} />
         <Route path="admin/settings/*" element={<SettingsRoutes />} />
         <Route path="admin/security-log" element={<SecurityLog />} />
         <Route path="audit" element={<AuditLog />} />
