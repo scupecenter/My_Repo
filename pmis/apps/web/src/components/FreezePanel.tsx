@@ -6,6 +6,7 @@ import { fieldErrors } from '@/lib/fields';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const FREEZE_CONFIRM = 'structural-freeze';
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -50,7 +51,7 @@ export function FreezeCard({ compact, canLock = true }: { compact?: boolean; can
         <FormDialog open onClose={() => setDlg(null)} testid="freeze-dialog" title={t('rules.lift')} disabled={typed !== FREEZE_CONFIRM} busy={lift.isPending} error={lift.isError && !liftErrs['/confirm_text'] ? errText(lift.error, t) : null}
           onSubmit={(reason) => lift.mutate({ version: f.version, reason, confirm_text: typed }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } })}>
           <label className="block text-sm font-semibold">{t('rules.type_to_confirm', { text: FREEZE_CONFIRM })}
-            <input className="input mono mt-1 font-normal" dir="ltr" data-testid="freeze-confirm" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
+            <PlainInput type="text" code="freeze-confirm" value={typed} onChange={(nv) => setTyped(nv)} extra={{ className: "input mono mt-1 font-normal", dir: "ltr", testid: "freeze-confirm", autoComplete: "off" }} /></label>
           {liftErrs['/confirm_text'] && <p role="alert" className="text-sm text-lateInk">{t('errors.confirmation_mismatch')}</p>}
         </FormDialog>
       )}

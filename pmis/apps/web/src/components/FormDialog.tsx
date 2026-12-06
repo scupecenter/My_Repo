@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useAskLeave, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
 import { InlinePanel } from './InlinePanel';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** Message for a failed call: a specific text for known problem codes, else the generic one. */
 export function errText(e: unknown, t: (k: string) => string) {
@@ -47,7 +48,7 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
           {withReason && (
             <div>
               <label htmlFor={`${testid}-reason`} className="text-sm font-semibold">{t('common.reason')}<RequiredMark /></label>
-              <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
+              <PlainInput type="longtext" code="field" value={reason} onChange={(nv) => setReason(nv)} extra={{ id: `${testid}-reason`, testid: `${testid}-reason`, className: "input mt-1 min-h-16", onBlur: () => setTouched(true) }} />
               {touched && short && <p role="alert" data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
             </div>
           )}

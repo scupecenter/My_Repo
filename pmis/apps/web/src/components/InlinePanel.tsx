@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAskLeave, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings, edit in place: the same contract as FormDialog (same testids `<testid>-reason`, `-reason-error`, `-error`, `-submit`, same mandatory reason of
@@ -31,7 +32,7 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
       {withReason && (
         <div>
           <label htmlFor={`${testid}-reason`} className="text-sm font-semibold">{t('common.reason')}</label>
-          <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
+          <PlainInput type="longtext" code="field" value={reason} onChange={(nv) => setReason(nv)} extra={{ id: `${testid}-reason`, testid: `${testid}-reason`, className: "input mt-1 min-h-16", onBlur: () => setTouched(true) }} />
           {touched && short && <p role="alert" data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
         </div>
       )}

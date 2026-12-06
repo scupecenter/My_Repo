@@ -8,6 +8,7 @@ import {
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { QueryFallback } from './States';
 import { useToast } from './Toast';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 export const ONBOARDING_STATES: OnboardingState[] = ['not_started', 'in_progress', 'approved'];
 export const stateChip: Record<string, string> = { not_started: 'bg-card2 text-mute', in_progress: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', none: 'bg-card2 text-mute' };
@@ -39,9 +40,7 @@ export function CompanyOnboarding({ party, canEdit }: { party: string; canEdit: 
                 <select className="input w-40" aria-label={t('companyOnb.status')} data-testid={`company-onb-status-${i.code}`} value={i.status} onChange={(e) => change(i.code, e.target.value as OnboardingState, notes[i.code])}>
                   {ONBOARDING_STATES.map((s) => <option key={s} value={s}>{t(`companyOnb.s_${s}`)}</option>)}
                 </select>
-                <input className="input min-w-48 flex-1" aria-label={t('companyOnb.note_label')} placeholder={t('companyOnb.note_label')} data-testid={`company-onb-note-${i.code}`}
-                  value={notes[i.code] ?? i.note ?? ''} onChange={(e) => setNotes({ ...notes, [i.code]: e.target.value })}
-                  onBlur={() => { if (notes[i.code] !== undefined && notes[i.code] !== (i.note ?? '')) change(i.code, i.status, notes[i.code]); }} />
+                <PlainInput type="text" code="field" value={notes[i.code] ?? i.note ?? ''} onChange={(nv) => setNotes({ ...notes, [i.code]: nv })} extra={{ className: "input min-w-48 flex-1", 'aria-label': t('companyOnb.note_label'), placeholder: t('companyOnb.note_label'), testid: `company-onb-note-${i.code}`, onBlur: () => { if (notes[i.code] !== undefined && notes[i.code] !== (i.note ?? '')) change(i.code, i.status, notes[i.code]); } }} />
               </>
             ) : i.note ? <span className="text-sm text-mute">{i.note}</span> : null}
           </li>
@@ -95,7 +94,7 @@ export function CompanyTemplatesBar({ parties, canEdit }: { parties?: string[]; 
       </ul>
       {canEdit && (
         <div className="flex items-center gap-2">
-          <input ref={file} type="file" accept=".xlsx" className="hidden" data-testid="company-import-file" onChange={(e) => upload(e.target.files?.[0])} />
+          <PlainFile onFile={(f) => upload((f ?? undefined))} inputRef={file} extra={{ accept: ".xlsx", className: "hidden", testid: "company-import-file" }} />
           <button type="button" className="btn btn-accent" data-testid="company-import" disabled={imp.isPending} onClick={() => file.current?.click()}><FileUp size={16} />{t('companyOnb.upload')}</button>
         </div>
       )}

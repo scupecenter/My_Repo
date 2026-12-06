@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ImportBatch, ImportRow } from '@/api/types';
 import { Tip } from './Tip';
 import { batchTotals, pct } from './BatchProgress';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** P8 (data-entry review 2026-11-27): the building blocks of the redesigned upload review. Presentation only: every number is a server count of the batch, every row action is the existing decision door. */
 
@@ -112,7 +113,7 @@ export function BatchToolbar({ show, onShow, counts, query, onQuery, sort, onSor
       <label className="relative flex min-w-52 flex-1 items-center">
         <span className="sr-only">{t('batchReview.search')}</span>
         <Search size={14} aria-hidden className="pointer-events-none absolute start-2 text-mute" />
-        <input type="search" className="input w-full ps-7" data-testid="batch-search" placeholder={t('batchReview.search_ph')} value={query} onChange={(e) => onQuery(e.target.value)} />
+        <PlainInput type="search" code="batch-search" value={query} onChange={(nv) => onQuery(nv)} extra={{ className: "input w-full ps-7", testid: "batch-search", placeholder: t('batchReview.search_ph') }} />
       </label>
       <div role="tablist" aria-label={t('batchReview.filters')} className="flex flex-wrap gap-1">
         {tabs.map((s) => (

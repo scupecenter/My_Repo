@@ -9,6 +9,7 @@ import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { useCreateRecord } from '@/api/registers';
 import { localToday } from '@/lib/dailyPlan';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export type Member = { user_id: string; member_role: 'supervisor' | 'executor'; is_lead?: boolean };
 
@@ -27,7 +28,7 @@ export function MembersEditor({ value, onChange, disabled, names }: { value: unk
           <select className="input w-auto" aria-label={t('procAssign.role')} disabled={disabled} value={r.member_role} onChange={(e) => patch(i, { member_role: e.target.value as Member['member_role'] })}>
             <option value="supervisor">{t('procAssign.supervisor')}</option><option value="executor">{t('procAssign.executor')}</option>
           </select>
-          <label className="flex items-center gap-1 text-sm"><input type="checkbox" disabled={disabled} checked={!!r.is_lead} onChange={(e) => patch(i, { is_lead: e.target.checked })} />{t('procAssign.lead')}</label>
+          <label className="flex items-center gap-1 text-sm"><PlainInput type="yes_no" code="field" value={(r.is_lead) ? 'true' : ''} onChange={(nv) => patch(i, { is_lead: (nv === 'true') })} disabled={disabled} />{t('procAssign.lead')}</label>
           {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(rows.filter((_, j) => j !== i))}>{t('common.remove')}</button>}
         </div>
       ))}
@@ -113,7 +114,7 @@ export function TopUp({ record, onDone }: { record: RegisterRecord; onDone: (id:
   return (
     <ChildAction label={t('fleet.top_up')} testid="reg-topup" busy={m.isPending || (!amount && !to)} error={m.isError ? registerErrorMessage(t, m.error) : null}
       onGo={() => m.mutate({ ...(amount ? { requested_amount: Number(amount) } : {}), ...(to ? { period_to: to } : {}), version: record.version }, { onSuccess: (r) => { toast(t('fleet.topped_up')); onDone(r.id); } })}>
-      <label className="text-sm text-mute">{t('fleet.top_up_amount')}<input type="number" min={0} className="input mono" data-testid="reg-topup-amount" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+      <label className="text-sm text-mute">{t('fleet.top_up_amount')}<PlainInput type="number" code="reg-topup-amount" value={String((amount) ?? '')} onChange={(nv) => setAmount(nv)} extra={{ min: 0, className: "input mono", testid: "reg-topup-amount" }} /></label>
       <label className="text-sm text-mute">{t('fleet.period_to')}<DateInput className="input mono" data-testid="reg-topup-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
     </ChildAction>
   );

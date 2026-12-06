@@ -9,6 +9,7 @@ import type { TableApi } from './TableKit';
 import { canEditDisplayDefaults } from './TableStandard';
 import { FormatRulesEditor, type FormatCol } from './FormatRulesEditor';
 import { Tip } from './Tip';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export type ViewOption = { id: string; label: string; hint?: string; icon: ReactNode; testid: string };
 
@@ -122,12 +123,12 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, ran
               {radio('size', ['sm', 'md', 'lg'] as const, table.display.size, (v) => table.setDisplay({ size: v }), (v) => t(`tstd.size_${v}`))}
               {radio('align', ['start', 'center'] as const, table.display.align, (v) => table.setDisplay({ align: v }), (v) => t(`tstd.align_${v}`))}
               {radio('density', DENSITIES, table.display.density, (v) => table.setDensity(v), (v) => t(`table.${v}`))}
-              <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-wrap" checked={table.display.wrap} onChange={(e) => table.setDisplay({ wrap: e.target.checked })} />{t('tstd.display_wrap')}</label>
-              <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-pin" checked={!table.prefs.unpinned} onChange={(e) => table.setPinned(e.target.checked)} />{t('tstd.display_pin')}</label>
-              <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-zebra" checked={table.display.zebra} onChange={(e) => table.setDisplay({ zebra: e.target.checked })} />{t('tstd.display_zebra')}</label>
-              {grouped && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-groupbar" checked={table.display.groupbar} onChange={(e) => table.setDisplay({ groupbar: e.target.checked })} />{t('tstd.display_groupbar')}</label>}
-              {ranged && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-rangeedit" checked={table.display.rangeedit} onChange={(e) => table.setDisplay({ rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>}
-              <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-colors" checked={table.display.colors} onChange={(e) => table.setDisplay({ colors: e.target.checked })} />{t('tstd.display_colors')}</label>
+              <label className="flex items-center gap-2"><PlainInput type="yes_no" code="display-wrap" value={(table.display.wrap) ? 'true' : ''} onChange={(nv) => table.setDisplay({ wrap: (nv === 'true') })} extra={{ testid: "display-wrap" }} />{t('tstd.display_wrap')}</label>
+              <label className="flex items-center gap-2"><PlainInput type="yes_no" code="display-pin" value={(!table.prefs.unpinned) ? 'true' : ''} onChange={(nv) => table.setPinned((nv === 'true'))} extra={{ testid: "display-pin" }} />{t('tstd.display_pin')}</label>
+              <label className="flex items-center gap-2"><PlainInput type="yes_no" code="display-zebra" value={(table.display.zebra) ? 'true' : ''} onChange={(nv) => table.setDisplay({ zebra: (nv === 'true') })} extra={{ testid: "display-zebra" }} />{t('tstd.display_zebra')}</label>
+              {grouped && <label className="flex items-center gap-2"><PlainInput type="yes_no" code="display-groupbar" value={(table.display.groupbar) ? 'true' : ''} onChange={(nv) => table.setDisplay({ groupbar: (nv === 'true') })} extra={{ testid: "display-groupbar" }} />{t('tstd.display_groupbar')}</label>}
+              {ranged && <label className="flex items-center gap-2"><PlainInput type="yes_no" code="display-rangeedit" value={(table.display.rangeedit) ? 'true' : ''} onChange={(nv) => table.setDisplay({ rangeedit: (nv === 'true') })} extra={{ testid: "display-rangeedit" }} />{t('tstd.display_rangeedit')}</label>}
+              <label className="flex items-center gap-2"><PlainInput type="yes_no" code="display-colors" value={(table.display.colors) ? 'true' : ''} onChange={(nv) => table.setDisplay({ colors: (nv === 'true') })} extra={{ testid: "display-colors" }} />{t('tstd.display_colors')}</label>
               <div className="flex items-center gap-2 border-t border-line pt-2">
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid="display-reset" onClick={table.resetDisplay}>{t('tstd.display_reset')}</button>
                 {canEditDisplayDefaults(me) && <Link to="/admin/settings/screens/tables" className="ms-auto text-xs text-link" data-testid="display-settings-link">{t('tstd.display_settings')}</Link>}

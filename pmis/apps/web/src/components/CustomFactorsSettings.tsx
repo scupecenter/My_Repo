@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const blank = (measure: string): CustomFactor => ({ code: '', label_en: '', label_ar: '', measure, good: 0, bad: 100, weight: 5, party_types: [], enabled: true });
 const CODE = /^[a-z][a-z0-9_]{1,30}$/;
@@ -67,23 +68,23 @@ export function CustomFactorsSettings() {
         <FormDialog open onClose={() => setEdit(null)} testid="cfactor-form" title={t('companyScore.custom_title')} withReason={false} disabled={formBad} onSubmit={apply}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-semibold">{t('companyScore.custom_code')}
-              <input className="input mt-1 font-normal" data-testid="cfactor-code" disabled={edit.i !== null} value={edit.f.code} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, code: e.target.value } })} /></label>
+              <PlainInput type="text" code="cfactor-code" value={edit.f.code} onChange={(nv) => setEdit({ ...edit, f: { ...edit.f, code: nv } })} disabled={edit.i !== null} extra={{ className: "input mt-1 font-normal", testid: "cfactor-code" }} /></label>
             <label className="text-sm font-semibold">{t('companyScore.weight')}
-              <input type="number" min={1} max={50} className="input mt-1 font-normal" data-testid="cfactor-weight" value={edit.f.weight} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, weight: Number(e.target.value) } })} /></label>
+              <PlainInput type="number" code="cfactor-weight" value={String((edit.f.weight) ?? '')} onChange={(nv) => setEdit({ ...edit, f: { ...edit.f, weight: Number(nv) } })} extra={{ min: 1, max: 50, className: "input mt-1 font-normal", testid: "cfactor-weight" }} /></label>
             <label className="text-sm font-semibold">{t('companyScore.custom_label_en')}
-              <input className="input mt-1 font-normal" data-testid="cfactor-en" value={edit.f.label_en} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, label_en: e.target.value } })} /></label>
+              <PlainInput type="text" code="cfactor-en" value={edit.f.label_en} onChange={(nv) => setEdit({ ...edit, f: { ...edit.f, label_en: nv } })} extra={{ className: "input mt-1 font-normal", testid: "cfactor-en" }} /></label>
             <label className="text-sm font-semibold">{t('companyScore.custom_label_ar')}
-              <input className="input mt-1 font-normal" dir="rtl" data-testid="cfactor-ar" value={edit.f.label_ar} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, label_ar: e.target.value } })} /></label>
+              <PlainInput type="text" code="cfactor-ar" value={edit.f.label_ar} onChange={(nv) => setEdit({ ...edit, f: { ...edit.f, label_ar: nv } })} extra={{ className: "input mt-1 font-normal", dir: "rtl", testid: "cfactor-ar" }} /></label>
             <label className="text-sm font-semibold sm:col-span-2">{t('companyScore.custom_measure')}
               <select className="input mt-1 font-normal" data-testid="cfactor-measure" value={edit.f.measure} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, measure: e.target.value } })}>
                 {q.data.measures.map((m) => <option key={m} value={m}>{t(`companyScore.m_${m}`)}</option>)}
               </select></label>
             <label className="text-sm font-semibold">{t('companyScore.custom_good')}
-              <input type="number" className="input mt-1 font-normal" data-testid="cfactor-good" value={edit.f.good} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, good: Number(e.target.value) } })} /></label>
+              <PlainInput type="number" code="cfactor-good" value={String((edit.f.good) ?? '')} onChange={(nv) => setEdit({ ...edit, f: { ...edit.f, good: Number(nv) } })} extra={{ className: "input mt-1 font-normal", testid: "cfactor-good" }} /></label>
             <label className="text-sm font-semibold">{t('companyScore.custom_bad')}
-              <input type="number" className="input mt-1 font-normal" data-testid="cfactor-bad" value={edit.f.bad} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, bad: Number(e.target.value) } })} /></label>
+              <PlainInput type="number" code="cfactor-bad" value={String((edit.f.bad) ?? '')} onChange={(nv) => setEdit({ ...edit, f: { ...edit.f, bad: Number(nv) } })} extra={{ className: "input mt-1 font-normal", testid: "cfactor-bad" }} /></label>
             <label className="text-sm font-semibold sm:col-span-2">{t('companyScore.custom_types')}
-              <input className="input mt-1 font-normal" data-testid="cfactor-types" value={edit.types} onChange={(e) => setEdit({ ...edit, types: e.target.value })} /></label>
+              <PlainInput type="text" code="cfactor-types" value={edit.types} onChange={(nv) => setEdit({ ...edit, types: nv })} extra={{ className: "input mt-1 font-normal", testid: "cfactor-types" }} /></label>
           </div>
         </FormDialog>
       )}

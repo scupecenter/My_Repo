@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFilterFieldValues } from "@/api/views";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * The value checklist of a filter (a multi-select or, with `single`, a radio list) with its own search, shared by the unified filter (UnifiedFilter.tsx)
@@ -102,15 +103,7 @@ export function ChoiceList({
   return (
     <div className="space-y-1">
       {(options.length > 6 || truncated) && (
-        <input
-          type="search"
-          className="input min-h-11"
-          placeholder={t("filters.search_values")}
-          aria-label={t("filters.search_values")}
-          data-testid={`${idp}-search`}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+        <PlainInput type="search" code="field" value={q} onChange={(nv) => setQ(nv)} extra={{ className: "input min-h-11", placeholder: t("filters.search_values"), 'aria-label': t("filters.search_values"), testid: `${idp}-search` }} />
       )}
       <div
         role={single ? "radiogroup" : "group"}

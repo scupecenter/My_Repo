@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAccessRequestTexts, useSaveAccessRequestTexts } from '@/api/admin';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const KEYS = ['title', 'body', 'granted', 'declined'] as const;
 
@@ -28,7 +29,7 @@ export function AccessRequestTexts() {
           onSubmit={(reason) => save.mutate({ version: cur.version, body: { ...v, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
           {KEYS.map((k) => (
             <label key={k} className="block text-sm font-semibold">{t(`accessReq.text_${k}`)}
-              <input className="field mt-1 w-full" data-testid={`access-text-${k}`} maxLength={k === 'body' ? 300 : 200} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+              <PlainInput type="text" code="field" value={v[k]} onChange={(nv) => setV({ ...v, [k]: nv })} extra={{ className: "field mt-1 w-full", testid: `access-text-${k}`, maxLength: k === 'body' ? 300 : 200 }} />
             </label>
           ))}
         </FormDialog>

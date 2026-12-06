@@ -11,6 +11,7 @@ import { errText } from './FormDialog';
 import { ScopePicker } from './ScopePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TONE: Record<string, string> = { queued: 'bg-lockBg text-lockInk', running: 'bg-openBg text-openInk', done: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', expired: 'bg-lockBg text-lockInk' };
 const TODAY = '2026-10-25';
@@ -46,13 +47,13 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
           <Dialog.Title className="text-lg font-bold">{t('export.title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('export.body')}</Dialog.Description>
           <div role="radiogroup" aria-label={t('export.title')} className="flex flex-col gap-1 text-sm">
-            <label className="flex items-center gap-2"><input type="radio" name="export-kind" data-testid="export-kind-whole" checked={kind === 'whole'} onChange={() => setKind('whole')} />{t('export.whole')}</label>
-            <label className="flex items-center gap-2"><input type="radio" name="export-kind" data-testid="export-kind-parts" checked={kind === 'parts'} onChange={() => setKind('parts')} />{t('export.parts')}</label>
+            <label className="flex items-center gap-2"><PlainInput type="radio" code="export-kind-whole" value={(kind === 'whole') ? 'true' : ''} onChange={() => setKind('whole')} extra={{ name: "export-kind", testid: "export-kind-whole" }} />{t('export.whole')}</label>
+            <label className="flex items-center gap-2"><PlainInput type="radio" code="export-kind-parts" value={(kind === 'parts') ? 'true' : ''} onChange={() => setKind('parts')} extra={{ name: "export-kind", testid: "export-kind-parts" }} />{t('export.parts')}</label>
           </div>
           {kind === 'parts' && (
             <div className="card grid max-h-48 grid-cols-2 gap-x-3 gap-y-1 overflow-y-auto p-2 text-sm" data-testid="export-parts">
               {(parts.data ?? []).map((p) => (
-                <label key={p.key} className="flex items-center gap-2"><input type="checkbox" data-testid={`export-part-${p.key}`} checked={picked.includes(p.key)} onChange={(e) => setPicked(e.target.checked ? [...picked, p.key] : picked.filter((x) => x !== p.key))} />{ar ? p.label_ar : p.label_en}</label>
+                <label key={p.key} className="flex items-center gap-2"><PlainInput type="yes_no" code="field" value={(picked.includes(p.key)) ? 'true' : ''} onChange={(nv) => setPicked((nv === 'true') ? [...picked, p.key] : picked.filter((x) => x !== p.key))} extra={{ testid: `export-part-${p.key}` }} />{ar ? p.label_ar : p.label_en}</label>
               ))}
             </div>
           )}

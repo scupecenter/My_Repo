@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MAX_RULES, needsValue, OPS_OF, RULE_TONES, TONE_CLASS, type FormatRule, type RuleKind, type RuleOp, type RuleTone } from '@/lib/condFormat';
 import { Tip } from './Tip';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export type FormatCol = { id: string; label: string; kind: RuleKind; options?: { value: string; label: string }[] };
 
@@ -63,12 +64,12 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
             </select>
             {needsValue(opNow) && (c?.options && (opNow === 'eq' || opNow === 'ne')
               ? <select className="input w-auto py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} value={value} onChange={(e) => setValue(e.target.value)}><option value="" />{c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-              : <input className="input w-24 py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} inputMode={numeric ? 'decimal' : 'text'} value={value} onChange={(e) => setValue(e.target.value)} />)}
+              : <PlainInput type="text" code="field" value={value} onChange={(nv) => setValue(nv)} extra={{ className: "input w-24 py-1 text-sm", 'aria-label': t('fmt.value'), testid: `${testid}-value`, inputMode: numeric ? 'decimal' : 'text' }} />)}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {RULE_TONES.map((x) => (
               <label key={x} className={`chip cursor-pointer text-xs ${TONE_CLASS[x]} ${tone === x ? 'outline outline-2 outline-accent' : ''}`}>
-                <input type="radio" className="sr-only" name={`${testid}-tone`} checked={tone === x} onChange={() => setTone(x)} data-testid={`${testid}-tone-${x}`} />{t(`fmt.tone_${x}`)}
+                <PlainInput type="radio" code="field" value={(tone === x) ? 'true' : ''} onChange={() => setTone(x)} extra={{ className: "sr-only", name: `${testid}-tone`, testid: `${testid}-tone-${x}` }} />{t(`fmt.tone_${x}`)}
               </label>
             ))}
             <select className="input ms-auto w-auto py-1 text-xs" aria-label={t('fmt.scope')} data-testid={`${testid}-scope`} value={scope} onChange={(e) => setScope(e.target.value as 'cell' | 'row')}>
