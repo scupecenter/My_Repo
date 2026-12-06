@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useColumnImpact, useCreateColumn, useReorderColumns, useUpdateColumn } from '@/api/registerColumns';
+import { useColumnImpact, useCreateColumn, useRegisterColumns, useReorderColumns, useUpdateColumn } from '@/api/registerColumns';
 import { useListCatalogues } from '@/api/lists';
 import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue } from '@/api/registerLinks';
 import { useRegisterDefs } from '@/api/registers';
@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast';
 import { parseFormula } from '../lib/columnFormula';
 
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
-export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
+export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan', 'lookup'];
 const FORMULA_OPS = ['sum', 'diff', 'product', 'ratio', 'days_between'] as const;
 const NUMERIC: RegisterColumnType[] = ['number', 'currency', 'percentage'];
 const DATES: RegisterColumnType[] = ['date', 'datetime'];
@@ -52,6 +52,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const [op, setOp] = useState<(typeof FORMULA_OPS)[number]>('sum'), [fa, setFa] = useState(''), [fb, setFb] = useState(''), [exprMode, setExprMode] = useState(false), [exprText, setExprText] = useState('');
   const [an, setAn] = useState({ prefix: column?.auto_number?.prefix ?? '', pad: column?.auto_number?.pad ?? 4, yearly: column?.auto_number?.yearly ?? false, start: column?.auto_number?.start ?? 1 });
   const [cur, setCur] = useState(column?.currency ?? '');
+  // a lookup column (3904): one declared link of this register and a column of the register it points to
+  const [lk, setLk] = useState({ link: column?.lookup?.link_field ?? '', source: column?.lookup?.source_field ?? '' });
   const [vis, setVis] = useState({ in_list: column?.in_list ?? true, in_filter: column?.in_filter ?? true, in_template: column?.in_template ?? true, in_export: column?.in_export ?? true });
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -72,10 +74,15 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const parsed = useMemo(() => (exprMode ? parseFormula(exprText, numCodes) : null), [exprMode, exprText, numCodes]);
   const formulaOk = type !== 'computed' || (exprMode ? !!parsed && parsed.ok : (!!fa && !!fb && fa !== fb));
   const anOk = type !== 'auto_number' || (/^[A-Za-z0-9_./-]{0,12}$/.test(an.prefix) && Number.isInteger(an.pad) && an.pad >= 1 && an.pad <= 10 && Number.isInteger(an.start) && an.start >= 1);
+  const myLinks = useMemo(() => (linkCat.data?.links ?? []).filter((l) => l.from_register === registerKey && l.enabled !== false && l.to_register !== 'financial_advances'), [linkCat.data, registerKey]);
+  const lkTarget = myLinks.find((l) => l.field === lk.link)?.to_register ?? '';
+  const lkCols = useRegisterColumns(lkTarget, type === 'lookup' && !!lkTarget);
+  const lkSources = (lkCols.data?.fields ?? []).filter((c) => c.is_active && !['child_list', 'document', 'lookup'].includes(c.type));
+  const lkOk = type !== 'lookup' || (!!lk.link && !!lk.source && lkSources.some((c) => c.code === lk.source));
   const curOk = type !== 'currency' || /^([A-Z]{3})?$/.test(cur);
   const convOk = !typeChanged || (!!conv && conv.failed === 0 && (conv.convertible ?? 0) >= 0 && (!(conv.rewritten ?? 0) || confirm));
   const linkOk = !linkOn || !!linkTo;
-  const ready = linkOk && !!label_en.trim() && (edit || (!!finalCode && !codeTaken)) && listOk && formulaOk && anOk && curOk && convOk && !(typeChanged && (impact.isLoading || !conv));
+  const ready = linkOk && !!label_en.trim() && (edit || (!!finalCode && !codeTaken)) && listOk && formulaOk && anOk && lkOk && curOk && convOk && !(typeChanged && (impact.isLoading || !conv));
   const busy = create.isPending || update.isPending || reorder.isPending || saveLinks.isPending;
   const canLink = !edit && !!linkCat.data?.can_edit;
 
@@ -87,10 +94,11 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       const where = { section: section || null };
       const f = type === 'computed' ? { formula: exprMode && parsed && parsed.ok ? { expr: parsed.expr } : { op, a: fa, b: fb } } : {};
       const f2 = type === 'auto_number' ? { auto_number: an } : {};
+      const f4 = type === 'lookup' ? { lookup: { link_field: lk.link, source_field: lk.source } } : {};
       const f3 = type === 'currency' && cur !== (column?.currency ?? '') ? { currency: cur || null } : {};
       const lst = isList ? (newListBody ? { new_list: newListBody } : { list_catalogue: catalogue }) : {};
       if (!edit) {
-        const body: RegisterColumnCreate = { code: finalCode, field_type: linkOn ? 'text' : type, required, ...names, ...where, ...f, ...f2, ...(cur ? f3 : {}), ...lst, ...vis, reason };
+        const body: RegisterColumnCreate = { code: finalCode, field_type: linkOn ? 'text' : type, required, ...names, ...where, ...f, ...f2, ...f4, ...(cur ? f3 : {}), ...lst, ...vis, reason };
         const r = await create.mutateAsync(body);
         if (linkOn && linkTo) {
           await saveLinks.mutateAsync({ version: linkCat.data?.version, links: [...(linkCat.data?.links ?? []), { from_register: registerKey, field: r.code, to_register: linkTo, enabled: true, enforce: false, same_site: false }], reason });
@@ -108,6 +116,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           if (required !== !!column!.required) patch.required = required;
           if (typeChanged) { patch.field_type = type; Object.assign(patch, f, lst); if (conv && (conv.rewritten ?? 0) > 0) patch.confirm_conversion = true; }
           else if (type === 'auto_number') Object.assign(patch, f2);
+          else if (type === 'lookup' && (lk.link !== (column!.lookup?.link_field ?? '') || lk.source !== (column!.lookup?.source_field ?? ''))) Object.assign(patch, f4);
           if (type === 'currency') Object.assign(patch, f3);
           else if (isList && (newListBody || catalogue !== (column!.list_catalogue ?? ''))) Object.assign(patch, lst);
         }
@@ -160,7 +169,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             <option value="">{t('regcols.no_section')}</option>{sections.map((s) => <option key={s.id} value={s.name_en}>{secName(s)}</option>)}
           </select></div>
       </div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'auto_number' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} />{t('regcols.required')}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'auto_number' || type === 'lookup' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} />{t('regcols.required')}</label>
       <p className="-mt-2 text-xs text-mute">{t('regcols.required_note')}</p>
 
       {isList && (
@@ -219,6 +228,23 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           <label className="text-sm">{t('regcols.autonum_start')}<input className="input mt-1" type="number" min={1} data-testid="col-autonum-start" value={an.start} onChange={(e) => setAn({ ...an, start: Number(e.target.value) })} /></label>
           <label className="flex items-center gap-2 pt-6 text-sm"><input type="checkbox" data-testid="col-autonum-yearly" checked={an.yearly} onChange={(e) => setAn({ ...an, yearly: e.target.checked })} />{t('regcols.autonum_yearly')}</label>
           <p className="text-xs text-mute sm:col-span-4" data-testid="col-autonum-preview">{t('regcols.autonum_preview', { example: `${an.prefix}${an.yearly ? `${new Date().getFullYear()}-` : ''}${String(an.start).padStart(an.pad, '0')}` })}</p>
+        </fieldset>
+      )}
+      {type === 'lookup' && (
+        <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-2" data-testid="col-lookup-box">
+          <legend className="px-1 text-sm font-semibold">{t('regcols.lookup')}</legend>
+          <label className="text-sm">{t('regcols.lookup_link')}
+            <select className="input mt-1" data-testid="col-lookup-link" value={lk.link} disabled={locked} onChange={(e) => setLk({ link: e.target.value, source: '' })}>
+              <option value="">{t('regcols.lookup_pick')}</option>
+              {myLinks.map((l) => <option key={l.field} value={l.field}>{l.field} → {l.to_register}</option>)}
+            </select></label>
+          <label className="text-sm">{t('regcols.lookup_source')}
+            <select className="input mt-1" data-testid="col-lookup-source" value={lk.source} disabled={locked || !lkTarget} onChange={(e) => setLk({ ...lk, source: e.target.value })}>
+              <option value="">{t('regcols.lookup_pick')}</option>
+              {lkSources.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
+            </select></label>
+          {myLinks.length === 0 && <p className="text-xs text-mute sm:col-span-2" data-testid="col-lookup-nolinks">{t('regcols.lookup_nolinks')}</p>}
+          <p className="text-xs text-mute sm:col-span-2">{t('regcols.lookup_note')}</p>
         </fieldset>
       )}
       {type === 'document' && <p className="text-sm text-mute" data-testid="col-document-note">{t('regcols.document_note')}</p>}
