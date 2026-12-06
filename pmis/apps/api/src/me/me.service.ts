@@ -22,6 +22,8 @@ export const NAV_KEYS = [
   'registers.custom',
   // 0666: resource capacity planning (derived like the workload: Site Register and Reports view)
   'capacity',
+  // 0.15.8075 (FT-37): the whiteboard — personal, for every active user while the feature is on
+  'whiteboard',
 ] as const;
 
 /** Every action of the contract's PermissionAction (a System Admin holds all of them on every module). */
@@ -157,6 +159,11 @@ export class MeService {
     nav.add('messages');
     // Phase 4b: the inbox is for every active user; the status updates follow Sites; the workload and time-in-state view needs Reports as well as Sites.
     nav.add('inbox');
+    // 0.15.8075 (FT-37): the whiteboard is personal; the menu entry follows the feature switch
+    {
+      const wb = await this.db.tx.$queryRaw<{ enabled: boolean }[]>(Prisma.sql`SELECT whiteboard_enabled() AS enabled`);
+      if (wb[0]?.enabled) nav.add('whiteboard');
+    }
     if (nav.has('sites')) nav.add('status_updates');
     // 0149 (W7): the Daily Plan lists sites; the Site Register right opens it as well as its own module (the region scope applies in the database)
     if (nav.has('sites')) nav.add('daily_plan');

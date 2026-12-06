@@ -386,6 +386,7 @@
     "w_admin": "Admin",
     "admin_note": "These open the existing Settings screens."
   },
+  "wb": {"page_title": "Whiteboard", "personal": "Your own boards. Nobody else sees them.", "none": "No whiteboards yet.", "new": "New whiteboard", "title_ph": "Board title", "save": "Save", "saved": "Saved", "save_failed": "Could not save", "archive": "Archive", "undo": "Undo", "clear": "Clear", "width": "Width {{n}}", "tool_pen": "Pen", "tool_line": "Line", "tool_arrow": "Arrow", "tool_rect": "Rectangle", "tool_ellipse": "Ellipse", "tool_text": "Text", "text_value": "Text to place", "disabled": "The whiteboard is off. An administrator can switch it back on; your boards stay stored.", "admin_title": "Whiteboard for everyone", "reason": "Reason", "enable": "Switch on", "disable": "Switch off", "switch_failed": "Could not change the switch"},
   "nav": {
     "group_home": "Dashboard",
     "group_work": "Work",
@@ -405,6 +406,7 @@
     "sites": "Site Master",
     "dashboard": "Dashboard",
     "templates": "Templates",
+    "whiteboard": "Whiteboard",
     "admin.users": "Users & Roles",
     "admin.matrix": "Responsibility Matrix",
     "admin.settings": "Settings",

@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8075 (2026-12-06): the whiteboard (FT-37, migration 8075, mirror `db/sql/8075_whiteboard.sql`). Additive. A personal visual canvas: `GET`/`POST /whiteboards`, `GET /whiteboards/{id}`, `POST /whiteboards/{id}/archive` (`listWhiteboards`, `saveWhiteboard`, `openWhiteboard`, `archiveWhiteboard`) and the feature switch `GET`/`PUT /whiteboards/settings` (`getWhiteboardSettings`, `setWhiteboardSettings`) of the new setting `whiteboard.enabled` (default on; a System Admin or an all-regions `settings` delegate, reason, step-up, If-Match, audited `whiteboard_enabled_update`). A board is the caller's own: at most 60 active, titles unique among the active, the drawing at most 2000 elements and 64 KB; archived, never deleted. While off, saving is 409 `feature_disabled` and the menu entry hides; the boards stay stored. New table `user_whiteboards` (the caller's rows only), no permission key, no public endpoint.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -642,6 +643,7 @@ tags:
   - name: project-status
     description: "Project Status with the weight-set version, and weekly snapshots."
   - name: record-templates
+  - name: whiteboards
     description: "Personal templates of register records: saved field values that fill a new form (0.15.621)."
   - name: saved-views
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
@@ -25086,6 +25088,112 @@ paths:
               schema: {$ref: '#/components/schemas/RecordTemplate'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /whiteboards:
+    get:
+      tags: [whiteboards]
+      operationId: listWhiteboards
+      summary: The caller's own whiteboards (FT-37, 0.15.8075, migration 8075)
+      description: Personal. Newest change first. `enabled` is the feature switch; while off the list still reads so a saved board is not hidden by the switch.
+      responses:
+        '200':
+          description: The caller's active whiteboards.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [whiteboards]
+      operationId: saveWhiteboard
+      summary: Create or update a whiteboard (FT-37, 0.15.8075)
+      description: No `id` creates; with `id` updates the caller's own board. A title has 1 to 80 characters and is unique per person among the active boards (409 `duplicate`). At most 60 active boards. While the feature is off, 409 `feature_disabled`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardInput'}
+      responses:
+        '201':
+          description: The saved whiteboard.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboards/settings:
+    get:
+      tags: [whiteboards]
+      operationId: getWhiteboardSettings
+      summary: The whiteboard feature switch (FT-37, 0.15.8075)
+      description: 'The setting `whiteboard.enabled`. Every signed-in user reads it; `can_edit` is true only for who may change it.'
+      responses:
+        '200':
+          description: The switch with the ETag version.
+          headers:
+            ETag: {schema: {type: string}, description: The settings version, quoted.}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [whiteboards]
+      operationId: setWhiteboardSettings
+      summary: Switch the whiteboard on or off (reason, step-up, If-Match, audited) (FT-37, 0.15.8075)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Saving the state in force is 409 `invalid_transition`. Audited `whiteboard_enabled_update` with before and after. The boards stay stored either way.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhiteboardSettingsInput'}
+      responses:
+        '200':
+          description: The switch as saved.
+          headers:
+            ETag: {schema: {type: string}, description: The new settings version, quoted.}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhiteboardSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /whiteboards/{id}:
+    get:
+      tags: [whiteboards]
+      operationId: openWhiteboard
+      summary: Open one of the caller's own whiteboards (FT-37, 0.15.8075)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The whiteboard.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /whiteboards/{id}/archive:
+    post:
+      tags: [whiteboards]
+      operationId: archiveWhiteboard
+      summary: Archive a whiteboard (FT-37, 0.15.8075)
+      description: Stays stored, drops out of the list. Never deleted.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The archived whiteboard.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Whiteboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
   /labels:
     get:
       tags: [labels]
@@ -26392,6 +26500,70 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    WhiteboardElement:
+      type: object
+      required: [kind, color]
+      description: 'One drawn element: pen (freehand points), line, arrow, rect, ellipse (bounding box x1,y1..x2,y2) or text (x,y,size,text). Coordinates of the 1200x800 canvas, -4000 to 4000 tolerated; color #RRGGBB; width 1 to 24.'
+      properties:
+        kind: {type: string, enum: [pen, line, arrow, rect, ellipse, text]}
+        color: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
+        width: {type: number, minimum: 1, maximum: 24}
+        points: {type: array, maxItems: 5000, items: {type: object, required: [x, y], additionalProperties: false, properties: {x: {type: number}, y: {type: number}}}}
+        x1: {type: number}
+        y1: {type: number}
+        x2: {type: number}
+        y2: {type: number}
+        x: {type: number}
+        y: {type: number}
+        size: {type: number, minimum: 8, maximum: 96}
+        text: {type: string, minLength: 1, maxLength: 300}
+    WhiteboardDoc:
+      type: object
+      required: [elements]
+      additionalProperties: false
+      properties:
+        elements: {type: array, maxItems: 2000, items: {$ref: '#/components/schemas/WhiteboardElement'}}
+    Whiteboard:
+      type: object
+      required: [id, title, doc, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 80}
+        doc: {$ref: '#/components/schemas/WhiteboardDoc'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    WhiteboardList:
+      type: object
+      required: [items, enabled]
+      additionalProperties: false
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Whiteboard'}}
+        enabled: {type: boolean}
+    WhiteboardInput:
+      type: object
+      required: [title, doc]
+      additionalProperties: false
+      properties:
+        id: {type: [string, 'null'], format: uuid, description: Update this board of the caller; absent or null creates.}
+        title: {type: string, minLength: 1, maxLength: 80}
+        doc: {$ref: '#/components/schemas/WhiteboardDoc'}
+    WhiteboardSettings:
+      type: object
+      required: [enabled, version, updated_at, can_edit]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        version: {type: integer, description: The ETag value.}
+        updated_at: {type: [string, 'null'], format: date-time}
+        can_edit: {type: boolean}
+    WhiteboardSettingsInput:
+      type: object
+      required: [enabled, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
@@ -27527,6 +27699,7 @@ components:
         - validation_failed
         - gone
         - conflict
+        - feature_disabled
         - unauthenticated
         - mfa_required
         - step_up_required

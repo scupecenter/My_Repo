@@ -40,6 +40,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'registers.custom', to: '/custom-registers', icon: 'dismantle', group: 'registers' },
   { key: 'data_hub', to: '/data-hub', icon: 'dataHub', group: 'data' },
   { key: 'templates', to: '/templates', icon: 'document', group: 'data' },
+  // 0.15.8075 (FT-37): the whiteboard, personal, for every active user while the feature is on
+  { key: 'whiteboard', to: '/whiteboard', icon: 'whiteboard', group: 'work' },
   { key: 'master_import', to: '/templates/master-import', icon: 'compare', group: 'data' },
   { key: 'column_mapping', to: '/templates/mapping', icon: 'columnMap', group: 'data' },
   { key: 'data_reset', to: '/admin/settings/data/reset', icon: 'dataReset', group: 'data' },
