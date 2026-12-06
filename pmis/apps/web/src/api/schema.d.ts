@@ -27380,6 +27380,8 @@ export interface components {
             on_hand: number;
             reserved: number;
             available: number;
+            /** @description 0.15.7262. Only present with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed. */
+            stock_value?: number | null;
         };
         DashboardWarehouseStock: {
             /** Format: date */

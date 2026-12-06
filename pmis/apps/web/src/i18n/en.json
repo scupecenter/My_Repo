@@ -4618,7 +4618,9 @@
       "mixed": "mixed units",
       "mixed_hint": "This group holds items with different units, so its quantities add numbers in different units.",
       "no_regions": "No site issues or returns in this period.",
-      "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today."
+      "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today.",
+      "col_stock_value": "Stock value",
+      "hint_stock_value": "Average unit cost times quantity on hand, items with a costed receipt only. Shown only when the warehouse valuation is on."
     },
     "pst": {
       "title": "Project Status detail",

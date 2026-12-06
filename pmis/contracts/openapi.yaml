@@ -36597,6 +36597,7 @@ components:
         on_hand: { type: number }
         reserved: { type: number }
         available: { type: number }
+        stock_value: { type: [number, 'null'], description: '0.15.7262. Only present with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed.' }
     DashboardWarehouseStock:
       type: object
       required: [from, to, totals, groups]

@@ -52,4 +52,22 @@ describe("dashboard warehouse stock (contract 0.15.593)", () => {
     const onlyWh = await actor(app, db, { level: "entry", grants: G("warehouse", "view"), regions: [7], modules: null });
     expect((await onlyWh.api.call("get", "/dashboard/warehouse-stock")).status).toBe(403);
   });
+
+  it("carries the stock value only while the warehouse valuation is on (7262)", async () => {
+    const admin = await plainAdmin(app, db);
+    const off = await admin.api.call("get", "/dashboard/warehouse-stock");
+    expect(off.status).toBe(200);
+    expect(off.body.totals.stock_value).toBeUndefined();
+    try {
+      await db.query(`SELECT public.admin_set_wh_valuation(true, 'dashboard stock value test', NULL)`);
+      const on = await admin.api.call("get", "/dashboard/warehouse-stock");
+      expect(on.status).toBe(200);
+      expect(on.body.totals).toHaveProperty("stock_value");
+      for (const g of on.body.groups as { stock_value?: number | null }[]) expect(g).toHaveProperty("stock_value");
+    } finally {
+      await db.query(`SELECT public.admin_set_wh_valuation(false, 'dashboard stock value test', NULL)`);
+    }
+    const off2 = await admin.api.call("get", "/dashboard/warehouse-stock");
+    expect(off2.body.totals.stock_value).toBeUndefined();
+  });
 });
