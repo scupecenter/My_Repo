@@ -1,5 +1,6 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
+import { createHash } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -120,6 +121,17 @@ const letterCode = (letter: string) => `m_${letter.toLowerCase()}`;
  * every download are audited with the parts, the filters and the row counts.
  */
 @Injectable()
+  /** Who a finished scheduled export is delivered to (FT-16, migration 4251): the owner mail when `mail` is on, plus the schedule's delivery list. */
+export interface ExportNotify {
+  name: string;
+  /** Extra e-mail recipients (the same outcome mail as the owner, no file attached). */
+  emails?: string[];
+  /** Extra user recipients (the same outcome mail, to their registered address). */
+  user_ids?: string[];
+  /** When true, each user recipient also gets the in-app notice, which the web-push worker sends to their browsers. */
+  push?: boolean;
+}
+
 export class MasterExportService {
   private readonly log = new Logger('MasterExport');
   private readonly running = new Set<Promise<void>>();
@@ -272,8 +284,8 @@ export class MasterExportService {
   }
 
   // ------------------------------------------------------------------ start
-  /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
-  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string }): Promise<Record<string, unknown>> {
+  /** `notify` (0659, FT-16): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on or that has a delivery list. */
+  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: ExportNotify): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
       const wait = await this.limiter.hit(`export:${auth.user.id}`, perMinute);
@@ -450,7 +462,7 @@ export class MasterExportService {
   }
 
   // ------------------------------------------------------------------ the worker
-  private schedule(id: string, auth: AuthContext, scope: Scope, notify?: { name: string }): void {
+  private schedule(id: string, auth: AuthContext, scope: Scope, notify?: ExportNotify): void {
     const p = this.work(id, auth, scope, notify).catch((e) => this.log.warn(`master export ${id}: ${e instanceof Error ? e.message : String(e)}`)).finally(() => this.running.delete(p));
     this.running.add(p);
   }
@@ -471,7 +483,7 @@ export class MasterExportService {
     }, { maxWait: 10_000, timeout: 10_000 }).catch(() => undefined);
   }
 
-  private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string }): Promise<void> {
+  private async work(id: string, auth: AuthContext, scope: Scope, notify?: ExportNotify): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
     const tmp = join(tmpdir(), `pmis-master-${id}.${pack ? 'zip' : 'xlsx'}`);
@@ -501,13 +513,13 @@ export class MasterExportService {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'done', 1, ${rowCount}::int, ${size}::bigint, ${key}::text, NULL)`);
         await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.done', 'master_export', ${id}::text, NULL,
           ${JSON.stringify({ kind: scope.export_kind, parts: scope.parts, view: scope.view, regions: scope.regions, site_id: scope.site_id ?? null, row_count: rowCount, sheets: counts, size_bytes: size })}::jsonb, NULL)`);
-        if (notify) await this.notifyOwner(auth, id, notify.name, true, rowCount, null);
+        if (notify) await this.notifyOwner(auth, id, notify, true, rowCount, null);
       }, 600_000);
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
-      if (notify) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(() => undefined);
+      if (notify) await this.inContext(auth, () => this.notifyOwner(auth, id, notify, false, 0, msg)).catch(() => undefined);
       await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
     } finally {
       await fs.rm(tmp, { force: true }).catch(() => undefined);
@@ -517,14 +529,31 @@ export class MasterExportService {
   /**
    * The mail of a scheduled export (0659): plain text, English and Arabic, no file attached and no data in it, only the schedule name, the outcome and the link to
    * Exports (the file stays behind the owner's sign-in). Queued in the worker transaction, so a failed export does not claim success. Never throws.
+   * FT-16: the delivery list gets the same mail (each extra e-mail and each extra user), and a user recipient with push on gets the in-app notice too.
    */
-  private async notifyOwner(auth: AuthContext, id: string, name: string, ok: boolean, rows: number, error: string | null): Promise<void> {
+  private async notifyOwner(auth: AuthContext, id: string, notify: ExportNotify, ok: boolean, rows: number, error: string | null): Promise<void> {
     await this.db.tx.$executeRaw`SAVEPOINT pmis_export_mail`;
     try {
-      const nm = name.replace(/[\r\n]+/g, ' ').slice(0, 80);
+      const nm = notify.name.replace(/[\r\n]+/g, ' ').slice(0, 80);
       const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/templates?tab=exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/templates?tab=exports`;
       const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
-      await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `GSDN Workspace: export ready, ${nm}` : `GSDN Workspace: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
+      const subject = ok ? `GSDN Workspace: export ready, ${nm}` : `GSDN Workspace: export failed, ${nm}`;
+      const text = `${en}\n\n${ar}`;
+      await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}` });
+      for (const email of notify.emails ?? []) {
+        const tag = createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 12);
+        await this.mail.sendToAddress(email, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` }).catch(() => null);
+      }
+      for (const userId of notify.user_ids ?? []) {
+        const tag = createHash('sha256').update(userId).digest('hex').slice(0, 12);
+        await this.mail.sendToUser(userId, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` }).catch(() => null);
+        if (notify.push) {
+          await this.db.tx.$queryRaw(Prisma.sql`SELECT export_delivery_notify(${userId}::uuid,
+            ${ok ? `Scheduled export ready: ${nm}` : `Scheduled export failed: ${nm}`}::text,
+            ${ok ? `The scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it.` : `The scheduled export "${nm}" failed.`}::text,
+            '/templates?tab=exports'::text)`).catch(() => undefined);
+        }
+      }
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_export_mail`;
     } catch {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_export_mail`;

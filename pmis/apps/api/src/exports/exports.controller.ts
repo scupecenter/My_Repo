@@ -45,6 +45,17 @@ export class ExportsController {
     return this.schedules.save(body);
   }
 
+  /** FT-16 (migration 4251): who else a finished schedule is delivered to (e-mail + push). Own schedules only. */
+  @Get('schedules/:id/delivery')
+  getDelivery(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.schedules.getDelivery(auth, id);
+  }
+
+  @Put('schedules/:id/delivery')
+  saveDelivery(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.schedules.saveDelivery(auth, id, body);
+  }
+
   /** The system switch for unattended scheduled exports (0659): read by every signed-in user, changed by a System Admin (reason, If-Match). */
   @Get('unattended')
   async unattended(@Res({ passthrough: true }) res: Response) {
