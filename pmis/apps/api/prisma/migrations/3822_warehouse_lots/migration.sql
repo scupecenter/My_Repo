@@ -403,13 +403,15 @@ END $$;
 -- and wh_movement_lines (Settings reset refuses a table without a decision). The reset role reads every table.
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
-DECLARE def text; anchor text := '(''wh_movement_lines'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),'; hits int;
+DECLARE def text; row text; hits int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''wh_movement_lots''' IN def) = 0 THEN
-    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    -- the row text drifts through the deparse of every in-place patch (casts, spacing); match the row by its table name and verify it is unique.
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
     IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
-    def := replace(def, anchor, anchor || ' (''wh_movement_lots'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),');
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO row;
+    def := replace(def, row, row || ' (''wh_movement_lots'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),');
     EXECUTE def;
   END IF;
 END $$;
