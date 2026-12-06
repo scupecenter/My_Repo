@@ -73,6 +73,7 @@ export type ScreenKey = keyof typeof SCREEN_SETTINGS;
 export const NAV_SCREEN: Record<string, ScreenKey | null> = {
   'my_work': 'my_work',
   'daily_plan': 'daily_plan',
+  'timesheet': 'time_tracking',
   'inbox': 'inbox',
   'approvals': 'approvals',
   'workload': 'workload',
