@@ -345,6 +345,7 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'login.identifier_attempts', group: 'sessions', unit: 'attempts', default: 5, min: 3, max: 50 },
   { key: 'lockout.failures', group: 'sessions', unit: 'attempts', default: 5, min: 3, max: 20 },
   { key: 'lockout.minutes', group: 'sessions', unit: 'minutes', default: 15, min: 1, max: 1440 },
+  { key: 'lockout.known_ip_days', group: 'sessions', unit: 'days', default: 90, min: 0, max: 365 },
   { key: 'signin.pending_minutes', group: 'sessions', unit: 'minutes', default: 5, min: 2, max: 30 },
   { key: 'totp.enrol_minutes', group: 'sessions', unit: 'minutes', default: 10, min: 2, max: 60 },
   { key: 'media.thumbnails_per_minute', group: 'media', unit: 'per_minute', default: 120, min: 0, max: 6000 },
