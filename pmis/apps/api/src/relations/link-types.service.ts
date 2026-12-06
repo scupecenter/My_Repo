@@ -10,7 +10,7 @@ import { uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { regionAllows, type Regions } from "./entity-related.rules";
 
-/** PATCH /settings/link-types/{code}: only the name, the Arabic name, the active flag and the order. The types, their kinds and their source are code. */
+/** PATCH /settings/link-types/{code}: only the name, the Arabic name, the active flag, the order and the three link guards (self, duplicate, loop; LH-11). The types, their kinds and their source are code. */
 export const linkTypePatch = z
   .object({
     reason: z.string().trim().min(3).max(1000),
@@ -18,6 +18,9 @@ export const linkTypePatch = z
     name_ar: z.string().trim().max(100).nullable().optional(),
     is_active: z.boolean().optional(),
     sort_order: z.number().int().min(0).max(99999).optional(),
+    block_self: z.boolean().optional(),
+    block_duplicate: z.boolean().optional(),
+    block_loop: z.boolean().optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length >= 2, { message: "Change at least one field.", path: [] });
