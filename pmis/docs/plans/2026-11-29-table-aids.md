@@ -14,3 +14,6 @@ Web only, no migration, no contract change. One shared mechanism: `TableKit` (pr
 
 ## Not included
 Any permission, visibility or export logic. The later aids (TA-2 to TA-8) are separate PRs.
+
+## Batch 1 (conversion to StandardTable)
+JobRuns and Deployments moved onto StandardTable (column chooser, saved per user, export). Testids kept. Converted 2 of about 94 raw tables.
