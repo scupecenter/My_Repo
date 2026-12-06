@@ -798,6 +798,9 @@ export const useSetReminderDays = () => {
   });
 }; 
 
+/** Gap 30: whether each SLA end event still resolves to a live field. Read only. */
+export interface SlaEndEventHealth { ref: string; register: string; field: string; state: 'ok' | 'field_missing' | 'field_inactive' | 'not_date' | 'column_missing' | 'guard_missing'; rules: number; rule_set_rows: number }
+export const useSlaEndEventsHealth = () => useQuery({ queryKey: ['sla-end-events'], queryFn: () => api.get<{ items: SlaEndEventHealth[] }>('/settings/sla-end-events') });
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
 export const useSetCalendarEngine = () => {
