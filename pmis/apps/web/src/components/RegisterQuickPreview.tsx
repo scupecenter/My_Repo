@@ -3,7 +3,8 @@ import { PanelRightOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { fieldLabel, showValue } from './RegisterFields';
-import { STATE_TONE } from './RegisterDrawer';
+import { KIND_TONE, kindOfState } from '@/lib/stateKinds';
+
 
 /**
  * Space on a focused row or card: a read-only summary of the record from the data the list already holds (no request), with a button to open the
@@ -20,7 +21,7 @@ export function RegisterQuickPreview({ def, record, onClose, onOpen }: { def: Re
           onKeyDown={(e) => { if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); onClose(); } }}>
           <Dialog.Title className="flex flex-wrap items-center gap-2 font-bold">
             {record?.site_code && <span className="mono" dir="ltr">{record.site_code}</span>}
-            {record && <span className={`chip ${STATE_TONE[record.state] ?? ''}`}>{t(`regState.${record.state}`)}</span>}
+            {record && <span className={`chip ${KIND_TONE[kindOfState(record.state)]}`}>{t(`regState.${record.state}`)}</span>}
             {record?.locked && <span className="chip bg-hover">{t('registers.locked_badge')}</span>}
           </Dialog.Title>
           <Dialog.Description className="sr-only">{t('regviews.preview_hint')}</Dialog.Description>

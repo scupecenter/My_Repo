@@ -7,9 +7,10 @@ import type { SiteApplicability as Applicability } from '@/api/scenario';
 import { errText, FormDialog } from './FormDialog';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 type Dlg = null | { kind: 'apply' } | { kind: 'exception'; task_code: string } | { kind: 'revoke'; id: string; task_code: string };
-const SRC_TONE: Record<string, string> = { exception: 'bg-openBg text-openInk', scenario: 'bg-waitBg text-waitInk', flag: 'bg-card2', none: 'bg-lockBg text-lockInk' };
+const SRC_KIND: Record<string, StateKind> = { exception: 'open', scenario: 'waiting', flag: 'neutral', none: 'neutral' };
 
 /**
  * Scope of a site (contract 0.12.0, owner answers Q15, Q3, Q2, Q9): which tasks apply by scenario, flags and approved scope exceptions, the
@@ -39,7 +40,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
     { id: 'state', label: t('scope.col_state'), w: 160, text: (x) => t(`taskState.${x.state}`, { defaultValue: x.state }), cell: (x) => t(`taskState.${x.state}`, { defaultValue: x.state }) },
     { id: 'applies', label: t('scope.col_applies'), w: 220, multi: true, text: (x) => `${appliesText(x)}${x.would_change ? ` ${t(`scope.will_${x.would_change}`)}` : ''}`,
       cell: (x) => <>{appliesText(x)}{x.would_change ? <span className="chip ms-1 bg-openBg text-openInk">{t(`scope.will_${x.would_change}`)}</span> : null}</> },
-    { id: 'source', label: t('scope.col_source'), w: 160, text: (x) => t(`scope.src_${x.source}`), cell: (x) => <span className={`chip ${SRC_TONE[x.source] ?? ''}`} title={x.reason ?? ''}>{t(`scope.src_${x.source}`)}</span> },
+    { id: 'source', label: t('scope.col_source'), w: 160, text: (x) => t(`scope.src_${x.source}`), cell: (x) => <span className={`chip ${toneFor(SRC_KIND, x.source) ?? ''}`} title={x.reason ?? ''}>{t(`scope.src_${x.source}`)}</span> },
     { id: 'sla', label: t('scope.col_sla'), w: 160, text: (x) => (x.sla_measured ? '' : t('sla.not_measured')), cell: (x) => (x.sla_measured ? '' : <span className="chip bg-lockBg text-lockInk">{t('sla.not_measured')}</span>) },
     { id: 'act', label: '', w: 150, action: true, text: () => '', cell: (x) => (x.source === 'scenario' && x.applies === false
       ? <button className="btn px-2 py-0.5 text-xs" data-testid={`scope-exception-${x.task_code}`} onClick={() => setDlg({ kind: 'exception', task_code: x.task_code })}>{t('scope.add_exception')}</button> : null) },

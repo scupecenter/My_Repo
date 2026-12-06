@@ -14,8 +14,9 @@ import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
+const SNAG_STATE_KIND: Record<string, StateKind> = { open: 'late', fix_submitted: 'open', in_review: 'waiting', closed: 'done', cancelled: 'neutral' };
 const MB = 1024 * 1024;
 const SNAG_DEFS = [{ id: 'snag', w: 400 }];
 
@@ -73,7 +74,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
         {snag.severity_missing && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-severity-missing-${snag.id}`}>{t('snags.severity_missing')}</span>}
         {snag.register_record && <span className="chip bg-card2 text-xs" data-testid={`snag-record-${snag.id}`}>{t('snags.from_record', { code: snag.register_record.record_code ?? '' })}</span>}
         {snag.self_approval && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-self-${snag.id}`}>{t('drawer.self_approval')}</span>}
-        <span className={`chip ms-auto ${STATE_TONE[snag.state] ?? ''}`} data-testid={`snag-state-${snag.id}`}>{t(`snagState.${snag.state}`)}</span>
+        <span className={`chip ms-auto ${toneFor(SNAG_STATE_KIND, snag.state) ?? ''}`} data-testid={`snag-state-${snag.id}`}>{t(`snagState.${snag.state}`)}</span>
       </div>
       {snag.description && <p className="mt-1 text-sm text-mute">{snag.description}</p>}
       {(snag.found_by || snag.fixed_by || snag.approved_by) && (
