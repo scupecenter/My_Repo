@@ -98,5 +98,5 @@ BEGIN
 END $$;
 
 UPDATE settings
-   SET value = jsonb_set(value, '{registers,rfi}', '{"field": "response_due_date", "lead_days": [7, 3, 1, 0]}'::jsonb, true)
+   SET value = jsonb_set(value, '{registers,rfi}', '{"field": "response_due_date", "lead_days": [7, 3, 1]}'::jsonb, true)
  WHERE key = 'expiry.radar' AND jsonb_typeof(value -> 'registers') = 'object' AND NOT (value -> 'registers' ? 'rfi');
