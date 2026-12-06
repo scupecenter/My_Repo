@@ -1,3 +1,6 @@
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,5 +48,25 @@ describe('report pdf route', () => {
     const buf = await new PdfService().renderHtml('<h1>Test</h1>', { title: 'T' });
     expect(buf.subarray(0, 4).toString()).toBe('%PDF');
     expect(buf.length).toBeGreaterThan(1000);
+  });
+});
+
+describe('a browser that is found but cannot print', () => {
+  it('counts as not installed: no binary, not available, and a render answers 503', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pmis-badchrome-'));
+    const bad = join(dir, 'chrome');
+    writeFileSync(bad, '#!/bin/sh\nkill -ABRT $$\n');
+    chmodSync(bad, 0o755);
+    const was = process.env.PDF_CHROMIUM_PATH;
+    process.env.PDF_CHROMIUM_PATH = bad;
+    try {
+      const svc = new PdfService();
+      expect(svc.binary()).toBeNull();
+      expect(svc.available()).toBe(false);
+      await expect(svc.renderHtml('<h1>x</h1>')).rejects.toMatchObject({ status: 503 });
+    } finally {
+      if (was === undefined) delete process.env.PDF_CHROMIUM_PATH; else process.env.PDF_CHROMIUM_PATH = was;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
