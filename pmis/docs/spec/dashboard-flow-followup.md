@@ -1,5 +1,7 @@
 # DB-M: Flow follow-up
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/dashboard/dashboard-flow.controller.ts`, `apps/api/src/dashboard/dashboard-flow.service.ts`.
+
 ## Scope
 The existing Pipeline card gains the animated Flow style and a Flow metrics tab. Rings remains the system default and List remains the phone default. Existing previews and node links remain. No new card, permission, grant, RLS rule or export route.
 
@@ -38,3 +40,6 @@ Boundary tests at 20%, unknown/zero counts, reduced motion, RTL direction, node 
 - Settings: show metrics tab, weekly window 2 to 26 (default 12), offer the task-completions series. Pipeline remains the initially selected view. Motion still uses Appearance.
 - SQL routines and adapters are prepared in migration 1379. Application-account execution is limited to dash_flow, flow_settings_json and admin_save_flow_settings. Existing dashboard/Settings guards stay in place.
 - The isolated SQL fixture harness tests calculations only. Full PostgreSQL migration replay and real-role integration remain required in CI.
+
+## Final UI checks
+The Flow metrics tab is within the Pipeline card, with keyboard tab navigation and a labelled panel. The existing style selector still controls the pipeline view. Metrics keep no stale result across filter changes. Config writes use the existing reason dialog and versioned save. Demo data returns no dated samples instead of fabricated history. Pixel checks cover desktop EN and phone AR; the phone page has no horizontal overflow, while the Flow diagram scrolls inside its card.
