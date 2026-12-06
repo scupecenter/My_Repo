@@ -27283,7 +27283,9 @@ export interface components {
             /** @description The saved-views filter tree (AND/OR groups of conditions) of the register screen. */
             filter?: unknown;
             /** @enum {string} */
-            measure: "count" | "share" | "avg_days";
+            measure: "count" | "share" | "avg_days" | "overdue_share";
+            /** @description 0.15.4001 (R2-5). Measure overdue_share: the open matching records whose current level has been open longer than this many days, as a percentage of the open matching records. */
+            sla_days?: number | null;
             /** @description A date field of the register (measure avg_days). */
             date_from?: string | null;
             /** @description A date field of the register (measure avg_days). */
@@ -27292,7 +27294,7 @@ export interface components {
              * @default none
              * @enum {string}
              */
-            chart: "none" | "bar" | "donut";
+            chart: "none" | "bar" | "donut" | "list" | "map";
         };
         CustomWidgetsInput: {
             items: components["schemas"]["CustomWidget"][];
@@ -27311,9 +27313,9 @@ export interface components {
             name_ar?: string;
             register_key: string;
             /** @enum {string} */
-            measure: "count" | "share" | "avg_days";
+            measure: "count" | "share" | "avg_days" | "overdue_share";
             /** @enum {string} */
-            chart: "none" | "bar" | "donut";
+            chart: "none" | "bar" | "donut" | "list" | "map";
             available: boolean;
             /** @enum {string|null} */
             reason?: "register_unavailable" | "no_access" | "field_unavailable" | null;
@@ -27324,6 +27326,24 @@ export interface components {
             total: number;
             by_state: {
                 state: string;
+                count: number;
+            }[];
+            /** @description 0.15.4000 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number. */
+            rows?: {
+                /** Format: uuid */
+                entity_id: string;
+                site_code?: string | null;
+                state: string;
+                /** Format: date-time */
+                updated_at: string;
+            }[];
+            /** @description 0.15.4001 (R2-5). Only for chart map: the sites of the matching records that have coordinates, with how many records each holds (at most 200, most records first). */
+            points?: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                latitude: number;
+                longitude: number;
                 count: number;
             }[];
         };
