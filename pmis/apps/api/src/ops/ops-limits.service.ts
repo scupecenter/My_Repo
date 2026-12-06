@@ -16,8 +16,8 @@ const putBody = z.object({
 
 export interface OpsLimitItem {
   key: string;
-  group: 'sessions' | 'rows' | 'exports' | 'media';
-  unit: 'hours' | 'seconds' | 'rows' | 'sites' | 'entries' | 'attempts' | 'per_minute';
+  group: 'sessions' | 'rows' | 'exports' | 'media' | 'rates' | 'registers';
+  unit: 'hours' | 'seconds' | 'rows' | 'sites' | 'entries' | 'attempts' | 'per_minute' | 'registers';
   default: number;
   min: number;
   max: number;
