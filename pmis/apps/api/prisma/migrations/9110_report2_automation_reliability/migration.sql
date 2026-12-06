@@ -1,12 +1,9 @@
 -- 9110_report2_automation_reliability (Report 2 full-automation gap: A3, A7, A8, A10, opportunity 1)
 -- Mirror: db/sql/9110_report2_automation_reliability.sql (kept byte-identical).
--- Additive. External delivery stays OFF by default: outbound keeps its existing switch, the gate
--- event is behind automation.gate_event_enabled=false, push keeps its environment (VAPID) gate.
+-- Additive. External delivery stays OFF by default: outbound keeps its existing switch, push keeps its environment (VAPID) gate.
 -- A3 push dedupe: an atomic claim (claimed_until/claim_token) so two API processes cannot push
 --    the same browser for the same notifications; push_mark clears the claim.
--- A7 gate event: gate_passed / record_cancelled join outbound_event_kinds(); a warehouse gate
---    log row notifies its creator (kind gate_passed) only while the setting above is on, which
---    is what the existing outbound trigger listens to.
+-- A7 gate event: see #1649/8108 (not duplicated here).
 -- A8 retry parity: one admin door delivery_retry(kind, id, reason) for outbound, mail and push,
 --    matching the existing mail retry (reason required, audited).
 -- A10 audit fallback: audit_write_safe() never loses an audit row silently: on failure it stores
@@ -16,7 +13,6 @@
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at) VALUES
-  ('automation.gate_event_enabled', 'false'::jsonb, 'Report2 A7: notify on a warehouse gate pass (gate_passed). Off by default; outbound delivery has its own switch.', now()),
   ('automation.push_claim_seconds', '120'::jsonb, 'Report2 A3: seconds a push sender claims a browser before another process may retry it.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -57,34 +53,12 @@ BEGIN
    WHERE id = p_sub AND claim_token = p_token;
 END $$;
 
--- A7 ---------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION outbound_event_kinds() RETURNS text[]
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
-  SELECT ARRAY['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved',
-               'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted',
-               'approval_due', 'sla_escalation', 'gate_passed', 'record_cancelled']::text[]
-$$;
+-- A7 gate event: covered by #1649 migration 8108 (site phase gate, gate_passed_events,
+-- integrations.gate_passed_enabled=false). Not duplicated here: an earlier draft of 9110
+-- redefined outbound_event_kinds() with a stale list (regressing #1615/#1649 kinds) and
+-- notified on warehouse gate log rows under the same gate_passed kind; both removed.
 
-CREATE OR REPLACE FUNCTION gate_event_notify() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  IF coalesce((SELECT value #>> '{}' FROM public.settings WHERE key = 'automation.gate_event_enabled'), 'false') = 'true'
-     AND NEW.created_by IS NOT NULL THEN
-    PERFORM public.notify('gate_passed', 'warehouse', NEW.id, ARRAY[NEW.created_by],
-      'Gate pass recorded / تم تسجيل مرور من البوابة', NULL, '/warehouse');
-  END IF;
-  RETURN NEW;
-END $$;
-
-DO $$ BEGIN
-  IF to_regclass('public.wh_gate_log') IS NOT NULL THEN
-    DROP TRIGGER IF EXISTS gate_event_notify ON wh_gate_log;
-    CREATE TRIGGER gate_event_notify AFTER INSERT ON wh_gate_log
-      FOR EACH ROW EXECUTE FUNCTION gate_event_notify();
-  END IF;
-END $$;
-
--- A8 ---------------------------------------------------------------------
+-- A8 -+
 CREATE OR REPLACE FUNCTION delivery_retry(p_kind text, p_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer := 0;
@@ -156,7 +130,7 @@ BEGIN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN jsonb_build_object(
     'outbound_enabled', public.outbound_enabled_now(),
-    'gate_event_enabled', coalesce((SELECT value #>> '{}' FROM public.settings WHERE key = 'automation.gate_event_enabled'), 'false') = 'true',
+    'gate_event_enabled', coalesce((SELECT value #>> '{}' FROM public.settings WHERE key = 'integrations.gate_passed_enabled'), 'false') = 'true',
     'outbound', (SELECT coalesce(jsonb_object_agg(status, c), '{}'::jsonb) FROM
       (SELECT status, count(*) c FROM public.outbound_deliveries GROUP BY status) s),
     'push_subscriptions', (SELECT count(*) FROM public.push_subscriptions),
@@ -171,7 +145,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['push_claim_due(integer,integer)', 'push_mark_claimed(uuid,timestamptz,text,uuid)',
-    'gate_event_notify()', 'delivery_retry(text,uuid,text)', 'audit_write_safe(text,text,text,jsonb,jsonb,text)',
+    'delivery_retry(text,uuid,text)', 'audit_write_safe(text,text,text,jsonb,jsonb,text)',
     'audit_fallback_json()', 'automation_health_json()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
