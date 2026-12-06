@@ -216,7 +216,7 @@ The pending list (fixed, plan only — 12 items, not current execution):
 | 11 | Penetration test (PLAN-PENETRATION-TEST) | end of the build |
 | 12 | Documents of stages 4 to 10: 39 seeded drafts in the Document Library, awaiting owner review before publishing; not mandatory until published (PLAN-STAGE-DOCS-REVIEW) | owner review |
 
-App marketplace (FT-32) is under full execution in PR #3345 (open, ready), not a plan item above.
+App Marketplace (سوق الإضافات, FT-32) is under full execution in PR #3345 (open, ready), not a plan item above.
 
 Repository documents are updated periodically and are not deferred; that refresh is current work, not a plan item above.
 The full per-item state of the build is in [docs/STATUS.md](docs/STATUS.md), generated from the master list. It is a generated snapshot: regenerate it from the master list to refresh it; do not hand-edit its rows.
