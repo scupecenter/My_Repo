@@ -447,14 +447,14 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
 });
 
 describe('form builder (8610, FT2-10): help line, width, show when, required when', () => {
-  const form = (rules: Record<string, unknown>, who: Actor = admin, reason: string | undefined = REASON) => who.api.call('put', '/registers/gecol/form', { rules, ...(reason ? { reason } : {}) });
+  const form = (rules: Record<string, unknown>, who: Actor = admin, reason: string | null = REASON) => who.api.call('put', '/registers/gecol/form', { rules, ...(reason ? { reason } : {}) });
   const cond = (field: string, op: string, value?: unknown) => ({ field, op, ...(value === undefined ? {} : { value }) });
   const path = (r: { body: any }): string => JSON.stringify(r.body?.errors ?? r.body);
   it('is admin only, needs a reason and refuses a wrong design', async () => {
     expect((await add({ code: 'c_fb_a', label_en: 'Form A', field_type: 'text' })).status).toBe(201);
     expect((await add({ code: 'c_fb_b', label_en: 'Form B', field_type: 'text' })).status).toBe(201);
     expect((await form({ c_fb_a: { help_en: 'x' } }, plain)).status).toBe(403);
-    expect((await form({ c_fb_a: { help_en: 'x' } }, admin, undefined)).status).toBe(422);
+    expect((await form({ c_fb_a: { help_en: 'x' } }, admin, null)).status).toBe(422);
     expect((await form({})).status).toBe(422);
     expect((await form({ c_fb_a: { show_when: [cond('c_fb_a', 'filled')] } })).status).toBe(422);
     expect(path(await form({ c_fb_a: { show_when: [cond('no_such_column', 'filled')] } }))).toContain('/rules/c_fb_a/show_when/0/field');
