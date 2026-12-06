@@ -22,6 +22,9 @@ import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
 
 const B = API_BASE;
+// 8104: the Technical Queries & Submittals SLA policy (off by default)
+interface TqpState { enabled: boolean; review_sla_days: number; warn_days: number[]; block_linked_task: boolean; expiry_lead_days: number[]; open_statuses: string[]; version: number }
+const TQP = (): TqpState => { const c = C() as ReturnType<typeof C> & { techQueriesPolicy?: TqpState }; return (c.techQueriesPolicy ??= { enabled: false, review_sla_days: 14, warn_days: [3, 1], block_linked_task: true, expiry_lead_days: [14, 7, 3, 1], open_statuses: ['Open', 'Submitted', 'Rejected'], version: 0 }); };
 const TODAY = '2026-10-25';
 const C = () => db().cfg;
 export const flowConfig = (): FlowSettings => { const c = C() as ReturnType<typeof C> & { flow?: FlowSettings }; return c.flow ??= { enabled: true, weeks: 12, task_series: true, version: 0 }; };
@@ -2491,6 +2494,26 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     C().uiFeatures = { sections: { ...UF().sections, ...sec } as UiFeaturesSetting['sections'], version: UF().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(UF(), tag(UF().version));
+  }),
+  // 8104: the Technical Queries & Submittals SLA policy
+  http.get(`${B}/settings/tech-queries-policy`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(TQP(), tag(TQP().version)); }),
+  http.put(`${B}/settings/tech-queries-policy`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, TQP().version); if (p) return p;
+    const b = await body<Partial<TqpState> & { reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const days = (x: unknown) => Array.isArray(x) && x.length >= 1 && x.length <= 6 && x.every((d) => int(d, 0, 90));
+    const errs: { path: string; code: string }[] = [];
+    if (b.enabled !== undefined && typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (b.review_sla_days !== undefined && !int(b.review_sla_days, 1, 90)) errs.push({ path: '/review_sla_days', code: 'invalid' });
+    if (b.warn_days !== undefined && !days(b.warn_days)) errs.push({ path: '/warn_days', code: 'invalid' });
+    if (b.expiry_lead_days !== undefined && !days(b.expiry_lead_days)) errs.push({ path: '/expiry_lead_days', code: 'invalid' });
+    if (b.open_statuses !== undefined && !(Array.isArray(b.open_statuses) && b.open_statuses.length >= 1 && b.open_statuses.every((x) => typeof x === 'string' && x.trim().length >= 1))) errs.push({ path: '/open_statuses', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const { reason: _reason, ...rest } = b;
+    Object.assign(TQP(), rest, { version: TQP().version + 1 }); save();
+    return HttpResponse.json(TQP(), tag(TQP().version));
   }),
   // 0.15.640 (migration 0760): the expiry radar
   http.get(`${B}/settings/expiry-radar`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().expiryRadar, tag(C().expiryRadar.version)); }),
