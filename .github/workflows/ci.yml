@@ -245,6 +245,10 @@ jobs:
         working-directory: pmis
         run: bash tools/checks/check-neutral-docs.sh
 
+      - name: Register sort orders are unique except declared twins
+        working-directory: pmis
+        run: python3 tools/checks/check-register-sort-orders.py
+
       - name: Register read-visibility report (report only)
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
