@@ -16,7 +16,7 @@ import { superDb } from './helpers';
  *   no_links       an enabled, active register with no register_links row as source or target.
  *   inline_options an active `list` field with options typed inside the field (an array) and no list catalogue.
  *   untyped_ref    an active, not derived `text` field whose code ends in _id or _no and that is not a declared link field.
- *   orphan_list    an active list catalogue that no register field uses (it exists only for code or a seed, with no field a user can see).
+ *   orphan_list    an active list catalogue that no register field, no column of a child list field and no template task field uses (it exists only for code or a seed, with no field a user can see).
  */
 type Baseline = Record<'no_links' | 'inline_options' | 'untyped_ref' | 'orphan_list', string[]>;
 const baseline = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'links-settings-baseline.json'), 'utf8')) as Baseline;
@@ -52,7 +52,10 @@ beforeAll(async () => {
       AND NOT EXISTS (SELECT 1 FROM register_table_links t WHERE t.is_active AND t.register_key = f.register_key AND t.field_code = f.code)`);
   found.orphan_list = await q(`
     SELECT c.code AS k FROM list_catalogues c
-    WHERE c.is_active AND NOT EXISTS (SELECT 1 FROM register_fields f WHERE f.list_catalogue = c.code)`);
+    WHERE c.is_active AND NOT EXISTS (SELECT 1 FROM register_fields f WHERE f.list_catalogue = c.code)
+      AND NOT EXISTS (SELECT 1 FROM register_fields f, jsonb_array_elements(CASE WHEN f.field_type = 'child_list' AND jsonb_typeof(f.options -> 'columns') = 'array' THEN f.options -> 'columns' ELSE '[]'::jsonb END) col
+                      WHERE f.is_active AND col ->> 'list_catalogue' = c.code)
+      AND NOT EXISTS (SELECT 1 FROM template_task_fields t WHERE t.list_catalogue = c.code)`);
 });
 afterAll(async () => { await db.end(); });
 

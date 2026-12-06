@@ -9,11 +9,5 @@
     "deliverables.acceptance_record_id",
     "gecol.pr_no"
   ],
-  "orphan_list": [
-    "ActionStatus",
-    "CompletionStatus",
-    "DeliveryScenario",
-    "MemberRole",
-    "StaffStatus"
-  ]
+  "orphan_list": []
 }

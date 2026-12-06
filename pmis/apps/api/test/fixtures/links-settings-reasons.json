@@ -24,6 +24,8 @@
   "orphan_list": {
     "AbsenceKind": "A system list read by code for the absence screen (the absence kind codes are fixed). It types a column of the absence table, not a register field; labels and order are editable in Settings > Lists.",
     "PlanItemType": "A system list read by code for the daily plan (plan_type and its RPC, migration 0826). It types a column of the plan table, not a register field; labels and order are editable in Settings > Lists.",
-    "SiteStatus": "A system list read by code for the site status (the codes mirror the database enum, migration 0849) on the Sites screens. It types a column of the sites table, not a register field; labels and order are editable in Settings > Lists."
+    "SiteStatus": "A system list read by code for the site status (the codes mirror the database enum, migration 0849) on the Sites screens. It types a column of the sites table, not a register field; labels and order are editable in Settings > Lists.",
+    "DeliveryScenario": "A system list read by code: the new-site screens and the site workflow take their delivery scenario choices from its active values (site_new_list, migrations 0070 and 0084). It types a column of the sites table, not a register field; labels and order are editable in Settings > Lists.",
+    "StaffStatus": "An agreed reference list (owner answer Q104, Active and Inactive) with no consumer yet: no register field or screen reads it today. It is kept, never deleted, and its labels, order and values are editable in Settings > Lists; the first field that needs a staff status picks it by list_catalogue."
   }
 }
