@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { DataTable } from '@/components/DataTable';
 
 const tone = (v: number | null) => (v === null ? 'bg-card2 text-mute' : v >= 75 ? 'bg-card2' : 'bg-lateBg text-lateInk');
 
@@ -28,28 +29,28 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
         {s.adjustment && <span className="text-sm text-mute">{s.adjustment.reason}</span>}
         {settings.data?.can_edit && <button className="btn ms-auto" data-testid="score-adjust" onClick={() => setOpen(true)}>{t('companyScore.adjust')}</button>}
       </div>
-      <table className="w-full text-sm">
-        <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.value')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th></tr></thead>
-        <tbody>
-          {FACTORS.map((f) => {
+      <DataTable
+        headClass="text-mute"
+        rows={[...FACTORS as readonly string[], ...s.factors.filter((l) => !(FACTORS as readonly string[]).includes(l.factor)).map((l) => l.factor)]}
+        rowKey={(f) => f}
+        rowClass="border-t border-line"
+        rowTestId={(f) => `factor-${f}`}
+        cols={[
+          { id: 'factor', head: t('companyScore.factor'), cell: (f) => {
+            if ((FACTORS as readonly string[]).includes(f)) return t(`companyScore.f_${f}`);
             const l = s.factors.find((x) => x.factor === f);
-            return (
-              <tr key={f} className="border-t border-line" data-testid={`factor-${f}`}>
-                <td className="p-2">{t(`companyScore.f_${f}`)}</td>
-                <td className="p-2"><span className={`chip ${tone(l?.value ?? null)}`}>{l?.value === null || !l ? t('companyScore.no_data') : l.value}</span></td>
-                <td className="p-2">{l && l.value !== null ? `${l.used_weight}%` : '—'}</td>
-              </tr>
-            );
-          })}
-          {s.factors.filter((l) => !(FACTORS as readonly string[]).includes(l.factor)).map((l) => (
-            <tr key={l.factor} className="border-t border-line" data-testid={`factor-${l.factor}`}>
-              <td className="p-2">{(i18n.language === 'ar' ? l.label_ar : l.label_en) ?? l.factor} <span className="chip bg-card2">{t('companyScore.custom_badge')}</span></td>
-              <td className="p-2"><span className={`chip ${tone(l.value)}`}>{l.value === null ? t('companyScore.no_data') : l.value}</span></td>
-              <td className="p-2">{l.value !== null ? `${l.used_weight}%` : '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+            return <>{(i18n.language === 'ar' ? l?.label_ar : l?.label_en) ?? f} <span className="chip bg-card2">{t('companyScore.custom_badge')}</span></>;
+          } },
+          { id: 'value', head: t('companyScore.value'), cell: (f) => {
+            const l = s.factors.find((x) => x.factor === f);
+            return <span className={`chip ${tone(l?.value ?? null)}`}>{l?.value === null || !l ? t('companyScore.no_data') : l.value}</span>;
+          } },
+          { id: 'weight', head: t('companyScore.weight'), cell: (f) => {
+            const l = s.factors.find((x) => x.factor === f);
+            return l && l.value !== null ? `${l.used_weight}%` : '—';
+          } },
+        ]}
+      />
       <ul className="space-y-1 text-xs text-mute" data-testid="score-flow">
         <li>{t('companyScore.flow_tasks', { late: fl.late_tasks, total: fl.tasks, days: fl.late_days })}</li>
         <li>{t('companyScore.flow_sites', { good: fl.started_in_time, total: fl.sites })}</li>
