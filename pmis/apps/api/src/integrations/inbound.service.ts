@@ -128,7 +128,7 @@ export class InboundService {
     try {
       secret = decryptSecret(this.key(), id.data, enc).toString("utf8");
     } catch {
-      this.log.warn("inbound secret could not be decrypted");
+      this.log.warn("inbound source key could not be opened");
       throw problems.notFound();
     }
     if (!signatureMatches(secret, ts, rawBody.toString("utf8"), h("x-gsdn-signature"))) return reject("bad_signature");

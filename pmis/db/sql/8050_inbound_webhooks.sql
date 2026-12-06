@@ -186,7 +186,7 @@ BEGIN
     END;
     IF st = 'accepted' THEN
       INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-      SELECT u.id, 'in_app', 'inbound_notice', left(btrim(p_title), 200), left(btrim(coalesce(p_message, '')), 1000), s.link_path
+      SELECT u.id, 'in_app', 'inbound_notice', left(p_title, 300), left(btrim(coalesce(p_message, '')), 1000), s.link_path
         FROM public.users u WHERE u.id = ANY (s.recipients) AND u.status = 'active';
       GET DIAGNOSTICS n = ROW_COUNT;
       UPDATE public.inbound_events SET notified = n WHERE source_id = s.id AND delivery_id = left(p_delivery, 100) AND status = 'accepted';
