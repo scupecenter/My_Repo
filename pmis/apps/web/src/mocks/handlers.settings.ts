@@ -24,6 +24,9 @@ import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
 
 const B = API_BASE;
+// 8101: the Site Access lock-code ciphertext switch (off by default)
+interface SalcState { enabled: boolean; max_ciphertext_chars: number; version: number }
+const SALC = (): SalcState => { const c = C() as ReturnType<typeof C> & { siteAccessLockCodes?: SalcState }; return (c.siteAccessLockCodes ??= { enabled: false, max_ciphertext_chars: 4096, version: 0 }); };
 const TODAY = '2026-10-25';
 const C = () => db().cfg;
 export const flowConfig = (): FlowSettings => { const c = C() as ReturnType<typeof C> & { flow?: FlowSettings }; return c.flow ??= { enabled: true, weeks: 12, task_series: true, version: 0 }; };
@@ -2629,6 +2632,22 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     C().uiFeatures = { sections: { ...UF().sections, ...sec } as UiFeaturesSetting['sections'], version: UF().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(UF(), tag(UF().version));
+  }),
+  // 8101: the Site Access lock-code ciphertext switch
+  http.get(`${B}/settings/site-access-lock-codes`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(SALC(), tag(SALC().version)); }),
+  http.put(`${B}/settings/site-access-lock-codes`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, SALC().version); if (p) return p;
+    const b = await body<Partial<SalcState> & { reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const errs: { path: string; code: string }[] = [];
+    if (b.enabled !== undefined && typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (b.max_ciphertext_chars !== undefined && !int(b.max_ciphertext_chars, 64, 16384)) errs.push({ path: '/max_ciphertext_chars', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const { reason: _reason, ...rest } = b;
+    Object.assign(SALC(), rest, { version: SALC().version + 1 }); save();
+    return HttpResponse.json(SALC(), tag(SALC().version));
   }),
   // 0.15.640 (migration 0760): the expiry radar
   http.get(`${B}/settings/expiry-radar`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().expiryRadar, tag(C().expiryRadar.version)); }),
