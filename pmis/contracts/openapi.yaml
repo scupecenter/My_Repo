@@ -2512,6 +2512,7 @@ paths:
                 properties:
                   approvals: { type: [integer, 'null'] }
                   my_work: { type: [integer, 'null'] }
+                  link_proposals: { type: [integer, 'null'], description: '9111: open link proposals visible to the caller (menu badge).' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /me/tasks:
     get:
@@ -9596,6 +9597,96 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/relationships:
+    get:
+      tags: [settings]
+      operationId: getRelationships
+      summary: Relationship settings, orphan/FK report and contractors
+      description: 'Report2 (migration 9111): the relationship switches (GECOL enforcement and lifecycle propagation default off), orphan counts, reciprocity, FK validation state and contractors with open-record counts. Settings admin.'
+      x-db-path: relationships_settings_json
+      responses:
+        '200': { description: The relationships state., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: saveRelationships
+      summary: Save relationship settings (reason, audited)
+      x-db-path: admin_save_relationships_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [values, reason]
+              additionalProperties: false
+              properties:
+                values: { type: object, additionalProperties: { type: boolean } }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: The relationships state., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/relationships/validate-fks:
+    post:
+      tags: [settings]
+      operationId: validateRelationshipFks
+      summary: Validate relationship foreign keys whose orphans are zero (reason, audited)
+      x-db-path: admin_validate_relationship_fks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }
+      responses:
+        '200': { description: Validated and blocked foreign keys with the orphan report., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/relationships/contractors/{id}/active:
+    post:
+      tags: [settings]
+      operationId: setContractorActive
+      summary: Deactivate or reactivate a contractor (notify, optional reassign of open work; reason, audited)
+      x-db-path: admin_set_contractor_active_v2
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active, reason]
+              additionalProperties: false
+              properties:
+                active: { type: boolean }
+                force: { type: boolean }
+                reassign_to: { type: [string, 'null'], format: uuid }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: The contractor state and reassigned count., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/relationships/users/{id}/reassign:
+    post:
+      tags: [settings]
+      operationId: reassignUserWork
+      summary: Reassign a user's ball-in-court work and pending approval votes (reason, audited)
+      x-db-path: admin_reassign_user_work_v2
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, reason]
+              additionalProperties: false
+              properties:
+                to: { type: string, format: uuid }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: Moved task, record and approval-vote counts., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/partial-credit:
     get:
       tags: [settings]

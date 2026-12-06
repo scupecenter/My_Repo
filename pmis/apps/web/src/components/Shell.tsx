@@ -160,7 +160,7 @@ function ShellFrame() {
   const allowed = new Set(me.data?.effective.nav ?? []);
   const unread = useUnreadTotal(allowed.has('messages')).data ?? 0;
   const waiting = useMenuCounts(allowed.has('approvals'), allowed.has('my_work'));
-  const counts = { approvals: waiting.approvals, my_work: waiting.my_work };
+  const counts = { approvals: waiting.approvals, my_work: waiting.my_work, link_proposals: waiting.link_proposals };
   const alerts = useOpenAlertCount(isAdmin(me.data)).data ?? 0;
   // Users, Online now, Roles, Groups, Delegation and the Matrix are tabs of one screen: one sidebar entry, opening the first allowed tab.
   const inPeople = PEOPLE_TABS.some((p) => loc.pathname === p.to || loc.pathname.startsWith(`${p.to}/`));

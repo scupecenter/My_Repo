@@ -20,7 +20,9 @@ export function LinkProposals() {
   return (
     <section className="space-y-3" data-testid="link-proposals">
       <header>
-        <h1 className="text-xl font-semibold">{t('linkProposals.title')}</h1>
+        <h1 className="flex items-center gap-2 text-xl font-semibold">{t('linkProposals.title')}
+          {q.data.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-accentInk" data-testid="lp-count-badge" aria-label={t('nav.waiting_count', { count: q.data.length })}>{q.data.length}</span>}
+        </h1>
         <p className="text-sm text-mute">{t('linkProposals.intro')}</p>
       </header>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="lp-empty">{t('linkProposals.empty')}</p> : (

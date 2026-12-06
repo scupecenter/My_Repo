@@ -55,15 +55,34 @@ export class LinkTriggersService {
 
   async proposals(q: Record<string, unknown>): Promise<{ items: unknown[] }> {
     const status = typeof q.status === 'string' && ['open', 'applied', 'dismissed', 'all'].includes(q.status) ? q.status : 'open';
-    return { items: (await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT link_trigger_proposals_json(${status}::text) AS j`))[0]!.j };
+    // 9111: reciprocal value-sync proposals join the same list (same shape, proposal only).
+    const [a, b] = await Promise.all([
+      this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT link_trigger_proposals_json(${status}::text) AS j`),
+      this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT reciprocal_link_proposals_json(${status}::text) AS j`),
+    ]);
+    const items = [...a[0]!.j, ...b[0]!.j] as { created_at?: string }[];
+    items.sort((x, y) => String(y.created_at ?? '').localeCompare(String(x.created_at ?? '')));
+    return { items };
   }
 
   private async one(id: string): Promise<ProposalRow> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = (await this.db.tx.$queryRaw<{ j: ProposalRow[] }[]>(Prisma.sql`SELECT link_trigger_proposals_json('all') AS j`))[0]!.j;
+    const rows = (await this.proposals({ status: 'all' })).items as ProposalRow[];
     const p = rows.find((x) => x.id === id);
     if (!p) throw problems.notFound();
     return p;
+  }
+
+  /** Close through whichever proposal door owns the id (link trigger or reciprocal, 9111). */
+  private async close(id: string, status: string, newRecord: string | null): Promise<void> {
+    await this.db.tx.$executeRaw`SAVEPOINT proposal_close`;
+    try {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT link_trigger_proposal_close(${id}::uuid, ${status}::text, ${newRecord}::uuid) AS j`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT proposal_close`;
+    } catch {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT proposal_close`;
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT reciprocal_link_proposal_close(${id}::uuid, ${status}::text, ${newRecord}::uuid) AS j`);
+    }
   }
 
   /** Apply: a new version of the approved target record, with the proposed value, made by the caller through the register service (the Matrix and the approval chain follow). */
@@ -73,13 +92,13 @@ export class LinkTriggersService {
     const made = await this.registers.newVersion(auth, p.target_register, p.target_record, `"${p.target_version}"`);
     const rid = String(made.id);
     await this.registers.update(auth, p.target_register, rid, `"${String(made.version)}"`, { data: { [p.target_field]: p.after } });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT link_trigger_proposal_close(${id}::uuid, 'applied'::text, ${rid}::uuid) AS j`);
+    await this.close(id, 'applied', rid);
     return { id, status: 'applied', new_record: rid };
   }
 
   async dismiss(id: string): Promise<{ id: string; status: string }> {
     await this.one(id);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT link_trigger_proposal_close(${id}::uuid, 'dismissed'::text, NULL::uuid) AS j`);
+    await this.close(id, 'dismissed', null);
     return { id, status: 'dismissed' };
   }
 }

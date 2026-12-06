@@ -734,6 +734,33 @@ export const useSaveLinkTrigger = () => {
   });
 };
 export const usePreviewLinkTrigger = () => useMutation<LinkTriggerPreview, ApiError, string>({ mutationFn: (id) => api.post(`/settings/link-triggers/${id}/preview`, { body: {} }) });
+// ---------------------------------------------------------------- relationships (Report2, migration 9111)
+export interface RelationshipsData {
+  settings: Record<'enforce_gecol_contractor' | 'cancel_notify' | 'lifecycle_sync' | 'lifecycle_sync_contractor'
+    | 'lifecycle_sync_user' | 'lifecycle_sync_task' | 'reciprocal_proposals', boolean>;
+  orphans: { hlc_pr_links_bad_entity: number; site_weather_bad_site: number; gecol_bad_contractor: number;
+    declared_links: { register: string; field: string; orphans: number }[] };
+  reciprocity: { one_way: { register: string; field: string; target: string }[]; two_way: number };
+  fk: { site_weather_site_fk: boolean; hlc_pr_links_site_fk: boolean };
+  contractors: { id: string; name: string; is_active: boolean; open_records: number }[];
+}
+export const useRelationships = () => useQuery({ queryKey: ['relationships'], queryFn: () => api.get<RelationshipsData>('/settings/relationships') });
+export const useRelationshipsOps = () => {
+  const qc = useQueryClient();
+  const settle = () => { refresh(qc, 'relationships', 'linkProposals'); };
+  return {
+    save: useMutation<{ settings: Partial<RelationshipsData['settings']> }, ApiError, { values: Partial<RelationshipsData['settings']>; reason: string }>({
+      mutationFn: (body) => api.put('/settings/relationships', { body }), onSettled: settle }),
+    validateFks: useMutation<{ validated: string[]; blocked: Record<string, number> }, ApiError, string>({
+      mutationFn: (reason) => api.post('/settings/relationships/validate-fks', { body: { reason } }), onSettled: settle }),
+    contractor: useMutation<{ id: string; is_active: boolean; open_records: number; reassigned: number }, ApiError,
+      { id: string; active: boolean; force?: boolean; reassign_to?: string | null; reason: string }>({
+      mutationFn: ({ id, ...body }) => api.post(`/settings/relationships/contractors/${id}/active`, { body }), onSettled: settle }),
+    reassignUser: useMutation<{ tasks: number; records: number; approval_votes: number }, ApiError,
+      { id: string; to: string; reason: string }>({
+      mutationFn: ({ id, ...body }) => api.post(`/settings/relationships/users/${id}/reassign`, { body }), onSettled: settle }),
+  };
+};
 export const useLinkProposals = (status: 'open' | 'applied' | 'dismissed' | 'all' = 'open') =>
   useQuery({ queryKey: ['linkProposals', status], queryFn: async () => (await api.get<{ items: LinkProposal[] }>('/me/link-proposals', { query: { status } })).items });
 export const useLinkProposalOps = () => {
