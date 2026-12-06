@@ -487,7 +487,8 @@
     "tools_equipment": "Tools & Equipment",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
-    "incidents": "Incidents & Security"
+    "incidents": "Incidents & Security",
+    "timesheet": "Timesheet"
   },
   "toast": {
     "done": "Done",
@@ -609,7 +610,8 @@
     "empty_title": "You are all caught up",
     "empty_body": "No task is assigned to you in your regions.",
     "go_approvals": "Approvals",
-    "ics": "Calendar file (.ics)"
+    "ics": "Calendar file (.ics)",
+    "pool": "Claim pool"
   },
   "approvals": {
     "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
@@ -1118,7 +1120,8 @@
     "resize": "Resize drawer",
     "copy_link": "Copy link to this record",
     "link_copied": "Link copied",
-    "link_failed": "Could not copy the link",    "expand": "Full screen",
+    "link_failed": "Could not copy the link",
+    "expand": "Full screen",
     "restore": "Restore size",
     "prev": "Previous",
     "next": "Next",
@@ -1291,12 +1294,18 @@
   },
   "access_guide": {
     "title": "How access works",
-    "step_role": "Role", "step_role_note": "What the person does. Gives the starting profile.",
-    "step_profile": "Profile", "step_profile_note": "Which module and action boxes are ticked.",
-    "step_scope": "Regions and modules", "step_scope_note": "Where and on what the assignment applies, and for which dates.",
-    "step_result": "What the person sees", "step_result_note": "Only what all three allow. The server decides.",
+    "step_role": "Role",
+    "step_role_note": "What the person does. Gives the starting profile.",
+    "step_profile": "Profile",
+    "step_profile_note": "Which module and action boxes are ticked.",
+    "step_scope": "Regions and modules",
+    "step_scope_note": "Where and on what the assignment applies, and for which dates.",
+    "step_result": "What the person sees",
+    "step_result_note": "Only what all three allow. The server decides.",
     "why_title": "Why can't this person see this?",
-    "pick_person": "Person", "pick_module": "Module", "any_region": "Any region",
+    "pick_person": "Person",
+    "pick_module": "Module",
+    "any_region": "Any region",
     "v_no_assignment": "This person has no assignment, so nothing opens.",
     "v_ended": "All of this person's assignments have ended.",
     "v_module_not_in_assignment": "The active assignments do not include this module.",
@@ -1362,7 +1371,10 @@
     "load_more": "Load more",
     "title_page": "Assignments",
     "subtitle": "Who holds which role. Pick a role, select many people, preview, then confirm.",
-    "select_row": "Select row"
+    "select_row": "Select row",
+    "unknown_title": "{{count}} module key(s) in current assignments name no module",
+    "unknown_note": "They grant nothing. Fix them with a bulk update; nothing is changed automatically.",
+    "unknown_counts": "{{assignments}} assignment(s), {{users}} person(s)"
   },
   "mfa": {
     "title": "MFA requirement",
@@ -1630,7 +1642,7 @@
     "tab_screens": "Screens",
     "section_sla_calendar": "Calendar",
     "section_sla_weights": "Weights",
-      "section_sla_scope-flags": "Scope flags",
+    "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",
     "section_alerts_overview": "Overview",
     "section_alerts_policy": "Notification policy",
@@ -1760,7 +1772,9 @@
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
-    "section_data_file-limits": "Files and exports limits"
+    "section_data_file-limits": "Files and exports limits",
+    "section_screens_time-tracking": "Time tracking",
+    "section_data_values": "System values"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -1920,7 +1934,15 @@
     "official_unconfirm_note": "The banner \"calendar not confirmed\" returns until the calendar is confirmed again.",
     "blocker_no_holidays": "The table has no holiday for {{year}}: add or import the dates first.",
     "blocker_tentative_remaining_one": "{{count}} holiday of {{year}} is still tentative: confirm it on the official announcement first.",
-    "blocker_tentative_remaining_other": "{{count}} holidays of {{year}} are still tentative: confirm them on the official announcement first."
+    "blocker_tentative_remaining_other": "{{count}} holidays of {{year}} are still tentative: confirm them on the official announcement first.",
+    "engine_title": "Shared calendar engine",
+    "engine_on": "On. Working days are counted by the one shared engine.",
+    "engine_off": "Off. Every screen counts as it did before.",
+    "engine_note": "When on, the escalation of the notification policy counts working days with the default calendar, holidays taken out, and the dashboard calendar flag is read from the same engine.",
+    "engine_turn_on": "Turn the shared engine on",
+    "engine_turn_off": "Turn the shared engine off",
+    "engine_confirm_on": "Escalation will count holidays as non-working days. Write the reason.",
+    "engine_confirm_off": "Every screen goes back to the earlier counting. Write the reason."
   },
   "rules": {
     "versions_empty": "No published versions",
@@ -2812,7 +2834,7 @@
     "duplicate": "This site already has a row in this register. A new request is a new version of that row.",
     "not_found": "This record or register was not found.",
     "too_large": "The file is too large.",
-    "freeze_active": "Structural changes are frozen during the pilot.",
+    "freeze_active": "Structural changes are frozen while the freeze window is active.",
     "unknown_site": "Site not in the Site Master.",
     "template_unknown": "This file is not an approved template.",
     "template_tpl_missing": "This file is not an approved template: it has no template ID. Download the template and use that file.",
@@ -3907,7 +3929,6 @@
     "t_your_assignment_letter_is_issued_open_it_and_see_the_copy": "Your assignment letter is issued: open it and see the copy",
     "t_the_assignment_letter_of_the_field_trip_is_issued": "The assignment letter of the field trip is issued",
     "p_field_trip_needs_attention": "A field trip request needs attention: {{x}}",
-
     "p_site_moved_region": "A site moved to your region: {{x}}",
     "p_absence_recorded": "Absence recorded: {{x}}",
     "p_module_no_grants": "Module without permissions: {{x}}",
@@ -4115,10 +4136,70 @@
     "na_short": "n/a",
     "na_hint": "Not available: there is no data for this figure. This is not 0.",
     "empty_filtered": "No sites match the filters of this view.",
-    "card_tools": {"csv": "Export this card as CSV", "note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
-    "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
-    "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance."},
-    "alerts_strip": {"title": "Alerts", "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.", "expired": "{{count}} expired", "soon": "{{count}} due within {{days}} days", "jobs": "{{count}} failed job run(s) in 24 hours", "links": "{{links}} link(s) with {{rows}} dangling row(s)", "none": "Nothing needs attention.", "team_certs": "Team safety certificates", "open_team_certs": "Open the Contractors register", "open_expiry": "Open the register", "open_jobs": "Open the job log", "open_links": "Open link health", "settings": "Expiry radar settings"},
+    "card_tools": {
+      "csv": "Export this card as CSV",
+      "note": "Card note",
+      "pdf": "Print this card as PDF",
+      "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.",
+      "drill": "Click a part of the chart to open the matching sites"
+    },
+    "compare": {
+      "label": "Compare with",
+      "hint": "Reads the same view for an earlier date and shows the change beside the numbers.",
+      "none": "No comparison",
+      "week": "Last week",
+      "month": "Last month",
+      "vs_week": "vs last week",
+      "vs_month": "vs last month",
+      "chip_hint": "Change against {{mode}} (same filters)",
+      "sticky_on": "Filters pinned",
+      "sticky_off": "Pin filters",
+      "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."
+    },
+    "hub": {
+      "title": "Hub tiles",
+      "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.",
+      "none": "No hub numbers are available to you.",
+      "work": "Open work",
+      "work_sub": "Waiting for a decision",
+      "work_hint": "Approvals waiting; opens your inbox.",
+      "stock": "Stock",
+      "stock_sub": "Warehouse items waiting",
+      "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.",
+      "ncr": "NCRs open",
+      "ncr_sub": "{{n}} snags open",
+      "ncr_hint": "Open NCRs and snags; opens the quality register.",
+      "pass": "Test pass rate",
+      "pass_sub": "First time acceptance",
+      "pass_hint": "Decided inspections that passed first time.",
+      "safety": "Safety",
+      "safety_sub": "{{n}} permits expired",
+      "safety_hint": "Stop work orders in force; opens the permits register.",
+      "contractors": "Contractors with late snags",
+      "contractors_sub": "of {{n}} compared",
+      "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.",
+      "finance": "Advances open",
+      "finance_sub": "of {{n}} advances",
+      "finance_hint": "Advances not yet closed; opens finance.",
+      "warranty": "Warranty and DLP",
+      "warranty_sub": "{{expired}} ended, {{soon}} within {{days}} days",
+      "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register."
+    },
+    "alerts_strip": {
+      "title": "Alerts",
+      "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.",
+      "expired": "{{count}} expired",
+      "soon": "{{count}} due within {{days}} days",
+      "jobs": "{{count}} failed job run(s) in 24 hours",
+      "links": "{{links}} link(s) with {{rows}} dangling row(s)",
+      "none": "Nothing needs attention.",
+      "team_certs": "Team safety certificates",
+      "open_team_certs": "Open the Contractors register",
+      "open_expiry": "Open the register",
+      "open_jobs": "Open the job log",
+      "open_links": "Open link health",
+      "settings": "Expiry radar settings"
+    },
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
     },
@@ -4654,11 +4735,11 @@
       "unavailable_gecol": "You cannot see the GECOL register, so these figures are not shown.",
       "unavailable_hlc": "You cannot see the HLC register, so these figures are not shown.",
       "cscore_title": "Company score",
-    "cscore_avg_hint": "Average of the companies that have a total.",
-    "cscore_best": "Highest",
-    "cscore_low": "Lowest",
-    "cscore_open": "Open the ranking",
-    "scorecard_title": "Contractor and supplier scorecard",
+      "cscore_avg_hint": "Average of the companies that have a total.",
+      "cscore_best": "Highest",
+      "cscore_low": "Lowest",
+      "cscore_open": "Open the ranking",
+      "scorecard_title": "Contractor and supplier scorecard",
       "scorecard_hint": "The aggregate of the contractor performance report: on-time rectification, average delay and rejection, with no amounts. Read only.",
       "open_performance": "Contractor performance",
       "unavailable_scorecard": "You do not have the contractors view right, so this section stays hidden.",
@@ -5486,7 +5567,9 @@
     "evidence_accept_prompt": "Why is this photo accepted as proof of the fix? (3 characters or more)",
     "evidence_reject_prompt": "Why is this photo rejected? (3 characters or more)",
     "evidence_accepted": "The photo was accepted as proof.",
-    "evidence_rejected": "The photo was rejected."
+    "evidence_rejected": "The photo was rejected.",
+    "outside_geofence": "Outside geofence ({{m}} m)",
+    "outside_geofence_hint": "Taken more than {{radius}} m from the registered site point. Accepted; check it on review."
   },
   "snagState": {
     "open": "Open",
@@ -6480,7 +6563,8 @@
     "status_mapped": "Mapped",
     "status_ambiguous": "Ambiguous",
     "status_unmapped": "Not mapped",
-    "no_aliases": "No value yet."
+    "no_aliases": "No value yet.",
+    "source_learned": "Learned"
   },
   "companyScore": {
     "title": "Company score",
@@ -6600,16 +6684,43 @@
   "scopeFlags": {
     "title": "Scope flags",
     "note": "The workflow scope flags a scenario rule can read. The engine flags keep their code and definition; only labels are editable. A new flag is an OR over the site scope columns and works in the Scenario rules at once. A flag is hidden, never deleted.",
-    "code": "Code", "reads": "Reads", "add": "Add a flag", "engine": "(engine)",
-    "cols": { "scope_tower_erection": "Tower erection", "scope_site_adaption": "Site adaption", "scope_gecol_power": "GECOL power", "scope_hlc_fiber": "HLC fiber", "scope_te_full": "TE full", "scope_te_ip_router_only": "TE IP router only" },
-    "sysdef": { "cw": "Tower erection or site adaption", "tower": "Tower erection", "adaption_only": "Site adaption without tower", "gecol": "GECOL power", "hlc": "HLC fiber", "rfi": "Any site work", "te": "TE full or IP router", "hub_terminal": "Site type HUB or Terminal" }
+    "code": "Code",
+    "reads": "Reads",
+    "add": "Add a flag",
+    "engine": "(engine)",
+    "cols": {
+      "scope_tower_erection": "Tower erection",
+      "scope_site_adaption": "Site adaption",
+      "scope_gecol_power": "GECOL power",
+      "scope_hlc_fiber": "HLC fiber",
+      "scope_te_full": "TE full",
+      "scope_te_ip_router_only": "TE IP router only"
+    },
+    "sysdef": {
+      "cw": "Tower erection or site adaption",
+      "tower": "Tower erection",
+      "adaption_only": "Site adaption without tower",
+      "gecol": "GECOL power",
+      "hlc": "HLC fiber",
+      "rfi": "Any site work",
+      "te": "TE full or IP router",
+      "hub_terminal": "Site type HUB or Terminal"
+    }
   },
   "partyTypeMap": {
     "title": "Party type map",
     "note": "Which Company Type of the register list becomes which type of the external party. The party types themselves are fixed engine codes; a new Company Type of the list gets its mapping here. A mapping is never removed: point it at Other instead.",
     "company_type": "Company Type",
     "party_type": "Party type",
-    "types": { "cw_contractor": "CW contractor", "te_vendor": "TE vendor", "gecol": "GECOL", "hlc": "HLC", "supplier": "Supplier", "landlord": "Landlord", "other": "Other" }
+    "types": {
+      "cw_contractor": "CW contractor",
+      "te_vendor": "TE vendor",
+      "gecol": "GECOL",
+      "hlc": "HLC",
+      "supplier": "Supplier",
+      "landlord": "Landlord",
+      "other": "Other"
+    }
   },
   "contractorRules": {
     "title": "Contractor rules",
@@ -6623,8 +6734,8 @@
     "closed": "Order statuses that end an order, separated by commas"
   },
   "company": {"tab_records": "Contacts and documents", "tab_records_hint": "Contacts, documents with expiry, onboarding checklist and related records of this company.", "back": "All companies", "not_found": "This company was not found.", "tabs": "Company sections", "type_hint": "Company type", "scopes": "Scope of work", "no_perf": "No performance data yet for this company.", "perf_forbidden": "You do not have the right to read performance.", "tab_overview": "Overview", "tab_performance": "Performance", "tab_record": "Record", "tab_overview_hint": "The key numbers of this company", "tab_performance_hint": "Delays, snags, quality, orders and contract, worked out from the records", "tab_record_hint": "The register record: edit, drafts, approval and history", "record_note": "The company data (name, type, contacts in the record, scope) is kept in the Companies register. Open the record to edit it, see its drafts and its history.", "open_record": "Open the register record"},
-  "reportSettings": {"title": "Report Center settings", "note": "The logo and header of a report, who may use which format, the most rows in a run, the ready reports shown in the library and how long the delivery log is shown. The values start as today's behaviour.", "header": "Header", "logo": "Show the workspace logo (Settings > Identity) in the report header and the PDF", "header_en": "Header line, English", "header_ar": "Header line, Arabic", "formats": "Formats per role", "formats_note": "A role with every format ticked keeps all. Unticking a format stops that role from using it. This only narrows: nobody gets a report their own access does not show.", "fmt_csv": "CSV", "fmt_pdf": "PDF", "fmt_email": "Email", "row_limit": "Most rows in a run (100 to 5000)", "retention": "Days the delivery log is shown (30 to 3650). Older rows are kept, not deleted.", "hidden": "Hide a ready report", "hidden_note": "A hidden report leaves the library and cannot be run. It is not deleted: untick it to show it again.", "range": "Check the numbers: rows 100 to 5000, days 30 to 3650, header up to 120 characters.", "confirm": "Save the Report Center settings?"},
-  "reportCenter": {"canvas_title": "Page layout (drag columns)", "canvas_hint": "Drag a column from the pool onto the page, or drag the placed columns to reorder them. Use the arrows to move and the size button to change the width. All formats (PDF, Word, Excel, picture) follow this layout.", "canvas_pool": "Available columns", "canvas_page": "On the report", "canvas_empty": "Drop columns here", "canvas_up": "Move earlier", "canvas_down": "Move later", "canvas_hide": "Remove from the report", "canvas_add": "Add to the report", "canvas_width": "Width: {{w}}", "canvas_reset": "Show all columns", "w_narrow": "narrow", "w_normal": "normal", "w_wide": "wide", "join_title": "Join with another source", "join_hint": "Adds the columns of a second register next to this report, matched on one column of each. Both sides are read under your own access. Right columns start with r_.", "join_source": "Second source", "join_left_col": "This report column", "join_right": "Column code of the second source", "join_type": "Keep", "join_inner": "Matches only", "join_add": "Join", "join_active": "Joined with {{source}} on {{left}} = {{right}} ({{type}})", "join_left": "All rows of this report", "des_title": "Saved designs", "des_hint": "Save the display, period, grouping, calculated columns and colour rules of this report under a name. A shared design is visible to everyone and read only; opening it still shows only what your own access allows.", "des_name": "Design name", "des_shared": "Share with everyone (read only)", "des_save": "Save design", "des_open": "Open", "des_by": "by {{name}}", "des_mine": "Yours", "des_shared_tag": "Shared", "des_none": "No saved designs for this report.", "des_failed": "The design could not be saved.", "des_update": "Update", "lay_title": "Calculated columns and colours", "lay_hint": "Add a column made from two number columns, and colour cells by a rule. They apply to the table, the PDF, Word, Excel and picture files, sending and schedules. Saved on this browser for this report.", "lay_calc": "New calculated column", "lay_label": "Name", "lay_a": "First figure", "lay_b": "Second figure", "lay_op": "Calculation", "op_add": "a + b", "op_sub": "a - b", "op_mul": "a x b", "op_div": "a / b", "op_pct": "a as % of b", "lay_add": "Add column", "lay_colour_title": "New colour rule", "lay_column": "Column", "lay_when": "When", "lay_limit": "Limit", "lay_colour": "Colour", "col_red": "Red", "col_amber": "Amber", "col_green": "Green", "cmp_eq": "equals", "lay_add_rule": "Add rule", "lay_remove": "Remove", "lay_apply": "Run again to apply", "alert_on": "Send only when a figure crosses a limit", "alert_metric": "Figure", "alert_count": "Number of rows", "alert_op": "Is", "alert_value": "Limit", "alert_gt": "above", "alert_gte": "at least", "alert_lt": "below", "alert_lte": "at most", "alert_hint": "Alert me: the schedule still checks on its cadence but sends the report only when the total of the figure meets this condition.", "alert_state": "Alert: {{metric}} {{op}} {{value}}", "alert_last": "Last check: {{value}} ({{hit}})", "alert_hit_yes": "sent", "alert_hit_no": "not sent", "xlsx": "Excel", "xlsx_hint": "Downloads the report as an Excel workbook with a rows sheet and a groups sheet. Follows the download setting.", "docx": "Word", "docx_hint": "Downloads the report as a Word document with the same content as the PDF.", "png": "Picture", "png_hint": "Downloads the report as a PNG picture. Needs the PDF engine to be installed.", "sched_title": "Schedule this report", "sched_note": "Sends the report to people of the system every day, week or month, with the options chosen above. It runs as you, at the start of the day (Libya time), and every run is in the delivery log. Removing a schedule only hides it.", "sched_off": "Scheduled runs are switched off by a System Admin (Settings > Data > Exports, unattended runs). Schedules are saved and start when it is switched on.", "sched_name": "Name", "sched_cadence": "Repeat", "sched_weekday": "Weekday", "sched_day": "Day of the month", "sched_save": "Save schedule", "sched_failed": "The schedule could not be saved.", "sched_remove": "Remove this schedule", "sched_to": "to {{n}} people", "cadence": {"daily": "Every day", "weekly": "Every week", "monthly": "Every month"}, "weekday": {"0": "Sunday", "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday"}, "send": "Send by email", "send_title": "Send this report by email", "send_hint": "Sends a link to people of the system. The mail has no data in it: each person sees the report with their own access. The send is saved in the delivery log with the figures as they are now.", "send_note": "Only people of the system can receive it (up to 20). They open the report in the system, and see only what their own access allows.", "send_failed": "The report could not be sent.", "sent_ok": "Sent. The delivery is in the log below.", "recipients": "Recipients", "recipients_ph": "Type 2 letters of a name", "remove": "Remove {{name}}", "note": "Note (optional)", "log_title": "Delivery log", "log_empty": "Nothing sent yet.", "sent_at": "Sent", "as_of_col": "As of", "saved_figures": "Saved figures", "snapshot_note": "These are the saved figures of a sent report, as they were read then.", "back_to_live": "Back to the live report", "status": {"queued": "queued", "skipped": "skipped", "failed": "failed"}, "pdf": "PDF", "pdf_hint": "Makes an A4 PDF on the server with the same options. Needs the PDF engine to be installed.", "pdf_failed": "The PDF could not be made. The PDF engine may not be installed, or export is switched off.", "open_link": "Open the Report Center (ready reports)", "title": "Report Center", "report": "Report", "from": "From", "to": "To", "group_by": "Group by", "by_default": "Report default", "by": {"state": "State", "region": "Region", "record_type": "Record type", "site_code": "Site"}, "view": "View", "view_hint": "Runs the report with these options and shows it here.", "download": "Download", "download_hint": "Downloads the rows on screen as a CSV file, with the as-of time on its first line.", "display": "Display", "mode": {"table": "Table", "cards": "Cards", "grouped": "Grouped with totals", "chart": "Chart"}, "group": "Group", "count": "Count", "total": "Total", "as_of": "As of {{when}}", "freshness_live": "read live from the registers", "truncated": "first 5000 rows only", "none": "No ready report is available to you.", "open_record": "Open the record behind this row", "failed": "The report could not be run."},
+  "reportSettings": {"title": "Report Center settings", "note": "The logo and header of a report, who may use which format, the most rows in a run, the ready reports shown in the library and how long the delivery log is shown. The values start as today's behaviour.", "header": "Header", "logo": "Show the workspace logo (Settings > Identity) in the report header and the PDF", "header_en": "Header line, English", "header_ar": "Header line, Arabic", "formats": "Formats per role", "formats_note": "A role with every format ticked keeps all. Unticking a format stops that role from using it. This only narrows: nobody gets a report their own access does not show.", "fmt_csv": "CSV", "fmt_pdf": "PDF", "fmt_email": "Email", "row_limit": "Most rows in a run (100 to 5000)", "retention": "Days the delivery log is shown (30 to 3650). Older rows are kept, not deleted.", "hidden": "Hide a ready report", "hidden_note": "A hidden report leaves the library and cannot be run. It is not deleted: untick it to show it again.", "range": "Check the numbers: rows 100 to 5000, days 30 to 3650, header up to 120 characters.", "confirm": "Save the Report Center settings?", "contacts_title": "Send to company contacts", "contacts_note": "Off by default. While off, nothing is sent to a company contact. When on, a report notice (text only, with no figures and no file) can go to the saved contacts of a company, by hand or from a schedule. Every change is audited.", "contacts_on": "Switched ON: report notices can be sent to company contacts.", "contacts_off": "Switched OFF: nothing is sent to company contacts.", "contacts_turn_on": "Switch on", "contacts_turn_off": "Switch off", "contacts_confirm_on": "This lets the system send a text notice to people outside the system, at the email addresses saved for company contacts. Confirm only if you intend that.", "contacts_confirm_off": "Nothing will be sent to company contacts after this. Schedules that name contacts keep running for the system users only."},
+  "reportCenter": {"canvas_title": "Page layout (drag columns)", "canvas_hint": "Drag a column from the pool onto the page, or drag the placed columns to reorder them. Use the arrows to move and the size button to change the width. All formats (PDF, Word, Excel, picture) follow this layout.", "canvas_pool": "Available columns", "canvas_page": "On the report", "canvas_empty": "Drop columns here", "canvas_up": "Move earlier", "canvas_down": "Move later", "canvas_hide": "Remove from the report", "canvas_add": "Add to the report", "canvas_width": "Width: {{w}}", "canvas_reset": "Show all columns", "w_narrow": "narrow", "w_normal": "normal", "w_wide": "wide", "join_title": "Join with another source", "join_hint": "Adds the columns of a second register next to this report, matched on one column of each. Both sides are read under your own access. Right columns start with r_.", "join_source": "Second source", "join_left_col": "This report column", "join_right": "Column code of the second source", "join_type": "Keep", "join_inner": "Matches only", "join_add": "Join", "join_active": "Joined with {{source}} on {{left}} = {{right}} ({{type}})", "join_left": "All rows of this report", "des_title": "Saved designs", "des_hint": "Save the display, period, grouping, calculated columns and colour rules of this report under a name. A shared design is visible to everyone and read only; opening it still shows only what your own access allows.", "des_name": "Design name", "des_shared": "Share with everyone (read only)", "des_save": "Save design", "des_open": "Open", "des_by": "by {{name}}", "des_mine": "Yours", "des_shared_tag": "Shared", "des_none": "No saved designs for this report.", "des_failed": "The design could not be saved.", "des_update": "Update", "lay_title": "Calculated columns and colours", "lay_hint": "Add a column made from two number columns, and colour cells by a rule. They apply to the table, the PDF, Word, Excel and picture files, sending and schedules. Saved on this browser for this report.", "lay_calc": "New calculated column", "lay_label": "Name", "lay_a": "First figure", "lay_b": "Second figure", "lay_op": "Calculation", "op_add": "a + b", "op_sub": "a - b", "op_mul": "a x b", "op_div": "a / b", "op_pct": "a as % of b", "lay_add": "Add column", "lay_colour_title": "New colour rule", "lay_column": "Column", "lay_when": "When", "lay_limit": "Limit", "lay_colour": "Colour", "col_red": "Red", "col_amber": "Amber", "col_green": "Green", "cmp_eq": "equals", "lay_add_rule": "Add rule", "lay_remove": "Remove", "lay_apply": "Run again to apply", "alert_on": "Send only when a figure crosses a limit", "alert_metric": "Figure", "alert_count": "Number of rows", "alert_op": "Is", "alert_value": "Limit", "alert_gt": "above", "alert_gte": "at least", "alert_lt": "below", "alert_lte": "at most", "alert_hint": "Alert me: the schedule still checks on its cadence but sends the report only when the total of the figure meets this condition.", "alert_state": "Alert: {{metric}} {{op}} {{value}}", "alert_last": "Last check: {{value}} ({{hit}})", "alert_hit_yes": "sent", "alert_hit_no": "not sent", "xlsx": "Excel", "xlsx_hint": "Downloads the report as an Excel workbook with a rows sheet and a groups sheet. Follows the download setting.", "docx": "Word", "docx_hint": "Downloads the report as a Word document with the same content as the PDF.", "png": "Picture", "png_hint": "Downloads the report as a PNG picture. Needs the PDF engine to be installed.", "sched_title": "Schedule this report", "sched_note": "Sends the report to people of the system every day, week or month, with the options chosen above. It runs as you, at the start of the day (Libya time), and every run is in the delivery log. Removing a schedule only hides it.", "sched_off": "Scheduled runs are switched off by a System Admin (Settings > Data > Exports, unattended runs). Schedules are saved and start when it is switched on.", "sched_name": "Name", "sched_cadence": "Repeat", "sched_weekday": "Weekday", "sched_day": "Day of the month", "sched_save": "Save schedule", "sched_failed": "The schedule could not be saved.", "sched_remove": "Remove this schedule", "sched_to": "to {{n}} people", "cadence": {"daily": "Every day", "weekly": "Every week", "monthly": "Every month"}, "weekday": {"0": "Sunday", "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday"}, "send": "Send by email", "send_title": "Send this report by email", "send_hint": "Sends a link to people of the system. The mail has no data in it: each person sees the report with their own access. The send is saved in the delivery log with the figures as they are now.", "send_note": "Only people of the system can receive it (up to 20). They open the report in the system, and see only what their own access allows.", "send_failed": "The report could not be sent.", "sent_ok": "Sent. The delivery is in the log below.", "recipients": "Recipients", "recipients_ph": "Type 2 letters of a name", "remove": "Remove {{name}}", "note": "Note (optional)", "log_title": "Delivery log", "log_empty": "Nothing sent yet.", "sent_at": "Sent", "as_of_col": "As of", "saved_figures": "Saved figures", "snapshot_note": "These are the saved figures of a sent report, as they were read then.", "back_to_live": "Back to the live report", "status": {"queued": "queued", "skipped": "skipped", "failed": "failed"}, "pdf": "PDF", "pdf_hint": "Makes an A4 PDF on the server with the same options. Needs the PDF engine to be installed.", "pdf_failed": "The PDF could not be made. The PDF engine may not be installed, or export is switched off.", "open_link": "Open the Report Center (ready reports)", "title": "Report Center", "report": "Report", "from": "From", "to": "To", "group_by": "Group by", "by_default": "Report default", "by": {"state": "State", "region": "Region", "record_type": "Record type", "site_code": "Site"}, "view": "View", "view_hint": "Runs the report with these options and shows it here.", "download": "Download", "download_hint": "Downloads the rows on screen as a CSV file, with the as-of time on its first line.", "display": "Display", "mode": {"table": "Table", "cards": "Cards", "grouped": "Grouped with totals", "chart": "Chart"}, "group": "Group", "count": "Count", "total": "Total", "as_of": "As of {{when}}", "freshness_live": "read live from the registers", "truncated": "first 5000 rows only", "none": "No ready report is available to you.", "open_record": "Open the record behind this row", "failed": "The report could not be run.", "contacts_title": "Company contacts", "contacts_note": "Send a notice to the saved contacts of a company. The notice has the report name, the as-of time and your note. It has no figures and no file. Sending is switched off in Settings > Data > Reports until a System Admin turns it on.", "contacts_off": "Sending to company contacts is switched off (Settings > Data > Reports).", "contacts_company": "Company", "contacts_none": "This company has no active contact with an email address.", "sched_contacts": "and {{n}} company contacts"},
   "print": {"filters": "Filters", "printed_by": "Printed by {{name}} on {{when}}", "button": "Print / PDF", "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."},
   "companies": {"title": "Companies", "tabs": "Company views", "tab_onboarding": "Onboarding", "tab_onboarding_hint": "Onboarding checklist per company, set one item for many companies, company templates", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
   "contractorReports": {
@@ -7244,7 +7355,10 @@
     "pin_home": "Pin to home",
     "unpin_home": "Unpin from home",
     "pinned_home": "Pinned to the home dashboard",
-    "unpinned_home": "Unpinned from the home dashboard"
+    "unpinned_home": "Unpinned from the home dashboard",
+    "copy_link": "Copy link to this view",
+    "copy_link_hint": "Copy the address of this view with its filters. Whoever opens it signs in first and sees only what their own role allows.",
+    "link_copied": "Link copied"
   },
   "draft": {
     "found": "You have an unsaved draft from {{at}}.",
@@ -7751,7 +7865,8 @@
       "t_moved": "Tasks moved",
       "t_renamed": "Tasks renamed",
       "t_relinked": "Tasks with new links",
-      "t_closing": "Closing task changed"
+      "t_closing": "Closing task changed",
+      "t_pool": "Claim pool changed"
     },
     "show_columns": "Show columns",
     "show_table": "Show all tasks as a table",
@@ -7956,7 +8071,7 @@
       "has_active_tasks": "Active tasks are in an inactive milestone: move or deactivate them first.",
       "unknown_stage": "The milestone does not exist or is inactive.",
       "too_many_rows": "Too many rows.",
-      "master_impact_unconfirmed": "The parallel run is on: confirm the Master impact.",
+      "master_impact_unconfirmed": "The freeze window is active: confirm the Master impact.",
       "workflow_invalid": "The version cannot be published:"
     }
   },
@@ -8466,7 +8581,19 @@
     "partial": "Saving stopped after {{done}} writes. The rest is still waiting here.",
     "bad_row": "Check {{code}}: the English name is empty or the SLA minimum is above the maximum.",
     "save_first": "Save or discard the changes waiting in the lists first.",
-    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents."
+    "hint": "Click a cell to edit it. Enter keeps the change, Escape cancels it. The pen opens the full form for conditions, links and documents.",
+    "bulk_title": "Change {{count}} selected tasks",
+    "bulk_hint": "The same change is applied to every selected task, one after the other, with one reason. It stops at the first refusal.",
+    "bulk_selected": "{{count}} selected",
+    "bulk_counts": "Counts toward the milestone",
+    "bulk_active": "Active",
+    "bulk_stage": "Move to milestone",
+    "bulk_keep": "No change",
+    "bulk_pending": "Save or discard the edits waiting in the table first.",
+    "bulk_clear": "Clear selection",
+    "bulk_apply": "Apply to selected",
+    "bulk_all": "Select all tasks in the list",
+    "bulk_row": "Select task {{code}}"
   },
   "handoverWarn": {
     "title": "Open items on this site",
@@ -8717,7 +8844,9 @@
     "sla_choice_none": "This task has no SLA",
     "sla_choice_required": "Choose one: set the SLA, or say that this task has no SLA. It is never left empty.",
     "sla_none_reason": "Why has it no SLA? (short reason)",
-    "sla_undecided_warning": "These tasks have no SLA decision yet: {{codes}}. You can still publish; set an SLA or mark them as having none in Settings > SLA."
+    "sla_undecided_warning": "These tasks have no SLA decision yet: {{codes}}. You can still publish; set an SLA or mark them as having none in Settings > SLA.",
+    "claim_pool": "Can be picked from the pool",
+    "change_t_pool": "Claim pool changed"
   },
   "pm": {
     "due_title": "Maintenance due",
@@ -8955,7 +9084,8 @@
     "since": "Since",
     "export_view": "Export current view",
     "noun_documents": "documents",
-    "display_pin": "Freeze the first columns"
+    "display_pin": "Freeze the first columns",
+    "align_end": "End"
   },
   "riskmx": {
     "title": "Risk matrix",
@@ -9512,7 +9642,13 @@
     "preview_note": "Choose a site to see this template filled with its data. Nothing is generated or numbered.",
     "preview_frame": "Template preview",
     "preview_missing": "No value for: {{list}}",
-    "unknown": "Not a known path: {{list}}"
+    "unknown": "Not a known path: {{list}}",
+    "pac_source": "CW PAC quantities",
+    "pac_source_as_built": "The CW PAC form takes the As-Built quantity of the site when it has one, otherwise delivery notes minus return notes.",
+    "pac_source_net": "The CW PAC form takes delivery notes minus return notes only.",
+    "pac_source_edit": "Change",
+    "pac_opt_as_built": "As-Built quantity first",
+    "pac_opt_net": "Delivery minus return only"
   },
   "dsi": {
     "title": "Document search index",
@@ -9825,7 +9961,6 @@
     "critical_late": "{{days}} day(s) after the baseline finish.",
     "critical_ontime": "{{days}} day(s) ahead of or on the baseline finish.",
     "critical_driver": "Most delay added by {{name}} ({{days}} day(s)).",
-
     "whatif": "What if",
     "whatif_tip": "Move a stage by some days to see the effect on the finish date. A picture only: nothing is saved and no date changes.",
     "whatif_stage": "Stage",
@@ -9835,7 +9970,6 @@
     "whatif_conflicts": "{{count}} stage(s) would be dated before the one they wait for.",
     "whatif_note": "Not saved.",
     "whatif_ghost": "Where this stage would be",
-
     "view": "Layout",
     "view_timeline": "Timeline",
     "view_network": "Network",
@@ -10517,7 +10651,14 @@
     "panel_width_narrow": "Narrow",
     "panel_width_medium": "Medium",
     "panel_width_wide": "Wide",
-    "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel"
+    "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel",
+    "draft_found": "A draft of what you typed here was kept.",
+    "draft_restore": "Restore",
+    "draft_discard": "Discard",
+    "extra_totals_row": "Totals row in grids",
+    "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
+    "guard_pages": "Full pages",
+    "guard_pages_hint": "Standalone data-entry pages with typed input (never the sign-in or security pages)"
   },
   "scan": {
     "button": "Scan",
@@ -10846,7 +10987,15 @@
     "min_rej": "Minimum returns",
     "min_rej_hint": "Least number of task returns in the window before a company is reported.",
     "factor": "Factor",
-    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise)."
+    "factor_hint": "How many times higher than the window before the returns must be (1 means any rise).",
+    "col_last_fired": "Last fired",
+    "last_run": "Last run {{at}}: {{count}} target(s)",
+    "never_run": "Has not run yet",
+    "log": "Log",
+    "log_hide": "Hide log",
+    "log_loading": "Loading…",
+    "log_empty": "This rule has not fired yet.",
+    "log_failed": "Could not load. Try again."
   },
   "rel": {
     "today": "today",
@@ -11433,8 +11582,7 @@
       "title": "Help",
       "text": "If you cannot see a site or cannot change a record, the cause is usually a region or a right that was not given to you. Ask your administrator. The release notes show what changed recently."
     }
-  }
-,
+  },
   "siteSheet": {
     "action": "Print sheet",
     "title": "Site sheet",
@@ -11461,8 +11609,8 @@
     "open_snags": "Open snags",
     "open_issues": "Open issues",
     "missing_docs": "Missing documents",
-    "none": "\u2014",
-    "footer": "Telecom Site Delivery Workspace \u00b7 Printed {{date}} \u00b7 {{code}}"
+    "none": "—",
+    "footer": "Telecom Site Delivery Workspace · Printed {{date}} · {{code}}"
   },
   "reports": {
     "title": "Report builder",
