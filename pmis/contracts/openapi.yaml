@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.156
+  version: 0.15.1708
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -10583,7 +10583,7 @@ paths:
       tags: [reports]
       operationId: getBiDatasets
       summary: The datasets of the BI feed (0.15.5065)
-      description: 0.15.5065. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+      description: 0.15.5065. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
       responses:
         '200':
           description: The datasets.
@@ -10806,7 +10806,7 @@ paths:
       tags: [settings]
       operationId: getBiFeedSetting
       summary: The BI feed setting (0.15.5065)
-      description: 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+      description: 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
       responses:
         '200':
           description: The setting.
@@ -11828,6 +11828,72 @@ paths:
                   items: {type: array, items: {$ref: '#/components/schemas/NotificationTypeDef'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/masked-fields:
+    get:
+      tags: [Settings]
+      summary: The masking list (migration 1843)
+      description: >-
+        The one masking list the AI context and the BI feed share: a field whose scope
+        covers a consumer is omitted from everything that consumer receives - never
+        replaced by a placeholder. The known sensitive fields ship on this list.
+        System Admin only.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The masking list.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaskedFieldsSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Settings]
+      summary: Replace the masking list (audited, ETag + step-up)
+      description: >-
+        System Admin only; a fresh step-up and a reason apply; the change rides the
+        append-only audit log (action masked_fields_update) and an ETag refuses a stale
+        write. Replaying the list already in force is refused.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [reason]
+                  properties:
+                    reason: { $ref: '#/components/schemas/Reason' }
+                - type: object
+                  required: [fields]
+                  properties:
+                    fields:
+                      type: array
+                      maxItems: 200
+                      items:
+                        type: object
+                        required: [field, scope]
+                        properties:
+                          field: { $ref: '#/components/schemas/MaskedFieldCode' }
+                          scope: { $ref: '#/components/schemas/MaskedFieldScope' }
+                          note_en: { type: string, maxLength: 200 }
+                          note_ar: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: The masking list as saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaskedFieldsSetting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/log-retention:
     get:
       tags: [settings]
@@ -32131,6 +32197,36 @@ components:
     PerfLevel:
       type: string
       enum: [ok, amber, red, insufficient]
+    MaskedFieldCode:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,59}$'
+      description: A field or column code such as national_id or salary.
+    MaskedFieldScope:
+      type: string
+      enum: [ai, feed, both]
+      description: >-
+        Which consumers the field is withheld from: ai (the AI context), feed (the BI
+        feed) or both. Masked means omitted, never a placeholder.
+    MaskedFieldItem:
+      type: object
+      required: [field, scope, note_en, note_ar]
+      properties:
+        field: { $ref: '#/components/schemas/MaskedFieldCode' }
+        scope: { $ref: '#/components/schemas/MaskedFieldScope' }
+        note_en: { type: string, maxLength: 200, description: Why the field is masked (English). }
+        note_ar: { type: string, maxLength: 200, description: Why the field is masked (Arabic). }
+    MaskedFieldsSetting:
+      type: object
+      required: [fields, updated_at, updated_by, version, can_edit]
+      properties:
+        fields:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/MaskedFieldItem' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { $ref: '#/components/schemas/UserRef' }
+        version: { type: integer }
+        can_edit: { type: boolean, description: Whether the caller may write (a System Admin). }
     BiFeedSetting:
       type: object
       required: [enabled, row_cap, daily_calls, owner_ids, owners, updated_at, updated_by, version, can_edit]
