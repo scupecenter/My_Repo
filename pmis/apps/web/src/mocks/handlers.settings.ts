@@ -2425,6 +2425,10 @@ export const settingsHandlers = [
           if (!['filter_header', 'card_csv'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'site_scope') {
+        for (const k of Object.keys(o)) if (!['role_modes'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const rm = o.role_modes;
+        if (rm !== undefined && (rm === null || typeof rm !== 'object' || Array.isArray(rm) || Object.values(rm as object).some((m) => m !== 'all' && m !== 'assigned'))) errs.push({ path: `${path}/role_modes`, code: 'invalid' });
       } else if (name === 'row_quick') {
         for (const k of Object.keys(o)) {
           if (!['hover_actions', 'add_key'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
