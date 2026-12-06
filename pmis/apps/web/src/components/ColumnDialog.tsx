@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast';
 import { parseFormula } from '../lib/columnFormula';
 
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
-export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
+export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan', 'rating', 'duration'];
 const FORMULA_OPS = ['sum', 'diff', 'product', 'ratio', 'days_between'] as const;
 const NUMERIC: RegisterColumnType[] = ['number', 'currency', 'percentage'];
 const DATES: RegisterColumnType[] = ['date', 'datetime'];

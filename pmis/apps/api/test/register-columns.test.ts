@@ -60,7 +60,7 @@ describe('the data types of a new column', () => {
   const types: [string, string][] = [
     ['text', 'text'], ['long_text', 'long_text'], ['number', 'number'], ['currency', 'currency'], ['percentage', 'percentage'], ['date', 'date'], ['datetime', 'datetime'],
     ['yes_no', 'yes_no'], ['user', 'user'], ['multi_user', 'multi_user'], ['site', 'site'], ['multi_site', 'multi_site'], ['external_party', 'external_party'],
-    ['warehouse_item', 'warehouse_item'], ['email', 'email'], ['phone', 'phone'], ['link', 'link'],
+    ['warehouse_item', 'warehouse_item'], ['email', 'email'], ['phone', 'phone'], ['link', 'link'], ['rating', 'rating'], ['duration', 'duration'],
   ];
   for (const [code, type] of types) {
     it(`adds a ${type} column and reads it back with that type`, async () => {
@@ -157,6 +157,32 @@ describe('a scan column', () => {
     expect(made.data.sc_serial).toBe('SN-12345');
     const ch = await admin.api.call('patch', `${F}/sc_serial`, { reason: REASON, field_type: 'text' });
     expect(ch.status).toBe(422);
+  });
+});
+
+describe('a rating column and a duration column', () => {
+  it('stores a whole number 1 to 10 and whole seconds, and refuses the rest', async () => {
+    const r = await add({ code: 'rt_score', label_en: 'Score', field_type: 'rating', in_list: true });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('rt_score')).toMatchObject({ type: 'rating' });
+    const d = await add({ code: 'rt_time', label_en: 'Time', field_type: 'duration', in_list: true });
+    expect(d.status, JSON.stringify(d.body)).toBe(201);
+    expect(await field('rt_time')).toMatchObject({ type: 'duration' });
+    const bad = async (data: Record<string, unknown>, path: string) => {
+      const res = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GF-${Date.now()}`, request_date: '2026-01-05', ...data } });
+      expect(res.status, JSON.stringify(data)).toBe(422);
+      expect(JSON.stringify(res.body.errors)).toContain(path);
+    };
+    await bad({ rt_score: 0 }, '/data/rt_score');
+    await bad({ rt_score: 11 }, '/data/rt_score');
+    await bad({ rt_score: 4.5 }, '/data/rt_score');
+    await bad({ rt_time: -5 }, '/data/rt_time');
+    await bad({ rt_time: 1.5 }, '/data/rt_time');
+    const made = await rec({ pr_no: `GC-RT-${Date.now()}`, request_date: '2026-01-05', rt_score: 8, rt_time: 3723 });
+    expect(made.data).toMatchObject({ rt_score: 8, rt_time: 3723 });
+    // a rating or duration column keeps its type
+    expect((await admin.api.call('patch', `${F}/rt_score`, { reason: REASON, field_type: 'number' })).status).toBe(422);
+    expect((await admin.api.call('patch', `${F}/rt_time`, { reason: REASON, field_type: 'number' })).status).toBe(422);
   });
 });
 

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { RequiredMark } from './RequiredMark';
 import { Plus, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
@@ -86,6 +86,49 @@ export function MultiSiteInput({ id, value, onChange, ctx, disabled }: { id: str
         </div>
       )}
     </div>
+  );
+}
+
+/** Seconds as h:mm:ss (a duration column stores whole seconds). */
+export function fmtDuration(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+/** "h:mm:ss" (or plain seconds) as seconds; null when it does not parse. */
+export function parseDuration(text: string): number | null {
+  const t = text.trim();
+  if (t === '') return null;
+  if (/^\d+$/.test(t)) return Number(t);
+  const m = /^(\d+):([0-5]?\d):([0-5]?\d)$/.exec(t);
+  if (!m) return null;
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/** A rating (1 to 10 stars, no zero): ten buttons, the value is the count. */
+export function RatingInput({ id, value, onChange, disabled }: { id: string; value: unknown; onChange: (v: number) => void; disabled?: boolean }) {
+  const { t } = useTranslation();
+  const cur = typeof value === 'number' ? value : 0;
+  return (
+    <div className="flex flex-wrap gap-0.5" data-testid={id} role="radiogroup" aria-label={t('fieldTypes.rating')}>
+      {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+        <button key={n} type="button" data-testid={`${id}-star-${n}`} disabled={disabled} aria-label={t('fieldTypes.rating_star', { n })}
+          aria-checked={cur === n} role="radio" className={`p-0.5 text-lg leading-none ${n <= cur ? 'text-amber-500' : 'text-mute'}`}
+          onClick={() => onChange(n)}>{n <= cur ? '★' : '☆'}</button>
+      ))}
+    </div>
+  );
+}
+
+/** A duration: typed as h:mm:ss (or plain seconds), stored as whole seconds. */
+export function DurationInput({ id, value, onChange, disabled }: { id: string; value: unknown; onChange: (v: number | '') => void; disabled?: boolean }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(typeof value === 'number' ? fmtDuration(value) : '');
+  useEffect(() => { if (typeof value === 'number') setText(fmtDuration(value)); else if (value === '' || value == null) setText(''); }, [value]);
+  return (
+    <input id={id} data-testid={id} className="input mono" dir="ltr" placeholder={t('fieldTypes.duration_hint')} disabled={disabled} value={text}
+      onChange={(e) => { const v = e.target.value; setText(v); const s = parseDuration(v); if (s !== null) onChange(s); else if (v === '') onChange(''); }} />
   );
 }
 
@@ -205,6 +248,8 @@ export function showTyped(f: RegisterField, v: unknown, lang: string, t: ReturnT
     case 'warehouse_item': return typeof v === 'string' ? (refs?.warehouse_items?.[v] ? `${refs.warehouse_items[v].item_code} — ${refs.warehouse_items[v].name}` : v) : null;
     case 'file': return typeof v === 'string' ? (refs?.files?.[v] ?? t('fieldTypes.file_missing')) : null;
     case 'child_list': return Array.isArray(v) ? t('fieldTypes.rows', { count: v.length }) : null;
+    case 'rating': return typeof v === 'number' ? `${'★'.repeat(v)}${'☆'.repeat(10 - v)} (${v}/10)` : null;
+    case 'duration': return typeof v === 'number' ? fmtDuration(v) : null;
     default: return null;
   }
 }
