@@ -147,7 +147,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
   if (list.isLoading) return <LoadingSkeleton />;
   if (!list.data) return <ErrorState onRetry={() => void list.refetch()} />;
   const aliasCols: StdCol<ImportAlias>[] = [
-    { id: 'value', label: t('tmap.acol_value'), w: 200, card: 'title', cell: (a) => <span className="font-semibold">{a.label}</span>, text: (a) => a.label },
+    { id: 'value', label: t('tmap.acol_value'), w: 200, card: 'title', cell: (a) => <span className="font-semibold">{a.label}{a.source === 'learned' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tmap-alias-learned-${a.alias}`}>{t('tmap.source_learned')}</span>}</span>, text: (a) => a.label },
     { id: 'target', label: t('tmap.acol_target'), w: 200, card: 'line', cell: (a) => a.target_name ?? '—', text: (a) => a.target_name ?? '' },
     { id: 'status', label: t('tmap.acol_status'), w: 130, card: 'status', groupable: true, cell: (a) => <span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span>, text: (a) => t(`tmap.status_${a.status}`) },
     { id: 'note', label: t('tmap.acol_note'), w: 220, cell: (a) => <span className="text-mute">{a.note ?? ''}</span>, text: (a) => a.note ?? '' },
