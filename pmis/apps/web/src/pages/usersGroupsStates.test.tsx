@@ -27,7 +27,7 @@ describe('users and groups screens: states and refresh', () => {
 
   it('the group detail shows an error state when its read fails', async () => {
     await signIn('pm');
-    server.use(http.get(`${API_BASE}/groups/:id`, ({ params }) => HttpResponse.json({ code: 'boom', message: 'down' }, { status: 500 })));
+    server.use(http.get(`${API_BASE}/groups/:id`, () => HttpResponse.json({ code: 'boom', message: 'down' }, { status: 500 })));
     renderApp(<Groups />);
     await screen.findByTestId('group-detail-loading-error');
   });
