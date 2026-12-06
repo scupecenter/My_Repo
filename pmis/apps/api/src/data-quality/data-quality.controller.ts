@@ -24,6 +24,17 @@ export class DataQualityController {
     return r;
   }
 
+  /** GR-11: the data dictionary (field definitions of the registers and their data owner) and the completeness % by the stage rules of Settings. */
+  @Get('reports/data-dictionary')
+  dictionary() {
+    return this.svc.dictionary();
+  }
+
+  @Get('reports/data-completeness')
+  completeness() {
+    return this.svc.completeness();
+  }
+
   @Get('reports/data-quality')
   report(@Query() q: Record<string, unknown>) {
     return this.svc.report(q);
