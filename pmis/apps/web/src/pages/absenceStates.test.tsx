@@ -14,7 +14,7 @@ describe('absence screen: states', () => {
     await signIn('pm');
     server.use(http.get(`${API_BASE}/reassignments/alerts`, boom));
     renderApp(<Absence />);
-    await screen.findByTestId('alerts-loading-error-absent');
+    await screen.findByTestId('alerts-loading-absent-error');
   });
 
   it('the absences list shows an error state when the read fails', async () => {
