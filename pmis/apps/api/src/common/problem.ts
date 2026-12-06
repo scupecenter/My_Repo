@@ -25,7 +25,9 @@ export type ErrorCode =
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
-  | 'archive_required' | 'archive_expired' | 'cooloff_active';
+  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 3220 (0.15.3220): the Ask local-model endpoint
+  | 'ask_model_unavailable';
 
 export interface FieldError {
   path: string;
