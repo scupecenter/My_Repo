@@ -38,6 +38,7 @@ info:
     ## Versions
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
+    - 0.15.4954 (2026-11-29): tools and equipment items have a purchase cost, currency and date, and an invoice can name the item it paid for (`invoices.equipment_id`, a declared register link; migration 1055, mirror `db/sql/1055_equipment_cost.sql`). The budget report lists `equipment` with purchase cost, linked invoices and total. Additive.
     - 0.15.1059 (2026-11-29): the Procurement register has the order value (po_value, po_currency; migration 1054, mirror `db/sql/1054_po_value.sql`) and the budget report shows the committed cost per site and per contractor or supplier (`committed`, `committed_other_currency`, `committed_included`). Additive.
     - 0.15.1058 (2026-11-29): the contract record of the Contractors register has a typed value (migration 1053, mirror `db/sql/1053_contract_value.sql`). Additive. Register fields `contract_value` (number) and `contract_currency` (list `Currency`, editable in Settings, Lists), the same two columns on `external_party_contracts` copied on approval; `GET /finance-hub/budget` party lines gain `contract_value` and `contract_other_currency`. No permission change.
     - 0.15.1057 (2026-11-29): the progress behind the earned value of a site budget line now comes from the Project Status weight tree (`dash_project_status` grouped by site) instead of the share of approved tasks. Same fields on `GET /finance-hub/budget`; no migration, no new setting, no permission change.
@@ -31385,6 +31386,18 @@ components:
         can_edit: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    FinanceBudgetEquipment:
+      type: object
+      required: [entity_id, equipment_no, name, purchase_cost, purchase_other_currency, invoiced, invoices, total]
+      properties:
+        entity_id: { type: string }
+        equipment_no: { type: string }
+        name: { type: string }
+        purchase_cost: { type: [number, 'null'], description: 'Purchase cost in the budget currency; null when empty or in another currency.' }
+        purchase_other_currency: { type: boolean, description: 'True when the purchase cost is in another currency (not converted, not in total).' }
+        invoiced: { type: number, description: 'Sum of the current, not Cancelled invoices that name the item.' }
+        invoices: { type: integer }
+        total: { type: number, description: 'purchase_cost plus invoiced.' }
     FinanceBudgetReportLine:
       type: object
       required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, invoiced, advances, committed, committed_other_currency, contract_value, contract_other_currency, over, progress_pct, ev, cpi, eac, vac]
@@ -31421,8 +31434,9 @@ components:
         paid: { type: number }
     FinanceBudgetReport:
       type: object
-      required: [available, currency, advances_included, committed_included, lines, totals]
+      required: [available, currency, advances_included, committed_included, equipment, lines, totals]
       properties:
+        equipment: { type: array, description: '0.15.4954. Equipment cost: tools and equipment items with a purchase cost or a linked invoice (invoices.equipment_id), for callers who read the Tools and equipment register; empty otherwise.', items: { $ref: '#/components/schemas/FinanceBudgetEquipment' } }
         committed_included: { type: boolean, description: '0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown.' }
         advances_included: { type: boolean, description: '0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule).' }
         available: { type: boolean }
