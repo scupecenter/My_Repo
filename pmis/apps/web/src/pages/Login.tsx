@@ -73,6 +73,7 @@ export function Login() {
     <AuthShell>
       <form onSubmit={submit} className="card auth-card auth-enter space-y-4 p-6 sm:p-8" data-testid="login-form" aria-busy={login.isPending}>
         <div>
+          <span className="auth-badge mb-3 grid h-11 w-11 place-items-center bg-accentSoft text-accentText" data-testid="login-badge" aria-hidden><LogIn size={20} /></span>
           <h1 className="text-2xl font-bold" data-testid="login-title">{welcomeTitle}</h1>
           <p className="mt-1 text-mute" data-testid="login-subtitle">{welcomeSub}</p>
         </div>
