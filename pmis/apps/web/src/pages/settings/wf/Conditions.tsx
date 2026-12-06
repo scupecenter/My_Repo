@@ -102,13 +102,3 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
     </div>
   );
 }
-
-/** One line for a condition, for the gate card and the detail panel. */
-export function conditionLabel(c: GateCondition, t: (k: string, o?: Record<string, unknown>) => string): string {
-  if (c.type === 'stop_work_blocks') return t('wfe.cond.line_stop', { ref: c.ref ?? '' });
-  if (c.type === 'date_field') {
-    const n = c.offset_wd ?? 0;
-    return t('wfe.cond.line_date', { ref: c.ref ?? '', offset: n > 0 ? `+${n}` : String(n) });
-  }
-  return t(`wfe.cond.line_${c.type}`, { ref: c.ref ?? '' });
-}

@@ -4,9 +4,6 @@ import { ApiError } from '@/api/client';
 /** Problem fields that the contract sends next to `code`. */
 type Extras = { missing?: unknown; claimed_by?: { display_name?: string } };
 
-/** Codes that have their own sentence in `taskErrors.*`. */
-export const TASK_ERROR_CODES = ['open_snags', 'mandatory_fields_missing', 'mandatory_slots_missing', 'note_required', 'already_claimed', 'not_eligible_holder', 'invalid_transition'] as const;
-
 /**
  * Plain words for a refused task action. Returns '' for a step-up that the person cancelled (the dialog already said it).
  * The 422/409/403 codes of the workflow engine each have their own sentence; anything else falls back to the general ones.
