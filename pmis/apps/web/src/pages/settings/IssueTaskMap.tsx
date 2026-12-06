@@ -6,7 +6,7 @@ import type { IssueTaskMapItem } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 /**
  * Settings > Registers > Issue category by task (contract 0.15.87). Where a site is stopped decides the category and the reason of its derived issue row:
@@ -68,19 +68,15 @@ export function IssueTaskMap() {
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="issue-map-dialog">
           <div className="card w-full max-w-md space-y-3 p-4">
             <h3 className="font-bold">{t('issueMap.edit')}: {dlg.task_code}</h3>
-            <label className="block text-sm">{t('issueMap.col_category')}
-              <select className="input mt-1 w-full" data-testid="issue-map-cat" value={cat} onChange={(e) => setCat(e.target.value)}>
+            <Field label={t('issueMap.col_category')}><select className="input mt-1 w-full" data-testid="issue-map-cat" value={cat} onChange={(e) => setCat(e.target.value)}>
                 {values('IssueCategory').map((v) => <option key={v.code} value={v.code}>{label('IssueCategory', v.code)}</option>)}
-              </select>
-            </label>
-            <label className="block text-sm">{t('issueMap.col_reason')}
-              <select className="input mt-1 w-full" data-testid="issue-map-rsn" value={rsn} onChange={(e) => setRsn(e.target.value)}>
+              </select></Field>
+            <Field label={t('issueMap.col_reason')}><select className="input mt-1 w-full" data-testid="issue-map-rsn" value={rsn} onChange={(e) => setRsn(e.target.value)}>
                 <option value="">{t('issueMap.not_classified')}</option>
                 {values('BlockerReason').map((v) => <option key={v.code} value={v.code}>{label('BlockerReason', v.code)}</option>)}
-              </select>
-            </label>
+              </select></Field>
             <Switch label={t('issueMap.active')} checked={active} onChange={(e) => setActive(e.target.checked)} />
-            <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
+            <Field label={t('issueMap.why')}><input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></Field>
             <div className="flex justify-end gap-2">
               <button className="btn" onClick={() => setDlg(null)}>{t('issueMap.cancel')}</button>
               <button className="btn btn-accent" data-testid="issue-map-save" disabled={why.trim().length < 3 || !cat || save.isPending} onClick={submit}>{t('issueMap.save')}</button>

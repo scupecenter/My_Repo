@@ -14,7 +14,7 @@ import { useStartEvents } from '@/api/settings';
 import { fieldErrors } from '@/lib/fields';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
@@ -94,7 +94,7 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
           <select className="input mt-1 font-normal" data-testid="doc-form-kind" value={d.form_kind} onChange={(e) => up('form_kind', e.target.value)}><option value="">—</option>{FORM_KINDS.map((k) => <option key={k} value={k}>{k.toUpperCase()}</option>)}</select>{err('/form_kind')}</label>
       )}
       <label className="text-sm font-semibold">{t('docs.lib.name_en')}<input className="input mt-1 font-normal" data-testid="doc-name-en" value={d.name_en} onChange={(e) => up('name_en', e.target.value)} />{err('/name_en')}</label>
-      <label className="text-sm font-semibold">{t('docs.lib.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="doc-name-ar" value={d.name_ar} onChange={(e) => up('name_ar', e.target.value)} /></label>
+      <Field label={t('docs.lib.name_ar')}><input className="input mt-1 font-normal" dir="rtl" data-testid="doc-name-ar" value={d.name_ar} onChange={(e) => up('name_ar', e.target.value)} /></Field>
       <fieldset className="sm:col-span-2">
         <legend className="text-sm font-semibold">{t('docs.lib.placements')}</legend>
         {d.placements.map((p, i) => (
@@ -221,8 +221,8 @@ export function DocumentLibrary() {
     <section className="card space-y-3 p-4" data-testid="page-document-library">
       <div className="flex flex-wrap items-end gap-2">
         <h2 className="me-auto font-bold">{t('docs.lib.title')}</h2>
-        <label className="text-sm">{t('docs.f_kind')}<select className="input mt-1" data-testid="lib-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">{t('common.all')}</option>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select></label>
-        <label className="text-sm">{t('docs.lib.placement_filter')}<input className="input mt-1 w-32" data-testid="lib-filter-ref" value={f.placement_ref} onChange={(e) => setF({ ...f, placement_ref: e.target.value })} placeholder="B7" /></label>
+        <Field label={t('docs.f_kind')}><select className="input mt-1" data-testid="lib-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">{t('common.all')}</option>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select></Field>
+        <Field label={t('docs.lib.placement_filter')}><input className="input mt-1 w-32" data-testid="lib-filter-ref" value={f.placement_ref} onChange={(e) => setF({ ...f, placement_ref: e.target.value })} placeholder="B7" /></Field>
         <Switch label={t('docs.lib.show_inactive')} data-testid="lib-filter-inactive" checked={f.include_inactive} onChange={(e) => setF({ ...f, include_inactive: e.target.checked })} />
         <button className="btn btn-accent" data-testid="lib-new" onClick={() => setDlg({ kind: 'new', id: null })}><Plus size={14} />{t('docs.lib.new')}</button>
       </div>

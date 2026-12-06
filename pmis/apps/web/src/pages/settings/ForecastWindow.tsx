@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Field } from '@/components/ui';
 import { useTranslation } from "react-i18next";
 import {
   useSetForecastWindow,
@@ -44,9 +45,7 @@ export function ForecastWindow() {
       <p className="mono text-xs text-mute" data-testid="forecast-window-version">
         {t("scopeMatch.version", { version: s.version })}
       </p>
-      <label className="block text-sm">
-        {t("forecastWindow.weeks")}
-        <select
+      <Field label={t("forecastWindow.weeks")}><select
           className="input mt-1 w-48"
           data-testid="forecast-window-weeks"
           value={cur}
@@ -57,8 +56,7 @@ export function ForecastWindow() {
               {d}
             </option>
           ))}
-        </select>
-      </label>
+        </select></Field>
       <UnsavedGuard
         scope="settings"
         dirty={draft !== null && changed}

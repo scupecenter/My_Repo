@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Field } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useSetSlaNoSla, useSlaTasks } from '@/api/settings';
@@ -74,7 +75,7 @@ export function SlaTasksPanel() {
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="sla-tasks-dialog">
           <div className="card w-full max-w-md space-y-3 p-4">
             <h3 className="font-bold">{dlg.no_sla ? t('slaTasks.dialog_none') : t('slaTasks.dialog_clear')}: {dlg.task.task_code}</h3>
-            <label className="block text-sm">{t('slaTasks.reason')}<input className="input mt-1 w-full" data-testid="sla-tasks-reason" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
+            <Field label={t('slaTasks.reason')}><input className="input mt-1 w-full" data-testid="sla-tasks-reason" value={why} onChange={(e) => setWhy(e.target.value)} /></Field>
             <div className="flex justify-end gap-2">
               <button className="btn" onClick={() => setDlg(null)}>{t('slaTasks.cancel')}</button>
               <button className="btn btn-accent" data-testid="sla-tasks-save" disabled={why.trim().length < 3 || save.isPending} onClick={submit}>{t('slaTasks.save')}</button>

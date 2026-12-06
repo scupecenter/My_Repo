@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Field } from '@/components/ui';
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -188,18 +189,13 @@ export function SlaBulkAdmin() {
         </p>
       )}
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-sm">
-          {t("sla_admin.filter_task")}
-          <input
+        <Field label={t("sla_admin.filter_task")}><input
             className="input"
             data-testid="sla-admin-text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-          />
-        </label>
-        <label className="text-sm">
-          {t("sla_admin.col_unit")}
-          <select
+          /></Field>
+        <Field label={t("sla_admin.col_unit")}><select
             className="input"
             data-testid="sla-admin-unit"
             value={unitFilter}
@@ -212,11 +208,8 @@ export function SlaBulkAdmin() {
             <option value="calendar">
               {t("wfe.sla_section.unit_calendar")}
             </option>
-          </select>
-        </label>
-        <label className="text-sm">
-          {t("sla_admin.col_pause")}
-          <select
+          </select></Field>
+        <Field label={t("sla_admin.col_pause")}><select
             className="input"
             data-testid="sla-admin-pause"
             value={pauseFilter}
@@ -227,8 +220,7 @@ export function SlaBulkAdmin() {
             <option value="">{t("sla_admin.all")}</option>
             <option value="yes">{t("common.yes")}</option>
             <option value="no">{t("common.no")}</option>
-          </select>
-        </label>
+          </select></Field>
       </div>
       <div className="flex flex-wrap items-end gap-2 text-sm" data-testid="sla-inline-bar">
         <label className="flex-1">

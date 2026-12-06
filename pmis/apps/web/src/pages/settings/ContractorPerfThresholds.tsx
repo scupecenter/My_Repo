@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Field } from '@/components/ui';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useContractorPerfThresholds, useSetContractorPerfThresholds } from '@/api/settings';
@@ -49,10 +50,8 @@ export function ContractorPerfThresholds() {
       {PAIRS.map((k) => (
         <fieldset key={k} className="flex flex-wrap items-end gap-3">
           <legend className="text-sm font-semibold">{t(`contractorPerf.${k}`)}</legend>
-          <label className="text-sm">{t('contractorPerf.amber')}
-            <input type="number" min={0} max={max(k)} disabled={ro} className="input mt-1 w-28" data-testid={`cperf-${k}-amber`} value={v[`${k}_amber`]} onChange={(e) => setF({ ...v, [`${k}_amber`]: e.target.value })} /></label>
-          <label className="text-sm">{t('contractorPerf.red')}
-            <input type="number" min={0} max={max(k)} disabled={ro} className="input mt-1 w-28" data-testid={`cperf-${k}-red`} value={v[`${k}_red`]} onChange={(e) => setF({ ...v, [`${k}_red`]: e.target.value })} /></label>
+          <Field label={t('contractorPerf.amber')}><input type="number" min={0} max={max(k)} disabled={ro} className="input mt-1 w-28" data-testid={`cperf-${k}-amber`} value={v[`${k}_amber`]} onChange={(e) => setF({ ...v, [`${k}_amber`]: e.target.value })} /></Field>
+          <Field label={t('contractorPerf.red')}><input type="number" min={0} max={max(k)} disabled={ro} className="input mt-1 w-28" data-testid={`cperf-${k}-red`} value={v[`${k}_red`]} onChange={(e) => setF({ ...v, [`${k}_red`]: e.target.value })} /></Field>
           {errs[`/thresholds/${k}`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/thresholds/${k}`]}`, { defaultValue: errs[`/thresholds/${k}`] })}</p>}
         </fieldset>
       ))}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Field } from '@/components/ui';
 import { useTranslation } from "react-i18next";
 import {
   useSetSnapshotSchedule,
@@ -45,9 +46,7 @@ export function SnapshotSchedule() {
       <p className="mono text-xs text-mute" data-testid="snapshot-schedule-version">
         {t("scopeMatch.version", { version: s.version })}
       </p>
-      <label className="block text-sm">
-        {t("snapshotSchedule.weekday")}
-        <select
+      <Field label={t("snapshotSchedule.weekday")}><select
           className="input mt-1 w-48"
           data-testid="snapshot-schedule-weekday"
           value={cur}
@@ -58,8 +57,7 @@ export function SnapshotSchedule() {
               {t(`weekday.${d}`)}
             </option>
           ))}
-        </select>
-      </label>
+        </select></Field>
       <UnsavedGuard
         scope="settings"
         dirty={draft !== null && changed}

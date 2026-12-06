@@ -27,7 +27,7 @@ import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -134,28 +134,22 @@ export function DashboardSettings() {
           <legend className="px-1 text-sm font-semibold">
             {t("dashSettings.targets")}
           </legend>
-          <label className="block text-sm">
-            {t("dashSettings.sites_per_batch")}
-            <input
+          <Field label={t("dashSettings.sites_per_batch")}><input
               type="number"
               min={0}
               className="input mt-1 w-32"
               data-testid="dsettings-sites-per-batch"
               value={cur.targets.sites_per_batch ?? ""}
               onChange={(e) => setTarget("sites_per_batch", e.target.value)}
-            />
-          </label>
-          <label className="block text-sm">
-            {t("dashSettings.monthly_on_air")}
-            <input
+            /></Field>
+          <Field label={t("dashSettings.monthly_on_air")}><input
               type="number"
               min={0}
               className="input mt-1 w-32"
               data-testid="dsettings-monthly-on-air"
               value={cur.targets.monthly_on_air ?? ""}
               onChange={(e) => setTarget("monthly_on_air", e.target.value)}
-            />
-          </label>
+            /></Field>
         </fieldset>
       ) : (
         <p className="rounded-md border border-line p-3 text-sm text-mute" data-testid="dsettings-targets-derived">

@@ -1,4 +1,5 @@
 import { Trash2, Undo2 } from "lucide-react";
+import { Field } from '@/components/ui';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeleteVersion, useRestoreVersion, useVersionArchive, useWorkflowVersion, useWorkflowVersions, type ArchivedVersion, type WorkflowVersionSummary } from "@/api/workflowEditor";
@@ -126,10 +127,7 @@ function DeleteDialog({ version, onClose }: { version: number; onClose: () => vo
       }
     >
       <p className="text-sm text-mute">{t("oldVersions.hint")}</p>
-      <label className="block text-sm">
-        {t("oldVersions.confirm", { version })}
-        <input className="input mt-1 w-40" dir="ltr" data-testid="old-version-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} />
-      </label>
+      <Field label={t("oldVersions.confirm", { version })}><input className="input mt-1 w-40" dir="ltr" data-testid="old-version-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
     </FormDialog>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Field } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useMigrateSites, usePreviewMigration, useRevertMigration, useSiteMigrations, type WorkflowVersionSummary } from '@/api/workflowEditor';
@@ -39,11 +40,10 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
       onSubmit={(reason) => migrate.mutate({ preview_hash: pv!.preview_hash, selection, reason, ...(phrase ? { confirm_master_impact: master } : {}) }, { onSuccess: (r) => { toast(t('wfe.migrated', { count: r.sites_migrated })); onClose(); } })}>
       <p className="text-sm text-mute">{t('wfe.migrate_hint')}</p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-sm font-semibold">{t('wfe.from_version')}
-          <select className="input mt-1 font-normal" data-testid="wfe-mig-from" value={from} onChange={(e) => { setFrom(e.target.value); preview.reset(); }}>
+        <Field label={t('wfe.from_version')}><select className="input mt-1 font-normal" data-testid="wfe-mig-from" value={from} onChange={(e) => { setFrom(e.target.value); preview.reset(); }}>
             <option value="">{t('wfe.any_version')}</option>
             {versions.filter((x) => x.version !== version && x.status === 'published').map((x) => <option key={x.version} value={x.version}>v{x.version}</option>)}
-          </select></label>
+          </select></Field>
         <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
@@ -55,8 +55,8 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
             </tr>))}</tbody>
         </table>
       ))}
-      <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: `v${version}` })}<input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-mig-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
-      {phrase && <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: phrase })}<input className="input mt-1 font-normal" dir="ltr" value={master} onChange={(e) => setMaster(e.target.value)} /></label>}
+      <Field label={t('wfe.type_to_confirm', { text: `v${version}` })}><input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-mig-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
+      {phrase && <Field label={t('wfe.type_to_confirm', { text: phrase })}><input className="input mt-1 font-normal" dir="ltr" value={master} onChange={(e) => setMaster(e.target.value)} /></Field>}
     </FormDialog>
   );
 }

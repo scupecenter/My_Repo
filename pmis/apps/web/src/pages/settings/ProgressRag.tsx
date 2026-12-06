@@ -5,7 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 interface Row {
   enabled: boolean;
@@ -75,26 +75,20 @@ export function ProgressRag() {
           return (
             <li key={i.code} className="flex flex-wrap items-center gap-3" data-testid={`progress-rag-row-${i.code}`}>
               <Switch label={label(i)} checked={r.enabled} aria-label={`${t("progressRag.enabled")}: ${label(i)}`} data-testid={`progress-rag-on-${i.code}`} onChange={(e) => patch(i.code, { enabled: e.target.checked })} />
-              <label className="text-sm">
-                {t("progressRag.green")}
-                <input
+              <Field label={t("progressRag.green")}><input
                   className="input ms-1 w-24"
                   inputMode="decimal"
                   data-testid={`progress-rag-green-${i.code}`}
                   value={r.green}
                   onChange={(e) => patch(i.code, { green: e.target.value })}
-                />
-              </label>
-              <label className="text-sm">
-                {t("progressRag.amber")}
-                <input
+                /></Field>
+              <Field label={t("progressRag.amber")}><input
                   className="input ms-1 w-24"
                   inputMode="decimal"
                   data-testid={`progress-rag-amber-${i.code}`}
                   value={r.amber}
                   onChange={(e) => patch(i.code, { amber: e.target.value })}
-                />
-              </label>
+                /></Field>
               <button
                 type="button"
                 className="btn"
