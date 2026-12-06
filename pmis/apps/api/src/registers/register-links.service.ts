@@ -12,7 +12,7 @@ type Json = Record<string, unknown>;
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 const linkBody = z.object({
   from_register: key, field: key, to_register: key,
-  enforce: z.boolean().optional(), same_site: z.boolean().optional(), enabled: z.boolean().optional(),
+  enforce: z.boolean().optional(), required_before_submit: z.boolean().optional(), same_site: z.boolean().optional(), enabled: z.boolean().optional(),
 }).strip();
 // N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
 // precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.
@@ -46,6 +46,15 @@ export class RegisterLinksService {
 
   list(): Promise<Json> {
     return this.door(Prisma.sql`SELECT register_link_catalogue() AS r`);
+  }
+
+  /** Dry run for switching `required_before_submit` on: how many open drafts of the register the rule would block. Admin settings right; read only. */
+  async requiredPreview(rawRegister: unknown, rawField: unknown): Promise<Json> {
+    const register = parse(key, rawRegister);
+    const field = parse(key, rawField);
+    await this.access.requireAdmin('settings', 'edit');
+    const r = await this.door(Prisma.sql`SELECT jsonb_build_object('would_block', register_link_required_preview(${register}::text, ${field}::text)) AS r`);
+    return { from_register: register, field, ...r };
   }
 
   async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {

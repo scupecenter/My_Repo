@@ -66,6 +66,8 @@ const noteSchema = z
   .object({
     note: z.string().max(2000).optional(),
     via: viaSchema.optional(),
+    // mandatory link before submit: a System Admin submits with a required link empty by giving a reason (the database checks the right and audits it)
+    link_override_reason: z.string().trim().min(3).max(1000).optional(),
     // Q131: a rejection may name document slots of the record, as for a task (RejectRequest.rejected_slots)
     rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
   })
@@ -979,6 +981,12 @@ export class RegistersService {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);
     }
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
+    if (body.link_override_reason && action !== 'submit') {
+      throw problems.validation([{ path: '/link_override_reason', code: 'invalid', message: 'A reason for an empty required link is given only with a submit.' }]);
+    }
+    if (action === 'submit' && body.link_override_reason) {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT set_config('app.link_required_override', ${body.link_override_reason}, true)`);
+    }
     if (action === 'submit') await this.documents.syncRecordById(id);
     const info = await this.call<TransitionInfo>(
       auth,
