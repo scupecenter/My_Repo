@@ -46,6 +46,7 @@ export function ExportSchedulesScreen() {
     { id: 'when', label: t('exportSchedules.when'), w: 140, card: 'line', text: (s) => when(s), cell: (s) => when(s) },
     { id: 'content', label: t('exportSchedules.content'), w: 220, multi: true, text: (s) => contentOf(s) + (s.unattended ? ` (${t('exportSchedules.unattended_tag')})` : '') + (s.mail ? ` (${t('exportSchedules.mail_tag')})` : ''), cell: (s) => (
       <>{contentOf(s)}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</>
+
     ) },
     { id: 'next', label: t('exportSchedules.next'), w: 110, text: (s) => s.due ? t('exportSchedules.due') : new Date(s.next_due_at).toLocaleDateString(), cell: (s) => (
       s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : new Date(s.next_due_at).toLocaleDateString()
