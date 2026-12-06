@@ -63,6 +63,8 @@ document_site_overrides # grid overrides; write REVOKEd from pmis_app, definer w
 register_links # register links; definer and reset owner only (0409_register_links)
 register_record_locks # edit locks; definer writes, read-only to pmis_app (0103_register_locks)
 register_column_locks # edit locks; definer writes, read-only to pmis_app (0103_register_locks)
+record_locks # FR-6 record locks; REVOKE ALL from pmis_app, reached only through the record_lock_* definer functions (1116_record_locks)
+record_column_locks # FR-6 record column locks; REVOKE ALL from pmis_app, reached only through the definer functions (1117_record_column_locks)
 entity_locks # edit locks; definer writes, read-only to pmis_app (0565_entity_locks)
 entity_column_locks # edit locks; definer writes, read-only to pmis_app (0565_entity_locks)
 stored_object_meta # encrypted-object metadata; definer only (0048_storage_protection)
