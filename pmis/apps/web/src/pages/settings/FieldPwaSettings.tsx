@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { QueryFallback } from '@/components/States';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { FIELD_PWA_SEED, type UiFieldPwa } from '@/api/fieldPwa';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -35,14 +37,8 @@ export function FieldPwaSettings() {
     <div className="space-y-4" data-testid="page-fps">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fps.title')}</h2><p className="text-sm text-mute">{t('fps.note')}</p></div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="fps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-          {t('fps.enabled')}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
-          {t('fps.show_distance')}
-        </label>
+        <SwitchRow label={t('fps.enabled')} checked={v.enabled} disabled={!can} testid="fps-enabled" def={FIELD_PWA_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
+        <SwitchRow label={t('fps.show_distance')} checked={v.show_distance !== false} disabled={!can} testid="fps-show-distance" def={FIELD_PWA_SEED.show_distance !== false} onChange={(on) => setF({ ...v, show_distance: on })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
           <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
@@ -64,10 +60,11 @@ export function FieldPwaSettings() {
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="fps-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="fps-save" data-sui-save="" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="fps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="fps-read-only">{t('tstd.settings_read_only')}</p>}
+      <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v }, reason, version: q.data.version }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="fps-dialog" title={t('fps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />

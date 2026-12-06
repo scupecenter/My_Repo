@@ -79,7 +79,7 @@ export function CurveSource() {
       />
       <button
         className="btn btn-accent"
-        data-testid="curve-source-save"
+        data-testid="curve-source-save" data-sui-save=""
         disabled={draft === null || !changed}
         onClick={() => setOpen(true)}
       >

@@ -1,0 +1,44 @@
+# Settings redesign: where each piece applies
+
+Status of the redesign on every Settings tab. Updated with each Settings UI PR.
+
+| Piece | Where | Status |
+|---|---|---|
+| Shared components (toast tones, banner, switch, changed badge, reset, save bar, countdown) | all | PR 1 |
+| Switch look for every setting checkbox | every tab except Security; table row pickers keep the square box | this PR |
+| Confirmation choices (show confirmations, countdown length), saved on the server | Screens > Interface | PR 2, 2b |
+| Countdown on high-risk dialogs | Data reset run, permanent user purge | PR 3 |
+| Changed badge and per-row reset, save bar with review list, section banners | one PR per tab, in this order: Screens, Alerts, Workflow, SLA, Registers, Documents, Data, Identity | Screens tab: done in this PR for all on/off rows (changed badge and reset). Save bar with review list and section banners: not yet. Alerts, Workflow, SLA, Registers, Documents, Data, Identity: switch rows (no badge where the default is server-side) |
+
+## Explicitly not suitable
+
+| Place | Reason |
+|---|---|
+| Security tab (staff visibility, retention, DLP, locks, limits, alerts, support, guests, new device, passkeys) | The redesign does not touch security settings or the sign-in mechanism. The frame opts out of the switch look. |
+| Checkboxes inside table rows (row pickers, bulk select) | They select rows, they are not settings. They keep the square box. |
+| Radio groups with two or more named options | A switch is on/off only. They stay radios. |
+| Workflow editor canvas (Studio) | It is an editor with its own undo and publish step, not a list of settings. |
+| Data reset and imports run buttons | They are actions, not settings. They get the countdown (high-risk) or a normal confirmation. |
+
+## Outside Settings (phase 5)
+
+| Place | Status |
+|---|---|
+| Label assign and unassign on a record | Toast with Undo (does the opposite change) |
+| My profile: fields owned by the administrator | Shared yellow banner |
+| Historical load: approve directly | Shared yellow banner |
+| Approve and reject on records | Not suitable: no reverse action on the server, and delaying the action would change what approval means |
+| Maintenance message and frozen screen | Not suitable: part of the sign-in screen, which this work does not touch |
+
+## Layout (phase 6)
+
+| Piece | Status |
+|---|---|
+| Grouped sidebar (Core, Experience, Administration) with section counts, search on top, key "/" | Done |
+| Start page (variant B): large search, starred sections, changed by others this week, recently changed | Done |
+| "What do you want to change?" strip (variant C) on the start page | Done |
+| Cards with live values (variant A) on a page per group | Done for sections whose value is a short fact (Field mode, Map, Data hub, Finance hub, Interface); the others show the where-used line |
+| Dot on a sidebar item and "Changed" badge on a card when the section differs from the shipped default | Done for sections whose default is in the interface seed (Dashboard, Field mode, Map, Data hub, Finance hub, Interface). Sections whose default lives on the server only show no dot |
+| Sticky save bar, Review list with the old and new value of each control, reason once, one "N settings saved" toast, unsaved banner, the page's own Save button hidden while the bar shows | Done on every Settings page that keeps a draft and saves it (they all register with the unsaved-changes guard; 11 pages were added to it in this change). Not on the Security tab. The review reads the page's controls (switches, radio groups, selects, inputs); rows added, removed or moved are listed as the page's name |
+| Not draft-and-save, so no bar (own dialog or own action, with reason): alert-rule editor, export schedules, issue-task map, SLA task exceptions, weight sets, Rules (two forms), Document marks (own reason box) | Unsuitable: each save is one dialog action, not a draft of the page |
+| Usage-count "popular" list | Not done on purpose (needs usage counting, not approved) |
