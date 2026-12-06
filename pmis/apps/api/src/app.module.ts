@@ -204,8 +204,6 @@ import { SecurityLocksService } from './security/security-locks.service';
 import { DownloadLocksController } from './security/download-locks.controller';
 import { DownloadLocksService } from './security/download-locks.service';
 import { SupportAccessController } from './security/support-access.controller';
-import { GuestAccessController } from './security/guest-access.controller';
-import { GuestAccessService } from './security/guest-access.service';
 import { AccessTransparencyController } from './security/access-transparency.controller';
 import { ApiTokensController } from './security/api-tokens.controller';
 import { ApiTokensService } from './security/api-tokens.service';
