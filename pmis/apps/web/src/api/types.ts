@@ -37,7 +37,11 @@ export type ListCounts = S['ListCounts'];
 export type PastedSearchResult = S['PastedSearch'];
 export type CountedPage<T> = Page<T> & { counts?: ListCounts; search?: PastedSearchResult };
 export type Region = S['Region'];
-export type SiteListItem = S['SiteListItem'];
+/** Q41: the read-only Dismantle badge of a site with a Dismantle register record (absent when none): the parts are the CW and TE
+ * Dismantle records, `state` is closed only when every part is closed. Contract addition of the Dismantle API stream (migration
+ * 4150); the generated schema picks the field up on the next openapi regeneration. */
+export type DismantleRef = { state: 'open' | 'closed'; parts?: { cw?: 'open' | 'closed'; te?: 'open' | 'closed' } };
+export type SiteListItem = S['SiteListItem'] & { dismantle?: DismantleRef };
 export type SiteDetail = S['SiteDetail'];
 export type SiteImportStatus = S['SiteImportStatus'];
 export type SiteWorkflowLocksResult = S['SiteWorkflowLocksResult'];
