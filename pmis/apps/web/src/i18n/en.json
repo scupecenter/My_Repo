@@ -11894,5 +11894,8 @@
     "scheduled": "Scheduled. It runs with your rights each time.",
     "rights_note": "Every run checks your export right, your regions and the field rules again, so a report never gives anyone more than they may see.",
     "manage_schedules": "Manage scheduled exports"
+  },
+  "breadcrumb": {
+    "record": "Record"
   }
 }
