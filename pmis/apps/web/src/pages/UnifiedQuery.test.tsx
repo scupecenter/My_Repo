@@ -12,6 +12,7 @@ describe('unified query', () => {
     await signIn('pm');
     open('/query');
     expect(await screen.findByTestId('uq-hint')).toBeInTheDocument();
+    expect(await screen.findByTestId('saved-views')).toHaveAttribute('data-screen', 'unified-query');
     fireEvent.change(screen.getByTestId('uq-input'), { target: { value: 'TR-10' } });
     fireEvent.click(screen.getByTestId('uq-run'));
     expect(await screen.findByTestId('uq-group-sites')).toHaveTextContent('TR-101');
