@@ -13788,6 +13788,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/inspection-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The receipt inspection setting (0.15.3430) */
+        get: operations["getWhInspectionSettings"];
+        /** Set the receipt inspection setting (reason, step-up, If-Match, audited) (0.15.3430) */
+        put: operations["setWhInspectionSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receipt lines and what was inspected (0.15.3430)
+         * @description Lines of posted receipts. Retro receipts are left out unless the setting says so. Needs the warehouse module view; row-level security applies.
+         */
+        get: operations["listWhInspections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/inspections/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or reject a quantity of a receipt line (0.15.3430)
+         * @description Needs the item master right of the Warehouse and a step-up. Never more than is left on the line. A rejected quantity goes to the quarantine with its serials; it leaves through `POST /warehouse/quarantine-exits`.
+         */
+        post: operations["inspectWhReceiptLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/inbound/shipments": {
         parameters: {
             query?: never;
@@ -17191,6 +17249,61 @@ export interface components {
             updated_by?: Record<string, never> | null;
             version: number;
             can_edit: boolean;
+        };
+        /** @description 0.15.3430. Setting `warehouse.inspection` (migration 3430). Off by default. */
+        WhInspectionState: {
+            enabled: boolean;
+            inspect_retro: boolean;
+            reject_reasons: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        WhInspectionInput: {
+            enabled: boolean;
+            inspect_retro: boolean;
+            reject_reasons: string[];
+            reason: string;
+        };
+        WhInspectionQueue: {
+            enabled: boolean;
+            items: {
+                /** Format: uuid */
+                line_id: string;
+                /** Format: uuid */
+                entity_id: string;
+                doc_no?: string;
+                doc_date?: string;
+                shipment_no?: string;
+                /** Format: uuid */
+                item_id: string;
+                item_code: string;
+                qty: number;
+                accepted: number;
+                rejected: number;
+                /** @enum {string} */
+                status: "pending" | "partial" | "done";
+            }[];
+        };
+        WhInspectInput: {
+            accepted?: number;
+            rejected?: number;
+            reason?: string | null;
+            note?: string | null;
+            /** @description The rejected serials of the line (they take the status Returned = quarantined). A line with serials needs as many as the rejected quantity, except a retro receipt. */
+            serials?: string[];
+        };
+        WhInspectResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            line_id: string;
+            accepted: number;
+            rejected: number;
+            reason?: string;
+            serials?: string[];
         };
         WhItemVariantInput: {
             code: string;
@@ -56545,6 +56658,117 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWhInspectionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhInspectionState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhInspectionSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhInspectionInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhInspectionState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listWhInspections: {
+        parameters: {
+            query?: {
+                status?: "pending" | "partial" | "done";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhInspectionQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    inspectWhReceiptLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhInspectInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhInspectResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
