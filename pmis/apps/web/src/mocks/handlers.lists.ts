@@ -36,9 +36,8 @@ export function seedLists(): ListCatalogue[] {
       [val('CRITICAL', ++seq, { label_en: 'Critical', label_ar: 'حرجة' }), val('MAJOR', ++seq, { label_en: 'Major', label_ar: 'رئيسية' }), val('MINOR', ++seq, { label_en: 'Minor', label_ar: 'ثانوية' })],
       [{ register_key: 'quality', field_code: 'severity' }]),
     cat('RiskStatus', 'Risk status', 'حالة الخطر', { allow_other: true }, vals(['Open', 'Monitoring', 'Closed', 'Materialized']), [{ register_key: 'risks', field_code: 'status' }]),
-    // B7 (migration 1501): the teams of the weekly status updates (codes not fixed: a new team needs no deploy).
-    cat('StatusUpdateTeam', 'Status update team', 'فريق تحديث الحالة', { critical: true, status: 'confirmed' },
-      [val('cw', ++seq, { label_en: 'CW', label_ar: 'أعمال مدنية' }), val('te', ++seq, { label_en: 'TE', label_ar: 'TE' })]),
+
+'ContractStatus', 'Contract status', 'حالة العقد', 'confirmed', 'Active', 'نشط', 'Suspended', 'موقوف', 'Terminated', 'منهى', 'Expired', 'منتهي', 'contractors', 'contract_status', 'PermitStream', 'Permit stream', 'مسار التصريح', 'CW', 'Civil Works (CW)', 'الأعمال المدنية (CW)', 'TE', 'Installation (TE)', 'التركيب (TE)', 'ACQ', 'Acquisition / RF & Design', 'الاستحواذ / التصميم', 'OM', 'O&M', 'التشغيل والصيانة', 'permits_hse', 'permit_stream', 'ExecutionMode', 'Execution mode', 'طريقة التنفيذ', 'Outsourced', 'بمقاول خارجي', 'In-House', 'بفريق داخلي', 'dismantle', 'execution_mode', 'Delivery', 'Delivery method', 'TE Vendor', 'مورّد التركيب (TE)', 'procurement', 'delivery', 'YesMarker', 'Yes marker', 'علامة نعم', 'Yes', 'نعم', 'change_control', 'withdrawn', 'as_built', 'part_not_applicable', 'ApprovalMarker', 'Approval marker', 'علامة الاعتماد', 'Approved', 'معتمد', 'approval', 'StatusUpdateTeam', 'Status update team', 'فريق تحديث الحالة', 'cw', 'أعمال مدنية', 'te',
     cat('MeetingType', 'Meeting type', 'نوع الاجتماع', { allow_other: true }, [], [{ register_key: 'meetings', field_code: 'meeting_type' }]),
     cat('ActionStatus', 'Action status', 'حالة الإجراء', {},
       [val('Open', ++seq, { groups: ['open'] }), val('In Progress', ++seq, { groups: ['open'] }), val('Done', ++seq, { groups: ['closed'] }), val('Cancelled', ++seq, { groups: ['closed'] })],
