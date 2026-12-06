@@ -16,3 +16,5 @@ All off by default. Section `sla_alerts` of `ui.features` (Settings > Notificati
 Covered: the Settings > Alerts > SLA tab (all keys off by default, EN and AR); the hourly `notif_policy_tick` that raises the S1 (step not started), S3 (missing attachment) and S2 (register clock, warning and overdue) notices; the catalogue kinds `sla_not_started`, `sla_missing_attachment` and the register clock kinds; notices go to the step holder and Team Leads only.
 
 Left out, on purpose: any blocking of a step (these are notices only); a change to the approval reminder and escalation thresholds (approvals keep the ones they have); a DB-fixture test of the alert functions (the migration replay and the API settings test run in CI; the behaviour of the functions on real rows is not yet tested).
+
+Migration 3151 puts the three SLA calls back into notif_policy_tick: 3150 (calendar engine) re-creates the tick from its 0530 text and drops the in-place patches of 1560 to 1562. Each call is added only if missing, in the same order.
