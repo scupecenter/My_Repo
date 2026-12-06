@@ -11,6 +11,7 @@ import { fieldLabel, SitePicker } from "@/components/RegisterFields";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { DateInput } from '@/components/DateInput';
+import { useSettingsPageBar } from './SettingsShell';
 
 const UNITS = ["week", "month"] as const;
 /** Field types a schedule can pre-fill as plain text. */
@@ -36,6 +37,8 @@ export function PmSchedulesSettings() {
   const gen = useGeneratePmDraft();
   const [draft, setDraft] = useState<PmScheduleInput[] | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: (!!draft && !!q.data && draft.some((g) => g.name_en.trim() === "" || !g.register_key || !Number.isInteger(g.every) || g.every < 1 || g.every > 52 || !/^\d{4}-\d{2}-\d{2}$/.test(g.next_due) || (!!q.data!.catalogue.registers.find((r) => r.key === g.register_key)?.site_scoped && !g.site_id))), saveTestId: 'pm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!q.data) return <section className="card p-4" data-testid="page-pm-settings"><QueryFallback queries={[q]} testid="pm-settings-loading" /></section>;
   const s = q.data;
   const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }));
@@ -120,8 +123,8 @@ export function PmSchedulesSettings() {
       </ul>
       <div className="flex flex-wrap gap-2">
         <button className="btn" data-testid="pm-add" disabled={rows.length >= 100 || s.catalogue.registers.length === 0} onClick={add}><Plus size={16} aria-hidden="true" /> {t("pm.add")}</button>
-        <button className="btn btn-accent" data-testid="pm-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t("common.save")}</button>
-        {draft && <button className="btn" data-testid="pm-discard" onClick={() => setDraft(null)}>{t("common.cancel")}</button>}
+        {!inShell && <button className="btn btn-accent" data-testid="pm-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t("common.save")}</button>}
+        {!inShell && draft && <button className="btn" data-testid="pm-discard" onClick={() => setDraft(null)}>{t("common.cancel")}</button>}
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       <FormDialog inline open={open} onClose={() => setOpen(false)} title={t("pm.save_title")} testid="pm-save-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

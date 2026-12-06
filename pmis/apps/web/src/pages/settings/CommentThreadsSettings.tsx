@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Draft = { enabled: boolean; notify_parent_author: boolean };
 
@@ -20,6 +21,8 @@ export function CommentThreadsSettings() {
   const q = useCommentThreadSettings(), set = useSetCommentThreadSettings();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: q.data?.can_edit ?? false, dirty: (!!draft && !!q.data && JSON.stringify(draft) !== JSON.stringify({ enabled: q.data.enabled, notify_parent_author: q.data.notify_parent_author })), saving: set.isPending, saveTestId: 'threads-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!q.data) return <QueryFallback queries={[q]} testid="threads-loading" />;
   const cur = q.data;
   const base: Draft = { enabled: cur.enabled, notify_parent_author: cur.notify_parent_author };
@@ -46,7 +49,7 @@ export function CommentThreadsSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="threads-readonly">{t('threads.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="threads-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : inShell ? null : <button className="btn btn-accent" data-testid="threads-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('threads.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (

@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Row = { scope: string; exempt: boolean; allowed: string[]; allowed_groups: SpecializationGroup[] };
 type Spec = TeamSpecialization & { is_new?: boolean };
@@ -33,6 +34,8 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
     scopes: q.data.scopes.map((s) => ({ scope: s.scope, exempt: s.exempt ?? false, allowed: s.allowed, allowed_groups: s.allowed_groups ?? [] })),
   } : null);
   const errs = fieldErrors(set.error);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: !readOnly && !!q.data?.can_edit, dirty: !!draft, saving: set.isPending, saveTestId: 'tsm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!cur) return <section className="card p-4" data-testid="page-team-scope"><QueryFallback queries={[q]} testid="tsm-loading" /></section>;
   const editable = !readOnly && !!q.data?.can_edit;
   const spec = (code: string) => cur.catalogue.find((c) => c.code === code);
@@ -135,7 +138,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
             <button type="button" className="btn" data-testid="tsm-add-scope" onClick={addScope}><Plus size={14} />{t('scopeMatch.add_scope')}</button>
           </div>
           <p className="text-xs text-mute">{t('scopeMatch.step_up_note')}</p>
-          <button className="btn btn-accent" data-testid="tsm-save" disabled={!draft || !q.data} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
+          {inShell ? null : <button className="btn btn-accent" data-testid="tsm-save" disabled={!draft || !q.data} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>}
         </>
       )}
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data?.version ?? 0, body: { ...body, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />

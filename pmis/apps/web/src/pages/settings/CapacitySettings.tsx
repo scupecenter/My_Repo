@@ -9,6 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Draft = Pick<CapacityPlanSettings, 'skills' | 'crews' | 'efforts' | 'days_per_week' | 'utilization_pct' | 'horizon_weeks'>;
 
@@ -19,6 +20,16 @@ const clean = (d: Draft): Draft => ({
   efforts: d.efforts.map((e) => ({ ...e, task_code: e.task_code.trim() })),
 });
 const CODE = /^[a-z0-9_]{2,30}$/;
+
+/** The same validity the page uses for its Save, outside the component so the shared bar can read it before the loading return. */
+const validDraft = (v: Draft): boolean => {
+  const skillCodes = v.skills.map((s) => s.code.trim());
+  const crewIds = v.crews.map((c) => c.id.trim());
+  const taskCodes = v.efforts.map((e) => e.task_code.trim());
+  return v.skills.every((s) => CODE.test(s.code.trim()) && s.name_en.trim()) && new Set(skillCodes).size === skillCodes.length
+    && v.crews.every((c) => c.id.trim() && c.name.trim() && c.size >= 1 && c.skills.every((x) => skillCodes.includes(x))) && new Set(crewIds).size === crewIds.length
+    && v.efforts.every((e) => e.task_code.trim() && skillCodes.includes(e.skill) && e.person_days > 0 && e.person_days <= 365) && new Set(taskCodes).size === taskCodes.length;
+};
 
 /**
  * Settings > Screens > Capacity planning (migration 0666, contract 0.15.595): the skills, the crews of each region with their skills, the
@@ -31,21 +42,18 @@ export function CapacitySettings() {
   const q = useCapacitySettings(), set = useSetCapacitySettings(), regions = useRegions();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <QueryFallback queries={[q]} testid="capset-loading" />;
   const cur = q.data;
-  const base: Draft = { skills: cur.skills, crews: cur.crews, efforts: cur.efforts, days_per_week: cur.days_per_week, utilization_pct: cur.utilization_pct, horizon_weeks: cur.horizon_weeks };
+  const base: Draft | null = cur ? { skills: cur.skills, crews: cur.crews, efforts: cur.efforts, days_per_week: cur.days_per_week, utilization_pct: cur.utilization_pct, horizon_weeks: cur.horizon_weeks } : null;
   const v = draft ?? base;
-  const dirty = JSON.stringify(clean(v)) !== JSON.stringify(clean(base));
+  const dirty = !!v && !!base && JSON.stringify(clean(v)) !== JSON.stringify(clean(base));
+  const ok = !!v && validDraft(v);
+  const inShell = useSettingsPageBar({ enabled: !!cur?.can_edit, dirty, saving: set.isPending, saveDisabled: !ok, saveTestId: 'capset-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  if (!cur || !v) return <QueryFallback queries={[q]} testid="capset-loading" />;
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
   const skillCodes = v.skills.map((s) => s.code.trim());
   const dupSkill = new Set(skillCodes).size !== skillCodes.length;
-  const crewIds = v.crews.map((c) => c.id.trim());
-  const taskCodes = v.efforts.map((e) => e.task_code.trim());
-  const ok = v.skills.every((s) => CODE.test(s.code.trim()) && s.name_en.trim()) && !dupSkill
-    && v.crews.every((c) => c.id.trim() && c.name.trim() && c.size >= 1 && c.skills.every((s) => skillCodes.includes(s))) && new Set(crewIds).size === crewIds.length
-    && v.efforts.every((e) => e.task_code.trim() && skillCodes.includes(e.skill) && e.person_days > 0 && e.person_days <= 365) && new Set(taskCodes).size === taskCodes.length;
   const setSkill = (i: number, p: Partial<Draft['skills'][number]>) => patch({ skills: v.skills.map((s, j) => (j === i ? { ...s, ...p } : s)) });
   const setCrew = (i: number, p: Partial<Draft['crews'][number]>) => patch({ crews: v.crews.map((c, j) => (j === i ? { ...c, ...p } : c)) });
   const setEffort = (i: number, p: Partial<Draft['efforts'][number]>) => patch({ efforts: v.efforts.map((e, j) => (j === i ? { ...e, ...p } : e)) });
@@ -146,7 +154,7 @@ export function CapacitySettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="capset-readonly">{t('capset.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="capset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : inShell ? null : <button className="btn btn-accent" data-testid="capset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="capset-dialog" title={t('capset.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} onSubmit={save}>
