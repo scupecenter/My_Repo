@@ -6,12 +6,15 @@ import { fmtDateTime } from '@/lib/time';
 import { fmtDuration } from '@/lib/x';
 import { ErrorState, LoadingSkeleton } from './States';
 import { PersonTag } from './PersonTag';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /** The unit words of `fmtDuration` in the language of the screen. */
 export function useDurationUnits() {
   const { t } = useTranslation();
   return { d: t('tis.unit_d'), h: t('tis.unit_h'), min: t('tis.unit_min'), lt: t('tis.under_a_minute') };
 }
+
+type TisRow = NonNullable<ReturnType<typeof useTimeInState>['data']>['items'][number];
 
 /** X4: how long the task sat at each level (from its audit rows), and the visits one by one with the person who handled each. Readable by anyone who can read the task. */
 export function TimeInStatePanel({ taskId }: { taskId: string }) {
@@ -24,21 +27,19 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
   // L1 and L2 always show; the old middle level only when a task was submitted before the two-level rule and sat there
   const rows = d.items.filter((i) => i.state !== 'review' || i.visits > 0);
   const none = d.segments.length === 0;
+  const cols: StdCol<TisRow>[] = [
+    { id: 'level', label: t('tis.level'), w: 140, pinned: true, cell: (i) => t(`level.${i.state}`), text: (i) => t(`level.${i.state}`) },
+    { id: 'visits', label: t('tis.visits'), w: 100, cell: (i) => <span className="mono">{i.visits}</span>, text: (i) => String(i.visits) },
+    { id: 'total', label: t('tis.total'), w: 140, cell: (i) => <span className="mono">{fmtDuration(i.total_seconds, units)}</span>, text: (i) => fmtDuration(i.total_seconds, units) },
+    { id: 'longest', label: t('tis.longest'), w: 140, cell: (i) => <span className="mono">{fmtDuration(i.longest_seconds, units)}</span>, text: (i) => fmtDuration(i.longest_seconds, units) },
+    { id: 'days', label: t('tis.working_days'), w: 120, cell: (i) => <span className="mono">{i.working_days}</span>, text: (i) => String(i.working_days) },
+  ];
   return (
     <section aria-labelledby="dr-tis" data-testid="time-in-state">
       <h3 id="dr-tis" className="mb-1 flex items-center gap-1 font-semibold"><Hourglass size={14} aria-hidden />{t('tis.title')}</h3>
       <p className="mb-2 text-sm text-mute">{t('tis.hint')}</p>
       {d.current_state && <p className="mb-2 text-sm" data-testid="tis-current">{t('tis.now_at', { level: t(`level.${d.current_state}`) })}</p>}
-      <table className="w-full text-sm" data-testid="tis-table">
-        <thead><tr className="text-start text-mute"><th className="py-1 text-start font-semibold">{t('tis.level')}</th><th className="text-start font-semibold">{t('tis.visits')}</th><th className="text-start font-semibold">{t('tis.total')}</th><th className="text-start font-semibold">{t('tis.longest')}</th><th className="text-start font-semibold">{t('tis.working_days')}</th></tr></thead>
-        <tbody>
-          {rows.map((i) => (
-            <tr key={i.state} data-testid={`tis-row-${i.state}`} className="border-t border-line">
-              <td className="py-1">{t(`level.${i.state}`)}</td><td className="mono">{i.visits}</td><td className="mono">{fmtDuration(i.total_seconds, units)}</td><td className="mono">{fmtDuration(i.longest_seconds, units)}</td><td className="mono">{i.working_days}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <StandardTable<TisRow> screen="time-in-state" testid="tis-table" cols={cols} rows={rows} rowId={(i) => i.state} rowTestId={(i) => `tis-row-${i.state}`} exportName="time-in-state" noun="items" />
       {none ? <p className="mt-2 text-mute" data-testid="tis-none">{t('tis.none')}</p> : (
         <ol className="mt-3 space-y-1 text-sm" data-testid="tis-segments">
           {d.segments.map((s, i) => (
