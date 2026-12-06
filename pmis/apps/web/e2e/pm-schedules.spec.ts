@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
-// The first test in the file pays the cold browser and the register load, and the pm-due screenshot waits for the panel to settle: 60 s, like twoFactor.
-test.setTimeout(60_000);
-
 // Preventive-maintenance schedules (contract 0.15.161), against the mock layer: EN/light and AR/dark. Settings adds a schedule due today and saves it with a
 // reason; the register shows it as due; "Create draft" creates one draft and moves the next due date on, so the panel goes away.
 for (const c of [{ locale: 'en', theme: 'light', title: 'Preventive maintenance' }, { locale: 'ar', theme: 'dark', title: 'الصيانة الوقائية' }] as const) {
