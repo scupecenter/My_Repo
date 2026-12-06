@@ -1064,6 +1064,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // FT-07 (migration 4257; apps/api: stakeholder-portals): stakeholder portals — the caller's portals, and the public reads of a portal link.
+  ['get', '/stakeholder-portals'],
+  ['post', '/stakeholder-portals'],
+  ['post', '/stakeholder-portals/:id/revoke'],
+  ['get', '/public/portals/:token'],
+  ['get', '/public/portals/:token/snapshot'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
