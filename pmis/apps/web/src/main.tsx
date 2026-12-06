@@ -3,6 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { StepUpProvider } from './components/StepUp';
 import { ToastProvider } from './components/Toast';
 import { ChangePreviewProvider } from './components/ChangePreview';
@@ -37,7 +38,7 @@ async function boot() {
           <ToastProvider>
             <StepUpProvider>
               <ChangePreviewProvider>
-                <App />
+                <ErrorBoundary><App /></ErrorBoundary>
               </ChangePreviewProvider>
             </StepUpProvider>
           </ToastProvider>
