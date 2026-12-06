@@ -32548,7 +32548,6 @@ components:
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         loading: { $ref: '#/components/schemas/UiLoading' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
-
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -32578,7 +32577,6 @@ components:
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         loading: { $ref: '#/components/schemas/UiLoading' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
-
     UiFeaturesSetting:
       type: object
       required: [sections, version]
