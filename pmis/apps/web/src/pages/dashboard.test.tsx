@@ -258,4 +258,14 @@ describe('Dashboard', () => {
     expect((await screen.findAllByText('No sites yet.')).length).toBeGreaterThan(0);
     expect(screen.queryByText('No site matches these filters.')).toBeNull();
   }, 30_000);
+
+  it('keeps the counters stage caption for screen readers and the swap row test id (FINAL-U1)', async () => {
+    await signIn('pm');
+    page();
+    const stages = await screen.findByTestId('dash-counters-stages');
+    expect(within(stages).getByText('Open SLA breaches and at-risk tasks by stage')).toHaveClass('sr-only');
+    const swapRows = await screen.findAllByTestId('dash-swap-row');
+    expect(swapRows.length).toBeGreaterThan(0);
+    expect(swapRows[0]).toHaveAttribute('data-scenario', 'new_build');
+  }, 30_000);
 });
