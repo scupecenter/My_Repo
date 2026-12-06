@@ -58,7 +58,7 @@ BEGIN
   PERFORM calc_require_reason(p_reason);
   v_regs := wf_actor_regions('sites', 'edit');
   IF v_regs IS NOT NULL AND NOT (v_region = ANY(v_regs)) THEN
-    RAISE EXCEPTION 'wf:forbidden:{"detail":"The region is outside the caller''s scope."}';
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The region is outside the caller''s scope.'));
   END IF;
   IF v_expires IS NOT NULL AND v_expires <= now() THEN
     RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/expires_at","code":"invalid","message":"The expiry must be in the future."}]}';
@@ -80,9 +80,9 @@ BEGIN
     COALESCE((p_json->>'include_tasks')::boolean, true), COALESCE((p_json->>'include_documents')::boolean, true),
     v_expires, app_actor())
   RETURNING * INTO v_row;
-  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, meta)
+  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, after, reason)
   VALUES (app_actor(), 'stakeholder_portal_created', 'stakeholder_portal', v_row.id,
-    jsonb_build_object('label', v_row.label, 'region_id', v_row.region_id, 'reason', p_reason));
+    jsonb_build_object('label', v_row.label, 'region_id', v_row.region_id), p_reason);
   RETURN stakeholder_portal_json(v_row, true);
 END;
 $$;
@@ -105,12 +105,13 @@ BEGIN
   SELECT * INTO v_row FROM stakeholder_portals WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'wf:not_found:{}'; END IF;
   IF v_row.created_by <> app_actor() AND NOT app_actor_is_admin('sites', 'view') THEN
-    RAISE EXCEPTION 'wf:forbidden:{"detail":"Only the creator or a System Admin revokes a portal."}';
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the creator or a System Admin revokes a portal.'));
   END IF;
   IF v_row.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'wf:conflict:{"detail":"The portal is already revoked."}'; END IF;
   UPDATE stakeholder_portals SET revoked_at = now(), updated_at = now(), version = version + 1 WHERE id = p_id RETURNING * INTO v_row;
-  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, meta)
-  VALUES (app_actor(), 'stakeholder_portal_revoked', 'stakeholder_portal', p_id, jsonb_build_object('reason', p_reason));
+  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, after, reason)
+  VALUES (app_actor(), 'stakeholder_portal_revoked', 'stakeholder_portal', p_id,
+    jsonb_build_object('label', v_row.label, 'region_id', v_row.region_id, 'revoked', true), p_reason);
   RETURN stakeholder_portal_json(v_row, false);
 END;
 $$;
@@ -124,7 +125,7 @@ BEGIN
   SELECT * INTO v_row FROM stakeholder_portal_open(p_token);
   IF NOT FOUND THEN RAISE EXCEPTION 'wf:gone:{"detail":"The portal link is expired or revoked."}'; END IF;
   UPDATE stakeholder_portals SET open_count = open_count + 1, last_opened_at = now() WHERE id = v_row.id RETURNING * INTO v_row;
-  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, meta)
+  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, after)
   VALUES (NULL, 'stakeholder_portal_opened', 'stakeholder_portal', v_row.id, jsonb_build_object('label', v_row.label));
   RETURN stakeholder_portal_json(v_row, false);
 END;
