@@ -34,7 +34,7 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     expect(within(rels).getByText('Scan passed')).toBeInTheDocument();
     expect(within(rels).getByText(/Fingerprint: sha256:aaaa1111bbbb2222/)).toBeInTheDocument();
     expect(within(rels).getByText('Scan failed')).toBeInTheDocument();
-    expect(within(rels).getByText(/Cannot be enabled: .*security scan of this release failed/)).toBeInTheDocument();
+    expect(within(rels).getByText(/Cannot be enabled: .*security scan of this release has not passed/)).toBeInTheDocument();
   });
 
   it('approves another person\'s request, then another step applies it; the three roles show', async () => {
@@ -84,6 +84,7 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     await u.type(screen.getByTestId('mpa-r-version'), '1.1.0');
     await u.type(screen.getByTestId('mpa-r-fp'), 'sha256:eeee5555ffff6666');
     await u.selectOptions(screen.getByTestId('mpa-r-scan'), 'scan_pass');
+    await u.type(screen.getByTestId('mpa-r-result'), 'gitleaks and semgrep clean');
     await u.type(screen.getByTestId('mpa-release-dialog-reason'), 'Scanned in CI');
     await u.click(screen.getByTestId('mpa-release-dialog-submit'));
     const rels = await screen.findByTestId('mpa-releases');

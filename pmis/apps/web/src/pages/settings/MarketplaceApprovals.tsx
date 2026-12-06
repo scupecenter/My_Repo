@@ -55,6 +55,7 @@ export function MarketplaceApprovals() {
   const [rMin, setRMin] = useState('');
   const [rMax, setRMax] = useState('');
   const [rLog, setRLog] = useState('');
+  const [rResult, setRResult] = useState('');
   if (!settings.data) return <QueryFallback queries={[settings]} testid="mpa-loading" />;
   const s = settings.data;
   const isAdmin = me.data?.is_system_admin === true;
@@ -67,7 +68,7 @@ export function MarketplaceApprovals() {
 
   const openSettings = () => { setTtl(String(s.request_ttl_days)); setAlerts(s.alerts); setRetention(String(s.retention_days)); setDlg({ t: 'settings' }); };
   const openNew = () => { setCardKey(''); setAction('install'); setNote(''); setReleaseId(''); setDlg({ t: 'new' }); };
-  const openRelease = () => { setRCard(''); setRVersion(''); setRFp(''); setRScan('scan_pending'); setRMin(''); setRMax(''); setRLog(''); setDlg({ t: 'release' }); };
+  const openRelease = () => { setRCard(''); setRVersion(''); setRFp(''); setRScan('scan_pending'); setRMin(''); setRMax(''); setRLog(''); setRResult(''); setDlg({ t: 'release' }); };
 
   return (
     <div className="space-y-3" data-testid="page-mpa">
@@ -192,7 +193,7 @@ export function MarketplaceApprovals() {
       {dlg?.t === 'release' && (
         <FormDialog open onClose={close} testid="mpa-release-dialog" title={t('mpa.record_release')} busy={record.isPending} error={record.isError ? errText(record.error, t) : null}
           disabled={!rCard.trim() || !rVersion.trim()}
-          onSubmit={(reason) => record.mutate({ card_key: rCard.trim(), version: rVersion.trim(), fingerprint: rFp.trim() || null, compat_min: rMin.trim() || null, compat_max: rMax.trim() || null, changelog_en: rLog.trim() || null, scan_status: rScan, scanned_at: rScan === 'scan_pending' ? null : new Date().toISOString(), reason }, { onSuccess: done })}>
+          onSubmit={(reason) => record.mutate({ card_key: rCard.trim(), version: rVersion.trim(), fingerprint: rFp.trim() || null, compat_min: rMin.trim() || null, compat_max: rMax.trim() || null, changelog_en: rLog.trim() || null, scan_status: rScan, scan_result: rResult.trim() || null, scanned_at: rScan === 'scan_pending' ? null : new Date().toISOString(), reason }, { onSuccess: done })}>
           <label className="block text-sm">{t('mpa.card_key')}<input className="input w-full" value={rCard} onChange={(e) => setRCard(e.target.value)} data-testid="mpa-r-card" /></label>
           <label className="block text-sm">{t('mpa.version')}<input className="input w-full" value={rVersion} onChange={(e) => setRVersion(e.target.value)} data-testid="mpa-r-version" /></label>
           <label className="block text-sm">{t('mpa.fingerprint_label')}<input className="input w-full" value={rFp} onChange={(e) => setRFp(e.target.value)} data-testid="mpa-r-fp" /></label>
@@ -203,6 +204,7 @@ export function MarketplaceApprovals() {
           </label>
           <label className="block text-sm">{t('mpa.compat_min')}<input className="input w-full" value={rMin} placeholder="0.15.5000" onChange={(e) => setRMin(e.target.value)} data-testid="mpa-r-min" /></label>
           <label className="block text-sm">{t('mpa.compat_max')}<input className="input w-full" value={rMax} placeholder="0.15.5999" onChange={(e) => setRMax(e.target.value)} data-testid="mpa-r-max" /></label>
+          <label className="block text-sm">{t('mpa.scan_result_label')}<input className="input w-full" maxLength={1000} value={rResult} onChange={(e) => setRResult(e.target.value)} data-testid="mpa-r-result" /></label>
           <label className="block text-sm">{t('mpa.changelog')}<input className="input w-full" maxLength={1000} value={rLog} onChange={(e) => setRLog(e.target.value)} data-testid="mpa-r-log" /></label>
         </FormDialog>
       )}

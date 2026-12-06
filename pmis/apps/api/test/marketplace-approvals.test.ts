@@ -75,7 +75,7 @@ describe('marketplace releases', () => {
     const bad = await one.api.call('post', `${B}/releases`, { card_key: card, version: '1.0.0', fingerprint: 'sha256:deadbeef01', scan_status: 'scan_fail', scan_result: 'known issue', reason: 'record the scan' });
     expect(bad.status).toBe(201);
     expect((await one.api.call('put', `${B}/releases/${bad.body.id}/enabled`, { enabled: true, reason: 'try to enable' })).status).toBeGreaterThanOrEqual(400);
-    const good = await one.api.call('post', `${B}/releases`, { card_key: card, version: '1.1.0', fingerprint: 'sha256:deadbeef02', scan_status: 'scan_pass', settings_snapshot: {}, reason: 'record the scan' });
+    const good = await one.api.call('post', `${B}/releases`, { card_key: card, version: '1.1.0', fingerprint: 'sha256:deadbeef02', scan_status: 'scan_pass', scan_result: 'clean', scanned_at: '2026-12-05T10:00:00Z', settings_snapshot: {}, reason: 'record the scan' });
     expect(good.status).toBe(201);
     const rb = await one.api.call('post', `${B}/requests`, { card_key: card, action: 'rollback', release_id: good.body.id });
     expect(rb.status).toBe(201);
