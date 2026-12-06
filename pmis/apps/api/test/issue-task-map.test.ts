@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
-import { actor } from './wf-helpers';
+import { actor, makeSite, makeTask } from './wf-helpers';
 
 /** Contract 0.15.87: the editable map task code -> issue category and reason, and the derived "stopped at" rows (read only). */
 let app: NestExpressApplication;
@@ -52,13 +52,55 @@ describe('issue category map', () => {
 
 describe('derived stopped rows', () => {
   it('answers a list with counts and never writes a register record', async () => {
-    const api = await loggedIn(app, await makeAdmin(db));
-    const before = await db.query(`SELECT count(*)::int AS n FROM register_records`);
+    const admin = await makeAdmin(db);
+    const api = await loggedIn(app, admin);
+    // only this admin's rows: other test files insert register_records into the same database in parallel, so a global count drifts
+    const mine = `SELECT count(*)::int AS n FROM register_records WHERE created_by = $1`;
+    const before = await db.query(mine, [admin.id]);
     const r = await api.call('get', '/issues/stopped-rows');
     expect(r.status).toBe(200);
     expect(r.body.counts.total).toBe(r.body.items.length);
-    for (const i of r.body.items as Array<{ why: string }>) expect(['late', 'rejected', 'suspended']).toContain(i.why);
-    const after = await db.query(`SELECT count(*)::int AS n FROM register_records`);
+    for (const i of r.body.items as Array<{ why: string }>) expect(['late', 'rejected', 'suspended', 'uplink_not_ready']).toContain(i.why);
+    const after = await db.query(mine, [admin.id]);
+    expect(after.rows[0].n).toBe(before.rows[0].n);
+  });
+
+  it('uplink not ready (0.15.4153): one row per in-delivery site, closes when the uplink site is On-Air, writes nothing', async () => {
+    const admin = await makeAdmin(db);
+    const api = await loggedIn(app, admin);
+    const up = await makeSite(db, 5, { prefix: 'UPL' });
+    const site = await makeSite(db, 5, { prefix: 'UPS' });
+    await db.query('UPDATE sites SET uplink_site = $1 WHERE id = $2', [` ${up.code.toLowerCase()} `, site.id]);
+    const mine = `SELECT count(*)::int AS n FROM register_records WHERE created_by = $1`;
+    const before = await db.query(mine, [admin.id]);
+    const find = async () => {
+      const r = await api.call('get', '/issues/stopped-rows');
+      expect(r.status).toBe(200);
+      return (r.body.items as Array<Record<string, unknown>>).filter((i) => i.site_code === site.code);
+    };
+    // the uplink site is not On-Air: one uplink row, category Telecom, reason Uplink Site Not Ready
+    let rows = await find();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ why: 'uplink_not_ready', uplink_not_ready: true, uplink_site_code: up.code, category: 'Telecom', blocker_reason: 'Uplink Site Not Ready', task_code: null });
+    // the uplink site reaches On-Air (MS6 approved): the row closes by itself
+    await makeTask(db, up, 'MS6', 'approved');
+    expect(await find()).toHaveLength(0);
+    // a site that names itself or an unknown site as uplink has no row
+    await db.query('UPDATE sites SET uplink_site = $1 WHERE id = $2', [site.code, site.id]);
+    expect(await find()).toHaveLength(0);
+    await db.query('UPDATE sites SET uplink_site = $1 WHERE id = $2', ['NO-SUCH-SITE', site.id]);
+    expect(await find()).toHaveLength(0);
+    // a finished site has no row, whatever its uplink
+    const up2 = await makeSite(db, 5, { prefix: 'UP2' });
+    await db.query('UPDATE sites SET uplink_site = $1, overall_status = $2::"OverallStatus" WHERE id = $3', [up2.code, 'completed', site.id]);
+    expect(await find()).toHaveLength(0);
+    // a site that is also stopped by a late task keeps one row and gains the uplink fields
+    await db.query('UPDATE sites SET overall_status = $1::"OverallStatus" WHERE id = $2', ['in_progress', site.id]);
+    await makeTask(db, site, 'A3', 'rejected');
+    rows = await find();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ why: 'rejected', uplink_not_ready: true, uplink_site_code: up2.code });
+    const after = await db.query(mine, [admin.id]);
     expect(after.rows[0].n).toBe(before.rows[0].n);
   });
 });

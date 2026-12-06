@@ -5,9 +5,11 @@ import '@/i18n';
 import { TripDots } from './TripDots';
 
 const mutate = vi.fn();
+let blockers: { procurement: boolean; access: boolean } | undefined;
 vi.mock('@/api/fleet', () => ({
   useTripStatus: () => ({
     data: {
+      blockers,
       vehicle: { record_id: 'b1', state: 'red', holder: 'Dispatcher One', engineer: 'u1' },
       advance: { record_id: 'a1', state: 'green', holder: 'Finance One', engineer: 'u1' },
       letter: null,
@@ -30,5 +32,14 @@ describe('the plan-row request dots', () => {
     await u.click(screen.getByTestId('trip-dots-escalate-vehicle'));
     expect(screen.getByTestId('trip-escalate-dialog')).toBeTruthy();
     await u.click(screen.getByText('Escalate', { selector: '[data-testid="trip-escalate-dialog"] button[type="submit"], [data-testid="trip-escalate-dialog"] button' }));
+  });
+
+  it('decX10: a site that misses a prerequisite shows a warning that says why, and nothing is hidden', () => {
+    blockers = { procurement: true, access: false };
+    render(<TripDots siteId="site1" />);
+    const w = screen.getByTestId('trip-dots-blocked');
+    expect(w).toHaveAttribute('title', expect.stringContaining('Procurement'));
+    expect(screen.getByTestId('trip-dots-vehicle')).toBeInTheDocument();
+    blockers = undefined;
   });
 });

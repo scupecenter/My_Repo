@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
 /** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
@@ -27,7 +28,7 @@ function split(raw: unknown): { reason: string | null; rest: Record<string, unkn
  */
 @Injectable()
 export class SettingsScreensService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
@@ -51,8 +52,9 @@ export class SettingsScreensService {
   }
 
   // ------------------------------------------------------------------ DLP
-  /** GET /settings/dlp (every signed-in user) */
-  dlp(): Promise<unknown> {
+  /** GET /settings/dlp (the security settings pages open only for admins and allowed roles, N-050) */
+  async dlp(): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
     return this.one(Prisma.sql`SELECT dlp_settings_json() AS j`);
   }
 
@@ -74,6 +76,19 @@ export class SettingsScreensService {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
     return this.one(Prisma.sql`SELECT admin_set_idle_task_alert(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ expiry radar (migration 0760)
+  /** GET /settings/expiry-radar (System Admin or a delegate of admin.settings: the radar's lead times and the date fields that can be chosen) */
+  expiryRadar(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT expiry_radar_json() AS j`);
+  }
+
+  /** PUT /settings/expiry-radar (If-Match) */
+  setExpiryRadar(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_expiry_radar(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
   // ------------------------------------------------------------------ table display (W8, migration 0148)

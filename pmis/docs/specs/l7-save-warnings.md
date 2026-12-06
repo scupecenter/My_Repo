@@ -1,6 +1,9 @@
 # L7: early conflict warning before save
 
 Read only. Migration 0858 (mirror `db/sql/858_save_warnings.sql`), contract 0.15.858.
+Status (checked against main 2026-12-04): appears built, 8 of 8 identifiers and paths it names exist in the code.
+
+Read only. Migration 1626 (mirror `db/sql/1626_save_warnings.sql`), contract 0.15.1626.
 
 - What: `register_save_warnings(register, site, data)` and `GET /registers/{key}/save-warnings`. The Procurement and Dismantle record form shows a warning box while the draft is typed. It never blocks a save.
 - Warnings: `team_scope` (reuses `team_scope_problem`, the rule the save enforces later), `no_contract` (reuses `party_contract_for`, the rule behind the contract check at submit), `permit_expired` (reuses `permit_valid_on`; the site has an approved permit type with an expiry that ended and none valid today).
