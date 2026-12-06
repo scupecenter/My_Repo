@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { fmtDateTime } from '@/lib/time';
 import { FieldErr } from './Calendar';
+import { ExpiryList } from './ExpiryList';
 import { OtherReminders } from './OtherReminders';
 
 type Row = ExpiryRadarInput['registers'][number];
@@ -148,6 +149,7 @@ function ExpiryRadarForm({ data }: { data: NonNullable<ReturnType<typeof useExpi
           {dirty && <button className="btn" data-testid="radar-reset" onClick={() => { setF(null); setDraft({}); }}>{t('radar.undo')}</button>}
         </div>}
       </section>
+      <ExpiryList />
       <OtherReminders />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="radar-dialog" title={t('radar.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
