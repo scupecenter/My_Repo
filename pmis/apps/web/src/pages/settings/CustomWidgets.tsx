@@ -8,7 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 
 const MEASURES = ["count", "share", "avg_days"] as const;
-const CHARTS = ["none", "bar", "donut"] as const;
+const CHARTS = ["none", "bar", "donut", "list"] as const;
 
 /** Settings, Dashboard, custom metric widgets (contract 0.15.594): the list, "Custom metric..." (add) and Remove. Own save, reason and audit row. */
 export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAddClose: () => void }) {
