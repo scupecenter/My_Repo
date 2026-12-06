@@ -11,7 +11,7 @@ import {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
-import { Switch, Field } from '@/components/ui';
+import { Switch, Field, OptionRow} from '@/components/ui';
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -211,10 +211,7 @@ export function OutboundSettings() {
               {t("outbound.events")}
               <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
                 {s.event_kinds.map((e) => (
-                  <label key={e} className="flex items-center gap-2 text-xs">
-                    <input type="checkbox" data-testid={`outbound-event-${e}`} checked={events.includes(e)} onChange={() => toggle(e)} />
-                    {t(`outbound.event_${e}`)}
-                  </label>
+                  <OptionRow key={e} className="text-xs" control={ <input type="checkbox" data-testid={`outbound-event-${e}`} checked={events.includes(e)} onChange={() => toggle(e)} /> } label={<> {t(`outbound.event_${e}`)} </>} />
                 ))}
               </div>
             </div>
@@ -224,10 +221,7 @@ export function OutboundSettings() {
                 <p className="text-xs text-mute">{t("outbound.registers_hint")}</p>
                 <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
                   {s.register_keys.map((k) => (
-                    <label key={k} className="flex items-center gap-2 text-xs">
-                      <input type="checkbox" data-testid={`outbound-register-${k}`} checked={registers.includes(k)} onChange={() => toggleReg(k)} />
-                      <span dir="ltr">{k}</span>
-                    </label>
+                    <OptionRow key={k} className="text-xs" control={ <input type="checkbox" data-testid={`outbound-register-${k}`} checked={registers.includes(k)} onChange={() => toggleReg(k)} /> } label={<> <span dir="ltr">{k}</span> </>} />
                   ))}
                 </div>
               </div>

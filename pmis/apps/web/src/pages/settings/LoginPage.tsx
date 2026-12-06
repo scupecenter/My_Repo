@@ -9,7 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { cleanScreen, LoginPreviewDialog, LoginScreenFields, SCREEN_DEFAULTS, screenOf, screenValid, type ScreenDraft } from './LoginScreenSettings';
-import { Switch, Field } from '@/components/ui';
+import { Switch, Field, OptionChip} from '@/components/ui';
 
 type Draft = ScreenDraft & {
   announcement_en: string;
@@ -91,10 +91,7 @@ export function LoginPageSettings() {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t('loginPage.ann_kind')}>
           {(['info', 'maintenance'] as const).map((k) => (
-            <label key={k} className={`chip cursor-pointer gap-1 border ${v.announcement_kind === k ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-kind-${k}`}>
-              <input type="radio" name="lp-kind" className="sr-only" checked={v.announcement_kind === k} disabled={ro} onChange={() => patch({ announcement_kind: k })} />
-              {k === 'info' ? <Info size={13} aria-hidden /> : <Wrench size={13} aria-hidden />}{t(`loginPage.kind_${k}`)}
-            </label>
+            <OptionChip key={k} testid={`lp-kind-${k}`} control={ <input type="radio" name="lp-kind" className="sr-only" checked={v.announcement_kind === k} disabled={ro} onChange={() => patch({ announcement_kind: k })} /> } label={<> {k === 'info' ? <Info size={13} aria-hidden /> : <Wrench size={13} aria-hidden />}{t(`loginPage.kind_${k}`)} </>} />
           ))}
           <span className="text-xs text-mute">{t('loginPage.ann_hide')}</span>
         </div>
@@ -123,10 +120,7 @@ export function LoginPageSettings() {
         <legend className="mb-2 text-sm font-semibold">{t('loginPage.locale')}</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('loginPage.locale')}>
           {([null, 'en', 'ar'] as const).map((l) => (
-            <label key={String(l)} className={`chip cursor-pointer border ${v.default_locale === l ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-locale-${l ?? 'browser'}`}>
-              <input type="radio" name="lp-locale" className="sr-only" checked={v.default_locale === l} disabled={ro} onChange={() => patch({ default_locale: l })} />
-              {t(`loginPage.locale_${l ?? 'browser'}`)}
-            </label>
+            <OptionChip key={String(l)} testid={`lp-locale-${l ?? 'browser'}`} control={ <input type="radio" name="lp-locale" className="sr-only" checked={v.default_locale === l} disabled={ro} onChange={() => patch({ default_locale: l })} /> } label={<> {t(`loginPage.locale_${l ?? 'browser'}`)} </>} />
           ))}
         </div>
         <p className="mt-1 text-xs text-mute">{t('loginPage.locale_note')}</p>

@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { OptionRow } from '@/components/ui';
 
 /**
  * Settings, Mail kinds (Q441, contract 0.14.2): which notification kinds are also mailed. System Admin only; saving needs a reason and step-up. The list is the kinds
@@ -45,14 +46,11 @@ export function MailKinds() {
       <ul className="grid gap-1 sm:grid-cols-2" data-testid="mail-kinds-list">
         {cur.catalogue.map((c) => (
           <li key={c.kind}>
-            <label className="flex items-start gap-2 rounded-md p-1 text-sm hover:bg-card2">
-              <input type="checkbox" className="mt-1" data-testid={`mail-kind-${c.kind}`} checked={sel.includes(c.kind)} onChange={(e) => toggle(c.kind, e.target.checked)} />
-              <span>
+            <OptionRow className="rounded-md p-1 hover:bg-card2" control={ <input type="checkbox" className="mt-1" data-testid={`mail-kind-${c.kind}`} checked={sel.includes(c.kind)} onChange={(e) => toggle(c.kind, e.target.checked)} /> } label={<> <span>
                 <span className="font-semibold">{t(`mailKinds.kind.${c.kind}`, { defaultValue: c.kind })}</span>
                 {c.recommended && <span className="chip ms-2 bg-doneBg text-doneInk" data-testid={`mail-kind-recommended-${c.kind}`}>{t('mailKinds.recommended')}</span>}
                 <span className="mono block text-xs text-mute" dir="ltr">{c.kind}</span>
-              </span>
-            </label>
+              </span> </>} />
           </li>
         ))}
       </ul>

@@ -6,7 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
-import { Switch, Field } from '@/components/ui';
+import { Switch, Field, OptionRow} from '@/components/ui';
 
 /**
  * Settings > Registers > Contractors > Onboarding (Companies K4): the checklist items a company goes through (documents received, safety induction, insurance, reference
@@ -41,8 +41,8 @@ export function CompanyOnboardingItems() {
                 <td>
                   <div className="flex flex-wrap gap-2">
                     {q.data.party_types.map((pt) => (
-                      <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`coi-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
-                        onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
+                      <OptionRow key={pt} control={ <input type="checkbox" disabled={!can} data-testid={`coi-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
+                        onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} /> } label={<> {pt} </>} />
                     ))}
                   </div>
                 </td>

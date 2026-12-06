@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { DATA_HUB_SEED, HUB_SCREENS, HUB_VIEWS, HUB_WIDGETS, type HubScreen, type HubView, type HubWidget, type UiDataHub } from '@/api/dataHub';
@@ -25,7 +26,7 @@ export function DataHubSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dh-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const base: UiDataHub = { ...DATA_HUB_SEED, ...saved.data_hub, widgets: { ...DATA_HUB_SEED.widgets, ...saved.data_hub?.widgets }, default_view: { ...DATA_HUB_SEED.default_view, ...saved.data_hub?.default_view } };
   const v = f ?? base;
@@ -37,6 +38,11 @@ export function DataHubSettings() {
           <Switch label={<>{t(`dhs.widget_${k}`)}</>} disabled={!can} data-testid={`dh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
         ))}
         <Switch label={t('dhs.badge')} disabled={!can} data-testid="dh-badge" checked={v.badge} onChange={(e) => setF({ ...v, badge: e.target.checked })} />
+        <label className="block text-sm font-semibold">{t('dhs.change_days')}
+          <input type="number" min={7} max={365} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="dh-change-days" value={v.change_days ?? 45} onChange={(e) => setF({ ...v, change_days: Number(e.target.value) })} />
+          <span className="mt-1 block text-xs font-normal text-mute">{t('dhs.change_days_note')}</span>
+          <FieldErr errs={errs} path="/sections/data_hub/change_days" />
+        </label>
       </section>
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('dhs.views_title')}</h2><p className="text-sm text-mute">{t('dhs.views_note')}</p></div>

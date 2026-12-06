@@ -38,12 +38,11 @@ export function AlertSettingsPanel() {
       <p className="text-sm text-mute">{t('rules.hint')}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {RULES_WITH_SEVERITY.map((r) => (
-          <label key={r} className="flex items-center justify-between gap-2 text-sm">
-            <span className="mono text-xs" dir="ltr">{r}</span>
+          <Field key={r} label={<span className="mono text-xs font-normal" dir="ltr">{r}</span>} className="w-auto">
             <select className="input w-36" data-testid={`rules-sev-${r}`} value={v.sev[r] ?? 'medium'} onChange={(e) => setEdit({ ...v, sev: { ...v.sev, [r]: e.target.value as Severity } })}>
               {SEVERITIES.map((s) => <option key={s} value={s}>{t(`logs.sev_${s}`)}</option>)}
             </select>
-          </label>))}
+          </Field>))}
       </div>
       <p className="text-xs text-mute">{t('rules.mandatory')}</p>
       <Field label={t('rules.floor')}><select className="input mt-1 w-48 font-normal" data-testid="rules-floor" value={v.floor} onChange={(e) => setEdit({ ...v, floor: e.target.value as Severity })}>

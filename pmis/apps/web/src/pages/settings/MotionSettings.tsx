@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { setSwipe, swipeOn } from "@/lib/swipe";
 import { celebrateOn, setCelebrate } from "@/lib/celebrate";
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
-import { Switch } from '@/components/ui';
+import { Switch, OptionRow} from '@/components/ui';
 
 const CHOICES: MotionPref[] = ["auto", "reduced"];
 
@@ -30,20 +30,17 @@ export function MotionSettings() {
       <fieldset className="space-y-2" data-testid="motion-choices">
         <legend className="sr-only">{t("motion.title")}</legend>
         {CHOICES.map((c) => (
-          <label key={c} className="flex items-start gap-2 text-sm">
-            <input
+          <OptionRow key={c} control={ <input
               type="radio"
               name="motion"
               className="mt-1"
               checked={pref === c}
               data-testid={`motion-${c}`}
               onChange={() => choose(c)}
-            />
-            <span>
+            /> } label={<> <span>
               <b>{t(`motion.${c}`)}</b>
               <span className="block text-mute">{t(`motion.${c}_note`)}</span>
-            </span>
-          </label>
+            </span> </>} />
         ))}
       </fieldset>
       <Switch label={t("motion.swipe_label")} description={t("motion.swipe_note")} checked={swipe} data-testid="motion-swipe" onChange={(e) => { setSwipe(e.target.checked); setSw(e.target.checked); }} />

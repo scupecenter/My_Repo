@@ -6,3 +6,4 @@ export { Input } from './Input';
 export { Badge } from './Badge';
 export { Chooser, type ChooserOption, type ChooserProps } from './Chooser';
 export { Field } from './Field';
+export { OptionRow, OptionChip, OptionGroup } from './OptionRow';

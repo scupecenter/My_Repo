@@ -1,13 +1,14 @@
 // Messages, announcements, departments and the direct manager (contract 0.4.0, ADR 0013).
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
+import { usePollMs } from './uiFeatures';
 import type {
   AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, Department, DepartmentInput, MessageContacts, MessageItem, MessageThread, MessageThreadSummary,
   Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
 const LIVE = { 'X-PMIS-Live': '1' };
-/** Timer-driven polls (unread badge, announcement pop-up) run every minute and never count as user activity. */
+/** Fallback of the menu polling interval (the setting ui.features polling.menu_seconds, 0.15.849). Timer-driven polls never count as user activity. */
 export const POLL_MS = 60_000;
 type Snap = { rollback: () => void };
 
@@ -16,18 +17,22 @@ type ThreadList = Page<MessageThreadSummary> & { unread_total: number };
 
 export const useMessageContacts = (enabled = true) => useQuery({ queryKey: ['message-contacts'], enabled, queryFn: () => api.get<MessageContacts>('/messages/contacts') });
 
-export const useMessageThreads = (unread: boolean) =>
-  useQuery({
-    queryKey: ['threads', { unread }], refetchInterval: POLL_MS, refetchIntervalInBackground: false,
+export const useMessageThreads = (unread: boolean) => {
+  const poll = usePollMs().menu;
+  return useQuery({
+    queryKey: ['threads', { unread }], refetchInterval: poll, refetchIntervalInBackground: false,
     queryFn: () => api.get<ThreadList>('/messages/threads', { query: { unread: unread || undefined, limit: 100 } }),
   });
+};
 
 /** Unread badge of the sidebar. A timer-driven call, so it sends X-PMIS-Live. */
-export const useUnreadTotal = (enabled: boolean) =>
-  useQuery({
-    queryKey: ['messages-unread'], enabled, refetchInterval: POLL_MS, refetchIntervalInBackground: false,
+export const useUnreadTotal = (enabled: boolean) => {
+  const poll = usePollMs().menu;
+  return useQuery({
+    queryKey: ['messages-unread'], enabled, refetchInterval: poll, refetchIntervalInBackground: false,
     queryFn: () => api.get<ThreadList>('/messages/threads', { query: { limit: 1 }, headers: LIVE }).then((r) => r.unread_total),
   });
+};
 
 export const useThread = (id: string | undefined) => useQuery({ queryKey: ['thread', id], enabled: !!id, queryFn: () => api.get<MessageThread>(`/messages/threads/${id}`) });
 
@@ -94,11 +99,13 @@ export const useSendAnnouncement = () => {
 };
 export const exportAnnouncement = (id: string) => downloadFile(`/announcements/${id}/responses/export`);
 
-export const usePendingAnnouncements = (enabled: boolean) =>
-  useQuery({
-    queryKey: ['announcement-pending'], enabled, refetchInterval: POLL_MS, refetchIntervalInBackground: false,
+export const usePendingAnnouncements = (enabled: boolean) => {
+  const poll = usePollMs().menu;
+  return useQuery({
+    queryKey: ['announcement-pending'], enabled, refetchInterval: poll, refetchIntervalInBackground: false,
     queryFn: () => api.get<{ items: PendingAnnouncement[] }>('/me/announcements/pending', { headers: LIVE }).then((r) => r.items),
   });
+};
 
 /** Answers one announcement. It leaves the pop-up queue at once; if the server refuses it comes back (a 409 means it was already answered elsewhere, so it stays gone). */
 export function useRespond() {
@@ -174,9 +181,10 @@ export function useSetIdentity(user: UserDetail) {
  * GET /me/tasks, one row asked). Read again every minute like the unread messages; no new endpoint.
  */
 export function useMenuCounts(approvals: boolean, myWork: boolean): { approvals: number; my_work: number } {
-  const a = useQuery({ queryKey: ['menu-count', 'approvals'], enabled: approvals, refetchInterval: POLL_MS, refetchIntervalInBackground: false,
+  const poll = usePollMs().menu;
+  const a = useQuery({ queryKey: ['menu-count', 'approvals'], enabled: approvals, refetchInterval: poll, refetchIntervalInBackground: false,
     queryFn: () => api.get<{ counts?: { total?: number } }>('/approvals', { query: { tab: 'all', limit: 1 }, headers: LIVE }).then((r) => r.counts?.total ?? 0) });
-  const w = useQuery({ queryKey: ['menu-count', 'my_work'], enabled: myWork, refetchInterval: POLL_MS, refetchIntervalInBackground: false,
+  const w = useQuery({ queryKey: ['menu-count', 'my_work'], enabled: myWork, refetchInterval: poll, refetchIntervalInBackground: false,
     queryFn: () => api.get<{ counts?: { total?: number } }>('/me/tasks', { query: { bucket: 'do_now', limit: 1 }, headers: LIVE }).then((r) => r.counts?.total ?? 0) });
   return { approvals: a.data ?? 0, my_work: w.data ?? 0 };
 }

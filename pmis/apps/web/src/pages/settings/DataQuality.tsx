@@ -7,7 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Field, Switch } from '@/components/ui';
+import { Field, Switch, OptionChip} from '@/components/ui';
 
 type Draft = Omit<DataQualityInput, 'reason'>;
 const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === null || v === undefined ? '' : String(v));
@@ -42,11 +42,11 @@ export function DataQualityScreen() {
         <Switch label={<><span className="font-semibold">{t('dq.enabled')}</span></>} data-testid="dq-enabled" checked={v.enabled} disabled={ro} onChange={(e) => patch({ enabled: e.target.checked })} />
         <fieldset><legend className="mb-1 text-sm font-semibold">{t('dq.checks')}</legend>
           <div className="flex flex-wrap gap-2">{DQ_CHECKS.map((k) => (
-            <label key={k} className="chip cursor-pointer gap-1 border border-line bg-card"><input type="checkbox" data-testid={`dq-on-${k}`} disabled={ro} checked={v.checks.includes(k)} onChange={(e) => patch({ checks: toggle(v.checks, k, e.target.checked) })} />{t(`dq.check_${k}`)}</label>))}</div>
+            <OptionChip key={k} className="chip border border-line bg-card" control={ <input type="checkbox" data-testid={`dq-on-${k}`} disabled={ro} checked={v.checks.includes(k)} onChange={(e) => patch({ checks: toggle(v.checks, k, e.target.checked) })} /> } label={<> {t(`dq.check_${k}`)} </>} />))}</div>
         </fieldset>
         <fieldset><legend className="mb-1 text-sm font-semibold">{t('dq.fields')}</legend>
           <div className="flex flex-wrap gap-2">{DQ_FIELDS.map((k) => (
-            <label key={k} className="chip cursor-pointer gap-1 border border-line bg-card"><input type="checkbox" data-testid={`dq-field-${k}`} disabled={ro} checked={v.required_site_fields.includes(k)} onChange={(e) => patch({ required_site_fields: toggle(v.required_site_fields, k, e.target.checked) })} />{t(`dq.field_${k}`)}</label>))}</div>
+            <OptionChip key={k} className="chip border border-line bg-card" control={ <input type="checkbox" data-testid={`dq-field-${k}`} disabled={ro} checked={v.required_site_fields.includes(k)} onChange={(e) => patch({ required_site_fields: toggle(v.required_site_fields, k, e.target.checked) })} /> } label={<> {t(`dq.field_${k}`)} </>} />))}</div>
           <p className="mt-1 text-xs text-mute">{t('dq.fields_note')}</p>
         </fieldset>
         <Field label={t('dq.max_rows')} className="w-40"><input type="number" min={10} max={500} className="input mt-1 w-full" data-testid="dq-max" value={v.max_rows} disabled={ro} onChange={(e) => patch({ max_rows: Number(e.target.value) })} /></Field>
