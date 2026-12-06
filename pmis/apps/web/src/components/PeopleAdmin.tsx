@@ -10,7 +10,8 @@ import { ScreenSettingsLink } from './ScreenSettingsLink';
 
 /**
  * The pages of the "Users & Roles" screen, in tab order. Each one opens only for holders of its module (effective.nav), or
- * of its grant when it has one (Online now: `manage_users`, as in the old sidebar). A page with `under` is a sub-tab of
+ * of its grant when it has one (Online now: `manage_users`, as in the old sidebar). N-124: this is the one Online now
+ * page - the old Logs > Online now (sessions) address redirects here and its device and sign-in columns are merged in. A page with `under` is a sub-tab of
  * that tab and has no tab of its own (Online now sits under Users, beside Deleted; Assignments also sits under Users, and Permission profiles under
  * Roles, shown as a small second row, merge of 2026-11-25: routes and rights unchanged).
  */
