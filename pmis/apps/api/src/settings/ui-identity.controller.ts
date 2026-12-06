@@ -85,9 +85,9 @@ export class UiAssetsController {
   @Get(':key')
   async get(@Param('key') key: string, @Res() res: Response): Promise<void> {
     const a = await this.svc.getAsset(key);
-    res.setHeader('Content-Type', a.mime);
     res.setHeader('ETag', etagHeader(a.version));
-    res.setHeader('Cache-Control', 'private, max-age=60');
+    downloadHeaders(res, { contentType: a.mime, inline: true, cacheControl: 'private, max-age=60' });
+    if (a.mime === 'image/svg+xml') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     res.end(a.bytes);
   }
 }
