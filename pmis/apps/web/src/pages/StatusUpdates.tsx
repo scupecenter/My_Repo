@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useRegions } from '@/api/sites';
+import { useUiFeatures } from '@/api/uiFeatures';
 import type { StatusHealth, StatusUpdate } from '@/api/types';
 import { useRegionHealth, useStatusOps, useStatusUpdates, type StatusFilter } from '@/api/x';
 import { useListCatalogue } from '@/api/lists';
@@ -10,6 +11,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { StatusUpdatePhotos } from '@/components/PhotoField';
 import { PersonTag } from '@/components/PersonTag';
+import { StepButtons, StepTop, useDraft, useStepFlow } from '@/components/Stepper';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
@@ -66,10 +68,16 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
   const teams = useStatusTeams();
   const [health, setHealth] = useState<StatusHealth>(edit?.health ?? 'on_track');
   const [summary, setSummary] = useState(edit?.summary ?? '');
+  // UX-5: a new update in steps with a draft kept on the device (Settings > Screens > Interface; same fields, same save; an edit stays one page)
+  const me = useMe(true);
+  const { stepper } = useUiFeatures();
+  const steps = stepper?.enabled === true && !edit;
+  const flow = useStepFlow([{ id: 'where', title: t('stepper.status_where_step') }, { id: 'how', title: t('stepper.status_how_step') }], steps);
+  const draft = useDraft('status-update', me.data?.user.id ?? '', { scope, region, team, health, summary }, steps && stepper?.save_draft !== false && !!me.data?.user.id);
   const busy = ops.post.isPending || ops.edit.isPending;
   const err = ops.post.error ?? ops.edit.error;
   const invalid = !summary.trim() || (!edit && scope === 'region' && !region);
-  const done = () => { toast(t(edit ? 'weekly.saved' : 'weekly.posted')); onClose(); };
+  const done = () => { toast(t(edit ? 'weekly.saved' : 'weekly.posted')); draft.clear(); onClose(); };
   const submit = () => {
     if (edit) ops.edit.mutate({ u: edit, health, summary: summary.trim() }, { onSuccess: done });
     else ops.post.mutate({ scope, health, summary: summary.trim(), ...(region ? { region_id: Number(region) } : {}), ...(scope === 'team' ? { team } : {}) }, { onSuccess: done });
@@ -77,8 +85,19 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
   return (
     <FormDialog open onClose={onClose} withReason={false} testid="status-dialog" title={t(edit ? 'weekly.edit_title' : 'weekly.new_title')} submitLabel={t('common.save')} disabled={invalid} busy={busy} onSubmit={submit}
       error={err ? (err.status === 403 ? t('weekly.only_leads') : errText(err, t)) : null}>
+      <StepTop flow={flow} testid="status-stepper" />
+      {draft.saved && !summary.trim() && (
+        <p className="flex flex-wrap items-center gap-2 rounded-md bg-accentSoft p-2 text-sm" role="status" data-testid="status-draft">{t('stepper.resume')}
+          <button type="button" className="btn px-2 py-1" data-testid="status-draft-resume" onClick={() => {
+            const v = draft.saved!;
+            setScope(v.scope === 'team' ? 'team' : 'region'); setRegion(String(v.region ?? '')); setTeam(String(v.team ?? 'cw'));
+            setHealth((HEALTH as readonly string[]).includes(String(v.health)) ? (v.health as StatusHealth) : 'on_track'); setSummary(String(v.summary ?? '').slice(0, 4000));
+          }}>{t('stepper.resume_do')}</button>
+          <button type="button" className="btn px-2 py-1" data-testid="status-draft-drop" onClick={draft.clear}>{t('stepper.resume_drop')}</button>
+        </p>
+      )}
       {!edit && (
-        <>
+        <div className="space-y-3" hidden={!flow.show('where')}>
           <fieldset><legend className="text-sm font-semibold">{t('weekly.scope')}</legend>
             <div className="mt-1 flex gap-4 text-sm">{(['region', 'team'] as const).map((s) => (
               <label key={s} className="flex items-center gap-2"><input type="radio" name="status-scope" data-testid={`status-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`weekly.scope_${s}`)}</label>))}</div>
@@ -96,8 +115,9 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
               </select>
             </label>
           )}
-        </>
+        </div>
       )}
+      <div className="space-y-3" hidden={!flow.show('how')}>
       <fieldset><legend className="text-sm font-semibold">{t('weekly.health')}</legend>
         <div className="mt-1 flex flex-wrap gap-3 text-sm">{HEALTH.map((h) => (
           <label key={h} className="flex items-center gap-2"><input type="radio" name="status-health" data-testid={`status-health-${h}`} checked={health === h} onChange={() => setHealth(h)} /><span className={`chip ${TONE[h]}`}>{t(`weekly.health_${h}`)}</span></label>))}</div>
@@ -106,6 +126,8 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
         <textarea className="input mt-1 min-h-28 font-normal" data-testid="status-summary" maxLength={4000} value={summary} onChange={(e) => setSummary(e.target.value)} />
         <span className="text-xs font-normal text-mute">{summary.length} / 4000</span>
       </label>
+      </div>
+      <StepButtons flow={flow} testid="status-stepper" />
     </FormDialog>
   );
 }
