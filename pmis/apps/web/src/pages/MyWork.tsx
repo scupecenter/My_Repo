@@ -1,11 +1,12 @@
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { PhoneCard, useCardMode } from '@/components/PhoneCards';
-import { AlertTriangle, CalendarDays, Check, Clock, Columns3, Inbox, List, Pencil } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, Clock, Columns3, HandMetal, Inbox, List, Pencil } from 'lucide-react';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadFile } from '@/api/client';
+import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useMe, useMyTasks } from '@/api/hooks';
 import type { TaskSummary } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
@@ -32,7 +33,7 @@ export function TaskCard({ task, onOpen }: { task: TaskSummary; onOpen?: (id: st
   const name = i18n.language === 'ar' && task.name_ar ? task.name_ar : task.name_en;
   const claimed = task.ball_in_court?.claimed_by;
   return (
-    <li className="cursor-pointer rounded-md border border-line bg-card p-3 hover:bg-hover" data-testid={`task-card-${task.id}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a')) onOpen?.(task.id); }}>
+    <li data-kbrow className="cursor-pointer rounded-md border border-line bg-card p-3 hover:bg-hover" data-testid={`task-card-${task.id}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a')) onOpen?.(task.id); }}>
       <div><button type="button" className="sr-only" data-testid={`task-card-open-${task.id}`} onClick={() => onOpen?.(task.id)}>{task.site_code} {task.task_code}</button><b className="mono">{task.site_code}</b> {task.task_code} · {name}</div>
       <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute">
         {task.sla?.colour && <span className={`chip ${SLA_CHIP[task.sla.colour]}`}>{t('approvals.sla')} {task.sla.elapsed_wd ?? '–'}/{task.sla.max_wd ?? '–'} {t('approvals.wd')}</span>}
@@ -52,7 +53,7 @@ const LABEL: Record<string, string> = { rowno: 'tstd.rowno', site: 'sites.code',
 const SLA_KEYS = ['red', 'amber', 'green', 'none'] as const;
 const SLA_TONE: Record<string, string> = { red: 'bg-lateInk', amber: 'bg-waitInk', green: 'bg-doneInk', none: 'bg-lockInk' };
 const slaOf = (x: TaskSummary): string => (x.sla?.colour && SLA_KEYS.includes(x.sla.colour as (typeof SLA_KEYS)[number]) ? x.sla.colour : 'none');
-const BUCKETS = [['late', AlertTriangle], ['do_now', Pencil], ['waiting', Clock]] as const;
+const BUCKETS = [['late', AlertTriangle], ['do_now', Pencil], ['waiting', Clock], ['pool', HandMetal]] as const;
 
 function Row({ task, n, tbl, onOpen, phone }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void; phone?: string[] }) {
   const { t, i18n } = useTranslation();
@@ -85,6 +86,7 @@ const LIST_EMPTY = { q: '' };
 export function MyWork() {
   const { t, i18n } = useTranslation();
   const me = useMe(true);
+  const timeOn = useTimeTrackingSettings().enabled;
   const [open, setOpen] = useState<string | null>(null);
   // F5 (0.15.32): List (the three buckets) or Board (the tasks board by approval state); the layout, the "mine" switch and the F3 tree live in the URL
   const [sp, setSp] = useSearchParams();
@@ -98,12 +100,12 @@ export function MyWork() {
   const q = sp.get('q') ?? '';
   const setParams = (kv: Record<string, string>) => setSp((prev) => { const n = new URLSearchParams(prev); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
   const f = { q, filter: adv || undefined };
-  const late = useMyTasks('late', f), doNow = useMyTasks('do_now', f), waiting = useMyTasks('waiting', f);
-  const qs = { late, do_now: doNow, waiting } as const;
-  const total = [late, doNow, waiting].reduce((n, x) => n + (x.data?.items.length ?? 0), 0);
-  const screenTotal = [late, doNow, waiting].reduce((n, x) => n + (x.data?.counts?.total ?? x.data?.items.length ?? 0), 0);
-  const filtered = [late, doNow, waiting].reduce((n, x) => n + (x.data?.counts?.filtered ?? x.data?.items.length ?? 0), 0);
-  const loaded = [late, doNow, waiting].every((x) => x.isSuccess);
+  const late = useMyTasks('late', f), doNow = useMyTasks('do_now', f), waiting = useMyTasks('waiting', f), pool = useMyTasks('pool', f);
+  const qs = { late, do_now: doNow, waiting, pool } as const;
+  const total = [late, doNow, waiting, pool].reduce((n, x) => n + (x.data?.items.length ?? 0), 0);
+  const screenTotal = [late, doNow, waiting, pool].reduce((n, x) => n + (x.data?.counts?.total ?? x.data?.items.length ?? 0), 0);
+  const filtered = [late, doNow, waiting, pool].reduce((n, x) => n + (x.data?.counts?.filtered ?? x.data?.items.length ?? 0), 0);
+  const loaded = [late, doNow, waiting, pool].every((x) => x.isSuccess);
   const active = !!(q.trim() || adv);
   const tbl = useTablePrefs('my-work', DEFS);
   const label = (id: string) => t(LABEL[id] ?? id);
@@ -124,6 +126,7 @@ export function MyWork() {
           <p className="text-mute">{t('myWork.hello', { name: me.data?.user.display_name.split(' ')[0] ?? '' })}</p>
         </div>
         <span className="ms-auto"><ScreenSettingsLink screen="my_work" /></span>
+        {timeOn && <Link to="/my-work/timesheet" data-testid="my-work-go-timesheet" className="btn">{t('tt.title')}</Link>}
         <button type="button" className="btn" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch(() => undefined); }}><CalendarDays size={16} />{t('myWork.ics')}</button>
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>

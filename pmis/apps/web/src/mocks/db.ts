@@ -16,7 +16,7 @@ export { staffRef, uid };
 
 /** Accounts offered on the fake Microsoft page. `linked=false` = first sign-in (needs employee ID). */
 export const ACCOUNTS: Record<string, { employee_id: string | null; name: string; email: string; status: 'active' | 'pending_assignment'; nav: string[] }> = {
-  pm: { employee_id: '1001', name: 'Demo User 01', email: 'demo.user.01@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'capacity', 'status_updates', 'approvals', 'sites', 'dashboard', 'templates', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation', 'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'audit', 'messages', 'announcements', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'contractors', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp'] },
+  pm: { employee_id: '1001', name: 'Demo User 01', email: 'demo.user.01@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'acceptance_tests', 'capacity', 'status_updates', 'approvals', 'sites', 'dashboard', 'templates', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation', 'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'audit', 'messages', 'announcements', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'contractors', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp'] },
   reviewer: { employee_id: '1102', name: 'Demo User 02', email: 'demo.user.02@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'status_updates', 'approvals', 'sites', 'templates', 'absence', 'messages', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'warehouse', 'as_built'] },
   auditor: { employee_id: '1103', name: 'Demo User 03', email: 'demo.user.03@example.com', status: 'active', nav: ['my_work', 'inbox', 'approvals', 'admin.security_log', 'messages'] },
   newbie: { employee_id: null, name: 'New Employee', email: 'new.employee@example.com', status: 'pending_assignment', nav: [] },
@@ -56,11 +56,11 @@ export const attempts: number[] = [];
 type MockTask = TaskSummary & {
   submitted_by: string; waiting_since: string; level_kind: 'review' | 'approve'; docs: string[]; external: string; entered_by: string;
   /** Generated site-grid tasks (mocks/sites.ts) carry their own slots, steps and comments once touched. */
-  claimed_by?: UserRef; actual_start?: string | null;
+  claimed_by?: UserRef; actual_start?: string | null; claim_pool?: boolean;
   gen?: boolean; slots?: DocumentSlot[]; steps?: WorkflowStep[]; comments?: Comment[]; locks?: { kind: 'predecessor_not_approved' | 'gate_closed'; message: string; ref_code?: string }[];
 };
 
-const mk = (n: number, site: string, region: number, code: string, name: string, kind: 'review' | 'approve', by: string, extra: Partial<TaskSummary> = {}, state?: TaskSummary['state']): MockTask => ({
+const mk = (n: number, site: string, region: number, code: string, name: string, kind: 'review' | 'approve', by: string, extra: Partial<TaskSummary> & { claim_pool?: boolean } = {}, state?: TaskSummary['state']): MockTask => ({
   id: `10000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`,
   site_id: `20000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`,
   site_code: site, region_id: region, task_code: code, name_en: name, name_ar: null, stage_code: code.startsWith('D') ? 'te_pac' : 'site_release',
@@ -78,7 +78,7 @@ const fresh = () => ({
     mk(3, 'MI129', 2, 'A3', 'Site acquisition · contract signed', 'approve', '1102'),
     mk(4, 'SB121', 7, 'D16', 'TE PAC', 'approve', '1205'),
     mk(5, 'GM131', 6, 'D16', 'TE PAC', 'approve', '1205'),
-    mk(6, 'TR204', 1, 'B3', 'CW access permission', 'review', '1204'),
+    mk(6, 'TR204', 1, 'B3', 'CW access permission', 'review', '1204', { claim_pool: true }),
     mk(7, 'ZW310', 4, 'B6', 'Layout drawing', 'review', '1205', { last_return_note: 'Date before access permit' }),
   ] as MockTask[],
   /** Tasks the viewer submitted and is waiting on, and one overdue. */
@@ -111,6 +111,12 @@ const fresh = () => ({
   /** 0.15.97 (migration 0242): Settings, Screens, Login page (setting ui.login_page). */
   loginPage: initLoginPage(),
   capacityPlan: initCapacityPlan(),
+  /** ENG-12 (migration 1452): the weekly timesheet mock - weeks by start day, entries by task|day, the one running timer. Here so a page reload keeps them. */
+  time12: {
+    weeks: {} as Record<string, { state: 'open' | 'submitted' | 'approved' | 'returned'; note: string | null }>,
+    entries: {} as Record<string, { task_id: string; day: string; minutes: number; note: string | null; billable: boolean }>,
+    timer: null as null | { task_id: string; started_at: string },
+  },
   emailChanges: [] as { id: string; account: string; old_email: string; new_email: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; requested_at: string; decided_at: string | null; decision_reason: string | null; decided_by: string | null;
     /** 0.12.6 (Q158): the code "mailed" to the new address (the mock has no mail: it is always the demo code), and the check made. */
     code?: string | null; attempts?: number; verify_sent_at?: string | null; verify_expires_at?: string | null; verified_at?: string | null; verified_via?: 'code' | 'admin_check' | null; identity_check?: string | null }[],

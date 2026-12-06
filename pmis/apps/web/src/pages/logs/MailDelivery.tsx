@@ -74,7 +74,7 @@ export function MailDelivery() {
           {s.last_error && <p className="text-xs text-lateInk" dir="ltr" data-testid="mail-last-error">{s.last_error}</p>}
         </section>
       )}
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('mail.filter')}>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('mail.filter')}>
         {FILTERS.map((f) => <QuickFilter key={f} on={filter === f} onClick={() => setFilter(f)} testid={`mail-filter-${f || 'all'}`}>{t(`mail.s_${f || 'all'}`)}</QuickFilter>)}
       </div>
       {box.isError ? <ErrorState onRetry={() => void box.refetch()} /> : box.isLoading ? <LoadingSkeleton /> : (
