@@ -3665,7 +3665,9 @@
     "vendor_edit": "WL vendor of {{region}}",
     "vendor_pick": "WL vendor",
     "vendor_unset": "Not set",
-    "yes": "Yes"
+    "yes": "Yes",
+    "rc_order": "Procurement order (optional)",
+    "rc_order_none": "No order"
   },
   "asb": {
     "title": "As-Built items",
@@ -7513,7 +7515,17 @@
     "outcome_create": "a draft will be created",
     "outcome_duplicate": "already entered in Procurement (linked)",
     "outcome_already_migrated": "moved before",
-    "date_dropped": "date not copied"
+    "date_dropped": "date not copied",
+    "ol_add": "Add a line",
+    "ol_cost": "unit cost {{cost}}",
+    "ol_del": "Remove the line",
+    "ol_edit": "Edit lines",
+    "ol_hint": "One line per item: the quantity and the price of one unit. The Receive dialog starts a receipt line with this unit cost (editable).",
+    "ol_none": "No lines are stored on this order yet.",
+    "ol_qty": "quantity {{qty}}",
+    "ol_save": "Save lines",
+    "ol_saved": "Order lines saved.",
+    "ol_title": "Order lines"
   },
   "filters": {
     "title": "Add a filter",
