@@ -5,11 +5,13 @@
 --      (Settings > Dropdown lists: add, rename, reorder, hide; the codes never change).
 --   2. register_definitions row staff_competencies (not site-scoped, several records, two levels like every register), its fields, sections (with Arabic names)
 --      and template TPL-STAFF-COMPETENCIES (match keys employee number + competency). The holder is a user or, for contractor staff without an account, a name.
---      It reuses the existing permission module contractors: no permission key, grant or Matrix row is added or changed.
+--      It has its own permission module competencies (catalogue key in apps/api/src/permissions/catalogue.ts, OPERATIONAL actions),
+--      separate from contractors. No grant or Matrix row is added: View and the other actions are granted in the profile editor.
 --   3. The expiry date feeds the expiry radar (0360): 60, 30 and 7 days, when the setting has no entry for the register.
 --   4. The Settings data reset: one resettable part patched in place (idempotent).
 --   5. A side-menu entry in the Registers group (nav_item_catalogue, ord 45; hideable and movable in Settings > Navigation).
--- No new table, endpoint or grant. Existing registers and data are untouched.
+-- No new table, endpoint or grant. Existing registers and data are untouched; a row seeded by an earlier draft of this migration
+-- under module contractors is moved to competencies below (register and template), idempotently.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
@@ -33,8 +35,11 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
 INSERT INTO register_definitions (register_key, name_en, name_ar, module_key, kind, site_scoped, multiple_per_site, record_types, approval_levels, rules, enabled, sort_order) VALUES
-  ('staff_competencies', 'Competencies', 'الكفاءات', 'contractors', 'register', false, true, ARRAY[]::text[], 2, '{}'::jsonb, true, 230)
+  ('staff_competencies', 'Competencies', 'الكفاءات', 'competencies', 'register', false, true, ARRAY[]::text[], 2, '{}'::jsonb, true, 230)
 ON CONFLICT (register_key) DO NOTHING;
+
+UPDATE register_definitions SET module_key = 'competencies'
+ WHERE register_key = 'staff_competencies' AND module_key = 'contractors';
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
   ('staff_competencies', 'employee_no',    'Employee No.',          'الرقم الوظيفي',        'text',      true,  false, false, NULL, true,  'Holder',     10, NULL),
@@ -64,6 +69,9 @@ INSERT INTO template_definitions (template_id, name, name_ar, target_entity, kin
 SELECT 'TPL-STAFF-COMPETENCIES', r.name_en, r.name_ar, r.register_key, 'register', r.register_key, r.module_key, NULL, '[["employee_no","competency"]]'::jsonb, r.sort_order
 FROM register_definitions r WHERE r.register_key = 'staff_competencies'
 ON CONFLICT (template_id) DO NOTHING;
+
+UPDATE template_definitions SET module_key = 'competencies'
+ WHERE template_id = 'TPL-STAFF-COMPETENCIES' AND module_key = 'contractors';
 SELECT tpl_sync_all();
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
