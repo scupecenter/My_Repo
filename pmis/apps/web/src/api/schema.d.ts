@@ -6631,10 +6631,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The datasets of the BI feed (0.15.1702)
-         * @description 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+         * The datasets of the BI feed (0.15.1705)
+         * @description 0.15.1705. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
          */
         get: operations["getBiDatasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/dictionary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The metric dictionary of the BI feed (0.15.1707)
+         * @description 0.15.1707. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+         */
+        get: operations["getBiDictionary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6732,7 +6752,7 @@ export interface paths {
         };
         /**
          * The count of a BI OData entity set after $filter (0.15.1703)
-         * @description 0.15.1703. Plain text. Only $filter and the feed's own parameters (region_id, from, to) apply; any other query option is refused 400. One audit row per call.
+         * @description 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
          */
         get: operations["getBiODataCount"];
         put?: never;
@@ -6752,7 +6772,7 @@ export interface paths {
         };
         /**
          * The BI feed setting (0.15.1702)
-         * @description 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+         * @description 0.15.1705. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
          */
         get: operations["getBiFeedSetting"];
         /**
@@ -22967,6 +22987,8 @@ export interface components {
         BiFeedSetting: {
             enabled: boolean;
             row_cap: number;
+            /** @description Daily call budget per owner over the UTC day; 0 = no budget (migration 1821). */
+            daily_calls: number;
             owner_ids: string[];
             owners: {
                 [key: string]: unknown;
@@ -27256,7 +27278,7 @@ export interface components {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
-            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events. */
+            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.1706 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}). */
             event_kinds: string[];
             /** @description 0.15.860. Active register keys a destination may be limited to. */
             register_keys: string[];
@@ -43724,11 +43746,52 @@ export interface operations {
                 content: {
                     "application/json": {
                         row_cap: number;
+                        /** @description The daily call budget per owner over the UTC day; 0 = no budget. */
+                        daily_budget: number;
+                        /** @description The reads already counted against the budget today (UTC). */
+                        daily_used: number;
                         datasets: {
                             key: string;
                             group: string;
                             title_en: string;
                             title_ar: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiDictionary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dictionary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entries: {
+                            key: string;
+                            group: string;
+                            title_en: string;
+                            title_ar: string;
+                            /** @description Whether a <key>__deletes companion dataset exists. */
+                            deletes: boolean;
+                            metrics: {
+                                code: string;
+                                description_en: string;
+                                description_ar: string;
+                                unit?: string;
+                            }[];
                         }[];
                     };
                 };
@@ -43745,6 +43808,8 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
+                /** @description 0.15.1704. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
             };
             header?: never;
             path: {
@@ -43763,6 +43828,11 @@ export interface operations {
                     "application/json": {
                         dataset: string;
                         as_of: string;
+                        /**
+                         * Format: date-time
+                         * @description The incremental-read watermark of this run (same value as as_of); pass it back as the since parameter of the next read.
+                         */
+                        watermark: string;
                         page: number;
                         page_size: number;
                         row_cap: number;
@@ -43851,6 +43921,8 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
             };
             header?: never;
             path: {
@@ -43870,6 +43942,11 @@ export interface operations {
                         "@odata.context": string;
                         "@odata.count"?: number;
                         "@odata.nextLink"?: string;
+                        /**
+                         * Format: date-time
+                         * @description The incremental-read watermark of this run; pass it back as the since parameter.
+                         */
+                        "@gsdn.watermark"?: string;
                         value: {
                             [key: string]: unknown;
                         }[];
@@ -43889,6 +43966,8 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
             };
             header?: never;
             path: {
@@ -43949,6 +44028,8 @@ export interface operations {
                 "application/json": {
                     enabled: boolean;
                     row_cap: number;
+                    /** @description 0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget. */
+                    daily_calls: number;
                     owner_ids: string[];
                     reason: string;
                 };
