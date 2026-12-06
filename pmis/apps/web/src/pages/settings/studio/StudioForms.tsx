@@ -13,7 +13,7 @@ import { SlaWeightSection } from '../wf/SlaWeightSection';
 import { Chev, Code, ltr, Name, useArrow } from '../wf/rtl';
 import { useErr } from '../wf/useErr';
 import { masterCol, nextMilestone } from './studioModel';
-import { ClosingToggle } from './StudioClosing';
+import { ClosingToggle, RepeatableToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
 
@@ -115,6 +115,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
           <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
           <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-claim-pool" disabled={dis} checked={pool} onChange={(e) => setPool(e.target.checked)} />{t('studio.claim_pool')}</label>
           <ClosingToggle c={c} task={task} />
+          <RepeatableToggle c={c} task={task} />
         </div>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-general-save" disabled={dis || !dirty || !en.trim()} title={dis ? why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('studio.save_general')}: ${code}`, hint: stage !== task.stage_code ? t('wfe.move_task_hint') : undefined,
