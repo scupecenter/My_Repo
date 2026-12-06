@@ -83,6 +83,12 @@ export function mapWfError(message: string): ProblemException | null {
     case 'register_locked':
       // 0103 (0.15.22): a locked register record or column: only a System Admin changes it until it is unlocked
       return new ProblemException(403, 'register_locked', { detail: detail ?? 'This is locked: only a System Admin can change it.', extra: typeof extra.field === 'string' ? { field: extra.field } : undefined });
+    case 'approval_limit_exceeded':
+      // 3825 (0.15.3825): the approver is not named by the Approval Limits register for this amount; the record waits
+      return new ProblemException(409, 'approval_limit_exceeded', {
+        detail: detail ?? 'The amount is above the approval limit of this approver.',
+        extra: { scope: typeof extra.scope === 'string' ? extra.scope : null, amount: typeof extra.amount === 'number' ? extra.amount : null },
+      });
     case 'batch_processing':
       // 0074: a big New sites batch is being sent or approved in the background; a second send, a decision or a discard waits for its end
       return new ProblemException(409, 'batch_processing', {

@@ -16,6 +16,7 @@ export type ErrorCode =
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
   | 'email_not_verified'
+  | 'approval_limit_exceeded'
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
   | 'column_in_use' | 'input_already_mapped' | 'field_already_mapped'
   | 'system_field' | 'conversion_blocked' | 'conversion_unconfirmed' | 'section_not_empty'
@@ -94,6 +95,7 @@ const TITLES: Record<string, string> = {
   integrity_too_large: 'The check is too large for one request',
   mail_not_configured: 'Mail is not configured',
   email_not_verified: 'The new email address is not confirmed',
+  approval_limit_exceeded: 'The amount is above the approval limit',
   batch_processing: 'The batch is being processed',
   upload_processing: 'The file is being checked',
   list_parent_mismatch: 'The value does not belong to the parent value',
