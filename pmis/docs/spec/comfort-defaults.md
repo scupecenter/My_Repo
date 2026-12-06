@@ -15,3 +15,6 @@ Scope (2026-11-29): for the six small display features (`copy_link`, `skip_link`
 - The two lists that already kept their own inner scroll (Sites, the task grid) now follow the same switch.
 - A new page opens as before; only Back restores. Nothing but a number is stored, and only in this tab.
 - Tests: `components/ScrollMemory.test.tsx`, `e2e/scroll-memory.spec.ts`.
+
+## Totals row (`totals_row`), migration 8461
+- The grid totals row is the seventh switch. Migration 8461 widens `comfort_defaults_value()` and `admin_set_comfort_defaults()` to know it (on when missing, so nothing changes until an admin switches it off). `KEYS` in `comfort-defaults.service.ts`, `ComfortSwitches` in the contract, the mock and `ComfortDefaults.test.tsx` cover every key of `UI_EXTRAS`.

@@ -9443,7 +9443,7 @@ export interface paths {
         /**
          * Set the admin default of the comfort switches (System Admin, reason, step-up, If-Match, audited) (0.15.1622)
          * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
-         *     `values` holds only the switches to change (copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll), each true or false; the others keep their value. 422 for an unknown switch or a value that is not true or false. Saving what is already in force is 409 `invalid_transition`.
+         *     `values` holds only the switches to change (copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll, totals_row), each true or false; the others keep their value. 422 for an unknown switch or a value that is not true or false. Saving what is already in force is 409 `invalid_transition`.
          *     Audited `comfort_defaults_update` with the value before and after. A person's own choice "On this device" still wins over this default. No data, mail or permission changes.
          */
         put: operations["setComfortDefaults"];
@@ -26507,7 +26507,7 @@ export interface components {
         ComfortDefaultsInput: components["schemas"]["WithReason"] & {
             values: components["schemas"]["ComfortSwitchesPatch"];
         };
-        /** @description The six comfort switches; true is on. */
+        /** @description The seven comfort switches; true is on. */
         ComfortSwitches: {
             copy_link: boolean;
             skip_link: boolean;
@@ -26515,6 +26515,7 @@ export interface components {
             filter_folders: boolean;
             table_options: boolean;
             remember_scroll: boolean;
+            totals_row: boolean;
         };
         /** @description The switches to change; the others keep their value. */
         ComfortSwitchesPatch: {
@@ -26524,6 +26525,7 @@ export interface components {
             filter_folders?: boolean;
             table_options?: boolean;
             remember_scroll?: boolean;
+            totals_row?: boolean;
         };
         /** @description 0.15.1. The shared order of the side menu (setting `nav.layout`). */
         NavLayout: {

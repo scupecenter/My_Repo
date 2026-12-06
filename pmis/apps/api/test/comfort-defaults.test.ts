@@ -17,7 +17,7 @@ let noStep: Actor;
 let plain: Actor;
 let delegateAll: Actor;
 const REASON = 'Owner request 2026-11-29';
-const ALL = { copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, remember_scroll: true };
+const ALL = { copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, remember_scroll: true, totals_row: true };
 
 beforeAll(async () => {
   app = await startApp();
