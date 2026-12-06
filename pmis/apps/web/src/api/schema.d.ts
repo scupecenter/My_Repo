@@ -7999,12 +7999,12 @@ export interface paths {
         };
         /**
          * The Asset QR labels module switch (asset_labels.module)
-         * @description 0.15.5096 (N-128). Every signed-in user may read it. `enabled` (default false): the printable QR labels, scan-to-open and count-by-scanning for warehouse items, serials and equipment records. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         * @description 0.15.5097 (N-128). Every signed-in user may read it. `enabled` (default false): the printable QR labels, scan-to-open and count-by-scanning for warehouse items, serials and equipment records. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
          */
         get: operations["getAssetLabelsModule"];
         /**
          * Switch the Asset QR labels module (reason, If-Match, audited)
-         * @description 0.15.5096. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `asset_labels_module_update` with the value before and after.
+         * @description 0.15.5097. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `asset_labels_module_update` with the value before and after.
          */
         put: operations["setAssetLabelsModule"];
         post?: never;
@@ -14428,7 +14428,7 @@ export interface paths {
         };
         /**
          * What one scanned code is (N-128)
-         * @description 0.15.5096 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; a serial outside the caller's warehouse regions is not found. `code` is an active item code or a serial number (case-insensitive item match); a pasted label address resolves too (its `?code=` or `/warehouse/scan/{code}` part is taken).
+         * @description 0.15.5097 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; a serial outside the caller's warehouse regions is not found. `code` is an active item code or a serial number (case-insensitive item match); a pasted label address resolves too (its `?code=` or `/warehouse/scan/{code}` part is taken).
          */
         get: operations["getWarehouseAssetLookup"];
         put?: never;
@@ -14448,7 +14448,7 @@ export interface paths {
         };
         /**
          * Serial units (N-128)
-         * @description 0.15.5096 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; dispatched serials respect the caller's warehouse regions. Filters: item_id, status, q (serial text). At most 1000 rows, ordered by serial number.
+         * @description 0.15.5097 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; dispatched serials respect the caller's warehouse regions. Filters: item_id, status, q (serial text). At most 1000 rows, ordered by serial number.
          */
         get: operations["listWarehouseSerials"];
         put?: never;
@@ -26062,7 +26062,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.5096 (N-128). The setting `asset_labels.module`. */
+        /** @description 0.15.5097 (N-128). The setting `asset_labels.module`. */
         AssetLabelsModule: {
             /** @description Default false. */
             enabled: boolean;
@@ -28756,7 +28756,7 @@ export interface components {
         WarehouseItemColumnCreate: components["schemas"]["WarehouseItemColumnPatch"] & {
             code: string;
         };
-        /** @description 0.15.5096 (N-128). One serial unit with its item and where it is now. */
+        /** @description 0.15.5097 (N-128). One serial unit with its item and where it is now. */
         WarehouseSerial: {
             serial_no: string;
             /** @enum {string} */

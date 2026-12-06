@@ -21,7 +21,7 @@ export function WarehouseScan() {
 
   const again = (
     <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); const c = manual.trim(); if (c) nav(`/warehouse/scan/${encodeURIComponent(c)}`); }}>
-      <input className="input w-64" dir="ltr" data-testid="whs-manual" placeholder={t('whs.manual_placeholder')} value={manual} onChange={(e) => setManual(e.target.value)} />
+      <input className="input w-64" dir="ltr" data-testid="whs-manual" aria-label={t('whs.manual_placeholder')} placeholder={t('whs.manual_placeholder')} value={manual} onChange={(e) => setManual(e.target.value)} />
       <button className="btn" data-testid="whs-go" type="submit">{t('whs.open')}</button>
       <ScanButton testId="whs-scan" onScan={(v) => nav(`/warehouse/scan/${encodeURIComponent(v)}`)} />
     </form>

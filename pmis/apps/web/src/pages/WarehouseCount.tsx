@@ -111,7 +111,7 @@ export function WarehouseCount() {
       {truncated && <p role="alert" className="text-sm text-lateInk" data-testid="whc-truncated">{t('whc.truncated')}</p>}
       <div className="card flex flex-wrap items-center gap-2 p-3">
         <ScanButton testId="whc-scan" stayOpen onScan={onCode} label={t('whc.scan')} />
-        <input className="input w-64" dir="ltr" data-testid="whc-manual" placeholder={t('whc.manual_placeholder')} value={manual}
+        <input className="input w-64" dir="ltr" data-testid="whc-manual" aria-label={t('whc.manual_placeholder')} placeholder={t('whc.manual_placeholder')} value={manual}
           onChange={(e) => setManual(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { onCode(manual); setManual(''); } }} />
         <button className="btn" data-testid="whc-add" onClick={() => { onCode(manual); setManual(''); }}>{t('whc.add')}</button>
         <span className="ms-auto flex items-center gap-2">

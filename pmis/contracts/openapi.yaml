@@ -11,6 +11,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.5097 (2026-12-02): N-128, Asset QR labels (migration 2450, mirror `db/sql/2450_asset_qr_labels.sql`). Additive; the module switch `asset_labels.module` is OFF by default. New `GET/PUT /settings/asset-labels-module` (the switch, like `template-change-notice`). While the module is ON: new `GET /warehouse/asset-lookup` (what one scanned code is: an active item or a serial) and `GET /warehouse/serials` (the serial list a counting round works against); both need `warehouse` view, respect region scope, and are 404 while the module is OFF. No table, grant, role or permission change.
     - 0.15.5096 (2026-12-02): N-128, Asset QR labels (migration 2450, mirror `db/sql/2450_asset_qr_labels.sql`). Additive; the module switch `asset_labels.module` is OFF by default. New `GET/PUT /settings/asset-labels-module` (the switch, like `template-change-notice`). While the module is ON: new `GET /warehouse/asset-lookup` (what one scanned code is: an active item or a serial) and `GET /warehouse/serials` (the serial list a counting round works against); both need `warehouse` view, respect region scope, and are 404 while the module is OFF. No table, grant, role or permission change.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
@@ -12557,7 +12558,7 @@ paths:
       operationId: getAssetLabelsModule
       summary: The Asset QR labels module switch (asset_labels.module)
       description: |
-        0.15.5096 (N-128). Every signed-in user may read it. `enabled` (default false): the printable QR labels, scan-to-open and count-by-scanning for warehouse items, serials and equipment records. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+        0.15.5097 (N-128). Every signed-in user may read it. `enabled` (default false): the printable QR labels, scan-to-open and count-by-scanning for warehouse items, serials and equipment records. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
       responses:
         '200':
           description: The setting.
@@ -12572,7 +12573,7 @@ paths:
       operationId: setAssetLabelsModule
       summary: Switch the Asset QR labels module (reason, If-Match, audited)
       description: |
-        0.15.5096. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `asset_labels_module_update` with the value before and after.
+        0.15.5097. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `asset_labels_module_update` with the value before and after.
       x-db-path: admin_set_asset_labels_module
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -22233,7 +22234,7 @@ paths:
       operationId: getWarehouseAssetLookup
       summary: What one scanned code is (N-128)
       description: |
-        0.15.5096 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; a serial outside the caller's warehouse regions is not found. `code` is an active item code or a serial number (case-insensitive item match); a pasted label address resolves too (its `?code=` or `/warehouse/scan/{code}` part is taken).
+        0.15.5097 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; a serial outside the caller's warehouse regions is not found. `code` is an active item code or a serial number (case-insensitive item match); a pasted label address resolves too (its `?code=` or `/warehouse/scan/{code}` part is taken).
       parameters:
       - name: code
         in: query
@@ -22255,7 +22256,7 @@ paths:
       operationId: listWarehouseSerials
       summary: Serial units (N-128)
       description: |
-        0.15.5096 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; dispatched serials respect the caller's warehouse regions. Filters: item_id, status, q (serial text). At most 1000 rows, ordered by serial number.
+        0.15.5097 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; dispatched serials respect the caller's warehouse regions. Filters: item_id, status, q (serial text). At most 1000 rows, ordered by serial number.
       parameters:
       - name: item_id
         in: query
@@ -35286,7 +35287,7 @@ components:
         can_edit: { type: boolean }
     AssetLabelsModule:
       type: object
-      description: '0.15.5096 (N-128). The setting `asset_labels.module`.'
+      description: '0.15.5097 (N-128). The setting `asset_labels.module`.'
       required: [enabled, version, can_edit]
       properties:
         enabled: { type: boolean, description: 'Default false.' }
@@ -38210,7 +38211,7 @@ components:
             code: { type: string, pattern: '^[a-z][a-z0-9_]{1,40}$' }
     WarehouseSerial:
       type: object
-      description: '0.15.5096 (N-128). One serial unit with its item and where it is now.'
+      description: '0.15.5097 (N-128). One serial unit with its item and where it is now.'
       required: [serial_no, status, item_id, item_code, name_en]
       properties:
         serial_no: { type: string }
