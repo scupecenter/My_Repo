@@ -143,6 +143,13 @@ export class P4cController {
     return this.p4c.saveOrderLines(auth, entityId, ifMatch, body);
   }
 
+  /** AUD-RG-RSK-CREATE-ISSUE (5139): one Issue draft per affected site of a Materialized risk. */
+  @Post('risks/:entity_id/create-issues')
+  @HttpCode(201)
+  riskCreateIssues(@Auth() auth: AuthContext, @Param('entity_id') entityId: string) {
+    return this.p4c.riskCreateIssues(auth, entityId);
+  }
+
   @Get('procurement/:entity_id/receipts')
   orderReceipts(@Auth() auth: AuthContext, @Param('entity_id') entityId: string) {
     return this.p4c.orderReceipts(auth, entityId);
