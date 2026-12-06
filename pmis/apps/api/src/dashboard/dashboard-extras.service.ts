@@ -409,7 +409,12 @@ export class DashboardExtrasService {
       FROM pac
       JOIN sites s ON s.id = pac.site_id
       LEFT JOIN clusters c ON c.id = s.cluster_id
-      LEFT JOIN as_built_records ab ON ab.site_id = s.id
+      LEFT JOIN (
+        SELECT r.site_id, max(CASE WHEN r.data ->> 'as_built_date' ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN (r.data ->> 'as_built_date')::date END) AS te_submitted_date
+        FROM register_records r WHERE r.register_key = 'as_built' AND r.record_type = 'te_part' AND r.is_current
+          AND r.state = 'approved' AND r.voided_at IS NULL
+        GROUP BY r.site_id
+      ) ab ON ab.site_id = s.id
       WHERE s.is_active AND s.overall_status <> 'cancelled' ${siteWhere}`)
     )[0]!;
 

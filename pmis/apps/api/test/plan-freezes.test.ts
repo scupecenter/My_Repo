@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, plainAdmin } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * 0.15.480 (migration 0621): frozen plans. A System Admin freezes the approved baseline dates; readers (dashboard view) get the variance report in their
@@ -21,7 +22,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
     // the shared database keeps its 7 seeded regions: drop this suite's region 8 and everything under it
-    await db.query(`DELETE FROM procurement_records WHERE region_id = 8`);
+    await db.query(`DELETE FROM register_records WHERE register_key = 'procurement' AND region_id = 8`);
     await db.query(`DELETE FROM baseline_entries WHERE region_id = 8`);
     await db.query(`DELETE FROM task_instances WHERE region_id = 8`);
     await db.query(`DELETE FROM notifications WHERE region_id = 8`);
@@ -57,7 +58,7 @@ describe('plan freezes', () => {
     await db.query(`INSERT INTO baseline_entries (version_id, site_id, region_id, milestone_code, baseline_date) VALUES ($1, $2, $3, 'MS1', '2026-01-10')`, [bv, s.id, REGION]);
     // N-102: the contractor of the site = Site Master AJ (the party of its first active CW order)
     const party = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Civil Co N102', 'cw_contractor') RETURNING id`)).rows[0].id;
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, party_id, order_status) VALUES ($1, $2, 'CW', $3, 'PO issued')`, [s.id, REGION, party]);
+    await regRow(db, 'procurement', s.id, REGION, { scope: 'CW', party_id: party, order_status: 'PO issued' });
     const admin = await plainAdmin(app, db);
     const reader = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [REGION], modules: null });
     const outsider = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [1], modules: null });
@@ -86,7 +87,7 @@ describe('plan freezes', () => {
     expect(rep.worst[0].days).toBeGreaterThan(0);
     // N-102: the split by contractor names the Site Master source field and groups the variance by it
     expect(rep.contractor_source.field).toContain('Contractor Name');
-    expect(rep.contractor_source.source).toContain('procurement_records');
+    expect(rep.contractor_source.source).toContain('procurement');
     const byC = rep.contractors.find((x: { contractor: string | null }) => x.contractor === 'Civil Co N102');
     expect(byC.rows).toBe(1);
     expect(byC.open_overdue).toBe(1);
