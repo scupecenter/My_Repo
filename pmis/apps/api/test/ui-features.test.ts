@@ -208,7 +208,6 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     await db.query('RESET ROLE');
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
   });
-
   it('the cards section (0996): screens that keep the table and the two key lines, closed, saved on its own', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     const bad = await putUiFeatures(admin, { sections: { cards: { off: ['Bad Key'], lines: { sites: ['a', 'b', 'c'] }, extra: 1 } }, reason: 'Bad cards' });
@@ -220,4 +219,5 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     const back = await putUiFeatures(admin, { sections: { cards: CARDS_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
+
 });

@@ -23355,7 +23355,7 @@ export interface components {
         UiCards: {
             off?: string[];
             lines?: {
-                [key: string]: string[];
+                [key: string]: unknown;
             };
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
