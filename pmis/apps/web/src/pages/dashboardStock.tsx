@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
 import { useDashboardWarehouseStock } from "@/api/dashboard";
+import { Button, StatusChip } from "@/components/ui";
 import { useRegions } from "@/api/sites";
 import { ApiError } from "@/api/client";
 import { tripoliToday } from "@/lib/today";
@@ -35,13 +35,13 @@ export function WarehouseStockCard() {
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         <span className="text-mute" title={t("dash.stock.period_hint")}>{t("dash.stock.period")}</span>
         {PERIODS.map((d) => (
-          <button key={d} type="button" className={`btn ${days === d ? "btn-primary" : ""}`} aria-pressed={days === d} data-testid={`dash-stock-period-${d}`} onClick={() => setDays(d)}>
+          <Button key={d} priority={days === d ? "primary" : "secondary"} aria-pressed={days === d} data-testid={`dash-stock-period-${d}`} onClick={() => setDays(d)}>
             {t("dash.stock.days", { n: d })}
-          </button>
+          </Button>
         ))}
-        <Link to="/warehouse?tab=stock" className="btn ms-auto" data-testid="dash-stock-link" title={t("dash.stock.open_hint")}>
+        <Button to="/warehouse?tab=stock" className="ms-auto" data-testid="dash-stock-link" title={t("dash.stock.open_hint")}>
           {t("dash.stock.open")}
-        </Link>
+        </Button>
       </div>
       {!q.data ? (
         <p className="text-mute" role="status" data-testid="dash-stock-loading">{q.isError ? t("dash.stock.error") : t("common.loading")}</p>
@@ -51,9 +51,9 @@ export function WarehouseStockCard() {
         <>
           <div className="mb-3 flex flex-wrap gap-2 text-sm" data-testid="dash-stock-totals">
             {(["received", "issued", "returned", "on_hand", "available"] as const).map((k) => (
-              <span key={k} className="chip border border-line" title={t(`dash.stock.hint_${k}`)} data-testid={`dash-stock-total-${k}`}>
+              <StatusChip key={k} title={t(`dash.stock.hint_${k}`)} data-testid={`dash-stock-total-${k}`}>
                 {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(q.data.totals[k])}</b>
-              </span>
+              </StatusChip>
             ))}
           </div>
           <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.stock.title")}>
