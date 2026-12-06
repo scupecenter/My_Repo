@@ -53,7 +53,7 @@ export function Wiki() {
   const canWrite = !!cfg.data?.can_write && cfg.data.enabled;
   const searching = q.trim().length > 0;
 
-  const items = pages.data?.items ?? [];
+  const items = useMemo(() => pages.data?.items ?? [], [pages.data]);
   const teams = useMemo(() => [...new Set(items.map((p) => p.team))].sort(), [items]);
   const childrenOf = (pid: string | null) => items.filter((p) => p.parent_id === pid).sort((a, b) => a.title.localeCompare(b.title));
   const depthOf = (p: WikiPage): number => {

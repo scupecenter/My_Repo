@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { type Actor, actor, plainAdmin } from './wf-helpers';
+import { type Actor, actor } from './wf-helpers';
 
 /**
  * Migration 4250 (FT-08): the wiki. Pages are created under the Library view, saved only by the owner or a System Admin
@@ -13,7 +13,6 @@ import { type Actor, actor, plainAdmin } from './wf-helpers';
  */
 let app: NestExpressApplication;
 let db: PgClient;
-let admin: Actor;
 let owner: Actor;
 let stranger: Actor;
 let nobody: Actor;
@@ -21,7 +20,6 @@ let nobody: Actor;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  admin = await plainAdmin(app, db);
   owner = await actor(app, db, { level: 'entry', grants: [...G('library', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
   stranger = await actor(app, db, { level: 'entry', grants: [...G('library', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
   nobody = await actor(app, db, { level: 'view', grants: G('approvals', 'view'), regions: [5], modules: null });
