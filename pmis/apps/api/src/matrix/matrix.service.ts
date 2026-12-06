@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -29,8 +29,6 @@ const patchSchema = z.object({
   }).strict()).max(300).optional(),
   reason,
 }).strict().refine((b) => (b.stage_levels?.length ?? 0) + (b.cells?.length ?? 0) > 0, { message: 'Change at least one cell or level count.', path: [] });
-
-export type MatrixPatchBody = z.infer<typeof patchSchema>;
 
 interface UserRefDto { id: string; display_name: string; employee_id: string | null }
 interface AssigneeDto {
