@@ -18,3 +18,20 @@ export function ClosingToggle({ c, task }: { c: Ctx; task: P }) {
     </div>
   );
 }
+
+/** "Repeatable": a site may hold several tasks of this task type (instances 1, 2, 3 ...). OFF by default; changed in a draft version only. With it OFF a site has one task of the type. */
+export function RepeatableToggle({ c, task }: { c: Ctx; task: P }) {
+  const { t } = useTranslation();
+  const on = task.repeatable === true;
+  const dis = !c.can.struct;
+  return (
+    <div className="self-end">
+      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-repeatable" disabled={dis || c.can.busy} title={dis ? c.can.why ?? undefined : undefined} checked={on}
+        onChange={(e) => {
+          const repeatable = e.target.checked;
+          c.askReason({ title: t(repeatable ? 'wfe.repeatable_on' : 'wfe.repeatable_off', { code: task.task_code }), hint: t('wfe.repeatable_hint'), run: (reason, cb) => c.W.setRepeatable.mutate({ code: task.task_code, repeatable, reason }, cb) });
+        }} />{t('studioPanel.repeatable')}</label>
+      {on && <span className="chip bg-accentSoft text-accentText" data-testid={`studio-repeatable-chip-${task.task_code}`}>{t('studioPanel.repeatable_chip')}</span>}
+    </div>
+  );
+}
