@@ -5,7 +5,7 @@ import { q } from "./calc-helpers";
 import { startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
 
-/** Migration 8102: record_rejected and gate_passed complete the outbound catalog; default mail kinds are the recommended list, sending stays off. */
+/** Migration 8108: record_rejected and gate_passed complete the outbound catalog; default mail kinds are the recommended list, sending stays off. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -20,7 +20,7 @@ afterAll(async () => {
 
 const NEW = ["record_rejected", "gate_passed"];
 
-describe("outbound catalog complete (migration 8102)", () => {
+describe("outbound catalog complete (migration 8108)", () => {
   it("the database list holds the new kinds and keeps the earlier ones", async () => {
     const rows = await q<{ k: string[] }>(db, `SELECT outbound_event_kinds() AS k`);
     expect(rows[0]!.k).toEqual(expect.arrayContaining([...NEW, "expiry_radar", "snag_raised", "record_approved"]));
@@ -59,5 +59,26 @@ describe("outbound catalog complete (migration 8102)", () => {
     );
     expect(rows[0]!.recommended.length).toBeGreaterThan(0);
     expect(rows[0]!.kinds).toEqual(expect.arrayContaining(rows[0]!.recommended));
+  });
+
+  it("gate_passed has a stored-event emit point and both switches stay off", async () => {
+    const rows = await q<{ scan: string; tbl: string | null; setting: string | null; enabled: string | null }>(
+      db,
+      `SELECT pg_get_functiondef('public.gate_passed_scan(uuid)'::regprocedure) AS scan,
+              to_regclass('public.gate_passed_events')::text AS tbl,
+              (SELECT value #>> '{}' FROM settings WHERE key = 'integrations.gate_passed_enabled') AS setting,
+              (SELECT value #>> '{}' FROM settings WHERE key = 'integrations.outbound_enabled') AS enabled`,
+    );
+    expect(rows[0]!.tbl).toBe("gate_passed_events");
+    expect(rows[0]!.scan).toContain("gate_passed_events");
+    expect(rows[0]!.scan).toContain("outbound_enabled_now()");
+    expect(rows[0]!.setting ?? "false").toBe("false");
+    expect(rows[0]!.enabled ?? "false").toBe("false");
+    // with both switches off the scan stores and emits nothing
+    const site = await q<{ id: string }>(db, `SELECT id FROM sites LIMIT 1`);
+    if (site[0]) {
+      const scanned = await q<{ n: number }>(db, `SELECT gate_passed_scan($1::uuid) AS n`, [site[0].id]);
+      expect(scanned[0]!.n).toBe(0);
+    }
   });
 });
