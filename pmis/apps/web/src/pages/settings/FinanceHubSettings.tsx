@@ -54,11 +54,9 @@ export function FinanceHubSettings() {
         <FieldErr errs={errs} path="/sections/finance_hub/settle_warn_days" />
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="fh-aging-list">
           <span className="min-w-52">{t('fhs.aging_days')}</span>
-          <PlainInput type="number" code="fh-aging-0" value={String((v.aging_days[0]) ?? '')} onChange={(nv) => setAging(0, nv)} disabled={!can} extra={{ min: 1, max: 365, testid: "fh-aging-0", className: "input w-24" }} />
-          <PlainInput type="number" code="fh-aging-1" value={String((v.aging_days[1]) ?? '')} onChange={(nv) => setAging(1, nv)} disabled={!can} extra={{ min: 1, max: 365, testid: "fh-aging-1", className: "input w-24" }} />
           {v.aging_days.map((d, i) => (
             <span key={i} className="flex items-center gap-1">
-              <input type="number" min={1} max={365} disabled={!can} aria-label={t('fhs.aging_band', { n: i + 1 })} title={t('fhs.aging_band_hint')} data-testid={`fh-aging-${i}`} className="input w-24" value={d} onChange={(e) => setAging(i, e.target.value)} />
+              <PlainInput type="number" code={`fh-aging-${i}`} value={String(d ?? '')} onChange={(nv) => setAging(i, nv)} disabled={!can} extra={{ min: 1, max: 365, testid: `fh-aging-${i}`, className: "input w-24", 'aria-label': t('fhs.aging_band', { n: i + 1 }), title: t('fhs.aging_band_hint') }} />
               {can && v.aging_days.length > 2 && <button type="button" className="btn" aria-label={t('fhs.aging_drop')} title={t('fhs.aging_drop')} data-testid={`fh-aging-drop-${i}`} onClick={() => dropBand(i)}>×</button>}
             </span>
           ))}
