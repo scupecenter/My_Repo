@@ -1,9 +1,9 @@
-import * as Popover from '@radix-ui/react-popover';
 import { ChevronDown, Download, FileDown, FileSpreadsheet, FileUp, ListChecks } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ExportPartKey } from '@/api/types';
 import { useViewExport } from './ExportDialog';
+import { Menu } from './ui';
 
 type Item = { id: string; label: string; icon: ReactNode; testid: string; disabled?: boolean; onSelect: () => void };
 
@@ -17,7 +17,6 @@ export function TemplateExportMenu({ testid, exportTestid, source, filters, colu
   onBlank: () => void; onFilled: () => void; onUpload: () => void; onBatches?: () => void; hasTemplate: boolean;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   const view = useViewExport(source, filters, columns, sort);
   const items: Item[] = [
     { id: 'blank', label: t('registers.template_download'), icon: <FileDown size={16} />, testid: `${testid}-blank`, disabled: !hasTemplate, onSelect: onBlank },
@@ -27,18 +26,7 @@ export function TemplateExportMenu({ testid, exportTestid, source, filters, colu
     ...(onBatches ? [{ id: 'batches', label: t('registers.template_batches'), icon: <ListChecks size={16} />, testid: `${testid}-batches`, onSelect: onBatches }] : []),
   ];
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button type="button" className="btn" data-testid={testid} aria-haspopup="menu"><FileSpreadsheet size={16} />{t('tplmenu.title')}<ChevronDown size={14} /></button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="menu" className="card z-50 min-w-56 p-1 shadow-lg" data-testid={`${testid}-panel`}>
-          {items.map((i) => (
-            <button key={i.id} type="button" role="menuitem" disabled={i.disabled} data-testid={i.testid}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover disabled:opacity-50" onClick={() => { setOpen(false); i.onSelect(); }}>{i.icon}{i.label}</button>
-          ))}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <Menu testid={`${testid}-panel`} trigger={<button type="button" className="btn" data-testid={testid} aria-haspopup="menu"><FileSpreadsheet size={16} />{t('tplmenu.title')}<ChevronDown size={14} /></button>}
+      items={items.map((i) => ({ id: i.id, label: i.label, icon: i.icon, testid: i.testid, disabled: i.disabled, onSelect: i.onSelect }))} />
   );
 }
