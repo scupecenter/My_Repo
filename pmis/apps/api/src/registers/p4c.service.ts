@@ -93,6 +93,17 @@ export class P4cService {
     return this.registers.call<{ nodes: unknown[]; edges: unknown[] }>(auth, Prisma.sql`SELECT site_relations_map(${siteId}::uuid) AS r`);
   }
 
+  /** GET /registers/lessons-similar/{site_id}?limit= (GR-10): the lessons of sites of the same site type, the site's own first. Needs the Lessons Learned view; read only. */
+  async lessonsSimilar(auth: AuthContext, siteId: string, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
+    if (!uuidSchema.safeParse(siteId).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+    const raw = oneParam(q, 'limit');
+    const limit = raw === undefined || raw === '' ? 5 : Number(raw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is 1 to 20.' }]);
+    await this.access.requireRegions('lessons_learned', 'view');
+    const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT lessons_similar(${siteId}::uuid, ${limit}::int) AS r`);
+    return { items };
+  }
+
   /** GET /registers/{key}/links (D60): the declared links of the register (field, target register, check on or off). Needs the register view. */
   async registerLinks(auth: AuthContext, key: string): Promise<{ items: unknown[] }> {
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
