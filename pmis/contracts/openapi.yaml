@@ -11,6 +11,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3953 (2026-12-03): LNK-3 Follow a task and a document (migration 3953, mirror `db/sql/3953_follow_task_document.sql`, stacked on 1571). Additive, off by default. `PUT/DELETE /tasks/{id}/follow` and `/document-slots/{id}/follow` (a site document slot); `Follow.entity_type` gains `task` and `document`; `UiFollowMore` gains `task` and `document`. No new table, permission key or role.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -22963,6 +22964,64 @@ paths:
         '204': {description: Not following (also when it was not followed).}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /tasks/{id}/follow:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [notifications]
+      operationId: followTask
+      summary: Follow a issue (0.15.3953, LNK-3)
+      description: 'Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites` for the item''s region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.'
+      x-db-path: x_follow
+      responses:
+        '200':
+          description: Following.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Follow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [notifications]
+      operationId: unfollowTask
+      summary: Stop following a issue (0.15.3953, LNK-3)
+      description: 'Needs only a session; removes the caller''s own follow.'
+      x-db-path: x_unfollow
+      responses:
+        '204': {description: Not following (also when it was not followed).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /document-slots/{id}/follow:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [notifications]
+      operationId: followDocument
+      summary: Follow a issue (0.15.3953, LNK-3)
+      description: 'Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites.documents` for the item''s region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.'
+      x-db-path: x_follow
+      responses:
+        '200':
+          description: Following.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Follow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [notifications]
+      operationId: unfollowDocument
+      summary: Stop following a issue (0.15.3953, LNK-3)
+      description: 'Needs only a session; removes the caller''s own follow.'
+      x-db-path: x_unfollow
+      responses:
+        '204': {description: Not following (also when it was not followed).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /risks/{id}/follow:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -25214,7 +25273,7 @@ paths:
       operationId: listLabelLinks
       summary: The caller's labels on records of one kind (0.15.620)
       parameters:
-        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, task, document]}}
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}}
         - {name: ref_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
         '200':
@@ -25299,7 +25358,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record, task, document]}
+                  kind: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -25328,7 +25387,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record, task, document]}
+                  kind: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -26384,7 +26443,7 @@ components:
       required: [kind, ref_id]
       additionalProperties: false
       properties:
-        kind: {type: string, enum: [site, register_record, task, document]}
+        kind: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}
         ref_id: {type: string, format: uuid}
         context: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$', description: The register key; only for a register_record.}
     SiteMergeSite:
@@ -32591,6 +32650,8 @@ components:
         snag: { type: boolean }
         issue: { type: boolean }
         risk: { type: boolean }
+        task: { type: boolean }
+        document: { type: boolean }
     UiCalendarFeed:
       type: object
       description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only.'
@@ -39231,7 +39292,7 @@ components:
       required: [id, entity_type, entity_id, created_at]
       properties:
         id: {type: string, format: uuid}
-        entity_type: {type: string, enum: [site, register_record, task, document]}
+        entity_type: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}
         entity_id: {type: string, format: uuid, description: 'The site id, or the record entity id (stable across versions).'}
         register_key: {type: [string, 'null']}
         site_id: {type: [string, 'null'], format: uuid}

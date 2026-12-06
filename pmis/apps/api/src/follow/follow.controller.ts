@@ -67,6 +67,30 @@ export class FollowController {
     return this.svc.unfollowItem(auth, 'risk', id);
   }
 
+  @Put('tasks/:id/follow')
+  @HttpCode(200)
+  followTask(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.followItem(auth, 'task', id);
+  }
+
+  @Delete('tasks/:id/follow')
+  @HttpCode(204)
+  unfollowTask(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.unfollowItem(auth, 'task', id);
+  }
+
+  @Put('document-slots/:id/follow')
+  @HttpCode(200)
+  followDocument(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.followItem(auth, 'document', id);
+  }
+
+  @Delete('document-slots/:id/follow')
+  @HttpCode(204)
+  unfollowDocument(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.unfollowItem(auth, 'document', id);
+  }
+
   @Get('me/follows')
   mine(@Auth() auth: AuthContext) {
     return this.svc.mine(auth);
