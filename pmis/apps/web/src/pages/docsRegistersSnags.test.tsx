@@ -41,6 +41,19 @@ describe('Q130: the site field near_airport', () => {
     expect(screen.queryByTestId('site-field-proposal')).toBeNull();
   });
 
+  it('R3-7 step 2: a direct yes/no field can be undone once, then the button is gone', async () => {
+    await signIn('engineer');
+    const u = userEvent.setup();
+    renderApp(<SiteAt />, { route: `/sites/${SITE}` });
+    const box = await screen.findByTestId('site-field-input-near_road');
+    expect(screen.queryByTestId('site-field-undo-near_road')).toBeNull();
+    await u.click(box);
+    await waitFor(() => expect(screen.getByTestId('site-field-input-near_road')).toBeChecked());
+    await u.click(await screen.findByTestId('site-field-undo-near_road'));
+    await waitFor(() => expect(screen.getByTestId('site-field-input-near_road')).not.toBeChecked());
+    await waitFor(() => expect(screen.queryByTestId('site-field-undo-near_road')).toBeNull());
+  });
+
   it('is in Arabic in the Arabic interface', async () => {
     await signIn('engineer');
     renderApp(<SiteAt />, { route: `/sites/${SITE}`, locale: 'ar' });
