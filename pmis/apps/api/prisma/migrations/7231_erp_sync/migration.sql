@@ -6,7 +6,7 @@
 -- (base URL, API token) comes from the environment, never the database. The Settings > System values group `erp` only switches and tunes
 -- the sync: erp.enabled (bool, default false), erp.sync_interval_minutes (5 to 1440, default 60), erp.max_items_per_run (1 to 500, default 100).
 --   1. system_values_catalogue(): the three `erp` keys added (the 2785 pattern; later groups only add rows to the catalogue).
---   2. erp_items: the mirror table, a copy of external data. No RLS and no grant on it: reads go through erp_items_json()
+--   2. erp_items: the mirror table, a copy of external data. RLS on with no policy, and no grant on it (closed to every non-owner role): reads go through erp_items_json()
 --      (admin.settings view), writes through erp_mirror_upsert(jsonb) (the sync job). All definer-owned, closed to PUBLIC, open to pmis_app.
 --   3. erp_sync_info_json(): the mirror count and the last sync time, for the status door (admin.settings view).
 --   4. The data reset (0152) deletes the mirror with the sites part, the site_weather decision of 5067: a cache of external data.
@@ -36,6 +36,7 @@ CREATE TABLE public.erp_items (
 
 ALTER TABLE public.erp_items OWNER TO pmis_definer;
 REVOKE ALL ON public.erp_items FROM PUBLIC;
+ALTER TABLE public.erp_items ENABLE ROW LEVEL SECURITY;
 
 /** Reads: the mirrored items, by code (admin.settings view). */
 CREATE FUNCTION public.erp_items_json() RETURNS jsonb

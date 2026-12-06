@@ -52,7 +52,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** The `erp` system-values group as flat config, with the catalogue defaults when nothing is set. */
-  private async config(): Promise<ErpConfig> {
+  private async erpConfig(): Promise<ErpConfig> {
     const r = await this.db.tx.$queryRaw<{ j: { items: { key: string; value: unknown }[] }[] }[]>`SELECT system_values_json('erp'::text) AS j`;
     const items = r[0]!.j.items;
     const val = (k: string) => items.find((i) => i.key === k)?.value;
@@ -66,7 +66,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   /** GET /integrations/erp/status */
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
-    const cfg = await this.config();
+    const cfg = await this.erpConfig();
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT erp_sync_info_json() AS j`;
     return {
       ...cfg,
@@ -94,7 +94,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private async tick(): Promise<void> {
     let cfg: ErpConfig;
     try {
-      cfg = await this.config();
+      cfg = await this.erpConfig();
     } catch {
       return;
     }
@@ -107,7 +107,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async fetchItems(): Promise<ErpItem[] | null> {
     const e = this.config.erp;
     if (!e?.baseUrl || !e.token) return null;
-    const cfg = await this.config().catch(() => null);
+    const cfg = await this.erpConfig().catch(() => null);
     const url = erpItemsUrl(e.baseUrl, cfg?.max_items_per_run ?? 100);
     if (!url) return null;
     try {
