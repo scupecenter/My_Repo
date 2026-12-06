@@ -22,6 +22,13 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.ip_max_seconds': 60,
   'login.identifier_attempts': 5,
   'media.thumbnails_per_minute': 120,
+  // 1632 (SET-DEEP-5): the transaction timeouts (maxWait stays 10 s in the code: the pool protocol, not a policy)
+  'tx.query_seconds': 30,
+  'tx.jobs_seconds': 60,
+  'tx.snapshot_seconds': 120,
+  'tx.heavy_seconds': 300,
+  'tx.data_reset_seconds': 3600,
+  'exports.tx_seconds': 600,
   // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
   'rate.export_per_minute': 10,
   'rate.import_per_minute': 10,

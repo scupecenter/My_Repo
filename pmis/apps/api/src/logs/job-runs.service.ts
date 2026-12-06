@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
+import { limit } from '../ops/ops-limits';
 import { applyContext, jobContext } from './context';
 
 export const ALERT_EVERY_MS = 5 * 60_000;
@@ -78,7 +79,7 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
       const n = await this.db.client.$transaction(async (tx) => {
         await this.context(tx, name);
         return fn(tx);
-      }, { maxWait: 10_000, timeout: 300_000 });
+      }, { maxWait: 10_000, timeout: limit('tx.heavy_seconds') * 1000 });
       await this.finish(id, 'ok', n, null);
       return n;
     } catch (e) {
