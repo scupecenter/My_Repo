@@ -130,7 +130,7 @@ describe('POST /auth/local/login', () => {
   });
 
   it('rate limits 5 a minute per identifier and 10 a minute per IP with 429 rate_limited', async () => {
-    app.get(RateLimiter).reset();
+    await app.get(RateLimiter).reset();
     const id = 'rate.limit.target@example.test';
     for (let i = 0; i < 5; i++) expect((await new Api(app).login(id, 'Whatever-Pass-123')).status).toBe(401);
     const sixth = await new Api(app).login(id, 'Whatever-Pass-123'); // another IP, same identifier
@@ -144,7 +144,7 @@ describe('POST /auth/local/login', () => {
     const eleventh = await ip.login('someone.99@example.test', 'Whatever-Pass-123');
     expect(eleventh.status).toBe(429);
     expect(eleventh.body.code).toBe('rate_limited');
-    app.get(RateLimiter).reset();
+    await app.get(RateLimiter).reset();
   });
 
   it('needs Content-Type: application/json and a well-formed body', async () => {
