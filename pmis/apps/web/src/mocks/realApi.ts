@@ -1072,6 +1072,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // ERP sync (apps/api: erp-sync): status, items and the manual run.
+  ['get', '/integrations/erp/status'],
+  ['get', '/integrations/erp/items'],
+  ['post', '/integrations/erp/run'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
