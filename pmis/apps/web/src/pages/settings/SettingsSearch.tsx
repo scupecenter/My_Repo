@@ -1,9 +1,83 @@
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import { useMe } from "@/api/hooks";
-import { WHERE_USED } from "./settingsWhereUsed";
-import { SETTINGS_TABS } from "./Settings";
+import { Search } from 'lucide-react';
+import { useId, useState, type KeyboardEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router-dom';
+import { useMe } from '@/api/hooks';
+import { searchSettings } from '@/lib/settingsSearch';
+import { WHERE_USED } from './settingsWhereUsed';
+import { SETTINGS_TABS } from './Settings';
+
+/**
+ * SL-1: the Settings search box at the top of every Settings page. It searches the one catalogue of tabs and sections
+ * (lib/settingsSearch) and opens the match. The command bar shows the same hits (palette section `settings`).
+ * Admin-only sections are offered to System Admins only; Basic mode hides nothing here.
+ */
+export function SettingsSearch() {
+  const { t } = useTranslation();
+  const nav = useNavigate();
+  const me = useMe(true);
+  const listId = useId();
+  const [q, setQ] = useState('');
+  const [active, setActive] = useState(0);
+  const hits = searchSettings(q, t, { isAdmin: !!me.data?.is_system_admin, limit: 8 });
+  const cur = Math.min(active, Math.max(hits.length - 1, 0));
+  const slug = (id: string): string => id.replace(/[^A-Za-z0-9]+/g, '-');
+
+  const open = (to: string) => {
+    setQ('');
+    setActive(0);
+    nav(to);
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.min(cur + 1, hits.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(cur - 1, 0)); }
+    else if (e.key === 'Enter' && hits[cur]) { e.preventDefault(); open(hits[cur].entry.to); }
+    else if (e.key === 'Escape') { setQ(''); setActive(0); }
+  };
+
+  return (
+    <div className="relative mt-2 max-w-md" data-testid="settings-search">
+      <Search size={16} aria-hidden className="pointer-events-none absolute inset-y-0 start-3 my-auto text-mute" />
+      <input
+        role="combobox"
+        aria-expanded={hits.length > 0}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={hits[cur] ? `${listId}-${cur}` : undefined}
+        aria-label={t('settings.search_placeholder')}
+        className="input w-full ps-9"
+        data-testid="settings-search-input"
+        placeholder={t('settings.search_placeholder')}
+        value={q}
+        onChange={(e) => { setQ(e.target.value); setActive(0); }}
+        onKeyDown={onKey}
+      />
+      {q.trim() !== '' && (
+        <ul id={listId} role="listbox" aria-label={t('settings.search_placeholder')} className="card absolute z-20 mt-1 max-h-72 w-full overflow-y-auto p-1">
+          {hits.map((h, i) => (
+            <li key={h.entry.id} role="presentation">
+              <button
+                type="button"
+                role="option"
+                id={`${listId}-${i}`}
+                aria-selected={i === cur}
+                data-testid={`settings-search-result-${slug(h.entry.id)}`}
+                className={`w-full rounded-md p-2 text-start hover:bg-hover ${i === cur ? 'bg-hover' : ''}`}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => open(h.entry.to)}
+              >
+                <span className="block">{h.title}</span>
+                {h.tab && <span className="block text-xs text-mute">{h.tab}</span>}
+              </button>
+            </li>
+          ))}
+          {hits.length === 0 && <li className="p-2 text-sm text-mute" data-testid="settings-search-empty">{t('settings.search_empty')}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -33,49 +107,7 @@ export function settingsIndex(t: (k: string) => string, lang: string, isAdmin: b
 }
 
 /** The search box at the top of Settings: type a word, pick a section. Arrow keys and Enter work, Escape clears. */
-export function SettingsSearch() {
-  const { t, i18n } = useTranslation();
-  const me = useMe(true);
-  const [q, setQ] = useState("");
-  const [active, setActive] = useState(0);
-  const hits = q.trim() ? settingsIndex(t, i18n.language, !!me.data?.is_system_admin).filter((h) => matches(q, h.haystack)).slice(0, 12) : [];
-  const nameOf = (h: SettingsHit) => (h.section ? `${t(`settings.tab_${h.tab}`)} > ${t(`settings.section_${h.tab}_${h.section}`)}` : t(`settings.tab_${h.tab}`));
-  return (
-    <div className="relative my-2 max-w-xl" data-testid="settings-search">
-      <label className="sr-only" htmlFor="settings-search-input">{t("settingsSearch.label")}</label>
-      <input
-        id="settings-search-input"
-        type="search"
-        className="input w-full"
-        placeholder={t("settingsSearch.placeholder")}
-        title={t("settingsSearch.hint")}
-        data-testid="settings-search-input"
-        value={q}
-        onChange={(e) => { setQ(e.target.value); setActive(0); }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") setQ("");
-          else if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); }
-          else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-          else if (e.key === "Enter" && hits[active]) { document.querySelector<HTMLAnchorElement>(`[data-testid="settings-search-hit-${active}"]`)?.click(); }
-        }}
-      />
-      {q.trim() !== "" && (
-        <ul className="card absolute z-20 mt-1 max-h-80 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="settings-search-results">
-          {hits.length === 0 && <li className="p-2 text-mute" data-testid="settings-search-none">{t("settingsSearch.none")}</li>}
-          {hits.map((h, i) => (
-            <li key={h.to} role="option" aria-selected={i === active}>
-              <Link to={h.to} data-testid={`settings-search-hit-${i}`} className={`block rounded px-2 py-1 ${i === active ? "bg-accentSoft text-accentText" : ""}`} onClick={() => setQ("")}>
-                {nameOf(h)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
-/** "Where this is used": a collapsed list under the title of a section. */
 export function WhereUsed({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const w = WHERE_USED[id];
