@@ -53,12 +53,14 @@ interface Form {
   op: string;
   value: string;
   locked: boolean;
+  act_email: boolean;
+  act_webhook: boolean;
 }
 
 const EMPTY: Form = {
   id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
   audience: 'system_admin', module: '', title_en: '', title_ar: '', body_en: '', body_ar: '', link: '', enabled: true,
-  kpi: '', op: 'above', value: '', locked: false,
+  kpi: '', op: 'above', value: '', locked: false, act_email: false, act_webhook: false,
 };
 
 const toForm = (r: AlertRule): Form => ({
@@ -73,6 +75,7 @@ const toForm = (r: AlertRule): Form => ({
   audience: String(r.audience.type ?? 'system_admin'), module: String(r.audience.module ?? ''),
   title_en: r.title_en, title_ar: r.title_ar, body_en: r.body_en, body_ar: r.body_ar, link: r.link ?? '', enabled: r.enabled,
   kpi: String(r.params.kpi ?? ''), op: String(r.params.op ?? 'above'), value: r.params.value === undefined ? '' : String(r.params.value), locked: r.locked,
+  act_email: (r.actions ?? []).some((a) => a.type === 'email'), act_webhook: (r.actions ?? []).some((a) => a.type === 'webhook'),
 });
 
 const toBody = (f: Form): AlertRuleInput => ({
@@ -96,6 +99,7 @@ const toBody = (f: Form): AlertRuleInput => ({
   link: f.link.trim() === '' ? null : f.link.trim(),
   enabled: f.enabled,
   locked: f.locked,
+  actions: [...(f.act_email ? [{ type: 'email' as const }] : []), ...(f.act_webhook ? [{ type: 'webhook' as const }] : [])],
 });
 
 /**
@@ -405,7 +409,17 @@ export function AlertRules() {
             <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="ar-locked" checked={v.locked} onChange={(e) => setF({ ...v, locked: e.target.checked })} />{t('alertRules.locked')}</label>
           </div>
-          {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
+          <fieldset className="rounded border border-line p-2" data-testid="ar-actions">
+            <legend className="px-1 text-sm font-semibold">{t('alertRules.actions_title')}</legend>
+            <div className="flex flex-wrap gap-4">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" data-testid="ar-act-email" checked={v.act_email} onChange={(e) => setF({ ...v, act_email: e.target.checked })} />{t('alertRules.action_email')}</label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" data-testid="ar-act-webhook" checked={v.act_webhook} onChange={(e) => setF({ ...v, act_webhook: e.target.checked })} />{t('alertRules.action_webhook')}</label>
+            </div>
+            <p className="mt-1 text-xs text-mute">{t('alertRules.actions_note')}</p>
+          </fieldset>
+          {['/actions', '/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">
             <button className="btn btn-accent" data-testid="ar-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>
             <button className="btn" data-testid="ar-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>

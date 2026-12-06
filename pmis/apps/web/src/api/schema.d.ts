@@ -24062,6 +24062,11 @@ export interface components {
             enabled: boolean;
             /** @description 0.15.249: while locked, a rule takes no edit and cannot be disabled; the only accepted save is the unlock itself (audited). A locked rule still fires. */
             locked: boolean;
+            /** @description 0.15.8201: what the rule does when it fires, besides the in-app notification. */
+            actions: {
+                /** @enum {string} */
+                type: "email" | "webhook";
+            }[];
             /** @description The If-Match of PUT /settings/alert-rules/{id}. */
             version: number;
             /** Format: date-time */
@@ -24087,6 +24092,11 @@ export interface components {
             enabled?: boolean;
             /** @description 0.15.249: lock a rule against edits (unlock with a save that changes nothing else). */
             locked?: boolean;
+            /** @description 0.15.8201: what the rule does when it fires. Omitted keeps the stored actions on an update. */
+            actions?: {
+                /** @enum {string} */
+                type: "email" | "webhook";
+            }[];
         };
         AlertRuleSaved: {
             /** Format: uuid */

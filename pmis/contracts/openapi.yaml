@@ -6,6 +6,7 @@ info:
   description: |
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
+    - 0.15.8201 (2026-12-06): GAP2-01, automation that executes (migration 8201, mirror `db/sql/8201_alert_rule_actions.sql`; design note in the PR). Additive. `AlertRule` gains `actions` and `AlertRuleInput` gains optional `actions` (at most `email` and `webhook`, each once, field error at `/actions`). When a rule fires, once per rule, period and target (the existing journal dedupes), `email` mails each recipient of the audience through the mail queue (skipped when `alert_rule` is already a mailed notification kind) and `webhook` queues one delivery per active outbound destination that lists the new event `alert_rule` (`OutboundOverview.event_kinds` gains it; not offered to chat destinations; nothing queued while sending is off). Actions only notify: no record, state, owner, permission or grant changes. `alert_rule_fires.actions` records what ran. No new table, route or permission.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -33608,7 +33609,7 @@ components:
         updated_by: { $ref: '#/components/schemas/UserRef' }
     AlertRule:
       type: object
-      required: [id, code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, locked, version, created_at, updated_at]
+      required: [id, code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, locked, actions, version, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
@@ -33622,6 +33623,7 @@ components:
         link: { type: [string, 'null'] }
         enabled: { type: boolean }
         locked: { type: boolean, description: '0.15.249: while locked, a rule takes no edit and cannot be disabled; the only accepted save is the unlock itself (audited). A locked rule still fires.' }
+        actions: { type: array, maxItems: 2, items: { type: object, required: [type], properties: { type: { type: string, enum: [email, webhook] } } }, description: '0.15.8201: what the rule does when it fires, besides the in-app notification. email = one mail per recipient; webhook = one delivery per active outbound destination that lists the event alert_rule. Each type once; empty by default.' }
         version: { type: integer, description: 'The If-Match of PUT /settings/alert-rules/{id}.' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -33640,6 +33642,7 @@ components:
         link: { type: [string, 'null'] }
         enabled: { type: boolean }
         locked: { type: boolean, description: '0.15.249: lock a rule against edits (unlock with a save that changes nothing else).' }
+        actions: { type: array, maxItems: 2, items: { type: object, required: [type], properties: { type: { type: string, enum: [email, webhook] } } }, description: '0.15.8201: what the rule does when it fires, besides the in-app notification. email = one mail per recipient; webhook = one delivery per active outbound destination that lists the event alert_rule. Each type once. Omitted keeps the stored actions on an update and means none on create.' }
     AlertRuleSaved:
       type: object
       required: [id, version]

@@ -33,6 +33,8 @@ const ruleSchema = z.object({
   link: z.string().max(200).nullish(),
   enabled: z.boolean().optional(),
   locked: z.boolean().optional(),
+  // 0.15.8201 (migration 8201): what the rule does when it fires besides the notification; the closed list (email, webhook, each once) is checked by the database.
+  actions: z.array(z.object({ type: z.string().max(20) }).passthrough()).max(5).optional(),
 }).strict();
 
 // Create and update send the whole rule (the database checks every field on both); the code is chosen at create and fixed once the rule exists.
@@ -41,7 +43,7 @@ const bodySchema = z.intersection(ruleSchema, z.object({ reason }));
 interface RuleRow {
   id: string; code: string; kind: string; params: Record<string, unknown>; audience: Record<string, unknown>;
   title_en: string; title_ar: string; body_en: string; body_ar: string;
-  link: string | null; enabled: boolean; locked: boolean; version: number; created_at: string; updated_at: string;
+  link: string | null; enabled: boolean; locked: boolean; actions: { type: string }[]; version: number; created_at: string; updated_at: string;
 }
 
 /**

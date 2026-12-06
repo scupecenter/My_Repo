@@ -6993,6 +6993,7 @@
     "chat_keep": "The saved URL is kept. Paste a new URL only to replace it.",
     "event_approval_due": "Approval due",
     "event_sla_escalation": "SLA escalation",
+    "event_alert_rule": "Automation rule fired",
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
@@ -11092,7 +11093,7 @@
   },
   "automation": {
     "title": "Automation centre",
-    "note": "When something happens, tell the right people. Every automation here is an alert rule: the only action is a notification, and nothing is changed in any record, state or permission. The system runs them every day and writes each run to the Audit Log with no user.",
+    "note": "When something happens, tell the right people. Every automation here is an alert rule: the actions are a notification, an optional email and an optional webhook, and nothing is changed in any record, state or permission. The system runs them every day and writes each run to the Audit Log with no user.",
     "active": "Your automations",
     "manage": "Manage rules",
     "empty": "No automation yet. Start from a template below.",
@@ -11136,7 +11137,7 @@
   },
   "alertRules": {
     "title": "Alert rules",
-    "note": "General if/then rules, notifications only. The daily job checks each enabled rule and sends one in-app notification per recipient, in their language. A rule never changes a record, a state or a holder.",
+    "note": "General if/then rules: a notification, with an optional email and webhook. The daily job checks each enabled rule and sends one in-app notification per recipient, in their language. A rule never changes a record, a state or a holder.",
     "col_code": "Code",
     "col_kind": "Condition",
     "col_title": "Title",
@@ -11182,6 +11183,10 @@
     "op_above": "above",
     "op_below": "below",
     "value": "Threshold",
+    "actions_title": "Actions when the rule fires",
+    "action_email": "Email the audience",
+    "action_webhook": "Send to the webhooks that list the event \"Automation rule fired\" (Settings, Integrations, Outbound)",
+    "actions_note": "Actions run once per fire. They only notify; they change no record.",
     "locked": "Locked (no edits until unlocked)",
     "kind_kpi_threshold": "KPI crosses a threshold",
     "kind_kpi_threshold_help": "Fires when the live KPI of the dashboard crosses the rule's own threshold. Placeholders: {{kpi}}, {{value}}, {{threshold}}.",
