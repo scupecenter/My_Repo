@@ -96,6 +96,9 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'override_not_revertible', { detail: detail ?? 'This override can no longer be reverted.' });
     case 'note_required':
       return new ProblemException(422, 'note_required', { detail: 'A rejection needs a note.', errors: [{ path: '/note', code: 'required', message: 'A note is required.' }] });
+    case 'week_locked':
+      // ENG-12 (migration 1452): the timesheet week is submitted or approved, so its entries no longer change (contract 0.15.1452: 409 week_locked)
+      return new ProblemException(409, 'week_locked', { detail: detail ?? 'This week is submitted and locked.' });
     case 'mandatory_slots_missing':
     case 'mandatory_fields_missing':
       return new ProblemException(422, m[1], {

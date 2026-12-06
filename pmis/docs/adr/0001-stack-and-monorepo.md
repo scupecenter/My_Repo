@@ -2,7 +2,8 @@
 
 - Status: Accepted (tech-lead), 2026-10-24
 - Deciders: tech-lead. The product owner fixed the platform (NestJS, PostgreSQL, internal server, never cloud).
-- Related: CLAUDE.md "Default stack", ORCHESTRATION.md folder ownership.
+- Related: owner-answers-2026-11-04.md "Default stack".
+- Related: CLAUDE.md "Default stack".
 
 ## Context
 Workspace replaces the Excel Site Master. It runs on one internal server with a standby server and no cloud services. Eight agents work in parallel, each in its own folders. They need one place to find the API contract and one build. The web app must be able to work against mocks before the API exists ("contract first").

@@ -1,5 +1,8 @@
 # Stories: dashboard and KPIs
 
+Sources: D66, D67, D72 (the dashboard tables); BP §06 (the indicator dictionary); owner-answers-2026-11-04.md (Final Closure KPI, delay attribution, health index); rules.md §6–§9.
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 Sources: D66, D67, D72 (the dashboard tables); BP §06 (the indicator dictionary); CLAUDE.md (Final Closure KPI, delay attribution, health index); rules.md §6–§9.
 All counts use approved data only and exclude Cancelled sites and N/A steps (BP §06).
 
@@ -81,4 +84,4 @@ All counts use approved data only and exclude Cancelled sites and N/A steps (BP 
 ## DB-13 Cluster progress on the site page
 - **Given** a site in a cluster of 9 sites
   **When** the site page loads
-  **Then** it shows "6 of 9 sites at TE PAC" as information only (CLAUDE.md).
+  **Then** it shows "6 of 9 sites at TE PAC" as information only (owner-answers-2026-11-04.md).

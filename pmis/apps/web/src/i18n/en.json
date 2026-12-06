@@ -249,9 +249,9 @@
     "widget_templates": "Templates",
     "widget_outstanding": "Outstanding advances (money in the field)",
     "thresholds_title": "Thresholds",
-    "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days)",
+    "aging_days": "Invoice aging bounds (days, 2 to 6)",
     "aging_band": "Aging bound {{n}} (days)",
     "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
     "aging_drop": "Remove this bound",
@@ -459,7 +459,10 @@
     "equip_total": "Total",
     "equip_other_cur": "other currency, not counted",
     "cat_title": "By category",
-    "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists."
+    "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists.",
+    "labor": "Labor: {{value}} ({{hours}} h)",
+    "labor_hint": "Hours of finished time entries on the tasks of the site, priced by the hourly rate of the role of each person (Settings, Finance hub). Totals only. Not added to the actual cost.",
+    "labor_unpriced": "{{hours}} h without a rate"
   },
   "dhub": {
     "title": "Data hub",
@@ -620,7 +623,8 @@
     "tools_equipment": "Tools & Equipment",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
-    "incidents": "Incidents & Security"
+    "incidents": "Incidents & Security",
+    "timesheet": "Timesheet"
   },
   "toast": {
     "done": "Done",
@@ -1356,13 +1360,13 @@
     "everything": "Everything (System Admin)"
   },
   "unopenable": {
-    "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
-    "suggest": "profile \"{{name}}\" already has other rights here.",
-    "open": "Open profiles",
     "grant": "Grant View",
     "grant_title": "Grant View on {{module}}",
     "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\". Everyone who holds that profile gets it. Nothing else changes.",
-    "granted": "View added to the profile."
+    "granted": "View added to the profile.",
+    "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
+    "suggest": "profile \"{{name}}\" already has other rights here.",
+    "open": "Open profiles"
   },
   "users": {
     "title": "Users & Roles",
@@ -1909,7 +1913,8 @@
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
-    "section_data_file-limits": "Files and exports limits"
+    "section_data_file-limits": "Files and exports limits",
+    "section_screens_time-tracking": "Time tracking"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -1978,6 +1983,10 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "accessReq": {
+    "grant": "Grant View",
+    "grant_title": "Grant View to {{name}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\" that this person already holds. Everyone who holds that profile gets it too. Nothing else changes.",
+    "grant_unresolved": "This request names no module, or the person holds no single active profile. Use Approve and choose the profile.",
     "title": "{{n}} open access requests",
     "approve": "Approve",
     "decline": "Decline",
@@ -1993,11 +2002,7 @@
     "text_title": "Notice title (admins)",
     "text_body": "Notice text (admins)",
     "text_granted": "Notice to the requester: granted",
-    "text_declined": "Notice to the requester: declined",
-    "grant": "Grant View",
-    "grant_title": "Grant View to {{name}}",
-    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\" that this person already holds. Everyone who holds that profile gets it too. Nothing else changes.",
-    "grant_unresolved": "This request names no module, or the person holds no single active profile. Use Approve and choose the profile."
+    "text_declined": "Notice to the requester: declined"
   },
   "calview": {
     "views": "View",
@@ -4434,6 +4439,30 @@
       "view": "View",
       "all_views": "All views"
     },
+    "cpi": {
+      "title": "CPI: earned value against actual cost",
+      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
+      "open": "Open the Finance hub"
+    },
+    "index": {
+      "na": "not available",
+      "spi": {
+        "name": "SPI",
+        "ahead": "Ahead of plan",
+        "on": "On plan",
+        "behind": "Behind plan",
+        "explain": "Progress divided by planned progress at today's date (same items and weights). Above 1 = ahead of plan, below 1 = behind plan.",
+        "unavailable": "No plan is set for this scope, so the index cannot be worked out."
+      },
+      "cpi": {
+        "name": "CPI",
+        "ahead": "Under budget",
+        "on": "On budget",
+        "behind": "Over budget",
+        "explain": "Value earned (planned amount x progress) divided by the actual cost so far. Above 1 = under budget, below 1 = over budget.",
+        "unavailable": "No budget line with cost yet, so the index cannot be worked out."
+      }
+    },
     "kpi": {
       "progress": "Weighted progress (to HOTO)",
       "planned": "Planned",
@@ -4969,30 +4998,6 @@
       "title": "Region health",
       "open": "Open the Weekly status",
       "week": "Week of {{date}}"
-    },
-    "cpi": {
-      "title": "CPI: earned value against actual cost",
-      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
-      "open": "Open the Finance hub"
-    },
-    "index": {
-      "na": "not available",
-      "spi": {
-        "name": "SPI",
-        "ahead": "Ahead of plan",
-        "on": "On plan",
-        "behind": "Behind plan",
-        "explain": "Progress divided by planned progress at today's date (same items and weights). Above 1 = ahead of plan, below 1 = behind plan.",
-        "unavailable": "No plan is set for this scope, so the index cannot be worked out."
-      },
-      "cpi": {
-        "name": "CPI",
-        "ahead": "Under budget",
-        "on": "On budget",
-        "behind": "Over budget",
-        "explain": "Value earned (planned amount x progress) divided by the actual cost so far. Above 1 = under budget, below 1 = over budget.",
-        "unavailable": "No budget line with cost yet, so the index cannot be worked out."
-      }
     }
   },
   "docs": {
@@ -11947,5 +11952,58 @@
       "cpi.behind": "CPI, over budget",
       "cpi.explain": "CPI, explanation"
     }
+  },
+  "frate": {
+    "title": "Hourly rates per role",
+    "hint": "Prices the time entries into the labor cost per site of the budget table. Totals only, no person is shown.",
+    "note": "Rates are in {{currency}} per hour. A person is priced by the role of their primary assignment. Hours of a role without an active rate are not priced.",
+    "empty": "No rates yet. Add a role.",
+    "hourly": "Hourly rate",
+    "active": "Active",
+    "add": "Add a role"
+  },
+  "tt": {
+    "title": "Timesheet",
+    "subtitle": "Your hours per task and day, for the week.",
+    "off": "Time tracking is switched off",
+    "off_hint": "A System Admin can switch it on in Settings > Screens > Time tracking.",
+    "prev": "Previous week",
+    "next": "Next week",
+    "task": "Task",
+    "pick_task": "Pick a task",
+    "start": "Start timer",
+    "stop": "Stop timer",
+    "timer_running": "Timer running on {{task}}",
+    "timer_stopped": "Timer stopped, {{minutes}} minutes added to today",
+    "week_total": "Week total {{hours}}",
+    "day_total": "Day total",
+    "bad_hours": "Enter hours as a number, for example 1.5",
+    "note_label": "Note for the hours you enter",
+    "submit": "Submit the week",
+    "submitted": "Week submitted",
+    "locked": "This week is locked.",
+    "no_tasks": "No tasks to log time on.",
+    "state_open": "Open",
+    "state_submitted": "Submitted",
+    "state_approved": "Approved",
+    "state_returned": "Returned",
+    "team_title": "Timesheets of your team",
+    "return_note": "Reason, when returning",
+    "approve": "Approve",
+    "return": "Return"
+  },
+  "tts": {
+    "title": "Time tracking",
+    "note": "The weekly timesheet in My Work. Off by default. A submitted or approved week is locked.",
+    "enabled": "Switch time tracking on",
+    "allow_timer": "Allow a start and stop timer",
+    "billable_flag": "Allow a billable mark on entries",
+    "require_note": "Require a note with every entry",
+    "week_start": "The week starts on",
+    "day_sat": "Saturday",
+    "day_sun": "Sunday",
+    "day_mon": "Monday",
+    "max_hours_per_day": "Most hours per person per day",
+    "lock_days": "Days after approval until the week cannot be reopened"
   }
 }

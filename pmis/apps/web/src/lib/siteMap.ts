@@ -162,7 +162,7 @@ export function marks(items: SiteMapItem[], ctx: Pick<MapContext, 'by' | 'stream
 const esc = (x: string): string => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /**
- * The ECharts option of the map: the bundled outline of Libya (geo, pan and zoom), city labels, one tower per site and its light. In progress = an
+ * The ECharts option of the map: the bundled outline of the country (geo, pan and zoom), city labels, one tower per site and its light. In progress = an
  * effect-scatter ripple (or, with reduced motion, a steady halo); On-Air, On Hold, not started and cancelled = a steady dot. A late site (late tasks or
  * behind its baseline) has a red ring and a slightly larger light. No tile layer: nothing is fetched.
  */

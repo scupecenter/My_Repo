@@ -1,10 +1,13 @@
 # Workspace: business rules (P0)
 
+Sources: Blueprint v1.1 (`docs/reference/GSDN_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (`docs/reference/GSDN_Rebuild_Decisions.md`, cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 Sources: Blueprint v1.1 (`docs/reference/GSDN_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (`docs/reference/GSDN_Rebuild_Decisions.md`, cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/CLAUDE.md` (cited as "CLAUDE.md", binding product-owner decisions of 2026-10-24).
 Anything not stated in a source is marked **ASSUMPTION** and is listed in `open-questions.md` when it matters.
 Task codes are those in `task-catalogue.csv` (BP §03 step table).
 
-Precedence when sources disagree: CLAUDE.md (newest owner decisions) > Master formulas > BP v1.1 text. Every disagreement found is written down here or in `open-questions.md`.
+Precedence when sources disagree: owner-answers-2026-11-04.md (newest owner decisions) > Master formulas > BP v1.1 text. Every disagreement found is written down here or in `open-questions.md`.
 
 ---
 
@@ -23,20 +26,20 @@ Precedence when sources disagree: CLAUDE.md (newest owner decisions) > Master fo
 ## 2. Gates and milestones
 
 ### 2.1 Milestones
-- There are 10 milestones in a fixed order: Site Release (V), PRE-CW Completion (AW), CW Completion (BP), Site RFI (BZ), TE Completion (CU), On-Air (DP), TE PAC (EL), KPI Acceptance (ES), HOTO (EY), Final Closure (FM). Each one has a baseline column next to it: U, AV, BO, BY, CT, DO, EK, ER, EX, FL. (CLAUDE.md; BP §17; Master row 2.)
+- There are 10 milestones in a fixed order: Site Release (V), PRE-CW Completion (AW), CW Completion (BP), Site RFI (BZ), TE Completion (CU), On-Air (DP), TE PAC (EL), KPI Acceptance (ES), HOTO (EY), Final Closure (FM). Each one has a baseline column next to it: U, AV, BO, BY, CT, DO, EK, ER, EX, FL. (owner-answers-2026-11-04.md; BP §17; Master row 2.)
 - A milestone is calculated and never typed. It appears when its gate is open and all of its conditions are met, and it equals the latest of the condition dates and the gate date. (BP §03; owner answer Q76: no milestone stays blank when its conditions are earlier than its gate, unlike the Master BP, CU, DP, EL, ES, EY and FM.)
 - A gate locks the tasks of the next stage until it opens (permits valid, no stop work, no suspension), except the tasks listed in the setting `calc.gate_lock_exempt_tasks` (seed: the GECOL and HLC tasks C1 to C4, which run in parallel with civil works; since the owner decision of 2026-11-02, migration 0043, also D1 TE access permission, the DLP / FAC tasks B14, B15 and D18, and the dismantle tasks E2 and E3). A gate that closes again does not re-lock the tasks that are already open: it raises an alert to the System Admins and the stage lead. (Owner answer Q81.)
 - The derivation of each milestone is in the `notes` column of the `milestone` rows in `task-catalogue.csv`, copied from the Master formula in row 5 of the named column.
-- Exception (CLAUDE.md): **Site RFI** works like a task. Its date field unlocks when the BZ conditions are met. It is pre-filled with the latest condition date and can be edited. It then goes through review and approval. It has no document. Its approved value is the MS4 date.
+- Exception (owner-answers-2026-11-04.md): **Site RFI** works like a task. Its date field unlocks when the BZ conditions are met. It is pre-filled with the latest condition date and can be edited. It then goes through review and approval. It has no document. Its approved value is the MS4 date.
   - ASSUMPTION: the edited date may not be earlier than the RFI Readiness gate (BQ). This follows the `>= gate` pattern used in BP, CU, DP, EL and EY.
 - Current Milestone (FX) is the highest milestone achieved, or "Not Started". Next Milestone (FY) is the one after it. (Master FX, FY)
 
 ### 2.2 Gates
 The 9 gates are W, AX, BQ, CA, CV, DQ, EM, ET and EZ (BP §21; Master row 2).
 
-**Base rule (CLAUDE.md, BP §03):** the gate date equals the previous milestone date. Change Control can then shift it (§2.3).
+**Base rule (owner-answers-2026-11-04.md, BP §03):** the gate date equals the previous milestone date. Change Control can then shift it (§2.3).
 
-**Extra conditions that the Master adds to some gates** (Master row 5 formulas). For these gates the date is the latest of the previous milestone and the listed conditions, so it can be later than the previous milestone. This refines the CLAUDE.md wording.
+**Extra conditions that the Master adds to some gates** (Master row 5 formulas). For these gates the date is the latest of the previous milestone and the listed conditions, so it can be later than the previous milestone. This refines the owner-answers-2026-11-04.md wording.
 
 **Owner answer Q9 (2026-11-04, ADR 0015):** the gate date is the latest of the previous milestone and **every** applicable safety and permit condition. While a condition is missing or a Stop Work is active the gate is blocked. A gate that closes again keeps its earlier opening date in the gate history (`site_gate_events`: opened, closed, date_moved; migration 0052); withdrawing an approval re-evaluates the later gates without deleting their history.
 
@@ -57,7 +60,7 @@ The 9 gates are W, AX, BQ, CA, CV, DQ, EM, ET and EZ (BP §21; Master row 2).
 - **Rejected document after approval (BP §03):** the date goes back to "awaiting confirmation" and leaves the KPIs until a replacement is approved. Steps that were opened after it stay open.
 
 ### 2.3 Change Control suspension shift
-Source: the formula in Master W, BQ, CV, DQ, EM, ET and EZ, which is the same in each column; BP §03; CLAUDE.md.
+Source: the formula in Master W, BQ, CV, DQ, EM, ET and EZ, which is the same in each column; BP §03; owner-answers-2026-11-04.md.
 
 For a gate whose candidate date is `G0` (the previous milestone, or the MAX in §2.2):
 ```
@@ -69,7 +72,7 @@ if S > R:                      # suspended on G0
 else:
     gate = G0
 ```
-**Owner answer Q180 (2026-11-04), built in migration 0052:** Workspace uses the **effective** dates, not the approval dates: the suspension starts on `suspension_start` and ends on the `resumption_date` of the first approved (or applied) resumption whose effective date is later; each falls back to its approval date when the effective date is empty. The window is **[start, resume)**: the start day is suspended, the resumption day is a working day again. A candidate date inside a window moves to the resumption date (and is checked again from there); inside a window without a resumption the gate stays locked. Both the effective and the approval dates are kept on the record (`cc_suspension_windows` flags a retroactive window). Drafts and rejected requests never count. The Master formula above stays the comparison value of the parallel run.
+**Owner answer Q180 (2026-11-04), built in migration 0052:** Workspace uses the **effective** dates, not the approval dates: the suspension starts on `suspension_start` and ends on the `resumption_date` of the first approved (or applied) resumption whose effective date is later; each falls back to its approval date when the effective date is empty. The window is **[start, resume)**: the start day is suspended, the resumption day is a working day again. A candidate date inside a window moves to the resumption date (and is checked again from there); inside a window without a resumption the gate stays locked. Both the effective and the approval dates are kept on the record (`cc_suspension_windows` flags a retroactive window). Drafts and rejected requests never count. The Master formula above stays the comparison value.
 - A suspension approved after the gate opened does not move that gate. It sets Overall Status to On Hold (§2.4), and the next gate is evaluated against it when that gate's candidate date arrives.
 - SLA during a suspension: the SLA counter stops in the contractor scorecard only. It keeps running in project KPIs. (BP §03)
   - ASSUMPTION: suspended working days are the working days between an approved Suspension and the next approved Resumption, and they are subtracted from the contractor-attributed delay (§8).
@@ -85,7 +88,7 @@ The first rule that matches applies:
 A cancelled site leaves the execution scope and the weights. It stays in the dismantle pages, and dismantle opens for it if work was done or equipment was installed (BP §03).
 
 ## 3. SLA working-day calendar
-- **Working days:** the weekend is Friday and Saturday (NETWORKDAYS.INTL weekend code 7). Holidays come from the Holidays table (Setting "Public Holidays", Date and Holiday columns). (CLAUDE.md; D13; D73; SLA sheet row 1)
+- **Working days:** the weekend is Friday and Saturday (NETWORKDAYS.INTL weekend code 7). Holidays come from the Holidays table (Setting "Public Holidays", Date and Holiday columns). (owner-answers-2026-11-04.md; D13; D73; SLA sheet row 1)
 - **Duration** (SLA sheet formulas):
   - If end < start, duration = −NETWORKDAYS.INTL(end+1, start, 7, Holidays). A negative value raises an alert (DQ10).
   - If end = start, duration = 0.
@@ -100,7 +103,7 @@ A cancelled site leaves the execution scope and the weights. It stays in the dis
 - **Tentative holidays (owner decision D4b, 2026-11-04):** they count as holidays now; the due dates whose SLA period contains one carry a "tentative date" badge (`SlaInfo.tentative_holidays`, `due_date_tentative`) and are corrected when the date is confirmed. Until the official calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data C-1) the calendar screen shows a banner.
 - **The official calendar is confirmed again every year (technical decision Q245, 2026-11-04):** the setting `calendar.official_confirmed` resets to false when a new year begins (1 January, business time zone, `calc.timezone`): the daily job resets a confirmation made in an earlier year (job `calendar_year_reset`, audit action `calendar_official_confirmed_reset`), so the "calendar not confirmed" banner returns until a System Admin confirms the new year's dates. **The confirmation is made in Settings, Work calendar (technical decision Q440, migration 0072, contract 0.14.2):** a System Admin, or a delegate of `settings` edit for all regions, confirms or withdraws it with a reason (If-Match, audited as `calendar_official_confirmed` / `calendar_official_unconfirmed`); it is refused while the current or the next year has no holiday or still has a tentative one; the screen shows who confirmed it and when.
 - **Start event `A|B` (owner answer Q2):** the first of the codes whose task is not N/A on the site. D-1 starts at `MS4|MS1`: the Site RFI where it applies, Site Release where it is N/A. A missing start date is a data gap: the clock waits, it never starts today. D-1 is not measured for Hot / Cold Swap (scenario rule `sla_not_measured`).
-- **End events (owner answers Q13, Q136):** the actual date of the task, or `gecol.installation_finish`, `hlc.installation_date`, `hlc.in_service_date` (C-4 after the parallel run, under a new rule-set version) and `task.layout_submitted_date` (the Layout Submitted Date of B6, never filled from another date). The Master's B-6 AR → AR is kept as an inherited, Master-compatible value only (`sla_master_columns.inherited`).
+- **End events (owner answers Q13, Q136):** the actual date of the task, or `gecol.installation_finish`, `hlc.installation_date`, `hlc.in_service_date` (C-4 once the Master is retired, under a new rule-set version) and `task.layout_submitted_date` (the Layout Submitted Date of B6, never filled from another date). The Master's B-6 AR → AR is kept as an inherited, Master-compatible value only (`sla_master_columns.inherited`).
 - **Pending SLA Confirmation (owner answer Q135):** a rule may carry `pending_confirmation` (C-3 keeps 0 / 1 working day as an inherited value); such rules are left out of the scorecard and the penalties. Built in migration 0068 (technical decision Q393): a late task whose rule is pending is left out of `delay.scorecard` (its days stay in the total delay and in the items; `scorecard_excluded_working_days` says how much), and the task keeps its colour.
 - **45 SLA columns (owner answer Q14):** the SLA sheet columns D:AV map to task codes in `sla_master_columns`; B-10a and B-10b are both B10, split by the Master O value RT / GF.
 
@@ -128,7 +131,7 @@ From SLA sheet rows 3–7 and D39 planning links. The task code each one belongs
 | C-4 | HLC Request → Installation Date | 7–10 | HLC = Yes |
 | RFI | RFI Readiness → Site RFI | 1–1 | RFI applies |
 | E2E-B1 / B2 / B3 | PR (Outsourced) or PO / WO (In-House) → CW PAC | 11–23 / 22–38 / 38–62 | adaption only / RT tower / GF tower (D40) |
-| D-1 | **Site RFI date (MS4)** → TE Access | 3–5 | TE (CLAUDE.md overrides SLA sheet Y, which starts from Site Release) |
+| D-1 | **Site RFI date (MS4)** → TE Access | 3–5 | TE (owner-answers-2026-11-04.md overrides SLA sheet Y, which starts from Site Release) |
 | D-2 … D-4 | TE Access → Survey → DN Submitted → DN Approved | 1–2 each | TE |
 | B04 | DN Approved → TE Dispatch Complete | 0–1 | planning link |
 | D-5 | TE Dispatch Complete → TE MOS | 1–1 | TE (D59) |
@@ -146,7 +149,7 @@ From SLA sheet rows 3–7 and D39 planning links. The task code each one belongs
 | B06 | TE DLP End → TE FAC | 3–10 | planning link |
 | B07 | latest FAC / HOTO → Final Closure | 1–3 | planning link |
 
-- **D-1 start event (CLAUDE.md):** D-1 starts from the MS4 date, or MS1 where RFI is N/A.
+- **D-1 start event (owner-answers-2026-11-04.md):** D-1 starts from the MS4 date, or MS1 where RFI is N/A.
   - It does not start from the CA gate date, because CA itself waits for the Access - TE permit. Starting there would be circular.
   - D-1 is not measured for Hot / Cold Swap (BP §06).
 - **DLP is not an SLA** (BP §06; Master FA:FB, FF:FG):
@@ -159,7 +162,7 @@ The Delivery Scenario is Master Z: New Build, Expansion, Hot Swap, Cold Swap or 
 | Scenario | Rule | Source |
 |---|---|---|
 | New Build | All stages, each one subject to the scope flags. | BP §03 |
-| Expansion | Site Release keeps TSSR (A2) and LLD (A4) only, so A1, A3, A5 and the civil-aviation condition are N/A. PRE-CW and CW apply only when adaption work exists. Power-On and TX test apply only if new power or fiber is needed. TE through Final Closure all apply. Conditions come from AA:AF. | CLAUDE.md |
+| Expansion | Site Release keeps TSSR (A2) and LLD (A4) only, so A1, A3, A5 and the civil-aviation condition are N/A. PRE-CW and CW apply only when adaption work exists. Power-On and TX test apply only if new power or fiber is needed. TE through Final Closure all apply. Conditions come from AA:AF. | owner-answers-2026-11-04.md |
 | Cold Swap | Stages 1–3 follow the flags (usually N/A). RFI is N/A, so installation starts from Site Release. The new equipment is installed in parallel, then MOP (S-1), then window (S-2, S-4), then Cutover = On-Air. The legacy equipment is dismantled within 1 wd of On-Air (S-5; Legacy Dismantle Due DH = WORKDAY.INTL(DP, S-5 max)). Then Legacy Handover Date. | BP §03; Master DH |
 | Hot Swap | Same as Cold Swap, but dismantle, install and cutover all happen inside one window (S-1, S-2, S-3). | BP §03 |
 | Relocation | Same Site ID. Stages 1–3 are done in full at the new location. RFI applies at the new site. Dismantle at the old site comes first (TE RN, then TE DN). It is recorded in Change Control (Relocation). On approval, a snapshot of the whole site is taken. | BP §03, §05 |
@@ -172,7 +175,7 @@ The Delivery Scenario is Master Z: New Build, Expansion, Hot Swap, Cold Swap or 
   - A re-plan is a "Baseline Re-plan" row. Affected values carry a "changed by scope" flag.
 
 ## 5. Cluster rule
-Sources: CLAUDE.md; Master EM, EQ, ES; BP §03.
+Sources: owner-answers-2026-11-04.md; Master EM, EQ, ES; BP §03.
 - Each site's Cluster Optimization gate (EM) opens from its own TE PAC.
 - KPI Source Validation (EQ) is evaluated in this order:
   1. Cluster ID is blank: "Missing Cluster ID".
@@ -223,7 +226,7 @@ Calculation rules (BP §06):
 - **Out-of-scope work:** an item with no applicable units is dropped and its weight is redistributed inside its activity. An activity with no items is redistributed across the other activities.
 - **Overall result:** Actual = Σ activity weight × activity %. Planned uses the same weights on plan dates and is shown only when every weighted item has plan dates. SPI = Actual ÷ Planned. Plan Coverage = the share of weight whose plan dates are complete.
 - **Site filter:** the central items (1.3, 1.5, 3.2–3.10, 6.1, 6.6, 7.7, 8.1) are dropped and the weights redistributed. Pilot and NMS-I are counted by their Site ID.
-- **Admin overrides:** tasks closed by admin override are flagged or excluded in KPIs (CLAUDE.md).
+- **Admin overrides:** tasks closed by admin override are flagged or excluded in KPIs (owner-answers-2026-11-04.md).
   - ASSUMPTION: by default they are excluded from Project Status. A setting can include them with a flag.
 
 ### 6.1 Progress standards 0.15.269 (owner decisions 2026-11-27)
@@ -241,7 +244,7 @@ Calculation rules (BP §06):
 - Cross-site figures (project, region, cluster, filtered views) scale each site's done / applicable / planned sums by its coefficient, so a complex site counts more and a light site less. A site's own row is unchanged (the coefficient cancels).
 - The setting `dashboard.site_complexity_weighting` (default true) turns the weighting off and restores the previous unweighted figures exactly; the Project Status card reports whether it is on (`site_complexity_weighting`). A saved snapshot keeps the coefficients of its date.
 
-### 6.3 Final Closure KPI (separate, CLAUDE.md)
+### 6.3 Final Closure KPI (separate, owner-answers-2026-11-04.md)
 - **Sites closed** = active sites with FM valid.
 - **% closed** = sites closed ÷ base. ASSUMPTION: base = active sites with HOTO (EY) achieved. The alternative base, all active sites, is shown as a secondary figure.
 - **Pending CW FAC:** CW applies, CW PAC valid, FE empty. Age = working days from CW DLP End (FB) to today. Before FB the site counts as "Not due". ASSUMPTION: age measured from DLP End.
@@ -276,7 +279,7 @@ Need is computed per site, only for sites where TE applies.
 - **Quarantine and its exits (technical decision Q270, 2026-11-04):** a Faulty or Damaged return is held in quarantine, outside On Hand and Available (Q105). Three Warehouse documents take it out again, each with a reason and approved by L2 like any warehouse document: *repaired back to stock* (an ADJ: quarantine to available, adds to On Hand), *written off* (an ADJ: quarantine to gone) and *returned to supplier* (a DN to the vendor: quarantine to out). A pending exit holds its quantity, so the same units cannot leave twice; the stock and the serials move on the final approval. A serial-tracked item names one serial per unit, each still in quarantine.
 
 ## 8. Delay attribution (Workspace-only, v1). All formulas are ASSUMPTIONS for owner review.
-Sources: CLAUDE.md (each task shows its responsible external party; delays are attributed correctly); BP §09 (attribution periods); BP §14 (days above SLA attributed to the executor R; the Company AAT SE is never charged).
+Sources: owner-answers-2026-11-04.md (each task shows its responsible external party; delays are attributed correctly); BP §09 (attribution periods); BP §14 (days above SLA attributed to the executor R; the Company AAT SE is never charged).
 
 For a task instance with SLA max `M` and duration (or open age) `d`, in working days:
 1. **Overdue days** `O = max(0, d − M)`. A task with no SLA but with a baseline date: `O = working days from the baseline date to the actual date (or today)` (ASSUMPTION).
@@ -299,17 +302,17 @@ Source: BP §06 level 4. The factors are progress, baseline adherence, SLA adher
 | I Critical issues | 100 × (1 − sites with ≥ 1 open blocking item ÷ active sites). A blocking item is an open Issue linked to a gate, an open Major / Critical snag, an unreleased Hold point, or an open NCR (D54 "Blocking"). | 1/6 |
 
 - `Health = Σ (w_f × factor_f) ÷ Σ w_f`, summed over the factors that have data.
-- Tasks closed by admin override are excluded from S, D and F (CLAUDE.md).
+- Tasks closed by admin override are excluded from S, D and F (owner-answers-2026-11-04.md).
 - Values are kept in weekly snapshots (BP §06).
 
 ## 10. Approval and data rules shared by all modules
-- **Approval unit (CLAUDE.md):**
+- **Approval unit (owner-answers-2026-11-04.md):**
   - The unit of approval is the whole task: its dates and its documents.
   - The default flow is Entry → Review → Approve. The number of levels is configurable per stage.
   - "Submit for review" stays disabled until every mandatory slot is filled.
   - This supersedes BP §03, which allowed approval without the document.
-- **Rejection (CLAUDE.md):** a rejection goes back one level and must carry a note.
-- **Self-skip (CLAUDE.md):** when the same person holds two consecutive levels, the second level is skipped and the skip is logged. BP §14 calls this "self-approval".
+- **Rejection (owner-answers-2026-11-04.md):** a rejection goes back one level and must carry a note.
+- **Self-skip (owner-answers-2026-11-04.md):** when the same person holds two consecutive levels, the second level is skipped and the skip is logged. BP §14 calls this "self-approval".
 - **Batch upload (BP §04):**
   - A cell that falls in a locked step is held "pending previous approval" and is released automatically once that approval exists.
   - Invalid rows are rejected with their sheet, row and column. Valid rows continue.
