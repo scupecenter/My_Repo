@@ -378,6 +378,8 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 
 - 2026-12-03 (DAY1-1 step 2, contract 0.15.4636): docs only - the system is the reference for the Master layout and the import templates, not an Excel file.
 - 2026-12-03 (DAY1-3, contract 0.15.4635): On-Air sites pulse on the map. 1 test file.
+- 2026-12-03 (links review gap 8, migration 4080, contract 0.15.4081): settings reference health. Read only function and GET /reports/settings-health, button in Settings > Data > Quality. Spec docs/plans/specs/settings-reference-health.md.
+
 - One-click grant (N-045G, web only, no migration, no contract change): the access requests panel has Grant View (only on a request that names a module): it adds View on that module to the one active profile the requester already holds, through the same profile PUT as Approve (step-up, reason, audit), then records the decision with that profile. A requester with no profile or several is told to use Approve. The unopenable-modules note has the same one click on its suggested profile. A profile is shared: everyone who holds it gets the View, and both dialogs say so. No permission evaluation change.
 | Field trips dots test uses dates from today | `apps/api/test/field-trips.test.ts` | The fixed trip dates made the test fail once they passed; no product change. |
 - 2026-12-04 (test-only fix, no migration): `field-trips.test.ts` plan-row dots test used a fixed trip window 2026-12-01..03; once the clock passed it, the waiting dots read red instead of yellow and every API job went red (seen on #1805, #2170, #2171 at ~00:23 EET). The shared helper now books 2027-12-01..03; the intentional past-window red test keeps its own 2026-11 dates. No behaviour change.
