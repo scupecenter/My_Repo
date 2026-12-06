@@ -75,7 +75,6 @@ async function setup(opts: { permit?: boolean; procurement?: 'none' | 'entry' | 
 
 /** Dates counted from today, so the plan-row dots do not turn red as the calendar moves past a fixed date. */
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-
 const trip = (c: Ctx, over: Record<string, unknown> = {}) =>
   c.admin.api.call('post', '/field-trips', {
     site_id: c.site.id,
