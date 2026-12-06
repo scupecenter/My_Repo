@@ -24,6 +24,7 @@ export function clientErrorRateKeys(userId: string, ip: string | null): { user: 
 export function sanitiseClientError(body: unknown): { message: string; route: string; stack: string } {
   const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
   const clip = (v: unknown, n: number): string =>
+    // eslint-disable-next-line no-control-regex
     typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').slice(0, n) : '';
   const route = clip(b.route, 200).split(/[?#]/)[0] ?? '';
   return { message: clip(b.message, 500), route, stack: clip(b.stack, 4000) };

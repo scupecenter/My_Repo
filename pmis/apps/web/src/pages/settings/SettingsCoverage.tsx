@@ -6,6 +6,7 @@ import { useRegisterBackendDoor, useSettingsCoverage, type BackendDoorInput } fr
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
 
 const EMPTY: BackendDoorInput = { door: '', kind: 'sql', ui_route: '', label_en: '', label_ar: '', reason: '' };
@@ -27,6 +28,8 @@ export function SettingsCoverage() {
   const [onlySql, setOnlySql] = useState(false);
   const [onlyNoUi, setOnlyNoUi] = useState(false);
   const [form, setForm] = useState<BackendDoorInput>(EMPTY);
+  // a half-typed backend door is an unsaved draft: leaving with it asks first (Decision 11)
+  useUnsavedGuard({ scope: 'inline', dirty: (Object.keys(EMPTY) as (keyof BackendDoorInput)[]).some((k) => form[k] !== EMPTY[k]), label: t('coverage.register') });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="coverage-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="coverage-loading" />;
   const d = q.data;
