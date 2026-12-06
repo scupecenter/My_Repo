@@ -172,7 +172,6 @@ export function DashboardSettings() {
       <ForecastWindow />
       <HealthBands />
       <SiteHealthWeights />
-      <SiteHealthWeights />
       <SettingsChangeLog scope="dashboard" />
 
       <fieldset
