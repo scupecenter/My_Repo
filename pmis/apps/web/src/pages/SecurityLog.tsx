@@ -14,7 +14,7 @@ import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLar
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { DateInput } from '@/components/DateInput';
-import { DataTable } from '@/components/DataTable';
+import { useVirtualRows } from '@/components/useVirtual';
 
 import { ExportMenu } from '@/components/RecordTools';
 
@@ -50,6 +50,7 @@ export function SecurityLog() {
   const [exporting, setExporting] = useState(false);
   const admin = isAdmin(me.data), canExport = admin || hasGrant(me.data, 'export');
   const items = q.data ?? [];
+  const vr = useVirtualRows(items.length);   // N-022: a long log renders only the rows near the viewport
   const ar = i18n.language === 'ar';
   const run = (log: 'audit' | 'security') => { setBig(null); verify.mutate(log, { onSuccess: (r) => setRes((x) => ({ ...x, [log]: r })), onError: (e) => (isTooLarge(e) ? setBig(log) : toast(errText(e, t), 'err')) }); };
   const doExport = () => { setExporting(true); exportSecurityLog(f).then(() => toast(t('seclog.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExporting(false)); };
@@ -73,29 +74,29 @@ export function SecurityLog() {
       </div>
       <div><UnifiedFilter screen="security-log" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         {adv && (q.data as { windowFull?: boolean } | undefined)?.windowFull && <p className="mt-1 text-xs text-mute" data-testid="seclog-filter-window">{t('logs.filter_window')}</p>}</div>
-      <div className="card overflow-x-auto">
-        <DataTable
-  headClass="border-b border-line bg-card2 text-mute"
-  bodyTestId="seclog-list"
-  rows={items}
-  rowKey={(e) => e.id}
-  rowClass="border-b border-line"
-  rowTestId={(e) => `seclog-row-${e.id}`}
-  thClass="p-2"
-  emptyRow={q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
-  cols={[
-    { id: 'c0', head: <>#</>, th: 'text-start', td: 'mono text-xs', cell: (e) => e.id },
-    { id: 'c1', head: t('seclog.at'), th: 'text-start', td: 'mono text-xs', tdAttrs: () => ({ dir: 'ltr' }), cell: (e) => new Date(e.at).toISOString().replace('T', ' ').slice(0, 19) },
-    { id: 'c2', head: t('seclog.event'), th: 'text-start', cell: (e) => t(`seclog.ev_${e.event}`) },
-    { id: 'c3', head: t('seclog.outcome'), th: 'text-start', cell: (e) => <span className={`chip ${TONE[e.outcome]}`}>{t(`seclog.outcome_${e.outcome}`)}</span> },
-    { id: 'c4', head: t('seclog.who'), th: 'text-start', cell: (e) => e.user ? <PersonTag name={e.user.display_name} employeeId={e.user.employee_id} /> : <span className="mono" dir="ltr" data-testid={`seclog-masked-${e.id}`}>{e.identifier_masked}</span> },
-    { id: 'c5', head: t('seclog.actor'), th: 'text-start', cell: (e) => e.actor && <PersonTag name={e.actor.display_name} employeeId={e.actor.employee_id} /> },
-    ...(admin ? [{ id: 'c6', head: <>IP</>, th: 'text-start', thAttrs: { 'data-testid': 'seclog-ip-col' }, td: 'mono text-xs', tdAttrs: (e) => ({ 'dir': "ltr", 'data-testid': `seclog-ip-${e.id}` }), cell: (e) => e.ip ?? '—' }] : []),
-    { id: 'c7', head: t('logs.c_device'), th: 'text-start', tdAttrs: (e) => ({ 'data-testid': `seclog-device-${e.id}` }), cell: (e) => <DeviceIcon device={deviceOf(e as SecurityLogEntryX)} /> },
-    { id: 'c8', head: t('logs.c_session'), th: 'text-start', td: 'mono text-xs', tdAttrs: () => ({ dir: 'ltr' }), cell: (e) => e.session_id ? e.session_id.slice(0, 8) : '—' },
-    { id: 'c9', head: t('seclog.request'), th: 'text-start', td: 'mono text-xs', tdAttrs: () => ({ dir: 'ltr' }), cell: (e) => e.request_id },
-  ]}
-/>
+      <div className={`card ${vr.on ? 'max-h-[70vh] overflow-auto' : 'overflow-x-auto'}`} onScroll={vr.onScroll} data-testid="seclog-scroller">
+        <table className="w-full text-sm">
+          <thead className={`border-b border-line bg-card2 text-mute ${vr.on ? 'sticky top-0 z-10' : ''}`}><tr>
+            <th className="p-2 text-start">#</th><th className="p-2 text-start">{t('seclog.at')}</th><th className="p-2 text-start">{t('seclog.event')}</th><th className="p-2 text-start">{t('seclog.outcome')}</th><th className="p-2 text-start">{t('seclog.who')}</th><th className="p-2 text-start">{t('seclog.actor')}</th>
+            {admin && <th className="p-2 text-start" data-testid="seclog-ip-col">IP</th>}<th className="p-2 text-start">{t('logs.c_device')}</th><th className="p-2 text-start">{t('logs.c_session')}</th><th className="p-2 text-start">{t('seclog.request')}</th>
+          </tr></thead>
+          <tbody data-testid="seclog-list">
+            {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={10} className="p-0" /></tr>}
+            {items.slice(vr.start, vr.end).map((e) => (
+              <tr key={e.id} style={vr.on ? { height: vr.rowH } : undefined} className="border-b border-line" data-testid={`seclog-row-${e.id}`}>
+                <td className="mono p-2 text-xs">{e.id}</td><td className="mono p-2 text-xs" dir="ltr">{new Date(e.at).toISOString().replace('T', ' ').slice(0, 19)}</td>
+                <td className="p-2">{t(`seclog.ev_${e.event}`)}</td><td className="p-2"><span className={`chip ${TONE[e.outcome]}`}>{t(`seclog.outcome_${e.outcome}`)}</span></td>
+                <td className="p-2">{e.user ? <PersonTag name={e.user.display_name} employeeId={e.user.employee_id} /> : <span className="mono" dir="ltr" data-testid={`seclog-masked-${e.id}`}>{e.identifier_masked}</span>}</td>
+                <td className="p-2">{e.actor && <PersonTag name={e.actor.display_name} employeeId={e.actor.employee_id} />}</td>
+                {admin && <td className="mono p-2 text-xs" dir="ltr" data-testid={`seclog-ip-${e.id}`}>{e.ip ?? '—'}</td>}
+                <td className="p-2" data-testid={`seclog-device-${e.id}`}><DeviceIcon device={deviceOf(e as SecurityLogEntryX)} /></td>
+                <td className="mono p-2 text-xs" dir="ltr">{e.session_id ? e.session_id.slice(0, 8) : '—'}</td>
+                <td className="mono p-2 text-xs" dir="ltr">{e.request_id}</td>
+              </tr>))}
+            {vr.padBottom > 0 && <tr aria-hidden="true" style={{ height: vr.padBottom }}><td colSpan={10} className="p-0" /></tr>}
+            {q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
+          </tbody>
+        </table>
       </div>
       <p className="text-xs text-mute" data-dir={ar ? 'rtl' : 'ltr'}>{t('seclog.audited_read')}</p>
     </div>
