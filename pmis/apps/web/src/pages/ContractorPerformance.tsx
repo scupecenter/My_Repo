@@ -41,7 +41,7 @@ export function ContractorPerformance() {
       {!q.data && <QueryFallback queries={[q]} testid="cr-perf-loading" />}
       {q.data && !q.data.items.length && <EmptyState testid="cr-perf-empty" title={t('contractorPerf.none')} hint={t('contractorPerf.none_hint')} />}
       {!!q.data?.items.length && (
-        <StandardTable<ContractorPerformanceRow> screen="contractor-performance" testid="cr-perf" cols={cols} rows={q.data.items} rowId={(r) => r.party_id} rowTestId={(r) => `perf-${r.name}`} exportName="contractor-performance" noun="items" />
+        <StandardTable<ContractorPerformanceRow> screen="contractor-performance" export={false} testid="cr-perf" cols={cols} rows={q.data.items} rowId={(r) => r.party_id} rowTestId={(r) => `perf-${r.name}`} exportName="contractor-performance" noun="items" />
       )}
     </section>
   );

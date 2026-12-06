@@ -193,7 +193,7 @@ export function Calendar() {
         {dlg?.kind === 'edit' && !dlg.h && <div className="mb-3">{dlgPanel}</div>}
         <label className="mb-2 block text-sm">{t('cal.inline_reason')}<input className="input mt-1 w-full font-normal" data-testid="cal-inline-reason" value={inlineReason} onChange={(e) => setInlineReason(e.target.value)} /></label>
         <p className="mb-2 text-xs text-mute">{t('cal.inline_hint')}</p>
-        <StandardTable<Holiday> screen="calendar-holidays" testid="cal" cols={cols} rows={list.data?.items ?? []} rowId={(h) => h.id} rowTestId={(h) => `holiday-${h.date}`}
+        <StandardTable<Holiday> screen="calendar-holidays" export={false} testid="cal" cols={cols} rows={list.data?.items ?? []} rowId={(h) => h.id} rowTestId={(h) => `holiday-${h.date}`}
           loading={list.isLoading} empty={t('cal.empty')} exportName={`holidays-${year}`} noun="items"
           rowExpand={(h) => (dlg && dlg.kind !== 'weekend' && dlg.h?.id === h.id ? <div data-testid={`holiday-inline-${h.date}`} className="border-b border-line p-2">{dlgPanel}</div> : null)} />
       </section>

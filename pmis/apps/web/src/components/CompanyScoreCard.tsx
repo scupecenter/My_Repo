@@ -29,7 +29,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
         {s.adjustment && <span className="text-sm text-mute">{s.adjustment.reason}</span>}
         {settings.data?.can_edit && <button className="btn ms-auto" data-testid="score-adjust" onClick={() => setOpen(true)}>{t('companyScore.adjust')}</button>}
       </div>
-      <StandardTable screen="company-score" testid="score-factors" cols={[
+      <StandardTable screen="company-score" export={false} testid="score-factors" cols={[
         { id: 'factor', label: t('companyScore.factor'), w: 220, pinned: true, text: (f) => { const l = s.factors.find((x) => x.factor === f); return (FACTORS as readonly string[]).includes(f) ? t(`companyScore.f_${f}`) : ((i18n.language === 'ar' ? l?.label_ar : l?.label_en) ?? f); }, cell: (f) => { const l = s.factors.find((x) => x.factor === f); return (FACTORS as readonly string[]).includes(f) ? t(`companyScore.f_${f}`) : <>{(i18n.language === 'ar' ? l?.label_ar : l?.label_en) ?? f} <span className="chip bg-card2">{t('companyScore.custom_badge')}</span></>; } },
         { id: 'value', label: t('companyScore.value'), w: 160, text: (f) => { const l = s.factors.find((x) => x.factor === f); return l?.value === null || !l ? t('companyScore.no_data') : String(l.value); }, cell: (f) => { const l = s.factors.find((x) => x.factor === f); return <span className={`chip ${tone(l?.value ?? null)}`}>{l?.value === null || !l ? t('companyScore.no_data') : l.value}</span>; } },
         { id: 'weight', label: t('companyScore.weight'), w: 120, text: (f) => { const l = s.factors.find((x) => x.factor === f); return l && l.value !== null ? `${l.used_weight}%` : '-'; }, cell: (f) => { const l = s.factors.find((x) => x.factor === f); return l && l.value !== null ? `${l.used_weight}%` : '—'; } },
@@ -55,7 +55,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
 }
 
 export function CompanyScoreCard({ partyId }: { partyId: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const q = useCompanyScore(partyId);
   if (q.error instanceof ApiError && q.error.status === 403) return null;
   return (

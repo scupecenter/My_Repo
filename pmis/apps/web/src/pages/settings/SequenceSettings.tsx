@@ -28,7 +28,7 @@ export function SequenceSettings() {
     <section className="card space-y-3 p-4" data-testid="page-sequence">
       <h2 className="flex items-center gap-2 font-bold"><Lock size={18} aria-hidden />{t('studio.seq_title')}</h2>
       <p className="text-sm text-mute">{t('studio.seq_note')}</p>
-      <StandardTable<V> screen="sequence-settings" testid="seq-versions" cols={cols} rows={items} rowId={(v) => String(v.version)} rowTestId={(v) => `seq-row-${v.version}`}
+      <StandardTable<V> screen="sequence-settings" export={false} testid="seq-versions" cols={cols} rows={items} rowId={(v) => String(v.version)} rowTestId={(v) => `seq-row-${v.version}`}
         empty={t('tstd.empty')} exportName="sequence-settings" noun="items" />
       <ul className="space-y-1 text-sm">
         <li><Link className="underline" to="/admin/settings/workflow/editor" data-testid="seq-link-editor">{t('studio.seq_edit')}</Link></li>

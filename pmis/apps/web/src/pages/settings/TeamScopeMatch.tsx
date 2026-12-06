@@ -70,7 +70,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
       <p className="text-sm text-mute">{t('scopeMatch.note')}</p>
       {!editable && <p className="chip bg-card2 text-xs" data-testid="tsm-readonly">{t('scopeMatch.read_only')}</p>}
       <p className="mono text-xs text-mute" data-testid="tsm-version">{t('scopeMatch.version', { version: q.data?.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
-      <StandardTable screen="team-scope-match" testid="tsm-grid" ariaLabel={t('scopeMatch.title')} noun="items" exportName="team-scope-match"
+      <StandardTable screen="team-scope-match" export={false} testid="tsm-grid" ariaLabel={t('scopeMatch.title')} noun="items" exportName="team-scope-match"
         headTestId={(id) => (id.startsWith('g:') ? `tsm-group-col-${id.slice(2)}` : id.startsWith('c:') ? `tsm-col-${id.slice(2)}` : undefined)}
         cols={[
           { id: 'scope', label: t('scopeMatch.scope'), w: 200, pinned: true, multi: true, text: (s: Row) => s.scope,

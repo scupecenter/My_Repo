@@ -13,20 +13,20 @@ describe('Ctrl+Z undoes the last register edit (same 8-second undo as the toast)
     renderApp(<Routed />, { route: '/registers/procurement?view=grid' });
     const grid = await screen.findByTestId('register-grid');
     const row = await waitFor(() => {
-      const r = grid.querySelector('tr[data-state="entry"]');
+      const r = grid.querySelector('[role="row"][data-state="entry"]');
       if (!r) throw new Error('no editable row');
       return r as HTMLElement;
     });
-    const col = () => row.querySelector('td[data-col="f:po_wo_no"]') as HTMLElement;
+    const col = () => row.querySelector('[data-col="f:po_wo_no"]') as HTMLElement;
     const old = col().textContent;
     const u = userEvent.setup();
-    await u.click(col());
+    await u.click((col().querySelector('[data-editable]') ?? col()) as HTMLElement);
     const input = within(await screen.findByTestId('grid-edit-po_wo_no')).getByRole('textbox');
     await u.clear(input);
     await u.type(input, 'WO-CTRLZ-1{Enter}');
     await waitFor(() => expect(col()).toHaveTextContent('WO-CTRLZ-1'));
     // inside a text field Ctrl+Z is the field's own: the undo does not run
-    await u.click(col());
+    await u.click((col().querySelector('[data-editable]') ?? col()) as HTMLElement);
     const again = within(await screen.findByTestId('grid-edit-po_wo_no')).getByRole('textbox');
     again.focus();
     await u.keyboard('{Control>}z{/Control}');
@@ -46,14 +46,14 @@ describe('N-080: the change-history panel (last 10 changes with revert)', () => 
     renderApp(<Routed />, { route: '/registers/procurement?view=grid' });
     const grid = await screen.findByTestId('register-grid');
     const row = await waitFor(() => {
-      const r = grid.querySelector('tr[data-state="entry"]');
+      const r = grid.querySelector('[role="row"][data-state="entry"]');
       if (!r) throw new Error('no editable row');
       return r as HTMLElement;
     });
-    const col = () => row.querySelector('td[data-col="f:po_wo_no"]') as HTMLElement;
+    const col = () => row.querySelector('[data-col="f:po_wo_no"]') as HTMLElement;
     const old = col().textContent;
     const u = userEvent.setup();
-    await u.click(col());
+    await u.click((col().querySelector('[data-editable]') ?? col()) as HTMLElement);
     const input = within(await screen.findByTestId('grid-edit-po_wo_no')).getByRole('textbox');
     await u.clear(input);
     await u.type(input, 'WO-HIST-1{Enter}');

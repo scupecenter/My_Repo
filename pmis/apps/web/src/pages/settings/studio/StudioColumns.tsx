@@ -48,7 +48,7 @@ export function TaskColumnsCard({ c, code }: { c: Ctx; code: string }) {
       {q.isLoading && <p className="text-sm text-mute" data-testid="studio-col-loading">{t('studio.columns.loading')}</p>}
       {q.isError && <p role="alert" className="text-sm text-lateInk" data-testid="studio-col-error">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && (
-        <StandardTable<ColumnAdmin> screen="studio-task-columns" testid="studio-col-table" ariaLabel={t('studio.columns.table_aria', { code })} cols={[
+        <StandardTable<ColumnAdmin> screen="studio-task-columns" export={false} testid="studio-col-table" ariaLabel={t('studio.columns.table_aria', { code })} cols={[
           { id: 'col', label: t('studio.columns.col'), w: 70, pinned: true, text: (col) => col.letter, cell: (col) => <span className="font-mono" dir="ltr" data-testid={`studio-col-letter-${col.letter}`}>{col.letter}</span> },
           { id: 'name', label: t('studio.columns.name'), w: 230, multi: true, text: (col) => colName(col, ar), cell: (col) => (
             <>

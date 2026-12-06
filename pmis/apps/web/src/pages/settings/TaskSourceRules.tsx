@@ -53,7 +53,7 @@ export function TaskSourceRules() {
     <section className="card space-y-3 p-4" data-testid="page-task-source-rules">
       <h2 className="font-bold">{t('taskSrc.title')}</h2>
       <p className="text-sm text-mute">{t('taskSrc.note')}</p>
-      <StandardTable<TaskSourceRule> screen="task-source-rules" testid="tsr" cols={cols} rows={list} rowId={(x) => key(x)} rowTestId={(x) => `tsr-row-${key(x)}`}
+      <StandardTable<TaskSourceRule> screen="task-source-rules" export={false} testid="tsr" cols={cols} rows={list} rowId={(x) => key(x)} rowTestId={(x) => `tsr-row-${key(x)}`}
         empty={t('tstd.empty')} exportName="task-source-rules" noun="items" />
       {can && (
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('taskSrc.add_title')}>

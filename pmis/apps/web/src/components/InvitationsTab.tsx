@@ -43,7 +43,7 @@ export function InvitationsTab() {
   ];
   return (
     <div data-testid="invitations-tab">
-      <StandardTable<UserInvitation> screen="invitations" testid="invitations" cols={cols} rows={items} rowId={(i) => i.id} rowTestId={(i) => `invitation-row-${i.email}`}
+      <StandardTable<UserInvitation> screen="invitations" export={false} testid="invitations" cols={cols} rows={items} rowId={(i) => i.id} rowTestId={(i) => `invitation-row-${i.email}`}
         query={f.q} onQuery={(v) => setF({ ...f, q: v })} searchTestId="invitations-search" empty={t('invite.empty')} exportName="invitations" noun="items"
         extra={<select className="input w-auto" data-testid="invitations-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
           <option value="">{t('users.all_statuses')}</option>

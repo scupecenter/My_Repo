@@ -66,7 +66,7 @@ export function AnnouncementResults() {
         <span className="flex-1" />
         <button className="btn" data-testid="ann-export" disabled={busy} onClick={() => { setBusy(true); exportAnnouncement(id).then((n) => toast(t('ann.exported', { name: n })), (e) => toast(errText(e, t), 'err')).finally(() => setBusy(false)); }}><Download size={16} />{t('ann.export')}</button>
       </div>
-      <StandardTable<AnnResp> screen="announcement-responses" testid="annr" cols={cols} rows={items} rowId={(r) => String(r.user.id)} rowTestId={(r) => `ann-resp-${r.user.employee_id ?? r.user.id}`}
+      <StandardTable<AnnResp> screen="announcement-responses" testid="annr" export={false} cols={cols} rows={items} rowId={(r) => String(r.user.id)} rowTestId={(r) => `ann-resp-${r.user.employee_id ?? r.user.id}`}
         loading={rows.isLoading} empty={t('ann.no_rows')} exportName="announcement-responses" noun="items" hasMore={!!rows.hasNextPage} loadingMore={rows.isFetchingNextPage} onMore={() => void rows.fetchNextPage()} />
     </div>
   );

@@ -200,7 +200,7 @@ function RegisterColumnsOf() {
             <label className="flex-1">{t('regcols.inline_reason')}<input className="input w-full" data-testid="regcols-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></label>
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
-          <StandardTable screen={`register-columns-${key}`} testid="regcols-table" ariaLabel={t('regcols.title')} noun="items" loading={scr.isLoading} exportName="register-columns"
+          <StandardTable export={false} screen={`register-columns-${key}`} testid="regcols-table" ariaLabel={t('regcols.title')} noun="items" loading={scr.isLoading} exportName="register-columns"
             rowTestId={(c) => `regcols-row-${c.code}`}
             rowClass={(c) => `${c.is_active ? '' : 'opacity-60'} ${drag === c.code ? 'bg-hover' : ''}`}
             rowHandlers={(c) => ({ onDragOver: (e) => { if (drag) e.preventDefault(); }, onDrop: () => dropOn(c.code), onDragEnd: () => setDrag(null) })}
@@ -236,7 +236,7 @@ function RegisterColumnsOf() {
                       </span>
                     ); })()}
                 </span> },
-              { id: 'prefill', label: t('regcols.prefill_from_last'), w: 130, action: true, text: (c) => ((c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_on') : ''),
+              { id: 'prefill', label: t('regcols.prefill_from_last'), w: 150, action: true, text: (c) => ((c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_on') : ''),
                 cell: (c) => <span data-testid={`regcols-prefill-${c.code}`}>
                   <span className="inline-flex items-center gap-1">
                     <span className={(c as { prefill_from_last?: boolean }).prefill_from_last ? '' : 'text-mute'}>{(c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_on') : '—'}</span>

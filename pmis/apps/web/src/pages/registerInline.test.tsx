@@ -40,11 +40,11 @@ describe('Inline cell edit in the grid (F16)', () => {
     renderApp(<Routed />, { route: '/registers/procurement?view=grid' });
     const grid = await screen.findByTestId('register-grid');
     const row = await waitFor(() => {
-      const r = grid.querySelector('tr[data-state="entry"]');
+      const r = grid.querySelector('[role="row"][data-state="entry"]');
       if (!r) throw new Error('no editable row');
       return r as HTMLElement;
     });
-    const cell = row.querySelector('td[data-col="f:po_wo_no"]') as HTMLElement;
+    const cell = row.querySelector('[data-col="f:po_wo_no"] [data-editable]') as HTMLElement;
     expect(cell).toHaveAttribute('data-editable', 'true');
     const u = userEvent.setup();
     await u.click(cell);
@@ -52,7 +52,7 @@ describe('Inline cell edit in the grid (F16)', () => {
     const input = within(editor).getByRole('textbox');
     await u.clear(input);
     await u.type(input, 'WO-EDIT-9{Enter}');
-    await waitFor(() => expect(row.querySelector('td[data-col="f:po_wo_no"]')).toHaveTextContent('WO-EDIT-9'));
+    await waitFor(() => expect(row.querySelector('[data-col="f:po_wo_no"]')).toHaveTextContent('WO-EDIT-9'));
     expect(screen.queryByTestId('grid-edit-po_wo_no')).toBeNull();
   });
 
@@ -61,10 +61,10 @@ describe('Inline cell edit in the grid (F16)', () => {
     renderApp(<Routed />, { route: '/registers/procurement?view=grid' });
     const grid = await screen.findByTestId('register-grid');
     const row = await waitFor(() => {
-      const r = grid.querySelector('tr[data-state="approved"]');
+      const r = grid.querySelector('[role="row"][data-state="approved"]');
       if (!r) throw new Error('no approved row');
       return r as HTMLElement;
     });
-    expect(row.querySelector('td[data-col="f:po_wo_no"]')).not.toHaveAttribute('data-editable');
+    expect(row.querySelector('[data-col="f:po_wo_no"] [data-editable]')).toBeNull();
   });
 });

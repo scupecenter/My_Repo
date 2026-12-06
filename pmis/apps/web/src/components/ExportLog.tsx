@@ -48,7 +48,7 @@ export function ExportLog({ canSchedule }: { canSchedule: boolean }) {
         {canSchedule && <Link className="btn ms-auto px-2 py-1 text-xs" to="/admin/settings/data/export" data-testid="exlog-schedule-link">{t('exlog.schedule')}</Link>}
       </div>
       <p className="mb-2 text-sm text-mute">{t('exlog.hint')}</p>
-      <StandardTable<MasterExport> screen="export-log" testid="exlog" cols={cols} rows={rows} rowId={(e) => e.id} rowTestId={(e) => `exlog-row-${e.id}`} rowAttrs={(e) => ({ 'data-status': e.status })}
+      <StandardTable<MasterExport> screen="export-log" export={false} testid="exlog" cols={cols} rows={rows} rowId={(e) => e.id} rowTestId={(e) => `exlog-row-${e.id}`} rowAttrs={(e) => ({ 'data-status': e.status })}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('export.none')} exportName="exports" noun="items" />
     </section>
   );

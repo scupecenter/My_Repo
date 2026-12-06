@@ -36,7 +36,7 @@ export function IssueTaskMap() {
   const open = (r: IssueTaskMapItem) => { setCat(r.category ?? 'Other'); setRsn(r.blocker_reason ?? r.reason ?? ''); setActive(r.is_active ?? true); setWhy(''); setDlg(r); };
   const cols: StdCol<IssueTaskMapItem>[] = [
     { id: 'task', label: t('issueMap.col_task'), w: 240, pinned: true, text: (r) => `${r.task_code} ${r.name_en}`, cell: (r) => <><span className="font-mono">{r.task_code}</span> {r.name_en}</> },
-    { id: 'stage', label: t('issueMap.col_stage'), w: 110, text: (r) => r.stage_code, cell: (r) => r.stage_code },
+    { id: 'stage', label: t('issueMap.col_stage'), w: 110, text: (r) => r.stage_code ?? "", cell: (r) => r.stage_code },
     { id: 'category', label: t('issueMap.col_category'), w: 170, text: (r) => (r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified')), cell: (r) => (r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified')) },
     { id: 'reason', label: t('issueMap.col_reason'), w: 170, text: (r) => (r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : ''), cell: (r) => (r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : '') },
     { id: 'act', label: '', w: 100, action: true, text: () => '', cell: (r) => <button className="btn" data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</button> },
@@ -55,7 +55,7 @@ export function IssueTaskMap() {
       <p role="status" className={`chip ${d.counts.not_classified > 0 ? 'bg-waitBg text-waitInk' : 'bg-doneBg text-doneInk'}`} data-testid="issue-map-banner" data-unclassified={d.counts.not_classified}>
         {d.counts.not_classified > 0 ? t('issueMap.banner_unclassified', { n: d.counts.not_classified }) : t('issueMap.banner_ok')}
       </p>
-      <StandardTable<IssueTaskMapItem> screen="issue-task-map" testid="itm" cols={cols} rows={d.items} rowId={(r) => r.task_code} rowTestId={(r) => `issue-map-${r.task_code}`}
+      <StandardTable<IssueTaskMapItem> screen="issue-task-map" export={false} testid="itm" cols={cols} rows={d.items} rowId={(r) => r.task_code} rowTestId={(r) => `issue-map-${r.task_code}`}
         rowAttrs={(r) => ({ 'data-active': String(r.is_active) })}
         empty={t('tstd.empty')} exportName="issue-task-map" noun="items" />
       {dlg && (

@@ -60,7 +60,7 @@ export function ItemColumns() {
             <label className="flex-1">{t('itemcols.inline_reason')}<input className="input w-full" data-testid="item-col-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></label>
             <p className="text-xs text-mute">{t('itemcols.inline_hint')}</p>
           </div>
-          <StandardTable<ItemColumn> screen="item-columns" testid="itemc" cols={stdCols} rows={cols}
+          <StandardTable<ItemColumn> screen="item-columns" export={false} testid="itemc" cols={stdCols} rows={cols}
             rowId={(c) => c.code} rowTestId={(c) => `item-col-${c.code}`}
             empty={t('itemcols.empty')} exportName="item-columns" noun="items" />
         </div>

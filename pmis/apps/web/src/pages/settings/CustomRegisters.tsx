@@ -68,7 +68,7 @@ export function CustomRegisters() {
         </button>
       </div>
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : (
-        <StandardTable<CustomRegister> screen="custom-registers" testid="custreg" cols={cols} rows={items} rowId={(r) => r.register_key} rowTestId={(r) => `custreg-row-${r.register_key}`}
+        <StandardTable<CustomRegister> screen="custom-registers" export={false} testid="custreg" cols={cols} rows={items} rowId={(r) => r.register_key} rowTestId={(r) => `custreg-row-${r.register_key}`}
           empty={t('custreg.empty')} exportName="custom-registers" noun="items" />
       )}
 

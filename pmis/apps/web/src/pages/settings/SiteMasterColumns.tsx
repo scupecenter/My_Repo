@@ -66,7 +66,7 @@ export function SiteMasterColumns() {
       <p className="mb-3 text-sm text-mute" data-testid="siteMasterCols-studio-note">
         {t('siteMasterCols.studio_note')} <Link to="/admin/settings/workflow/editor" className="text-accentText underline" data-testid="siteMasterCols-studio-link">{t('siteMasterCols.studio_link')}</Link>
       </p>
-      <StandardTable<MasterCol> screen="site-master-columns" testid="siteMasterCols" ariaLabel={t('siteMasterCols.title')} cols={cols} rows={columns}
+      <StandardTable<MasterCol> screen="site-master-columns" export={false} testid="siteMasterCols" ariaLabel={t('siteMasterCols.title')} cols={cols} rows={columns}
         rowId={(c) => String(c.ord)} rowTestId={(c) => `siteMasterCols-row-${c.letter}`} exportName="site-master-columns" noun="items" />
       <FormDialog inline
         open={edit !== null}

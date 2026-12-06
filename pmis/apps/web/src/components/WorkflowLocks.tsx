@@ -72,7 +72,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
         {canManage && anyOpen && <button type="button" className="btn px-2 py-1 text-xs" data-testid="import-sites-lock-all" onClick={() => setLock(true)}><Lock size={14} />{t('locks.lock_all')}</button>}
       </div>
       {q.isLoading ? <p className="text-mute">{t('common.loading')}</p> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
-        <StandardTable screen="import-sites" testid="import-sites-tbl" cols={[
+        <StandardTable screen="import-sites" export={false} testid="import-sites-tbl" cols={[
           { id: 'code', label: t('sites.code'), w: 110, pinned: true, text: (s) => s.site_code, cell: (s) => <Link className="mono text-link" to={`/sites/${s.site_id}`}>{s.site_code}</Link> },
           { id: 'status', label: t('sites.status'), w: 110, text: (s) => t(`status.${s.overall_status}`), cell: (s) => t(`status.${s.overall_status}`) },
           { id: 'stream', label: t('locks.stream'), w: 100, text: (s) => s.current_stream ?? '', cell: (s) => s.current_stream ?? '—' },

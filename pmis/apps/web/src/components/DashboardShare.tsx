@@ -145,7 +145,7 @@ export function ShareLinksCard() {
       {links.isLoading && <p data-testid="dsettings-shares-loading">{t('common.loading')}</p>}
       {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
       {links.data && links.data.length > 0 && (
-        <StandardTable screen="dashboard-shares" testid="dsettings-shares-table" cols={[
+        <StandardTable screen="dashboard-shares" export={false} testid="dsettings-shares-table" cols={[
           { id: 'label', label: t('dashshare.col_label'), w: 180, pinned: true, text: (l) => l.label || t('dashshare.untitled'), cell: (l) => l.label || t('dashshare.untitled') },
           { id: 'by', label: t('dashshare.col_by'), w: 140, text: (l) => l.created_by_name ?? '', cell: (l) => l.created_by_name ?? '' },
           { id: 'created', label: t('dashshare.col_created'), w: 150, text: (l) => fmt(l.created_at, locale), cell: (l) => <span dir="ltr">{fmt(l.created_at, locale)}</span> },
