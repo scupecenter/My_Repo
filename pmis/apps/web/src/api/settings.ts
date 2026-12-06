@@ -798,6 +798,20 @@ export const useSetReminderDays = () => {
   });
 }; 
 
+// U-12 (contract 0.15.3950): the Rules registry, read only.
+export type RulesCatalogue = import('./schema').components['schemas']['RulesCatalogueResponse'];
+export type RuleItem = import('./schema').components['schemas']['RuleItem'];
+export type RuleKind = import('./schema').components['schemas']['RuleKind'];
+export type RuleFires = import('./schema').components['schemas']['RuleFiresResponse'];
+export const useRulesCatalogue = (kind: string, q: string) => useQuery({
+  queryKey: ['rulesCatalogue', kind, q],
+  queryFn: () => api.get<RulesCatalogue>('/settings/rules-catalogue', { query: { ...(kind ? { kind } : {}), ...(q ? { q } : {}), limit: 500 } }),
+});
+export const useRuleFires = (kind: string | null, id: string | null) => useQuery({
+  queryKey: ['rulesCatalogue', 'fires', kind, id],
+  enabled: !!kind && !!id,
+  queryFn: () => api.get<RuleFires>(`/settings/rules-catalogue/${kind}/${id}/fires`),
+});
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
 export const useSetCalendarEngine = () => {

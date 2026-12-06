@@ -233,6 +233,8 @@ import { SettingsScreensController } from './settings/settings-screens.controlle
 import { SettingsScreensService } from './settings/settings-screens.service';
 import { AlertRulesController } from './settings/alert-rules.controller';
 import { AlertRulesService } from './settings/alert-rules.service';
+import { RulesCatalogueController } from './settings/rules-catalogue.controller';
+import { RulesCatalogueService } from './settings/rules-catalogue.service';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';
@@ -366,6 +368,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
+      RulesCatalogueController, U,
       PartialCreditController, // 0.15.269 progress standards
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -436,6 +439,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      RulesCatalogueService, U,
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
