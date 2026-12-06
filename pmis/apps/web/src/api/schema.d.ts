@@ -23437,7 +23437,6 @@ export interface components {
             my_day: components["schemas"]["UiMyDay"];
             field_first: components["schemas"]["UiFieldFirst"];
             loading: components["schemas"]["UiLoading"];
-
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -23464,7 +23463,6 @@ export interface components {
             my_day?: components["schemas"]["UiMyDay"];
             field_first?: components["schemas"]["UiFieldFirst"];
             loading?: components["schemas"]["UiLoading"];
-
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
