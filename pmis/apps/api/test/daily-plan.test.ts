@@ -125,7 +125,7 @@ describe('pre-fill from system data', () => {
     expect(r).toBeTruthy();
     expect(r.origin).toBe('auto');
     expect(r.values).toMatchObject({
-      site_code: s1.code, tower_owner: 'Tower Co (synthetic)', owner_id: `OWN-${s1.code}`, latitude: '32.100000', longitude: '20.050000', region: 'GM',
+      site_code: s1.code, tower_owner: 'Tower Co (synthetic)', owner_id: `OWN-${s1.code}`, latitude: '32.100000', longitude: '20.050000', region: 'Region 6',
       site_type: 'Greenfield', sow: 'New Build: Tower Erection, TE Full Scope', contractor: partyName, aat_se: seName, access_valid: 'Yes (to 2025-07-15)',
     });
     expect(r.values.planned_work.split('\n')).toHaveLength(3); // B5, B6 and the field work of the order
