@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useImpactPreview } from '@/api/settingImpact';
+import { useImpactPreview, type ExpiryRadarImpactPreview, type HealthBandsImpactPreview } from '@/api/settingImpact';
 import type { ContractorImpactPreview, IdleImpactPreview, WipImpactPreview } from '@/api/types';
 
 /**
@@ -66,6 +66,55 @@ export function ContractorImpact({ thresholds }: { thresholds: Record<string, un
         </ul>
       )}
       <p className="text-xs text-mute">{t('impact.note')}</p>
+    </div>
+  );
+}
+
+export function HealthBandsImpact({ green, amber }: { green: number; amber: number }) {
+  const { t, i18n } = useTranslation();
+  const q = useImpactPreview<HealthBandsImpactPreview>('dashboard.health_bands', { green, amber });
+  if (q.isPending) return <p className="text-sm text-mute" role="status" data-testid="impact-loading">{t('impact.loading')}</p>;
+  if (q.isError || !q.data) return <p className="text-sm text-mute" data-testid="impact-unavailable">{t('impact.unavailable')}</p>;
+  const d = q.data;
+  const band = (b: string) => t(`impact.band_${b}`, { defaultValue: b });
+  const name = (s: HealthBandsImpactPreview['samples'][number]) => (i18n.language === 'ar' && s.name_ar) || s.name_en || String(s.region_id);
+  return (
+    <div className="space-y-1 rounded border border-line p-3 text-sm" data-testid="impact-bands">
+      <h3 className="font-semibold">{t('impact.title')}</h3>
+      {d.snapshot_date === null ? <p data-testid="impact-bands-none">{t('impact.bands_none')}</p> : (
+        <>
+          <p data-testid="impact-bands-summary">{t('impact.bands_summary', { date: d.snapshot_date, regions: d.regions, green: d.after.green, amber: d.after.amber, red: d.after.red })}</p>
+          <p data-testid="impact-bands-change">{t('impact.bands_change', { changed: d.changed, green: d.now.green, amber: d.now.amber, red: d.now.red })}</p>
+          {d.global && <p data-testid="impact-bands-global">{t('impact.bands_global', { score: d.global.score, from: band(d.global.from), to: band(d.global.to) })}</p>}
+          {d.samples.length > 0 && (
+            <ul className="list-disc ps-5" data-testid="impact-bands-samples">
+              {d.samples.map((x) => <li key={x.region_id}><bdi>{name(x)}</bdi> ({x.score}): {band(x.from)} → {band(x.to)}</li>)}
+            </ul>
+          )}
+        </>
+      )}
+      <p className="text-xs text-mute">{t('impact.bands_note')}</p>
+    </div>
+  );
+}
+
+export function ExpiryRadarImpact({ enabled, registers }: { enabled: boolean; registers: unknown[] }) {
+  const { t } = useTranslation();
+  const q = useImpactPreview<ExpiryRadarImpactPreview>('expiry.radar', { enabled, registers });
+  if (q.isPending) return <p className="text-sm text-mute" role="status" data-testid="impact-loading">{t('impact.loading')}</p>;
+  if (q.isError || !q.data) return <p className="text-sm text-mute" data-testid="impact-unavailable">{t('impact.unavailable')}</p>;
+  const d = q.data;
+  const changed = d.items.filter((i) => i.newly > 0 || i.left > 0);
+  return (
+    <div className="space-y-1 rounded border border-line p-3 text-sm" data-testid="impact-radar">
+      <h3 className="font-semibold">{t('impact.title')}</h3>
+      <p data-testid="impact-radar-summary">{t('impact.radar_summary', { now: d.now, after: d.after })}</p>
+      {changed.length > 0 && (
+        <ul className="list-disc ps-5" data-testid="impact-radar-items">
+          {changed.map((i) => <li key={`${i.register_key}.${i.field}`}><span dir="ltr">{i.register_key}.{i.field}</span>: {t('impact.radar_item', { now: i.now, after: i.after, newly: i.newly, left: i.left })}</li>)}
+        </ul>
+      )}
+      <p className="text-xs text-mute">{t('impact.radar_note')}</p>
     </div>
   );
 }

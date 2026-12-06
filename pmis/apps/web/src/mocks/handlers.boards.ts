@@ -132,6 +132,18 @@ export const boardHandlers = [
       return HttpResponse.json({ key: 'contractors.performance', contractors: 6, now: { red: 1, amber: 2, ok: 2, insufficient: 1 }, after: { red: 2, amber: 2, ok: 1, insufficient: 1 }, changed: 1,
         samples: [{ party_id: 'p-1', name: 'Contractor A', from: 'ok', to: 'red' }] });
     }
+    if (b.key === 'dashboard.health_bands') {
+      const bb = (b as { body?: { green?: number; amber?: number } }).body ?? {};
+      if (!Number.isInteger(bb.green) || !Number.isInteger(bb.amber) || (bb.green as number) <= (bb.amber as number)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/green', code: 'out_of_range' }] });
+      return HttpResponse.json({ key: 'dashboard.health_bands', current: { green: 85, amber: 70 }, proposed: bb, snapshot_date: '2026-11-29', global: { score: 78, from: 'amber', to: (bb.green as number) <= 78 ? 'green' : 'amber' }, regions: 7,
+        now: { green: 2, amber: 4, red: 1 }, after: { green: 1, amber: 4, red: 2 }, changed: 2, samples: [{ region_id: 1, name_en: 'Tripoli', name_ar: null, score: 86, from: 'green', to: 'amber' }] });
+    }
+    if (b.key === 'expiry.radar') {
+      const rb = (b as { body?: { enabled?: boolean; registers?: unknown } }).body ?? {};
+      if (!Array.isArray(rb.registers)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/registers', code: 'invalid' }] });
+      return HttpResponse.json({ key: 'expiry.radar', enabled_now: true, enabled_after: rb.enabled !== false, now: 4, after: 6,
+        items: [{ register_key: 'permits_hse', field: 'valid_to', saved: true, proposed: true, now: 4, after: 6, newly: 2, left: 0 }] });
+    }
     return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/key', code: 'invalid' }] });
   }),
 ];
