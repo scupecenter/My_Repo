@@ -12231,16 +12231,6 @@
     "more_one": "1 more not shown.",
     "more_other": "{{count}} more not shown."
   },
-  "totals": {
-    "label": "Totals",
-    "sum": "Sum",
-    "avg": "Average",
-    "count": "Count",
-    "min": "Min",
-    "max": "Max",
-    "of_rows": "Total of {{count}} loaded rows",
-    "fn_for": "Function for the total of {{col}}"
-  },
   "systemValues": {
     "group_timing": "Timing",
     "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
