@@ -1,6 +1,6 @@
 # Warehouse lots with expiry per lot, first-expiry-first (item 7)
 
-Status: built locally, not pushed. Migration 7261 (number re-scanned at push), mirror `db/sql/7261_warehouse_lots.sql`, contract 0.15.7261.
+Status: built locally, not pushed. Migration 3822 (number re-scanned at push), mirror `db/sql/3822_warehouse_lots.sql`, contract 0.15.3822.
 
 ## What it does
 - A receipt line (PL, OPEN) can name lots: lot number, optional expiry date, quantity. A delivery note (DN) line can name the lots that leave.
@@ -21,7 +21,7 @@ Setting `warehouse.lots` = `{"enabled": false}`, Settings > Registers > Warehous
 - `wh_stock_levels` and all item totals are unchanged (reuse, no duplicate stock logic). Per-lot figures are derived from `wh_movement_lots` joined to `wh_movements` (posted = on hand, pending DN = reserved).
 
 ## Grants
-New functions: `wh_lots_enabled` (internal, no app grant), `wh_lots_state` and `admin_set_wh_lots` (settings door, EXECUTE to the app role). `wh_create_movement` and `expiry_radar_notify` are replaced with the previous text plus the lot branches; their grants are unchanged. No new permission.
+New functions: `wh_lots_enabled` (internal, no app grant), `wh_lots_state` and `admin_set_wh_lots` (settings door, EXECUTE to the app role). `wh_create_movement` and `expiry_radar_notify` are replaced with the previous text plus the lot branches; their grants are unchanged. No new permission. The data reset role `pmis_reset_owner` is the only grantee on `wh_movement_lots`, with SELECT and DELETE (the privileges of every delete table in the reset plan); the reset is audited by the reset's own request and log rows.
 
 ## Not in this change
 - Returns (RN), adjustments and quarantine exits do not carry lots.

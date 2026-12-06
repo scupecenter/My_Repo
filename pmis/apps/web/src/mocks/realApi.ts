@@ -611,7 +611,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
-  // Contract 0.15.7261 (migration 7261; apps/api: warehouse): the warehouse lots option, the stock per lot and the first-expiry-first suggestion.
+  // Contract 0.15.3822 (migration 3822; apps/api: warehouse): the warehouse lots option, the stock per lot and the first-expiry-first suggestion.
   ['get', '/settings/warehouse-lots'],
   ['put', '/settings/warehouse-lots'],
   ['get', '/warehouse/stock/lots'],
@@ -724,6 +724,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/register-state/:key'],
   ['get', '/registers/issues/risk-options'],
   ['get', '/registers/risks/:entity_id/issues'],
+  ['post', '/registers/risks/:entity_id/create-issues'],
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/procurement/:entity_id/lines'],
   ['put', '/registers/procurement/:entity_id/lines'],

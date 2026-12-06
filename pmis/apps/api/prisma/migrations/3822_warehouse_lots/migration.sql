@@ -1,4 +1,4 @@
--- 7261: lots with expiry per lot and first-expiry-first (FEFO), an option in Settings > Warehouse, OFF by default.
+-- 3822: lots with expiry per lot and first-expiry-first (FEFO), an option in Settings > Warehouse, OFF by default.
 --
 -- WHAT THIS ADDS (all additive; with the option off nothing changes anywhere).
 --   1. The setting warehouse.lots = {"enabled": false}, guarded by settings_guarded_keys like security.locks (0290): it changes only through admin_set_wh_lots.
@@ -11,13 +11,13 @@
 --      from what a posted receipt brought, and not more than the lot holds (posted receipts minus deliveries, pending ones included).
 --   6. expiry_radar_notify: 1367 text plus a branch: with the option on, lots with stock left are noticed like items (same steps, holders and dedupe).
 --   The stock per lot and the first-expiry-first suggestion are read by the API from wh_movement_lots (no new function). wh_stock_levels is not changed: the item totals stay as before.
--- Mirror: db/sql/7261_warehouse_lots.sql (same number, byte-identical). Idempotent where it can be.
+-- Mirror: db/sql/3822_warehouse_lots.sql (same number, byte-identical). Idempotent where it can be.
 SELECT set_config('app.region_ids', '*', true);
 
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('warehouse.lots', '{"enabled": false}'::jsonb, 'Lots with expiry per lot and first-expiry-first (7261), off by default. Changed only through admin_set_wh_lots.', now())
+VALUES ('warehouse.lots', '{"enabled": false}'::jsonb, 'Lots with expiry per lot and first-expiry-first (3822), off by default. Changed only through admin_set_wh_lots.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_wh_lots ON settings;
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS wh_movement_lots (
   qty         numeric(14,3) NOT NULL CHECK (qty > 0),
   created_at  timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE wh_movement_lots IS '7261: the lots of a movement line (receipt or delivery note). Written only by wh_create_movement; read per lot by the stock screen and the expiry radar.';
+COMMENT ON TABLE wh_movement_lots IS '3822: the lots of a movement line (receipt or delivery note). Written only by wh_create_movement; read per lot by the stock screen and the expiry radar.';
 CREATE UNIQUE INDEX IF NOT EXISTS wh_movement_lots_line_lot ON wh_movement_lots (line_id, lower(lot_no), (coalesce(expiry_date, 'infinity'::date)));
 CREATE INDEX IF NOT EXISTS wh_movement_lots_item_idx ON wh_movement_lots (item_id, expiry_date);
 CREATE INDEX IF NOT EXISTS wh_movement_lots_movement_idx ON wh_movement_lots (movement_id);
@@ -84,7 +84,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF p_enabled IS NULL THEN PERFORM public.wfe_err1('/enabled', 'required', 'Say whether lots are on.'); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('warehouse.lots', '{"enabled": false}'::jsonb, 'Lots with expiry per lot and first-expiry-first (7261), off by default. Changed only through admin_set_wh_lots.', now())
+  VALUES ('warehouse.lots', '{"enabled": false}'::jsonb, 'Lots with expiry per lot and first-expiry-first (3822), off by default. Changed only through admin_set_wh_lots.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'warehouse.lots' FOR UPDATE;
   cur := public.wh_lots_state();
@@ -206,7 +206,7 @@ BEGIN
     INSERT INTO public.wh_movement_lines (movement_id, item_id, qty, qty_approved, condition, serials, sort_order)
     VALUES (mid, iid, q, qa, ln ->> 'condition', sers, i) RETURNING id INTO lid;
 
-    -- 7261: optional lots of the line (receipt: lot and expiry as received; delivery note: which lots leave). Only while the setting warehouse.lots is on.
+    -- 3822: optional lots of the line (receipt: lot and expiry as received; delivery note: which lots leave). Only while the setting warehouse.lots is on.
     lots := CASE WHEN ln ? 'lots' AND jsonb_typeof(ln -> 'lots') <> 'null' THEN ln -> 'lots' END;
     IF lots IS NOT NULL THEN
       IF NOT lots_on THEN errs := errs || public.reg_err_item('/lines/' || (i - 1) || '/lots', 'lots_off', 'Lots are switched off in Settings > Warehouse.'); CONTINUE; END IF;
@@ -311,7 +311,7 @@ BEGIN
           END LOOP;
         END LOOP;
       END LOOP;
-      -- 7261: lots with stock left, when the setting warehouse.lots is on: one notice per lot, date and step, same dedupe and the same holders.
+      -- 3822: lots with stock left, when the setting warehouse.lots is on: one notice per lot, date and step, same dedupe and the same holders.
       IF public.wh_lots_enabled() THEN
         FOR wrec IN
           SELECT t.item_id AS id, i.item_code, t.lot_no, t.expiry_date AS dt FROM (
@@ -403,16 +403,38 @@ END $$;
 -- and wh_movement_lines (Settings reset refuses a table without a decision). The reset role reads every table.
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
-DECLARE def text; anchor text := '(''wh_movement_lines'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),'; hits int;
+DECLARE def text; row text; hits int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''wh_movement_lots''' IN def) = 0 THEN
-    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    -- the row text drifts through the deparse of every in-place patch (casts, spacing); match the row by its table name and verify it is unique.
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
     IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
-    def := replace(def, anchor, anchor || ' (''wh_movement_lots'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),');
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO row;
+    def := replace(def, row, row || $q$, ('wh_movement_lots', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
     EXECUTE def;
   END IF;
 END $$;
 
--- the reset role reads every table and takes the share lock of a KEEP table (UPDATE)
-GRANT SELECT, UPDATE ON public.wh_movement_lots TO pmis_reset_owner;
+-- The reset role (pmis_reset_owner) is the only grantee of this part, and only for what the plan row above says: wh_movement_lots is a 'delete' table, so it
+-- reads it (SELECT) and empties it (DELETE), the same two privileges the reset framework gives every delete table. No UPDATE (that is for keep tables), no other role.
+-- The reset itself is audited (data_reset_requests and the System Log rows of the reset, with the reason and the step-up).
+GRANT SELECT, DELETE ON public.wh_movement_lots TO pmis_reset_owner;
+
+-- The delete order of data_reset_core lists every table once, children before parents. wh_movement_lots points at wh_movement_lines
+-- (line_id, ON DELETE CASCADE), so it goes before wh_movement_lines, like wh_gate_log before it (0851). Patched in place on the stored
+-- function text, idempotent; data_reset_core has two overloads and only the one with the table list carries the anchor.
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_movement_lots''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_movement_lots'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;

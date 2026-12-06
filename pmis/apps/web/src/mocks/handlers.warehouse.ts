@@ -202,7 +202,7 @@ export const warehouseHandlers = [
     const q = new URL(request.url).searchParams.get('q') ?? '';
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
   }),
-  // Contract 0.15.7261: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
+  // Contract 0.15.3822: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
   http.get(`${B}/warehouse/stock/lots`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ enabled: whLotsEnabled(), items: whLotsEnabled() ? mockLots() : [] });
@@ -412,7 +412,7 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json({ days: 90, planned_sites: 0, items: [] });
   }),
-  // Contract 0.15.7261: a receipt (PL or OPEN); a line may carry lots while the lots option is on (422 lots_off otherwise), adding up to at most the line quantity.
+  // Contract 0.15.3822: a receipt (PL or OPEN); a line may carry lots while the lots option is on (422 lots_off otherwise), adding up to at most the line quantity.
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');

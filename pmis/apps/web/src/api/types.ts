@@ -311,6 +311,9 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type WarehouseLots = S['WarehouseLots'];
+export type LotLevel = S['LotLevel'];
+export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
 
 export type WarehouseLots = S['WarehouseLots'];

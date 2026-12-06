@@ -185,7 +185,7 @@ const line = z
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
     // 7262: the price of one unit, receipt lines (PL, OPEN) only and only while the valuation setting is on; the database refuses it otherwise
     unit_cost: z.number().min(0).max(999999999).nullable().optional(),
-    /** 7261: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
+    /** 3822: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
     lots: z
       .array(
         z
@@ -315,6 +315,7 @@ const MOVEMENT_SELECT = Prisma.sql`
     (m.status = 'pending' AND (m.kind = 'issue' OR (m.kind = 'adjustment' AND EXISTS (SELECT 1 FROM wh_movement_lines x WHERE x.movement_id = m.id AND x.qty < 0)))) AS reserved,
     coalesce((SELECT jsonb_agg(jsonb_build_object('item_id', l.item_id, 'item_code', w.item_code, 'description', w.name, 'uom', w.unit, 'qty', l.qty::float8,
                 'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials), 'unit_cost', l.unit_cost::float8,
+                'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials),
                 'lots', coalesce((SELECT jsonb_agg(jsonb_build_object('lot_no', o.lot_no, 'expiry_date', o.expiry_date, 'qty', o.qty::float8) ORDER BY o.expiry_date NULLS LAST, o.lot_no)
                                   FROM wh_movement_lots o WHERE o.line_id = l.id), '[]'::jsonb)) ORDER BY l.sort_order)
               FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id WHERE l.movement_id = m.id), '[]'::jsonb) AS lines,
