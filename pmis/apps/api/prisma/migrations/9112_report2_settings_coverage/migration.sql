@@ -31,31 +31,31 @@ DROP POLICY IF EXISTS backend_door_registry_definer ON backend_door_registry;
 CREATE POLICY backend_door_registry_definer ON backend_door_registry FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 
 INSERT INTO settings_page_map (key_prefix, page_route, label_en, label_ar) VALUES
-  ('integrations.', '/settings/alerts/outbound', 'Outbound integrations', 'التكاملات الصادرة'),
-  ('automation.', '/settings/alerts/automation', 'Automation', 'الأتمتة'),
-  ('relationships.', '/settings/registers', 'Register relationships', 'علاقات السجلات'),
-  ('weather.', '/settings/screens/weather', 'Weather', 'الطقس'),
-  ('mail.', '/settings/alerts/mail', 'Mail', 'البريد'),
-  ('jobs.', '/settings/data/schedules', 'Schedules', 'الجدولة'),
-  ('files.', '/settings/data/file-limits', 'Files and exports limits', 'حدود الملفات والتصدير'),
-  ('gecol.', '/settings/registers/gecol', 'GECOL', 'جيكول'),
-  ('ui.', '/settings/screens', 'Interface', 'الواجهة'),
-  ('dashboard.', '/settings/dashboard', 'Dashboard', 'لوحة المعلومات'),
-  ('security.', '/settings/security', 'Security', 'الأمان'),
-  ('users.', '/settings/security', 'Users', 'المستخدمون')
+  ('integrations.', '/admin/settings/alerts/outbound', 'Outbound integrations', 'التكاملات الصادرة'),
+  ('automation.', '/admin/settings/alerts/automation', 'Automation', 'الأتمتة'),
+  ('relationships.', '/admin/settings/alerts/triggers', 'Register relationships', 'علاقات السجلات'),
+  ('weather.', '/admin/settings/screens/weather', 'Weather', 'الطقس'),
+  ('mail.', '/admin/settings/alerts/mail', 'Mail', 'البريد'),
+  ('jobs.', '/admin/settings/data/schedules', 'Schedules', 'الجدولة'),
+  ('files.', '/admin/settings/data/file-limits', 'Files and exports limits', 'حدود الملفات والتصدير'),
+  ('gecol.', '/admin/settings/registers/gecol', 'GECOL', 'جيكول'),
+  ('ui.', '/admin/settings/screens/interface', 'Interface', 'الواجهة'),
+  ('dashboard.', '/admin/settings/screens/dashboard', 'Dashboard', 'لوحة المعلومات'),
+  ('security.', '/admin/settings/security/alerts', 'Security', 'الأمان'),
+  ('users.', '/admin/settings/security/staff', 'Users', 'المستخدمون')
 ON CONFLICT (key_prefix) DO NOTHING;
 
 INSERT INTO backend_door_registry (door, kind, ui_route, label_en, label_ar) VALUES
-  ('delivery_retry', 'sql', NULL, 'Delivery retry (outbound/mail/push)', 'إعادة محاولة التسليم'),
-  ('audit_fallback_json', 'sql', NULL, 'Audit fallback pending rows', 'صفوف التدقيق الاحتياطية المعلقة'),
-  ('automation_health_json', 'sql', '/settings/data/health', 'Automation health', 'صحة الأتمتة'),
+  ('delivery_retry', 'sql', '/admin/settings/data/health', 'Delivery retry (outbound/mail/push)', 'إعادة محاولة التسليم'),
+  ('audit_fallback_json', 'sql', '/admin/settings/data/health', 'Audit fallback pending rows', 'صفوف التدقيق الاحتياطية المعلقة'),
+  ('automation_health_json', 'sql', '/admin/settings/data/health', 'Automation health', 'صحة الأتمتة'),
   ('admin_set_contractor_active', 'sql', NULL, 'Contractor deactivate/reactivate', 'تعطيل/إعادة تفعيل المقاول'),
   ('relationship_orphans_json', 'sql', NULL, 'Relationship orphan report', 'تقرير العلاقات اليتيمة'),
   ('register_link_reciprocity_json', 'sql', NULL, 'One-way relationship report', 'تقرير العلاقات أحادية الاتجاه'),
   ('admin_reassign_user_work', 'sql', NULL, 'Reassign a deactivated user''s work', 'إعادة إسناد عمل مستخدم معطّل'),
-  ('settings_coverage_json', 'sql', NULL, 'Settings page coverage', 'تغطية صفحات الإعدادات'),
-  ('feature_switch_status_json', 'sql', NULL, 'Feature switch status badges', 'شارات حالة مفاتيح المزايا'),
-  ('backend_ui_coverage_json', 'sql', NULL, 'Backend doors without UI', 'أبواب الخلفية بلا واجهة')
+  ('settings_coverage_json', 'sql', '/admin/settings/all', 'Settings page coverage', 'تغطية صفحات الإعدادات'),
+  ('feature_switch_status_json', 'sql', '/admin/settings/all', 'Feature switch status badges', 'شارات حالة مفاتيح المزايا'),
+  ('backend_ui_coverage_json', 'sql', '/admin/settings/all', 'Backend doors without UI', 'أبواب الخلفية بلا واجهة')
 ON CONFLICT (door) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION settings_coverage_json() RETURNS jsonb
@@ -88,7 +88,9 @@ BEGIN
             OR coalesce(CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END, false) THEN 'On' ELSE 'Off' END,
       'badge_ar', CASE WHEN coalesce(s.value #>> '{}', 'false') = 'true'
             OR coalesce(CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END, false) THEN 'مفعّل' ELSE 'معطّل' END,
-      'default', 'off') ORDER BY s.key)
+      'default', 'off',
+      'page_route', (SELECT m.page_route FROM public.settings_page_map m
+                     WHERE s.key LIKE m.key_prefix || '%' ORDER BY length(m.key_prefix) DESC LIMIT 1)) ORDER BY s.key)
     FROM public.settings s
     WHERE jsonb_typeof(s.value) = 'boolean' OR s.value ? 'enabled'), '[]'::jsonb));
 END $$;
