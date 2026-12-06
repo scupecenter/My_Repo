@@ -29,7 +29,7 @@ Computed columns store as `number`, so the 0.15.1373 sort, the 0.15.1374 AutoFil
 
 ### e3 - Built-in registers take computed columns (web + api)
 
-The columns admin screen is reachable only from the custom-registers list (`CustomRegisters.tsx`), so a built-in register (procurement, warehouse, fleet, ...) cannot gain a computed column through Settings even though the endpoints and the db functions are register-agnostic. Batch e3 opens the path with a narrow gate: the built-in registers listed in Settings > Registers gain a Columns link to the same screen, where the register's seeded fields are read-only (they are code-managed) and only computed columns can be added, edited or deactivated. If a db guard turns out to block non-custom registers it is relaxed for computed columns only, in the same batch, with an api test. No new right: the existing fields-admin right (`fields` edit) governs it.
+The code audit of the build found the path ALREADY open: the columns screen's own picker (Settings > Registers > Columns) lists every register and log, built-in or custom, the endpoints and the db functions are register-agnostic (the api suite adds computed columns to GECOL, a built-in), no db guard blocks non-custom registers, and the dialog already locks the seeded (`is_system`) fields of a built-in register to the names, the section and the visibility. Batch e3 therefore adds no mechanism: it pins the path with web coverage (a built-in register gains a computed column through the dialog, its seeded fields stay locked, the mock enforces the computed-needs-a-formula rule and answers the 0.15.1383 `recomputed` count) and documents the finding here. No new right: the existing fields-admin right (`fields` edit) governs it.
 
 ### e4 - Grid wiring sweep (web)
 

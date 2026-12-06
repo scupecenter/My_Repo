@@ -84,6 +84,42 @@ describe('Settings > Register columns', () => {
   });
 });
 
+describe('Settings > Register columns: a computed column on a built-in register (XL-6 e3)', () => {
+  const formulaOf = async (code: string) => ((await screenOf()).fields.find((f) => f.code === code) as unknown as { formula?: unknown } | undefined)?.formula;
+
+  it('opens the same screen for a built-in register and adds a computed column over its date fields', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('regcols-table')).toBeInTheDocument();
+    // the door rule first: a computed column without a formula is refused
+    expect(await errCode(api.post('/registers/gecol/fields', { body: { code: 'wait_days', label_en: 'Wait days', field_type: 'computed', reason: 'Track the wait' } }))).toBe('422:validation_failed');
+    // through the dialog: type computed, days_between over two seeded date fields
+    await userEvent.click(screen.getByTestId('regcols-add'));
+    const dlg = await screen.findByTestId('column-dialog');
+    await userEvent.type(within(dlg).getByTestId('col-label-en'), 'Wait days');
+    await userEvent.selectOptions(within(dlg).getByTestId('col-type'), 'computed');
+    await userEvent.selectOptions(within(dlg).getByTestId('col-formula-op'), 'days_between');
+    await userEvent.selectOptions(within(dlg).getByTestId('col-formula-a'), 'survey_date');
+    await userEvent.selectOptions(within(dlg).getByTestId('col-formula-b'), 'layout_received');
+    await userEvent.type(within(dlg).getByTestId('column-dialog-reason'), 'Track the wait');
+    await userEvent.click(within(dlg).getByTestId('column-dialog-submit'));
+    expect(await screen.findByTestId('regcols-row-wait_days')).toBeInTheDocument();
+    expect((await screenOf()).fields.find((f) => f.code === 'wait_days')).toMatchObject({ type: 'computed', derived: true });
+    expect(await formulaOf('wait_days')).toEqual({ op: 'days_between', a: 'survey_date', b: 'layout_received' });
+  });
+
+  it('keeps the seeded fields of a built-in register locked in the dialog', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('regcols-row-pr_no')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('regcols-edit-pr_no'));
+    const dlg = await screen.findByTestId('column-dialog');
+    expect(within(dlg).getByTestId('col-type')).toBeDisabled();
+    expect(within(dlg).getByTestId('col-required')).toBeDisabled();
+    expect(within(dlg).queryByTestId('col-formula-box')).toBeNull();
+  });
+});
+
 describe('register columns page: drag and drop, add before and after', () => {
   it('drops a column on another to reorder, and opens the add dialog placed before a column', async () => {
     await signIn('pm');
