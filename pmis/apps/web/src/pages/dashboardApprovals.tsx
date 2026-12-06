@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
+import { StatusChip } from "@/components/ui";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
@@ -40,21 +41,21 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
       ) : (
         <div data-testid="dash-approvals">
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
-            <span className="chip border border-line" data-testid="dash-approvals-total">
+            <StatusChip data-testid="dash-approvals-total">
               {t("dash.ops.approvals_total")}{" "}
               <b className={`ms-1 tnum ${(a.total ?? 0) > 0 ? "text-waitInk" : ""}`}>{a.total ?? 0}</b>
-            </span>
-            <span className="chip border border-line" data-testid="dash-approvals-review">
+            </StatusChip>
+            <StatusChip data-testid="dash-approvals-review">
               {t("dash.ops.approvals_review")} <b className="ms-1 tnum">{a.review ?? 0}</b>
-            </span>
-            <span className="chip border border-line" data-testid="dash-approvals-approve">
+            </StatusChip>
+            <StatusChip data-testid="dash-approvals-approve">
               {t("dash.ops.approvals_approve")} <b className="ms-1 tnum">{a.approve ?? 0}</b>
-            </span>
+            </StatusChip>
             {(a.unassigned ?? 0) > 0 && (
-              <span className="chip border border-line" data-testid="dash-approvals-unassigned">
+              <StatusChip data-testid="dash-approvals-unassigned">
                 {t("dash.ops.approvals_unassigned")}{" "}
                 <b className="ms-1 tnum">{a.unassigned}</b>
-              </span>
+              </StatusChip>
             )}
           </div>
           {a.waiting && (
