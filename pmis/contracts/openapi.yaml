@@ -11,6 +11,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4333 (2026-12-03): a message thread may be about one record (migration 4333, mirror `db/sql/4333_message_related.sql`). Additive. `POST /messages/threads` accepts an optional `related` (`site`, `task` or `record`, by id); the starter must be able to see the record (the module view and the region, the same check as the Linked records panel), an unknown or hidden id answers 404. `MessageThreadSummary` and `MessageThread` gain `related` (label and link, or null for a participant who may not see the record). No new grant, role or permission key.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -1817,6 +1818,14 @@ paths:
                 to_user_id: { type: string, format: uuid }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
+                related:
+                  type: object
+                  additionalProperties: false
+                  required: [kind, id]
+                  description: '0.15.4333: the record the thread is about. The starter must be able to see it; an unknown or hidden id answers 404.'
+                  properties:
+                    kind: { type: string, enum: [site, task, record] }
+                    id: { type: string, format: uuid }
       responses:
         '201':
           description: Created.
@@ -30375,6 +30384,15 @@ components:
         manager: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         reports: { type: array, items: { $ref: '#/components/schemas/UserRef' } }
         can_message_anyone: { type: boolean }
+    MessageThreadRelated:
+      type: object
+      required: [kind, id, label, href]
+      description: '0.15.4333: the record a thread is about, as the caller may see it.'
+      properties:
+        kind: { type: string, enum: [site, task, record] }
+        id: { type: string, format: uuid }
+        label: { type: string, description: 'The human label, like the Linked records panel shows it.' }
+        href: { type: string, description: 'The in-app link to the record.' }
     MessageThreadSummary:
       type: object
       required: [id, subject, other, last_message_at, unread]
@@ -30388,6 +30406,7 @@ components:
         last_author: { $ref: '#/components/schemas/UserRef' }
         reply_count: { type: integer }
         unread: { type: boolean }
+        related: { oneOf: [{ $ref: '#/components/schemas/MessageThreadRelated' }, { type: 'null' }], description: '0.15.4333: the record the thread is about; null when there is none, or when the caller may not see it.' }
     MessageItem:
       type: object
       required: [id, author, body, created_at]
@@ -30406,6 +30425,7 @@ components:
         original: { $ref: '#/components/schemas/MessageItem' }
         replies: { type: array, description: 'Newest first.', items: { $ref: '#/components/schemas/MessageItem' } }
         last_read_at: { type: [string, 'null'], format: date-time, description: 'My last read time; replies after it are new.' }
+        related: { oneOf: [{ $ref: '#/components/schemas/MessageThreadRelated' }, { type: 'null' }], description: '0.15.4333: the record the thread is about; null when there is none, or when the caller may not see it.' }
     AnnouncementAudience:
       type: object
       additionalProperties: false

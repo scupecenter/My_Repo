@@ -1,11 +1,13 @@
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { useMarkRead, useMessageContacts, useMessageThreads, useReply, useStartThread, useThread } from '@/api/msg';
-import type { MessageItem, MessageThread, MessageThreadSummary, UserPickerItem } from '@/api/types';
+import { useRegisterDefs, useRegisterRecords } from '@/api/registers';
+import { useSiteTasks, useSites, type SiteFilters } from '@/api/sites';
+import type { MessageItem, MessageThread, MessageThreadSummary, RegisterRecord, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
@@ -13,6 +15,77 @@ import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
+const NO_SITE_FILTER: SiteFilters = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' };
+type RelatedPick = { kind: 'site' | 'task' | 'record'; id: string };
+const recLabel = (r: RegisterRecord) => String(r.data?.['record_code'] || r.data?.['title'] || r.id);
+
+/** The optional record a new thread is about: a site, a task of a site, or a register record (0.15.4333). The server still checks that the starter may see it. */
+function RelatedPicker({ onPick }: { onPick: (r: RelatedPick | null) => void }) {
+  const { t } = useTranslation();
+  const [kind, setKind] = useState<'' | 'site' | 'task' | 'record'>('');
+  const [siteId, setSiteId] = useState('');
+  const [register, setRegister] = useState('');
+  const [q, setQ] = useState('');
+  const sites = useSites(NO_SITE_FILTER, kind === 'site' || kind === 'task');
+  const siteItems = useMemo(() => sites.data?.pages.flatMap((p) => p.items) ?? [], [sites.data]);
+  const tasks = useSiteTasks(siteId, null, kind === 'task' && !!siteId);
+  const taskItems = useMemo(() => tasks.data?.stages.flatMap((s) => s.tasks) ?? [], [tasks.data]);
+  const defs = useRegisterDefs();
+  const recs = useRegisterRecords(register, { q, region_id: '', state: '', record_type: '' }, kind === 'record' && !!register);
+  const recItems = useMemo(() => recs.data?.pages.flatMap((p) => p.items) ?? [], [recs.data]);
+  const changeKind = (k: '' | 'site' | 'task' | 'record') => { setKind(k); setSiteId(''); setRegister(''); setQ(''); onPick(null); };
+  return (
+    <div className="block text-sm font-semibold" data-testid="new-message-related">{t('messages.related')}
+      <select className="input mt-1 font-normal" data-testid="new-message-related-kind" value={kind} onChange={(e) => changeKind(e.target.value as '' | 'site' | 'task' | 'record')}>
+        <option value="">{t('messages.related_none')}</option>
+        <option value="site" data-testid="new-message-related-kind-site">{t('messages.related_site')}</option>
+        <option value="task" data-testid="new-message-related-kind-task">{t('messages.related_task')}</option>
+        <option value="record" data-testid="new-message-related-kind-record">{t('messages.related_record')}</option>
+      </select>
+      {(kind === 'site' || kind === 'task') && (
+        <select className="input mt-2 font-normal" data-testid="new-message-related-site" value={siteId}
+          onChange={(e) => { setSiteId(e.target.value); onPick(kind === 'site' && e.target.value ? { kind: 'site', id: e.target.value } : null); }}>
+          <option value="">{t('messages.related_choose_site')}</option>
+          {siteItems.map((x) => <option key={x.id} value={x.id} data-testid={`new-message-related-site-${x.site_code}`}>{x.site_code} {x.name}</option>)}
+        </select>
+      )}
+      {kind === 'task' && siteId && (
+        <select key={siteId} className="input mt-2 font-normal" data-testid="new-message-related-task" defaultValue=""
+          onChange={(e) => onPick(e.target.value ? { kind: 'task', id: e.target.value } : null)}>
+          <option value="">{t('messages.related_choose_task')}</option>
+          {taskItems.map((x) => <option key={x.id} value={x.id}>{x.name_en}</option>)}
+        </select>
+      )}
+      {kind === 'record' && (
+        <>
+          <select className="input mt-2 font-normal" data-testid="new-message-related-register" value={register} onChange={(e) => { setRegister(e.target.value); onPick(null); }}>
+            <option value="">{t('messages.related_choose_register')}</option>
+            {(defs ?? []).map((d) => <option key={d.register_key} value={d.register_key} data-testid={`new-message-related-register-${d.register_key}`}>{d.name_en}</option>)}
+          </select>
+          {register && (
+            <>
+              <input className="input mt-2 font-normal" data-testid="new-message-related-q" placeholder={t('messages.related_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+              <select key={`${register}:${q}`} className="input mt-2 font-normal" data-testid="new-message-related-record" defaultValue=""
+                onChange={(e) => onPick(e.target.value ? { kind: 'record', id: e.target.value } : null)}>
+                <option value="">{t('messages.related_choose_record')}</option>
+                {recItems.map((r) => <option key={r.id} value={r.id}>{recLabel(r)}</option>)}
+              </select>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The record a thread is about, as a chip; a link in the thread itself (0.15.4333). */
+function RelatedChip({ related, testid, link }: { related: NonNullable<MessageThread['related']>; testid: string; link?: boolean }) {
+  const { t } = useTranslation();
+  const text = `${t(`messages.related_kind_${related.kind}`)}: ${related.label}`;
+  return link
+    ? <Link to={related.href} data-testid={testid} className="chip bg-card2 text-mute hover:bg-hover" dir="auto">{text}</Link>
+    : <span data-testid={testid} className="chip bg-card2 text-mute" dir="auto">{text}</span>;
+}
 
 function IdChip({ id }: { id?: string | null }) {
   return id ? <span className="mono rounded bg-card2 px-1 text-xs text-mute">{id}</span> : null;
@@ -31,6 +104,7 @@ function ThreadRow({ th, active }: { th: MessageThreadSummary; active: boolean }
         </div>
         <div className="mt-0.5 flex items-center gap-1 text-sm text-mute"><span className="truncate">{th.other.display_name}</span><IdChip id={th.other.employee_id} /></div>
         {th.last_message_preview && <p className="mt-0.5 truncate text-sm text-mute" dir="auto" data-testid={`thread-preview-${th.id}`}>{th.last_message_preview}</p>}
+        {th.related && <p className="mt-1"><RelatedChip related={th.related} testid={`thread-related-${th.id}`} /></p>}
       </Link>
     </li>
   );
@@ -80,6 +154,7 @@ function ThreadView({ id }: { id: string }) {
       <div>
         <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
+        {th.related && <p className="mt-1"><RelatedChip related={th.related} testid="thread-related" link /></p>}
       </div>
       <Bubble m={th.original} testid="msg-original" label={t('messages.original')} />
       <div className="card p-3" data-testid="reply-box">
@@ -107,6 +182,7 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [related, setRelated] = useState<RelatedPick | null>(null);
   const c = contacts.data;
   const anyone = !!c?.can_message_anyone;
   const options = c ? [...(c.manager ? [{ ...c.manager, rel: 'manager' as const }] : []), ...c.reports.map((r) => ({ ...r, rel: 'report' as const }))] : [];
@@ -116,7 +192,7 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   return (
     <FormDialog open onClose={onClose} testid="new-message" withReason={false} title={t('messages.new')} submitLabel={t('messages.send')} busy={start.isPending} disabled={!target || !subject.trim() || !body.trim()}
       error={start.isError ? errText(start.error, t) : null}
-      onSubmit={() => start.mutate({ to_user_id: target!, subject: subject.trim(), body }, { onSuccess: (th) => { onClose(); nav(`/messages/${th.id}`); } })}>
+      onSubmit={() => start.mutate({ to_user_id: target!, subject: subject.trim(), body, ...(related ? { related } : {}) }, { onSuccess: (th) => { onClose(); nav(`/messages/${th.id}`); } })}>
       {anyone ? (
         <div><span className="text-sm font-semibold">{t('messages.to')}</span><PeoplePicker id="new-message-picker" single value={picked} onChange={setPicked} /></div>
       ) : (
@@ -128,6 +204,7 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
         </label>
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
+      <RelatedPicker onPick={setRelated} />
       <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-message-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
       <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-message-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
     </FormDialog>

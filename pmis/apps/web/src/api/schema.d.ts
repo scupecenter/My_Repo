@@ -21151,6 +21151,17 @@ export interface components {
             reports: components["schemas"]["UserRef"][];
             can_message_anyone: boolean;
         };
+        /** @description 0.15.4333: the record a thread is about, as the caller may see it. */
+        MessageThreadRelated: {
+            /** @enum {string} */
+            kind: "site" | "task" | "record";
+            /** Format: uuid */
+            id: string;
+            /** @description The human label, like the Linked records panel shows it. */
+            label: string;
+            /** @description The in-app link to the record. */
+            href: string;
+        };
         MessageThreadSummary: {
             /** Format: uuid */
             id: string;
@@ -21163,6 +21174,8 @@ export interface components {
             last_author?: components["schemas"]["UserRef"];
             reply_count?: number;
             unread: boolean;
+            /** @description 0.15.4333: the record the thread is about; null when there is none, or when the caller may not see it. */
+            related?: components["schemas"]["MessageThreadRelated"] | null;
         };
         MessageItem: {
             /** Format: uuid */
@@ -21185,6 +21198,8 @@ export interface components {
              * @description My last read time; replies after it are new.
              */
             last_read_at?: string | null;
+            /** @description 0.15.4333: the record the thread is about; null when there is none, or when the caller may not see it. */
+            related?: components["schemas"]["MessageThreadRelated"] | null;
         };
         AnnouncementAudience: {
             /** @default false */
@@ -33317,6 +33332,13 @@ export interface operations {
                     to_user_id: string;
                     subject: string;
                     body: string;
+                    /** @description 0.15.4333: the record the thread is about. The starter must be able to see it; an unknown or hidden id answers 404. */
+                    related?: {
+                        /** @enum {string} */
+                        kind: "site" | "task" | "record";
+                        /** Format: uuid */
+                        id: string;
+                    };
                 };
             };
         };
