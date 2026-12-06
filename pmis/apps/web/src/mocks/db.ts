@@ -1,4 +1,5 @@
 import type { Brand } from '@/lib/brands';
+import { viewAsBox } from './viewAs';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import type { ApprovalItem, BallInCourt, Comment, DocumentSlot, Matrix, Me, Session, SiteDraft, TaskDetail, TaskSummary, UserRef, WorkflowStep } from '@/api/types';
 import { initAdmin } from './adminData';
@@ -178,6 +179,7 @@ export function sessionBody(): Session {
     user: { id: uid(v.employee_id ?? '9999'), display_name: db().profiles?.[s.account]?.display_name ?? v.name, employee_id: s.linked ? v.employee_id : null },
     mfa: true, two_factor: { enabled: tfLabel(cred(s.account)) === 'on', recovery_codes_remaining: cred(s.account)?.tf?.codes.length ?? 0, enforced: !!cred(s.account)?.tf?.on && !!cred(s.account)?.tf?.enforced }, stepup_valid_until: stepUpValid() ? new Date(s.stepupAt! + STEP_UP_SECONDS * 1000).toISOString() : null,
     expires_at: new Date(Date.now() + 8 * 3600e3).toISOString(),
+    view_as: viewAsBox.current,
   };
 }
 
