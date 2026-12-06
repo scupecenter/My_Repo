@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -147,6 +147,18 @@ export class RegistersController {
   @HttpCode(200)
   async cancelSnag(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.cancelSnagRecord(auth, id, ifMatch, body));
+  }
+
+  // 8101: Site Access lock-code ciphertext (step-up, reason, audited; plaintext never reaches the server)
+  @Put('site_access/records/:id/lock-code')
+  setLockCode(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.registers.setLockCode(auth, id, body);
+  }
+
+  @Post('site_access/records/:id/lock-code/reveal')
+  @HttpCode(200)
+  getLockCode(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.registers.getLockCode(auth, id, body);
   }
 
   @Get(':key/records/:id/history')
