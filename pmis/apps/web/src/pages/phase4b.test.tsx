@@ -610,6 +610,7 @@ describe('PM18 comment reactions and resolved (0.15.247)', () => {
     const onToggleResolved = vi.fn();
     const resolved: Comment = { ...base, id: 'c-2', resolved: { at: '2026-11-27T09:00:00Z', by: { id: 'u-2', display_name: 'Demo User 02' } } };
     renderApp(<CommentsPanel items={[resolved]} loaded pending={false} onSend={vi.fn()} onToggleResolved={onToggleResolved} />);
+    await u.click(screen.getByTestId('comment-expand-c-2'));
     expect(screen.getByTestId('comment-resolved-c-2')).toHaveTextContent('Demo User 02');
     await u.click(screen.getByTestId('comment-reopen-c-2'));
     expect(onToggleResolved).toHaveBeenCalledWith('c-2', false);
