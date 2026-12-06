@@ -23390,6 +23390,14 @@ export interface components {
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
+        /** @description 0.15.1108 (migration 1108). Table features: one switch per key. */
+        UiTableFeatures: {
+            cond_format: boolean;
+            summary_row: boolean;
+            group_by: boolean;
+            export_selected: boolean;
+            copy_table: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -23426,6 +23434,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             field_first: components["schemas"]["UiFieldFirst"];
+            table_features: components["schemas"]["UiTableFeatures"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -23451,6 +23460,7 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            table_features?: components["schemas"]["UiTableFeatures"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
