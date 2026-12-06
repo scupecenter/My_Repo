@@ -318,6 +318,30 @@ BEGIN
     'record_type', nullif(rtype, '?'), 'key', rkey, 'matched_entity_id', ent, 'base_record_id', base_id, 'sig', sig);
 END $function$;
 
+-- The 0642 link validation (contract 0.15.571) survives this rebuild: the two patches of 0642 are applied again to the text above (anchored, asserted, idempotent: nothing happens when the function already calls imp_link_errors).
+DO $$
+DECLARE def text; n text; cnt int;
+BEGIN
+  def := pg_get_functiondef('public.imp_stage_register_row(text,jsonb,jsonb,jsonb,uuid,text,integer[],integer[],integer[],integer[])'::regprocedure);
+  IF position('imp_link_errors' IN def) = 0 THEN
+    -- (a) the link check, after the values are cleaned
+    n := E'  clean := jsonb_strip_nulls(clean);\n';
+    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+    IF cnt <> 1 THEN RAISE EXCEPTION 'imp_stage_register_row: the clean line is there % times, expected 1', cnt; END IF;
+    def := replace(def, n, n || E'  FOR item IN SELECT * FROM jsonb_array_elements(public.imp_link_errors(p_key, clean)) LOOP\n'
+      || E'    errs := errs || public.imp_cell_err(p_cols, regexp_replace(item ->> ''path'', ''^/data/'', ''''), item ->> ''code'', item ->> ''message'');\n'
+      || E'    clean := clean - regexp_replace(item ->> ''path'', ''^/data/'', '''');\n  END LOOP;\n');
+    -- (b) the errors of the rules of the register on the probe record keep their column and their message
+    n := E'perrs := jsonb_build_array(jsonb_build_object(''path'', ''/row'', ''code'', ''invalid'', ''message'', left(perr, 300)));';
+    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+    IF cnt <> 1 THEN RAISE EXCEPTION 'imp_stage_register_row: the probe error line is there % times, expected 1', cnt; END IF;
+    def := replace(def, n, E'perrs := CASE WHEN j ->> ''code'' = ''validation_failed'' AND jsonb_typeof(j -> ''extra'' -> ''errors'') = ''array'' AND jsonb_array_length(j -> ''extra'' -> ''errors'') > 0\n'
+      || E'                       THEN j -> ''extra'' -> ''errors''\n'
+      || E'                       ELSE jsonb_build_array(jsonb_build_object(''path'', ''/row'', ''code'', ''invalid'', ''message'', left(perr, 300))) END;');
+    EXECUTE def;
+  END IF;
+END $$;
+
 -- The per-row override of the upload preview: a staged row that matches an existing record can be switched between update, skip and create,
 -- with reason and audit; the state needed to restore rides in the row payload (_policy), so an override is never lost and always reversible.
 CREATE OR REPLACE FUNCTION imp_set_row_action(p_batch uuid, p_row uuid, p_action text, p_reason text) RETURNS jsonb
@@ -325,6 +349,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.import_batch_rows%ROWTYPE; b public.import_batches%ROWTYPE; rimp integer[];
   pol jsonb; oact text; kf text; ndata jsonb; ncustom jsonb; ndiff jsonb := '{}'::jsonb; k text; v jsonb;
   rec public.register_records%ROWTYPE; mk jsonb;
+  rd public.register_definitions%ROWTYPE; has_entry boolean; actor uuid := public.app_actor();
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_action IS NULL OR p_action NOT IN ('skip', 'update', 'create') THEN
@@ -377,6 +402,13 @@ BEGIN
       decision = 'pending', hold_reason = NULL
     WHERE id = r.id;
   ELSIF p_action = 'create' THEN
+    -- the same rights as the staging of a create row (imp_stage_register_row): the create right of the register in the region of the row, and the entry level
+    SELECT * INTO rd FROM public.register_definitions WHERE register_key = r.target_entity;
+    IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The register of this row does not exist.')); END IF;
+    IF NOT public.imp_region_ok(public.wf_actor_regions(rd.module_key, 'create'), r.region_id) THEN PERFORM public.wf_err('region_forbidden'); END IF;
+    has_entry := EXISTS (SELECT 1 FROM public.reg_entry_holders(rd.register_key, r.region_id) h WHERE h.user_id = actor)
+                 OR (public.app_user_is_system_admin(actor) AND NOT EXISTS (SELECT 1 FROM public.reg_entry_holders(rd.register_key, r.region_id)));
+    IF NOT has_entry THEN PERFORM public.wf_err('region_forbidden', jsonb_build_object('detail', 'You are not an entry holder (L1) of the ' || rd.name_en || ' row of the Matrix.')); END IF;
     SELECT td.match_keys INTO mk FROM public.template_definitions td WHERE td.register_key = r.target_entity AND td.kind = 'register' AND td.is_active LIMIT 1;
     SELECT t.x INTO kf FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(mk -> 0) = 'array' THEN mk -> 0 ELSE '[]'::jsonb END) WITH ORDINALITY AS t(x, n)
       WHERE t.x NOT IN ('site_code', 'record_type') AND (r.payload -> 'data') ? t.x ORDER BY t.n DESC LIMIT 1;
