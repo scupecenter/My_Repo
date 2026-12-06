@@ -299,12 +299,12 @@ info:
     - 0.15.583 (2026-11-28): login card display settings (migration 0658). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields `show_remember`, `show_language_switch`, `show_theme_switch`, `show_help` and a welcome title and subtitle in English and Arabic; a PUT body without them keeps the stored values. No authentication, limit, session or permission change.
     - 0.15.824 (2026-11-28): site-complexity weighting of the Project Status figures (review item B9; migration 0593, mirror `db/sql/592_site_complexity_weighting.sql`). Additive. Each site carries a derived coefficient: its share of the weight in force (the weights of the items that have at least one applicable task on the site) against the project average, clamped to [0.25, 4]; a complex site counts more and a light one less in every cross-site figure (project, region, cluster, filter), while a site's own row is unchanged. `DashboardProjectStatus.site_complexity_weighting` says whether the weighting is on; the setting `dashboard.site_complexity_weighting` (default true) turns it off and restores the previous unweighted figures exactly. Saved snapshots keep the coefficients of their date. No new path, no manual entry: the coefficient is derived from the applicability and weights already in force.
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
+    - 0.15.730 (2026-11-28): guest access, part of the security section (migration 0872, mirror `db/sql/872_guest_access.sql`). Additive and off by default: nothing changes until a System Admin turns it on. A guest is a local account that only views the regions and modules chosen for it, until an end date; it is an ordinary user with the role GUEST and the profile guest_view, kept that way by database guards. New paths `GET`/`PUT /settings/guest-access`, `GET`/`POST /guests`, `POST /guests/{user_id}/expiry`, `POST /guests/{user_id}/end`; new error code `guest_read_only` (403: a guest session called a route outside its read-only list). No existing permission, role or default changes.
+    - 0.15.882 (2026-11-29): F5, a Quality inspection can only name a snag of its own site (migration 0882, mirror `db/sql/882_quality_snag_site.sql`). No endpoint or schema change. A save of a Quality inspection that names a snag of another site answers 422 `validation_failed` on `/snag_id` (`snag_other_site`); rows that already disagree are left as they are. No grant, role, permission or default change.
     - 0.15.855 (2026-11-28): the link health panel (L3; migration 0855, mirror `db/sql/855_link_health.sql`). Additive, read only. New `GET /registers/links/health` (`getRegisterLinkHealth`, System Admin, the database refuses anyone else with 403): per active declared link the records (`rows`), those with a value (`with_value`), the dangling ids (`orphan_rows`, same rule as 0.15.512), the records with no value (`empty_rows`) and up to 20 example records of each kind (`orphans`, `empties`). Nothing is changed by the call; a record is fixed through its own form. No table, grant, role or permission change.
     - 0.15.858 (2026-11-28): early conflict warning before save (L7; migration 0858, mirror `db/sql/858_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.856 (2026-11-28): suggested links on save (L2; migration 0856, mirror `db/sql/856_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.857 (2026-11-28): auto-fill of derived fields from a linked record (L1, the reverse direction of automation 9; migration 0857, mirror `db/sql/857_link_derive.sql`). Additive. (1) `GET /settings/register-link-derive` (`getLinkDerive`, any signed-in user) and `PUT /settings/register-link-derive` (`setLinkDerive`, `admin.settings` edit for all regions, reason, If-Match, audited as `link_derive_update` with before and after): the new setting `registers.link_derive`, rules `{register_key, field, from_field, to_field, enabled}`; each rule names an active declared link, a field of the linked register and a field of this register of the same type that is not the link (422 `invalid_link`, `invalid`, `type_mismatch`), at most 100; a rule is switched off, never removed. (2) `GET /registers/{key}/link-derive/{field}?entity_id=` (`getRegisterLinkDerive`): the values (`fills`) of the picked record for the enabled rules of the link, under the caller's own register rights. Nothing is saved by the call; the web form fills only fields that are still empty. No new table, grant, role or permission change.
-    - 0.15.730 (2026-11-28): guest access, part of the security section (migration 0872, mirror `db/sql/872_guest_access.sql`). Additive and off by default: nothing changes until a System Admin turns it on. A guest is a local account that only views the regions and modules chosen for it, until an end date; it is an ordinary user with the role GUEST and the profile guest_view, kept that way by database guards. New paths `GET`/`PUT /settings/guest-access`, `GET`/`POST /guests`, `POST /guests/{user_id}/expiry`, `POST /guests/{user_id}/end`; new error code `guest_read_only` (403: a guest session called a route outside its read-only list). No existing permission, role or default changes.
-    - 0.15.882 (2026-11-29): F5, a Quality inspection can only name a snag of its own site (migration 0882, mirror `db/sql/882_quality_snag_site.sql`). No endpoint or schema change. A save of a Quality inspection that names a snag of another site answers 422 `validation_failed` on `/snag_id` (`snag_other_site`); rows that already disagree are left as they are. No grant, role, permission or default change.
     - 0.15.859 (2026-11-29): the relations map of a site (L8; migration 0859, mirror `db/sql/859_site_relations_map.sql`). Additive, read only. New `GET /registers/site-relations/{site_id}` (`getSiteRelations`): `nodes` (the enabled site registers with records the caller can see, with the count and whether they take part in a declared link) and `edges` (each active declared link whose source register has records at the site, with exact counts `rows`, `resolved` and `broken` over all the records of the site). No table, no grant, role or permission change; the register view and the region rule apply as for the lists.
     - 0.15.883 (2026-11-29): F3, a meeting action item can name the issue or the risk it belongs to, next to its task (migration 0883, mirror `db/sql/883_meeting_action_links.sql`). Additive. `RegisterFieldColumn.type` gains `issue` and `risk` (the stored value is the id; a save with an unknown id or one outside the caller's regions answers 422 `unknown_issue` or `unknown_risk`, a global risk is open to everyone who can read Meetings), `RecordRefs` gains `issues` (id -> title) and `risks` (id -> code), and the Meetings column `action_items_list` gets the columns `issue_id` and `risk_id`. Old actions keep their data. No new table, no grant, role, permission or default change.
     - 0.15.959 (2026-11-30): one Pipeline card and the treemap inside Region health (DB-M; migration 0959, mirror `db/sql/958_dash_pipeline_merge.sql`). The dashboard cards `sites_treemap` and `pipeline_funnel` (0802) leave the Settings > Dashboard catalogue: the funnel is a style of the Pipeline card (Rings, Track, Flow, List, Funnel; Rings by default, List on a phone; the existing pipeline-variant setting A or B still picks the default) and the treemap is a style of the Region health card. No endpoint, field or permission changes. A saved layout that names a removed card is ignored by the screen.
@@ -15123,72 +15123,6 @@ paths:
                         empties: {type: array, items: {type: object, additionalProperties: true}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /registers/{key}/link-suggest/{field}:
-    get:
-      tags: [registers]
-      operationId: getRegisterLinkSuggest
-      summary: The closest records to propose for an empty link field (0.15.856)
-      description: |
-        0.15.856 (L2, migration 0856). Up to 3 records of the target register of a declared link, chosen among the records the picker offers (same register view, region rule, declared state, type and same-site rule), ranked: exact text of `hint`, contains `hint`, same site as `site_id`, then the most recent. Each item has `reason` (`exact`, `contains`, `same_site`, `recent`). Read only; needs the view of both registers.
-      parameters:
-      - {name: key, in: path, required: true, schema: {type: string}}
-      - {name: field, in: path, required: true, schema: {type: string}}
-      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: hint, in: query, required: false, schema: {type: string, maxLength: 100}}
-      responses:
-        '200':
-          description: The suggestions.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required: [entity_id, label, reason]
-                      properties:
-                        entity_id: {type: string}
-                        label: {type: string}
-                        site_id: {type: string}
-                        reason: {type: string, enum: [exact, contains, same_site, recent]}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /registers/{key}/save-warnings:
-    get:
-      tags: [registers]
-      operationId: getRegisterSaveWarnings
-      summary: The conflicts a draft record would meet later (0.15.858)
-      description: |
-        0.15.858 (L7, migration 0858). Read only warnings for a draft of Procurement or Dismantle: `team_scope`, `no_contract`, `permit_expired`. Other registers return an empty list. A warning never blocks a save. Needs the view of the register.
-      parameters:
-      - {name: key, in: path, required: true, schema: {type: string}}
-      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: data, in: query, required: false, description: "The draft data as a JSON object, up to 4000 characters.", schema: {type: string, maxLength: 4000}}
-      responses:
-        '200':
-          description: The warnings.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [warnings]
-                properties:
-                  warnings:
-                    type: array
-                    items:
-                      type: object
-                      required: [kind, message]
-                      properties:
-                        kind: {type: string, enum: [team_scope, no_contract, permit_expired]}
-                        message: {type: string}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/register-link-derive:
     get:
       tags: [settings]
@@ -36790,6 +36724,133 @@ components:
           max: { type: number }
           default_green: { type: number, description: 'The suggested green (not stored).' }
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
+    WeatherConfigInput:
+      type: object
+      required: [enabled, provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [open_meteo, met_no] }
+        days: { type: integer, minimum: 1, maximum: 7 }
+        refresh_minutes: { type: integer, minimum: 60, maximum: 1440 }
+        rain_mm: { type: integer, minimum: 1, maximum: 500 }
+        wind_kmh: { type: integer, minimum: 10, maximum: 300 }
+        heat_c: { type: integer, minimum: 20, maximum: 60 }
+    WeatherConfig:
+      description: '0.15.2770. The setting weather.config (off by default).'
+      allOf:
+      - $ref: '#/components/schemas/WeatherConfigInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    WeatherDay:
+      type: object
+      required: [date, cond, tmax, tmin, rain_mm, rain_prob, wind_kmh, gust_kmh]
+      properties:
+        date: { type: string, format: date }
+        cond: { type: string, enum: [clear, partly, cloudy, fog, rain, storm, snow, dust] }
+        tmax: { type: [number, 'null'] }
+        tmin: { type: [number, 'null'] }
+        rain_mm: { type: [number, 'null'] }
+        rain_prob: { type: [number, 'null'], description: 'Percent. Null for MET Norway.' }
+        wind_kmh: { type: [number, 'null'] }
+        gust_kmh: { type: [number, 'null'] }
+    WeatherForecast:
+      type: object
+      required: [enabled, provider, days, thresholds, sites]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [open_meteo, met_no] }
+        days: { type: integer }
+        thresholds:
+          type: object
+          required: [rain_mm, wind_kmh, heat_c]
+          properties:
+            rain_mm: { type: integer }
+            wind_kmh: { type: integer }
+            heat_c: { type: integer }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [site_id, provider, fetched_at, days]
+            properties:
+              site_id: { type: string, format: uuid }
+              provider: { type: string, enum: [open_meteo, met_no] }
+              fetched_at: { type: string, format: date-time }
+              days: { type: array, items: { $ref: '#/components/schemas/WeatherDay' } }
+    SystemValuesInput:
+      type: object
+      required: [values]
+      additionalProperties: false
+      properties:
+        values:
+          type: object
+          minProperties: 1
+          maxProperties: 50
+          additionalProperties:
+            oneOf:
+            - {type: number}
+            - {type: boolean}
+            - {type: array, maxItems: 200, items: {oneOf: [{type: number}, {type: string, maxLength: 200}]}}
+    SystemValueItem:
+      type: object
+      required: [key, kind, value, default, is_set]
+      properties:
+        key: {type: string}
+        kind: {type: string, enum: [int, int_list, bool, text_list]}
+        min: {type: integer}
+        max: {type: integer}
+        min_items: {type: integer}
+        max_items: {type: integer}
+        default: {}
+        value: {}
+        is_set: {type: boolean}
+    SystemValues:
+      description: '0.15.2785. The keys of one group of the System values screen.'
+      type: object
+      required: [group, version, items]
+      properties:
+        group: {type: string}
+        version: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/SystemValueItem'}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    WarrantyDefaultMonthsInput:
+      type: object
+      required: [rows]
+      additionalProperties: false
+      properties:
+        rows:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [contractor, scope, months]
+            additionalProperties: false
+            properties:
+              contractor: { type: [string, 'null'], format: uuid }
+              scope: { type: [string, 'null'], minLength: 1, maxLength: 41 }
+              months: { type: integer, minimum: 1, maximum: 240 }
+    WarrantyDefaultMonths:
+      description: '0.15.1366. The setting warranty.default_months (empty by default).'
+      allOf:
+      - $ref: '#/components/schemas/WarrantyDefaultMonthsInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    WarrantyDefaultMonthsLookup:
+      type: object
+      required: [months, source]
+      properties:
+        months: { type: [integer, 'null'] }
+        source: { type: [string, 'null'], enum: [contractor_scope, scope, contractor, null] }
     LinkDeriveRule:
       type: object
       required: [register_key, field, from_field, to_field]
@@ -36809,99 +36870,6 @@ components:
         rules: {type: array, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-    WeatherConfigInput:
-      required: [enabled, provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c]
-        enabled: { type: boolean }
-        provider: { type: string, enum: [open_meteo, met_no] }
-        days: { type: integer, minimum: 1, maximum: 7 }
-        refresh_minutes: { type: integer, minimum: 60, maximum: 1440 }
-        rain_mm: { type: integer, minimum: 1, maximum: 500 }
-        wind_kmh: { type: integer, minimum: 10, maximum: 300 }
-        heat_c: { type: integer, minimum: 20, maximum: 60 }
-    WeatherConfig:
-      description: '0.15.2770. The setting weather.config (off by default).'
-      allOf:
-      - $ref: '#/components/schemas/WeatherConfigInput'
-      - type: object
-        required: [version]
-          version: { type: integer, minimum: 0 }
-          updated_at: { type: [string, 'null'], format: date-time }
-    WeatherDay:
-      required: [date, cond, tmax, tmin, rain_mm, rain_prob, wind_kmh, gust_kmh]
-        date: { type: string, format: date }
-        cond: { type: string, enum: [clear, partly, cloudy, fog, rain, storm, snow, dust] }
-        tmax: { type: [number, 'null'] }
-        tmin: { type: [number, 'null'] }
-        rain_mm: { type: [number, 'null'] }
-        rain_prob: { type: [number, 'null'], description: 'Percent. Null for MET Norway.' }
-        wind_kmh: { type: [number, 'null'] }
-        gust_kmh: { type: [number, 'null'] }
-    WeatherForecast:
-      required: [enabled, provider, days, thresholds, sites]
-        enabled: { type: boolean }
-        provider: { type: string, enum: [open_meteo, met_no] }
-        days: { type: integer }
-        thresholds:
-          required: [rain_mm, wind_kmh, heat_c]
-            rain_mm: { type: integer }
-            wind_kmh: { type: integer }
-            heat_c: { type: integer }
-        sites:
-          type: array
-          items:
-            required: [site_id, provider, fetched_at, days]
-              site_id: { type: string, format: uuid }
-              provider: { type: string, enum: [open_meteo, met_no] }
-              fetched_at: { type: string, format: date-time }
-              days: { type: array, items: { $ref: '#/components/schemas/WeatherDay' } }
-    SystemValuesInput:
-      required: [values]
-        values:
-          minProperties: 1
-          maxProperties: 50
-          additionalProperties:
-            oneOf:
-            - {type: number}
-            - {type: boolean}
-            - {type: array, maxItems: 200, items: {oneOf: [{type: number}, {type: string, maxLength: 200}]}}
-    SystemValueItem:
-      required: [key, kind, value, default, is_set]
-        key: {type: string}
-        kind: {type: string, enum: [int, int_list, bool, text_list]}
-        min: {type: integer}
-        max: {type: integer}
-        min_items: {type: integer}
-        max_items: {type: integer}
-        default: {}
-        value: {}
-        is_set: {type: boolean}
-    SystemValues:
-      description: '0.15.2785. The keys of one group of the System values screen.'
-      required: [group, version, items]
-        group: {type: string}
-        items: {type: array, items: {$ref: '#/components/schemas/SystemValueItem'}}
-    WarrantyDefaultMonthsInput:
-      required: [rows]
-        rows:
-          type: array
-          maxItems: 200
-          items:
-            required: [contractor, scope, months]
-              contractor: { type: [string, 'null'], format: uuid }
-              scope: { type: [string, 'null'], minLength: 1, maxLength: 41 }
-              months: { type: integer, minimum: 1, maximum: 240 }
-    WarrantyDefaultMonths:
-      description: '0.15.1366. The setting warranty.default_months (empty by default).'
-      allOf:
-      - $ref: '#/components/schemas/WarrantyDefaultMonthsInput'
-      - type: object
-        required: [version]
-          version: { type: integer, minimum: 0 }
-          updated_at: { type: [string, 'null'], format: date-time }
-    WarrantyDefaultMonthsLookup:
-      required: [months, source]
-        months: { type: [integer, 'null'] }
-        source: { type: [string, 'null'], enum: [contractor_scope, scope, contractor, null] }
     ForecastWindow:
       description: '0.15.431. The setting dashboard.forecast_window_weeks (default 4).'
       allOf:
