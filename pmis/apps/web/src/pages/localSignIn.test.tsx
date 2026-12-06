@@ -235,17 +235,22 @@ describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
       'POST /auth/local/login', 'POST /auth/local/password', 'POST /auth/local/password-reset/request', 'POST /auth/local/password-reset/confirm',
-      'POST /auth/local/step-up', 'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options',
+      'POST /auth/local/step-up',
+      // contract 0.5.0: two-factor
+      'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options',
       'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start', 'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes',
       'GET /auth/session', 'POST /auth/logout', 'GET /me', 'GET /users',
       'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id',
       'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset',
       'POST /users/:id/two-factor/enrol-code', 'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups',
-      'GET /groups/:id', 'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId', 'GET /departments',
+      'GET /groups/:id', 'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId',
+      // contract 0.4.0
+      'GET /departments',
       'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org', 'GET /messages/contacts',
       'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies',
       'POST /messages/threads/:id/read', 'GET /announcements', 'POST /announcements', 'GET /announcements/:id',
       'GET /announcements/:id/responses', 'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond', 'GET /me/announcements/pending',
+      // contract 0.4.0: regions, roles, permission profiles, assignments, delegations
       'GET /regions', 'GET /roles', 'POST /roles', 'GET /roles/:id',
       'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests', 'GET /access-requests/texts',
       'PUT /access-requests/texts', 'GET /access-requests', 'POST /access-requests/:id/decision', 'GET /permissions/unopenable-modules',
@@ -283,6 +288,7 @@ describe('hybrid mode list', () => {
       'GET /reports/time-in-state', 'GET /sites/:siteId/stage-times', 'GET /reports/stage-times', 'GET /reports/team-calendar', 'GET /reports/site-compare', 'GET /reports/workload', 'GET /status-updates', 'GET /status-updates/region-health', 'POST /status-updates', 'PATCH /status-updates/:id',
       // contract 0.15.402 (0561): dashboard share links
       'GET /dashboard/share-links', 'POST /dashboard/share-links', 'POST /dashboard/share-links/:id/revoke', 'GET /dashboard/shared/:token',
+      // contract 0.7.2: the main dashboard, Project Status, weight sets
       'GET /dashboard', 'GET /dashboard/export', 'GET /project-status', 'GET /project-status/snapshots',
       'GET /settings/weight-sets', 'POST /settings/weight-sets', 'GET /settings/weight-sets/:id', 'PUT /settings/weight-sets/:id', 'POST /settings/weight-sets/:id/preview', 'POST /settings/weight-sets/:id/publish',
       // contract 0.11.0: dashboard follow-up (manual Project Status values, delay periods)
