@@ -10,6 +10,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** By-role view of assignments (`GET /assignments`): pick a role, assign many people at once, or end many rows at once. */
 export function Assignments() {
@@ -43,7 +44,7 @@ export function Assignments() {
           <option value="">{t('assign.all_roles')}</option>
           {(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{rname(r)}</option>)}
         </select>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="assignments-ended" checked={ended} onChange={(e) => setEnded(e.target.checked)} />{t('assign.include_ended')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="assignments-ended" value={(ended) ? 'true' : ''} onChange={(nv) => setEnded((nv === 'true'))} extra={{ testid: "assignments-ended" }} />{t('assign.include_ended')}</label>
         <UnifiedFilter screen="assignments" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         <span className="text-sm text-mute" data-testid="assignments-total">{t('assign.total', { count: total })}</span>
       </div>
@@ -55,7 +56,7 @@ export function Assignments() {
         <tbody data-testid="assignments-list">
           {rows.map((a) => (
             <tr key={a.id} className="border-b border-line" data-testid={`assignment-row-${a.user.employee_id}-${a.role.code}`}>
-              <td className="p-2"><input type="checkbox" aria-label={t('assign.select_row')} data-testid={`assignment-select-${a.user.employee_id}-${a.role.code}`} disabled={!a.is_active_now} checked={sel.has(a.id)} onChange={(e) => toggle(a.id, e.target.checked)} /></td>
+              <td className="p-2"><PlainInput type="yes_no" code="field" value={(sel.has(a.id)) ? 'true' : ''} onChange={(nv) => toggle(a.id, (nv === 'true'))} disabled={!a.is_active_now} extra={{ 'aria-label': t('assign.select_row'), testid: `assignment-select-${a.user.employee_id}-${a.role.code}` }} /></td>
               <td className="p-2"><PersonTag name={a.user.display_name} employeeId={a.user.employee_id} /></td>
               <td className="p-2">{rname(a.role)}</td>
               <td className="p-2">{t(`level_name.${a.permission_level}`)} · {t(`team.${a.team ?? 'none'}`)}</td>

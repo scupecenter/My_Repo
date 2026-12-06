@@ -8,6 +8,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { IdBadge } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { STATUS_TONE } from './Users';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export function Groups() {
   const { t } = useTranslation();
@@ -55,7 +56,7 @@ export function Groups() {
       {dlg === 'new' && (
         <FormDialog open onClose={close} testid="group-dialog" title={t('groups.new')} disabled={name.trim().length < 2} busy={create.isPending} error={create.isError ? errText(create.error, t) : null}
           onSubmit={(reason) => create.mutate({ name: name.trim(), reason }, { onSuccess: (r) => { setOpen(r.id); toast(t('groups.saved')); close(); } })}>
-          <label className="block text-sm font-semibold">{t('groups.name')}<input className="input mt-1 font-normal" data-testid="group-name-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('groups.name')}<PlainInput type="text" code="group-name-input" value={name} onChange={(nv) => setName(nv)} extra={{ className: "input mt-1 font-normal", testid: "group-name-input" }} /></label>
         </FormDialog>
       )}
       {dlg === 'add' && (

@@ -10,6 +10,7 @@ import { HolderChip } from '@/components/HolderChip';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { useToast } from '@/components/Toast';
 import { L1_CELL, L2_CELL, levelCode, usedLevels } from '@/lib/matrixLevels';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Row = MatrixT['stages'][number];
 /** Two fixed levels (owner decision 2026-11-01): L1 Data Entry is cell level 1, L2 Data Reviewer & Approver is cell level 3. Cell level 2 is a leftover of the 3-level model and is not shown. */
@@ -32,7 +33,7 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
       <Popover.Trigger asChild><button type="button" className="btn px-2 py-0.5 text-xs" aria-label={t('matrix.add')} data-testid="matrix-add"><Plus size={12} /></button></Popover.Trigger>
       <Popover.Portal>
         <Popover.Content sideOffset={6} className="card z-50 w-72 p-2" data-testid="matrix-picker">
-          <input autoFocus className="input mb-2" data-testid="matrix-picker-q" placeholder={t('matrix.search')} aria-label={t('matrix.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <PlainInput type="text" code="matrix-picker-q" value={q} onChange={(nv) => setQ(nv)} extra={{ autoFocus: true, className: "input mb-2", testid: "matrix-picker-q", placeholder: t('matrix.search'), 'aria-label': t('matrix.search') }} />
           <ul className="max-h-60 overflow-y-auto text-sm">
             {opts.map((o) => (
               <li key={o.ref_id} className="flex items-center gap-1">
@@ -71,7 +72,7 @@ function Cell({ row, level, cell, onChange, onBoth, refused }: { row: Row; level
       </div>
       {(group || base.rule === 'all_members') && (
         <label className="mt-1 flex items-center gap-1 text-xs text-mute">
-          <input type="checkbox" data-testid={`matrix-all-${row.code}-${level}`} checked={base.rule === 'all_members'} onChange={(e) => set({ rule: e.target.checked ? 'all_members' : 'any_one' })} />{t('matrix.all_members')}
+          <PlainInput type="yes_no" code="field" value={(base.rule === 'all_members') ? 'true' : ''} onChange={(nv) => set({ rule: (nv === 'true') ? 'all_members' : 'any_one' })} extra={{ testid: `matrix-all-${row.code}-${level}` }} />{t('matrix.all_members')}
         </label>
       )}
     </td>
@@ -127,7 +128,7 @@ function Overrides() {
       <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('matrix.override_delete_title')} description={t('matrix.override_delete_body')} testid="matrix-override-dialog" withReason={false}
         submitTestid="matrix-override-confirm" submitLabel={t('matrix.override_delete')} disabled={why.trim().length < 3 || del.isPending} onSubmit={confirm}>
         <label htmlFor="mx-del-reason" className="block text-sm font-semibold">{t('matrix.reason')}</label>
-        <textarea id="mx-del-reason" data-testid="matrix-override-reason" className="input min-h-20" value={why} onChange={(e) => setWhy(e.target.value)} />
+        <PlainInput type="longtext" code="matrix-override-reason" value={why} onChange={(nv) => setWhy(nv)} extra={{ id: "mx-del-reason", testid: "matrix-override-reason", className: "input min-h-20" }} />
       </FormDialog>
     </section>
   );
@@ -259,7 +260,7 @@ export function MatrixPage() {
       <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}
         submitTestid="matrix-publish-confirm" submitLabel={t('matrix.publish')} disabled={reason.trim().length < 3 || publish.isPending} onSubmit={send}>
         <label htmlFor="mx-reason" className="block text-sm font-semibold">{t('matrix.reason')}</label>
-        <textarea id="mx-reason" data-testid="matrix-reason" className="input min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <PlainInput type="longtext" code="matrix-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ id: "mx-reason", testid: "matrix-reason", className: "input min-h-20" }} />
       </FormDialog>
     </div>
   );

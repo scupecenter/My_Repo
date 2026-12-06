@@ -7,6 +7,7 @@ import { CompanyTemplatesBar, ONBOARDING_STATES, stateChip } from '@/components/
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * The Onboarding tab of the Companies page (Companies K4): the list of companies with the document and onboarding chips, the pick-and-act bar (set one checklist item to one status for the companies
@@ -50,7 +51,7 @@ export function CompaniesOnboarding() {
         </label>
         <button type="button" className="btn btn-accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</button>
       </div>
-      <input className="input w-72" aria-label={t('companyOnb.search')} placeholder={t('companyOnb.search')} data-testid="companies-search" value={q} onChange={(e) => setQ(e.target.value)} />
+      <PlainInput type="text" code="companies-search" value={q} onChange={(nv) => setQ(nv)} extra={{ className: "input w-72", 'aria-label': t('companyOnb.search'), placeholder: t('companyOnb.search'), testid: "companies-search" }} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="companies-table">
           <thead><tr><th className="w-8" /><th className="text-start">{t('companyDocs.company')}</th><th className="text-start">{t('companyOnb.type')}</th><th className="text-start">{t('companyOnb.docs')}</th><th className="text-start">{t('companyOnb.title')}</th></tr></thead>
@@ -59,7 +60,7 @@ export function CompaniesOnboarding() {
               const p = progress.get(c.id), d = docs.get(c.id);
               return (
                 <tr key={c.id} data-testid={`company-row-${c.id}`} className="border-t">
-                  <td><input type="checkbox" aria-label={c.name} data-testid={`company-pick-${c.id}`} checked={picked.includes(c.id)} onChange={() => toggle(c.id)} /></td>
+                  <td><PlainInput type="yes_no" code="field" value={(picked.includes(c.id)) ? 'true' : ''} onChange={() => toggle(c.id)} extra={{ 'aria-label': c.name, testid: `company-pick-${c.id}` }} /></td>
                   <td><Link className="text-link hover:underline" to={`/companies/${c.id}`}>{c.name}</Link></td>
                   <td className="text-mute">{c.type}</td>
                   <td>{d && d.status !== 'ok' ? <span className="rounded-full bg-lateBg px-2 py-0.5 text-xs font-semibold text-lateInk">{t(`companyDocs.chip_${d.status}`, { count: d.status === 'expired' ? d.expired : d.status === 'missing' ? d.missing : d.expiring })}</span> : <span className="text-mute">—</span>}</td>

@@ -18,6 +18,7 @@ import {
   type CardRow,
   type TabLayout,
 } from "./dashboardLayout";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Per-user dashboard widgets (contract 0.15.585, migration 0717). The caller arranges and hides the
@@ -80,12 +81,7 @@ export function DashboardWidgets({
               {rows.map((r, i) => (
                 <li key={r.code} className="flex items-center gap-2 rounded border border-line px-2 py-1" data-testid={`dw-row-${r.code}`}>
                   <label className="flex flex-1 items-center gap-2" title={t("dashWidgets.show_hint")}>
-                    <input
-                      type="checkbox"
-                      data-testid={`dw-shown-${r.code}`}
-                      checked={r.shown}
-                      onChange={(e) => set(rows.map((x) => (x.code === r.code ? { ...x, shown: e.target.checked } : x)))}
-                    />
+                    <PlainInput type="yes_no" code="field" value={(r.shown) ? 'true' : ''} onChange={(nv) => set(rows.map((x) => (x.code === r.code ? { ...x, shown: (nv === 'true') } : x)))} extra={{ testid: `dw-shown-${r.code}` }} />
                     <span className={r.shown ? "" : "text-mute line-through"}>{labelOf[r.code] ?? r.code}</span>
                   </label>
                   <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.up_hint")} aria-label={t("dashWidgets.up", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-up-${r.code}`} onClick={() => set(moveRow(rows, i, -1))}>
@@ -109,17 +105,7 @@ export function DashboardWidgets({
                   <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-width-${r.code}`} onClick={() => set(toggleWidth(rows, r.code))}>
                     {r.half ? <Columns2 size={14} /> : <Square size={14} />}
                   </button>
-                  <input
-                    type="text"
-                    className="input w-40"
-                    maxLength={60}
-                    value={r.section ?? ""}
-                    placeholder={t("dashWidgets.section_placeholder")}
-                    title={t("dashWidgets.section_hint")}
-                    aria-label={t("dashWidgets.section", { name: labelOf[r.code] ?? r.code })}
-                    data-testid={`dw-section-${r.code}`}
-                    onChange={(e) => set(setSection(rows, r.code, e.target.value))}
-                  />
+                  <PlainInput type="text" code="field" value={r.section ?? ""} onChange={(nv) => set(setSection(rows, r.code, nv))} extra={{ className: "input w-40", maxLength: 60, placeholder: t("dashWidgets.section_placeholder"), title: t("dashWidgets.section_hint"), 'aria-label': t("dashWidgets.section", { name: labelOf[r.code] ?? r.code }), testid: `dw-section-${r.code}` }} />
                 </li>
               ))}
             </ol>
@@ -147,15 +133,7 @@ export function DashboardWidgets({
             <h3 className="font-bold">{t("dashWidgets.templates")}</h3>
             <p className="mb-2 text-sm text-mute">{t("dashWidgets.templates_note")}</p>
             <div className="flex gap-2">
-              <input
-                className="input flex-1"
-                value={name}
-                maxLength={80}
-                placeholder={t("dashWidgets.template_name")}
-                aria-label={t("dashWidgets.template_name")}
-                data-testid="dw-template-name"
-                onChange={(e) => setName(e.target.value)}
-              />
+              <PlainInput type="text" code="dw-template-name" value={name} onChange={(nv) => setName(nv)} extra={{ className: "input flex-1", maxLength: 80, placeholder: t("dashWidgets.template_name"), 'aria-label': t("dashWidgets.template_name"), testid: "dw-template-name" }} />
               <button
                 type="button"
                 className="btn"

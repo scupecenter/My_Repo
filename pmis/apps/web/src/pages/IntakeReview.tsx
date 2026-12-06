@@ -5,6 +5,7 @@ import { useDecideIntake, useIntakeQueue, useStageIntake, type IntakeRow } from 
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const KINDS = ['site', 'contractor', 'user'] as const;
 const STATUSES = ['pending', 'accepted', 'rejected', 'conflict'] as const;
@@ -56,7 +57,7 @@ export function IntakeReview() {
           </select>
         </label>
         <label className="text-sm">{t('tmap.review_names')}
-          <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => setNames(e.target.value)} />
+          <PlainInput type="longtext" code="intake-names" value={names} onChange={(nv) => setNames(nv)} extra={{ className: "input mt-1 w-full", rows: 3, testid: "intake-names" }} />
         </label>
         <button className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</button>
       </form>
@@ -69,7 +70,7 @@ export function IntakeReview() {
       {pending && items.length > 0 && (
         <div className="card flex flex-wrap items-end gap-2 p-3" data-testid="intake-actions">
           <label className="min-w-[14rem] flex-1 text-sm">{t('mi.reason')}
-            <input className="input mt-1 w-full" data-testid="intake-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <PlainInput type="text" code="intake-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input mt-1 w-full", testid: "intake-reason" }} />
           </label>
           <button className="btn btn-primary px-3 py-1 text-sm" data-testid="intake-accept-pre" disabled={decide.isPending || !pre.length || reason.trim().length < 3}
             onClick={() => run({ action: 'accept', reason })}>{t('tmap.review_accept_pre', { n: pre.length })}</button>
@@ -88,7 +89,7 @@ export function IntakeReview() {
               const top = r.candidates[0];
               return (
                 <tr key={r.id} className="border-t border-line" data-testid={`intake-row-${r.id}`} data-preselected={r.preselected ? 'true' : 'false'}>
-                  <td className="p-2">{pending && <input type="checkbox" aria-label={r.value} data-testid={`intake-pick-${r.id}`} checked={!!sel[r.id]} onChange={(e) => setSel({ ...sel, [r.id]: e.target.checked })} />}</td>
+                  <td className="p-2">{pending && <PlainInput type="yes_no" code="field" value={(sel[r.id]) ? 'true' : ''} onChange={(nv) => setSel({ ...sel, [r.id]: (nv === 'true') })} extra={{ 'aria-label': r.value, testid: `intake-pick-${r.id}` }} />}</td>
                   <td className="p-2 font-semibold">{r.value}</td>
                   <td className="p-2">{t(`tmap.tab_${r.kind}`)}</td>
                   <td className="p-2">{top ? `${top.label} (${top.code})` : '—'}</td>

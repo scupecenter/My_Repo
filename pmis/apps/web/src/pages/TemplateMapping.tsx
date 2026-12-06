@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { IntakeReview } from '@/pages/IntakeReview';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user', 'review'] as const;
 type Tab = (typeof TABS)[number];
@@ -100,19 +101,19 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
           <Dialog.Title className="text-lg font-bold">{isNew ? t('tmap.add') : `${field.task_code} · ${field.field_key}`}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('tmap.dialog_hint')}</Dialog.Description>
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="text-sm">{t('tmap.col_task')}<input className="input mt-1 w-full" data-testid="tmap-task" disabled={!isNew} value={v.task_code} onChange={(e) => setV({ ...v, task_code: e.target.value })} /></label>
-            <label className="text-sm">{t('tmap.col_field')}<input className="input mt-1 w-full" data-testid="tmap-key" disabled={!isNew} value={v.field_key} onChange={(e) => setV({ ...v, field_key: e.target.value })} /></label>
-            <label className="text-sm">{t('tmap.col_label')}<input className="input mt-1 w-full" data-testid="tmap-label" value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} /></label>
-            <label className="text-sm">{t('tmap.col_master')}<input className="input mt-1 w-full" data-testid="tmap-master" value={v.master_col} onChange={(e) => setV({ ...v, master_col: e.target.value.toUpperCase() })} /></label>
+            <label className="text-sm">{t('tmap.col_task')}<PlainInput type="text" code="tmap-task" value={v.task_code} onChange={(nv) => setV({ ...v, task_code: nv })} disabled={!isNew} extra={{ className: "input mt-1 w-full", testid: "tmap-task" }} /></label>
+            <label className="text-sm">{t('tmap.col_field')}<PlainInput type="text" code="tmap-key" value={v.field_key} onChange={(nv) => setV({ ...v, field_key: nv })} disabled={!isNew} extra={{ className: "input mt-1 w-full", testid: "tmap-key" }} /></label>
+            <label className="text-sm">{t('tmap.col_label')}<PlainInput type="text" code="tmap-label" value={v.label} onChange={(nv) => setV({ ...v, label: nv })} extra={{ className: "input mt-1 w-full", testid: "tmap-label" }} /></label>
+            <label className="text-sm">{t('tmap.col_master')}<PlainInput type="text" code="tmap-master" value={v.master_col} onChange={(nv) => setV({ ...v, master_col: nv.toUpperCase() })} extra={{ className: "input mt-1 w-full", testid: "tmap-master" }} /></label>
             <label className="text-sm">{t('tmap.col_projection')}
               <select className="input mt-1 w-full" data-testid="tmap-projection" value={v.projection} onChange={(e) => setV({ ...v, projection: e.target.value })}>
                 <option value="">—</option><option value="earliest">{t('tmap.proj_earliest')}</option><option value="latest">{t('tmap.proj_latest')}</option>
               </select>
             </label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="tmap-readonly" checked={v.read_only} onChange={(e) => setV({ ...v, read_only: e.target.checked })} />{t('tmap.grey')}</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="tmap-active" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />{t('tmap.active')}</label>
+            <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="tmap-readonly" value={(v.read_only) ? 'true' : ''} onChange={(nv) => setV({ ...v, read_only: (nv === 'true') })} extra={{ testid: "tmap-readonly" }} />{t('tmap.grey')}</label>
+            <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="tmap-active" value={(v.active) ? 'true' : ''} onChange={(nv) => setV({ ...v, active: (nv === 'true') })} extra={{ testid: "tmap-active" }} />{t('tmap.active')}</label>
           </div>
-          <label className="block text-sm font-semibold">{t('mi.reason')}<textarea className="input mt-1 w-full" data-testid="tmap-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('mi.reason')}<PlainInput type="longtext" code="tmap-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input mt-1 w-full", testid: "tmap-reason" }} /></label>
           {errs.length > 0 && <ul role="alert" className="list-disc ps-5 text-sm text-lateInk" data-testid="tmap-errors">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
           {impact && (
             <div className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="tmap-impact">
@@ -173,8 +174,8 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
       </div>
       {list.data.can_edit && (
         <form className="card grid gap-2 p-3 sm:grid-cols-2" data-testid={`tmap-alias-form-${kind}`} onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <label className="text-sm">{t('tmap.acol_value')}<input className="input mt-1 w-full" data-testid="alias-value" value={v.alias} onChange={(e) => setV({ ...v, alias: e.target.value })} /></label>
-          <label className="text-sm">{t(`tmap.target_${kind}`)}<input className="input mt-1 w-full" data-testid="alias-target" value={v.target} onChange={(e) => setV({ ...v, target: e.target.value })} /></label>
+          <label className="text-sm">{t('tmap.acol_value')}<PlainInput type="text" code="alias-value" value={v.alias} onChange={(nv) => setV({ ...v, alias: nv })} extra={{ className: "input mt-1 w-full", testid: "alias-value" }} /></label>
+          <label className="text-sm">{t(`tmap.target_${kind}`)}<PlainInput type="text" code="alias-target" value={v.target} onChange={(nv) => setV({ ...v, target: nv })} extra={{ className: "input mt-1 w-full", testid: "alias-target" }} /></label>
           {kind === 'role' && !v.target && (
             <label className="text-sm">{t('tmap.acol_status')}
               <select className="input mt-1 w-full" data-testid="alias-status" value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}>
@@ -182,7 +183,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
               </select>
             </label>
           )}
-          <label className="text-sm sm:col-span-2">{t('mi.reason')}<input className="input mt-1 w-full" data-testid="alias-reason" value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} /></label>
+          <label className="text-sm sm:col-span-2">{t('mi.reason')}<PlainInput type="text" code="alias-reason" value={v.reason} onChange={(nv) => setV({ ...v, reason: nv })} extra={{ className: "input mt-1 w-full", testid: "alias-reason" }} /></label>
           {errs.length > 0 && <ul role="alert" className="list-disc ps-5 text-sm text-lateInk sm:col-span-2" data-testid="alias-errors">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
           <div className="sm:col-span-2 flex justify-end"><button type="submit" className="btn btn-primary" data-testid="alias-save" disabled={!v.alias.trim() || v.reason.trim().length < 3 || save.isPending}>{t('common.save')}</button></div>
         </form>

@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const RIGHTS: DelegableRight[] = ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'];
 const TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', scheduled: 'bg-openBg text-openInk', expired: 'bg-lockBg text-lockInk', revoked: 'bg-lateBg text-lateInk' };
@@ -41,7 +42,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
     <FormDialog open onClose={onClose} wide testid="delegation-dialog" title={t('deleg.grant')} disabled={bad} busy={create.isPending} error={create.isError ? errText(create.error, t) : null}
       onSubmit={(reason) => create.mutate({ target_kind: kind, target_id: kind === 'user' ? to[0].id : targetId, region_codes: reg === 'all' ? [] : reg, module_codes: [], allow_redelegate: redeleg, scope, ...(scope === 'partial' ? { rights } : {}), valid_from: `${from}T00:00:00Z`, valid_to: until ? `${until}T23:59:59Z` : null, reason }, { onSuccess: () => { toast(t('deleg.saved')); onClose(); } })}>
       <div className="flex gap-3 text-sm" data-testid="deleg-kind">
-        {(['user', 'role', 'group'] as const).map((k) => <label key={k} className="flex items-center gap-1"><input type="radio" name="deleg-kind" data-testid={`deleg-kind-${k}`} checked={kind === k} onChange={() => { setKind(k); setTargetId(''); }} />{t(`deleg.kind_${k}`)}</label>)}
+        {(['user', 'role', 'group'] as const).map((k) => <label key={k} className="flex items-center gap-1"><PlainInput type="radio" code="field" value={(kind === k) ? 'true' : ''} onChange={() => { setKind(k); setTargetId(''); }} extra={{ name: "deleg-kind", testid: `deleg-kind-${k}` }} />{t(`deleg.kind_${k}`)}</label>)}
       </div>
       <div><b className="text-sm">{t('deleg.to')}</b>
         {kind === 'user' ? <PeoplePicker id="deleg-to" single value={to} onChange={setTo} blockId={me.data?.user.id} blockHint={t('deleg.self_blocked')} />
@@ -50,16 +51,16 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
             {kind === 'role' ? (roles.data ?? []).filter((r) => r.is_active).map((r) => <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>) : (groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>}</div>
       <div className="flex gap-3 text-sm">
-        {(['partial', 'full'] as const).map((s) => <label key={s} className="flex items-center gap-1"><input type="radio" name="deleg-scope" data-testid={`deleg-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`deleg.scope_${s}`)}</label>)}
+        {(['partial', 'full'] as const).map((s) => <label key={s} className="flex items-center gap-1"><PlainInput type="radio" code="field" value={(scope === s) ? 'true' : ''} onChange={() => setScope(s)} extra={{ name: "deleg-scope", testid: `deleg-scope-${s}` }} />{t(`deleg.scope_${s}`)}</label>)}
       </div>
       {scope === 'partial' && (
         <fieldset data-testid="deleg-rights"><legend className="text-sm font-semibold">{t('deleg.rights')}</legend>
           <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">{rights_all.map((r) => (
-            <label key={r} className="flex items-center gap-1"><input type="checkbox" data-testid={`deleg-right-${r}`} checked={rights.includes(r)} onChange={(e) => setRights(e.target.checked ? [...rights, r] : rights.filter((x) => x !== r))} />{t(`right.${r}`)}</label>))}</div></fieldset>
+            <label key={r} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(rights.includes(r)) ? 'true' : ''} onChange={(nv) => setRights((nv === 'true') ? [...rights, r] : rights.filter((x) => x !== r))} extra={{ testid: `deleg-right-${r}` }} />{t(`right.${r}`)}</label>))}</div></fieldset>
       )}
       <ScopePicker id="deleg-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <p className="text-xs text-mute" data-testid="deleg-modules-note">{t('deleg.modules_unsupported')}</p>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} />{t('deleg.allow_redelegate')}</label>
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="deleg-redelegate" value={(redeleg) ? 'true' : ''} onChange={(nv) => setRedeleg((nv === 'true'))} extra={{ testid: "deleg-redelegate" }} />{t('deleg.allow_redelegate')}</label>
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm font-semibold">{t('deleg.from')}<DateInput className="input mt-1 font-normal" data-testid="deleg-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm font-semibold">{t('deleg.until')}<DateInput className="input mt-1 font-normal" data-testid="deleg-until" value={until} onChange={(e) => setUntil(e.target.value)} /><span className="text-xs font-normal text-mute">{t('deleg.until_hint')}</span></label>

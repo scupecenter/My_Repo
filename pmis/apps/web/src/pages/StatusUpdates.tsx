@@ -13,6 +13,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const HEALTH = ['on_track', 'at_risk', 'off_track'] as const;
 const TONE: Record<StatusHealth, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
@@ -81,7 +82,7 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
         <>
           <fieldset><legend className="text-sm font-semibold">{t('weekly.scope')}</legend>
             <div className="mt-1 flex gap-4 text-sm">{(['region', 'team'] as const).map((s) => (
-              <label key={s} className="flex items-center gap-2"><input type="radio" name="status-scope" data-testid={`status-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`weekly.scope_${s}`)}</label>))}</div>
+              <label key={s} className="flex items-center gap-2"><PlainInput type="radio" code="field" value={(scope === s) ? 'true' : ''} onChange={() => setScope(s)} extra={{ name: "status-scope", testid: `status-scope-${s}` }} />{t(`weekly.scope_${s}`)}</label>))}</div>
           </fieldset>
           <label className="block text-sm font-semibold">{t(scope === 'region' ? 'weekly.region' : 'weekly.region_optional')}
             <select className="input mt-1 font-normal" data-testid="status-region" value={region} onChange={(e) => setRegion(e.target.value)}>
@@ -100,10 +101,10 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
       )}
       <fieldset><legend className="text-sm font-semibold">{t('weekly.health')}</legend>
         <div className="mt-1 flex flex-wrap gap-3 text-sm">{HEALTH.map((h) => (
-          <label key={h} className="flex items-center gap-2"><input type="radio" name="status-health" data-testid={`status-health-${h}`} checked={health === h} onChange={() => setHealth(h)} /><span className={`chip ${TONE[h]}`}>{t(`weekly.health_${h}`)}</span></label>))}</div>
+          <label key={h} className="flex items-center gap-2"><PlainInput type="radio" code="field" value={(health === h) ? 'true' : ''} onChange={() => setHealth(h)} extra={{ name: "status-health", testid: `status-health-${h}` }} /><span className={`chip ${TONE[h]}`}>{t(`weekly.health_${h}`)}</span></label>))}</div>
       </fieldset>
       <label className="block text-sm font-semibold">{t('weekly.summary')}
-        <textarea className="input mt-1 min-h-28 font-normal" data-testid="status-summary" maxLength={4000} value={summary} onChange={(e) => setSummary(e.target.value)} />
+        <PlainInput type="longtext" code="status-summary" value={summary} onChange={(nv) => setSummary(nv)} extra={{ className: "input mt-1 min-h-28 font-normal", testid: "status-summary", maxLength: 4000 }} />
         <span className="text-xs font-normal text-mute">{summary.length} / 4000</span>
       </label>
     </FormDialog>
