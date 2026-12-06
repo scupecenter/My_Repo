@@ -4,6 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4286 (2026-12-06): FT-38, assigned comments (migration 4286, mirror `db/sql/4286_assigned_comments.sql`). Additive. A comment can be assigned to a person as an action item: `PUT /comments/{comment_id}/assignment` (null assignee unassigns), `POST /comments/{comment_id}/assignment/done` (done or reopen), `GET /assigned-comments` (mine or assigned by me, open or done, with an overdue flag). `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept `assignee_id` and `assignment_due_on` (a refusal writes no comment). A Comment carries `assignment`. `GET`/`PUT /settings/comments/assigned` (System Admin, reason, step-up, If-Match, audit `assigned_comments_settings_update`) holds enabled, notify_assignee and require_due_date. The bar to assign is the bar to read the comment; the assignee must be an active user who can read the record. No permission key is added.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -5138,6 +5139,114 @@ paths:
                       items: { type: array, items: { $ref: '#/components/schemas/WorkflowStep' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /comments/{comment_id}/assignment:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    put:
+      tags: [tasks]
+      operationId: assignComment
+      summary: Assign a comment to a person, or unassign it (0.15.4286, FT-38)
+      description: The bar to assign is the bar to read the comment (404 otherwise). The assignee must be an active user who can read the record (422 otherwise). A due date is required when the setting says so. Off in Settings is 422. Audit `comment_assigned` or `comment_unassigned`. The assignee is notified when the setting says so.
+      x-db-path: comment_assign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentAssignInput' }
+      responses:
+        '200':
+          description: The assigned comment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignedComment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /comments/{comment_id}/assignment/done:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    post:
+      tags: [tasks]
+      operationId: setCommentAssignmentDone
+      summary: Mark an assigned comment done, or reopen it (0.15.4286, FT-38)
+      description: The assignee, the author or a System Admin (403 `action_forbidden` otherwise). An unassigned comment is 409 `invalid_transition`. Audit `comment_assignment_done` or `comment_assignment_reopened`.
+      x-db-path: comment_assignment_done
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentAssignmentDoneInput' }
+      responses:
+        '200':
+          description: The assigned comment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignedComment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /assigned-comments:
+    get:
+      tags: [tasks]
+      operationId: listAssignedComments
+      summary: My assigned comments, or the ones I assigned (0.15.4286, FT-38)
+      x-db-path: assigned_comments_list
+      parameters:
+        - { name: scope, in: query, required: false, schema: { type: string, enum: [mine, by_me], default: mine } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, done, all], default: open } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The items, soonest due date first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignedCommentList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/comments/assigned:
+    get:
+      tags: [tasks]
+      operationId: getAssignedCommentSettings
+      summary: The assigned-comment settings (0.15.4286)
+      description: Every signed-in user reads them. `can_edit` is true for a System Admin only. On by default.
+      x-db-path: assigned_comments_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignedCommentSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [tasks]
+      operationId: setAssignedCommentSettings
+      summary: Change the assigned-comment settings (System Admin, reason, step-up, If-Match, audited) (0.15.4286)
+      description: System Admin only (403 `action_forbidden` otherwise). Saving what is already in force is 409 `invalid_transition`. Audit action `assigned_comments_settings_update` with the before and after.
+      x-step-up: true
+      x-db-path: admin_set_assigned_comments
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignedCommentSettingsInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignedCommentSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/comment-threads:
     get:
       tags: [tasks]
@@ -5224,6 +5333,8 @@ paths:
                 mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
                 parent_id: { type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).' }
                 cell_key: { type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the task this comment is about.' }
+                assignee_id: { type: string, format: uuid, description: '0.15.4286 (FT-38). Assign the new comment to this person; a refusal writes no comment.' }
+                assignment_due_on: { type: string, format: date, description: '0.15.4286. The due date of the assignment.' }
       responses:
         '201':
           description: Added.
@@ -22997,6 +23108,8 @@ paths:
                 mention_user_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 parent_id: {type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).'}
                 cell_key: {type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the record this comment is about.'}
+                assignee_id: {type: string, format: uuid, description: '0.15.4286 (FT-38). Assign the new comment to this person; a refusal writes no comment.'}
+                assignment_due_on: {type: string, format: date, description: '0.15.4286. The due date of the assignment.'}
       responses:
         '201':
           description: Added.
@@ -29217,6 +29330,7 @@ components:
         reactions: { type: array, items: { $ref: '#/components/schemas/CommentReaction' }, description: '0.15.247. One entry per emoji used on the comment, with the count and whether the caller reacted.' }
         resolved: { $ref: '#/components/schemas/CommentResolved' }
         parent_id: { type: [string, 'null'], format: uuid, description: '0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.' }
+        assignment: { oneOf: [{ $ref: '#/components/schemas/CommentAssignment' }, { type: 'null' }], description: '0.15.4286 (FT-38). The action-item assignment of the comment, or null.' }
         cell_key: { type: [string, 'null'], maxLength: 80, description: '0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread.' }
         created_at: { type: string, format: date-time }
     TaskChecklistItem:
@@ -29358,6 +29472,76 @@ components:
           properties:
             enabled: { type: boolean }
             notify_parent_author: { type: boolean }
+    CommentAssignment:
+      type: object
+      description: '0.15.4286 (FT-38). The action-item assignment of a comment.'
+      required: [assignee, assigned_by, due_on, done_at]
+      properties:
+        assignee: { $ref: '#/components/schemas/UserRef' }
+        assigned_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        due_on: { type: [string, 'null'], format: date }
+        done_at: { type: [string, 'null'], format: date-time }
+    AssignedComment:
+      type: object
+      description: '0.15.4286 (FT-38). One assigned comment as the list and the assign doors return it.'
+      required: [id, body, author_id, assignee_id, overdue, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        author_id: { type: string, format: uuid }
+        task_id: { type: [string, 'null'], format: uuid }
+        entity_type: { type: [string, 'null'] }
+        entity_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [string, 'null'], format: uuid }
+        assignee_id: { type: [string, 'null'], format: uuid }
+        assigned_by: { type: [string, 'null'], format: uuid }
+        assigned_at: { type: [string, 'null'], format: date-time }
+        due_on: { type: [string, 'null'], format: date }
+        done_at: { type: [string, 'null'], format: date-time }
+        done_by: { type: [string, 'null'], format: uuid }
+        overdue: { type: boolean, description: Open, with a due date before today. }
+        created_at: { type: string, format: date-time }
+    AssignedCommentList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AssignedComment' } }
+    CommentAssignInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [assignee_id]
+          properties:
+            assignee_id: { type: [string, 'null'], format: uuid, description: Null unassigns. }
+            due_on: { type: [string, 'null'], format: date }
+    CommentAssignmentDoneInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [done]
+          properties:
+            done: { type: boolean, description: True marks done, false reopens. }
+    AssignedCommentSettings:
+      type: object
+      description: '0.15.4286. The setting `comments.assigned` (migration 4286). On by default.'
+      required: [enabled, notify_assignee, require_due_date, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: Assigning is accepted. Off refuses new assignments; existing ones read as before. }
+        notify_assignee: { type: boolean, description: The assignee is notified (kind assigned). }
+        require_due_date: { type: boolean, description: An assignment needs a due date. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    AssignedCommentSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, notify_assignee, require_due_date]
+          properties:
+            enabled: { type: boolean }
+            notify_assignee: { type: boolean }
+            require_due_date: { type: boolean }
     CommentReactionInput:
       type: object
       required: [emoji]

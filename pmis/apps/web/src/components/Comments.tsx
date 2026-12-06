@@ -3,7 +3,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
-import { useCommentThreadSettings } from '@/api/x';
+import { useAssignComment, useAssignedCommentSettings, useAssignmentDone, useCommentThreadSettings } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
@@ -82,7 +82,37 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
  * N-062 (0.15.833): a comment can be answered (one level of replies, shown under it), and a comment can be about one field of the record (`cells` lists the
  * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
-export type CommentSendOpts = { parent_id?: string; cell_key?: string };
+export type CommentSendOpts = { parent_id?: string; cell_key?: string; assignee_id?: string; assignment_due_on?: string };
+
+/**
+ * FT-38 (0.15.4286): pick the person a comment is assigned to (people search, the same list as @mentions) and an optional due date.
+ * The server refuses an assignee who cannot read the record, so the list is only a help.
+ */
+export function AssigneePicker({ value, due, onChange, testid, requireDue }: { value: UserPickerItem | null; due: string; onChange: (u: UserPickerItem | null, due: string) => void; testid: string; requireDue?: boolean }) {
+  const { t } = useTranslation();
+  const [q, setQ] = useState('');
+  const found = usePicker(q);
+  const options = !value && q.trim().length >= 2 ? (found.data ?? []).slice(0, 6) : [];
+  return (
+    <div className="relative flex flex-wrap items-center gap-2 text-xs" data-testid={testid}>
+      {value ? (
+        <span className="chip bg-openBg text-openInk">{value.display_name} <button type="button" className="underline" data-testid={`${testid}-clear`} aria-label={t('comment.assign_clear')} onClick={() => onChange(null, due)}>×</button></span>
+      ) : (
+        <input className="input w-44 py-1 text-xs" data-testid={`${testid}-search`} aria-label={t('comment.assign_search')} placeholder={t('comment.assign_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      )}
+      <label className="flex items-center gap-1 text-mute">{t('comment.assign_due')}{requireDue ? ' *' : ''}
+        <input type="date" className="input w-auto py-1 text-xs" data-testid={`${testid}-due`} value={due} onChange={(e) => onChange(value, e.target.value)} />
+      </label>
+      {options.length > 0 && (
+        <ul role="listbox" aria-label={t('mention.people')} className="card absolute start-0 top-full z-10 mt-1 max-h-48 w-56 overflow-y-auto p-1">
+          {options.map((u) => (
+            <li key={u.id}><button type="button" role="option" aria-selected={false} data-testid={`${testid}-opt-${u.employee_id}`} className="flex w-full justify-between gap-2 rounded px-2 py-1 text-start hover:bg-hover" onClick={() => { onChange(u, due); setQ(''); }}><span>{u.display_name}</span><span className="mono text-mute">{u.employee_id}</span></button></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells }: {
   items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;
   onReact?: (commentId: string, emoji: string, on: boolean) => void; onToggleResolved?: (commentId: string, resolved: boolean) => void;
@@ -90,6 +120,14 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
 }) {
   const { t } = useTranslation();
   const threads = useCommentThreadSettings().data?.enabled !== false;
+  const acfg = useAssignedCommentSettings().data;
+  const assignOn = acfg?.enabled !== false;
+  const assign = useAssignComment(), done = useAssignmentDone();
+  const [assignFor, setAssignFor] = useState<string | null>(null);
+  const [pickAssignee, setPickAssignee] = useState<UserPickerItem | null>(null);
+  const [pickDue, setPickDue] = useState('');
+  const [newAssignee, setNewAssignee] = useState<UserPickerItem | null>(null);
+  const [newDue, setNewDue] = useState('');
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [cell, setCell] = useState('');
   const known = new Set((items ?? []).map((x) => x.id));
@@ -103,10 +141,29 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
       <div className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`} data-testid={`comment-${x.id}`}>
         <b>{x.author.display_name}</b>{x.cell_key && top ? <> <span className="chip bg-openBg text-openInk" data-testid={`comment-cell-${x.id}`} title={t('comment.about_tip')}>{t('comment.about', { field: cellLabel(x.cell_key) })}</span></> : null} · <CommentBody text={x.body} />
         {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
-        {(() => { const a = (x as { assignment?: { assignee: { display_name: string }; due_on: string | null; done_at: string | null } | null }).assignment; return a ? (
-          <p className="mt-1 text-xs" data-testid={`comment-assignment-${x.id}`}>
-            <span className={`chip ${a.done_at ? 'bg-doneBg text-doneInk' : 'bg-openBg text-openInk'}`}>{t('comment.assigned_to', { name: a.assignee.display_name })}{a.due_on ? ` · ${t('comment.assignment_due', { date: a.due_on })}` : ''} · {a.done_at ? t('comment.assignment_done') : t('comment.assignment_open')}</span>
-          </p>) : null; })()}
+        {x.assignment && (
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-assignment-${x.id}`}>
+            <span className={`chip ${x.assignment.done_at ? 'bg-doneBg text-doneInk' : 'bg-openBg text-openInk'}`}>{t('comment.assigned_to', { name: x.assignment.assignee.display_name })}{x.assignment.due_on ? ` · ${t('comment.assignment_due', { date: x.assignment.due_on })}` : ''} · {x.assignment.done_at ? t('comment.assignment_done') : t('comment.assignment_open')}</span>
+            <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-assignment-done-${x.id}`} disabled={done.isPending}
+              onClick={() => done.mutate({ commentId: x.id, done: !x.assignment?.done_at, reason: t(x.assignment?.done_at ? 'comment.assignment_reason_reopen' : 'comment.assignment_reason_done') })}>{x.assignment.done_at ? t('comment.assignment_reopen') : t('comment.assignment_mark_done')}</button>
+            <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-unassign-${x.id}`} disabled={assign.isPending}
+              onClick={() => assign.mutate({ commentId: x.id, assignee_id: null, reason: t('comment.assignment_reason_unassign') })}>{t('comment.unassign')}</button>
+          </p>
+        )}
+        {assignOn && !x.assignment && (
+          <p className="mt-1 text-xs">
+            <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-assign-${x.id}`} aria-expanded={assignFor === x.id}
+              onClick={() => { setAssignFor(assignFor === x.id ? null : x.id); setPickAssignee(null); setPickDue(''); }}>{t('comment.assign')}</button>
+          </p>
+        )}
+        {assignOn && assignFor === x.id && (
+          <div className="mt-1 flex flex-wrap items-center gap-2" data-testid={`comment-assign-form-${x.id}`}>
+            <AssigneePicker testid={`assign-${x.id}`} value={pickAssignee} due={pickDue} requireDue={acfg?.require_due_date} onChange={(u, d) => { setPickAssignee(u); setPickDue(d); }} />
+            <button type="button" className="btn text-xs" data-testid={`comment-assign-save-${x.id}`} disabled={!pickAssignee || (!!acfg?.require_due_date && !pickDue) || assign.isPending}
+              onClick={() => pickAssignee && assign.mutate({ commentId: x.id, assignee_id: pickAssignee.id, due_on: pickDue || null, reason: t('comment.assignment_reason_assign') }, { onSuccess: () => setAssignFor(null) })}>{t('comment.assign_save')}</button>
+            {assign.isError && <span role="alert" className="text-lateInk" data-testid={`comment-assign-error-${x.id}`}>{t('comment.assign_error')}</span>}
+          </div>
+        )}
         {(onReact || onToggleResolved || (threads && top)) && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>
             {onReact && (
@@ -168,7 +225,15 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
           </select>
         </label>
       )}
-      <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={(body, ids) => { onSend(body, ids, threads && cell ? { cell_key: cell } : undefined); setCell(''); }} />
+      {assignOn && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-mute">{t('comment.assign_on_send')}
+          <AssigneePicker testid="comment-new-assign" value={newAssignee} due={newDue} requireDue={acfg?.require_due_date} onChange={(u, d) => { setNewAssignee(u); setNewDue(d); }} />
+        </div>
+      )}
+      <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={(body, ids) => {
+        const o: CommentSendOpts = { ...(threads && cell ? { cell_key: cell } : {}), ...(assignOn && newAssignee ? { assignee_id: newAssignee.id, ...(newDue ? { assignment_due_on: newDue } : {}) } : {}) };
+        onSend(body, ids, Object.keys(o).length ? o : undefined); setCell(''); setNewAssignee(null); setNewDue('');
+      }} />
     </section>
   );
 }

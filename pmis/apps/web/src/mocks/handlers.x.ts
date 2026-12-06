@@ -9,6 +9,7 @@ import { weekStartOf } from '@/lib/x';
 import { ballFor, db, save, STAFF, toDetail, viewer, type MockTask } from './db';
 import { find, guard, page, problem } from './handlers';
 import { threadFields } from './commentThreads';
+import { assignedJson, assignmentOf } from './assignedComments';
 import { staffRef, uid } from './ids';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, siteTasks } from './sites';
 
@@ -174,11 +175,13 @@ export const xHandlers = [
     const g = guard(); if (g) return g;
     const r = db().reg.records.find((x) => x.id === params.id && x.register_key === params.key);
     if (!r) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json()) as { body?: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string };
+    const b = (await request.json()) as { body?: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string; assignee_id?: string; assignment_due_on?: string };
     if (!b.body?.trim() || b.body.length > 4000) return invalid('/body');
+    const asg = assignmentOf(b);
+    if (asg && 'error' in asg) return problem(422, 'validation_failed', 'The assignment is not accepted.');
     const tf = threadFields(b, db().x.regComments[r.entity_id] ?? []);
     if ('error' in tf) return tf.error === 'missing' ? problem(404, 'not_found', 'Not found') : problem(422, 'validation_failed', 'The reply is not accepted.');
-    const c: Comment = { id: crypto.randomUUID(), author: me(), body: b.body.trim(), is_rejection_note: false, mentions: resolveMentions(b.body, b.mention_user_ids), parent_id: tf.parent_id, cell_key: tf.cell_key, created_at: new Date().toISOString() };
+    const c: Comment = { id: crypto.randomUUID(), author: me(), body: b.body.trim(), is_rejection_note: false, assignment: asg, mentions: resolveMentions(b.body, b.mention_user_ids), parent_id: tf.parent_id, cell_key: tf.cell_key, created_at: new Date().toISOString() };
     db().x.regComments[r.entity_id] = [...(db().x.regComments[r.entity_id] ?? []), c];
     save();
     return HttpResponse.json(c, { status: 201 });
@@ -247,6 +250,42 @@ export const xHandlers = [
       save();
     }
     return new HttpResponse(null, { status: 204 });
+  }),
+  // ---- FT-38 (4286): assigned comments
+  http.put(`${B}/comments/:id/assignment`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const c = everyComment().find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json().catch(() => ({}))) as { assignee_id?: string | null; due_on?: string | null; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    if (b.assignee_id === null) { c.assignment = null; save(); return HttpResponse.json(assignedJson(c)); }
+    const a = assignmentOf({ assignee_id: b.assignee_id, assignment_due_on: b.due_on });
+    if (!a || 'error' in a) return problem(422, 'validation_failed', 'The assignment is not accepted.');
+    c.assignment = a;
+    save();
+    return HttpResponse.json(assignedJson(c));
+  }),
+  http.post(`${B}/comments/:id/assignment/done`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const c = everyComment().find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Not found');
+    if (!c.assignment) return problem(409, 'invalid_transition', 'The comment is not assigned.');
+    const b = (await request.json().catch(() => ({}))) as { done?: boolean; reason?: string };
+    if ((b.reason ?? '').trim().length < 3 || typeof b.done !== 'boolean') return invalid('/reason');
+    c.assignment = { ...c.assignment, done_at: b.done ? new Date().toISOString() : null };
+    save();
+    return HttpResponse.json(assignedJson(c));
+  }),
+  http.get(`${B}/assigned-comments`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url).searchParams;
+    const scope = u.get('scope') ?? 'mine', status = u.get('status') ?? 'open';
+    if (!['mine', 'by_me'].includes(scope) || !['open', 'done', 'all'].includes(status)) return problem(422, 'validation_failed', 'Unknown scope or status.');
+    const me = uid(viewer()?.employee_id ?? '9999');
+    const items = everyComment().filter((c) => c.assignment && (scope === 'mine' ? c.assignment.assignee.id === me : c.assignment.assigned_by?.id === me)
+      && (status === 'all' || (status === 'open' ? !c.assignment.done_at : !!c.assignment.done_at)))
+      .sort((a, b) => (a.assignment?.due_on ?? '9999').localeCompare(b.assignment?.due_on ?? '9999')).map(assignedJson);
+    return HttpResponse.json({ items });
   }),
   http.put(`${B}/comments/:id/resolved`, ({ params }) => {
     const g = guard(); if (g) return g;

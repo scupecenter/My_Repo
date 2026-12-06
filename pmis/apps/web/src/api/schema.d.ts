@@ -3153,6 +3153,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/comments/{comment_id}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment. */
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign a comment to a person, or unassign it (0.15.4286, FT-38)
+         * @description The bar to assign is the bar to read the comment (404 otherwise). The assignee must be an active user who can read the record (422 otherwise). A due date is required when the setting says so. Off in Settings is 422. Audit `comment_assigned` or `comment_unassigned`. The assignee is notified when the setting says so.
+         */
+        put: operations["assignComment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comments/{comment_id}/assignment/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment. */
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an assigned comment done, or reopen it (0.15.4286, FT-38)
+         * @description The assignee, the author or a System Admin (403 `action_forbidden` otherwise). An unassigned comment is 409 `invalid_transition`. Audit `comment_assignment_done` or `comment_assignment_reopened`.
+         */
+        post: operations["setCommentAssignmentDone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assigned-comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My assigned comments, or the ones I assigned (0.15.4286, FT-38) */
+        get: operations["listAssignedComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/comments/assigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The assigned-comment settings (0.15.4286)
+         * @description Every signed-in user reads them. `can_edit` is true for a System Admin only. On by default.
+         */
+        get: operations["getAssignedCommentSettings"];
+        /**
+         * Change the assigned-comment settings (System Admin, reason, step-up, If-Match, audited) (0.15.4286)
+         * @description System Admin only (403 `action_forbidden` otherwise). Saving what is already in force is 409 `invalid_transition`. Audit action `assigned_comments_settings_update` with the before and after.
+         */
+        put: operations["setAssignedCommentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/comment-threads": {
         parameters: {
             query?: never;
@@ -19987,6 +20074,8 @@ export interface components {
              * @description 0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.
              */
             parent_id?: string | null;
+            /** @description 0.15.4286 (FT-38). The action-item assignment of the comment, or null. */
+            assignment?: components["schemas"]["CommentAssignment"] | null;
             /** @description 0.15.833 (0833). The field of the record the comment is about (a register field code or a task field such as actual_date); null for a comment on the whole record. A reply keeps the field of its thread. */
             cell_key?: string | null;
             /** Format: date-time */
@@ -20096,6 +20185,83 @@ export interface components {
         CommentThreadSettingsInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
             notify_parent_author: boolean;
+        };
+        /** @description 0.15.4286 (FT-38). The action-item assignment of a comment. */
+        CommentAssignment: {
+            assignee: components["schemas"]["UserRef"];
+            assigned_by: components["schemas"]["UserRef"] | null;
+            /** Format: date */
+            due_on: string | null;
+            /** Format: date-time */
+            done_at: string | null;
+        };
+        /** @description 0.15.4286 (FT-38). One assigned comment as the list and the assign doors return it. */
+        AssignedComment: {
+            /** Format: uuid */
+            id: string;
+            body: string;
+            /** Format: uuid */
+            author_id: string;
+            /** Format: uuid */
+            task_id?: string | null;
+            entity_type?: string | null;
+            /** Format: uuid */
+            entity_id?: string | null;
+            /** Format: uuid */
+            region_id?: string | null;
+            /** Format: uuid */
+            assignee_id: string | null;
+            /** Format: uuid */
+            assigned_by?: string | null;
+            /** Format: date-time */
+            assigned_at?: string | null;
+            /** Format: date */
+            due_on?: string | null;
+            /** Format: date-time */
+            done_at?: string | null;
+            /** Format: uuid */
+            done_by?: string | null;
+            /** @description Open */
+            overdue: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AssignedCommentList: {
+            items: components["schemas"]["AssignedComment"][];
+        };
+        CommentAssignInput: components["schemas"]["WithReason"] & {
+            /**
+             * Format: uuid
+             * @description Null unassigns.
+             */
+            assignee_id: string | null;
+            /** Format: date */
+            due_on?: string | null;
+        };
+        CommentAssignmentDoneInput: components["schemas"]["WithReason"] & {
+            /** @description True marks done */
+            done: boolean;
+        };
+        /** @description 0.15.4286. The setting `comments.assigned` (migration 4286). On by default. */
+        AssignedCommentSettings: {
+            /** @description Assigning is accepted. Off refuses new assignments; existing ones read as before. */
+            enabled: boolean;
+            /** @description The assignee is notified (kind assigned). */
+            notify_assignee: boolean;
+            /** @description An assignment needs a due date. */
+            require_due_date: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        AssignedCommentSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            notify_assignee: boolean;
+            require_due_date: boolean;
         };
         CommentReactionInput: {
             /**
@@ -37120,6 +37286,148 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    assignComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment. */
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentAssignInput"];
+            };
+        };
+        responses: {
+            /** @description The assigned comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignedComment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setCommentAssignmentDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment. */
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentAssignmentDoneInput"];
+            };
+        };
+        responses: {
+            /** @description The assigned comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignedComment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listAssignedComments: {
+        parameters: {
+            query?: {
+                scope?: "mine" | "by_me";
+                status?: "open" | "done" | "all";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items, soonest due date first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignedCommentList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAssignedCommentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignedCommentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setAssignedCommentSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignedCommentSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignedCommentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getCommentThreadSettings: {
         parameters: {
             query?: never;
@@ -37229,6 +37537,16 @@ export interface operations {
                     parent_id?: string;
                     /** @description 0.15.833. The field of the task this comment is about. */
                     cell_key?: string;
+                    /**
+                     * Format: uuid
+                     * @description 0.15.4286 (FT-38). Assign the new comment to this person; a refusal writes no comment.
+                     */
+                    assignee_id?: string;
+                    /**
+                     * Format: date
+                     * @description 0.15.4286. The due date of the assignment.
+                     */
+                    assignment_due_on?: string;
                 };
             };
         };
@@ -58566,6 +58884,16 @@ export interface operations {
                     parent_id?: string;
                     /** @description 0.15.833. The field of the record this comment is about. */
                     cell_key?: string;
+                    /**
+                     * Format: uuid
+                     * @description 0.15.4286 (FT-38). Assign the new comment to this person; a refusal writes no comment.
+                     */
+                    assignee_id?: string;
+                    /**
+                     * Format: date
+                     * @description 0.15.4286. The due date of the assignment.
+                     */
+                    assignment_due_on?: string;
                 };
             };
         };

@@ -1,5 +1,6 @@
 import type { FlowSettings } from '@/api/dashboardFlow';
 import { threadCfg } from './commentThreads';
+import { assignedCfg } from './assignedComments';
 // MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
@@ -728,6 +729,24 @@ export const settingsHandlers = [
     const v = viewer()!;
     Object.assign(threadCfg, { enabled: b.enabled as boolean, notify_parent_author: b.notify_parent_author as boolean, version: threadCfg.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = { ...threadCfg, can_edit: isAdmin() };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/comments/assigned`, () => { const g = guard(); if (g) return g; const j = { ...assignedCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/comments/assigned`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; notify_assignee?: unknown; require_due_date?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const keys = ['enabled', 'notify_assignee', 'require_due_date'];
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => ![...keys, 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    for (const k of keys) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, assignedCfg.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (keys.every((k) => (assignedCfg as Record<string, unknown>)[k] === b[k])) return problem(409, 'invalid_transition', 'These are already the assigned-comment settings in force.');
+    const v = viewer()!;
+    Object.assign(assignedCfg, { enabled: b.enabled as boolean, notify_assignee: b.notify_assignee as boolean, require_due_date: b.require_due_date as boolean, version: assignedCfg.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
+    const j = { ...assignedCfg, can_edit: isAdmin() };
     return HttpResponse.json(j, tag(j.version));
   }),
   // ------------------------------------------------------------------ 0.15.731: personal API tokens
