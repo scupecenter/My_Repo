@@ -78,6 +78,30 @@ export class SavedViewsController {
     return this.svc.pin(auth, id, false);
   }
 
+  /** FR-11 (0.15.1163): subscribe to a view for a daily or weekly digest of how many rows it matches. */
+  @Get('me/view-subscriptions')
+  subscriptions() {
+    return this.svc.subscriptions();
+  }
+
+  @Post('me/view-subscriptions/digest')
+  @HttpCode(200)
+  postDigest(@Body() body: unknown) {
+    return this.svc.postDigest(body);
+  }
+
+  @Put('saved-views/:id/subscription')
+  @HttpCode(200)
+  subscribe(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.subscribe(id, body);
+  }
+
+  @Delete('saved-views/:id/subscription')
+  @HttpCode(200)
+  unsubscribe(@Param('id') id: string) {
+    return this.svc.unsubscribe(id);
+  }
+
   @Get('saved-views/:id')
   async get(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.svc.get(auth, id));
