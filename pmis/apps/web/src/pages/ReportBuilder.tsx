@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CalendarClock, Download, Plus, Save } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, Download, Eye, Plus, Save } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -7,6 +7,7 @@ import { useSaveExportSchedule, type ExportScheduleInput } from '@/api/exportSch
 import { decodeFilter, encodeFilter, useFilterFields, useSavedViewOps, useSavedViews, type FilterTree, type SavedView } from '@/api/views';
 import { api } from '@/api/client';
 import { useQuery } from '@tanstack/react-query';
+import { type Page, type RegisterRecord } from '@/api/types';
 import { exportError } from '@/components/ExportDialog';
 import { FilterTreeEditor } from '@/components/FilterBuilder';
 import { errText } from '@/components/FormDialog';
@@ -51,6 +52,14 @@ export function ReportBuilderPage() {
   const [cad, setCad] = useState<ExportScheduleInput['cadence']>('weekly');
   const [mail, setMail] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  // Preview: the first rows of the register as the filters now stand, so a report is never built blind. Same call the register screen makes,
+  // so view rights stay register read; the export columns only pick which fields the table shows. Each click refetches against the current filters.
+  const [prevN, setPrevN] = useState(0);
+  const preview = useQuery({
+    queryKey: ['reports-preview', source, prevN],
+    enabled: prevN > 0 && !!source,
+    queryFn: () => api.get<Page<RegisterRecord> & { counts?: { filtered: number } }>(`/registers/${source}/records`, { query: { ...(tree.items.length ? { filter: encodeFilter(tree) } : {}), limit: 10 } }),
+  });
   const label = (c: Col) => (ar && c.label_ar ? c.label_ar : c.label_en);
   const all = part?.columns ?? [];
   const byCode = new Map(all.map((c) => [c.code, c]));
@@ -73,6 +82,12 @@ export function ReportBuilderPage() {
     setErr(null);
     if (open) ops.update.mutate({ view: open, patch: { ...body(), reason: t('reports.reason') } }, { onSuccess: (v) => { setOpen(v); toast(t('reports.saved')); }, onError: (e) => setErr(errText(e, t)) });
     else ops.create.mutate(body(), { onSuccess: (v) => { setOpen(v); toast(t('reports.saved')); }, onError: (e) => setErr(errText(e, t)) });
+  };
+  const cell = (v: unknown): string => {
+    if (v === null || v === undefined || v === '') return '—';
+    if (typeof v === 'boolean') return t(v ? 'reports.yes' : 'reports.no');
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v);
   };
   const run = () => start.mutate({ view: view() }, { onSuccess: () => toast(t('reports.run_started')), onError: (e) => toast(exportError(e, t, (k) => k), 'err') });
   const schedule = () => sched.mutate({ name: name.trim() || part?.label_en || source, cadence: cad, ...(cad === 'weekly' ? { weekday: 1 } : {}), ...(cad === 'monthly' ? { day_of_month: 1 } : {}), spec: { view: view() } as never, enabled: true, mail },
@@ -128,6 +143,28 @@ export function ReportBuilderPage() {
                 ))}
               </ol>
             </div>
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold">{t('reports.preview')}</h2>
+              <button type="button" className="btn" disabled={!ready || preview.isFetching} onClick={() => setPrevN((n) => n + 1)} data-testid="reports-preview"><Eye size={16} aria-hidden /> {t('reports.preview_run')}</button>
+              {preview.data && <p className="text-sm text-mute" data-testid="reports-preview-count">{t('reports.preview_count', { count: preview.data.counts?.filtered ?? preview.data.items.length })}</p>}
+            </div>
+            {preview.isError && <p className="text-sm text-bad" role="alert" data-testid="reports-preview-error">{errText(preview.error, t)}</p>}
+            {preview.data && (preview.data.items.length ? (
+              <div className="overflow-x-auto rounded border border-line">
+                <table className="w-full text-sm" data-testid="reports-preview-table">
+                  <thead><tr className="border-b border-line bg-surface-2 text-start">{cols.map((code) => <th key={code} className="px-2 py-1 text-start font-semibold">{byCode.get(code) ? label(byCode.get(code) as Col) : code}</th>)}</tr></thead>
+                  <tbody>
+                    {preview.data.items.map((r, ri) => (
+                      <tr key={r.id} className="border-b border-line last:border-0">
+                        {cols.map((code) => <td key={code} className="px-2 py-1" data-testid={`reports-pv-${ri}-${code}`}>{cell(code === 'site_code' ? r.site_code : (code === 'region' || code === 'region_id') ? r.region_id : (r.data as Record<string, unknown>)[code])}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <EmptyState title={t('reports.preview_empty')} />)}
           </div>
           {err && <p className="text-sm text-bad" role="alert" data-testid="reports-error">{err}</p>}
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">

@@ -11866,6 +11866,12 @@
     "footer": "Telecom Site Delivery Workspace \u00b7 Printed {{date}} \u00b7 {{code}}"
   },
   "reports": {
+    "preview": "Preview",
+    "preview_run": "Preview first rows",
+    "preview_count": "{{count}} matching record(s); the first 10 are shown.",
+    "preview_empty": "No record matches these filters.",
+    "yes": "Yes",
+    "no": "No",
     "title": "Report builder",
     "hub_hint": "Build, save, run and schedule a report from any register.",
     "subtitle": "Build a report from a register: choose the rows, the columns and the order, save it, run it as an Excel file, or schedule it.",
