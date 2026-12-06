@@ -5894,7 +5894,11 @@ export interface paths {
     };
     "/absences/assignment-warning": {
         parameters: {
-            query?: never;
+            query: {
+                user_id: string;
+                from_date?: string;
+                to_date?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
