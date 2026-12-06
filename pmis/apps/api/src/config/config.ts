@@ -33,6 +33,10 @@ const schema = z.object({
   FILE_ENC_OLD_KEYS: z.string().optional(),
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
   // SCAN_FAILURE decides what happens when clamd is unreachable: fail_closed refuses the upload (503), fail_open stores it and flags it for rescan.
+  // FT-34 ERP sync (0.15.7231): the connection of the inbound mirror. Both must be set for the sync to run; the system-values group `erp`
+  // switches it on and tunes it. The token never reaches the database or a response body.
+  ERP_BASE_URL: z.string().url().optional(),
+  ERP_API_TOKEN: z.string().min(1).optional(),
   MALWARE_SCAN: z.enum(['off', 'clamd']).optional(),
   CLAMD_SOCKET: z.string().optional(),
   CLAMD_HOST: z.string().optional(),
@@ -124,6 +128,8 @@ export interface AppConfig {
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
+  /** FT-34 (0.15.7231): the ERP connection of the inbound mirror, from the environment, never the database. */
+  erp: ErpConfig;
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
   /** Base of the links in mails. */
@@ -209,6 +215,15 @@ function scanFrom(v: z.infer<typeof schema>): ScanConfig {
     onFailure: v.SCAN_FAILURE ?? 'fail_closed',
   };
 }
+export interface ErpConfig {
+  baseUrl: string | null;
+  token: string | null;
+}
+
+function erpFrom(v: z.infer<typeof schema>): ErpConfig {
+  return { baseUrl: v.ERP_BASE_URL ?? null, token: v.ERP_API_TOKEN ?? null };
+}
+
 
 /** Reads the settings from the environment only. Throws one readable error listing every problem. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -229,6 +244,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     totpEncKey: v.TOTP_ENC_KEY,
     contextKey: v.PMIS_CONTEXT_KEY.trim(),
     jobsEnabled: v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true',
+    erp: erpFrom(v),
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),

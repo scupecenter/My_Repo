@@ -11276,6 +11276,8 @@
   "systemValues": {
     "group_timing": "Timing",
     "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
+    "group_erp": "ERP sync",
+    "group_erp_note": "FT-34: the inbound ERP item mirror. Off by default. The connection comes from the server environment; here you only switch the sync and tune it.",
     "key_invitations_expiry_hours": "Invitation link validity (hours)",
     "hint_invitations_expiry_hours": "From {{min}} to {{max}}. Default {{def}}.",
     "key_drafts_retention_days": "Keep drafts (days)",

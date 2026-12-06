@@ -11381,6 +11381,8 @@
   "systemValues": {
     "group_timing": "المدد",
     "group_timing_note": "أرقام كان النظام يستخدمها أصلاً. القيمة السارية سابقاً هي الافتراضية، فلا يتغير شيء حتى تحفظ.",
+    "group_erp": "مزامنة ERP",
+    "group_erp_note": "FT-34: مرآة واردة لأصناف ERP. معطلة افتراضياً. الاتصال يأتي من بيئة الخادم؛ هنا تشغّل المزامنة وتضبطها فقط.",
     "key_invitations_expiry_hours": "صلاحية رابط الدعوة (ساعات)",
     "hint_invitations_expiry_hours": "من {{min}} إلى {{max}}. الافتراضي {{def}}.",
     "key_drafts_retention_days": "مدة حفظ المسودات (أيام)",
