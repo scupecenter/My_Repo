@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useRegions, useSite, useSiteTasks } from '@/api/sites';
+import { usePlanFreezes, usePlanFreezeSite } from '@/api/x';
 import { SiteQrButton } from '@/components/SiteQr';
 import { FollowButton } from '@/components/FollowButton';
 import { SiteSheet } from '@/components/SiteSheet';
@@ -46,6 +47,7 @@ import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { TaskRow } from '@/components/TaskRow';
 import { displayAttrs, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { useTablePrefs } from '@/components/TableKit';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { loadPref, savePref } from '@/lib/localPref';
 import { phaseEmpty, phaseFromUrl, phaseQuery, sitePhases, type SitePhase } from '@/lib/sitePhases';
 import { statusOf } from '@/lib/streams';
@@ -62,12 +64,16 @@ const TASK_COLUMNS: TasksExportColumnCode[] = ['site_code', 'task_code', 'task_n
 
 export function Site() {
   const { t, i18n } = useTranslation();
+  const ui = useUiFeatures();
   const { siteId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
   const stream = sp.get('stream') ?? '';
   const view = sp.get('view') ?? '';
   const site = useSite(siteId), regions = useRegions();
   const s = site.data;
+  const savedPlans = usePlanFreezes(); // V-4: saved plans to compare the timeline against (no list for a user without the dashboard view: the picker stays hidden)
+  const gb = sp.get('gb') ?? '';
+  const savedDates = usePlanFreezeSite(gb, siteId);
   // W1 (2026-11-23): one phase row, its phases taken from the site's published workflow version (streams and views, in their configured order);
   // old `stream=` and `view=` links open the matching phase
   const phases = sitePhases(s?.streams, s?.views);
@@ -148,7 +154,9 @@ export function Site() {
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} />
+          <SiteGantt site={s} showDeps={ui.gantt?.deps !== false} showGhost={ui.gantt?.ghost !== false} showCritical={ui.gantt?.critical !== false}
+            plans={savedPlans.data?.items} planId={gb} saved={savedDates.data?.dates ?? null}
+            onPlan={(id) => setSp((p) => { const n = new URLSearchParams(p); if (id) n.set('gb', id); else n.delete('gb'); return n; }, { replace: true })} />
           <SiteIdentity site={s} />
           <SitePendingChanges siteId={s.id} />
           <SiteAdminEdit site={s} />

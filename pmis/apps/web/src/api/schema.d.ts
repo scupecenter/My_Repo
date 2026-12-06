@@ -16411,6 +16411,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plan-freezes/{freeze_id}/sites/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                freeze_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The baseline dates a frozen plan holds for one site (0.15.942, V-4)
+         * @description Read only. The saved plan the site timeline compares against; the dates are the frozen baseline date per milestone code. Needs `view` on the dashboard module (as the list of frozen plans); rows are limited to the caller's regions. No permission key is added.
+         */
+        get: operations["getPlanFreezeSiteDates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/record-templates": {
         parameters: {
             query?: never;
@@ -18390,6 +18413,15 @@ export interface components {
             planned_sites: number;
             items: components["schemas"]["WarehouseDemandGroup"][];
         };
+        /** @description 0.15.942 (V-4): the site timeline (Settings > Screens > Interface). */
+        UiGantt: {
+            /** @description Draw the dependency connectors between stages. */
+            deps?: boolean;
+            /** @description Draw the ghost bar from the baseline date to the current date. */
+            ghost?: boolean;
+            /** @description Mark the critical path of the stage dependency (UX-8, default true: the critical path summary of the site timeline). */
+            critical?: boolean;
+        };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
             total: number;
@@ -20028,6 +20060,18 @@ export interface components {
         PlanFreezeList: {
             items: components["schemas"]["PlanFreeze"][];
             can_freeze: boolean;
+        };
+        /** @description 0.15.942 (V-4): the frozen baseline dates of one site in one saved plan. */
+        PlanFreezeSiteDates: {
+            /** Format: uuid */
+            freeze_id: string;
+            label: string;
+            /** Format: date-time */
+            frozen_at: string;
+            /** @description Frozen baseline date (YYYY-MM-DD) by milestone code. A milestone with no frozen date is absent. */
+            dates: {
+                [key: string]: string;
+            };
         };
         PlanFreezeCounts: {
             rows?: number;
@@ -23425,6 +23469,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            gantt: components["schemas"]["UiGantt"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -23450,6 +23495,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            gantt?: components["schemas"]["UiGantt"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
@@ -61096,6 +61142,32 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPlanFreezeSiteDates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                freeze_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The frozen dates of the site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanFreezeSiteDates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listRecordTemplates: {
