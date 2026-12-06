@@ -277,12 +277,16 @@ Team overlay: the Sites calendar reads task_instances (planned date, claimant) t
 
 **Report builder (`/reports`).** No new relations; a report is a saved view (`register-<key>`) run through `POST /exports/master` (`view` block) or scheduled through `PUT /exports/schedules` (`spec.view`); the Data hub links to it. Export grant, regions and field rules are re-checked on every run.
 
+2026-11-28 (0.15.480, migration 0621): `plan_freezes` x `plan_freeze_rows` hold a named frozen copy of the approved baseline date of every active site's milestones (no foreign key to `sites`, so a later re-baseline never rewrites a freeze; the variance report joins `sites` and `task_instances` on read). Both tables are registered in the data reset plan as a sites delete. See `docs/customer/plan-baselines.md`.
+**Report Center drill-down.** No new relation; a report row (`id`) opens its register record at `/registers/{register}/records/{id}`, `register` comes from the report definition. The record page applies its own grants.
+
 
 **Typo-tolerant search (N-090, 0.15.865).** `GET /search` falls back to pg_trgm similarity (`SearchGroup.fuzzy`) when a group has no exact match; the indexes are the existing trigram GIN ones, no table or setting.
 
 
 2026-11-28 (0.15.480, migration 0621): `plan_freezes` x `plan_freeze_rows` hold a named frozen copy of the approved baseline date of every active site's milestones (no foreign key to `sites`, so a later re-baseline never rewrites a freeze; the variance report joins `sites` and `task_instances` on read). Both tables are registered in the data reset plan as a sites delete. See `docs/customer/plan-baselines.md`.
 **Report Center drill-down.** No new relation; a report row (`id`) opens its register record at `/registers/{register}/records/{id}`, `register` comes from the report definition. The record page applies its own grants.
+
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 2026-11-29 (0.15.879, migration 0879): no new relations; `_dscf` is derived from `_dic` (the request's own applicability aggregation) instead of a separate pass, and the memoization is gone because the map is now scope-local.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
@@ -342,6 +346,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Default warranty months (Settings > Registers > Contractors, migration 1366).** No table or column: the setting `warranty.default_months` (rows of contractor, scope, months). Scope = a flag of `scope_flags` (1093) evaluated by `site_flag()`; contractor = a record of the Contractors register (the `contractor_record_id` link of `warranty_dlp`). Read by `warranty_default_months_for()` (invoker rights) to prefill Months on a new `warranty_dlp` record in RegisterDrawer. Written by `admin_save_warranty_default_months()` with reason, If-Match and audit. No effect on `expiry.radar`, permissions or stored records.
 **Dashboard print and export (Settings > Screens > Dashboard, migration 1076).** No table or column, no new endpoint. `ui.features.dash_print` {`filter_header`, `card_csv`} is display only. The whole-page Print and the whole-dashboard Export keep their rules (export right, download gate); the one-card CSV is the data already on the screen.
 **Dashboard default card width and headings (Settings > Dashboard, migration 1365).** No table or column: the tab JSON in `settings` (`dashboard_settings_json`) gains optional `half` and `sections`. Validated in `admin_save_dashboard_settings` with the order/hidden rules. Read by `effectiveLayout` (dashboardLayout.ts) with the personal layout of 1290 on top and Reset returning to it. Rights and audit unchanged.
+**Report Center formats.** No new relation; `reports/{key}/xlsx|docx|png` run the same report as `/run` and the PDF route, follow Settings > Reports formats (csv for Excel, pdf for Word and picture) and the export lock.
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 

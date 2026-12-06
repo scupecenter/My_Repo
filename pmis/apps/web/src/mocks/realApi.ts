@@ -516,6 +516,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar-confirmation'],
   ['get', '/settings/calendar/reminder-days'],
   ['put', '/settings/calendar/reminder-days'],
+  ['get', '/settings/calendar/engine'],
+  ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
   // Contract 0.15.660: project start checklist
@@ -938,6 +940,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/library'],
   ['post', '/reports/:key/run'],
   ['post', '/reports/:key/pdf'],
+  ['post', '/reports/:key/xlsx'],
+  ['post', '/reports/:key/docx'],
+  ['post', '/reports/:key/png'],
   ['post', '/reports/:key/send'],
   ['get', '/settings/reports'],
   ['put', '/settings/reports'],
