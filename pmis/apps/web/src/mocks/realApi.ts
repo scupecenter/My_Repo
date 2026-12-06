@@ -496,6 +496,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/record-templates'],
   ['post', '/record-templates'],
   ['post', '/record-templates/:id/archive'],
+  // Contract 0.15.4260 (4260, FT-19): shared record templates and the default per register.
+  ['post', '/record-templates/:id/share'],
+  ['post', '/record-templates/:id/set-default'],
   ['get', '/me/drafts'],
   ['get', '/me/drafts/:key'],
   ['put', '/me/drafts/:key'],
