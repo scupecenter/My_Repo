@@ -795,6 +795,7 @@
     "tab_priority": "Priority"
   },
   "common": {
+    "add": "Add",
     "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
     "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",
     "pick_date": "Pick a date from the calendar",
@@ -2449,6 +2450,8 @@
     "confirm": "Save the messaging settings? The change applies at once and is audited with your reason."
   },
   "messages": {
+    "deleted": "This message was deleted.",
+    "edit": "Edit message",
     "new": "New message",
     "unread": "Unread",
     "unread_only": "Unread only",
@@ -2476,6 +2479,7 @@
     "mention_hint": "Type @ followed by the 4-digit employee number to mention the other person.",
     "attach": "Attach a file",
     "attach_hint": "The file is scanned before anyone can open it.",
+    "attach_limits": "Up to {{count}} files, {{mb}} MB each.",
     "attachments": "Attachments",
     "link_add": "Link a record",
     "link_kind": "Kind of link",

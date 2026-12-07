@@ -119,4 +119,25 @@ describe('connect chat (M1)', () => {
     expect(within(dialog).getByTestId('new-message-picker')).toBeInTheDocument();
     expect(within(dialog).queryByTestId('new-message-to')).toBeNull();
   });
+
+  it('shows the attachment limits from the messaging settings next to the attach control', async () => {
+    featuresOn();
+    await signIn('reviewer');
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    expect(screen.getByTestId('reply-attach-limits')).toHaveTextContent('Up to 5 files, 10 MB each.');
+  });
+
+  it('stops offering the attach input once the per-message maximum of files is reached', async () => {
+    featuresOn();
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    for (let i = 0; i < 5; i += 1) {
+      await u.upload(screen.getByTestId('reply-attach-input'), new File(['x'], `f${i}.txt`, { type: 'text/plain' }));
+      await within(screen.getByTestId('reply-extras')).findByText(`f${i}.txt`);
+    }
+    expect(screen.getByTestId('reply-attach-input')).toBeDisabled();
+  });
 });

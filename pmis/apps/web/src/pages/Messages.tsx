@@ -127,6 +127,7 @@ function ComposerExtras({ extras, setExtras, testid, features }: {
   const [linking, setLinking] = useState(false);
   const maxAtt = features?.max_attachments_per_message ?? 5;
   const maxLinks = features?.max_record_links ?? 5;
+  const maxMb = features?.max_attachment_size_mb ?? 10;
   return (
     <div className="mt-2 space-y-1" data-testid={`${testid}-extras`}>
       <div className="flex flex-wrap items-center gap-1">
@@ -160,6 +161,7 @@ function ComposerExtras({ extras, setExtras, testid, features }: {
           </button>
         )}
       </div>
+      <p className="text-xs text-mute" data-testid={`${testid}-attach-limits`}>{t('messages.attach_limits', { count: maxAtt, mb: maxMb })}</p>
       {upload.isError && <p role="alert" className="text-sm text-lateInk" data-testid={`${testid}-attach-error`}>{errText(upload.error, t)}</p>}
       {linking && <RecordLinkDialog onClose={() => setLinking(false)} onAdd={(l) => { setExtras({ ...extras, links: [...extras.links, l] }); setLinking(false); }} />}
     </div>
