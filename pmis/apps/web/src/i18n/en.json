@@ -1799,7 +1799,8 @@
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
-    "section_data_file-limits": "Files and exports limits"
+    "section_data_file-limits": "Files and exports limits",
+    "section_data_scoped": "Settings lists"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -12173,6 +12174,33 @@
     "f_body": "Text",
     "f_body_note": "A line starting with # is a heading and a line starting with - is a bullet.",
     "f_sites": "Sites this page is about"
+  },
+  "scopedSettings": {
+    "title": "Settings lists",
+    "note": "One list per layer: the system defaults, one project, one user and one device. A person sees the first value found in this order: user, device, project, global, system.",
+    "scope_system": "System",
+    "scope_global": "Global",
+    "scope_project": "Project",
+    "scope_user": "User",
+    "scope_device": "Device",
+    "owner_project": "Project code",
+    "owner_project_hint": "The code of the project, for example the one shown on its page.",
+    "owner_user": "User id",
+    "owner_user_hint": "The id of the user (a UUID).",
+    "owner_device": "Device id",
+    "owner_device_hint": "The device id the new-device gate uses.",
+    "need_owner": "Enter the owner above to see its list.",
+    "global_note": "The global list is the existing settings. It is read only here; each setting is changed on its own screen.",
+    "empty": "No values in this list.",
+    "col_key": "Key",
+    "col_value": "Value",
+    "col_updated": "Updated",
+    "add": "Add a value",
+    "edit": "Edit",
+    "delete": "Delete",
+    "delete_title": "Delete {{key}}",
+    "value_hint": "A JSON value: a number, true or false, text in quotes, a list or an object.",
+    "value_invalid": "This is not valid JSON."
   },
   "noAccess": {
     "line": "No access"
