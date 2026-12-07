@@ -85,7 +85,7 @@ describe('alert rule actions (8201)', () => {
     expect(mail.rows[0].subject).toContain('لا يوجد تحديث أسبوعي');
     const pl = (await db.query(`SELECT payload FROM outbound_deliveries WHERE destination_id = $1 LIMIT 1`, [destId])).rows[0].payload;
     expect(pl).toMatchObject({ event: 'alert_rule', rule_code: `${PREFIX}-acted`, kind: 'weekly_status_missing' });
-    expect((await db.query(`SELECT actions FROM alert_rule_fires WHERE rule_id = $1 LIMIT 1`, [acted.rows[0].j.id])).rows[0].actions).toEqual(['email', 'webhook']);
+    expect((await db.query(`SELECT actions FROM alert_rule_fires WHERE rule_id = $1 ORDER BY fired_at DESC LIMIT 1`, [acted.rows[0].j.id])).rows[0].actions).toEqual(['email', 'webhook']);
     // a second run of the same day adds nothing
     await db.query(`SELECT alert_rules_run('2031-04-04'::date)`);
     expect(await hooks()).toBe(firedRows);
