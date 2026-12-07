@@ -90,3 +90,14 @@ BEGIN
     GRANT EXECUTE ON FUNCTION m365_sso_state(), admin_set_m365_sso(jsonb, text, integer) TO pmis_app;
   END IF;
 END $$;
+
+-- A generic writer cannot bypass the door: the setting changes only through admin_set_m365_sso (as 8066 does for wiki.pages).
+DROP TRIGGER IF EXISTS b_settings_m365_sso ON settings;
+DROP TRIGGER IF EXISTS b_settings_m365_sso_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_m365_sso_delete ON settings;
+CREATE TRIGGER b_settings_m365_sso BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'security.m365_sso') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_m365_sso_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'security.m365_sso' OR NEW.key = 'security.m365_sso') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_m365_sso_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'security.m365_sso') EXECUTE FUNCTION settings_guarded_keys();

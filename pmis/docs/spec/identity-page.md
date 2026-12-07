@@ -21,3 +21,6 @@ The existing branding page `Settings > Screens > Identity` is unchanged.
 
 ## Data reset
 No new table. The setting row lives in `app_settings` (already covered).
+
+## Guard
+Before-insert, update and delete triggers `b_settings_m365_sso*` (function `settings_guarded_keys`, as 8066 does for `wiki.pages`) refuse any writer outside the door path. Only `admin_set_m365_sso` (owner `pmis_definer`) changes the row.

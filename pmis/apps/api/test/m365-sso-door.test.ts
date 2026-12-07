@@ -65,4 +65,17 @@ describe('the m365 door', () => {
     expect(r.status).toBe(200);
     expect(r.body.config.enabled).toBe(false);
   });
+
+  it('is guarded against a generic writer', async () => {
+    const trg = await q<{ tgname: string }>(db, `SELECT tgname FROM pg_trigger WHERE tgrelid = 'public.settings'::regclass AND tgname LIKE 'b_settings_m365_sso%' AND NOT tgisinternal ORDER BY tgname`);
+    expect(trg.map((r) => r.tgname)).toEqual(['b_settings_m365_sso', 'b_settings_m365_sso_delete', 'b_settings_m365_sso_update']);
+    await db.query('BEGIN');
+    try {
+      await db.query('SET LOCAL ROLE pmis_app');
+      await expect(db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb WHERE key = 'security.m365_sso'`)).rejects.toThrow(/permission denied|changes only through/);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    expect((await read(admin)).body.config.enabled).toBe(false);
+  });
 });
