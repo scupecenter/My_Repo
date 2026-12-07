@@ -424,6 +424,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |
+| company_status_policy | KEEP | Company status policy: whether a blocked company status stops new orders (settings). |
 | scope_flags | KEEP | Workflow scope flags (Settings > Workflow). |
 | scope_flag_state | KEEP | Scope flags version. |
 | company_score_custom | KEEP | Custom company score factors (settings). |
