@@ -68,7 +68,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Company document expiry rule | `db/sql/8035_company_doc_expiry_alert.sql`, `apps/web/src/pages/settings/AlertRules.tsx` | Alert kind `company_doc_expiry` of the generic alert rules (automation item 1, needs the company documents of 0745); plan `docs/plans/2026-11-28-company-doc-expiry-rule.md`, customer text `docs/customer/company-doc-expiry-rule.md`. |
 | Capacity planning | `docs/plans/2026-11-28-capacity-planning.md` | Migration 0666 views and functions; no new table. |
 | Login screen | `docs/plans/2026-11-29-login-screen.md` | Layout, panel, background images, frozen notice, preview; authentication untouched. |
-| Design | `design/tokens.*`, `design/GSDN_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
+| Design | `design/tokens.*`, `design/PMIS_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | Map pin clustering | `apps/web/src/lib/tileMapCluster.ts`, `docs/spec/dashboard-map-clusters.md` | Pins group into counted clusters below zoom 12 on the tile map, with a colour legend. Browser only, no migration. |
 | Treemap and funnel cards | `db/sql/801_dash_treemap_funnel.sql`, `apps/web/src/pages/dashboardCharts.tsx`, `docs/spec/dashboard-treemap-funnel.md` | Two dashboard cards (sites by region and status; pipeline funnel) from the numbers the dashboard already returns. Built with migration 0802. |
 | Sparklines | `apps/api/src/dashboard/dashboard-sparklines.service.ts`, `apps/web/src/pages/dashboardSpark.tsx`, `docs/spec/dashboard-sparklines.md` | `GET /dashboard/sparklines`: last 12 weekly progress points, project and per region, drawn next to the progress numbers. No migration. |
@@ -132,7 +132,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
   npm i -D playwright   # if not installed
   node tests/test.js
   ```
-  Open `design/GSDN_Workspace_Prototype_v2.html` in a browser. Demo login ID `1001`.
+  Open `design/PMIS_Workspace_Prototype_v2.html` in a browser. Demo login ID `1001`.
 - **Forms:**
   ```
   cd design/forms
