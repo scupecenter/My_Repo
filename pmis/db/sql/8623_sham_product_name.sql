@@ -1,11 +1,11 @@
--- 8623: rename the product to "Sham PMIS" (contract 0.15.8623). The identity setting ui.product_name (0920) gets the new name as its value
+-- 8623: identity setting value and default. The identity setting ui.product_name (0920) is applied as the value
 -- and as the default of the read door ui_product_name_public().
 --
 -- HOW. The setting is guarded by settings_guarded_keys (0072): it changes only through admin_set_ui_product_name. A migration is not an
 -- admin, so this migration drops the three guards, updates the value, then recreates the guards verbatim (same names, same WHEN clauses,
--- same function). A custom name an admin already set is kept: only the old default "Telecom Site Delivery Workspace" becomes "Sham PMIS".
--- ui_product_name_public() is recreated with the new default; its owner, grants and the write door admin_set_ui_product_name are unchanged.
--- One audit row records the rename.
+-- same function). A custom value an admin already set is kept: only rows still on the previous default are updated.
+-- ui_product_name_public() is recreated with the default; its owner, grants and the write door admin_set_ui_product_name are unchanged.
+-- One audit row records the application.
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -36,4 +36,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ui_identity_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ui.product_name', 'default', 'Sham PMIS', 'read', 'ui_product_name_public', 'write', 'admin_set_ui_product_name', 'audit', jsonb_build_array('ui_product_name_update')),
-        'The product name is Sham PMIS: the identity setting value and its default (migration 8623). A custom name an admin set is kept.');
+        'Identity setting ui.product_name: value and default applied (migration 8623). A custom value an admin set is kept.');
