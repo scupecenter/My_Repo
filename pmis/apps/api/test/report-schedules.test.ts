@@ -1,8 +1,10 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ReportSchedulesService } from '../src/reports/report-schedules.service';
+// The helpers load the whole app module first. Loading the schedules service first enters the sites <-> registers import cycle from the wrong side
+// (RegistersService is undefined when SitesService is decorated), and Nest aborts the worker at start-up (SIGABRT) instead of failing the test.
 import { startApp, superDb } from './helpers';
+import { ReportSchedulesService } from '../src/reports/report-schedules.service';
 import { actor, plainAdmin } from './wf-helpers';
 
 /** Contract 0.15.8402 (migration 8402): schedule a report to system users; the hourly job runs it as its owner while the unattended switch is ON. */
