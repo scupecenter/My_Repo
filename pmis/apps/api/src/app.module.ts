@@ -381,7 +381,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
-      MfaAdminsController, S, required, for, Admin, accounts,
+      MfaAdminsController, // S-1: two-factor required for System Admin accounts
       PartialCreditController, // 0.15.269 progress standards
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
@@ -460,7 +460,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
-      MfaAdminsService, S,
+      MfaAdminsService,
       PartialCreditService, // 0.15.269 progress standards
       SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)
