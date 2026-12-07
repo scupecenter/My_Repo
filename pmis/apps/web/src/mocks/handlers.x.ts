@@ -316,6 +316,26 @@ export const xHandlers = [
       { code: 'MS4', seq: 4, name_en: 'Installation', name_ar: 'التركيب', state: 'not_started', started: null, finished: null, days: null, planned_days: null, over_plan_days: null, tasks: 5, done: 0, rank: null },
     ] });
   }),
+  http.get(`${B}/knowledge/lessons`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const q = (u.searchParams.get('q') ?? '').toLowerCase();
+    const cat = u.searchParams.get('category');
+    const site = u.searchParams.get('site_id');
+    const offset = Number(u.searchParams.get('offset') ?? '0');
+    const SITE = { id: '00000000-0000-4000-8000-000000000001', site_code: 'TRP-0001', name: 'Test site' };
+    const all = [
+      { id: '00000000-0000-4000-8000-0000000000b1', entity_id: '00000000-0000-4000-8000-0000000000c1', state: 'approved', title: 'Mast base cast before the permit', category: 'Safety', lesson_date: '2026-11-20', lesson: 'Check the permit before the pour.', what_happened: 'The pour started without the signed permit.', recommendation: 'Add the permit to the pre-pour list.', applied_to: 'All civil teams', source: 'Site visit', closed_date: null, site: SITE, region_id: 1 },
+      { id: '00000000-0000-4000-8000-0000000000b2', entity_id: '00000000-0000-4000-8000-0000000000c2', state: 'approved', title: 'Cable delivered to the wrong yard', category: 'Procurement', lesson_date: '2026-11-02', lesson: 'Confirm the delivery yard in the order.', what_happened: null, recommendation: null, applied_to: null, source: null, closed_date: null, site: null, region_id: null },
+      { id: '00000000-0000-4000-8000-0000000000b3', entity_id: '00000000-0000-4000-8000-0000000000c3', state: 'approved', title: 'Late design freeze', category: 'Design', lesson_date: '2026-10-11', lesson: 'Freeze the design before ordering.', what_happened: null, recommendation: 'Gate the order on the freeze.', applied_to: null, source: null, closed_date: null, site: SITE, region_id: 1 },
+    ].map((x) => ({ ...x, href: `/registers/lessons_learned?record=${x.id}` }));
+    const base = all.filter((x) => (!site || x.site?.id === site) && (!q || `${x.title} ${x.lesson}`.toLowerCase().includes(q)));
+    const rows = base.filter((x) => !cat || x.category === cat);
+    const labels: Record<string, [string, string]> = { Safety: ['Safety', 'السلامة'], Procurement: ['Procurement', 'المشتريات'], Design: ['Design', 'التصميم'] };
+    const categories = Object.keys(labels).map((code) => ({ code, label_en: labels[code]![0], label_ar: labels[code]![1], count: base.filter((x) => x.category === code).length })).filter((c) => c.count > 0);
+    const items = rows.slice(offset, offset + 2);
+    return HttpResponse.json({ only_approved: true, page_size: 2, total: rows.length, truncated: rows.length > offset + items.length, offset, items, categories });
+  }),
   http.get(`${B}/reports/stage-times`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!['pm', 'reviewer'].includes(viewer()?.key ?? '')) return problem(403, 'module_forbidden', 'You cannot use reports');
