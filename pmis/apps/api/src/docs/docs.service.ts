@@ -14,6 +14,8 @@ export interface DocPageDto {
   id: string; title: string; site_id: string | null; task_id: string | null;
   register_key: string | null; record_id: string | null;
   body: unknown; body_text: string; version: number; share_token: string | null;
+  /** True when the caller may mint or revoke the share link (doc creator or System Admin). */
+  can_share: boolean;
   created_by: string | null; created_at: string; updated_at: string;
 }
 
@@ -91,7 +93,9 @@ export function docBlocksHtml(body: unknown): string {
  * Collaborative rich docs (FT-09, contract 0.15.4258, migration 4258): editable pages linked to a site, a task or a register
  * record, with presence, inline comments with @mentions, text converted into a task checklist item, a shareable link, and PDF
  * export. Co-editing is presence + optimistic versions (no OT/CRDT): the editor shows who else is on the page, and a save on a
- * stale version is refused with 412. Reading needs the Library view, or the doc's own share token.
+ * stale version is refused with 412. Reading needs the Library view, or the doc's own share token. Minting or revoking the
+ * share link is the doc creator or a System Admin only (the link bypasses the Library view, so a mere viewer must never
+ * create one); the token is shown only to them, and mint/revoke are audited (doc_share_created / doc_share_revoked).
  */
 @Injectable()
 export class DocsService {
@@ -108,12 +112,19 @@ export class DocsService {
     }
   }
 
-  private static pageDto(r: PageRow): DocPageDto {
+  /** The share token is a bearer credential: reveal it only to someone who may manage sharing. */
+  private static pageDto(r: PageRow, canShare: boolean): DocPageDto {
     return {
       id: r.id, title: r.title, site_id: r.site_id, task_id: r.task_id, register_key: r.register_key, record_id: r.record_id,
-      body: r.body, body_text: r.body_text, version: r.version, share_token: r.share_token,
+      body: r.body, body_text: r.body_text, version: r.version, share_token: canShare ? r.share_token : null,
+      can_share: canShare,
       created_by: r.created_by, created_at: r.created_at.toISOString(), updated_at: r.updated_at.toISOString(),
     };
+  }
+
+  /** May mint or revoke this doc's share link: its creator, or a System Admin. */
+  private async canManageShare(auth: AuthContext, row: PageRow): Promise<boolean> {
+    return row.created_by === auth.user.id || (await this.access.isSystemAdmin());
   }
 
   private static commentDto(r: CommentRow): DocCommentDto {
@@ -150,7 +161,7 @@ export class DocsService {
     const row = await this.canRead(auth, id, share);
     const comments = await this.db.tx.$queryRaw<CommentRow[]>`SELECT * FROM public.doc_comments WHERE doc_id = ${id}::uuid ORDER BY created_at, id`;
     const editors = await this.run<{ id: string; display_name: string; employee_id: string | null; since: string }[]>(Prisma.sql`SELECT public.doc_presence_list(${id}::uuid) AS r`);
-    return { page: DocsService.pageDto(row), comments: comments.map(DocsService.commentDto), editors };
+    return { page: DocsService.pageDto(row, await this.canManageShare(auth, row)), comments: comments.map(DocsService.commentDto), editors };
   }
 
   async save(auth: AuthContext, rawId: string | null, raw: unknown, version: number | null): Promise<DocPageDto> {
@@ -196,6 +207,11 @@ export class DocsService {
     await this.access.requireModuleView(auth, 'library');
     const id = parse(uuidSchema, rawId);
     const b = parse(shareSchema, raw);
+    const rows = await this.db.tx.$queryRaw<PageRow[]>`SELECT * FROM public.doc_pages WHERE id = ${id}::uuid`;
+    if (!rows[0]) throw problems.notFound('The doc does not exist.');
+    if (!(await this.canManageShare(auth, rows[0]))) {
+      throw problems.forbidden('action_forbidden', 'Only the doc creator or a System Admin mints or revokes a share link.');
+    }
     const saved = await this.run<{ id: string }>(Prisma.sql`SELECT public.doc_share(${id}::uuid, ${b.enabled}::boolean) AS r`);
     return (await this.get(auth, saved.id, undefined)).page;
   }

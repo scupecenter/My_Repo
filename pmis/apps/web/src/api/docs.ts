@@ -6,6 +6,8 @@ export interface DocPage {
   id: string; title: string; site_id: string | null; task_id: string | null;
   register_key: string | null; record_id: string | null;
   body: DocBlock[]; body_text: string; version: number; share_token: string | null;
+  /** True when the caller may mint or revoke the share link (doc creator or System Admin). */
+  can_share: boolean;
   created_by: string | null; created_at: string; updated_at: string;
 }
 

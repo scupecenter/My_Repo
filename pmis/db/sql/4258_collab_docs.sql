@@ -13,6 +13,8 @@
 --   2. doc_page_save / doc_comment_add / doc_comment_resolve / doc_text_to_task / doc_share / doc_presence_ping: the only write doors,
 --      definer-owned like the rest of the engine. Saving needs the Library view (checked by the API) and refuses a stale version (412).
 --      Text-to-task creates a checklist item on the linked task through the existing task_checklist_add, so the normal task rights apply.
+--      doc_share mints or revokes the shareable link: only the doc's creator or a System Admin (checked by the API and again here),
+--      audited as doc_share_created / doc_share_revoked. The token is a random 128-bit value; revoking clears it, re-enabling mints a new one.
 --   3. No new dependency: co-editing is presence + optimistic versions (no OT/CRDT); the editor component is the shared RichDocEditor.
 -- Additive. SAFE TO REPEAT.
 
@@ -206,17 +208,28 @@ BEGIN
 END $$;
 
 -- Mint or revoke the shareable link token. Anyone with the link and a signed-in account can read this one doc.
+-- Only the doc's creator or a System Admin may mint or revoke (dashboard-share precedent): the link bypasses the
+-- Library view, so a mere viewer must never create one. Mint and revoke are audited (doc_share_created / doc_share_revoked).
 CREATE OR REPLACE FUNCTION public.doc_share(p_id uuid, p_enable boolean) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE d public.doc_pages%ROWTYPE;
+DECLARE
+  d public.doc_pages%ROWTYPE;
+  was_enabled boolean;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO d FROM public.doc_pages WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF d.created_by IS DISTINCT FROM public.app_actor() AND NOT public.app_actor_is_system_admin() THEN
+    RAISE EXCEPTION 'doc share: only the creator or a System Admin mints or revokes a link' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  was_enabled := d.share_token IS NOT NULL;
   UPDATE public.doc_pages
      SET share_token = CASE WHEN coalesce(p_enable, false) THEN coalesce(share_token, replace(gen_random_uuid()::text, '-', '')) ELSE NULL END,
          version = version + 1, updated_at = now()
    WHERE id = p_id RETURNING * INTO d;
+  PERFORM public.idm_audit(CASE WHEN coalesce(p_enable, false) THEN 'doc_share_created' ELSE 'doc_share_revoked' END,
+    'doc', p_id::text, jsonb_build_object('share_enabled', was_enabled),
+    jsonb_build_object('share_enabled', coalesce(p_enable, false)), NULL);
   RETURN public.doc_page_json(d);
 END $$;
 

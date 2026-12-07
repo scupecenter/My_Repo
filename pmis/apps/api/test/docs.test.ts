@@ -126,6 +126,36 @@ describe('collab docs (4258)', () => {
     expect(off.body.share_token).toBeNull();
   });
 
+  it('lets only the creator (or a System Admin) mint or revoke a share link, hides the token from other readers, and audits both', async () => {
+    const d = await create(); // editor is the creator
+    expect((await other.api.call('post', `${PATH}/${d.id}/share`, { enabled: true })).status).toBe(403);
+    expect((await other.api.call('post', `${PATH}/${d.id}/share`, { enabled: false })).status).toBe(403);
+    const mine = await editor.api.call('get', `${PATH}/${d.id}`);
+    expect(mine.body.page.can_share).toBe(true);
+    expect(mine.body.page.share_token).toBeNull();
+    const on = await editor.api.call('post', `${PATH}/${d.id}/share`, { enabled: true });
+    expect(on.status).toBe(200);
+    expect(on.body.share_token).toBeTruthy();
+    expect(on.body.can_share).toBe(true);
+    const theirs = await other.api.call('get', `${PATH}/${d.id}`);
+    expect(theirs.status).toBe(200);
+    expect(theirs.body.page.share_token).toBeNull();
+    expect(theirs.body.page.can_share).toBe(false);
+    // The link still opens the doc for a reader without the Library view, without revealing the token.
+    const shared = await nobody.api.call('get', `${PATH}/${d.id}?share=${on.body.share_token}`);
+    expect(shared.status).toBe(200);
+    expect(shared.body.page.share_token).toBeNull();
+    // A System Admin may revoke a link they did not create.
+    const off = await admin.api.call('post', `${PATH}/${d.id}/share`, { enabled: false });
+    expect(off.status).toBe(200);
+    expect(off.body.share_token).toBeNull();
+    const audit = await db.query(
+      `SELECT action FROM public.audit_log WHERE entity_type = 'doc' AND entity_id = $1 AND action IN ('doc_share_created', 'doc_share_revoked') ORDER BY id`,
+      [d.id],
+    );
+    expect(audit.rows.map((r: { action: string }) => r.action)).toEqual(['doc_share_created', 'doc_share_revoked']);
+  });
+
   it('shows presence while editing', async () => {
     const d = await create();
     expect((await editor.api.call('post', `${PATH}/${d.id}/presence`, {})).status).toBe(200);

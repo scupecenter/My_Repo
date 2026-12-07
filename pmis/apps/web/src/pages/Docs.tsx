@@ -12,7 +12,8 @@ import {
  * Collaborative rich docs (FT-09): editable pages linked to a site, a task or a register record. The read view supports
  * selecting text and commenting on it or converting it into a task item; the editor shows who else is on the page
  * (presence + optimistic versions — a save on a stale version is refused). A shareable link opens the doc for any
- * signed-in account, and the page exports to PDF through the server PDF engine.
+ * signed-in account; only the doc's creator or a System Admin mints or revokes the link, and the token is shown
+ * only to them. The page exports to PDF through the server PDF engine.
  */
 export function Docs() {
   const { t } = useTranslation();
@@ -157,14 +158,14 @@ export function Docs() {
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className="btn" data-testid="docs-edit" onClick={startEdit}>{t('common.edit')}</button>
               <a className="btn" data-testid="docs-pdf" href={docPdfUrl(page.id, share)} download>{t('collabDocs.export_pdf')}</a>
-              {page.share_token ? (
+              {page.can_share ? (page.share_token ? (
                 <>
                   <button type="button" className="btn" data-testid="docs-copy-link" onClick={() => { void navigator.clipboard?.writeText(docShareUrl(page.id, page.share_token!)).then(() => setCopied(true)).catch(() => undefined); }}><Link2 size={14} aria-hidden /> {copied ? t('collabDocs.copied') : t('collabDocs.copy_link')}</button>
                   <button type="button" className="btn" data-testid="docs-share-off" onClick={() => shareMut.mutate({ enabled: false })}>{t('collabDocs.share_off')}</button>
                 </>
               ) : (
                 <button type="button" className="btn" data-testid="docs-share-on" onClick={() => shareMut.mutate({ enabled: true })}><Share2 size={14} aria-hidden /> {t('collabDocs.share_on')}</button>
-              )}
+              )) : null}
             </div>
             <section className="mt-5 space-y-2" aria-label={t('collabDocs.comments')}>
               <h3 className="flex items-center gap-1 font-semibold"><MessageSquare size={14} aria-hidden /> {t('collabDocs.comments')} ({comments.filter((c) => !c.resolved).length})</h3>
