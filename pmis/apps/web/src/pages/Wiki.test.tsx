@@ -54,6 +54,24 @@ describe('Wiki pages', () => {
     unmount();
   });
 
+  it('the list can be limited to the pages about one site, and the filter clears', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const sites = await api.get<{ items: { id: string; site_code: string }[] }>('/sites', { query: { limit: 1 } });
+    const site = sites.items[0]!;
+    const about = await api.post<WikiPage>('/wiki', { body: PAGE({ title: 'About one site', site_ids: [site.id] }) });
+    const other = await api.post<WikiPage>('/wiki', { body: PAGE({ title: 'About no site' }) });
+    renderWiki();
+    await u.click(await screen.findByTestId('reg-site-search'));
+    await u.type(screen.getByTestId('reg-site-search'), site.site_code);
+    await u.click(await screen.findByTestId(`reg-site-opt-${site.site_code}`));
+    expect(await screen.findByTestId('wiki-filter-site')).toHaveTextContent(site.site_code);
+    expect(await screen.findByTestId(`wiki-row-${about.id}`)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId(`wiki-row-${other.id}`)).toBeNull());
+    await u.click(screen.getByTestId('wiki-filter-clear'));
+    await waitFor(() => expect(screen.queryByTestId('wiki-filter-site')).toBeNull());
+  });
+
   it('refuses a stale version and a long title, and a non-writer sees no writing buttons', async () => {
     await signIn('pm');
     const made = await api.post<WikiPage>('/wiki', { body: PAGE({ title: 'Rule' }) });

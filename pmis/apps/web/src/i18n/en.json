@@ -12172,7 +12172,8 @@
     "f_parent": "Under page",
     "f_body": "Text",
     "f_body_note": "A line starting with # is a heading and a line starting with - is a bullet.",
-    "f_sites": "Sites this page is about"
+    "f_sites": "Sites this page is about",
+    "site_filter": "Pages about a site"
   },
   "noAccess": {
     "line": "No access"
