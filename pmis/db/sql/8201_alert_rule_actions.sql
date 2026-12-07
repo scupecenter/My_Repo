@@ -2,7 +2,7 @@
 -- Mirror: db/sql/8201_alert_rule_actions.sql (kept identical to prisma/migrations/8201_alert_rule_actions/migration.sql).
 --
 -- WHAT. alert_rules.actions is a closed list of actions that run once per fire (rule, period, target), at the same moment as the notification and under the same
--- dedupe journal (alert_rule_fires), so a repeated run adds nothing. The list is empty by default and every action type is OFF in settings automation.rule_actions until an admin enables it (master + per type, audited): a rule without actions, or with actions while the settings are off, behaves exactly as before (notification only). assign {user_id} sets the target record holder; transition {to_state entry|review} moves a non-terminal target record (never approved/voided); create {register_key, record_type?, fields?} opens one entry draft; fill {field, value} sets one non-derived field of the target record. Each executed action is audited (automation_action).
+-- dedupe journal (alert_rule_fires), so a repeated run adds nothing. The list is empty by default and every action type is OFF in settings automation.rule_actions until an admin enables it (master + per type, audited): a rule without actions, or with actions while the settings are off, behaves exactly as before (notification only). assign {user_id} sets the target record holder; transition {to_state entry|review} moves a non-terminal target record (never approved/voided) — 'review' is the workflow level kind, the stored record state is 'in_review' (014); create {register_key, record_type?, fields?} opens one entry draft with source 'automation'; fill {field, value} sets one non-derived field of the target record. Each executed action is audited (automation_action).
 --   email    one mail per recipient of the rule audience, in the recipient's language, through the existing mail queue (mail_send_to_user: active users with a valid
 --            address, the hourly per-recipient cap and the outbox log apply). The mail is skipped when the kind alert_rule is already listed in
 --            mail.notification_kinds, so nobody gets the same alert twice.
@@ -21,6 +21,10 @@ INSERT INTO settings (key, value, description, updated_at) VALUES
   ('automation.rule_actions', '{"enabled": false, "assign": false, "transition": false, "create": false, "fill": false, "email": false, "webhook": false, "version": 0}'::jsonb,
    'Report2 Opp2: master and per-type switches for alert rule actions. All OFF by default.', now())
 ON CONFLICT (key) DO NOTHING;
+
+-- The create action opens a record with source 'automation': a third legitimate provenance next to 'manual' and 'template' (018 register_records_source_check).
+ALTER TABLE public.register_records DROP CONSTRAINT IF EXISTS register_records_source_check;
+ALTER TABLE public.register_records ADD CONSTRAINT register_records_source_check CHECK (source IN ('manual', 'template', 'automation'));
 
 CREATE OR REPLACE FUNCTION automation_action_enabled(p_type text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -101,7 +105,7 @@ END $$;
 -- Record actions (assign/transition/create/fill), each settings-gated and audited; a failure never blocks the notification.
 CREATE OR REPLACE FUNCTION automation_run_record_actions(p_rule_id uuid, p_rule_code text, p_actions jsonb, p_period text, p_target text)
 RETURNS text[] LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a jsonb; t text; done text[] := '{}'; rec public.register_records; n integer; new_id uuid;
+DECLARE a jsonb; t text; done text[] := '{}'; rec public.register_records; n integer; new_id uuid; to_st text;
 BEGIN
   IF p_target ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
     SELECT * INTO rec FROM public.register_records WHERE id = p_target::uuid AND is_current;
@@ -116,8 +120,10 @@ BEGIN
          WHERE id = rec.id AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = (a ->> 'user_id')::uuid AND u.status = 'active' AND u.deleted_at IS NULL);
         GET DIAGNOSTICS n = ROW_COUNT;
       ELSIF t = 'transition' AND rec.id IS NOT NULL THEN
-        UPDATE public.register_records SET state = a ->> 'to_state', level_opened_at = now(), updated_at = now()
-         WHERE id = rec.id AND state IN ('entry','review') AND state <> a ->> 'to_state' AND voided_at IS NULL;
+        -- 'review' is the workflow level kind; the stored record state is 'in_review' (014, register_records_state_check)
+        to_st := CASE WHEN a ->> 'to_state' = 'review' THEN 'in_review' ELSE a ->> 'to_state' END;
+        UPDATE public.register_records SET state = to_st, level_opened_at = now(), updated_at = now()
+         WHERE id = rec.id AND state IN ('entry','in_review') AND state <> to_st AND voided_at IS NULL;
         GET DIAGNOSTICS n = ROW_COUNT;
       ELSIF t = 'fill' AND rec.id IS NOT NULL THEN
         UPDATE public.register_records SET data = coalesce(data, '{}'::jsonb) || jsonb_build_object(a ->> 'field', a -> 'value'),

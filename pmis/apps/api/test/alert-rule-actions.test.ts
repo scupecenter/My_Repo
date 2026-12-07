@@ -85,7 +85,8 @@ describe('alert rule actions (8201)', () => {
     expect(mail.rows[0].subject).toContain('لا يوجد تحديث أسبوعي');
     const pl = (await db.query(`SELECT payload FROM outbound_deliveries WHERE destination_id = $1 LIMIT 1`, [destId])).rows[0].payload;
     expect(pl).toMatchObject({ event: 'alert_rule', rule_code: `${PREFIX}-acted`, kind: 'weekly_status_missing' });
-    expect((await db.query(`SELECT actions FROM alert_rule_fires WHERE rule_id = $1 ORDER BY fired_at DESC LIMIT 1`, [acted.rows[0].j.id])).rows[0].actions).toEqual(['email', 'webhook']);
+    // fired_at ties: now() is the transaction start, so both runs share one timestamp — order by period, the 04-04 run is the later week
+    expect((await db.query(`SELECT actions FROM alert_rule_fires WHERE rule_id = $1 ORDER BY period_key DESC LIMIT 1`, [acted.rows[0].j.id])).rows[0].actions).toEqual(['email', 'webhook']);
     // a second run of the same day adds nothing
     await db.query(`SELECT alert_rules_run('2031-04-04'::date)`);
     expect(await hooks()).toBe(firedRows);
@@ -141,7 +142,8 @@ describe('alert rule actions (8201)', () => {
       [JSON.stringify({ enabled: true, assign: true, transition: true, create: true, fill: true, email: false, webhook: false })]);
     await fire('opp2-on');
     cur = await db.query('SELECT state, ball_in_court_user_id, data FROM register_records WHERE id = $1', [target]);
-    expect(cur.rows[0].state).toBe('review');
+    // the action says 'review' (workflow level kind); the stored record state is 'in_review' (014)
+    expect(cur.rows[0].state).toBe('in_review');
     expect(cur.rows[0].ball_in_court_user_id).toBe(adminId);
     expect(cur.rows[0].data.root_cause).toBe(`${PREFIX} filled`);
     const created = await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = 'risks' AND state = 'entry' AND data ->> 'risk_statement' = $1`, [`${PREFIX} created`]);
