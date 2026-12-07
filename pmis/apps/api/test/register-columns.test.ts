@@ -500,7 +500,7 @@ describe('form builder (8610, FT2-10): help line, width, show when, required whe
     // hidden by show_when: B must be "go" to show A, so a record with B = "set" is not asked for A
     const cur = await field('c_fb_a');
     expect((await form({ c_fb_a: { show_when: [cond('c_fb_b', 'eq', 'go')], version: cur?.version } })).status).toBe(200);
-    const r2 = await rec({ pr_no: `FB2-${Date.now()}`, request_date: '2026-01-05', c_fb_b: 'set' });
+    const r2 = await rec({ pr_no: `FB2-${Date.now()}`, request_date: '2026-01-05', c_fb_b: 'set', c_text: 'filled' });
     expect((await post(t.entry.api, 'gecol', r2.id, 'submit', r2.version)).status).toBe(200);
     // clear the design
     const end = await field('c_fb_a');
