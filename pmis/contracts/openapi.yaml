@@ -39308,8 +39308,7 @@ components:
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
     NotificationQuietHours:
-      type: object
-      nullable: true
+      type: [object, 'null']
       additionalProperties: false
       required: [from, to]
       description: '0.15.4073 (migration 4073, SET-PROP-11): the organization default quiet hours, in `timezone`; may cross midnight. null (the default) = off. A person with no do-not-disturb schedule of their own follows this window: e-mail written in quiet time is not sent and push waits; the bell always receives. A change is a protected change (System Admin with a step-up), like the digest hour.'
