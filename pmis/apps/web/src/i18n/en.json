@@ -2641,7 +2641,8 @@
     "mention_hint": "Type @ followed by the 4-digit employee number to mention the other person.",
     "attached": "{{count}} file(s) attached",
     "remove_attachment": "Remove {{name}}",
-    "download": "Download {{name}}"
+    "download": "Download {{name}}",
+    "mentions": "Mention suggestions"
   },
   "annPopup": {
     "kind": "Announcement. Please answer to continue.",

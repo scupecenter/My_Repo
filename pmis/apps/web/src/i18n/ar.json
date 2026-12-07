@@ -2653,7 +2653,8 @@
     "mention_hint": "اكتب @ متبوعة برقم الموظف المكوّن من 4 أرقام للإشارة إلى الشخص الآخر.",
     "attached": "أُرفق {{count}} ملف",
     "remove_attachment": "إزالة {{name}}",
-    "download": "تنزيل {{name}}"
+    "download": "تنزيل {{name}}",
+    "mentions": "اقتراحات الذكر"
   },
   "annPopup": {
     "kind": "تنبيه. يرجى الرد للمتابعة.",

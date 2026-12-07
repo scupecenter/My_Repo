@@ -23,9 +23,10 @@ describe('connect chat (M1)', () => {
     await signIn('reviewer');
     messagesAt(`/messages/${T1}`);
     await screen.findByTestId('msg-original');
-    expect(screen.queryByTestId('reply-attach')).toBeNull();
+    expect(screen.queryByTestId('reply-attach-input')).toBeNull(); // the M1 attach control (FT-10's own reply-attach button is not an M1 extra)
     expect(screen.queryByTestId('reply-add-link')).toBeNull();
     expect(screen.queryByTestId('reply-extras')).toBeNull();
+    expect(screen.queryByTestId('reply-voice')).toBeNull();
   });
 
   const sendReply = async (u: ReturnType<typeof userEvent.setup>, text: string) => {
@@ -162,5 +163,43 @@ describe('voice notes (MSG-1 GAP-1)', () => {
     await u.click(await screen.findByTestId('reply-voice-stop'));
     expect(stopped.n).toBe(1);
     await screen.findByTestId('reply-file-98000000-0000-4000-8000-0000000000aa');
+  });
+});
+
+describe('mentions (CON-1)', () => {
+  const withContact = () => server.use(http.get(`${API_BASE}/messages/contacts`, () => HttpResponse.json({
+    manager: { id: '97000000-0000-4000-8000-000000000099', display_name: 'Demo User 03', employee_id: '1103' },
+    reports: [], can_message_anyone: false, open: true,
+  })));
+
+  it('matches a typed display name and resolves the pick to the @1234 token', async () => {
+    featuresOn();
+    withContact();
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    await u.type(screen.getByTestId('reply-body'), 'Hi @Demo');
+    await u.click(await screen.findByTestId('reply-body-mention-1103'));
+    expect(screen.getByTestId('reply-body')).toHaveValue('Hi @1103 ');
+    await u.click(screen.getByTestId('reply-send'));
+    const list = screen.getByTestId('reply-list');
+    const first = await waitFor(() => within(list).getAllByTestId(/^reply-(?!list)/)[0]!);
+    await within(first).findByText('@1103');
+  });
+
+  it('stays quiet without an @ and Escape closes the list', async () => {
+    featuresOn();
+    withContact();
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    await u.type(screen.getByTestId('reply-body'), 'plain text');
+    expect(screen.queryByTestId('reply-body-mentions')).toBeNull();
+    await u.type(screen.getByTestId('reply-body'), ' @D');
+    await screen.findByTestId('reply-body-mentions');
+    await u.keyboard('{Escape}');
+    expect(screen.queryByTestId('reply-body-mentions')).toBeNull();
   });
 });

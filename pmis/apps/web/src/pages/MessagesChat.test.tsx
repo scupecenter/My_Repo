@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -12,14 +12,6 @@ import { Messages } from './Messages';
 const T1 = '97000000-0000-4000-8000-000000000001'; // Demo User 03 (1103) -> Demo User 02 (1102)
 const messagesAt = (route = '/messages') => renderApp(<Routes><Route path="/messages" element={<Messages />} /><Route path="/messages/:threadId" element={<Messages />} /></Routes>, { route });
 const ref = (employeeId: string, name: string) => ({ id: uid(employeeId), display_name: name, employee_id: employeeId });
-
-/** The merged composer (M1, 0.15.8056) shows the attach control only while open messaging is on. */
-const featuresOn = () => server.use(http.get(`${API_BASE}/messages/features`, () => HttpResponse.json({
-  enabled: true, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true,
-  max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10,
-  allowed_attachment_types: ['pdf', 'png', 'txt'], allow_record_links: true, max_record_links: 5,
-  show_read_state: true, recipient_id_display: 'employee_id', version: 1, can_edit: false, updated_at: null, updated_by: null,
-})));
 
 /** The T1 thread, but its original message mentions @1102 and carries one file (FT-10, 0.15.4256). */
 const threadWithMentionAndFile = () => ({
@@ -41,11 +33,10 @@ describe('chat mentions and attachments (FT-10, 0.15.4256)', () => {
     const original = await screen.findByTestId('msg-original');
     expect(original).toHaveTextContent('@1102');
     expect(original.querySelector('[data-testid="mention-token"]')).toHaveTextContent('@1102');
-    expect(screen.getByTestId('msg-original-att-99000000-0000-4000-8000-000000000001')).toHaveTextContent('plan.pdf');
+    expect(screen.getByTestId('attachment-99000000-0000-4000-8000-000000000001')).toHaveTextContent('plan.pdf');
   });
 
   it('offers the other participant when @ is typed, and shows the attach control with its hint', async () => {
-    featuresOn();
     await signIn('reviewer');
     const u = userEvent.setup();
     messagesAt(`/messages/${T1}`);
@@ -59,15 +50,14 @@ describe('chat mentions and attachments (FT-10, 0.15.4256)', () => {
   });
 
   it('lists picked files and lets one be removed before sending', async () => {
-    featuresOn();
     await signIn('reviewer');
     const u = userEvent.setup();
     messagesAt(`/messages/${T1}`);
     await screen.findByTestId('msg-original');
     const file = new File(['%PDF-1.4'], 'plan.pdf', { type: 'application/pdf' });
-    await u.upload(screen.getByTestId('reply-attach-input'), file);
-    const chip = (await within(screen.getByTestId('reply-extras')).findByText('plan.pdf')).closest('[data-testid^="reply-file-"]')!;
-    await u.click(within(chip as HTMLElement).getByRole('button'));
-    await waitFor(() => expect(screen.queryByText('plan.pdf')).toBeNull());
+    fireEvent.change(screen.getByTestId('reply-file'), { target: { files: [file] } });
+    expect(screen.getByTestId('reply-files')).toHaveTextContent('plan.pdf');
+    await u.click(screen.getByTestId('reply-file-remove-0'));
+    expect(screen.queryByTestId('reply-files')).toBeNull();
   });
 });
