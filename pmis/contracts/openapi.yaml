@@ -794,7 +794,6 @@ paths:
                         reason: { type: string, enum: [type_off, duplicate, quiet_mail] }
                         title: { type: [string, 'null'] }
                         link: { type: [string, 'null'] }
-                  enabled: { type: boolean, description: 'Report2 Opp3: default templates are OFF; a rule created from one starts disabled.' }
                         created_at: { type: string, format: date-time }
         '401': {$ref: '#/components/responses/Unauthorized'}
   /admin/notification-personal:
@@ -33699,6 +33698,7 @@ components:
                   body_en: { type: string }
                   body_ar: { type: string }
                   link: { type: [string, 'null'] }
+                  enabled: { type: boolean, description: 'Report2 Opp3: default templates are OFF; a rule created from one starts disabled.' }
             registers:
               type: array
               items:

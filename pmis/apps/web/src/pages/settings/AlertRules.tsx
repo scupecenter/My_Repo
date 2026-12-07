@@ -13,7 +13,8 @@ import { QueryFallback } from '@/components/States';
 
 /**
  * Settings, Alerts, Rules (admin only): the generic if/then alert rules (contract 0.15.242, migration 0342; item 13 of the 2026-11-27
- * improvement research). NOTIFICATIONS ONLY: a rule never changes a record, a state or a holder. The database owns the closed kinds,
+ * improvement research). A rule notifies, and (migration 8201, GAP2-01) it can also run actions when it fires — email, webhook,
+ * assign, transition (entry/review only), create and fill — each OFF by default until an admin enables it. The database owns the closed kinds,
  * params, audiences and templates; this screen only shapes the form and shows the field errors the database answers.
  */
 interface Form {
@@ -56,7 +57,7 @@ interface Form {
   act_email: boolean;
   act_webhook: boolean;
   act_assign: string;
-  act_transition: string;
+  act_transition: '' | 'entry' | 'review';
   act_create: string;
   act_fill_field: string;
   act_fill_value: string;
@@ -82,7 +83,7 @@ const toForm = (r: AlertRule): Form => ({
   kpi: String(r.params.kpi ?? ''), op: String(r.params.op ?? 'above'), value: r.params.value === undefined ? '' : String(r.params.value), locked: r.locked,
   act_email: (r.actions ?? []).some((a) => a.type === 'email'), act_webhook: (r.actions ?? []).some((a) => a.type === 'webhook'),
   act_assign: String((r.actions ?? []).find((a) => a.type === 'assign')?.user_id ?? ''),
-  act_transition: String((r.actions ?? []).find((a) => a.type === 'transition')?.to_state ?? ''),
+  act_transition: (r.actions ?? []).find((a) => a.type === 'transition')?.to_state ?? '',
   act_create: String((r.actions ?? []).find((a) => a.type === 'create')?.register_key ?? ''),
   act_fill_field: String((r.actions ?? []).find((a) => a.type === 'fill')?.field ?? ''),
   act_fill_value: String((r.actions ?? []).find((a) => a.type === 'fill')?.value ?? ''),
@@ -435,7 +436,7 @@ export function AlertRules() {
               <label className="text-sm">{t('alertRules.action_assign')}
                 <input className="input mt-1 font-normal" data-testid="ar-act-assign" dir="ltr" value={v.act_assign} onChange={(e) => setF({ ...v, act_assign: e.target.value })} /></label>
               <label className="text-sm">{t('alertRules.action_transition')}
-                <select className="input mt-1 font-normal" data-testid="ar-act-transition" value={v.act_transition} onChange={(e) => setF({ ...v, act_transition: e.target.value })}>
+                <select className="input mt-1 font-normal" data-testid="ar-act-transition" value={v.act_transition} onChange={(e) => setF({ ...v, act_transition: e.target.value as '' | 'entry' | 'review' })}>
                   <option value="">{t('alertRules.action_none')}</option><option value="entry">entry</option><option value="review">review</option>
                 </select></label>
               <label className="text-sm">{t('alertRules.action_create')}
