@@ -416,6 +416,10 @@ const FIN_ROLES = [
 const finReaders: { enabled: boolean; role_codes: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { enabled: false, role_codes: ['FIN_OFFICER', 'PM'], version: 1, updated_at: null, updated_by: null };
 const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: isAdmin() });
+// 0920: the product name (setting ui.product_name): the default until an admin edits it
+const DEFAULT_PRODUCT_NAME = 'Telecom Site Delivery Workspace';
+const productName = { name: DEFAULT_PRODUCT_NAME, version: 1 };
+const productNameView = () => ({ name: productName.name, is_default: productName.name === DEFAULT_PRODUCT_NAME, version: productName.version });
 const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
 /** 0.15.97: the login page settings with the system version (shown to signed-in users only). */
 const CARD_FIELDS = CARD_KEYS;
@@ -2036,6 +2040,25 @@ export const settingsHandlers = [
     save();
     return HttpResponse.json(l, tag(l.version));
   }),
+  http.put(`${B}/settings/identity/product-name`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ name?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['name', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const n = typeof b.name === 'string' ? b.name.trim() : '';
+    if (typeof b.name !== 'string') errs.push({ path: '/name', code: 'required' });
+    else if (n.length < 2 || n.length > 60 || [...n].some((c) => c.charCodeAt(0) < 32)) errs.push({ path: '/name', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, productName.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (productName.name === n) return problem(409, 'invalid_transition', 'This is already the product name.');
+    productName.name = n; productName.version += 1;
+    return HttpResponse.json(productNameView(), tag(productName.version));
+  }),
+  http.get(`${B}/ui/public/product-name`, () => HttpResponse.json(productNameView(), { headers: { 'Cache-Control': 'public, max-age=30', ETag: `"${productName.version}"` } })),
+  http.get(`${B}/ui/public/manifest`, () => HttpResponse.json({ name: productName.name, short_name: productName.name.length <= 12 ? productName.name : productName.name.split(/\s+/).filter(Boolean).map((w) => w[0]!.toUpperCase()).join(''), start_url: '/field', scope: '/', display: 'standalone' },
+    { headers: { 'Content-Type': 'application/manifest+json' } })),
   // Public reads (no session): only for an enabled logo whose purpose an admin switched on (both off by default).
   http.get(`${B}/ui/public/identity`, () => {
     const l = identity().logo;
@@ -3009,6 +3032,21 @@ export const settingsHandlers = [
     }
     C().policy = { ...cur, ...b, matrix: b.matrix, columns: b.columns ?? cur.columns, work_days: b.work_days_follow_calendar ? [0, 1, 2, 3, 4] : b.work_days ?? cur.work_days, version: cur.version + 1, updated_by: me() } as never; delete (C().policy as never as Record<string, unknown>).reason; save();
     return HttpResponse.json(C().policy, tag(C().policy.version));
+  }),
+
+  // ENG-24 (0.15.3030): the unified notifications switch, off by default (in memory, reset with the module).
+  http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
+  http.put(`${B}/settings/notifications-module`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = C().notificationsModule, p = ver(request, cur.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    for (const k of Object.keys(b)) if (!['reason', 'enabled'].includes(k)) return fields({ path: `/${k}`, code: 'unknown_key' });
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'invalid' });
+    const r = reasonErr(typeof b.reason === 'string' ? b.reason : undefined); if (r) return r;
+    if (C().actingDelegate) return problem(403, 'delegate_forbidden', 'Only a System Admin acting without delegation may change this');
+    if (!stepUpValid()) return stepUp();
+    C().notificationsModule = { enabled: b.enabled, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: me().id }; save();
+    return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version));
   }),
 
   // ------------------------------------------------------------------ log retention
