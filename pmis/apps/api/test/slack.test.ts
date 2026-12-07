@@ -1,9 +1,9 @@
 import { createHmac } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Api, adminApi, startApp, superDb } from './helpers';
-import { buildUnfurlBlocks, parseTaskUrl, verifySlackSignature } from '../src/integrations/slack.service';
+import { buildUnfurlBlocks, isSlackResponseUrl, parseTaskUrl, verifySlackSignature } from '../src/integrations/slack.service';
 import type { TaskSummaryDto } from '../src/workflow/task-view.service';
 
 /** Contract 0.15.4268 (migration 4268): native Slack app — task unfurl + create-from-message + channel posting. */
@@ -51,6 +51,17 @@ describe('slack request verification', () => {
     expect(text).toContain('slack_assign_to_me');
     expect(text).toContain('/tasks/11111111-1111-1111-1111-111111111111');
   });
+
+  it('accepts only a real Slack reply URL', () => {
+    expect(isSlackResponseUrl('https://hooks.slack.com/actions/T123/456/abc')).toBe(true);
+    expect(isSlackResponseUrl('http://hooks.slack.com/actions/T123/456/abc')).toBe(false);
+    expect(isSlackResponseUrl('https://hooks.slack.com.evil.example/actions')).toBe(false);
+    expect(isSlackResponseUrl('https://evil.example/hooks.slack.com')).toBe(false);
+    expect(isSlackResponseUrl('https://user:pass@hooks.slack.com/actions')).toBe(false);
+    expect(isSlackResponseUrl('https://hooks.slack.com:443/actions')).toBe(true);
+    expect(isSlackResponseUrl('not a url')).toBe(false);
+    expect(isSlackResponseUrl('')).toBe(false);
+  });
 });
 
 describe('slack endpoints', () => {
@@ -95,5 +106,128 @@ describe('slack endpoints', () => {
     const good = await anon.raw('post', '/integrations/slack/events').set('Content-Type', 'application/json').set('X-Slack-Signature', sign(ts, payload)).set('X-Slack-Request-Timestamp', ts).send(payload);
     expect(good.status).toBe(200);
     expect(good.body.unfurled).toBe(0);
+  });
+});
+
+describe('slack token verify/rotate/revoke', () => {
+  // The Slack Web API is stubbed: no live Slack in CI. `mode` picks the stub's answer.
+  let mode: 'ok' | 'bad' | 'throw' = 'ok';
+  let lastMethod = '';
+  afterEach(() => { vi.unstubAllGlobals(); mode = 'ok'; });
+  const stubSlack = () => {
+    vi.stubGlobal('fetch', async (input: unknown) => {
+      const url = String(input);
+      lastMethod = url.split('/').pop() ?? '';
+      if (mode === 'throw') throw new Error('slack unreachable');
+      const body = lastMethod === 'auth.test'
+        ? (mode === 'bad' ? { ok: false, error: 'invalid_auth' } : { ok: true, team: 'FT-18 test', user: 'bot-user', team_id: 'T-FT18B' })
+        : { ok: true };
+      return { ok: true, status: 200, json: async () => body } as unknown as Response;
+    });
+  };
+
+  it('verifies, rotates (verify-before-persist) and revokes a workspace token', async () => {
+    const { api } = await adminApi(app, db);
+    const cols = await db.query(
+      `SELECT register_key, code FROM register_fields WHERE field_type IN ('text', 'long_text') AND NOT required AND NOT derived ORDER BY register_key, code LIMIT 4`,
+    );
+    const byKey = new Map<string, string[]>();
+    for (const row of cols.rows as { register_key: string; code: string }[]) {
+      const list = byKey.get(row.register_key) ?? [];
+      list.push(row.code);
+      byKey.set(row.register_key, list);
+    }
+    let registerKey = '';
+    let title = '';
+    let bodyCol = '';
+    for (const [key, codes] of byKey) if (codes.length >= 2) { registerKey = key; title = codes[0]!; bodyCol = codes[1]!; break; }
+    expect(registerKey).not.toBe('');
+
+    const created = await api.call('post', '/settings/integrations/slack', {
+      team_id: 'T-FT18B', team_name: 'FT-18 token test', bot_token: 'xoxb-test2', signing_secret: SECRET,
+      default_register_key: registerKey, title_column: title, body_column: bodyCol, enabled: true, reason: 'token test workspace',
+    });
+    expect(created.status).toBe(200);
+    const wsId = String((created.body as { id: string }).id);
+    const listOf = async () => {
+      const list = await api.call('get', '/settings/integrations/slack');
+      expect(list.status).toBe(200);
+      const items = (list.body as { items: Record<string, unknown>[] }).items;
+      return items.find((w) => w.team_id === 'T-FT18B') as Record<string, unknown>;
+    };
+    const row0 = await listOf();
+    expect(row0.has_bot_token).toBe(true);
+    expect(row0.has_signing_secret).toBe(true);
+    expect(row0.token_verified_at).toBeNull();
+    expect(row0.token_hint).toBe('est2');
+    expect(JSON.stringify(row0)).not.toContain('xoxb-test2');
+    expect(JSON.stringify(row0)).not.toContain(SECRET);
+
+    // a failed auth.test is an error and leaves token_verified_at untouched
+    stubSlack(); mode = 'bad';
+    const badVerify = await api.call('post', `/settings/integrations/slack/${wsId}/verify`, {});
+    expect(badVerify.status).toBe(500);
+    expect((await listOf()).token_verified_at).toBeNull();
+
+    // a good auth.test stamps the verification
+    stubSlack(); mode = 'ok';
+    const verified = await api.call('post', `/settings/integrations/slack/${wsId}/verify`, {});
+    expect(verified.status).toBe(200);
+    expect(verified.body.verified).toBe(true);
+    expect(verified.body.team).toBe('FT-18 test');
+    expect((verified.body as { token_verified_at: string }).token_verified_at).not.toBeNull();
+    expect((await listOf()).token_verified_at).not.toBeNull();
+
+    // rotate: the new token is verified then stored, and the hint follows it
+    stubSlack(); mode = 'ok';
+    const rotated = await api.call('post', `/settings/integrations/slack/${wsId}/rotate`, { bot_token: 'xoxb-newtok9', reason: 'rotation test' });
+    expect(rotated.status).toBe(200);
+    expect(rotated.body.verified).toBe(true);
+    expect((await listOf()).token_hint).toBe('tok9');
+
+    // rotate with a bad new token leaves the stored token (and its hint) in place
+    stubSlack(); mode = 'bad';
+    const badRotate = await api.call('post', `/settings/integrations/slack/${wsId}/rotate`, { bot_token: 'xoxb-badtoken', reason: 'bad rotation' });
+    expect(badRotate.status).toBe(500);
+    expect((await listOf()).token_hint).toBe('tok9');
+
+    // revoke: Slack auth.revoke is called, the tokens are cleared and the workspace is disabled
+    stubSlack(); mode = 'ok'; lastMethod = '';
+    const revoked = await api.call('post', `/settings/integrations/slack/${wsId}/revoke`, { reason: 'revoke test' });
+    expect(revoked.status).toBe(200);
+    expect(revoked.body.revoked_at_slack).toBe(true);
+    expect(revoked.body.revoked_locally).toBe(true);
+    expect(revoked.body.enabled).toBe(false);
+    expect(lastMethod).toBe('auth.revoke');
+    const rowAfter = await listOf();
+    expect(rowAfter.has_bot_token).toBe(false);
+    expect(rowAfter.has_signing_secret).toBe(false);
+    expect(rowAfter.token_hint).toBe('');
+    expect(rowAfter.token_verified_at).toBeNull();
+    expect(rowAfter.enabled).toBe(false);
+
+    // a later signed event for the revoked team is refused
+    const ts = String(Math.floor(Date.now() / 1000));
+    const payload = JSON.stringify({ type: 'event_callback', team_id: 'T-FT18B', event: { type: 'link_shared', channel: 'C1', message_ts: '1.2', user: 'U-NONE', links: [] } });
+    const anon = new Api(app);
+    const refused = await anon.raw('post', '/integrations/slack/events').set('Content-Type', 'application/json').set('X-Slack-Signature', sign(ts, payload)).set('X-Slack-Request-Timestamp', ts).send(payload);
+    expect(refused.status).toBe(401);
+
+    // revoke when Slack is unreachable still clears locally
+    const created2 = await api.call('post', '/settings/integrations/slack', {
+      team_id: 'T-FT18C', team_name: 'FT-18 revoke test', bot_token: 'xoxb-test3', signing_secret: SECRET,
+      default_register_key: registerKey, title_column: title, body_column: bodyCol, enabled: true, reason: 'revoke test 2',
+    });
+    expect(created2.status).toBe(200);
+    const wsId2 = String((created2.body as { id: string }).id);
+    stubSlack(); mode = 'throw';
+    const revoked2 = await api.call('post', `/settings/integrations/slack/${wsId2}/revoke`, { reason: 'slack down' });
+    expect(revoked2.status).toBe(200);
+    expect(revoked2.body.revoked_at_slack).toBe(false);
+    expect(revoked2.body.revoked_locally).toBe(true);
+    const list2 = await api.call('get', '/settings/integrations/slack');
+    const row2 = (list2.body as { items: Record<string, unknown>[] }).items.find((w) => w.team_id === 'T-FT18C') as Record<string, unknown>;
+    expect(row2.has_bot_token).toBe(false);
+    expect(row2.enabled).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
+import { checkWebhookUrl } from './outbound.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { RegistersService } from '../registers/registers.service';
@@ -32,12 +33,18 @@ const saveSchema = z.object({
 }).strict();
 
 const deleteSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
+const rotateSchema = z.object({
+  bot_token: z.string().trim().min(1).max(300).optional(),
+  signing_secret: z.string().trim().min(1).max(300).optional(),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
 const linkUserSchema = z.object({ slack_user_id: z.string().trim().min(1).max(40), user_id: z.string().uuid() }).strict();
 const postSchema = z.object({ channel: z.string().trim().min(1).max(40), text: z.string().trim().min(1).max(3000) }).strict();
 
 interface WorkspaceRow {
   id: string; team_id: string; team_name: string; bot_token_enc: string; signing_secret_enc: string;
   default_register_key: string; title_column: string | null; body_column: string | null; enabled: boolean; created_by: string | null;
+  token_verified_at: string | null; token_hint: string;
 }
 
 export class SlackApiError extends Error {
@@ -57,6 +64,13 @@ export function verifySlackSignature(signingSecret: string, timestamp: string | 
   const expect = Buffer.from(`v0=${createHmac('sha256', signingSecret).update(`v0:${timestamp}:`).update(rawBody).digest('hex')}`, 'utf8');
   const got = Buffer.from(signature, 'utf8');
   return expect.length === got.length && timingSafeEqual(expect, got);
+}
+
+/** True only for a Slack interaction reply URL: https://hooks.slack.com/... Pure. */
+export function isSlackResponseUrl(raw: string): boolean {
+  let u: URL;
+  try { u = new URL(raw); } catch { return false; }
+  return u.protocol === 'https:' && u.hostname.toLowerCase() === 'hooks.slack.com' && !u.username && !u.password;
 }
 
 /** The task id of an app task link (`/tasks/<uuid>`), or null when the URL is not one. Pure. */
@@ -89,18 +103,6 @@ export function buildUnfurlBlocks(task: TaskSummaryDto, appBaseUrl: string | und
       ],
     },
   ];
-}
-
-/** A Slack interaction response URL: Slack answers shortcuts only through https://hooks.slack.com. Anything else is not a Slack response URL and is never fetched (SSRF: the URL comes from the interaction payload). Pure. */
-export function isSlackResponseUrl(raw: string | null): boolean {
-  if (!raw) return false;
-  let u: URL;
-  try {
-    u = new URL(raw);
-  } catch {
-    return false;
-  }
-  return u.protocol === 'https:' && u.hostname === 'hooks.slack.com';
 }
 
 /** Native Slack app (FT-18, contract 0.15.4268, migration 4268): task unfurl + create-from-message + channel posting. */
@@ -148,6 +150,8 @@ export class SlackService {
       id: wid, team_id: b.team_id, team_name: b.team_name ?? undefined,
       ...(enc(b.bot_token) ? { bot_token_enc: enc(b.bot_token) } : {}),
       ...(enc(b.signing_secret) ? { signing_secret_enc: enc(b.signing_secret) } : {}),
+      // the credential hint is the last 4 of the bot token only — never a secret, never returned with anything else
+      ...(b.bot_token ? { token_hint: b.bot_token.slice(-4) } : {}),
       default_register_key: b.default_register_key ?? undefined,
       ...(b.title_column !== undefined ? { title_column: b.title_column } : {}),
       ...(b.body_column !== undefined ? { body_column: b.body_column } : {}),
@@ -165,6 +169,57 @@ export class SlackService {
     const u = parse(uuidSchema, id);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT slack_workspace_delete(${u}::uuid, ${b.reason}::text) AS j`);
     return r[0]!.j as { items: unknown[] };
+  }
+
+  /** POST /settings/integrations/slack/:id/verify (System Admin): proves the stored bot token works at Slack (auth.test) and stamps it. A failed auth.test surfaces as SlackApiError and does NOT touch token_verified_at. */
+  async verify(auth: AuthContext, id: string) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    void auth;
+    const u = parse(uuidSchema, id);
+    const ws = await this.lookupById(u);
+    if (!ws) throw problems.notFound('The workspace does not exist.');
+    const data = await this.slackCall(ws, 'auth.test', {});
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT slack_workspace_verify(${u}::uuid) AS j`);
+    return { ...(r[0]!.j as Record<string, unknown>), verified: true, team: data.team ?? null, user: data.user ?? null };
+  }
+
+  /** POST /settings/integrations/slack/:id/rotate (System Admin, audited): verifies the NEW bot token at Slack BEFORE persisting it, so a bad token never replaces the working one. */
+  async rotate(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    void auth;
+    const u = parse(uuidSchema, id);
+    const b = parse(rotateSchema, raw);
+    const ws = await this.lookupById(u);
+    if (!ws) throw problems.notFound('The workspace does not exist.');
+    let verified = false;
+    if (b.bot_token) {
+      // verify-before-persist: call Slack with the plaintext new token without saving anything first
+      const trial: WorkspaceRow = { ...ws, bot_token_enc: encryptSecret(this.key(), ws.id, Buffer.from(b.bot_token, 'utf8')) };
+      await this.slackCall(trial, 'auth.test', {});
+      verified = true;
+    }
+    const saved = await this.save(auth, id, { team_id: ws.team_id, bot_token: b.bot_token, signing_secret: b.signing_secret, reason: b.reason });
+    return { ...(saved as Record<string, unknown>), verified };
+  }
+
+  /** POST /settings/integrations/slack/:id/revoke (System Admin, audited): revokes the bot token at Slack, then ALWAYS clears it locally — the local clear is the security action and must not be skipped when Slack is unreachable. */
+  async revoke(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    void auth;
+    const b = parse(deleteSchema, raw);
+    const u = parse(uuidSchema, id);
+    const ws = await this.lookupById(u);
+    if (!ws) throw problems.notFound('The workspace does not exist.');
+    let revokedAtSlack = false;
+    let detail: string | undefined;
+    try {
+      await this.slackCall(ws, 'auth.revoke', {});
+      revokedAtSlack = true;
+    } catch (e) {
+      detail = e instanceof SlackApiError ? e.message : 'Slack could not be reached.';
+    }
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT slack_workspace_clear_tokens(${u}::uuid, ${b.reason}::text)`);
+    return { team_id: ws.team_id, revoked_at_slack: revokedAtSlack, revoked_locally: true, enabled: false, ...(detail ? { detail } : {}) };
   }
 
   /** POST /settings/integrations/slack/:id/link-user (System Admin): links a Slack user to a system user. */
@@ -280,6 +335,12 @@ export class SlackService {
     return r[0]?.j ?? null;
   }
 
+  /** The full workspace row by id, encrypted secrets included — for the admin verify/rotate/revoke doors only. */
+  private async lookupById(id: string): Promise<WorkspaceRow | null> {
+    const r = await this.db.tx.$queryRaw<{ j: WorkspaceRow | null }[]>(Prisma.sql`SELECT slack_workspace_lookup_by_id(${id}::uuid) AS j`);
+    return r[0]?.j ?? null;
+  }
+
   private decrypt(enc: string, id: string): string {
     if (!enc) return '';
     return decryptSecret(this.key(), id, enc).toString('utf8');
@@ -310,7 +371,10 @@ export class SlackService {
   }
 
   private async replyEphemeral(responseUrl: string | null, text: string): Promise<void> {
-    if (!isSlackResponseUrl(responseUrl)) return;
+    if (!responseUrl) return;
+    // Slack answers an interaction only through hooks.slack.com; anything else is never fetched (SSRF guard, CodeQL).
+    if (!isSlackResponseUrl(responseUrl)) { this.log.warn('Slack reply skipped: response_url is not a Slack reply URL'); return; }
+    if (await checkWebhookUrl(responseUrl)) { this.log.warn('Slack reply skipped: response_url failed the webhook check'); return; }
     try {
       await fetch(responseUrl, {
         method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS),

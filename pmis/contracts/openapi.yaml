@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
+    - 0.15.4268 (2026-12-06, FT-18): the native Slack app (migration 4268, mirror `db/sql/4268_slack_app.sql`). Additive. `POST /integrations/slack/events` and `POST /integrations/slack/interactions` (public: the signing secret is the credential, HMAC-SHA256, 5-minute window) and the admin doors `GET/POST /settings/integrations/slack`, `PUT .../{id}`, `POST .../{id}/delete`, `POST .../{id}/link-user`, `POST .../{teamId}/post` and the token doors `POST .../{id}/verify`, `POST .../{id}/rotate` (a new bot token is verified at Slack before it is stored) and `POST .../{id}/revoke` (Slack `auth.revoke`, then the tokens are always cleared locally and the workspace disabled). The list never returns a secret, only `has_bot_token`, `has_signing_secret`, `token_verified_at` and `token_hint` (the last 4 of the bot token only). Tokens are stored encrypted (AES-256-GCM, workspace id as authenticated data). All admin doors need `admin.settings` edit and a reason, and are audited.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -16952,6 +16953,76 @@ paths:
               schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/OutboundDelivery'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/slack/{id}/verify:
+    post:
+      tags: [settings]
+      operationId: verifySlackWorkspace
+      summary: Prove the stored bot token at Slack and stamp it (0.15.4268)
+      description: 0.15.4268. `admin.settings` edit. Calls Slack `auth.test` with the stored bot token; on success stamps `token_verified_at` and returns the workspace row (`has_bot_token`, `has_signing_secret`, `token_verified_at`, `token_hint` — the last 4 of the bot token only, never a secret). A failed `auth.test` answers 500 `internal_error` and leaves `token_verified_at` untouched.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [id, team_id, verified], properties: {id: {type: string, format: uuid}, team_id: {type: string}, team_name: {type: string}, enabled: {type: boolean}, has_bot_token: {type: boolean}, has_signing_secret: {type: boolean}, token_verified_at: {type: [string, 'null'], format: date-time}, token_hint: {type: string}, verified: {type: boolean}, team: {type: [string, 'null']}, user: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/slack/{id}/rotate:
+    post:
+      tags: [settings]
+      operationId: rotateSlackWorkspace
+      summary: Rotate the bot token or signing secret, verified before it is stored (0.15.4268)
+      description: 0.15.4268. `admin.settings` edit, reason, audited. A new bot token is verified at Slack (`auth.test`) BEFORE it is persisted, so a bad token never replaces the working one; a failed verification leaves the stored token untouched. Omitted secrets keep their stored values. Returns the saved workspace row plus `verified`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                additionalProperties: false
+                properties:
+                  bot_token: {type: string, minLength: 1, maxLength: 300}
+                  signing_secret: {type: string, minLength: 1, maxLength: 300}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [id, team_id, verified], properties: {id: {type: string, format: uuid}, team_id: {type: string}, team_name: {type: string}, enabled: {type: boolean}, has_bot_token: {type: boolean}, has_signing_secret: {type: boolean}, token_verified_at: {type: [string, 'null'], format: date-time}, token_hint: {type: string}, verified: {type: boolean}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{id}/revoke:
+    post:
+      tags: [settings]
+      operationId: revokeSlackWorkspace
+      summary: Revoke the bot token at Slack and clear it locally (0.15.4268)
+      description: 0.15.4268. `admin.settings` edit, reason, audited. Calls Slack `auth.revoke`, then ALWAYS clears the tokens locally and disables the workspace — the local clear is the security action and is not skipped when Slack is unreachable (`revoked_at_slack` false with the Slack error in `detail`).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [team_id, revoked_at_slack, revoked_locally, enabled], properties: {team_id: {type: string}, revoked_at_slack: {type: boolean}, revoked_locally: {type: boolean}, enabled: {type: boolean}, detail: {type: string}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/progress-rag:
     get:
       tags: [settings]
