@@ -10,7 +10,7 @@
 --   * notification_delivery_push_mark(subscription, up_to, outcome): called by the push sender just before push_mark(); moves the push rows of that browser's person up to the cursor (ok -> sent, failed -> attempts + 1 and
 --     failed, gone -> skipped when no browser is left).
 --   * notification_deliveries_json(channel, status, limit): the admin read (System Admin or a delegate of admin.settings view): counts by channel and status, and the latest rows, with the person and the kind.
---   * The table is a log: data reset deletes it with the other logs (data_reset_plan patched in place, the 0612 pattern). It is deleted with its notification (ON DELETE CASCADE).
+--   * The table goes with its notifications in the data reset (a 'delete' table of the notifications part; data_reset_plan and data_reset_core patched in place, the 5067 pattern). It is deleted with its notification (ON DELETE CASCADE).
 -- Rows are written and changed only by these definer functions and triggers; the app role has no grant on the table.
 
 CREATE TABLE IF NOT EXISTS notification_deliveries (
@@ -33,7 +33,7 @@ CREATE INDEX IF NOT EXISTS notification_deliveries_ref_idx ON notification_deliv
 ALTER TABLE notification_deliveries OWNER TO pmis_definer;
 REVOKE ALL ON notification_deliveries FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON notification_deliveries TO pmis_definer;
-GRANT SELECT, UPDATE ON notification_deliveries TO pmis_reset_owner;
+GRANT SELECT, DELETE ON notification_deliveries TO pmis_reset_owner;
 
 -- the status of a mail row as a delivery status
 CREATE OR REPLACE FUNCTION notif_delivery_mail_status(p_status text) RETURNS text
@@ -155,14 +155,29 @@ BEGIN
                        ORDER BY d.created_at DESC, d.id LIMIT lim) x));
 END $$;
 
--- data reset: the table is a log (deleted with the other logs). data_reset_plan() is an accumulating function: patched in place, idempotently (the 0612 pattern).
+-- data reset: the table is deleted with its notification (ON DELETE CASCADE), so it is a 'delete' table of the notifications part, not a log: as a log the reset
+-- failed its KEEP check (log: 36 -> 0). data_reset_plan() and data_reset_core() are accumulating functions: patched in place, idempotently (the 5067 pattern).
 DO $$
-DECLARE def text; n2 text := '''mail_outbox'', ';
+DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('notification_deliveries' IN def) = 0 THEN
-    IF position(n2 IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list was not found'; END IF;
-    EXECUTE replace(def, n2, n2 || '''notification_deliveries'', ');
+  IF position('''notification_deliveries''' IN def) = 0 THEN
+    IF position('(''notifications'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the notifications row was not found'; END IF;
+    def := replace(def, '(''notifications'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),',
+      '(''notifications'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''), (''notification_deliveries'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),');
+    EXECUTE def;
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''notification_deliveries''' IN def) = 0 THEN
+    IF position('''team_scope_checks'', ''comment_mentions'', ' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
+    def := replace(def, '''team_scope_checks'', ''comment_mentions'', ',
+      '''team_scope_checks'', ''comment_mentions'', ''notification_deliveries'', ');
+    EXECUTE def;
   END IF;
 END $$;
 
