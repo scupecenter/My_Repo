@@ -16,7 +16,7 @@
 --      stay owned by the existing per-setting doors, so no door can silently rewrite a setting another screen owns.
 -- Row-level security mirrors the reference tables: on and forced; every row stays readable by every role, writes are the
 -- migration role only (`rls_seed_write`). The doors run as pmis_definer (BYPASSRLS), so they are unaffected. No permission,
--- role or grant change beyond SELECT on the new table for pmis_app.
+-- role or grant change; the new table has no right for pmis_app at all (the doors are the only way in).
 
 CREATE TABLE IF NOT EXISTS settings_scoped (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -42,11 +42,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS settings_scoped_user_idx ON settings_scoped (k
 CREATE UNIQUE INDEX IF NOT EXISTS settings_scoped_device_idx ON settings_scoped (key, scope, scope_device) WHERE scope = 'device';
 CREATE INDEX IF NOT EXISTS settings_scoped_key_idx ON settings_scoped (key);
 
--- Row-level security: on and forced; read stays open to every role, writes only by the migration role.
+-- Row-level security: on and forced. The API role (pmis_app) has no direct right on this table: it reads and writes only through the
+-- doors below (owner pmis_definer, which bypasses row security), and each door checks the System Admin right itself. The only other
+-- readers are the owner of the data reset (KEEP decision) and the definer. Writes by the migration role only (rls_seed_write).
 ALTER TABLE settings_scoped ENABLE ROW LEVEL SECURITY;
 ALTER TABLE settings_scoped FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS settings_scoped_read ON settings_scoped;
-CREATE POLICY settings_scoped_read ON settings_scoped FOR SELECT USING (true);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    EXECUTE 'CREATE POLICY settings_scoped_read ON settings_scoped FOR SELECT TO pmis_definer, pmis_reset_owner USING (true)';
+  ELSE
+    EXECUTE 'CREATE POLICY settings_scoped_read ON settings_scoped FOR SELECT TO pmis_definer USING (true)';
+  END IF;
+END $$;
 DROP POLICY IF EXISTS rls_seed_write ON settings_scoped;
 CREATE POLICY rls_seed_write ON settings_scoped FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
@@ -69,7 +77,7 @@ END $$;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON settings_scoped TO pmis_app;
+    REVOKE ALL ON settings_scoped FROM pmis_app;
   END IF;
 END $$;
 
