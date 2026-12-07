@@ -370,10 +370,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
+| inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations, 4084): configuration. |
+| inbound_keys | KEEP | The signing keys of the inbound sources (4084): configuration, a key is revoked and never deleted. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
+| inbound_requests | LOG | Received inbound pushes and their retry state (4084): an append-only journal, one row per request. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |
