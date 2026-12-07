@@ -13,7 +13,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.reports_company_contacts_json()'::regprocedure);
   IF position('''reports''' IN def) = 0 THEN
-    IF position('''updated_at'', s.updated_at,' IN def) = 0 THEN RAISE EXCEPTION 'reports_company_contacts_json: the updated_at anchor was not found (8405 first)'; END IF;
+    IF (length(def) - length(replace(def, '''updated_at'', s.updated_at,', ''))) <> length('''updated_at'', s.updated_at,') THEN RAISE EXCEPTION 'reports_company_contacts_json: the updated_at anchor: anchor must appear exactly once (8405 first)'; END IF;
     EXECUTE replace(def, '''updated_at'', s.updated_at,', '''reports'', s.value -> ''reports'', ''updated_at'', s.updated_at,');
   END IF;
 END $$;
@@ -23,9 +23,9 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.admin_save_reports_company_contacts(jsonb,text,integer)'::regprocedure);
   IF position('''reports''' IN def) = 0 THEN
-    IF position('''allow_executables'', ''max_attachment_kb'') THEN errs' IN def) = 0 THEN RAISE EXCEPTION 'admin_save_reports_company_contacts: the key list anchor was not found (8405 first)'; END IF;
-    IF position('''max_attachment_kb'', coalesce(p_config -> ''max_attachment_kb'', cur -> ''max_attachment_kb''));' IN def) = 0 THEN RAISE EXCEPTION 'admin_save_reports_company_contacts: the config anchor was not found'; END IF;
-    IF position('  IF jsonb_array_length(errs) > 0 THEN' IN def) = 0 THEN RAISE EXCEPTION 'admin_save_reports_company_contacts: the error anchor was not found'; END IF;
+    IF (length(def) - length(replace(def, '''allow_executables'', ''max_attachment_kb'') THEN errs', ''))) <> length('''allow_executables'', ''max_attachment_kb'') THEN errs') THEN RAISE EXCEPTION 'admin_save_reports_company_contacts: the key list anchor: anchor must appear exactly once (8405 first)'; END IF;
+    IF (length(def) - length(replace(def, '''max_attachment_kb'', coalesce(p_config -> ''max_attachment_kb'', cur -> ''max_attachment_kb''));', ''))) <> length('''max_attachment_kb'', coalesce(p_config -> ''max_attachment_kb'', cur -> ''max_attachment_kb''));') THEN RAISE EXCEPTION 'admin_save_reports_company_contacts: the config anchor: anchor must appear exactly once'; END IF;
+    IF (length(def) - length(replace(def, '  IF jsonb_array_length(errs) > 0 THEN', ''))) <> length('  IF jsonb_array_length(errs) > 0 THEN') THEN RAISE EXCEPTION 'admin_save_reports_company_contacts: the error anchor: anchor must appear exactly once'; END IF;
     def := replace(def, '''allow_executables'', ''max_attachment_kb'') THEN errs', '''allow_executables'', ''max_attachment_kb'', ''reports'') THEN errs');
     def := replace(def, '''max_attachment_kb'', coalesce(p_config -> ''max_attachment_kb'', cur -> ''max_attachment_kb''));',
       '''max_attachment_kb'', coalesce(p_config -> ''max_attachment_kb'', cur -> ''max_attachment_kb''))
@@ -50,7 +50,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.report_company_delivery_send(text,jsonb,jsonb,timestamptz,integer,uuid[],text)'::regprocedure);
   IF position('''reports''' IN def) = 0 THEN
-    IF position('prep := public.report_company_prepare(p_contacts);' IN def) = 0 THEN RAISE EXCEPTION 'report_company_delivery_send: the prepare anchor was not found (8404 first)'; END IF;
+    IF (length(def) - length(replace(def, 'prep := public.report_company_prepare(p_contacts);', ''))) <> length('prep := public.report_company_prepare(p_contacts);') THEN RAISE EXCEPTION 'report_company_delivery_send: the prepare anchor: anchor must appear exactly once (8404 first)'; END IF;
     EXECUTE replace(def, 'prep := public.report_company_prepare(p_contacts);',
 'prep := public.report_company_prepare(p_contacts);
   IF jsonb_typeof(public.reports_company_contacts_json() -> ''reports'') = ''array'' AND NOT (public.reports_company_contacts_json() -> ''reports'') ? p_key THEN
