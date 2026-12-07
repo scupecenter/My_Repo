@@ -10738,6 +10738,14 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "settingshelp": {
+    "desc_registers_warehouse-lots": "The lots of the warehouse register, which stock items are grouped under.",
+    "desc_registers_acceptance": "Three switches for acceptance tests: what happens when a test fails or is retested. All off by default.",
+    "desc_documents_pages": "The Pages (wiki) switch and the page size.",
+    "desc_data_bi": "The read-only report feed for business intelligence tools: on or off, row cap and who may read.",
+    "desc_data_values": "System values that tune timing and limits, saved with a reason.",
+    "desc_security_signinblock": "Pause new sign-ins for everyone except System Admins, with a message on the sign-in page.",
+    "desc_screens_time-tracking": "Time tracking: the switch, timer, billable flag, notes, daily hours cap and start of the week.",
+    "desc_screens_weather": "The weather forecast of each site on the Site Map and the Daily Plan.",
     "desc_sla_rules": "How long each task may wait at a level, in working days, and the colours that follow.",
     "desc_sla_calendar": "The working week and the holidays that the SLA clock skips.",
     "desc_sla_weights": "The weights that turn stage progress into one score.",
