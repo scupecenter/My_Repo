@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAlertRules, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import { getAlertRuleLog, useAlertRules, useAlertRuleRuns, useCreateAlertRule, useUpdateAlertRule } from '@/api/settings';
+import type { AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
+import { fmtDateTime } from '@/lib/time';
 import { QueryFallback } from '@/components/States';
 
 /**
@@ -22,6 +26,7 @@ interface Form {
   state: string;
   days: string;
   field_code: string;
+  type_code: string;
   min_rows: string;
   fail_values: string;
   snag_field: string;
@@ -51,14 +56,14 @@ interface Form {
 }
 
 const EMPTY: Form = {
-  id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
+  id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
   audience: 'system_admin', module: '', title_en: '', title_ar: '', body_en: '', body_ar: '', link: '', enabled: true,
   kpi: '', op: 'above', value: '', locked: false,
 };
 
 const toForm = (r: AlertRule): Form => ({
   id: r.id, version: r.version, code: r.code, kind: r.kind,
-  register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), min_rows: String(r.params.min_rows ?? '1'),
+  register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), type_code: String(r.params.type_code ?? ''), min_rows: String(r.params.min_rows ?? '1'),
   fail_values: Array.isArray(r.params.fail_values) ? (r.params.fail_values as unknown[]).map(String).join(', ') : '', snag_field: String(r.params.snag_field ?? ''),
   auto_snag: typeof r.params.auto_snag === 'object' && r.params.auto_snag !== null,
   as_type: String((r.params.auto_snag as Record<string, unknown> | undefined)?.snag_type ?? ''), as_severity: String((r.params.auto_snag as Record<string, unknown> | undefined)?.severity ?? ''), as_scope: String((r.params.auto_snag as Record<string, unknown> | undefined)?.scope ?? 'CW'),
@@ -76,6 +81,7 @@ const toBody = (f: Form): AlertRuleInput => ({
   params: f.kind === 'record_idle' ? { register_key: f.register_key, state: f.state.trim(), days: Number(f.days) }
     : f.kind === 'sla_breach' ? { ...(f.party_type.trim() ? { party_type: f.party_type.trim() } : {}), min_late_days: Number(f.min_late_days), min_snags: Number(f.min_snags) }
     : (f.kind === 'link_orphans' || f.kind === 'link_empty' || f.kind === 'link_conflict') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
+    : f.kind === 'company_doc_expiry' ? { ...(f.type_code.trim() ? { type_code: f.type_code.trim() } : {}), ...(f.days.trim() !== '' ? { days: Number(f.days) } : {}) }
     : f.kind === 'stock_below_reorder' ? (f.draft_pr ? { draft_pr: true } : {})
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days) }
     : f.kind === 'region_progress_drop' ? { points: Number(f.points), days: Number(f.days) }
@@ -92,10 +98,44 @@ const toBody = (f: Form): AlertRuleInput => ({
   locked: f.locked,
 });
 
+/**
+ * AT-02 (deep review 2026-12-05): the firing journal of one rule, read from the existing log endpoint (GET
+ * /settings/alert-rules/{id}/log, migration 1478 — the runs and firings of one rule, newest first). Each firing's target
+ * links to the record or page it names (alertRuleTargetHref); a target that names nothing linkable stays plain text.
+ * Read only: nothing is sent and no journal row is written.
+ */
+function RuleLog({ rule }: { rule: AlertRule }) {
+  const { t, i18n } = useTranslation();
+  const [log, setLog] = useState<AlertRuleLog | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getAlertRuleLog(rule.id).then((l) => { if (live) setLog(l); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [rule.id]);
+  if (failed) return <p role="alert" className="text-xs text-danger" data-testid={`ar-log-failed-${rule.code}`}>{t('alertRules.log_failed')}</p>;
+  if (!log) return <p className="text-xs text-mute" data-testid={`ar-log-loading-${rule.code}`}>{t('alertRules.log_loading')}</p>;
+  if (log.fires.length === 0) return <p className="text-xs text-mute" data-testid={`ar-log-empty-${rule.code}`}>{t('alertRules.log_empty')}</p>;
+  return (
+    <ul className="list-disc ps-4 text-xs" data-testid={`ar-log-out-${rule.code}`}>
+      {log.fires.slice(0, 8).map((f) => {
+        const href = alertRuleTargetHref(rule, f.target);
+        return (
+          <li key={`${f.period_key}-${f.target}`}>
+            {fmtDateTime(f.fired_at, i18n.language)} · {f.period_key} · {href ? <Link className="underline" to={href}>{f.target}</Link> : f.target}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function AlertRules() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAlertRules();
+  const runs = useAlertRuleRuns();
+  const [openLog, setOpenLog] = useState<string | null>(null);
   const create = useCreateAlertRule();
   const update = useUpdateAlertRule();
   const [f, setF] = useState<Form | null>(null);
@@ -103,6 +143,8 @@ export function AlertRules() {
   if (!q.data) return <section className="card p-4" data-testid="page-alert-rules"><QueryFallback queries={[q]} testid="ar-loading" /></section>;
 
   const { rules, catalogue } = q.data;
+  // the runs endpoint returns the last 50 runs across all rules, newest first: the first row of a rule is its last run
+  const lastRun = (id: string) => runs.data?.runs.find((x) => x.rule_id === id);
   const errs = fieldErrors(create.error ?? update.error);
   const busy = create.isPending || update.isPending;
   const v = f;
@@ -113,6 +155,7 @@ export function AlertRules() {
     || ((v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1 || Number(v.min_rows) > 100000))
     || (v.kind === 'date_approaching' && (v.register_key === '' || v.date_field === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))
+    || (v.kind === 'company_doc_expiry' && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'dlp_ending' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'result_failed' && (v.register_key === '' || v.field_code.trim() === '' || v.fail_values.split(',').map((x) => x.trim()).filter(Boolean).length === 0 || (v.auto_snag && (v.as_type.trim() === '' || v.as_severity.trim() === ''))))
     || (v.kind === 'stuck_site' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 365))
@@ -139,20 +182,38 @@ export function AlertRules() {
           <th className="p-1 text-start">{t('alertRules.col_title')}</th>
           <th className="p-1 text-start">{t('alertRules.col_enabled')}</th>
           <th className="p-1 text-start">{t('alertRules.col_locked')}</th>
+          <th className="p-1 text-start">{t('alertRules.col_last_fired')}</th>
           <th className="p-1" />
         </tr></thead>
         <tbody>
-          {rules.map((r) => (
-            <tr key={r.id} className="border-t border-line" data-testid={`ar-row-${r.code}`}>
-              <td className="p-1 font-mono text-xs">{r.code}</td>
-              <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
-              <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
-              <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
-            </tr>
-          ))}
-          {rules.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
+          {rules.map((r) => {
+            const run = lastRun(r.id);
+            return (
+              <Fragment key={r.id}>
+                <tr className="border-t border-line" data-testid={`ar-row-${r.code}`}>
+                  <td className="p-1 font-mono text-xs">{r.code}</td>
+                  <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
+                  <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
+                  <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
+                  <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
+                  <td className="p-1" data-testid={`ar-last-${r.code}`}>
+                    {runs.isPending ? '…' : run ? t('alertRules.last_run', { at: fmtDateTime(run.run_at, i18n.language), count: run.fired }) : t('alertRules.never_run')}
+                    {' '}
+                    <button className="btn px-2 py-0.5 text-xs" data-testid={`ar-log-${r.code}`} onClick={() => setOpenLog(openLog === r.code ? null : r.code)}>
+                      {openLog === r.code ? t('alertRules.log_hide') : t('alertRules.log')}
+                    </button>
+                  </td>
+                  <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
+                </tr>
+                {openLog === r.code && (
+                  <tr className="border-t border-line">
+                    <td colSpan={7} className="p-2"><RuleLog rule={r} /></td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+          {rules.length === 0 && <tr><td colSpan={7} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
         </tbody>
       </table>
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
@@ -164,7 +225,7 @@ export function AlertRules() {
               <input className="input mt-1 font-normal" data-testid="ar-code" value={v.code} disabled={v.id !== null} onChange={(e) => setF({ ...v, code: e.target.value })} /></label>
             <label className="text-sm font-semibold">{t('alertRules.kind')}
               <select className="input mt-1 font-normal" data-testid="ar-kind" value={v.kind} disabled={v.id !== null}
-                onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'stuck_site' ? '14' : e.target.value === 'dlp_ending' ? '30' : '7' })}>
+                onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'company_doc_expiry' ? '' : e.target.value === 'stuck_site' ? '14' : e.target.value === 'dlp_ending' ? '30' : '7' })}>
                 {catalogue.kinds.map((k) => <option key={k.kind} value={k.kind}>{t(`alertRules.kind_${k.kind}`)}</option>)}
               </select></label>
             <label className="text-sm font-semibold">{t('alertRules.audience')}
@@ -221,6 +282,14 @@ export function AlertRules() {
                 <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-late-days" value={v.min_late_days} onChange={(e) => setF({ ...v, min_late_days: e.target.value })} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.min_snags_hint')}>{t('alertRules.min_snags')}
                 <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-snags" value={v.min_snags} onChange={(e) => setF({ ...v, min_snags: e.target.value })} /></label>
+            </div>
+          )}
+          {v.kind === 'company_doc_expiry' && (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold">{t('alertRules.doc_type')}
+                <input className="input mt-1 w-48 font-normal" dir="ltr" data-testid="ar-type-code" placeholder={t('alertRules.any_doc_type')} value={v.type_code} onChange={(e) => setF({ ...v, type_code: e.target.value })} /></label>
+              <label className="text-sm font-semibold">{t('alertRules.days')}
+                <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" placeholder={t('alertRules.days_type_lead')} value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
             </div>
           )}
           {(v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (
