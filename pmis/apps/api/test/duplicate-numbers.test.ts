@@ -19,6 +19,19 @@ describe('B2 duplicate PR / PO number warning', () => {
     for (const pair of ["'procurement', 'pr_no'", "'procurement', 'po_wo_no'", "'gecol', 'pr_no'", "'gecol', 'meter_no'", "'car_dispatcher', 'plate_no'", "'tools_equipment', 'equipment_no'", "'tools_equipment', 'serial_no'", "'invoices', 'invoice_no'"]) expect(sql).toContain(`(${pair})`);
     expect(readFileSync(join(__dirname, '../prisma/migrations/8005_register_warn_duplicates/migration.sql'), 'utf8')).toBe(sql);
   });
+  it('8869 flags the Grid power numbers the 8005 seed missed after the rename 7500 (idempotent, mirror identical)', async () => {
+    const sql = readFileSync(join(__dirname, '../../../db/sql/8869_grid_power_warn_duplicates.sql'), 'utf8');
+    expect(sql).toContain("('grid_power', 'pr_no'), ('grid_power', 'meter_no')");
+    expect(sql).toContain('NOT warn_duplicates');
+    expect(readFileSync(join(__dirname, '../prisma/migrations/8869_grid_power_warn_duplicates/migration.sql'), 'utf8')).toBe(sql);
+    const db = await superDb();
+    try {
+      const rows = (await db.query(`SELECT code FROM register_fields WHERE register_key = 'grid_power' AND code IN ('pr_no', 'meter_no') AND warn_duplicates ORDER BY code`)).rows.map((r: { code: string }) => r.code);
+      expect(rows).toEqual(['meter_no', 'pr_no']);
+    } finally {
+      await db.end();
+    }
+  });
   it('8005 patches rcol_json in place: the keys of 0776, 0955 and 0956 stay next to warn_duplicates', async () => {
     const sql = readFileSync(join(__dirname, '../../../db/sql/8005_register_warn_duplicates.sql'), 'utf8');
     expect(sql).not.toContain('CREATE OR REPLACE FUNCTION rcol_json');
