@@ -4,6 +4,12 @@ info:
   version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8620 (2026-12-07, BRN-16): Report Center PDF export (no migration; migration 8611 ships the deliveries). `GET /reports/{key}/pdf` renders a run as PDF via the bundled Chromium (tools/install/install-chromium.sh). No grant, role or permission change.
+    - 0.15.8618 (2026-12-07, BRN-16): Report Center library and runs (no migration; the register reads stay on the existing tables). `GET /reports/library` lists the reports a caller may run; `POST /reports/{key}/run` executes one. Needs `view` on the module `reports`. No grant, role or permission change.
+    - 0.15.8619 (2026-12-07, BRN-16): company contacts for scheduled report emails (migration 8619, mirror `db/sql/8619_report_company_contacts.sql`). `GET|PUT /settings/reports/company-contacts` keeps the recipient list per report. No grant, role or permission change.
+    - 0.15.8617 (2026-12-07, BRN-16): Report Center settings (migration 8617, mirror `db/sql/8617_report_settings.sql`). `GET|PUT /settings/reports` keeps the per-report defaults. No grant, role or permission change.
+    - 0.15.8613 (2026-12-07, BRN-16): report schedules (migration 8613, mirror `db/sql/8613_report_schedules.sql`). `GET|PUT /reports/schedules` and `DELETE /reports/schedules/{id}` keep the automatic sends. No grant, role or permission change.
+    - 0.15.8611 (2026-12-07, BRN-16): report deliveries (migration 8611, mirror `db/sql/8611_report_deliveries.sql`). `POST /reports/{key}/send` and `POST /reports/{key}/send-contacts` email a run; `GET /reports/deliveries` and `GET /reports/deliveries/{id}/snapshot` list what went out. No grant, role or permission change.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -26617,6 +26623,264 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/library:
+    get:
+      tags: [reports]
+      operationId: getReportLibrary
+      summary: The ready reports the caller may run (0.15.8618)
+      description: 0.15.8618. Groups and the reports whose register the caller can view in at least one region.
+      responses:
+        '200':
+          description: The library.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLibrary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/{key}/run:
+    post:
+      tags: [reports]
+      operationId: runReport
+      summary: Run a ready report (0.15.8618)
+      description: 0.15.8618. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/pdf:
+    post:
+      tags: [reports]
+      operationId: getReportPdf
+      summary: A ready report as an A4 PDF (0.15.8620)
+      description: 0.15.8620. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The PDF file.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {description: The PDF engine is not installed on the host.}
+  /reports/{key}/send:
+    post:
+      tags: [reports]
+      operationId: sendReport
+      summary: Send a report to system users by email (0.15.8611)
+      description: 0.15.8611. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendInput'}
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/send-contacts:
+    post:
+      tags: [reports]
+      operationId: sendReportToContacts
+      summary: Send a text notice of a report to saved company contacts (0.15.8619)
+      description: 0.15.8619. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+      responses:
+        '201':
+          description: Queued.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSendContactsResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/deliveries:
+    get:
+      tags: [reports]
+      operationId: listReportDeliveries
+      summary: The delivery log (0.15.8611)
+      description: 0.15.8611. The caller's own sends, newest first; a System Admin with Settings view sees all.
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDeliveries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/deliveries/{id}/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportSnapshot
+      summary: The saved figures of a delivery (0.15.8611)
+      description: 0.15.8611. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The saved run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/schedules:
+    get:
+      tags: [reports]
+      operationId: listReportSchedules
+      summary: Report schedules (0.15.8613)
+      description: 0.15.8613. The caller's own live schedules, with the state of the unattended switch.
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportSchedule
+      summary: Create or change a report schedule (0.15.8613)
+      description: 0.15.8613. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportScheduleInput'}
+      responses:
+        '200':
+          description: The saved schedule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/schedules/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportSchedule
+      summary: Remove (hide) a report schedule (0.15.8613)
+      description: 0.15.8613. The row stays, hidden.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/reports:
+    get:
+      tags: [reports]
+      operationId: getReportsSettings
+      summary: Report Center settings (0.15.8617)
+      description: 0.15.8617. Any signed-in user reads it. The response carries an ETag.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportsSettings
+      summary: Change the Report Center settings (0.15.8617)
+      description: 0.15.8617. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportsSettingsInput'}
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/reports/company-contacts:
+    get:
+      tags: [reports]
+      operationId: getReportsCompanyContacts
+      summary: The switch "send to company contacts" (0.15.8619)
+      description: 0.15.8619. Any signed-in user reads it. OFF by default. The response carries an ETag.
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsCompanyContacts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportsCompanyContacts
+      summary: Switch sending to company contacts ON or OFF (0.15.8619)
+      description: 0.15.8619. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The switch after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsCompanyContacts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:
@@ -41983,3 +42247,300 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    ReportRunInput:
+      type: object
+      additionalProperties: false
+      properties:
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+    ReportSendInput:
+      type: object
+      required: [recipients]
+      additionalProperties: false
+      properties:
+        recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        note: {type: string, maxLength: 500}
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+    ReportSendContactsInput:
+      type: object
+      required: [contact_ids]
+      additionalProperties: false
+      properties:
+        contact_ids: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        note: {type: string, maxLength: 500}
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+    ReportSendContactsResult:
+      type: object
+      required: [id, as_of, contacts]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        as_of: {type: string, format: date-time}
+        contacts: {type: integer}
+    ReportsCompanyContacts:
+      type: object
+      required: [enabled, version, can_edit]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean, description: 'OFF by default. Nothing is sent to a company contact while OFF.'}
+        updated_at: {type: string, format: date-time, nullable: true}
+        updated_by: {type: string, format: uuid, nullable: true}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    ReportSendResult:
+      type: object
+      required: [id, as_of, recipients]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        as_of: {type: string, format: date-time}
+        recipients: {type: integer}
+    ReportDeliveries:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, report_key, as_of, row_count, created_by, created_by_name, created_at, recipients]
+            additionalProperties: false
+            properties:
+              id: {type: string, format: uuid}
+              report_key: {type: string}
+              params: {type: object, additionalProperties: true}
+              as_of: {type: string, format: date-time}
+              row_count: {type: integer}
+              note: {type: string, nullable: true}
+              created_by: {type: string, format: uuid}
+              created_by_name: {type: string}
+              created_at: {type: string, format: date-time}
+              recipients:
+                type: array
+                items:
+                  type: object
+                  required: [user_id, name, status]
+                  additionalProperties: false
+                  properties:
+                    user_id: {type: string, format: uuid}
+                    name: {type: string}
+                    status: {type: string, enum: [queued, skipped, failed]}
+                    error: {type: string, nullable: true}
+              contacts:
+                type: array
+                description: '0.15.8619. The company contacts that got a notice.'
+                items:
+                  type: object
+                  required: [contact_id, name, company, status]
+                  additionalProperties: false
+                  properties:
+                    contact_id: {type: string, format: uuid}
+                    name: {type: string}
+                    company: {type: string}
+                    status: {type: string, enum: [queued, skipped, failed]}
+                    error: {type: string, nullable: true}
+    ReportScheduleInput:
+      type: object
+      required: [name, report_key, recipients, cadence]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 80}
+        report_key: {type: string, maxLength: 60}
+        params: {$ref: '#/components/schemas/ReportRunInput'}
+        recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.8619. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
+        note: {type: string, maxLength: 500}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: integer, minimum: 0, maximum: 6}
+        day_of_month: {type: integer, minimum: 1, maximum: 28}
+        enabled: {type: boolean}
+    ReportSchedule:
+      type: object
+      required: [id, name, report_key, recipients, cadence, enabled, owner_id, next_due_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        report_key: {type: string}
+        params: {type: object, additionalProperties: true}
+        recipients: {type: array, items: {type: string, format: uuid}}
+        contact_ids: {type: array, items: {type: string, format: uuid}}
+        note: {type: string, nullable: true}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: integer, nullable: true}
+        day_of_month: {type: integer, nullable: true}
+        enabled: {type: boolean}
+        owner_id: {type: string, format: uuid}
+        last_run_at: {type: string, format: date-time, nullable: true}
+        last_error: {type: string, nullable: true}
+        last_delivery_id: {type: string, format: uuid, nullable: true}
+        next_due_at: {type: string, format: date-time}
+    ReportSchedules:
+      type: object
+      required: [unattended, items]
+      additionalProperties: false
+      properties:
+        unattended: {type: boolean}
+        items: {type: array, items: {$ref: '#/components/schemas/ReportSchedule'}}
+    ReportsSettingsInput:
+      type: object
+      required: [reason, logo, header_en, header_ar, formats, row_limit, hidden, retention_days]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        logo: {type: boolean}
+        header_en: {type: string, maxLength: 120}
+        header_ar: {type: string, maxLength: 120}
+        formats:
+          type: object
+          additionalProperties: {type: array, maxItems: 3, items: {type: string, enum: [csv, pdf, email]}}
+        row_limit: {type: integer, minimum: 100, maximum: 5000}
+        hidden: {type: array, maxItems: 50, items: {type: string}}
+        retention_days: {type: integer, minimum: 30, maximum: 3650}
+    ReportsSettings:
+      type: object
+      required: [logo, header_en, header_ar, formats, row_limit, hidden, retention_days, roles, reports, allowed_formats, version, can_edit]
+      additionalProperties: false
+      properties:
+        logo: {type: boolean}
+        header_en: {type: string}
+        header_ar: {type: string}
+        formats:
+          type: object
+          additionalProperties: {type: array, items: {type: string, enum: [csv, pdf, email]}}
+        row_limit: {type: integer}
+        hidden: {type: array, items: {type: string}}
+        retention_days: {type: integer}
+        roles:
+          type: array
+          items:
+            type: object
+            required: [code, name_en]
+            properties:
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: string, nullable: true}
+        reports:
+          type: array
+          items:
+            type: object
+            required: [key, title_en, title_ar]
+            properties:
+              key: {type: string}
+              title_en: {type: string}
+              title_ar: {type: string}
+        allowed_formats: {type: array, items: {type: string, enum: [csv, pdf, email]}}
+        updated_at: {type: string, format: date-time, nullable: true}
+        updated_by:
+          type: object
+          nullable: true
+          properties:
+            id: {type: string, format: uuid}
+            display_name: {type: string}
+            employee_id: {type: string, nullable: true}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    ReportLibrary:
+      type: object
+      required: [groups, items]
+      additionalProperties: false
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label_en, label_ar]
+            additionalProperties: false
+            properties: {key: {type: string}, label_en: {type: string}, label_ar: {type: string}}
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, group, title_en, title_ar, group_by, default_view]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              group: {type: string}
+              title_en: {type: string}
+              title_ar: {type: string}
+              group_by: {type: string, enum: [state, region, record_type, site_code]}
+              default_view: {type: string, enum: [table, grouped, chart, cards]}
+    ReportRun:
+      type: object
+      required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart]
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        title_en: {type: string}
+        title_ar: {type: string}
+        as_of: {type: string, format: date-time}
+        freshness: {type: string, enum: [live]}
+        params:
+          type: object
+          required: [region_id, from, to, company_id, group_by]
+          additionalProperties: false
+          properties:
+            region_id: {type: [integer, 'null']}
+            from: {type: [string, 'null']}
+            to: {type: [string, 'null']}
+            company_id: {type: [string, 'null']}
+            group_by: {type: string}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [code, label_en, label_ar, kind]
+            additionalProperties: false
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: string}
+              kind: {type: string, enum: [text, number, date]}
+        rows:
+          type: array
+          items: {type: object, additionalProperties: true}
+        truncated: {type: boolean}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label, count, sums]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              label: {type: string}
+              count: {type: integer}
+              sums: {type: object, additionalProperties: {type: number}}
+        totals:
+          type: object
+          required: [count, sums]
+          additionalProperties: false
+          properties:
+            count: {type: integer}
+            sums: {type: object, additionalProperties: {type: number}}
+        chart:
+          type: object
+          required: [type, series]
+          additionalProperties: false
+          properties:
+            type: {type: string, enum: [bar]}
+            series:
+              type: array
+              items:
+                type: object
+                required: [label, value]
+                additionalProperties: false
+                properties: {label: {type: string}, value: {type: number}}

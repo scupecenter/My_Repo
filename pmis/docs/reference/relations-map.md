@@ -58,6 +58,9 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Dashboard milestone cards | Baseline plan of the milestone (`plan`) | derived display rule | "vs plan" is shown only when the plan count is above zero; with no sites the page says "No sites yet" | derived |
 | Register records, task instances, task delay periods, contractor teams and contracts | Contractor company (`external_parties`) | foreign key | `external_party_id`, `party_id` | chosen |
 | Procurement, snags, quality inspections, issues | Contractor company | foreign key (0182, `_idfk`) | `party_id`, `responsible_party_id` | chosen |
+| Company contacts, company documents | Contractor company (`external_parties`) | foreign key (0745) | `party_id` | chosen; hidden with `is_active`, never deleted |
+| Company documents | Company document types (`company_document_types`, Settings) | foreign key (0745) | `type_code` | chosen; "required for" company types seeded empty |
+| Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |
 | Field trip booking (Car Dispatcher) / advance (Financial Advances) | The site and the origin plan step | register link (0824) | `field_trip_ref`, `visit_reason`, `origin_task_code`, `site_id` (the booking keeps it in `data`, the advance on the record) | derived, written by `field_trip_request()` |
 | Assignment letter slot | The trip's booking and the site's Documents tab | document slot (0824) | `register_entity_id` = the booking entity, `site_id` on the slot itself (dispatcher records are global) | derived, claimed for the site by `field_trip_request()` |
 | Plan-row request dots | The trip's booking / advance / letter slot | read door (0824) | `field_trip_status(site_id)`; escalation `field_trip_escalate(record)` one matrix level up | derived |
@@ -104,6 +107,9 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Change Control | Procurement order, task | register link, typed by pick-list | `procurement_order_id`, `affected_task_code` (0325); the order shows the change-pending mark through `record_related` | chosen |
 | Issues | Task | text field filled by a task picker | `blocked_gate_or_task` (the task code) | chosen |
 | Register decisions, task approvals, snags | Notifications | `x_notify_watchers`, policy in setting `notifications.policy` | `notifications` | derived |
+| Report delivery (Report Center) | System users (sender and each recipient) | door table, many (`report_deliveries`, `report_delivery_recipients`, migration 8611) | `created_by`, `user_id`; the snapshot is the run as read, with its as-of time | typed |
+| Report schedule (Report Center) | System users (owner and each recipient) | owner by id, recipients as an id list checked on save (`report_schedules`, migration 8613) |
+| Report delivery to company contacts (Report Center) | Company contacts (`company_contacts`) | contact by id in `report_delivery_contacts` (name and company kept as text for the log) and as an id list `contact_ids` on a schedule, both checked on save; the switch `reports.company_contacts` gates every send (`db/sql/824`, migration 8619) |
 | Custom metric widget (dashboard) | Any register (records, region scope of its module), sites | read only, computed | `custom_widgets_json()`, `dash_custom_cards()`, `admin_save_custom_widgets()` | derived; definitions in setting `dashboard.custom_widgets`, each one a card of the dashboard catalogue (0886) |
 | Page help bubble | The page title and its settings gear | derived display, nothing stored | a ? beside the title opens three lines made from the title; a page may pass its own | chosen, never sent
 | Dashboard share link | Users (creator, revoker) | foreign key | `created_by`, `revoked_by` (0561) | chosen |

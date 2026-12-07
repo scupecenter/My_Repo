@@ -191,3 +191,23 @@ export async function downloadFile(path: string, query?: RequestOptions['query']
   }
   return name;
 }
+
+/** POST a JSON body and hand the file answered (a report PDF) to the browser as a download. Returns the file name. */
+export async function postDownload(path: string, body: unknown): Promise<string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (csrf) headers['X-CSRF-Token'] = csrf;
+  const res = await fetch(buildUrl(path, undefined), { method: 'POST', headers, credentials: 'include', body: JSON.stringify(body ?? {}) });
+  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
+  const name = parseFilename(res.headers.get('Content-Disposition'));
+  const blob = await res.blob();
+  if (typeof URL.createObjectURL === 'function') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+  return name;
+}
