@@ -287,6 +287,32 @@ cluster `pmisbk` on port 55440 and the scratch restore on port 55441:
 sudo bash pmis/infra/backup/test-db-backup.sh
 ```
 
+### 8.7b Optional encrypted copy in a private Drive folder (DRIVE-1)
+
+Off by default. It adds one more copy of the database, kept outside the building, and never replaces 8.1 to 8.7.
+The copy is a pg_dump file encrypted with a passphrase file, sent to one Drive folder by `infra/backup/db-drive-upload.sh`. It needs both:
+
+1. The setting. A System Admin turns on Settings > Data > System values > "Backup copy to Drive" > "Send the backup copy to Drive" (a reason is required, the change is audited).
+   "Copies kept in the folder" (1 to 60, default 7) is on the same card.
+2. The server. In `/etc/pgbackrest/db-backup.env` (paths only, no secret): `DB_DRIVE_FOLDER_ID`, `DB_DRIVE_SA_KEY_FILE` (service account key file) and
+   `DB_DRIVE_ENC_KEY_FILE` (passphrase file). Both files are owned by postgres, mode 600; the script refuses anything wider. Share the folder with the
+   service account only (editor). The script refuses a folder that is shared with anyone or with a whole domain, or that is in the bin.
+
+Run it after the nightly backup, for example with a timer unit that starts after `gsdn-pmis-db-backup.service`, as postgres: `sudo -u postgres bash infra/backup/db-drive-upload.sh`.
+With the setting off it prints "off" and does nothing. With it on, it stops at the first failed step and uploads nothing after it: the repository check, a successful
+backup in the System Log inside the window, the private-folder check, the encrypted file read back, then the upload with a size and checksum comparison.
+Older copies beyond the keep count are removed only after a good upload and only the script's own files (marked on upload).
+Each run writes one job row (Logs > Job runs, `db_drive_upload`) and one System Log row (source `backup_drive`). That row is not a backup row: the data reset still needs a real backup.
+
+Key custody: the passphrase file is needed to read a copy. Keep a sealed copy of it away from the server and from the Drive folder (8.4). A copy without its passphrase cannot be opened.
+Restore from a copy, into a scratch database only:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -pass file:<PASSPHRASE FILE> -in pmis-db-<STAMP>.dump.enc | pg_restore -d <SCRATCH DATABASE> --no-owner
+```
+
+Test with stand-ins (no database, no network): `bash infra/backup/test-db-drive-upload.sh`.
+
 ### 8.8 Owner checklist (Q196, Q198)
 
 Placeholders only. The owner fills them in before production; the repository does not decide them.

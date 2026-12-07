@@ -135,6 +135,8 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'mail.retry_minutes', kind: 'int_list', min: 1, max: 1440, min_items: 1, max_items: 10, default: [1, 5, 15, 60, 240] },
   { group: 'knowledge', key: 'knowledge.page_size', kind: 'int', min: 5, max: 50, default: 20 },
   { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
+  { group: 'backup', key: 'backup.drive_upload_enabled', kind: 'bool', default: false },
+  { group: 'backup', key: 'backup.drive_keep_copies', kind: 'int', min: 1, max: 60, default: 7 },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
