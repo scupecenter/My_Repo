@@ -260,7 +260,7 @@ describe('alert rules (0342)', () => {
     const errs = async (kind: string, params: Record<string, unknown>) => (await db.query('SELECT alert_rule_params_errs($1, $2::jsonb) AS e', [kind, JSON.stringify(params)])).rows[0].e as Array<{ path: string; message: string }>;
     expect(await errs('invoice_due_soon', { days: 5 })).toEqual([]);
     expect((await errs('invoice_due_soon', { repeat_weekly: true })).map((e) => e.path)).toEqual(['/params']);
-    expect((await errs('invoice_due_soon', { repeat_weekly: true }))[0].message).toBe('This kind takes only days.');
+    expect((await errs('invoice_due_soon', { repeat_weekly: true }))[0]?.message).toBe('This kind takes only days.');
     expect((await errs('invoice_due_soon', { days: 366 })).map((e) => e.path)).toEqual(['/params/days']);
     expect((await errs('company_doc_expiry', { repeat_weekly: true, days: 366 })).map((e) => e.path)).toEqual(['/params/days']);
     const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor'::"ExternalPartyType", true) RETURNING id`, [`CW ${PREFIX}`])).rows[0].id as string;
