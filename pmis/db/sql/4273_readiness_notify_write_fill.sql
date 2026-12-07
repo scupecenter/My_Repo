@@ -70,7 +70,7 @@ CREATE POLICY rls_definer ON public.site_readiness FOR ALL TO pmis_definer USING
 -- The recompute: the same predicates as dashboard-ops.service.ts gecolSection/hlcSection (sites LEFT JOIN gecol_records/hlc_records,
 -- PAC B13 approved for civil-ready-no-power, the linked Procurement pr_date for the HLC wait), plus the handover row.
 CREATE OR REPLACE FUNCTION public.refresh_site_readiness(p_site_id uuid) RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r record;
 BEGIN
   SELECT s.region_id,
@@ -118,7 +118,7 @@ END $$;
 
 -- A write of a typed register row refreshes its site (tables with a site_id column).
 CREATE OR REPLACE FUNCTION public.site_readiness_touch() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN PERFORM public.refresh_site_readiness(OLD.site_id);
   ELSE PERFORM public.refresh_site_readiness(NEW.site_id);
@@ -128,7 +128,7 @@ END $$;
 
 -- A site write refreshes its site (sites keys by id, not site_id).
 CREATE OR REPLACE FUNCTION public.site_readiness_site_touch() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN PERFORM public.refresh_site_readiness(OLD.id);
   ELSE PERFORM public.refresh_site_readiness(NEW.id);
@@ -138,7 +138,7 @@ END $$;
 
 -- Only the B13 (CW PAC) approval date feeds the civil-ready-no-power headline; other tasks never touch readiness.
 CREATE OR REPLACE FUNCTION public.site_readiness_b13_touch() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.task_definitions td WHERE td.id = NEW.task_def_id AND td.code = 'B13') THEN
     PERFORM public.refresh_site_readiness(NEW.site_id);
@@ -148,7 +148,7 @@ END $$;
 
 -- The HLC wait counts from the linked Procurement pr_date when the HLC row has no request date of its own (0042 legacy).
 CREATE OR REPLACE FUNCTION public.site_readiness_pr_touch() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE sid uuid;
 BEGIN
   FOR sid IN SELECT h.site_id FROM public.hlc_records h WHERE h.procurement_record_id = NEW.register_record_id LOOP
@@ -174,7 +174,7 @@ CREATE TRIGGER z_site_readiness_pr AFTER UPDATE OF pr_date ON public.procurement
 -- A. The GECOL ready notice (the 0174 mirror, via the 1080 link instead of a scope)
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.proc_gecol_ready_notify() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE h record; actor uuid := public.app_actor();
 BEGIN
   IF public.app_is_seeding() OR NEW.historical_direct_approved THEN RETURN NULL; END IF;
@@ -199,7 +199,7 @@ CREATE TRIGGER z_proc_gecol_ready_notify AFTER UPDATE OF state ON public.registe
 -- B. The handover-ready notice (both utilities ready: power on and fiber in service)
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.readiness_handover_ready_notify() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE h record; actor uuid := public.app_actor(); other_ready boolean;
 BEGIN
   IF public.app_is_seeding() OR NEW.historical_direct_approved THEN RETURN NULL; END IF;
