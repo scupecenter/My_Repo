@@ -221,7 +221,8 @@ export class MailInboundService {
       const sha256 = createHash('sha256').update(buf).digest('hex');
       const key = newObjectKey('docs');
       await this.storage.store.put(key, buf);
-      await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_attachment_add(${messageId}::uuid, ${f.filename}::text, ${sn.mime}::text, ${buf.length}::bigint, ${sha256}::text, ${key}::text)`);
+      // $executeRaw: the function returns a value the caller discards, and a bare SELECT would make Prisma deserialize the result column.
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT mail_inbound_attachment_add(${messageId}::uuid, ${f.filename}::text, ${sn.mime}::text, ${buf.length}::bigint, ${sha256}::text, ${key}::text)`);
     }
     return files.length;
   }
@@ -243,6 +244,7 @@ export class MailInboundService {
   }
 
   private async mark(id: string, status: 'created' | 'failed' | 'rejected' | 'duplicate', recordId: string | null, error: string | null): Promise<void> {
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_mark(${id}::uuid, ${status}::text, ${recordId}::uuid, ${error}::text)`);
+    // $executeRaw, not $queryRaw: mail_inbound_mark RETURNS void, and Prisma cannot deserialize a void column.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT mail_inbound_mark(${id}::uuid, ${status}::text, ${recordId}::uuid, ${error}::text)`);
   }
 }
