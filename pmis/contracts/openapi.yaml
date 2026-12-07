@@ -541,10 +541,12 @@ info:
     - Small additive changes to 0.1 shapes: `User.mfa_exempt`, `TaskSummary.holder_absent` and `idle_working_days`, `Matrix` stage `kind` and `register_key`, `Problem.reason`, new error codes `freeze_active`, `insufficient_stock`, `role_in_use`, new job kinds, `updateRole` also answers 409 and 422.
   license:
     name: Proprietary, Sham internal use
-    url: https://pmis.sham.internal/license  contact:
+    url: https://pmis.sham.internal/license
+  contact:
     name: Sham PMIS tech-lead
 servers:
-  - url: https://pmis.sham.internal/api/v1    description: Internal server (TLS from the internal CA)
+  - url: https://pmis.sham.internal/api/v1
+    description: Internal server (TLS from the internal CA)
 security:
   - cookieAuth: []
     csrfHeader: []
@@ -28410,7 +28412,8 @@ components:
       type: object
       required: [type, title, status, code]
       properties:
-        type: { type: string, format: uri-reference, examples: ['https://pmis.sham.internal/problems/note_required'] }        title: { type: string }
+        type: { type: string, format: uri-reference, examples: ['https://pmis.sham.internal/problems/note_required'] }
+        title: { type: string }
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }

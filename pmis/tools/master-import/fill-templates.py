@@ -555,7 +555,8 @@ def write_reports(out_dir: Path, base: str, tpl: Template, reg: dict, rep: Repor
 # ---------------------------------------------------------------------------------------------------------------------
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description='Fill PMIS-issued register templates from the owner Master workbook.')
-    ap.add_argument('templates', nargs='+', help='blank templates downloaded from Sham PMIS (each with its _tpl sheet)')    ap.add_argument('--master', required=True, help="the owner's Master workbook (.xlsx, values only)")
+    ap.add_argument('templates', nargs='+', help='blank templates downloaded from Sham PMIS (each with its _tpl sheet)')
+    ap.add_argument('--master', required=True, help="the owner's Master workbook (.xlsx, values only)")
     ap.add_argument('--out', required=True, help='output folder (filled templates and reports)')
     ap.add_argument('--maps', default=str(DEFAULT_MAPS), help='folder with index.csv and one CSV per register')
     ap.add_argument('--include-personal', action='store_true', help='also copy landlord, contact, phone and e-mail columns (default off, decision Q469)')
