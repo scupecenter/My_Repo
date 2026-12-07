@@ -10,6 +10,7 @@ import { FieldErr } from "./Calendar";
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
 export const SYSTEM_VALUE_GROUPS = ["timing", "jira"] as const;
+export const SYSTEM_VALUE_GROUPS = ["timing", "knowledge"] as const;
 
 const slug = (key: string) => key.replace(/[^a-z0-9]+/gi, "_");
 
