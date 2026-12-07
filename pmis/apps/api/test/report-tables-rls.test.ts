@@ -34,4 +34,15 @@ describe('report door tables', () => {
       expect(p.rows[0]).toEqual({ s: false, i: false, u: false, d: false });
     }
   });
+
+  it('mail_attachments (8407) has row security forced, a door policy for the definer only, and no application right', async () => {
+    const t = await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'mail_attachments' AND relkind = 'r'`);
+    expect(t.rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
+    const pol = await db.query(`SELECT policyname, roles::text AS roles FROM pg_policies WHERE tablename = 'mail_attachments'`);
+    expect(pol.rows).toEqual([{ policyname: 'mail_attachments_door', roles: '{pmis_definer}' }]);
+    const r = await db.query(`SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'`);
+    if (r.rows.length === 0) return;
+    const p = await db.query(`SELECT has_table_privilege('pmis_app', 'public.mail_attachments', 'SELECT') AS s, has_table_privilege('pmis_app', 'public.mail_attachments', 'INSERT') AS i`);
+    expect(p.rows[0]).toEqual({ s: false, i: false });
+  });
 });
