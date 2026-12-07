@@ -68,6 +68,7 @@ export const recordLocksHandlers = [
     if (!st.enabled) return problem(409, 'feature_off', 'Record locks are switched off in Settings.');
     if (!stepUpValid()) return stepUp();
     const i = colLocks.findIndex((c) => c.kind === b.kind && c.column === b.column);
+    if (b.locked === (i >= 0)) return problem(409, 'invalid_transition', b.locked ? 'This column is already locked.' : 'This column is not locked.');
     if (b.locked && i < 0) colLocks.push({ kind: b.kind, column: b.column, reason: b.reason as string, locked_at: new Date().toISOString() });
     if (!b.locked && i >= 0) colLocks.splice(i, 1);
     return HttpResponse.json({ locks: colLocks.map((c) => ({ kind: c.kind, column: c.column, reason: c.reason, locked_at: c.locked_at, locked_by: null })), columns: COLUMNS });
