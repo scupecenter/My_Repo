@@ -502,6 +502,7 @@ info:
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
+    - 0.15.4252 (2026-12-05): the caller's own two-way calendar sync with Google and Outlook (FT-17, migration 4252). Additive. `GET /me/calendar-sync`, `POST /me/calendar-sync/auth/{provider}`, `GET /me/calendar-sync/callback` (no session; the signed state names the person), `POST /me/calendar-sync/{id}/sync`, `DELETE /me/calendar-sync/{id}`. Problem codes `unauthorized` and `calendar_not_configured`. Tables `calendar_connections` and `calendar_task_links`. Off until the provider client is set in the server environment. No grant, role or permission change.
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -957,6 +958,118 @@ paths:
           content:
             text/calendar:
               schema: { type: string }
+        '404': {$ref: '#/components/responses/NotFound'}
+  /me/calendar-sync:
+    get:
+      tags: [notifications]
+      operationId: listMyCalendarSync
+      summary: The caller's own calendar connections (Google, Outlook)
+      description: 0.15.4252 (FT-17). Only the caller's own connections. Tokens are never returned.
+      responses:
+        '200':
+          description: The connections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarConnection' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/calendar-sync/auth/{provider}:
+    post:
+      tags: [notifications]
+      operationId: startMyCalendarSync
+      summary: Start connecting the caller's calendar
+      description: 0.15.4252 (FT-17). Answers the provider's own consent page address; the browser is sent there and the provider returns to the callback. 409 `calendar_not_configured` while the server has no client for the provider.
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [google, outlook] } }
+      responses:
+        '200':
+          description: The consent address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, provider]
+                properties:
+                  url: { type: string }
+                  provider: { type: string, enum: [google, outlook] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync/callback:
+    get:
+      tags: [notifications]
+      operationId: callbackMyCalendarSync
+      summary: The provider returns here after consent (no session; the signed state names the person)
+      description: 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection. A state that is not valid answers 401 `unauthorized`.
+      security: []
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, calendar_id, enabled]
+                properties:
+                  provider: { type: string, enum: [google, outlook] }
+                  calendar_id: { type: string }
+                  enabled: { type: boolean }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync/{id}/sync:
+    post:
+      tags: [notifications]
+      operationId: syncMyCalendarNow
+      summary: Sync one of the caller's connections now
+      description: 0.15.4252 (FT-17). 409 `invalid_transition` while the connection is disabled. The workspace wins a conflict; the SLA due date is never written.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The result of this run.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pushed, pulled, conflicts, error]
+                properties:
+                  pushed: { type: integer }
+                  pulled: { type: integer }
+                  conflicts: { type: integer }
+                  error: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /me/calendar-sync/{id}:
+    delete:
+      tags: [notifications]
+      operationId: disconnectMyCalendarSync
+      summary: Disconnect one of the caller's calendars
+      description: 0.15.4252 (FT-17). The task links go with the connection; copies already made stay in the provider calendar.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The remaining connections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarConnection' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
   /me/push/subscribe:
     post:
@@ -27569,6 +27682,18 @@ components:
         - thumbnails_unavailable
         - unauthorized
         - calendar_not_configured
+    CalendarConnection:
+      type: object
+      required: [id, provider, calendar_id, display_name, enabled, last_sync_at, last_error, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        provider: { type: string, enum: [google, outlook] }
+        calendar_id: { type: string }
+        display_name: { type: string }
+        enabled: { type: boolean }
+        last_sync_at: { type: [string, 'null'], format: date-time }
+        last_error: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
     PageEnvelope:
       type: object
       required: [items, page]

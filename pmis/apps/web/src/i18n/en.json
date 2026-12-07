@@ -9734,6 +9734,23 @@
     "last_read": "Last read by a calendar app:",
     "failed": "Could not change the calendar feed. Try again."
   },
+  "calSync": {
+    "me_title": "Sync my calendar",
+    "me_note": "Connect your own Google or Outlook calendar. Your open tasks with a planned date are copied to it. Only you see them. You can sync now or disconnect at any time; copies already made stay in your calendar.",
+    "p_google": "Google Calendar",
+    "p_outlook": "Outlook (Microsoft 365)",
+    "connected": "Connected",
+    "paused": "Paused",
+    "last_sync": "Last sync:",
+    "last_error": "The last sync failed. Sync again, or disconnect and connect again.",
+    "sync_now": "Sync now",
+    "synced": "Synced. Sent {{pushed}}, received {{pulled}}.",
+    "sync_error": "The sync did not finish. Try again later.",
+    "disconnect": "Disconnect",
+    "connect": "Connect",
+    "not_ready": "Not set up by your administrator yet.",
+    "failed": "Could not change the calendar connection. Try again."
+  },
   "push": {
     "title": "Notifications on this device",
     "note": "Get a short alert on this phone or computer when you have a new notification. The alert only says you have something new; open the inbox to read it. The bell and the e-mail stay as they are, and you can turn this off at any time.",
