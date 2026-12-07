@@ -6,7 +6,7 @@ Change (tools/install only):
 - `track_schema()` returns sham_admin when `sham_admin.migrations` exists, else pmis_admin. It is called again for each migration check and each adopt insert.
 - A tracking schema is created only when neither sham_admin nor pmis_admin exists (fresh database: pmis_admin, which 8854 then renames).
 - The record insert after each migration is a DO block that picks the schema at run time, in the same transaction, so a rename inside the migration is followed.
-- `sham.migration_level` is written next to `gsdn.migration_level` (the app dual-reads, sham first).
+- `sham.migration_level` is written next to `gsdn.migration_level`. Today GET /health reads only gsdn; PR 3492 makes it read sham first and fall back to gsdn.
 - `restore-drill.sh` counts recorded migrations in whichever schema exists.
 
 The migration loop globs are unchanged (test-migration-glob.sh passes). No migration, no contract entry, no deploy.
