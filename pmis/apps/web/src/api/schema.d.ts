@@ -23128,6 +23128,12 @@ export interface components {
             presence_seconds?: number;
             data_hub_seconds?: number;
         };
+        /** @description 0.15.993 (migration 0993). The default fields shown on the cards of a register board (Settings > Screens > Interface): `fields` maps a register key to up to 4 field codes. A register with no entry shows none (as before); a person's own choice (`cf` in the link and in saved views) wins. The cards show only what the field rules let the reader see. */
+        UiBoardCards: {
+            fields?: {
+                [key: string]: string[];
+            };
+        };
         /** @description 0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps. */
         UiRecords: {
             recent_max?: number;
@@ -23424,6 +23430,7 @@ export interface components {
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
+            board_cards?: components["schemas"]["UiBoardCards"];
             my_day: components["schemas"]["UiMyDay"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
@@ -23449,6 +23456,7 @@ export interface components {
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
+            board_cards?: components["schemas"]["UiBoardCards"];
             my_day?: components["schemas"]["UiMyDay"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
