@@ -907,7 +907,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a channel
-         * @description 0.15.2110. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.
+         * @description 0.15.8057. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.
          */
         patch: operations["renameChannel"];
         trace?: never;
@@ -961,7 +961,7 @@ export interface paths {
         put?: never;
         /**
          * Start a channel with at least two other people
-         * @description 0.15.2110. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.
+         * @description 0.15.8057. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.
          */
         post: operations["startMessageChannel"];
         delete?: never;
@@ -979,7 +979,7 @@ export interface paths {
         };
         /**
          * The channels switch and its options
-         * @description 0.15.2110. Any signed-in user reads it.
+         * @description 0.15.8057. Any signed-in user reads it.
          */
         get: operations["getChannelsFeatures"];
         put?: never;
@@ -1003,7 +1003,7 @@ export interface paths {
         put?: never;
         /**
          * Add a member to a channel
-         * @description 0.15.2110. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.
+         * @description 0.15.8057. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.
          */
         post: operations["addChannelMember"];
         delete?: never;
@@ -1027,7 +1027,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from a channel
-         * @description 0.15.2110. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.
+         * @description 0.15.8057. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.
          */
         delete: operations["removeChannelMember"];
         options?: never;
@@ -1048,7 +1048,7 @@ export interface paths {
         put?: never;
         /**
          * Leave a channel myself
-         * @description 0.15.2110. Access ends at once; a re-add restores the history.
+         * @description 0.15.8057. Access ends at once; a re-add restores the history.
          */
         post: operations["leaveChannel"];
         delete?: never;
@@ -1070,7 +1070,7 @@ export interface paths {
         put?: never;
         /**
          * Archive or restore a channel
-         * @description 0.15.2110. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.
+         * @description 0.15.8057. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.
          */
         post: operations["archiveChannel"];
         delete?: never;
@@ -1091,7 +1091,7 @@ export interface paths {
         get?: never;
         /**
          * Mute a thread for me (optionally until a time)
-         * @description 0.15.2110. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.
+         * @description 0.15.8057. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.
          */
         put: operations["setThreadPrefs"];
         post?: never;
@@ -1110,7 +1110,7 @@ export interface paths {
         };
         /**
          * The open-messaging switch and its options, for the composer
-         * @description 0.15.2100. Any signed-in user reads it; `can_edit` says whether the caller may change it in Settings > Connect.
+         * @description 0.15.8056. Any signed-in user reads it; `can_edit` says whether the caller may change it in Settings > Connect.
          */
         get: operations["getMessagingFeatures"];
         put?: never;
@@ -1130,7 +1130,7 @@ export interface paths {
         };
         /**
          * Comms search over the messages of my threads
-         * @description 0.15.2100. Row-level security keeps the result inside the caller's threads; deleted messages never match. At least 2 characters; at most 50 hits, newest first.
+         * @description 0.15.8056. Row-level security keeps the result inside the caller's threads; deleted messages never match. At least 2 characters; at most 50 hits, newest first.
          */
         get: operations["searchMessages"];
         put?: never;
@@ -1152,7 +1152,7 @@ export interface paths {
         put?: never;
         /**
          * Upload one file for a later message
-         * @description 0.15.2100. Multipart field `file`. The file waits unclaimed until a send names it in `attachment_ids`; type and size come from the messaging settings. The encrypted store and its virus-scan quarantine apply.
+         * @description 0.15.8056. Multipart field `file`. The file waits unclaimed until a send names it in `attachment_ids`; type and size come from the messaging settings. The encrypted store and its virus-scan quarantine apply.
          */
         post: operations["uploadMessageAttachment"];
         delete?: never;
@@ -1172,7 +1172,7 @@ export interface paths {
         };
         /**
          * Download a message attachment (participants only, audited)
-         * @description 0.15.2100. 409 `file_pending_scan` while the virus rescan runs; an infected file answers 404.
+         * @description 0.15.8056. 409 `file_pending_scan` while the virus rescan runs; an infected file answers 404.
          */
         get: operations["downloadMessageAttachment"];
         put?: never;
@@ -1197,14 +1197,14 @@ export interface paths {
         post?: never;
         /**
          * Delete my message inside the delete window (a tombstone stays)
-         * @description 0.15.2100. The author only, while `allow_delete` and inside `delete_window_minutes`; the text leaves the messages table, the last version stays in `message_versions`, attachments unlink from view and the delete is audited.
+         * @description 0.15.8056. The author only, while `allow_delete` and inside `delete_window_minutes`; the text leaves the messages table, the last version stays in `message_versions`, attachments unlink from view and the delete is audited.
          */
         delete: operations["deleteMessage"];
         options?: never;
         head?: never;
         /**
          * Edit my message inside the edit window
-         * @description 0.15.2100. The author only, while `allow_edit` and inside `edit_window_minutes`; the replaced text is kept in `message_versions` and the edit is audited. 403 when off, not the author or not a participant; 422 when the window has closed or the message was deleted.
+         * @description 0.15.8056. The author only, while `allow_edit` and inside `edit_window_minutes`; the replaced text is kept in `message_versions` and the edit is audited. 403 when off, not the author or not a participant; 422 when the window has closed or the message was deleted.
          */
         patch: operations["editMessage"];
         trace?: never;
@@ -1222,7 +1222,7 @@ export interface paths {
         put?: never;
         /**
          * Forward a message to another user
-         * @description 0.15.2100. A participant copies the message (text, attachments) into the direct thread with `to_user_id`, started when needed; the copy is marked `forwarded_from`. While `allow_forward` is on.
+         * @description 0.15.8056. A participant copies the message (text, attachments) into the direct thread with `to_user_id`, started when needed; the copy is marked `forwarded_from`. While `allow_forward` is on.
          */
         post: operations["forwardMessage"];
         delete?: never;
@@ -1259,12 +1259,12 @@ export interface paths {
         };
         /**
          * Settings > Connect - the messaging options
-         * @description 0.15.2100. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`.
+         * @description 0.15.8056. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`.
          */
         get: operations["getMessagingFeaturesSettings"];
         /**
          * Settings > Connect - change the messaging options
-         * @description 0.15.2100. A System Admin or an all-regions delegate of `admin.settings`; step-up, a reason, If-Match; audited `messaging_features_update`. The body merges: only the sent keys change.
+         * @description 0.15.8056. A System Admin or an all-regions delegate of `admin.settings`; step-up, a reason, If-Match; audited `messaging_features_update`. The body merges: only the sent keys change.
          */
         put: operations["setMessagingFeaturesSettings"];
         post?: never;
@@ -1283,12 +1283,12 @@ export interface paths {
         };
         /**
          * The channels switches (Settings > Connect > Channels)
-         * @description 0.15.2110. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8057. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getChannelsFeaturesSettings"];
         /**
          * Change the channels switches
-         * @description 0.15.2110. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8057. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setChannelsFeaturesSettings"];
         post?: never;
@@ -21474,7 +21474,7 @@ export interface components {
             manager: components["schemas"]["UserRef"] | null;
             reports: components["schemas"]["UserRef"][];
             can_message_anyone: boolean;
-            /** @description 0.15.2100: open messaging is on (D1) - pick any registered user with `GET /users/picker`. */
+            /** @description 0.15.8056: open messaging is on (D1) - pick any registered user with `GET /users/picker`. */
             open: boolean;
         };
         MessageThreadSummary: {
@@ -21489,7 +21489,7 @@ export interface components {
             last_author?: components["schemas"]["UserRef"];
             reply_count?: number;
             unread: boolean;
-            /** @description 0.15.2100: the newest message was deleted (tombstone); the preview is empty. */
+            /** @description 0.15.8056: the newest message was deleted (tombstone); the preview is empty. */
             last_deleted?: boolean;
         };
         MessageAttachment: {
@@ -21532,30 +21532,30 @@ export interface components {
             /** Format: uuid */
             id: string;
             author: components["schemas"]["UserRef"];
-            /** @description Empty when the message was deleted (0.15.2100). */
+            /** @description Empty when the message was deleted (0.15.8056). */
             body: string;
             /** Format: date-time */
             created_at: string;
             /**
              * Format: date-time
-             * @description 0.15.2100.
+             * @description 0.15.8056.
              */
             edited_at?: string | null;
-            /** @description 0.15.2100: a tombstone. */
+            /** @description 0.15.8056: a tombstone. */
             deleted?: boolean;
             /**
              * Format: uuid
-             * @description 0.15.2100: the message this one forwards.
+             * @description 0.15.8056: the message this one forwards.
              */
             forwarded_from?: string | null;
-            /** @description 0.15.2100. */
+            /** @description 0.15.8056. */
             attachments?: components["schemas"]["MessageAttachment"][];
-            /** @description 0.15.2100. */
+            /** @description 0.15.8056. */
             links?: components["schemas"]["MessageLink"][];
-            /** @description 0.15.2100; only when the show_read_state option is on. */
+            /** @description 0.15.8056; only when the show_read_state option is on. */
             read_by?: components["schemas"]["MessageRead"][];
         };
-        /** @description 0.15.2100. Every key optional in a write (merged); all present in a read. */
+        /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
         MessagingFeatures: {
             /** @description Master switch; off = the direct-manager messaging of 0.4.0. */
             enabled?: boolean;
@@ -21584,7 +21584,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.2110 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
+        /** @description 0.15.8057 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
         ChannelFeatures: {
             enabled?: boolean;
             /** @description Including the creator. */
@@ -33749,9 +33749,9 @@ export interface operations {
                     to_user_id: string;
                     subject: string;
                     body: string;
-                    /** @description 0.15.2100: pending uploads of the sender, claimed by this message (open messaging only). */
+                    /** @description 0.15.8056: pending uploads of the sender, claimed by this message (open messaging only). */
                     attachment_ids?: string[];
-                    /** @description 0.15.2100: record chips (open messaging only). */
+                    /** @description 0.15.8056: record chips (open messaging only). */
                     links?: components["schemas"]["MessageLinkInput"][];
                 };
             };
@@ -33840,9 +33840,9 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
-                    /** @description 0.15.2100: pending uploads of the sender, claimed by this message (open messaging only). */
+                    /** @description 0.15.8056: pending uploads of the sender, claimed by this message (open messaging only). */
                     attachment_ids?: string[];
-                    /** @description 0.15.2100: record chips (open messaging only). */
+                    /** @description 0.15.8056: record chips (open messaging only). */
                     links?: components["schemas"]["MessageLinkInput"][];
                 };
             };

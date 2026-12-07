@@ -17,7 +17,7 @@ import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import type { UserRef } from '../users/users.repo';
 
-// M1 (2100): record chips of a message - a site, a register, or one record of a register.
+// M1 (8056): record chips of a message - a site, a register, or one record of a register.
 const linkSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('site'), site_id: z.guid() }).strict(),
   z.object({ kind: z.literal('register'), register_key: z.string().trim().min(1).max(40) }).strict(),
@@ -46,7 +46,7 @@ const memberSchema = z.object({ user_id: z.guid() }).strict();
 const renameSchema = z.object({ subject: z.string().trim().min(1).max(200) }).strict();
 const archiveSchema = z.object({ archived: z.boolean() }).strict();
 const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional() }).strict();
-// Settings > Messaging (2100): the whole closed shape, every key optional (the door merges with what is in force).
+// Settings > Messaging (8056): the whole closed shape, every key optional (the door merges with what is in force).
 const featuresBody = z.object({
   reason: z.string().trim().min(3).max(500),
   value: z.record(z.string(), z.unknown()),
@@ -291,9 +291,9 @@ export class MessagesService {
     return this.get(auth, id);
   }
 
-  // ---------------------------------------------------------------- M1 (2100): open messaging
+  // ---------------------------------------------------------------- M1 (8056): open messaging
 
-  /** M2 (2110): start a channel. Doors enforce the module switch, the member cap and membership rules. */
+  /** M2 (8057): start a channel. Doors enforce the module switch, the member cap and membership rules. */
   async startChannel(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(channelStartSchema, raw);
     try {
@@ -305,7 +305,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): add one member to a channel I administer. */
+  /** M2 (8057): add one member to a channel I administer. */
   async channelAdd(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(memberSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -317,7 +317,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): remove one member (not the creator). */
+  /** M2 (8057): remove one member (not the creator). */
   async channelRemove(auth: AuthContext, id: string, userId: string): Promise<MessageThreadDto> {
     if (!uuidSchema.safeParse(userId).success) throw problems.badRequest('The member id is not valid.');
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -329,7 +329,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): leave a channel myself. */
+  /** M2 (8057): leave a channel myself. */
   async leave(auth: AuthContext, id: string): Promise<void> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     try {
@@ -339,7 +339,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): rename a channel I administer. */
+  /** M2 (8057): rename a channel I administer. */
   async rename(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(renameSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -351,7 +351,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): archive or restore a channel I administer. */
+  /** M2 (8057): archive or restore a channel I administer. */
   async archive(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(archiveSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -363,7 +363,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): my per-thread preference (mute). */
+  /** M2 (8057): my per-thread preference (mute). */
   async setPrefs(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(prefsSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -376,7 +376,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): the channel feature switches (any signed-in user reads them; only admins write). */
+  /** M2 (8057): the channel feature switches (any signed-in user reads them; only admins write). */
   async channelFeatures(): Promise<Record<string, unknown>> {
     const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.channels_features() AS f`;
     return rows[0]?.f ?? { enabled: false };
@@ -485,7 +485,7 @@ export class MessagesService {
     return { items: rows.map((r) => ({ message_id: r.mid, thread_id: r.tid, subject: r.subject, snippet: r.snippet, created_at: r.created_at, author: ref(r.aid, r.aname, r.aemp) })) };
   }
 
-  /** Settings > Messaging (2100). */
+  /** Settings > Messaging (8056). */
   async settingsState(): Promise<Record<string, unknown>> {
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
@@ -508,7 +508,7 @@ export class MessagesService {
     }
   }
 
-  /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */
+  /** Settings > Connect > Channels (8057): the whole channels shape with version, for admins. */
   async channelsSettingsState(): Promise<Record<string, unknown>> {
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT channels_features_state() AS r`;

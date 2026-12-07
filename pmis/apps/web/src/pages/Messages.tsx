@@ -267,7 +267,7 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
   );
 }
 
-/** M2 (2110): the channel header - members, add/remove (channel admin), rename, archive, mute and leave. Server doors enforce the rights; a refusal shows inline. */
+/** M2 (8057): the channel header - members, add/remove (channel admin), rename, archive, mute and leave. Server doors enforce the rights; a refusal shows inline. */
 function ChannelBar({ th, meId }: { th: MessageThread; meId: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
@@ -343,7 +343,7 @@ function ChannelBar({ th, meId }: { th: MessageThread; meId: string }) {
   );
 }
 
-/** M2 (2110): start a channel - at least two other people, a subject and the first message. */
+/** M2 (8057): start a channel - at least two other people, a subject and the first message. */
 function NewChannelDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const nav = useNavigate();

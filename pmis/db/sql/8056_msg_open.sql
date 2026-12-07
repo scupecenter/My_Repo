@@ -1,5 +1,5 @@
--- 2100_msg_open: open internal messaging, step M1 of the 2026-12-02 communication program (owner decision D1 of 2026-12-02).
--- Mirror: db/sql/2100_msg_open.sql (kept identical to prisma/migrations/2100_msg_open/migration.sql).
+-- 8056_msg_open: open internal messaging, step M1 of the 2026-12-02 communication program (owner decision D1 of 2026-12-02).
+-- Mirror: db/sql/8056_msg_open.sql (kept identical to prisma/migrations/8056_msg_open/migration.sql).
 --
 -- Additive. Everything new is OFF until a System Admin (or an all-regions delegate of admin.settings) turns on the guarded
 -- setting messaging.features (Settings > Messaging); while it is off, threads behave exactly as migration 0011 left them
@@ -19,7 +19,7 @@
 -- ---------------------------------------------------------------------------------------------------------------------
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('messaging.features', '{"enabled": false}'::jsonb,
-  'M1 (2100): open internal messaging and its options. Changed only through admin_set_messaging_features.', now())
+  'M1 (8056): open internal messaging and its options. Changed only through admin_set_messaging_features.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_messaging_features ON settings;
@@ -117,7 +117,7 @@ BEGIN
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('messaging.features', '{"enabled": false}'::jsonb,
-    'M1 (2100): open internal messaging and its options. Changed only through admin_set_messaging_features.', now())
+    'M1 (8056): open internal messaging and its options. Changed only through admin_set_messaging_features.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'messaging.features' FOR UPDATE;
   cur := public.messaging_features_state();

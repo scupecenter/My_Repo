@@ -39,7 +39,7 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
   attachments: x.atts ?? [], links: x.links ?? [],
   read_by: memberIdsOf(t).filter((u) => u !== x.author && t.read[u] && t.read[u]! >= x.created_at).map((u) => ({ user: refOf(u), read_at: t.read[u]! })),
 });
-/** M2 (0.15.2110): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
+/** M2 (0.15.8057): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
 const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as const, allow_rename: true, allow_archive: true };
 const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated.by) : null });
 /** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
@@ -214,7 +214,7 @@ export const orgHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ---- M1 (0.15.2100): features, search, attachments, edit/delete/forward, per-message read
+  // ---- M1 (0.15.8056): features, search, attachments, edit/delete/forward, per-message read
   http.get(`${B}/messages/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(msgFeaturesState());
@@ -300,7 +300,7 @@ export const orgHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ---- M2 (0.15.2110): channels
+  // ---- M2 (0.15.8057): channels
   http.get(`${B}/messages/channels/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(channelsFeaturesState());

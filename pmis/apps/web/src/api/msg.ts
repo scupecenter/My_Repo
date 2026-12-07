@@ -148,7 +148,7 @@ export function useUpdateDepartment() {
   });
 }
 
-// ------------------------------------------------------------------ M1 (0.15.2100): open messaging "Connect"
+// ------------------------------------------------------------------ M1 (0.15.8056): open messaging "Connect"
 
 /** The switch and the windows for the composer (any signed-in user). */
 export const useMessageFeatures = (enabled = true) => useQuery({ queryKey: ['msg-features'], enabled, queryFn: () => api.get<MessagingFeaturesState>('/messages/features') });
@@ -191,8 +191,8 @@ export function useForwardMessage() {
   });
 }
 
-/** Settings > Connect (2100). */
-// ------------------------------------------------------------------ channels (M2, contract 0.15.2110)
+/** Settings > Connect (8056). */
+// ------------------------------------------------------------------ channels (M2, contract 0.15.8057)
 
 export const useChannelsFeatures = (enabled = true) => useQuery({ queryKey: ['channels-features'], enabled, queryFn: () => api.get<ChannelFeatures>('/messages/channels/features') });
 
