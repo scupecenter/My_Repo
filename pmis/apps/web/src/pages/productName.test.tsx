@@ -20,7 +20,7 @@ describe('product name', () => {
     const n = await api.get<Name>('/ui/public/product-name');
     expect(n).toMatchObject({ name: 'Sham PMIS', is_default: true });
     const m = await api.get<{ name: string; short_name: string }>('/ui/public/manifest');
-    expect(m).toMatchObject({ name: 'Sham PMIS', short_name: 'TSDW' });
+    expect(m).toMatchObject({ name: 'Sham PMIS', short_name: 'Sham PMIS' });
   }, T);
 
   it('an admin changes the name with a reason; the tab title and the manifest follow; a user without the right is refused', async () => {
