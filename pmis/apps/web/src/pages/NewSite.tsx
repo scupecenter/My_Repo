@@ -1,5 +1,6 @@
 import { Check, FilePlus2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { PlaceSearch } from '@/components/PlaceSearch';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -136,6 +137,7 @@ export function NewSite() {
           {select('site_scenario', t('newSite.site_scenario'), SITE_SCENARIOS.map((s) => [s, s]), { blank: '—' })}
           {field('site_type', t('newSite.site_type'))}
           {field('sub_region', t('newSite.sub_region'))}
+          <div className="sm:col-span-2 lg:col-span-3"><PlaceSearch testid="ns-place-search" onFound={(x) => setF((p) => ({ ...p, latitude: x.lat.toFixed(6), longitude: x.lon.toFixed(6), address: p.address.trim() === '' ? x.label : p.address }))} /></div>
           {field('latitude', t('newSite.latitude'), { required: true })}
           {field('longitude', t('newSite.longitude'), { required: true })}
           {field('address', t('newSite.address'))}

@@ -13,3 +13,7 @@ Status: built (migration 8900, contract 0.15.8900). Owner decision: Google Maps 
 
 ## Tests
 `apps/api/test/maps-google.test.ts`, `apps/web/src/components/googleMaps.test.tsx`, `siteMapGoogle.test.tsx`.
+
+## Touchpoints (sweep)
+Changed: dashboard and sites site map (SiteMap base picker, click-to-pin), route planner, admin site edit, site identity change request (place search, Street View link), new site form (place search), Settings > Map, installer env line, contract, i18n EN/AR, docs.
+Checked, no change needed: phone/PWA field pages (use the same web screens and the `geo:` navigate link, which opens the phone's own map app), coordinate check (Settings, compares stored points, no map provider), media photo geo tags (EXIF compare, no map), data-quality and daily plan (coordinates only), printed site sheet (text coordinates, no live map), exports (carry latitude/longitude columns, no map call), acquisition site location (proposes coordinates from candidate data; no search). There is no separate Connect or native app in this repository: Connect and mobile use the web app and this API.

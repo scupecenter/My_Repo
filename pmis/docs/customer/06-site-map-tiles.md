@@ -45,3 +45,5 @@ Google Maps can be switched on next to the local map. Nothing is removed: the ou
 5. مخطط المسار: مع تشغيل مسار الطرق يعرض "مسار الطريق" المسافة والزمن بالطريق للمحطات ويرسم الخط على الخريطة. يبقى رقم الخط المستقيم.
 6. تعديل الموقع (للمدير): "ابحث في خرائط Google" يقترح أماكن أثناء الكتابة ثم يملأ الإحداثيات (والعنوان إن كان فارغًا). لا يُحفظ شيء حتى يُحفظ النموذج مع سببه.
 7. كل شيء يمر عبر هذا الخادم. لا يتصل المتصفح بـ Google ولا يرى المفتاح. تطلب Google إظهار نسبة الخريطة إليها وتظهر في زاوية الخريطة.
+
+Also: when place search is on, the new site form and the site identity change request offer "Find on Google Maps" (fills coordinates, and the address when empty; nothing saved until the form is saved), and the site identity shows a Street View link. / عند تشغيل البحث عن الأماكن يعرض نموذج الموقع الجديد وطلب تعديل هوية الموقع "ابحث في خرائط Google" (يملأ الإحداثيات والعنوان إن كان فارغًا ولا يُحفظ شيء قبل حفظ النموذج) كما تعرض هوية الموقع رابط Street View.
