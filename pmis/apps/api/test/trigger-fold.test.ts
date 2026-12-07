@@ -36,8 +36,7 @@ describe('register_records trigger fold (1369)', () => {
     expect(await src('fa_after')).toContain('trip_advance_issued');
     const p4b = await trig('z_p4b_contractors_on_approved');
     expect(p4b[0]!.def).toMatch(/AFTER UPDATE OF state/);
-    expect(p4b[0]!.def).toContain(`'procurement'`);
-    expect(p4b[0]!.def).toContain(`'contractors'`);
+    expect(p4b[0]!.def).toContain(`'approved'`);
     expect(await src('p4b_contractors_on_approved')).toContain('Procurement approved: HLC execution data can be entered');
   });
 
