@@ -1,8 +1,10 @@
 -- 2797_sla_missing_attachment: S3 of the SLA block (design = Instinct as tech lead). The switch `missing_attachment` and the share `missing_after_pct`
 -- are keys of the ui.features section sla_alerts defined in 2796. Off by default.
 --   A started step (state 'entry') that still lacks a mandatory attachment, after `missing_after_pct` percent of its SLA duration, alerts the person holding it, once per opening.
---   The missing attachments come from wf_missing_slots(task), the same function that blocks the submit, so the alert and the block never disagree. The function reads the region of the
---   session (app.region_ids), which the hourly step does not have, so it is set to all regions for the call only and put back.
+--   The missing attachments come from sla_missing_slots(task), the same rule as wf_missing_slots(task) that blocks the submit (same two parts, same filters), so the alert and the block
+--   never disagree. wf_missing_slots answers an empty list unless the session region set covers the step. Since the verified session context (0069) that set comes from the signed context
+--   only (the app.region_ids setting is read just by migrations), and the hourly job has no user, so it would always answer empty. sla_missing_slots is the same rule without the session
+--   region gate: definer only, called by this job only; the recipients are still limited to people in scope of the step's region (wf_user_in_scope).
 --   Recipients: the person holding the step (ball_in_court_user_id, else the people eligible at the entry level), active and in scope of the step's region. No Team Lead copy: this
 --   one is for the owner of the step.
 --   sla_missing_attachment_alerts(timestamptz) is called by the hourly notif_policy_tick (patched in place). The kind joins notif_catalogue(). Definer only: no grant, no table, no trigger.
@@ -10,10 +12,39 @@
 
 SELECT set_config('app.region_ids', '*', true);
 
+CREATE OR REPLACE FUNCTION sla_missing_slots(p_task uuid) RETURNS text[]
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r text[];
+BEGIN
+  PERFORM public.doc_sync_task_slots_core(p_task);
+  SELECT coalesce(array_agg(DISTINCT x.code ORDER BY x.code), ARRAY[]::text[]) INTO r FROM (
+    SELECT dt.code FROM public.document_slots s
+      JOIN public.document_types dt ON dt.id = s.doc_type_id
+      LEFT JOIN public.document_type_versions v ON v.id = s.doc_type_version_id
+    WHERE s.task_id = p_task AND s.status::text IN ('missing', 'rejected') AND coalesce(v.is_mandatory, dt.is_mandatory)
+      AND NOT public.doc_twin_holds(s.id)
+    UNION
+    SELECT dt.code FROM public.task_instances t
+      JOIN public.document_type_placements pl ON pl.task_def_id = t.task_def_id AND pl.kind = 'task'
+      JOIN public.document_types dt ON dt.id = pl.doc_type_id AND dt.is_active AND dt.is_mandatory AND NOT dt.lib_managed
+    WHERE t.id = p_task
+      AND NOT EXISTS (SELECT 1 FROM public.document_slots s WHERE s.task_id = t.id AND s.doc_type_id = dt.id AND s.status IN ('uploaded', 'in_review', 'approved'))
+      AND (dt.condition_rule IS NULL OR EXISTS (SELECT 1 FROM public.document_slots s WHERE s.task_id = t.id AND s.doc_type_id = dt.id))
+  ) x;
+  RETURN r;
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION sla_missing_slots(uuid) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION sla_missing_slots(uuid) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION sla_missing_slots(uuid) TO pmis_definer';
+END $$;
+
 CREATE OR REPLACE FUNCTION sla_missing_attachment_alerts(p_now timestamptz DEFAULT now()) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  cfg jsonb := coalesce(public.ui_features_json() #> '{sections,sla_alerts}', '{}'::jsonb);
+  cfg jsonb := coalesce(public.ui_features_seed() -> 'sla_alerts', '{}'::jsonb) || coalesce((SELECT value -> 'sections' -> 'sla_alerts' FROM public.settings WHERE key = 'ui.features'), '{}'::jsonb);
   pct integer := coalesce((cfg ->> 'missing_after_pct')::integer, 80);
   old_regions text := coalesce(current_setting('app.region_ids', true), '');
   r record; miss text[]; n integer := 0; k integer;
@@ -31,7 +62,7 @@ BEGIN
     WHERE t.state::text = 'entry' AND t.level_opened_at IS NOT NULL AND s.max_working_days > 0
   LOOP
     IF r.wd < r.limit_wd THEN CONTINUE; END IF;
-    miss := public.wf_missing_slots(r.id);
+    miss := public.sla_missing_slots(r.id);
     IF coalesce(cardinality(miss), 0) = 0 THEN CONTINUE; END IF;
     INSERT INTO public.notifications (user_id, channel, kind, title, body, task_id, link)
     SELECT DISTINCT h.uid, 'in_app'::public."NotifyChannel", 'sla_missing_attachment', 'Attachment missing',

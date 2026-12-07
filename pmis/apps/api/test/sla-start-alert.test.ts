@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { beginAs, makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, taskDef } from './wf-helpers';
 
@@ -9,6 +9,8 @@ import { addAssignment, makeSite, taskDef } from './wf-helpers';
  * Migration 2796 (S1): sla_start_alerts() tells the holder of a step that nobody has started it once the step has been open for a share of its SLA.
  * Off by default; once per opening; only the holder when to_leads is off; a step inside the share is left alone.
  */
+// the suites share one database: a row lock held by a parallel suite (ui.features, sla_rules) can make a statement wait longer than the 30 s default
+vi.setConfig({ testTimeout: 120_000 });
 const REGION = 7;
 const PREFIX = `SSA${randomBytes(3).toString('hex').toUpperCase()}`;
 let db: PgClient;
@@ -40,8 +42,8 @@ async function rule(taskCode: string, max: number): Promise<string> {
 async function openStep(siteId: string, code: string, ruleId: string, holder: string, openedDaysAgo: number, state = 'open'): Promise<string> {
   const td = await taskDef(db, code);
   const r = await db.query(
-    `INSERT INTO task_instances (site_id, region_id, task_def_id, state, current_level, levels_required, sla_rule_id, ball_in_court_user_id, level_opened_at, level_round, updated_at)
-     VALUES ($1, $2, $3, $7::"TaskState", 1, 3, $4, $5, now() - ($6::int * interval '1 day'), 1, now()) RETURNING id`,
+    `INSERT INTO task_instances (site_id, region_id, task_def_id, state, current_level, levels_required, sla_rule_id, ball_in_court_user_id, level_opened_at, level_round, updated_at, sla_start_date)
+     VALUES ($1, $2, $3, $7::"TaskState", 1, 3, $4, $5, now() - ($6::int * interval '1 day'), 1, now(), (now() - ($6::int * interval '1 day'))::date) RETURNING id`,
     [siteId, REGION, td.id, ruleId, holder, openedDaysAgo, state],
   );
   return r.rows[0].id as string;
@@ -64,8 +66,9 @@ describe('sla_start_alerts (2796, S1)', () => {
     await addAssignment(db, holder.id, { regions: [REGION], modules: ['sites'] });
     const site = await makeSite(db, REGION, { prefix: PREFIX });
     const r = await rule('D6', 4);                                   // 4 working days, alert at 50 percent = 2 days
+    const site2 = await makeSite(db, REGION, { prefix: PREFIX });
     const old = await openStep(site.id, 'D6', r, holder.id, 3);
-    const young = await openStep(site.id, 'D6', r, holder.id, 0);
+    const young = await openStep(site2.id, 'D6', r, holder.id, 0);
 
     await db.query('BEGIN');
     try {
@@ -95,8 +98,9 @@ describe('sla_missing_attachment_alerts (2797, S3)', () => {
     await addAssignment(db, holder.id, { regions: [REGION], modules: ['sites'] });
     const site = await makeSite(db, REGION, { prefix: PREFIX });
     const r = await rule('D6', 5);                                   // 5 working days, alert at 80 percent = 4 days
+    const site2 = await makeSite(db, REGION, { prefix: PREFIX });
     const late = await openStep(site.id, 'D6', r, holder.id, 5, 'entry');
-    const young = await openStep(site.id, 'D6', r, holder.id, 0, 'entry');
+    const young = await openStep(site2.id, 'D6', r, holder.id, 0, 'entry');
     const td = await taskDef(db, 'D6');
     const dt = await db.query(`INSERT INTO document_types (code, name_en, updated_at) VALUES ($1, 'SLA test doc', now()) RETURNING id`, [`SSD${randomBytes(3).toString('hex').toUpperCase()}`]);
     const place = await db.query(`INSERT INTO document_type_placements (doc_type_id, kind, task_def_id) VALUES ($1, 'task', $2) RETURNING id`, [dt.rows[0].id, td.id]);
@@ -121,6 +125,7 @@ describe('sla_missing_attachment_alerts (2797, S3)', () => {
       }
     } finally {
       await db.query('DELETE FROM document_type_placements WHERE id = $1', [place.rows[0].id]);
+      await db.query('DELETE FROM document_types WHERE id = $1', [dt.rows[0].id]);
     }
   });
 });
@@ -238,9 +243,11 @@ describe('sla_clock_alerts (2798, S2 and R10)', () => {
     const site = await makeSite(db, REGION, { prefix: PREFIX });
     const r20 = await rule('D6', 20);
     const r4 = await rule('D6', 4);
+    const site2 = await makeSite(db, REGION, { prefix: PREFIX });
+    const site3 = await makeSite(db, REGION, { prefix: PREFIX });
     const mid = await openStep(site.id, 'D6', r20, holder.id, 15);
-    const young = await openStep(site.id, 'D6', r20, holder.id, 0);
-    const over = await openStep(site.id, 'D6', r4, holder.id, 10);
+    const young = await openStep(site2.id, 'D6', r20, holder.id, 0);
+    const over = await openStep(site3.id, 'D6', r4, holder.id, 10);
     for (const [id, d] of [[mid, 15], [young, 0], [over, 10]] as [string, number][]) await db.query(`UPDATE task_instances SET sla_start_date = $2::date WHERE id = $1`, [id, dayOffset(d)]);
     await db.query('BEGIN');
     try {
@@ -262,7 +269,7 @@ describe('sla_clock_alerts (2798, S2 and R10)', () => {
   });
 
   it('lists the five kinds in the notification catalogue and calls the clock job from the hourly tick', async () => {
-    const kinds = (await db.query(`SELECT code FROM notif_catalogue() WHERE code LIKE 'sla\\_%'`)).rows.map((x) => x.code as string);
+    const kinds = (await db.query(`SELECT t ->> 'code' AS code FROM jsonb_array_elements(public.notif_catalogue()) AS t WHERE t ->> 'code' LIKE 'sla\\_%'`)).rows.map((x) => x.code as string);
     for (const k of ['sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue']) expect(kinds).toContain(k);
     const def = (await db.query(`SELECT pg_get_functiondef('public.notif_policy_tick(timestamptz)'::regprocedure) AS d`)).rows[0].d as string;
     expect(def).toContain('sla_clock_alerts');

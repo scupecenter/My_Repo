@@ -15,7 +15,7 @@ SELECT set_config('app.region_ids', '*', true);
 CREATE OR REPLACE FUNCTION sla_clock_alerts(p_now timestamptz DEFAULT now()) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  cfg jsonb := coalesce(public.ui_features_json() #> '{sections,sla_alerts}', '{}'::jsonb);
+  cfg jsonb := coalesce(public.ui_features_seed() -> 'sla_alerts', '{}'::jsonb) || coalesce((SELECT value -> 'sections' -> 'sla_alerts' FROM public.settings WHERE key = 'ui.features'), '{}'::jsonb);
   warn_on boolean := coalesce((cfg ->> 'warn_before_breach')::boolean, false);
   warn_pct integer := coalesce((cfg ->> 'warn_at_pct')::integer, 80);
   esc_on boolean := coalesce((cfg ->> 'overdue_escalate')::boolean, false);
