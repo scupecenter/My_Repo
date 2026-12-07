@@ -26,6 +26,7 @@ interface Form {
   state: string;
   days: string;
   field_code: string;
+  type_code: string;
   min_rows: string;
   type_code: string;
   fail_values: string;
@@ -156,6 +157,7 @@ export function AlertRules() {
     || (v.kind === 'company_doc_expiry' && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'date_approaching' && (v.register_key === '' || v.date_field === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))
+    || (v.kind === 'company_doc_expiry' && v.days.trim() !== '' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'dlp_ending' && (!/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'result_failed' && (v.register_key === '' || v.field_code.trim() === '' || v.fail_values.split(',').map((x) => x.trim()).filter(Boolean).length === 0 || (v.auto_snag && (v.as_type.trim() === '' || v.as_severity.trim() === ''))))
     || (v.kind === 'stuck_site' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 365))
@@ -290,6 +292,14 @@ export function AlertRules() {
                 <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-late-days" value={v.min_late_days} onChange={(e) => setF({ ...v, min_late_days: e.target.value })} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.min_snags_hint')}>{t('alertRules.min_snags')}
                 <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-snags" value={v.min_snags} onChange={(e) => setF({ ...v, min_snags: e.target.value })} /></label>
+            </div>
+          )}
+          {v.kind === 'company_doc_expiry' && (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold">{t('alertRules.doc_type')}
+                <input className="input mt-1 w-48 font-normal" dir="ltr" data-testid="ar-type-code" placeholder={t('alertRules.any_doc_type')} value={v.type_code} onChange={(e) => setF({ ...v, type_code: e.target.value })} /></label>
+              <label className="text-sm font-semibold">{t('alertRules.days')}
+                <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" placeholder={t('alertRules.days_type_lead')} value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
             </div>
           )}
           {(v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (

@@ -219,7 +219,7 @@ describe('alert rules (0342)', () => {
     await db.query('ROLLBACK');
   });
 
-  it('company_doc_expiry (7231) checks its params, fires once per document and expiry date, honours days and type, skips a renewed document', async () => {
+  it('company_doc_expiry (8035) checks its params, fires once per document and expiry date, honours days and type, skips a renewed document', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
