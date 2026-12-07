@@ -57,6 +57,20 @@ export class GithubService {
   }
 
   private async door(sql: Prisma.Sql): Promise<Json> {
+    if (!this.db.inRequestTx) {
+      // The webhook is public (no session, no request transaction), so there is no savepoint to use: run the door in its own transaction.
+      try {
+        return await this.db.client.$transaction(async (tx) => {
+          const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
+          return rows[0]?.r ?? {};
+        });
+      } catch (e) {
+        if (e instanceof ProblemException) throw e;
+        const p = mapDbError(e);
+        if (!p) throw e;
+        throw p;
+      }
+    }
     await this.db.tx.$executeRaw`SAVEPOINT github`;
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
@@ -79,6 +93,8 @@ export class GithubService {
 
   /** POST /settings/integrations/github/repos: creates or updates a repository (the secret is stored encrypted). */
   async saveRepo(raw: unknown): Promise<Json> {
+    // Admin first, before validation: a non-admin gets 403 whatever the body holds (the door re-checks in the database).
+    await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(saveRepoBody, raw);
     const fullName = b.full_name.trim().toLowerCase();
     const enc = encryptSecret(this.encKey(), fullName, Buffer.from(b.webhook_secret, 'utf8'));
@@ -88,6 +104,7 @@ export class GithubService {
 
   /** DELETE /settings/integrations/github/repos/:id: refused while PR links exist. */
   async deleteRepo(id: string, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(deleteRepoBody, raw);
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
     return this.door(Prisma.sql`SELECT github_repo_delete(${id}::uuid, ${b.reason}::text) AS r`);
@@ -128,14 +145,11 @@ export class GithubService {
     if (!rawBody || !signature) return false;
     const m = /^sha256=([0-9a-f]{64})$/.exec(signature.trim().toLowerCase());
     if (!m) return false;
+    const sig = m[1];
+    if (!sig) return false;
     const expected = createHmac('sha256', secret).update(rawBody).digest();
-    const given = Buffer.from(m[1], 'hex');
+    const given = Buffer.from(sig, 'hex');
     return given.length === expected.length && timingSafeEqual(given, expected);
-  }
-
-  private async exists(sql: Prisma.Sql): Promise<boolean> {
-    const r = await this.db.tx.$queryRaw<{ n: bigint }[]>(sql);
-    return Number(r[0]?.n ?? 0) > 0;
   }
 
   private ciStatus(payload: Record<string, unknown>): 'pending' | 'success' | 'failure' {
@@ -158,7 +172,7 @@ export class GithubService {
   /**
    * POST /integrations/github/webhook (no session). Unknown or inactive repositories answer 200 "ignored" — the same
    * answer whatever the signature is, so the endpoint never confirms whether a repository is configured; a known
-   * repository with a bad signature answers the same 200 "ignored" (the failure is logged server-side only). Every other failure after verification is a 200 with a note: GitHub
+   * repository with a bad or missing signature answers 401. Every other failure after verification is a 200 with a note: GitHub
    * retries 5xx deliveries, and a redelivery of a handled event is a duplicate, not an error.
    */
   async handleWebhook(event: string, delivery: string, signature: string | undefined, rawBody: Buffer | undefined, body: Record<string, unknown>, ip: string | null): Promise<Json> {
@@ -176,7 +190,10 @@ export class GithubService {
     } catch {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored webhook secret cannot be read.' });
     }
-    if (!this.verifySignature(secret, rawBody, signature)) { this.log.warn('github webhook signature mismatch'); return { ok: true, note: 'ignored' }; }
+    if (!this.verifySignature(secret, rawBody, signature)) {
+      this.log.warn('github webhook signature mismatch');
+      throw problems.unauthenticated('The webhook signature is not valid.');
+    }
     const pr = (body.pull_request ?? body.check_run ?? body.check_suite ?? body.workflow_run) as Record<string, unknown> | undefined;
     const prNumber = typeof pr?.number === 'number' ? pr.number : typeof (body as Record<string, unknown>).number === 'number' ? ((body as Record<string, unknown>).number as number) : null;
     const action = typeof body.action === 'string' ? body.action : null;
@@ -202,13 +219,20 @@ export class GithubService {
       const text = `${String(pull.title ?? '')}\n${String(pull.body ?? '')}`;
       const taskMatch = TASK_REF.exec(text);
       const recordMatch = RECORD_REF.exec(text);
-      const taskId = taskMatch && (await this.exists(Prisma.sql`SELECT count(*) AS n FROM task_instances WHERE id = ${taskMatch[1]}::uuid`)) ? taskMatch[1] : null;
-      const record = recordMatch && (await this.exists(Prisma.sql`SELECT count(*) AS n FROM register_records WHERE register_key = ${recordMatch[1]} AND id = ${recordMatch[2]}::uuid AND is_current`)) ? { register: recordMatch[1], id: recordMatch[2] } : null;
+      const taskRef = taskMatch?.[1] ?? null;
+      const recordRegister = recordMatch?.[1] ?? null;
+      const recordId = recordMatch?.[2] ?? null;
+      const recordRef = recordRegister && recordId ? { register: recordRegister, id: recordId } : null;
       const state = pull.merged === true ? 'merged' : pull.state === 'closed' ? 'closed' : 'open';
       const expectUrl = `https://github.com/${repo.full_name}/pull/${pr.number}`;
       const prUrl = pull.html_url === expectUrl ? expectUrl : '';
-      await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({ repo_id: repo.id, pr_number: pr.number, pr_title: pull.title ?? '', pr_url: prUrl, state, task_id: taskId, record_register: record?.register ?? null, record_id: record?.id ?? null })}::jsonb) AS r`);
-      note = `linked PR #${pr.number} (${state})` + (taskId ? ` to task ${taskId}` : '') + (record ? ` to ${record.register} ${record.id}` : '') + (!taskId && taskMatch ? ' (unknown task ref)' : '') + (!record && recordMatch ? ' (unknown record ref)' : '');
+      // The references are validated inside github_link_upsert (an unknown reference is nulled there);
+      // the saved link row says whether the task and the record were kept, so dispatch reads no
+      // task_instances or register_records itself (the webhook has no session context for row-level security).
+      const saved = await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({ repo_id: repo.id, pr_number: pr.number, pr_title: pull.title ?? '', pr_url: prUrl, state, task_id: taskRef, record_register: recordRef?.register ?? null, record_id: recordRef?.id ?? null })}::jsonb) AS r`);
+      const taskId = saved.task_id ? String(saved.task_id) : null;
+      const record = saved.record_register && saved.record_id ? { register: String(saved.record_register), id: String(saved.record_id) } : null;
+      note = `linked PR #${pr.number} (${state})` + (taskId ? ` to task ${taskId}` : '') + (record ? ` to ${record.register} ${record.id}` : '') + (!taskId && taskRef ? ' (unknown task ref)' : '') + (!record && recordRef ? ' (unknown record ref)' : '');
     } else if ((event === 'check_run' || event === 'check_suite' || event === 'workflow_run') && pr) {
       const status = this.ciStatus(pr);
       const pulls = (pr.pull_requests as { number?: unknown }[] | undefined) ?? [];

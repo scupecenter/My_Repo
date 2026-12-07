@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { json } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { appModuleFor } from './app.module';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
@@ -22,8 +23,8 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // one path only; every other route keeps JSON only (like the CSP-report line below).
   app.useBodyParser('json', {
     limit: '100kb',
-    verify: (req, _res, buf) => {
-      if (req.url?.startsWith(`/${API_PREFIX}/integrations/github/webhook`)) (req as { rawBody?: Buffer }).rawBody = buf;
+    verify: (req: IncomingMessage & { rawBody?: Buffer }, _res: ServerResponse, buf: Buffer) => {
+      if (req.url?.startsWith(`/${API_PREFIX}/integrations/github/webhook`)) req.rawBody = buf;
     },
   });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.

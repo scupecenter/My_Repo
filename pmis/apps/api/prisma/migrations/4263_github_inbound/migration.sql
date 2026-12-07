@@ -82,9 +82,9 @@ BEGIN
     SET webhook_secret_enc = EXCLUDED.webhook_secret_enc, active = EXCLUDED.active,
         updated_at = now(), version = github_repos.version + 1
   RETURNING * INTO v_row;
-  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, meta)
-  VALUES (app_actor(), 'github_repo_saved', 'github_repo', v_row.id,
-    jsonb_build_object('full_name', v_row.full_name, 'active', v_row.active, 'reason', p_reason));
+  INSERT INTO audit_log (action, entity_type, entity_id, after, reason, actor_id)
+  VALUES ('github_repo_saved', 'github_repo', v_row.id::text,
+    jsonb_build_object('full_name', v_row.full_name, 'active', v_row.active), p_reason, app_actor());
   RETURN github_repo_json(v_row);
 END;
 $$;
@@ -103,9 +103,9 @@ BEGIN
     RAISE EXCEPTION 'wf:conflict:{"detail":"The repository still has PR links. Remove the links first."}';
   END IF;
   DELETE FROM github_repos WHERE id = p_id;
-  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, meta)
-  VALUES (app_actor(), 'github_repo_deleted', 'github_repo', p_id,
-    jsonb_build_object('full_name', v_row.full_name, 'reason', p_reason));
+  INSERT INTO audit_log (action, entity_type, entity_id, after, reason, actor_id)
+  VALUES ('github_repo_deleted', 'github_repo', p_id::text,
+    jsonb_build_object('full_name', v_row.full_name), p_reason, app_actor());
   RETURN jsonb_build_object('deleted', true, 'id', p_id);
 END;
 $$;
@@ -115,7 +115,7 @@ CREATE OR REPLACE FUNCTION github_repos_json()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
-    RAISE EXCEPTION 'wf:forbidden:{"detail":"Only a System Admin reads the GitHub repositories."}';
+    RAISE EXCEPTION 'wf:action_forbidden:{"detail":"Only a System Admin reads the GitHub repositories."}';
   END IF;
   RETURN (SELECT COALESCE(jsonb_agg(github_repo_json(r) ORDER BY r.full_name), '[]'::jsonb) FROM github_repos r);
 END;
@@ -155,11 +155,33 @@ CREATE OR REPLACE FUNCTION github_link_upsert(p_json jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_row github_links;
+  v_register text := NULLIF(p_json->>'record_register', '');
+  v_record_id uuid := NULLIF(p_json->>'record_id', '')::uuid;
+  v_task_id uuid := NULLIF(p_json->>'task_id', '')::uuid;
+  v_known boolean := true;
 BEGIN
+  -- A task reference names a task only when it exists; an unknown reference links the PR without the task
+  -- (the caller reports it from the saved row). The check lives here, not in the service: the webhook has no
+  -- session context, so the service cannot see tasks through row-level security.
+  IF v_task_id IS NOT NULL THEN
+    SELECT EXISTS (SELECT 1 FROM task_instances WHERE id = v_task_id) INTO v_known;
+    IF NOT v_known THEN
+      v_task_id := NULL;
+    END IF;
+  END IF;
+  -- A record reference names a register record only when it exists and is current; an unknown
+  -- reference links the PR without the record (the caller reports it from the saved row).
+  IF v_register IS NOT NULL AND v_record_id IS NOT NULL THEN
+    SELECT EXISTS (SELECT 1 FROM register_records WHERE register_key = v_register AND id = v_record_id AND is_current) INTO v_known;
+    IF NOT v_known THEN
+      v_register := NULL;
+      v_record_id := NULL;
+    END IF;
+  END IF;
   INSERT INTO github_links (repo_id, pr_number, pr_title, pr_url, state, task_id, record_register, record_id)
   VALUES ((p_json->>'repo_id')::uuid, (p_json->>'pr_number')::integer, left(COALESCE(p_json->>'pr_title', ''), 500),
     p_json->>'pr_url', COALESCE(p_json->>'state', 'open'),
-    NULLIF(p_json->>'task_id', '')::uuid, NULLIF(p_json->>'record_register', ''), NULLIF(p_json->>'record_id', '')::uuid)
+    v_task_id, v_register, v_record_id)
   ON CONFLICT (repo_id, pr_number) DO UPDATE
     SET pr_title = left(COALESCE(EXCLUDED.pr_title, github_links.pr_title), 500),
         pr_url = EXCLUDED.pr_url, state = EXCLUDED.state, last_seen_at = now(),

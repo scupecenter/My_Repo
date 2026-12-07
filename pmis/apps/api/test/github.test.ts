@@ -103,9 +103,9 @@ describe('github inbound (4263)', () => {
     expect(links.status).toBe(200);
     const items = links.body.items as Record<string, unknown>[];
     expect(items).toHaveLength(1);
-    expect(items[0].pr_number).toBe(42);
-    expect(items[0].state).toBe('open');
-    expect(items[0].ci_status).toBe('unknown');
+    expect(items[0]!.pr_number).toBe(42);
+    expect(items[0]!.state).toBe('open');
+    expect(items[0]!.ci_status).toBe('unknown');
 
     // the same delivery id again: a duplicate, and the link is still one row
     const dup = await request(app.getHttpServer())
@@ -144,10 +144,10 @@ describe('github inbound (4263)', () => {
     expect((await signed('pull_request', payload)).status).toBe(200);
     const byTask = (await api.call('get', `/integrations/github/links?task_id=${taskId}`)).body.items as Record<string, unknown>[];
     expect(byTask).toHaveLength(1);
-    expect(byTask[0].state).toBe('merged');
+    expect(byTask[0]!.state).toBe('merged');
     const byRecord = (await api.call('get', `/integrations/github/links?register=${registerKey}&record_id=${recordId}`)).body.items as Record<string, unknown>[];
     expect(byRecord).toHaveLength(1);
-    expect(byRecord[0].pr_number).toBe(43);
+    expect(byRecord[0]!.pr_number).toBe(43);
 
     const check = (conclusion: string, status = 'completed') => ({
       repository: { full_name: REPO },
@@ -156,10 +156,10 @@ describe('github inbound (4263)', () => {
     });
     expect((await signed('check_run', check('failure'))).status).toBe(200);
     const failed = (await api.call('get', `/integrations/github/links?task_id=${taskId}`)).body.items as Record<string, unknown>[];
-    expect(failed[0].ci_status).toBe('failure');
+    expect(failed[0]!.ci_status).toBe('failure');
     expect((await signed('check_run', check('success'))).status).toBe(200);
     const passed = (await api.call('get', `/integrations/github/links?task_id=${taskId}`)).body.items as Record<string, unknown>[];
-    expect(passed[0].ci_status).toBe('success');
+    expect(passed[0]!.ci_status).toBe('success');
     // a CI event for a PR with no link yet is skipped, not an error
     expect((await signed('check_run', { repository: { full_name: REPO }, action: 'completed', check_run: { status: 'completed', conclusion: 'failure', pull_requests: [{ number: 999 }] } })).status).toBe(200);
   });
