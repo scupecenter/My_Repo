@@ -54,11 +54,12 @@ CREATE POLICY rls_seed_write ON portfolio_projects FOR ALL USING (app_is_seeding
 
 -- data reset (0152): portfolios are configuration (KEEP). data_reset_plan() is patched in place and idempotently.
 DO $$
-DECLARE def text;
+DECLARE def text; n integer; a text := '''projects''';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''portfolios''' IN def) = 0 THEN
-    IF position('''projects''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    n := (length(def) - length(replace(def, a, ''))) / length(a);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the projects keep anchor matched % times, expected exactly 1', n; END IF;
     def := replace(def, '''projects''', '''projects'', ''portfolios'', ''portfolio_projects''');
   END IF;
   EXECUTE def;
