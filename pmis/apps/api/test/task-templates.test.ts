@@ -33,7 +33,8 @@ describe('FT-21: task templates', () => {
   it('saves a task as a template and applies it to a task of the same code; a replayed apply adds nothing twice', async () => {
     const s = await makeSite(db, REGION);
     const src = await makeTask(db, s, 'A1', 'entry');
-    const dst = await makeTask(db, s, 'A1', 'entry');
+    const s2 = await makeSite(db, REGION);
+    const dst = await makeTask(db, s2, 'A1', 'entry');
     const a = await editor();
     await db.query(`UPDATE task_instances SET planned_date = '2026-11-10', values = '{"remark":"commissioning"}'::jsonb WHERE id = $1`, [src]);
     expect((await a.api.call('post', `/tasks/${src}/checklist`, { label: 'Earthing checked' })).status).toBe(201);
@@ -62,7 +63,8 @@ describe('FT-21: task templates', () => {
   it('import options pick which properties carry over; a template does not apply to another task code; a stranger sees nothing', async () => {
     const s = await makeSite(db, REGION);
     const src = await makeTask(db, s, 'A1', 'entry');
-    const dst = await makeTask(db, s, 'A1', 'entry');
+    const s2 = await makeSite(db, REGION);
+    const dst = await makeTask(db, s2, 'A1', 'entry');
     const other = await makeTask(db, s, 'A2', 'entry');
     const a = await editor();
     await db.query(`UPDATE task_instances SET planned_date = '2026-11-10', values = '{"remark":"commissioning"}'::jsonb WHERE id = $1`, [src]);
