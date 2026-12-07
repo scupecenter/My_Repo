@@ -216,6 +216,8 @@ import { SsoController as SsoSigninController } from './auth/sso.controller';
 import { SsoSigninService } from './auth/sso-signin.service';
 import { SsoController } from './settings/sso.controller';
 import { SsoService } from './settings/sso.service';
+import { M365SsoController } from './settings/m365-sso.controller';
+import { M365SsoService } from './settings/m365-sso.service';
 import { SecurityLocksController } from './security/security-locks.controller';
 import { SecurityPagesController } from './security/security-pages.controller';
 import { SecurityPagesService } from './security/security-pages.service';
@@ -390,6 +392,7 @@ GuestAccessController,
       PartialCreditController, // 0.15.269 progress standards
       SigninBlockController, // sign-in block (own line)
       SsoController, SsoSigninController, // 0.15.906 (N-065): SSO sign-in with OpenID Connect (own line)
+      M365SsoController, // 0.15.8910 (GAP2-05): the Entra preset door (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -471,6 +474,7 @@ GuestAccessService,
       PartialCreditService, // 0.15.269 progress standards
       SigninBlockService, // sign-in block (own line)
       SsoService, SsoSigninService, // 0.15.906 (N-065) (own line)
+      M365SsoService, // 0.15.8910 (GAP2-05) (own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)

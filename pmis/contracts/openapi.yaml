@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.8603
+  version: 0.15.8910
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8910 (2026-12-07, GAP2-05): the Microsoft 365 / Entra ID preset gets a Settings door (migration 8910, mirror `db/sql/8910_m365_sso_door.sql`). Additive. `GET`/`PUT /settings/m365-sso` read and change the setting `security.m365_sso` (seeded off by 8109, default unchanged): System Admin only for the change, with a reason, a step-up and If-Match; audited `m365_sso_update`; the read needs a System Admin or `admin.settings` view. Functions `m365_sso_state` and `admin_set_m365_sso` (EXECUTE to `pmis_app` only). No table, permission key or role. The preset does not switch a sign-in carrier on by itself.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -17827,6 +17828,54 @@ paths:
               schema: {$ref: '#/components/schemas/MailPolicy'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/m365-sso:
+    get:
+      tags: [settings]
+      operationId: getM365Sso
+      summary: The Microsoft 365 / Entra ID preset (0.15.8910)
+      description: System Admin or `admin.settings` view. GAP2-05 (migration 8910). `can_edit` is true for a System Admin.
+      x-db-path: m365_sso_state
+      responses:
+        '200':
+          description: The preset.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/M365Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setM365Sso
+      summary: Change the Microsoft 365 / Entra ID preset (System Admin, reason, step-up, If-Match, audited) (0.15.8910)
+      description: |
+        System Admin only (403 `action_forbidden`). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Turning the preset on needs a tenant; a carrier (`oidc_enabled`, `saml_enabled`, `scim_enabled`) can be chosen only while it is on (422 `validation_failed`).
+        Saving the preset already in force is 409 `invalid_transition`. Audited `m365_sso_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_m365_sso
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/M365SsoInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/M365Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -36947,6 +36996,33 @@ components:
                 recommended: { type: boolean }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    M365SsoConfig:
+      type: object
+      required: [enabled, tenant_id, issuer_template, oidc_enabled, saml_enabled, scim_enabled, jit_provision, allowed_domains]
+      properties:
+        enabled: {type: boolean}
+        tenant_id: {type: string, maxLength: 100}
+        issuer_template: {type: string, maxLength: 300}
+        oidc_enabled: {type: boolean}
+        saml_enabled: {type: boolean}
+        scim_enabled: {type: boolean}
+        jit_provision: {type: boolean}
+        allowed_domains: {type: array, maxItems: 50, items: {type: string}}
+    M365Sso:
+      type: object
+      required: [config, version, can_edit]
+      properties:
+        config: {$ref: '#/components/schemas/M365SsoConfig'}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        can_edit: {type: boolean}
+    M365SsoInput:
+      type: object
+      required: [config, reason]
+      additionalProperties: false
+      properties:
+        config: {$ref: '#/components/schemas/M365SsoConfig'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     Sso:
       type: object
       additionalProperties: false

@@ -583,6 +583,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/sso'],
   ['put', '/settings/sso'],
   ['get', '/settings/sso/public'],
+  ['get', '/settings/m365-sso'],
+  ['put', '/settings/m365-sso'],
   ['get', '/auth/sso/login'],
   ['get', '/auth/sso/callback'],
   ['get', '/settings/login-page/background/:slot'],
