@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1504 (2026-12-01): site cancellation follow-up - same Site ID after a cancellation and the change-Site-ID door. `GET /sites/{site_id}/cancel-impact` (SC-1): open tasks, open snags and the caller-visible register counts, for the warning on the Cancellation approval screen. `POST /sites/{site_id}/change-code` changes the Site ID of a site (System Admin with the right `sites.edit_site_code`, seeded granted to nobody; reason and step-up; audited `site_code_changed`; admin override kind `site_code_change`). New error `duplicate_active_site` (409): an active site holds the Site ID - on change-code, and on restoring a cancelled site whose Site ID an active site took. Migration 1591: the Site ID unique index becomes partial (cancelled sites release their Site ID; merged, hidden sites keep it). The create paths (manual draft, New sites template, bulk, Master creation) warn `duplicate_cancelled` in `warnings[]` (`{"field": "site_code", "code": "duplicate_cancelled", "message": ...}`) when only cancelled sites hold the Site ID - never a block. If-Match on `POST /sites/{site_id}/change-code` is the site `version` of `SiteDetail` (the ETag of `GET /sites/{site_id}` carries the same value).
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -4434,6 +4435,61 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /sites/{site_id}/cancel-impact:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSiteCancelImpact
+      summary: What cancelling the site touches (SC-1, 0.15.1504)
+      description: |
+        Read-only counts for the warning on the Cancellation approval screen: the site's open tasks and open snags, and the record count
+        of every register the caller can see (the same visibility as the Linked records view). Display only; no side effects.
+      responses:
+        '200':
+          description: The impact counts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteCancelImpact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sites/{site_id}/change-code:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: changeSiteCode
+      summary: Change the Site ID (0.15.1504)
+      description: |
+        System Admin only, and only with the right `sites.edit_site_code` (administer), which is seeded granted to nobody; plus a reason and a
+        step-up (403 `action_forbidden` / `step_up_required`). Audited `site_code_changed` with before and after and flagged as an admin override
+        (kind `site_code_change`); reversing it is a second change. Records and tasks link by the site's id and are untouched. 409
+        `duplicate_active_site` when an active site holds the new Site ID (a Site ID held only by cancelled sites is allowed), with the active
+        site's id, code and names in `extra`. Restoring a cancelled site whose Site ID an active site took fails with the same error.
+      x-db-path: site_admin_change_code
+      x-step-up: true
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteChangeCodeRequest' }
+      responses:
+        '200':
+          description: The site after the change.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
@@ -27091,6 +27147,7 @@ components:
         - archive_required
         - archive_expired
         - cooloff_active
+        - duplicate_active_site
         - storage_not_supported
         - quarantine_unavailable
         - maintenance
@@ -28919,6 +28976,33 @@ components:
       properties:
         active_count: { type: integer }
         items: { type: array, items: { $ref: '#/components/schemas/Override' } }
+    SiteCancelImpact:
+      type: object
+      required: [site_id, site_code, overall_status, open_tasks, open_snags, registers]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        overall_status: { $ref: '#/components/schemas/OverallStatus' }
+        open_tasks: { type: integer, description: 'Open tasks of the site.' }
+        open_snags: { type: integer, description: 'Open snags of the site.' }
+        registers:
+          type: array
+          description: 'Record count of every register the caller can see (the Linked records visibility).'
+          items:
+            type: object
+            required: [register_key, name_en, name_ar, count]
+            properties:
+              register_key: { type: string }
+              name_en: { type: string }
+              name_ar: { type: string }
+              count: { type: integer }
+    SiteChangeCodeRequest:
+      type: object
+      required: [new_code, reason]
+      additionalProperties: false
+      properties:
+        new_code: { type: string, minLength: 1, description: 'The new Site ID. 409 `duplicate_active_site` when an active site holds it; a Site ID held only by cancelled sites is allowed.' }
+        reason: { type: string, minLength: 3, maxLength: 2000 }
 
     # ---------------------------------------------------------- approvals
     ApprovalItem:

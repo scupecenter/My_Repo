@@ -681,7 +681,7 @@ model Cluster {
 
 model Site {
   id                      String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_code               String            @unique // Master B Site ID
+  site_code               String            // Master B Site ID; unique among non-cancelled sites only (partial index sites_site_code_key, 1591) - Prisma cannot say it
   owner_site_id           String? // Master C
   name                    String
   name_ar                 String? // 0070 (G9): the Arabic site name; name stays the English one
