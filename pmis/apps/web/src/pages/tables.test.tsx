@@ -68,6 +68,32 @@ describe('Sites list: prefs, chips, selection', () => {
     expect(await screen.findByRole('columnheader', { name: /Scenario/ })).toBeInTheDocument();
   }, 20000);
 
+  it('column chooser: search narrows the list, None keeps the pinned column, All brings everything back, drag moves a column (TA-1)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Sites />, { route: '/sites?layout=list' });
+    await firstCode();
+    await u.click(screen.getByTestId('cols-menu'));
+    const total = screen.getAllByTestId(/^col-row-/).length;
+    expect(screen.getByTestId('cols-count')).toHaveTextContent(`of ${total} columns`);
+    await u.type(screen.getByTestId('cols-search'), 'zzzz-none');
+    expect(screen.queryAllByTestId(/^col-row-/)).toHaveLength(0);
+    await u.clear(screen.getByTestId('cols-search'));
+    await u.click(screen.getByTestId('cols-none'));
+    expect(screen.getByTestId('col-toggle-scenario')).not.toBeChecked();
+    expect(Number(screen.getByTestId('cols-count').textContent!.split(' ')[0])).toBeLessThan(total);
+    expect(screen.getByTestId('col-toggle-code')).toBeChecked();
+    await u.click(screen.getByTestId('cols-all'));
+    expect(screen.getByTestId('cols-count')).toHaveTextContent(`${total} of ${total}`);
+    const order = () => screen.getAllByTestId(/^col-row-/).map((r) => r.getAttribute('data-testid'));
+    const before = order();
+    const rows = screen.getAllByTestId(/^col-row-/).filter((r) => r.getAttribute('draggable') === 'true');
+    fireEvent.dragStart(rows[rows.length - 1]!);
+    fireEvent.drop(rows[0]!);
+    expect(order()).not.toEqual(before);
+    await u.click(screen.getByTestId('cols-reset'));
+  }, 20000);
+
   it('shows active-filter chips from the URL, removes one, clears all, and tells no data from no results', async () => {
     await signIn('pm');
     const u = userEvent.setup();
