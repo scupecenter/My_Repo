@@ -1059,7 +1059,7 @@ BEGIN
       mv := cells -> (c ->> 'letter') ->> 'v';
       IF NOT (pm ? (c ->> 'letter')) THEN
         IF mv IS NOT NULL THEN ignored := ignored + 1; END IF;
-        CONTINUE;                                                        -- a column GSDN Workspace does not compare (calculated gates, SLA, Dismantle ...)
+        CONTINUE;                                                        -- a column the Workspace does not compare (calculated gates, SLA, Dismantle ...)
       END IF;
       pv := pm ->> (c ->> 'letter');
       compared := compared + 1;

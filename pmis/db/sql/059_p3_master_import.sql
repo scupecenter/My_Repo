@@ -1151,7 +1151,7 @@ CREATE TABLE master_reconciliation_diffs (
   region_id       INTEGER,
   master_col      TEXT,
   header          TEXT,
-  field           TEXT,                             -- what GSDN Workspace holds the value in (task:field, site field, issue projection)
+  field           TEXT,                             -- what the Workspace holds the value in (task:field, site field, issue projection)
   master_value    TEXT,
   pmis_value      TEXT,
   kind            TEXT NOT NULL CHECK (kind IN ('diff', 'missing_in_pmis', 'missing_in_master', 'exception')),
@@ -1356,7 +1356,7 @@ BEGIN
       mv := cells -> (c ->> 'letter') ->> 'v';
       IF NOT (pm ? (c ->> 'letter')) THEN
         IF mv IS NOT NULL THEN ignored := ignored + 1; END IF;
-        CONTINUE;                                                        -- a column GSDN Workspace does not compare (calculated gates, SLA, Dismantle ...)
+        CONTINUE;                                                        -- a column the Workspace does not compare (calculated gates, SLA, Dismantle ...)
       END IF;
       pv := pm ->> (c ->> 'letter');
       compared := compared + 1;
