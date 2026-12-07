@@ -5224,7 +5224,7 @@ export interface paths {
         };
         /**
          * Preview the merge of a duplicate contractor (read only)
-         * @description 0.15.3151. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. System Admin (`admin.settings` edit); 403 `action_forbidden` otherwise.
+         * @description 0.15.3151. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. The System Admin, or a holder of `templates` edit while the setting `imports.merge` allows it (8461, `merge_allowed()`); 403 `action_forbidden` otherwise.
          */
         get: operations["getContractorMergePreview"];
         put?: never;
@@ -5246,7 +5246,7 @@ export interface paths {
         put?: never;
         /**
          * Merge a duplicate contractor into the one that stays (reason, audited)
-         * @description 0.15.3151. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for.
+         * @description 0.15.3151. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for. Same door as the preview (8461): the System Admin, or a holder of `templates` edit while `imports.merge` allows it; 403 otherwise.
          */
         post: operations["mergeContractors"];
         delete?: never;
@@ -5264,7 +5264,7 @@ export interface paths {
         };
         /**
          * The log of contractor merges
-         * @description 0.15.3151. For the people who may merge (403 otherwise).
+         * @description 0.15.3151. For the people who may merge: the System Admin, or a holder of `templates` edit while `imports.merge` allows it (8461); 403 otherwise.
          */
         get: operations["getContractorMergeLog"];
         put?: never;

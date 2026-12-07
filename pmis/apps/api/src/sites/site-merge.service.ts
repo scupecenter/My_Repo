@@ -61,6 +61,12 @@ export class SiteMergeService {
     return this.door(Prisma.sql`SELECT admin_merge_sites(${b.keep}::uuid, ${b.duplicate}::uuid, ${b.reason}::text, ${JSON.stringify(b.resolutions ?? [])}::jsonb) AS r`);
   }
 
+  /** 8461: the contractor merge door is merge_allowed(): the System Admin, or a holder of templates edit while the setting imports.merge allows it. */
+  private async allowContractors(): Promise<void> {
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT merge_allowed() AS ok`);
+    if (r[0]?.ok !== true) throw new ProblemException(403, 'action_forbidden', { detail: 'Merging contractors needs the System Admin or, when the setting allows it, templates edit.' });
+  }
+
   /** A contractor is named by its exact name or id; none or several with that name is a 422. */
   private async pick(a: string, b: string): Promise<[string, string]> {
     const ra = await this.door(Prisma.sql`SELECT to_jsonb(contractor_merge_pick(${a}::text)) AS r`);
@@ -68,23 +74,23 @@ export class SiteMergeService {
     return [ra as unknown as string, rb as unknown as string];
   }
 
-  /** 8460: the same door (System Admin) for contractors. The preview is read only; the merge repoints the references, hides the duplicate and audits the counts. */
+  /** 8460: contractors have a merge too; its door is merge_allowed() (8461). The preview is read only; the merge repoints the references, hides the duplicate and audits the counts. */
   async contractorPreview(q: unknown): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allowContractors();
     const b = parse(cpair, q);
     const [keep, duplicate] = await this.pick(b.keep, b.duplicate);
     return this.door(Prisma.sql`SELECT contractor_merge_preview(${keep}::uuid, ${duplicate}::uuid) AS r`);
   }
 
   async contractorMerge(raw: unknown): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allowContractors();
     const b = parse(cbody, raw);
     const [keep, duplicate] = await this.pick(b.keep, b.duplicate);
     return this.door(Prisma.sql`SELECT admin_merge_contractors(${keep}::uuid, ${duplicate}::uuid, ${b.reason}::text) AS r`);
   }
 
   async contractorLog(): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allowContractors();
     return this.door(Prisma.sql`SELECT contractor_merge_log(50) AS r`);
   }
 }
