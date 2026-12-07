@@ -23,6 +23,8 @@
   .btn-accent { @apply border-transparent bg-accent text-accentInk hover:opacity-90 hover:bg-accentHover; }
   .btn-danger { @apply border-late text-late; }
   .card { @apply rounded-lg border border-line bg-card; }
+  /* DS-11: every floating panel (menus, pickers, the command bar): a stronger edge and a deeper shadow, most visible in the dark theme */
+  .pop { @apply border-lineStrong shadow-pop; }
   .chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold; }
   .input { @apply w-full rounded-md border border-line bg-card px-3 py-2 text-sm; }
 }

@@ -10,6 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
 import { fmtDateTime } from '@/lib/time';
 import { QueryFallback } from '@/components/States';
+import { Switch } from '@/components/ui';
 
 /**
  * Settings, Alerts, Rules (admin only): the generic if/then alert rules (contract 0.15.242, migration 0342; item 13 of the 2026-11-27
@@ -308,10 +309,7 @@ export function AlertRules() {
             </div>
           )}
           {v.kind === 'stock_below_reorder' && (
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" data-testid="ar-draft-pr" checked={v.draft_pr} onChange={(e) => setF({ ...v, draft_pr: e.target.checked })} />
-              <span><span className="font-semibold">{t('alertRules.draft_pr')}</span><span className="block text-xs text-mute">{t('alertRules.draft_pr_help')}</span></span>
-            </label>
+            <Switch label={t('alertRules.draft_pr')} description={t('alertRules.draft_pr_help')} data-testid="ar-draft-pr" checked={v.draft_pr} onChange={(e) => setF({ ...v, draft_pr: e.target.checked })} />
           )}
           {v.kind === 'region_progress_drop' && (
             <div className="flex flex-wrap gap-3">
@@ -400,10 +398,8 @@ export function AlertRules() {
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-sm font-semibold">{t('alertRules.link')}
               <input className="input mt-1 w-64 font-normal" data-testid="ar-link" dir="ltr" placeholder="/registers/issues" value={v.link} onChange={(e) => setF({ ...v, link: e.target.value })} /></label>
-            <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="ar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('alertRules.enabled')}</label>
-            <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="ar-locked" checked={v.locked} onChange={(e) => setF({ ...v, locked: e.target.checked })} />{t('alertRules.locked')}</label>
+            <Switch label={t('alertRules.enabled')} className="mt-5" data-testid="ar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
+            <Switch label={t('alertRules.locked')} className="mt-5" data-testid="ar-locked" checked={v.locked} onChange={(e) => setF({ ...v, locked: e.target.checked })} />
           </div>
           {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">

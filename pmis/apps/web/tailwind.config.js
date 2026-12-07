@@ -12,6 +12,7 @@ export default {
         accent: v('accent'), accentHover: v('accentHover'), accentInk: v('accentInk'), accentSoft: v('accentSoft'), accentText: v('accentText'), link: v('link'),
         done: v('done'), doneBg: v('doneBg'), doneInk: v('doneInk'),
         open: v('open'), openBg: v('openBg'), openInk: v('openInk'),
+        info: v('info'), infoBg: v('infoBg'), infoInk: v('infoInk'), lineStrong: v('line-strong'),
         wait: v('wait'), waitBg: v('waitBg'), waitInk: v('waitInk'),
         late: v('late'), lateBg: v('lateBg'), lateInk: v('lateInk'), lateOn: v('lateOn'),
         ...stateColors,
@@ -21,7 +22,7 @@ export default {
       // N-015: Cairo ships 400 and 700 only. font-medium and font-semibold therefore name the weights the browser really draws (the nearest face), so no weight is faked and no 500/600 file is loaded.
       fontWeight: { medium: '400', semibold: '700' },
       borderRadius: { DEFAULT: v('radius-3'), md: v('radius-4'), lg: v('radius-6') },
-      boxShadow: { sm: v('shadow-sm'), md: v('shadow-md'), lg: v('shadow-lg') },
+      boxShadow: { sm: v('shadow-sm'), md: v('shadow-md'), lg: v('shadow-lg'), pop: v('shadow-pop') },
     },
   },
 };

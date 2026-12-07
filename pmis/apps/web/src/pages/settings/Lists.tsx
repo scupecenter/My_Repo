@@ -17,6 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { Switch } from '@/components/ui';
 
 const split = (s: string) =>
   s
@@ -364,7 +365,7 @@ export function Lists() {
                   <td className="p-2 text-end whitespace-nowrap">
                     {!mirrored(cur) && rowEd?.id === v.id && (
                       <span className="inline-flex flex-wrap items-center gap-1">
-                        <label className="text-xs"><input type="checkbox" data-testid={`lists-row-active-${v.code}`} checked={rowEd.is_active} onChange={(e) => setRowEd({ ...rowEd, is_active: e.target.checked })} /> {t("lists.active")}</label>
+                        <Switch label={t("lists.active")} data-testid={`lists-row-active-${v.code}`} checked={rowEd.is_active} onChange={(e) => setRowEd({ ...rowEd, is_active: e.target.checked })} />
                         <input className="input w-40" data-testid={`lists-row-reason-${v.code}`} aria-label={t("common.reason")} placeholder={t("common.reason")} value={rowEd.reason} onChange={(e) => setRowEd({ ...rowEd, reason: e.target.value })} />
                         <button type="button" className="btn btn-primary p-1" data-testid={`lists-row-save-${v.code}`} disabled={!rowEd.label_en.trim() || rowEd.reason.trim().length < 3} onClick={() => void saveRow(v)}>{t("common.save")}</button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-row-cancel-${v.code}`} onClick={() => setRowEd(null)}>{t("common.cancel")}</button>
@@ -728,15 +729,7 @@ function ListDialog({
     </label>
   );
   const check = (k: keyof typeof f, label: string) => (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        data-testid={`lists-in-${k}`}
-        checked={f[k] === true}
-        onChange={(e) => set(k)(e.target.checked)}
-      />
-      {label}
-    </label>
+    <Switch label={label} data-testid={`lists-in-${k}`} checked={f[k] === true} onChange={(e) => set(k)(e.target.checked)} />
   );
   return (
     <FormDialog inline

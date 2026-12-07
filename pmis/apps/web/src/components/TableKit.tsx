@@ -301,7 +301,7 @@ function HeaderMenu({ col, name, items }: { col: string; name: string; items: He
           align="end"
           sideOffset={4}
           role="menu"
-          className="card z-50 min-w-48 p-1 shadow-lg"
+          className="card z-50 min-w-48 p-1 pop"
           data-testid={`col-menu-panel-${col}`}
         >
           {items.map((i) => (
@@ -487,7 +487,7 @@ export function ColumnMenu({
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="card z-50 w-80 p-3 text-sm shadow-lg"
+          className="card z-50 w-80 p-3 text-sm pop"
           data-testid="cols-panel"
         >
           <div className="mb-2 flex items-center gap-2">
