@@ -49,6 +49,8 @@ describe('settings inheritance (P-18)', () => {
     expect(mig).not.toMatch(/GRANT (INSERT|UPDATE|DELETE) ON (TABLE )?settings_scoped/i);
     const c = (await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.settings_scoped'::regclass`)).rows[0];
     expect(c).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+    const app_role = (await db.query(`SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'`)).rowCount;
+    if (app_role) expect((await db.query(`SELECT has_table_privilege('pmis_app', 'public.settings_scoped', 'SELECT') AS r`)).rows[0].r).toBe(false);
   });
 
   it('resolves user over device over project over global over system', async () => {
