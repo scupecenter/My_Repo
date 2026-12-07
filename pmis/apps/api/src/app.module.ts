@@ -1,6 +1,7 @@
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
+import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { AnnouncementsController, MeAnnouncementsController } from './announcements/announcements.controller';
@@ -14,6 +15,8 @@ import { SearchService } from './search/search.service';
 import { AsBuiltItemsService } from './warehouse/as-built-items.service';
 import { AsBuiltItemsController, NumberSequencesController, WarehouseController } from './warehouse/warehouse.controller';
 import { WarehouseService } from './warehouse/warehouse.service';
+import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
+import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
@@ -57,6 +60,8 @@ import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
 import { StageTimesController } from './insights/stage-times.controller';
 import { StageTimesService } from './insights/stage-times.service';
+import { KnowledgeController } from './knowledge/knowledge.controller';
+import { KnowledgeService } from './knowledge/knowledge.service';
 import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationPersonalController } from './notifications/notification-personal.controller';
 import { NotificationPersonalService } from './notifications/notification-personal.service';
@@ -197,6 +202,8 @@ import { FileLimitsController } from './file-limits/file-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
+import { SigninBlockController } from './settings/signin-block.controller';
+import { SigninBlockService } from './settings/signin-block.service';
 import { SecurityLocksController } from './security/security-locks.controller';
 import { SecurityPagesController } from './security/security-pages.controller';
 import { SecurityPagesService } from './security/security-pages.service';
@@ -356,8 +363,10 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
+      WarehouseLotsController, // 3822 (own line)
       FileLimitsController, // 0.15.2771 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
@@ -374,6 +383,7 @@ GuestAccessController,
       ReportsController, ReportSharesController, // Report Center (own line: the long lines above conflict on every merge)
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
+      SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -386,6 +396,7 @@ GuestAccessController,
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       StageTimesController, // 0.15.482 (own line)
+      KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
@@ -426,7 +437,9 @@ GuestAccessController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
+      ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
+      WarehouseLotsService, // 3822 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
@@ -446,6 +459,7 @@ GuestAccessService,
       CapacityService, // main 0666 (own line, same reason)
 HealthChecks, 
       PartialCreditService, // 0.15.269 progress standards
+      SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
@@ -456,6 +470,7 @@ HealthChecks,
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       StageTimesService, // 0.15.482 (own line)
+      KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
