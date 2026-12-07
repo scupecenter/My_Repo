@@ -1,3 +1,4 @@
+-- Reconciled with 4256_chat_mentions_attachments (FT-10): one message_attachments (uploaded_by, thread_id), union rls_select, 6-arg union doors (#2003).
 -- 8056_msg_open: open internal messaging, step M1 of the 2026-12-02 communication program (owner decision D1 of 2026-12-02).
 -- Mirror: db/sql/8056_msg_open.sql (kept identical to prisma/migrations/8056_msg_open/migration.sql).
 --
@@ -142,20 +143,24 @@ ALTER TABLE public.messages DROP CONSTRAINT messages_body_check;
 ALTER TABLE public.messages
   ADD CONSTRAINT messages_body_check CHECK (char_length(body) <= 5000 AND (deleted_at IS NOT NULL OR char_length(btrim(body)) >= 1));
 
-CREATE TABLE public.message_attachments (
+-- When 4256_chat_mentions_attachments (FT-10) applied first, its message_attachments stays: same shape, uploaded_by/thread_id
+-- naming, staged rows kept. This create covers a database without it, and the alter brings thread_id to either origin.
+CREATE TABLE IF NOT EXISTS public.message_attachments (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  thread_id     UUID REFERENCES public.message_threads(id) ON DELETE CASCADE,
   message_id    UUID REFERENCES public.messages(id) ON DELETE CASCADE,   -- null while the upload waits to be sent
-  uploader_id   UUID NOT NULL REFERENCES users(id),
+  uploaded_by   UUID NOT NULL REFERENCES users(id),
   original_name TEXT NOT NULL CHECK (char_length(btrim(original_name)) BETWEEN 1 AND 300),
   ext           TEXT NOT NULL CHECK (ext ~ '^[a-z0-9]{1,10}$'),
   mime_type     TEXT NOT NULL CHECK (char_length(mime_type) BETWEEN 3 AND 120),
   size_bytes    BIGINT NOT NULL CHECK (size_bytes >= 0),
   sha256        TEXT NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
-  storage_key   TEXT NOT NULL UNIQUE,
+  storage_key   TEXT NOT NULL,
   created_at    TIMESTAMPTZ(6) NOT NULL DEFAULT now()
 );
-CREATE INDEX message_attachments_msg ON public.message_attachments (message_id) WHERE message_id IS NOT NULL;
-CREATE INDEX message_attachments_pending ON public.message_attachments (uploader_id) WHERE message_id IS NULL;
+ALTER TABLE public.message_attachments ADD COLUMN IF NOT EXISTS thread_id UUID REFERENCES public.message_threads(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS message_attachments_msg ON public.message_attachments (message_id) WHERE message_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS message_attachments_pending ON public.message_attachments (uploaded_by) WHERE message_id IS NULL;
 
 CREATE TABLE public.message_links (
   message_id   UUID NOT NULL REFERENCES public.messages(id) ON DELETE CASCADE,
@@ -218,7 +223,7 @@ BEGIN
     RAISE EXCEPTION 'the file is too large for messages' USING ERRCODE = 'check_violation'; END IF;
   IF p_sha IS NULL OR NOT (p_sha ~ '^[0-9a-f]{64}$') OR p_key IS NULL OR NOT (p_key ~ '^[A-Za-z0-9/_-]{6,200}$') THEN
     RAISE EXCEPTION 'the stored file is not valid' USING ERRCODE = 'check_violation'; END IF;
-  INSERT INTO public.message_attachments (uploader_id, original_name, ext, mime_type, size_bytes, sha256, storage_key)
+  INSERT INTO public.message_attachments (uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
   VALUES (a, btrim(p_name), p_ext, coalesce(p_mime, 'application/octet-stream'), p_size, p_sha, p_key) RETURNING id INTO aid;
   RETURN aid;
 END $$;
@@ -263,10 +268,10 @@ BEGIN
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN; END IF;
   IF array_length(p_ids, 1) > (f ->> 'max_attachments_per_message')::int THEN
     RAISE EXCEPTION 'a message carries at most % files', (f ->> 'max_attachments_per_message') USING ERRCODE = 'check_violation'; END IF;
-  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploader_id = a AND message_id IS NULL)
+  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploaded_by = a AND message_id IS NULL)
      <> array_length(p_ids, 1) THEN
     RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
-  UPDATE public.message_attachments SET message_id = p_message WHERE id = ANY (p_ids);
+  UPDATE public.message_attachments SET message_id = p_message, thread_id = (SELECT m.thread_id FROM public.messages m WHERE m.id = p_message) WHERE id = ANY (p_ids);
 END $$;
 
 DROP FUNCTION public.msg_start(uuid, text, text);
@@ -309,6 +314,58 @@ BEGIN
   UPDATE public.message_participants SET last_read_at = now() WHERE thread_id = p_thread AND user_id = a;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
+  SELECT p.user_id INTO other FROM public.message_participants p WHERE p.thread_id = p_thread AND p.user_id <> a;
+  IF other IS NOT NULL THEN
+    INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+    VALUES (other, 'in_app', 'message_received', subj, left(btrim(p_body), 140), '/messages/' || p_thread::text);
+  END IF;
+  RETURN mid;
+END $$;
+
+-- Union doors with FT-10 (4256), for the branch that carries both (#2003): mentions, attachments and record links in one send.
+-- These call msg_mentions / msg_notify_mentions from 4256; on a database without 4256 they exist but are never called.
+CREATE OR REPLACE FUNCTION msg_start(p_to uuid, p_subject text, p_body text, p_mentions uuid[], p_attachments uuid[], p_links jsonb) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.app_actor(); tid uuid; mid uuid;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.msg_can_start(a, p_to) THEN
+    RAISE EXCEPTION 'you can message your direct manager and the people who report to you' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF (p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0 AND NOT public.messaging_open())
+     OR (p_links IS NOT NULL AND jsonb_array_length(coalesce(p_links, '[]'::jsonb)) > 0 AND NOT ((public.messaging_features() ->> 'enabled')::boolean AND (public.messaging_features() ->> 'allow_record_links')::boolean)) THEN
+    RAISE EXCEPTION 'attachments and record links need open messaging' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  INSERT INTO public.message_threads (subject, created_by) VALUES (btrim(p_subject), a) RETURNING id INTO tid;
+  INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
+  INSERT INTO public.messages (thread_id, author_id, body, is_original, mention_user_ids)
+  VALUES (tid, a, p_body, true, public.msg_mentions(tid, p_mentions)) RETURNING id INTO mid;
+  PERFORM public.msg_attachments_claim(mid, p_attachments);
+  PERFORM public.msg_links_write(mid, p_links);
+  PERFORM public.msg_notify_mentions(tid, p_body, p_mentions);
+  INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+  VALUES (p_to, 'in_app', 'message_received', btrim(p_subject), left(btrim(p_body), 140), '/messages/' || tid::text);
+  RETURN tid;
+END $$;
+
+CREATE OR REPLACE FUNCTION msg_reply(p_thread uuid, p_body text, p_mentions uuid[], p_attachments uuid[], p_links jsonb) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.app_actor(); mid uuid; subj text; other uuid;
+BEGIN
+  IF a IS NULL OR NOT public.msg_is_participant(p_thread) THEN
+    RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF (p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0 AND NOT public.messaging_open())
+     OR (p_links IS NOT NULL AND jsonb_array_length(coalesce(p_links, '[]'::jsonb)) > 0 AND NOT ((public.messaging_features() ->> 'enabled')::boolean AND (public.messaging_features() ->> 'allow_record_links')::boolean)) THEN
+    RAISE EXCEPTION 'attachments and record links need open messaging' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  INSERT INTO public.messages (thread_id, author_id, body, mention_user_ids)
+  VALUES (p_thread, a, p_body, public.msg_mentions(p_thread, p_mentions)) RETURNING id INTO mid;
+  UPDATE public.message_threads SET last_message_at = now() WHERE id = p_thread RETURNING subject INTO subj;
+  UPDATE public.message_participants SET last_read_at = now() WHERE thread_id = p_thread AND user_id = a;
+  PERFORM public.msg_attachments_claim(mid, p_attachments);
+  PERFORM public.msg_links_write(mid, p_links);
+  PERFORM public.msg_notify_mentions(p_thread, p_body, p_mentions);
   SELECT p.user_id INTO other FROM public.message_participants p WHERE p.thread_id = p_thread AND p.user_id <> a;
   IF other IS NOT NULL THEN
     INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
@@ -390,7 +447,7 @@ BEGIN
     INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
   END IF;
   INSERT INTO public.messages (thread_id, author_id, body, forwarded_from) VALUES (tid, a, m.body, m.id) RETURNING id INTO mid;
-  INSERT INTO public.message_attachments (message_id, uploader_id, original_name, ext, mime_type, size_bytes, sha256, storage_key)
+  INSERT INTO public.message_attachments (message_id, uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
   SELECT mid, a, original_name, ext, mime_type, size_bytes, sha256, storage_key FROM public.message_attachments WHERE message_id = m.id;
   UPDATE public.message_threads SET last_message_at = now() WHERE id = tid;
   UPDATE public.message_participants SET last_read_at = now() WHERE thread_id = tid AND user_id = a;
@@ -460,9 +517,11 @@ ALTER TABLE public.message_links ENABLE ROW LEVEL SECURITY;        ALTER TABLE p
 ALTER TABLE public.message_versions ENABLE ROW LEVEL SECURITY;     ALTER TABLE public.message_versions FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.message_reads ENABLE ROW LEVEL SECURITY;        ALTER TABLE public.message_reads FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS rls_select ON public.message_attachments;
 CREATE POLICY rls_select ON public.message_attachments FOR SELECT USING (
   app_is_seeding()
-  OR (message_id IS NULL AND uploader_id = app_actor())
+  OR (thread_id IS NOT NULL AND public.msg_is_participant(thread_id))
+  OR (message_id IS NULL AND uploaded_by = app_actor())
   OR (message_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.messages m WHERE m.id = message_id AND public.msg_is_participant(m.thread_id))));
 CREATE POLICY rls_select ON public.message_links FOR SELECT USING (
   app_is_seeding() OR EXISTS (SELECT 1 FROM public.messages m WHERE m.id = message_id AND public.msg_is_participant(m.thread_id)));
@@ -475,6 +534,7 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['message_attachments','message_links','message_versions','message_reads'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON %I', t);
     EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
   END LOOP;
 END $$;
@@ -489,7 +549,8 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['messaging_features()','messaging_open()','messaging_features_state()','admin_set_messaging_features(jsonb,text,integer)',
     'msg_can_start(uuid,uuid)','msg_attachment_register(jsonb)','msg_links_write(uuid,jsonb)','msg_attachments_claim(uuid,uuid[])',
-    'msg_start(uuid,text,text,uuid[],jsonb)','msg_reply(uuid,text,uuid[],jsonb)','msg_edit(uuid,text)','msg_delete(uuid)','msg_forward(uuid,uuid)',
+    'msg_start(uuid,text,text,uuid[],jsonb)','msg_reply(uuid,text,uuid[],jsonb)','msg_start(uuid,text,text,uuid[],uuid[],jsonb)','msg_reply(uuid,text,uuid[],uuid[],jsonb)',
+    'msg_edit(uuid,text)','msg_delete(uuid)','msg_forward(uuid,uuid)',
     'msg_mark_read(uuid)','msg_mark_message_read(uuid)','msg_attachment_open(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -497,7 +558,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['messaging_features()','messaging_open()','messaging_features_state()','admin_set_messaging_features(jsonb,text,integer)',
       'msg_can_start(uuid,uuid)','msg_attachment_register(jsonb)',
-      'msg_start(uuid,text,text,uuid[],jsonb)','msg_reply(uuid,text,uuid[],jsonb)','msg_edit(uuid,text)','msg_delete(uuid)','msg_forward(uuid,uuid)',
+      'msg_start(uuid,text,text,uuid[],jsonb)','msg_reply(uuid,text,uuid[],jsonb)','msg_start(uuid,text,text,uuid[],uuid[],jsonb)','msg_reply(uuid,text,uuid[],uuid[],jsonb)',
+      'msg_edit(uuid,text)','msg_delete(uuid)','msg_forward(uuid,uuid)',
       'msg_mark_read(uuid)','msg_mark_message_read(uuid)','msg_attachment_open(uuid)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
