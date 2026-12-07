@@ -44,12 +44,13 @@ export const REPORTS: readonly ReportDef[] = [
   { key: 'advances_overview', register: 'financial_advances', group: 'finance', title_en: 'Financial advances', title_ar: 'السلف المالية', group_by: 'state', default_view: 'grouped' },
 ];
 
-export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find((r) => r.key === key);
+export const reportByKey = (key: unknown): ReportDef | undefined => (typeof key === 'string' ? REPORTS.find((r) => r.key === key) : undefined);
 
 /**
  * Data source catalogue (R2): every register the caller may view is also a report source, keyed `src_<register_key>`. A source report is not in this list: the service builds its
  * definition from `register_definitions` (enabled and active), reads through the same list service and grants as the register screen, and shows the register's list columns.
  */
 export const SOURCE_PREFIX = 'src_';
-export const sourceRegisterOf = (key: string): string | null => (/^src_[a-z][a-z_]{1,30}$/.test(key) ? key.slice(SOURCE_PREFIX.length) : null);
-export const isSourceKey = (key: string): boolean => sourceRegisterOf(key) !== null;
+// A report key may come from a request parameter: a repeated parameter is an array, so anything but a string is no key.
+export const sourceRegisterOf = (key: unknown): string | null => (typeof key === 'string' && /^src_[a-z][a-z_]{1,30}$/.test(key) ? key.slice(SOURCE_PREFIX.length) : null);
+export const isSourceKey = (key: unknown): boolean => sourceRegisterOf(key) !== null;
