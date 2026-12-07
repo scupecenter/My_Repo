@@ -136,6 +136,8 @@ import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
+import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
+import { InboundService } from './integrations/inbound.service';
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
 import { CurveSourceController } from './dashboard/curve-source.controller';
@@ -395,6 +397,8 @@ GuestAccessController,
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
+      InboundAdminController, // 0.15.4084 (own line)
+      InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
@@ -468,6 +472,7 @@ GuestAccessService,
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      InboundService, // 0.15.4084 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
