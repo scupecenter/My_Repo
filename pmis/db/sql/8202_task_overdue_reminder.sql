@@ -55,6 +55,62 @@ BEGIN
   END IF;
 END $$;
 
+-- 2b. alert_rule_notify gains an optional recipient list: the 8-arg body (0342, per-user rows through notify_one since 3031/ENG-24), plus p_only_users (uuid[] DEFAULT NULL). When non-null the
+-- recipients are exactly those users (still only active, not deleted, not break-glass, with locale-picked titles); when null the rule audience
+-- resolves exactly as before, so every existing 8-arg call keeps working. The holders branch of 8202 below uses it.
+-- Routing the holders through this function (instead of a direct INSERT into notifications) also keeps the web notification-title coverage
+-- guard green: the direct insert carried a caller-built title expression it flags.
+DROP FUNCTION IF EXISTS alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text);
+CREATE OR REPLACE FUNCTION alert_rule_notify(p_rule_id uuid, p_period text, p_target text, p_region integer, p_title jsonb, p_body jsonb, p_link text, p_module text, p_only_users uuid[] DEFAULT NULL) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r public.alert_rules; n integer := 0; u record;
+BEGIN
+  SELECT * INTO r FROM public.alert_rules x WHERE x.id = p_rule_id AND x.enabled;
+  IF NOT FOUND THEN RETURN 0; END IF;
+  INSERT INTO public.alert_rule_fires (rule_id, period_key, target) VALUES (p_rule_id, p_period, p_target) ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN RETURN 0; END IF;
+  FOR u IN (
+    SELECT x.user_id, CASE WHEN x.locale = 'ar' THEN 'ar' ELSE 'en' END AS loc
+    FROM (
+      -- when p_only_users is given, only those users
+      SELECT ux.id AS user_id, ux.locale FROM public.users ux
+      WHERE p_only_users IS NOT NULL AND ux.id = ANY(p_only_users)
+        AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
+      UNION
+      -- the System Admins group members
+      SELECT gm.user_id, ux.locale FROM public.group_members gm
+        JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
+        JOIN public.users ux ON ux.id = gm.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
+      WHERE p_only_users IS NULL AND r.audience ->> 'type' = 'system_admin'
+      UNION
+      -- the active users whose current assignments cover the module; an item region narrows the reach as in weekly_digest_notify
+      SELECT a.user_id, ux.locale FROM public.user_role_assignments a
+        JOIN public.users ux ON ux.id = a.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
+      WHERE p_only_users IS NULL
+        AND r.audience ->> 'type' = 'module'
+        AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+        AND (a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m WHERE m.assignment_id = a.id AND m.module_key = r.audience ->> 'module'))
+        AND (p_region IS NULL OR a.all_regions OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions y WHERE y.assignment_id = a.id AND y.region_id = p_region))
+    ) x
+  ) LOOP
+    IF public.notify_one(u.user_id, 'alert_rule', coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en'),
+                         coalesce(nullif(p_body ->> u.loc, ''), p_body ->> 'en'), p_link, NULL, NULL, p_module) IS NOT NULL THEN
+      n := n + 1;
+    END IF;
+  END LOOP;
+  RETURN n;
+END $$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text, uuid[]) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text, uuid[]) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text, uuid[]) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text, uuid[]) TO pmis_app;
+  END IF;
+END $$;
+
 -- 3. the daily evaluation
 DO $$
 DECLARE def text; ins text;
@@ -80,19 +136,11 @@ BEGIN
                   jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
                   coalesce(r.link, '/tasks/' || c.tid::text), 'sites');
         IF coalesce((r.params ->> 'holders')::boolean, true) THEN
-          INSERT INTO public.alert_rule_fires (rule_id, period_key, target) VALUES (r.id, per, 'h:' || c.tid::text) ON CONFLICT DO NOTHING;
-          IF FOUND THEN
-            INSERT INTO public.notifications (user_id, channel, kind, title, body, task_id, link, module_key)
-            SELECT DISTINCT h.uid, 'in_app'::public."NotifyChannel", 'alert_rule',
-                   CASE WHEN ux.locale = 'ar' THEN t_ar ELSE t_en END, CASE WHEN ux.locale = 'ar' THEN b_ar ELSE b_en END,
-                   c.tid, coalesce(r.link, '/tasks/' || c.tid::text), 'sites'
-            FROM (SELECT c.bic AS uid WHERE c.bic IS NOT NULL
-                  UNION
-                  SELECT e.user_id FROM public.reg_eligible_cell(c.cell, c.rid, 'sites', 'entry'::public."PermissionLevel") e WHERE c.bic IS NULL AND c.cell IS NOT NULL) h
-            JOIN public.users ux ON ux.id = h.uid AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass;
-            GET DIAGNOSTICS m := ROW_COUNT;
-            n := n + m;
-          END IF;
+          holders := CASE WHEN c.bic IS NOT NULL THEN ARRAY[c.bic]
+            ELSE coalesce((SELECT array_agg(e.user_id) FROM public.reg_eligible_cell(c.cell, c.rid, 'sites', 'entry'::public."PermissionLevel") e WHERE c.cell IS NOT NULL), '{}'::uuid[]) END;
+          n := n + public.alert_rule_notify(r.id, per, 'h:' || c.tid::text, c.rid,
+                    jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
+                    coalesce(r.link, '/tasks/' || c.tid::text), 'sites', holders);
         END IF;
       END LOOP;
     $ins$;
@@ -102,7 +150,7 @@ BEGIN
     def := regexp_replace(def, '(END IF;\s*END LOOP;\s*RETURN n;)', replace(ins, '\', '\\') || '\1');
     -- the two variables the branch needs
     IF position('DECLARE' IN def) = 0 THEN RAISE EXCEPTION 'alert_rules_run: the declare anchor was not found'; END IF;
-    def := regexp_replace(def, 'DECLARE', 'DECLARE per text; m integer;');
+    def := regexp_replace(def, 'DECLARE', 'DECLARE per text; m integer; holders uuid[];');
     EXECUTE def;
   END IF;
 END $$;
