@@ -1,8 +1,5 @@
 /**
- * Environment variables with a fallback: each `SHAM_*` variable is read
- * first; the corresponding `PMIS_*` name is also read when the `SHAM_*`
- * value is unset, so an existing install keeps working until its env file
- * is rewritten.
+ * Environment variables with a fallback: `SHAM_X` is read first, then `PMIS_X`.
  */
 export function readEnvWithFallback(
   newName: string,

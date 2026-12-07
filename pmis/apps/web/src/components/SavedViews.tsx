@@ -36,7 +36,7 @@ const withoutStamp = (f: Record<string, unknown> | undefined) => { const { [COLU
 
 /** The browser key of the old local views (before P10); they are imported to the server on first use and then removed. */
 // legacyKey KEEPS the old 'pmis.logviews.*' prefix: it imports views a user saved in this browser before P10.
-// Renaming it would strand those saved views, so it stays as it is.
+// The key stays as it is.
 export const legacyKey = (screen: string) => `pmis.logviews.${screen}`;
 
 /**

@@ -120,7 +120,7 @@ describe('session lifetime (8 h idle sliding, 12 h absolute, revoke)', () => {
     expect(row.fresh).toBe(true);
     expect(row.current_screen).toBe('/projects/legacy');
     expect((await api.call('get', '/auth/session', undefined, { 'X-Sham-Screen': '/projects/new', 'X-Pmis-Screen': '/projects/legacy' })).status).toBe(200);
-    expect((await sessionRow(api)).current_screen).toBe('/projects/new'); // the new name wins
+    expect((await sessionRow(api)).current_screen).toBe('/projects/new');
   });
 
   it('a revoked session is refused at once', async () => {

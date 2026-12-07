@@ -26,10 +26,8 @@ check_file() {
 check_hex_key() {
   local name=$1 value
   value=$(sed -n "s/^$name=//p" "$CONF_DIR/pmis.env" 2>/dev/null | head -1)
-  # PMIS_CONTEXT_KEY is also read when SHAM_CONTEXT_KEY is unset.
   if [[ -z $value && $name == SHAM_CONTEXT_KEY ]]; then
     value=$(sed -n "s/^PMIS_CONTEXT_KEY=//p" "$CONF_DIR/pmis.env" 2>/dev/null | head -1)
-    [[ -n $value ]] && echo "NOTE: PMIS_CONTEXT_KEY is deprecated; use SHAM_CONTEXT_KEY instead."
   fi
   if [[ -z $value ]]; then bad "$name is missing from $CONF_DIR/pmis.env"
   elif [[ $value =~ ^[0-9a-fA-F]{64}$ ]]; then ok "$name present (64 hex)"
