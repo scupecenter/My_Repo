@@ -364,6 +364,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Report public link (1872).** `ReportSharesService.create` runs the report as the caller (`ReportsService.run`: grants, regions, row rules), saves the figures in `report_shares` with the hash of a random secret and an expiry. `GET /public/reports/{token}` (public, rate limited) reads only that saved snapshot through `report_share_open`; it answers 404 for a wrong, revoked or expired secret and while the switch `reports.public_share` is OFF (default). Making a link is an `ExportAction`, so the export lock applies. No live data, no permission change.
 **Inbox triage (0945, UX-2).** No new table and no new link: the section `triage` {keys, later, group} of the setting `ui.features` sets the Inbox keys, the Later preset and the default grouping; Done calls `POST /notifications/{id}/read` and Later `POST /notifications/{id}/snooze`, both unchanged.
+**My Work bulk actions (UX-2).** No new table or link: ticked tasks call `POST /tasks/{id}/{claim|release|start|submit}`, `PATCH /tasks/{id}` and `POST /tasks/reassign` one by one; the confirmation limit is `ui.features` triage.bulk_confirm.
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 
