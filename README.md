@@ -112,7 +112,7 @@ Prerequisites: Node.js 24 and PostgreSQL 16.
 # API (from the repository root)
 cd pmis/apps/api && npm ci
 export TEST_PG_ADMIN_URL=postgresql://postgres:<password>@127.0.0.1:5432/postgres
-export TEST_PG_APP_PASSWORD=<pmis_app-password>
+export TEST_PG_APP_PASSWORD=<sham_app-password>
 npm run typecheck && npm run lint && npm run build && npm test
 
 # Web (runs against an in-browser mock layer; no API needed)

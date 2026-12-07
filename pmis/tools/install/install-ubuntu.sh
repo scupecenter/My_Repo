@@ -447,6 +447,15 @@ systemctl restart postgresql@16-main
 
 if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'") == 1 ]]; then
   printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
+elif [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") == 1 ]]; then
+  # Live update: the old role still holds every grant, so rename it instead
+  # of creating an empty sham_app. The rename keeps the role OID, hence
+  # every grant and object owner, and migration 8853 then only adds the
+  # NOLOGIN pmis_app alias. The ALTER below resets the password (the
+  # rename alone would carry the old one over).
+  printf 'ALTER ROLE pmis_app RENAME TO sham_app;\n' | psql_su >/dev/null
+  echo "Role pmis_app renamed to sham_app."
+  printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
 else
   printf 'CREATE ROLE sham_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
   echo "Role sham_app created."

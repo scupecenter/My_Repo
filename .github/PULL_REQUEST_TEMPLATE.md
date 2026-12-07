@@ -6,7 +6,7 @@
 - [ ] Contract first: `pmis/contracts/openapi.yaml` updated (Versions list and version line), `npm run gen:api` leaves no diff
 - [ ] Tests added or updated; API and web checks pass locally
 - [ ] Migration (if any): additive, number unique on `main` and in open pull requests, mirror in `pmis/db/sql` with the same number and name and byte-identical (checked by `pmis/tools/checks/check-mirrors.sh`)
-- [ ] New table (if any): `data_reset_plan` decision, `pmis_reset_owner` grants, row in `pmis/docs/ops/data-reset.md`
+- [ ] New table (if any): `data_reset_plan` decision, `sham_reset_owner` grants, row in `pmis/docs/ops/data-reset.md`
 - [ ] No accumulating SQL function rebuilt from an old body (patched, or carries every earlier part)
 - [ ] A migration that changes an existing SQL function patches its stored text, anchored on a marker: `pg_get_functiondef(...)` then `replace()` or `regexp_replace()`, skipped when the change is already there (idempotent), and it raises an error when the anchor is missing. It never uses `CREATE OR REPLACE` with a copy of an old body (example: `0380_invoices_relation`)
 - [ ] Migration replay: the API job of CI applies every migration, in order, to an empty database (`pmis/apps/api/test/global-setup.ts`). It is green, and the migration also runs on a copy of real data when it rewrites rows
