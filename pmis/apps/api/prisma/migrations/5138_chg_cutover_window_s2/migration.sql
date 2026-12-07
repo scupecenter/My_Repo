@@ -57,3 +57,7 @@ END $$;
 -- sla_s2_from_change is SECURITY DEFINER and is called only from sla_task_close (also definer): no PUBLIC execute, the app role keeps it.
 REVOKE ALL ON FUNCTION sla_s2_from_change(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sla_s2_from_change(uuid) TO pmis_app;
+
+-- The new sla_task_close wrapper is SECURITY DEFINER too: no PUBLIC execute, the app role keeps it.
+REVOKE ALL ON FUNCTION sla_task_close(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sla_task_close(uuid) TO pmis_app;
