@@ -47,7 +47,7 @@ function UiToggle({ card }: { card: MarketplaceCard }) {
   const q = useUiFeaturesSetting();
   const save = useSaveUiFeatures();
   const section = card.key.slice('ui:'.length);
-  const cur = q.data?.sections?.[section] as Record<string, unknown> | undefined;
+  const cur = (q.data?.sections as unknown as Record<string, Record<string, unknown> | undefined> | undefined)?.[section];
   if (!q.data || typeof cur?.enabled !== 'boolean') return null; // a section without an on/off flag is changed on its own screen only
   return (
     <Toggle card={card} verb={t(card.state === 'on' ? 'marketplace.turn_off' : 'marketplace.turn_on')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}

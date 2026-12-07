@@ -156,7 +156,14 @@ export class MarketplaceService {
 
   /** GET /settings/marketplace */
   async get(): Promise<{ cards: MarketplaceCard[]; counts: { total: number; on: number; off: number; restricted: number }; external_suspended: ExternalSuspended }> {
-    await this.access.requireAdmin('admin.settings', 'view');
+    // The read needs View on admin.settings; a settings editor may view too (N-050: edit implies view for settings reads,
+    // as app_may_view_security_settings does for the security pages). The catalogue is global, so a region-limited delegation
+    // does not count: the same global test library.service and team-scope-match apply (is_admin AND region filter IS NULL).
+    const gate = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT (
+      (app_actor_is_admin('admin.settings', 'view'::"PermissionAction") AND app_actor_region_filter('admin.settings', 'view'::"PermissionAction") IS NULL)
+      OR (app_actor_is_admin('admin.settings', 'edit'::"PermissionAction") AND app_actor_region_filter('admin.settings', 'edit'::"PermissionAction") IS NULL)
+    ) AS ok`;
+    if (!gate[0]?.ok) throw new ProblemException(403, 'action_forbidden', { detail: 'You need view on admin.settings.' });
     const settingsEdit = await this.access.isAdmin('admin.settings', 'edit');
     const fieldsEdit = await this.access.isAdmin('fields', 'edit');
     const sysAdmin = await this.access.isSystemAdmin();
