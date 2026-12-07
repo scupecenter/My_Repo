@@ -1,8 +1,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { loadPref, savePref } from '@/lib/localPref';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
-import type { ColDef } from '@/lib/tablePrefs';
+import { MAX_GROUP_LEVELS, type ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
@@ -86,27 +85,38 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const byId = useMemo(() => new Map(cols.map((c) => [c.id, c])), [cols]);
   const needle = server ? '' : q.trim().toLowerCase();
   const shown = useMemo(() => (needle ? rows.filter((r) => cols.some((c) => !c.action && c.text(r).toLowerCase().includes(needle))) : rows), [rows, cols, needle]);
-  // TA-2: group by one column (kept per screen on this device), each group collapsible with its count and the sum of the numeric columns
-  const gKey = `tbl-group:${screen}`;
-  const [groupId, setGroupId] = useState<string>(() => loadPref<string>(gKey, ''));
+  // TA-2: group by up to three columns, outer level first (kept with the table's prefs, so a saved view keeps it), each group collapsible with its count and the sum of the numeric columns
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
-  const groupCol = cols.find((c) => c.id === groupId && !c.action);
-  const pickGroup = (id: string) => { setGroupId(id); setFolded(new Set()); savePref(gKey, id); };
+  const groupCols = useMemo(() => tbl.group.map((id) => cols.find((c) => c.id === id && !c.action)).filter((c): c is StdCol<T> => !!c), [tbl.group, cols]);
+  const setGroupLevel = (level: number, id: string) => {
+    const cur = groupCols.map((c) => c.id);
+    const next = id ? [...cur.slice(0, level), id, ...cur.slice(level + 1).filter((x) => x !== id)] : cur.slice(0, level);
+    setFolded(new Set());
+    tbl.setGroup(next.filter((x, i) => next.indexOf(x) === i));
+  };
+  type GNode = { path: string[]; name: string; rows: T[]; kids: GNode[] | null };
   const groups = useMemo(() => {
-    if (!groupCol) return null;
-    const m = new Map<string, T[]>();
-    for (const r of shown) { const k = groupCol.text(r).trim(); m.set(k, [...(m.get(k) ?? []), r]); }
-    return [...m.entries()];
-  }, [shown, groupCol]);
+    if (!groupCols.length) return null;
+    const build = (list: T[], depth: number, parent: string[]): GNode[] => {
+      const m = new Map<string, T[]>();
+      for (const r of list) { const k = groupCols[depth].text(r).trim(); const a = m.get(k); if (a) a.push(r); else m.set(k, [r]); }
+      return [...m.entries()].map(([name, rows]) => ({ path: [...parent, name], name, rows, kids: depth + 1 < groupCols.length ? build(rows, depth + 1, [...parent, name]) : null }));
+    };
+    return build(shown, 0, []);
+  }, [shown, groupCols]);
   const groupable = cols.filter((c) => !c.action);
   const groupMenu = (
-    <label className="flex items-center gap-1 text-xs text-mute" title={t('tstd.group_hint')}>
-      <span>{t('tstd.group_by')}</span>
-      <select className="input w-auto py-1" data-testid={`${testid}-group`} aria-label={t('tstd.group_by')} value={groupCol ? groupCol.id : ''} onChange={(e) => pickGroup(e.target.value)}>
-        <option value="">{t('tstd.group_none')}</option>
-        {groupable.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-      </select>
-    </label>
+    <span className="flex items-center gap-1 text-xs text-mute" title={t('tstd.group_hint')}>
+      {[...groupCols, undefined].slice(0, MAX_GROUP_LEVELS).map((gc, level) => (
+        <label key={level} className="flex items-center gap-1">
+          <span>{level === 0 ? t('tstd.group_by') : t('tstd.group_then')}</span>
+          <select className="input w-auto py-1" data-testid={level === 0 ? `${testid}-group` : `${testid}-group-${level + 1}`} aria-label={level === 0 ? t('tstd.group_by') : t('tstd.group_then')} value={gc ? gc.id : ''} onChange={(e) => setGroupLevel(level, e.target.value)}>
+            <option value="">{level === 0 ? t('tstd.group_none') : t('tstd.group_no_more')}</option>
+            {groupable.filter((c) => c.id === gc?.id || !groupCols.some((x) => x.id === c.id)).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </label>
+      ))}
+    </span>
   );
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
@@ -123,30 +133,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       exporter={<ExportCsvButton testid={`${testid}-export`} name={exportName} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} />}
       more={more} />
   );
-  if (error) return <>{bar}<ErrorState onRetry={onRetry} /></>;
-  if (loading) return <>{bar}<LoadingSkeleton /></>;
-  return (
-    <div data-testid={testid}>
-      {bar}
-      {children}
-      <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
-        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
-        <div role="rowgroup" data-testid={`${testid}-body`}>
-          {(groups ?? [['', shown] as [string, T[]]]).map(([g, list]) => {
-            const isFolded = !!groups && folded.has(g);
-            return (
-            <Fragment key={`g:${g}`}>
-            {groups && (
-              <div role="row" data-testid={`${testid}-group-${g}`} className="flex items-center gap-2 border-b border-line bg-card2 px-2 py-1 text-sm font-medium" style={{ minWidth: totalWidth(tbl.cols, false) }}>
-                <button type="button" className="flex items-center gap-1" aria-expanded={!isFolded} data-testid={`${testid}-group-toggle-${g}`} onClick={() => setFolded((f) => { const n = new Set(f); if (n.has(g)) n.delete(g); else n.add(g); return n; })}>
-                  <span aria-hidden>{isFolded ? (document.dir === 'rtl' ? '◂' : '▸') : '▾'}</span>
-                  <span dir="auto">{g || t('tstd.group_blank')}</span>
-                </button>
-                <span className="chip" data-testid={`${testid}-group-count-${g}`}>{list.length}</span>
-                {cols.filter((c) => c.num && tbl.cols.some((v) => v.id === c.id)).map((c) => <span key={c.id} className="text-xs text-mute">{c.label}: <span className="mono">{list.reduce((a, r) => a + (c.num?.(r) ?? 0), 0)}</span></span>)}
-              </div>
-            )}
-            {!isFolded && list.map((r) => {
+  const rowNode = (r: T) => {
             const id = rowId(r), on = id === activeId;
             return (
               <Fragment key={id}>
@@ -162,10 +149,33 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
               {rowExpand?.(r)}
               </Fragment>
             );
-          })}
-            </Fragment>
-            );
-          })}
+  };
+  const renderGroups = (nodes: GNode[], depth: number): ReactNode => nodes.map((n) => {
+    const g = n.path.join('/'), isFolded = folded.has(g);
+    return (
+      <Fragment key={`g:${g}`}>
+        <div role="row" data-testid={`${testid}-group-${g}`} data-depth={depth} className="flex items-center gap-2 border-b border-line bg-card2 px-2 py-1 text-sm font-medium" style={{ minWidth: totalWidth(tbl.cols, false), paddingInlineStart: `${0.5 + depth * 1.25}rem` }}>
+          <button type="button" className="flex items-center gap-1" aria-expanded={!isFolded} data-testid={`${testid}-group-toggle-${g}`} onClick={() => setFolded((f) => { const x = new Set(f); if (x.has(g)) x.delete(g); else x.add(g); return x; })}>
+            <span aria-hidden>{isFolded ? (document.dir === 'rtl' ? '◂' : '▸') : '▾'}</span>
+            <span dir="auto">{n.name || t('tstd.group_blank')}</span>
+          </button>
+          <span className="chip" data-testid={`${testid}-group-count-${g}`}>{n.rows.length}</span>
+          {cols.filter((c) => c.num && tbl.cols.some((v) => v.id === c.id)).map((c) => <span key={c.id} className="text-xs text-mute">{c.label}: <span className="mono">{n.rows.reduce((a, r) => a + (c.num?.(r) ?? 0), 0)}</span></span>)}
+        </div>
+        {!isFolded && (n.kids ? renderGroups(n.kids, depth + 1) : n.rows.map(rowNode))}
+      </Fragment>
+    );
+  });
+  if (error) return <>{bar}<ErrorState onRetry={onRetry} /></>;
+  if (loading) return <>{bar}<LoadingSkeleton /></>;
+  return (
+    <div data-testid={testid}>
+      {bar}
+      {children}
+      <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
+        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
+        <div role="rowgroup" data-testid={`${testid}-body`}>
+          {groups ? renderGroups(groups, 0) : shown.map(rowNode)}
         </div>
       </div>
       {!shown.length && <EmptyState title={empty ?? t('tstd.empty')} testid={`${testid}-empty`} />}
