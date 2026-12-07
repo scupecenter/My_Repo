@@ -17,6 +17,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime, fmtTime } from '@/lib/time';
+import { insertMention, mentionQuery, splitMentions } from '@/lib/x';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -243,8 +244,8 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
           </div>
         </div>
       ) : (
-        /* Plain text only: line breaks kept, nothing is rendered as HTML. */
-        <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={`${testid}-body`}>{m.body}</div>
+        /* Plain text only: line breaks kept, nothing is rendered as HTML. @1234 tokens show as chips (FT-10). */
+        <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={`${testid}-body`}>{splitMentions(m.body).map((p, i) => (p.token ? <span key={i} className="chip mono mx-0.5 bg-openBg text-openInk" data-testid="mention-token">{p.text}</span> : <span key={i}>{p.text}</span>))}</div>
       )}
       {err && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`${testid}-error`}>{errText(err, t)}</p>}
       {!m.deleted && <AttachmentChips atts={m.attachments ?? []} testid={testid} />}
@@ -260,6 +261,17 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
       {seenAt && <p className="mt-1 text-end text-xs text-mute" data-testid="thread-seen">{t('messages.seen', { when: fmtTime(seenAt, i18n.language) })}</p>}
       {forwarding && <ForwardDialog messageId={m.id} onClose={() => setForwarding(false)} onDone={onForwarded} />}
     </article>
+  );
+}
+
+/** FT-10: the `@` suggestion for the one other person of a 1:1 thread (or the chosen recipient). */
+function MentionSuggest({ text, other, onPick }: { text: string; other: { id: string; display_name: string; employee_id: string | null } | undefined; onPick: (next: string) => void }) {
+  const q = mentionQuery(text);
+  if (q === null || !other?.employee_id || !other.employee_id.startsWith(q)) return null;
+  return (
+    <button type="button" className="btn px-2 py-1 text-xs" data-testid="mention-suggest" onClick={() => onPick(insertMention(text, other.employee_id!))}>
+      {other.display_name} (@{other.employee_id})
+    </button>
   );
 }
 
@@ -306,6 +318,8 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
+        <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-2"><MentionSuggest text={body} other={th.participants.find((p) => p.id !== author.id)} onPick={setBody} /></div>
         {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="reply" features={features} />}
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
         <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
@@ -358,6 +372,8 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
       <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-message-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
       <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-message-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      <p className="mt-1 text-xs text-mute" data-testid="new-message-mention-hint">{t('messages.mention_hint')}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-2"><MentionSuggest text={body} other={anyone ? picked[0] : options.find((o) => o.id === target)} onPick={setBody} /></div>
       {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-message" features={fx} />}
     </FormDialog>
   );

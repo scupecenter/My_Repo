@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4256 (2026-12-05): FT-10, @mentions in Connect Chat (migration 8082, mirror `db/sql/8082_chat_mentions.sql`; plan `docs/plans/2026-12-05-ft10-chat-mentions-attachments.md`). Additive. A message carries `mentions` (user refs); start and reply accept `mention_user_ids` (at most 20) and `@1234` tokens in the body resolve the same way, to the thread participants only. Attachments are the 0.15.2100 ones.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -1817,6 +1818,7 @@ paths:
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
                 attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid }, description: '0.15.2100: pending uploads of the sender, claimed by this message (open messaging only).' }
+                mention_user_ids: { type: array, maxItems: 20, description: '0.15.4256: explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
                 links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.2100: record chips (open messaging only).' }
       responses:
         '201':
@@ -1862,6 +1864,7 @@ paths:
               properties:
                 body: { type: string, minLength: 1, maxLength: 5000 }
                 attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid }, description: '0.15.2100: pending uploads of the sender, claimed by this message (open messaging only).' }
+                mention_user_ids: { type: array, maxItems: 20, description: '0.15.4256: explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
                 links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.2100: record chips (open messaging only).' }
       responses:
         '201':
@@ -30589,6 +30592,7 @@ components:
         forwarded_from: { type: [string, 'null'], format: uuid, description: '0.15.2100: the message this one forwards.' }
         attachments: { type: array, items: { $ref: '#/components/schemas/MessageAttachment' }, description: '0.15.2100.' }
         links: { type: array, items: { $ref: '#/components/schemas/MessageLink' }, description: '0.15.2100.' }
+        mentions: { type: array, items: { $ref: '#/components/schemas/UserRef' }, description: '0.15.4256: the participants this message mentions.' }
         read_by: { type: array, items: { $ref: '#/components/schemas/MessageRead' }, description: '0.15.2100; only when the show_read_state option is on.' }
     MessagingFeatures:
       type: object

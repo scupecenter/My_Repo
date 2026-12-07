@@ -2450,6 +2450,7 @@
     "subject": "Subject",
     "body": "Message",
     "no_contacts": "You have no manager set and nobody reports to you yet, so there is nobody to write to. Ask an administrator to set your manager.",
+    "mention_hint": "Type @ followed by the 4-digit employee number to mention the other person.",
     "attach": "Attach a file",
     "attach_hint": "The file is scanned before anyone can open it.",
     "attachments": "Attachments",

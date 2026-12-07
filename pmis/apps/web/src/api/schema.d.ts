@@ -21373,6 +21373,8 @@ export interface components {
             attachments?: components["schemas"]["MessageAttachment"][];
             /** @description 0.15.2100. */
             links?: components["schemas"]["MessageLink"][];
+            /** @description 0.15.4256: the participants this message mentions. */
+            mentions?: components["schemas"]["UserRef"][];
             /** @description 0.15.2100; only when the show_read_state option is on. */
             read_by?: components["schemas"]["MessageRead"][];
         };
@@ -33552,6 +33554,8 @@ export interface operations {
                     body: string;
                     /** @description 0.15.2100: pending uploads of the sender, claimed by this message (open messaging only). */
                     attachment_ids?: string[];
+                    /** @description 0.15.4256: explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept. */
+                    mention_user_ids?: string[];
                     /** @description 0.15.2100: record chips (open messaging only). */
                     links?: components["schemas"]["MessageLinkInput"][];
                 };
@@ -33611,6 +33615,8 @@ export interface operations {
                     body: string;
                     /** @description 0.15.2100: pending uploads of the sender, claimed by this message (open messaging only). */
                     attachment_ids?: string[];
+                    /** @description 0.15.4256: explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept. */
+                    mention_user_ids?: string[];
                     /** @description 0.15.2100: record chips (open messaging only). */
                     links?: components["schemas"]["MessageLinkInput"][];
                 };

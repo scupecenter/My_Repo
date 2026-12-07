@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
+import { resolveMentions } from '../common/mentions';
 import { problems } from '../common/problem';
 import { boolParam, oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -24,6 +25,7 @@ const linkSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('record'), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
 ]);
 const extrasSchema = {
+  mention_user_ids: z.array(z.guid()).max(20).optional(),
   attachment_ids: z.array(z.guid()).max(10).optional(),
   links: z.array(linkSchema).max(10).optional(),
 };
@@ -54,6 +56,7 @@ export interface MessageItemDto {
   edited_at: Date | null;
   deleted: boolean;
   forwarded_from: string | null;
+  mentions: UserRef[];
   attachments: MessageAttachmentDto[];
   links: MessageLinkDto[];
   read_by: MessageReadDto[];
@@ -192,6 +195,9 @@ export class MessagesService {
     const atts = await this.db.tx.$queryRaw<{ message_id: string; id: string; original_name: string; ext: string; mime_type: string; size_bytes: bigint }[]>`
       SELECT a.message_id::text, a.id::text, a.original_name, a.ext, a.mime_type, a.size_bytes FROM message_attachments a
       JOIN messages m ON m.id = a.message_id WHERE m.thread_id = ${id}::uuid ORDER BY a.created_at, a.id::text`;
+    const mentioned = await this.db.tx.$queryRaw<{ mid: string; uid: string; name: string; emp: string | null }[]>`
+      SELECT m.id::text AS mid, u.id::text AS uid, u.display_name AS name, trim(u.employee_id) AS emp
+      FROM messages m JOIN users u ON u.id = ANY (m.mention_user_ids) WHERE m.thread_id = ${id}::uuid ORDER BY u.display_name, u.id::text`;
     const lnks = await this.db.tx.$queryRaw<{ message_id: string; link_kind: 'site' | 'register' | 'record'; site_id: string | null; register_key: string | null; entity_id: string | null; label: string }[]>`
       SELECT l.message_id::text, l.link_kind, l.site_id::text, l.register_key, l.entity_id, l.label FROM message_links l
       JOIN messages m ON m.id = l.message_id WHERE m.thread_id = ${id}::uuid ORDER BY l.position`;
@@ -209,6 +215,7 @@ export class MessagesService {
       edited_at: m.deleted_at ? null : m.edited_at,
       deleted: m.deleted_at !== null,
       forwarded_from: m.forwarded_from,
+      mentions: m.deleted_at ? [] : mentioned.filter((x) => x.mid === m.id).map((x) => ref(x.uid, x.name, x.emp)),
       attachments: atts.filter((a) => a.message_id === m.id && m.deleted_at === null).map((a) => ({ id: a.id, original_name: a.original_name, ext: a.ext, mime_type: a.mime_type, size_bytes: Number(a.size_bytes) })),
       links: lnks.filter((l) => l.message_id === m.id).map((l): MessageLinkDto => (l.link_kind === 'site'
         ? { kind: 'site', label: l.label, site_id: l.site_id ?? undefined }
@@ -235,12 +242,22 @@ export class MessagesService {
     return t;
   }
 
+  /** FT-10: @1234 tokens in the text plus explicit ids, resolved to the thread's participants and written by msg_mentions_apply (migration 8082). */
+  private async applyMentions(messageId: string | undefined, body: string, ids: string[] | undefined): Promise<void> {
+    if (!messageId) return;
+    const mentions = await resolveMentions(this.db.tx, body, ids);
+    if (mentions.length === 0) return;
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_mentions_apply(${messageId}::uuid, ${mentions}::uuid[])`);
+  }
+
   async start(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(startSchema, raw);
     // msg_start refuses with insufficient_privilege (403 action_forbidden) when the person is not one of my contacts.
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_start(${b.to_user_id}::uuid, ${b.subject}::text, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+      const first = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM messages WHERE thread_id = ${rows[0]!.id}::uuid AND is_original`);
+      await this.applyMentions(first[0]?.id, b.body, b.mention_user_ids);
       return this.get(auth, rows[0]!.id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -251,8 +268,9 @@ export class MessagesService {
     const b = parse(replySchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
     try {
-      await this.db.tx.$executeRaw(
-        Prisma.sql`SELECT msg_reply(${id}::uuid, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)`);
+      const sent = await this.db.tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT msg_reply(${id}::uuid, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+      await this.applyMentions(sent[0]?.id, b.body, b.mention_user_ids);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
