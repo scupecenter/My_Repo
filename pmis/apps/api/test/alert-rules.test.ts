@@ -249,6 +249,41 @@ describe('alert rules (0342)', () => {
     expect(await targetFires(r2.rows[0].j.id, 'exp:2031-04-10', soon)).toBe(0);
     await db.query('ROLLBACK');
   });
+
+  it('company_doc_expiry repeat_weekly (8855) re-fires an expired document once per full week, never before expiry, and is off by default', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await fails(() => save(rule(`${PREFIX}-cw1`, { kind: 'company_doc_expiry', params: { repeat_weekly: 'yes' } }), 'bad'), /repeat_weekly/);
+    await fails(() => save(rule(`${PREFIX}-cw2`, { kind: 'company_doc_expiry', params: { repeat: true } }), 'bad'), /params/);
+    const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor'::"ExternalPartyType", true) RETURNING id`, [`CW ${PREFIX}`])).rows[0].id as string;
+    const doc = async (type: string, exp: string) => (await db.query(`INSERT INTO company_documents (party_id, type_code, expires_on) VALUES ($1, $2, $3::date) RETURNING id`, [party, type, exp])).rows[0].id as string;
+    const expired = await doc('safety', '2031-03-01');
+    const soon = await doc('insurance', '2031-04-10');
+    const renewedOld = await doc('iso', '2031-03-02');
+    await doc('iso', '2032-04-05');
+    const weekly = (await save(rule(`${PREFIX}-cw`, { kind: 'company_doc_expiry', params: { repeat_weekly: true } }), 'weekly rule')).rows[0].j.id as string;
+    const once = (await save(rule(`${PREFIX}-co`, { kind: 'company_doc_expiry', params: {} }), 'default rule')).rows[0].j.id as string;
+    const fires = async (rid: string, did: string) => Number((await db.query(`SELECT count(*) AS n FROM alert_rule_fires WHERE rule_id = $1 AND target = $2`, [rid, did])).rows[0].n);
+    await db.query(`SELECT alert_rules_run('2031-03-05'::date)`);     // 4 days past expiry: the first fire only
+    expect(await fires(weekly, expired)).toBe(1);
+    await db.query(`SELECT alert_rules_run('2031-03-07'::date)`);     // still the first week
+    expect(await fires(weekly, expired)).toBe(1);
+    await db.query(`SELECT alert_rules_run('2031-03-08'::date)`);     // 7 days past: week 1
+    expect(await targetFires(weekly, 'exp:2031-03-01:w1', expired)).toBe(1);
+    await db.query(`SELECT alert_rules_run('2031-03-09'::date)`);     // same week, no repeat
+    expect(await fires(weekly, expired)).toBe(2);
+    await db.query(`SELECT alert_rules_run('2031-03-15'::date)`);     // 14 days past: week 2
+    expect(await targetFires(weekly, 'exp:2031-03-01:w2', expired)).toBe(1);
+    expect(await fires(weekly, expired)).toBe(3);
+    // not yet expired: one fire, nothing repeats; a renewed document never fires
+    expect(await fires(weekly, soon)).toBe(1);
+    expect(await fires(weekly, renewedOld)).toBe(0);
+    // the default rule keeps one fire per document and expiry date
+    expect(await fires(once, expired)).toBe(1);
+    expect(await targetFires(once, 'exp:2031-03-01', expired)).toBe(1);
+    await db.query('ROLLBACK');
+  });
 });
 
 describe('link_empty alert rule (1083)', () => {

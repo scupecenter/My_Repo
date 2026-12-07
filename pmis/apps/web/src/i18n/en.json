@@ -11216,6 +11216,8 @@
     "doc_type": "Document type code",
     "any_doc_type": "Any type",
     "days_type_lead": "Lead days of the type",
+    "repeat_weekly": "Repeat weekly while expired",
+    "repeat_weekly_hint": "Fires again every 7 days after the expiry date until the document is renewed. Off: one notice per document and expiry date.",
     "any_link": "Any link",
     "field_code": "Field",
     "kind_region_progress_drop": "Region progress drops",
