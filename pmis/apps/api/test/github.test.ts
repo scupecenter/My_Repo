@@ -90,7 +90,7 @@ describe('github inbound (4263)', () => {
     expect((await api.call('post', '/settings/integrations/github/repos', { full_name: 'bad name', webhook_secret: SECRET, reason: 'github test' })).status).toBe(422);
   });
 
-  it('a signed PR-opened links the task; a redelivery is a duplicate; a bad signature is 401', async () => {
+  it('a signed PR-opened links the task; a redelivery is a duplicate; a bad signature is 200 ignored (REP1-P-M4)', async () => {
     const { api } = await adminApi(app, db);
     const { taskId } = await makeTaskAndRecord('ZZ-GH-1');
     const payload = prPayload({ pull_request: { number: 42, title: 'Wire the meter', body: `Implements task:${taskId}`, state: 'open', merged: false, html_url: `https://github.com/${REPO}/pull/42` } });
@@ -127,10 +127,17 @@ describe('github inbound (4263)', () => {
     expect(dup2.body.note).toBe('duplicate delivery');
     expect(((await api.call('get', `/integrations/github/links?task_id=${taskId}`)).body.items as unknown[])).toHaveLength(1);
 
-    expect((await signed('pull_request', payload, 'wrong-secret-0123456789')).status).toBe(401);
-    expect((await signed('pull_request', payload, null)).status).toBe(401);
+    // REP1-P-M4: a bad or missing signature answers the same 200 "ignored" as an unknown repository, so the
+    // endpoint never confirms whether a repository is configured; nothing is recorded or dispatched.
+    const bad = await signed('pull_request', payload, 'wrong-secret-0123456789');
+    expect(bad.status).toBe(200);
+    expect(bad.body.note).toBe('ignored');
+    const missing = await signed('pull_request', payload, null);
+    expect(missing.status).toBe(200);
+    expect(missing.body.note).toBe('ignored');
     expect((await signed('pull_request', { ...payload, repository: { full_name: 'unknown/repo' } })).status).toBe(200);
     expect((await signed('ping', { repository: { full_name: REPO }, zen: 'hello' })).status).toBe(200);
+    expect(((await api.call('get', `/integrations/github/links?task_id=${taskId}`)).body.items as unknown[])).toHaveLength(1);
   });
 
   it('a merged PR, a CI failure then a CI success, and a record reference', async () => {

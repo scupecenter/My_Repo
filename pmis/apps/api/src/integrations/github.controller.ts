@@ -11,7 +11,8 @@ export class GithubController {
 
   /**
    * The webhook (no session). GitHub signs every delivery with the repository's secret; unknown or inactive
-   * repositories answer 200 "ignored", a known repository with a bad signature answers 401.
+   * repositories answer 200 "ignored", and a known repository with a bad or missing signature answers the same
+   * 200 "ignored" (REP1-P-M4), so the endpoint never confirms whether a repository is configured.
    */
   @Public()
   @Post('webhook')

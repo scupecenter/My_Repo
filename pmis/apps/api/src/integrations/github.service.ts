@@ -172,8 +172,10 @@ export class GithubService {
   /**
    * POST /integrations/github/webhook (no session). Unknown or inactive repositories answer 200 "ignored" — the same
    * answer whatever the signature is, so the endpoint never confirms whether a repository is configured; a known
-   * repository with a bad or missing signature answers 401. Every other failure after verification is a 200 with a note: GitHub
-   * retries 5xx deliveries, and a redelivery of a handled event is a duplicate, not an error.
+   * repository with a bad or missing signature answers the same 200 "ignored" (REP1-P-M4: the 401 it used to
+   * answer let anyone probe which repositories are configured). The mismatch is logged server-side and nothing is
+   * recorded or dispatched. Every other failure after verification is a 200 with a note: GitHub retries 5xx
+   * deliveries, and a redelivery of a handled event is a duplicate, not an error.
    */
   async handleWebhook(event: string, delivery: string, signature: string | undefined, rawBody: Buffer | undefined, body: Record<string, unknown>, ip: string | null): Promise<Json> {
     const wait = await this.limiter.hit(`github-webhook:ip:${ip ?? 'unknown'}`, WEBHOOK_LIMIT_PER_IP, WEBHOOK_WINDOW_MS);
@@ -191,8 +193,10 @@ export class GithubService {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored webhook secret cannot be read.' });
     }
     if (!this.verifySignature(secret, rawBody, signature)) {
+      // REP1-P-M4: no repo-existence oracle. A bad or missing signature answers the same 200 "ignored" as an
+      // unknown repository; the mismatch is logged server-side and nothing is recorded or dispatched.
       this.log.warn('github webhook signature mismatch');
-      throw problems.unauthenticated('The webhook signature is not valid.');
+      return { ok: true, note: 'ignored' };
     }
     const pr = (body.pull_request ?? body.check_run ?? body.check_suite ?? body.workflow_run) as Record<string, unknown> | undefined;
     const prNumber = typeof pr?.number === 'number' ? pr.number : typeof (body as Record<string, unknown>).number === 'number' ? ((body as Record<string, unknown>).number as number) : null;
