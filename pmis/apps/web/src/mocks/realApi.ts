@@ -1077,6 +1077,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // Report2 9110 (apps/api: settings/automation-health, settings/automation-channels): automation channels off switch, delivery retry, audit fallback replay and health.
+  ['get', '/settings/automation/audit-fallback'],
+  ['get', '/settings/automation/channels'],
+  ['get', '/settings/automation/health'],
+  ['post', '/settings/automation/audit-fallback/:x/replay'],
+  ['post', '/settings/automation/delivery-retry'],
+  ['put', '/settings/automation/channels'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
