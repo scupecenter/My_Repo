@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import type { DashboardOps } from "@/api/dashboard";
+import { useAlertsStrip, type DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { CountUp } from "@/components/CountUp";
 
@@ -10,10 +10,11 @@ type Tile = { key: string; label: string; value: string; raw?: number | null; fm
 /**
  * FINAL-D1: hub tiles. One tile per hub, read from the numbers GET /dashboard/ops already returns (no new endpoint, no new query): a tile shows only
  * when that part of the answer is available to the caller, so the card never invents a number and never widens what a person sees. Each tile opens its hub.
- * A hub that has no register yet (warranty and DLP) adds its tile here when its register ships.
+ * The warranty and DLP tile reads the expiry radar (the same alerts strip answer); it shows when that register has dates to watch.
  */
 export function HubCardsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
+  const strip = useAlertsStrip(!!ops);
   if (!ops) return null;
   const tiles: Tile[] = [];
   const n = (v: number | null | undefined) => (v == null ? "–" : String(v));
@@ -32,7 +33,10 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
     tiles.push({ key: "contractors", label: t("dash.hub.contractors"), value: String(c.filter((x) => x.snags_overdue > 0).length), raw: c.filter((x) => x.snags_overdue > 0).length, fmt: (v) => String(Math.round(v)), sub: t("dash.hub.contractors_sub", { n: c.length }), to: "/companies?tab=ranking", hint: t("dash.hub.contractors_hint") });
   }
   if (ops.finance.available && ops.finance.advances)
-    tiles.push({ key: "finance", label: t("dash.hub.finance"), value: String(ops.finance.advances.open), raw: ops.finance.advances.open, fmt: (v) => String(Math.round(v)), sub: t("dash.hub.finance_sub", { n: ops.finance.advances.total }), to: "/finance-hub", hint: t("dash.hub.finance_hint") });
+    tiles.push({ key: "finance", label: t("dash.hub.finance"), value: String(ops.finance.advances.open), sub: t("dash.hub.finance_sub", { n: ops.finance.advances.total }), to: "/finance-hub", hint: t("dash.hub.finance_hint") });
+  const w = strip.data?.expiries.find((e) => e.register_key === "warranty_dlp");
+  if (w)
+    tiles.push({ key: "warranty", label: t("dash.hub.warranty"), value: String(w.expired + w.soon), sub: t("dash.hub.warranty_sub", { expired: w.expired, soon: w.soon, days: w.lead_days }), to: "/registers/warranty_dlp", hint: t("dash.hub.warranty_hint") });
   return (
     <Card title={t("dash.hub.title")} testid="dash-hub-cards" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute" title={t("dash.hub.hint")}>{t("dash.hub.hint")}</p>
