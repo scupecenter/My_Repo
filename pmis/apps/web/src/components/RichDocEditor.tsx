@@ -59,7 +59,7 @@ export function DocBlocksView({ blocks }: { blocks: DocBlock[] }) {
             </ul>
           );
         }
-        return <p key={i}>{b.text}</p>;
+        return 'text' in b ? <p key={i}>{b.text}</p> : null;
       })}
     </div>
   );
