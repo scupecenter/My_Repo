@@ -16987,7 +16987,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/scoped:
     get:
       tags: [settings]
@@ -17009,7 +17009,7 @@ paths:
               schema: {$ref: '#/components/schemas/ScopedSettingsList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
     put:
       tags: [settings]
       operationId: saveScopedSetting
@@ -17033,7 +17033,7 @@ paths:
               schema: {$ref: '#/components/schemas/ScopedSettingSaveResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
     delete:
       tags: [settings]
       operationId: deleteScopedSetting
@@ -17055,7 +17055,7 @@ paths:
               schema: {$ref: '#/components/schemas/ScopedSettingDeleteResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
