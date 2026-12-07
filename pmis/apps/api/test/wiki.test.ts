@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomUUID } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, makeAdmin, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { type Actor, actor } from './wf-helpers';
 
@@ -13,6 +13,7 @@ import { type Actor, actor } from './wf-helpers';
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let adminId: string;
 let owner: Actor;
 let stranger: Actor;
 let nobody: Actor;
@@ -20,6 +21,7 @@ let nobody: Actor;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  adminId = (await makeAdmin(db)).id;
   owner = await actor(app, db, { level: 'entry', grants: [...G('library', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
   stranger = await actor(app, db, { level: 'entry', grants: [...G('library', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
   nobody = await actor(app, db, { level: 'view', grants: G('approvals', 'view'), regions: [5], modules: null });
@@ -39,6 +41,8 @@ const PATH = '/wiki';
 const PAGE = (over: Record<string, unknown> = {}) => ({
   team: `HSE-${randomUUID().slice(0, 8)}`,
   title: 'Lifting plan',
+  // The slug is globally unique (4250): a fresh one per page, as the title-derived one would repeat.
+  slug: `lifting-plan-${randomUUID().slice(0, 8)}`,
   body: [{ type: 'h1', text: 'Lifting plan' }, { type: 'p', text: 'Check the slings before every lift.' }],
   ...over,
 });
@@ -113,6 +117,8 @@ describe('wiki_verification_due alert kind (4250)', () => {
       body_en: '{{page}} is due {{due}} ({{days}} days).', body_ar: '{{page}} مستحقة {{due}} ({{days}} يوم).',
       link: '/wiki', enabled: true,
     };
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
     const saved = await db.query('SELECT admin_alert_rule_save($1::jsonb, $2, $3::uuid, $4::int) AS j', [JSON.stringify(rule), 'Wiki due test', null, null]);
     const ruleId = (saved.rows[0].j as { id: string }).id;
     // The page is due 90 days after creation: run the daily evaluation on that day.
@@ -129,5 +135,6 @@ describe('wiki_verification_due alert kind (4250)', () => {
     expect(again).toBe(1);
     await db.query('SELECT admin_alert_rule_save($1::jsonb, $2, $3::uuid, $4::int) AS j',
       [JSON.stringify({ ...rule, enabled: false }), 'Wiki due test off', ruleId, 1]);
+    await db.query('ROLLBACK');
   });
 });

@@ -130,7 +130,7 @@ END $$;
 -- The page with its site links and its history. Site links are filtered by the API (region security); the history is the
 -- earlier texts, newest first.
 CREATE OR REPLACE FUNCTION public.wiki_page_history(p uuid) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT coalesce((SELECT jsonb_agg(jsonb_build_object('version', v.version, 'title', v.title,
       'changed_by', public.wfe_user_ref(v.changed_by),
       'changed_at', to_char(v.changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')) ORDER BY v.version DESC)
