@@ -75,7 +75,7 @@ UPDATE template_definitions SET module_key = 'competencies'
 SELECT tpl_sync_all();
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('staff_competencies', 'registers', 45, '8613')
+VALUES ('competencies', 'registers', 45, '8613')
 ON CONFLICT (key) DO NOTHING;
 
 -- The data reset: patched in place and idempotently, anchored on the Tools & Equipment row (0597), which every sibling patch keeps.

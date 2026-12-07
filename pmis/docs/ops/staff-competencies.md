@@ -10,4 +10,4 @@ A register of who holds which skill or certificate, at what level, assessed when
 - Permissions: the register has its own module `competencies` (full operational actions: view, create, edit, delete, approve, export, import, download_documents, view_audit), separate from `contractors`. No grant or Matrix row is added; grant the actions in the profile editor (Settings > Roles and permission profiles). Until a profile grants View, only a System Admin opens it and it is listed by the unopenable-modules check.
 - Data reset: one part (`staff_competencies`) in `data_reset_parts()`.
 - Fields, form rules and show-when rules are edited in Settings > Register columns.
-- Side menu: entry "Competencies" in the Registers group (hideable and movable in Settings > Navigation).
+- Side menu: entry "Competencies" (nav key competencies, the module key) in the Registers group (hideable and movable in Settings > Navigation).
