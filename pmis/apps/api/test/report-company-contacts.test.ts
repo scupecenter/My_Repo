@@ -276,6 +276,8 @@ describe('report to company contacts', () => {
     expect(plainMail.rows[0].body_text).toContain('holds no figures');
     // the key is validated like every option key
     expect((await put({ figures_in_text: 'yes' })).status).toBe(422);
+  });
+
   it('the door reads addresses only from company_contacts by id: an unknown id, an inactive contact or company, and a typed address are all refused and nothing is queued', async () => {
     await resetSetting({ enabled: true });
     await policy({ report_company_contact: { enabled: true, mode: 'internal_external' } });
