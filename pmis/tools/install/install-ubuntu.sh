@@ -461,6 +461,15 @@ else
   echo "Role sham_app created."
 fi
 
+# 8853 creates the pmis_app NOLOGIN alias, but the pre-8853 migrations
+# already grant to pmis_app (0048 first, unguarded), so the old name must
+# resolve before any migration runs. The alias carries no password and
+# cannot log in; 8853 keeps it and 8856's assertions expect it.
+if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") != 1 ]]; then
+  printf 'CREATE ROLE pmis_app NOLOGIN;\n' | psql_su >/dev/null
+  echo "Role pmis_app created (NOLOGIN alias for pre-8853 migrations)."
+fi
+
 DB_EXISTED=1
 if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 ]]; then
   sudo -u postgres createdb -p "$DB_PORT" "$DB_NAME"

@@ -295,6 +295,12 @@ function buildDatabase() {
   r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_migrator') THEN CREATE ROLE sham_migrator NOLOGIN; END IF; END $$;`);
   if (r.status !== 0) setupFail('create sham_migrator', r);
 
+  // 8853 creates the pmis_app NOLOGIN alias, but the pre-8853 migrations
+  // already grant to pmis_app (0048 first, unguarded), so the old name must
+  // resolve before any migration runs.
+  r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN CREATE ROLE pmis_app NOLOGIN; END IF; END $$;`);
+  if (r.status !== 0) setupFail('create pmis_app', r);
+
   // The migrations run as a member of sham_migrator, the documented deployment role (0003). The superuser gets the
   // membership here, as a deployment would with GRANT sham_migrator TO <deploy_login>.
   r = q(`GRANT sham_migrator TO ${cfg.superUser};`);
