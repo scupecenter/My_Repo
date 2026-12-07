@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 29 files changed, 3341 insertions(+), 66 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 2100_msg_open.sql, app_grants.sql
+- Migration: 8080_msg_open.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -100,7 +100,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/2100_msg_open/migration.sql`
+- `apps/api/prisma/migrations/8080_msg_open/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/messages/messages.controller.ts`
 - `apps/api/src/messages/messages.service.ts`
@@ -120,7 +120,7 @@ Code:
 - `apps/web/src/pages/settings/MessagingSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/2100_msg_open.sql`
+- `db/sql/8080_msg_open.sql`
 - `db/sql/app_grants.sql`
 Tests:
 - `apps/api/test/messages-open.test.ts`

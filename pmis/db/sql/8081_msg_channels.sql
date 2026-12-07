@@ -1,5 +1,5 @@
--- 2110_msg_channels: group channels on the messaging store, step M2 of the 2026-12-02 communication program (owner decision of 2026-12-02).
--- Mirror: db/sql/2110_msg_channels.sql (kept identical to prisma/migrations/2110_msg_channels/migration.sql).
+-- 8081_msg_channels: group channels on the messaging store, step M2 of the 2026-12-02 communication program (owner decision of 2026-12-02).
+-- Mirror: db/sql/8081_msg_channels.sql (kept identical to prisma/migrations/8081_msg_channels/migration.sql).
 --
 -- Additive. A channel is a message thread of kind 'channel' with 3+ participants; it reuses the messages store, the scan
 -- quarantine, record links, edit/delete/forward, read state and the notification pipeline of 0011/2100 (no parallel store).

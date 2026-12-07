@@ -1,5 +1,5 @@
--- 2100_msg_open: open internal messaging, step M1 of the 2026-12-02 communication program (owner decision D1 of 2026-12-02).
--- Mirror: db/sql/2100_msg_open.sql (kept identical to prisma/migrations/2100_msg_open/migration.sql).
+-- 8080_msg_open: open internal messaging, step M1 of the 2026-12-02 communication program (owner decision D1 of 2026-12-02).
+-- Mirror: db/sql/8080_msg_open.sql (kept identical to prisma/migrations/8080_msg_open/migration.sql).
 --
 -- Additive. Everything new is OFF until a System Admin (or an all-regions delegate of admin.settings) turns on the guarded
 -- setting messaging.features (Settings > Messaging); while it is off, threads behave exactly as migration 0011 left them

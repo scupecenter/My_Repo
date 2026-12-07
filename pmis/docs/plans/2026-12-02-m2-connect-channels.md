@@ -4,7 +4,7 @@ The communication program ("Connect") is a program of modules, each its own draf
 
 ## What it is
 
-Migration `2110_msg_channels`, contract 0.15.2110. A channel is a `message_thread` with `kind = channel`: the same messages, attachments, record links, edit/delete history, read state and comms search as a direct thread (M1), with 3 to `max_members` members instead of 2. While the switch `channels.features` is off (the default), no channel can be created or changed and existing channels stay replyable until archived.
+Migration `8081_msg_channels`, contract 0.15.2110. A channel is a `message_thread` with `kind = channel`: the same messages, attachments, record links, edit/delete history, read state and comms search as a direct thread (M1), with 3 to `max_members` members instead of 2. While the switch `channels.features` is off (the default), no channel can be created or changed and existing channels stay replyable until archived.
 
 - **Start:** `POST /messages/channels` with at least two other active users; the creator joins automatically and every member gets a `message_received` notification.
 - **Membership:** add and remove through the channel header. Who may add is a setting (`member_add`: the creator and `channels.admin` holders, or every member); removal is creator/admin only. A removed or left member loses access at once (`message_participants.left_at`; the single RLS choke point `msg_is_participant` checks it, so every policy of 0011/2100 follows); a re-add restores the history. The creator cannot be removed.

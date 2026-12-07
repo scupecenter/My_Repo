@@ -9,7 +9,7 @@ Extracted from the diff against `m1-open-messaging`. It adds no scope. Spec note
 4. Land through the final review only, in stacked order where the base is another branch (`m1-open-messaging`).
 
 ## Rollback
-Revert the PR. The migration 2110_msg_channels.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 8081_msg_channels.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.
