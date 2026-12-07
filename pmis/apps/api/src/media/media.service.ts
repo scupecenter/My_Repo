@@ -125,7 +125,7 @@ export class MediaService {
 
     // documents (document_files)
     if (cfg.document_kinds.length > 0 && source !== 'snags' && (only === undefined || only.kind === 'document_file')) {
-      const c: Prisma.Sql[] = [Prisma.sql`dt.form_kind IS NULL`, Prisma.sql`dt.kind::text = ANY(${cfg.document_kinds}::text[])`, await this.docs.registerScopeSql()];
+      const c: Prisma.Sql[] = [Prisma.sql`dt.form_kind IS NULL`, Prisma.sql`dt.kind::text = ANY(${cfg.document_kinds}::text[])`, await this.docs.registerScopeSql(), await this.docs.classificationOkSql()];
       if (regions !== null) c.push(Prisma.sql`(s.region_id = ANY(${regions}::int[]) OR s.is_global)`);
       if (cfg.image_only) c.push(Prisma.sql`f.mime_type LIKE 'image/%'`);
       if (cfg.register_keys.length > 0) c.push(cfg.include_site_documents ? Prisma.sql`(s.register_key IS NULL OR s.register_key = ANY(${cfg.register_keys}::text[]))` : Prisma.sql`s.register_key = ANY(${cfg.register_keys}::text[])`);
