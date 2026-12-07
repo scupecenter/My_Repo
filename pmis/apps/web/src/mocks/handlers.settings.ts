@@ -3,6 +3,7 @@ import { threadCfg } from './commentThreads';
 // MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
+import { sblock } from './signinBlock';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
@@ -366,6 +367,7 @@ const whLots: { enabled: boolean; version: number; updated_at: string | null; up
 export const whLotsEnabled = () => whLots.enabled;
 const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
+const sblockView = () => ({ ...sblock, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { entity_types: [], version: 1, updated_at: null, updated_by: null };
@@ -1588,6 +1590,27 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.190: admin lock keys (block public sharing, disable export), both off by default
+  http.get(`${B}/settings/signin-block/public`, () => HttpResponse.json({ enabled: sblock.enabled, text_en: sblock.text_en, text_ar: sblock.text_ar })),
+  http.get(`${B}/settings/signin-block`, () => { const g = needAdmin(); if (g) return g; const j = sblockView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/signin-block`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; text_en?: unknown; text_ar?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (typeof b.text_en !== 'string' || b.text_en.length > 200) errs.push({ path: '/text_en', code: 'required' });
+    if (typeof b.text_ar !== 'string' || b.text_ar.length > 200) errs.push({ path: '/text_ar', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sblock.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (b.enabled === sblock.enabled && b.text_en === sblock.text_en && b.text_ar === sblock.text_ar) return problem(409, 'invalid_transition', 'This is already the sign-in block in force.');
+    const v = viewer()!;
+    Object.assign(sblock, { enabled: b.enabled as boolean, text_en: (b.text_en as string).trim(), text_ar: (b.text_ar as string).trim(), version: sblock.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = sblockView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
   http.get(`${B}/settings/access-explanation`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -3061,6 +3084,21 @@ export const settingsHandlers = [
     }
     C().policy = { ...cur, ...b, matrix: b.matrix, columns: b.columns ?? cur.columns, work_days: b.work_days_follow_calendar ? [0, 1, 2, 3, 4] : b.work_days ?? cur.work_days, version: cur.version + 1, updated_by: me() } as never; delete (C().policy as never as Record<string, unknown>).reason; save();
     return HttpResponse.json(C().policy, tag(C().policy.version));
+  }),
+
+  // ENG-24 (0.15.3030): the unified notifications switch, off by default (in memory, reset with the module).
+  http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
+  http.put(`${B}/settings/notifications-module`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = C().notificationsModule, p = ver(request, cur.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    for (const k of Object.keys(b)) if (!['reason', 'enabled'].includes(k)) return fields({ path: `/${k}`, code: 'unknown_key' });
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'invalid' });
+    const r = reasonErr(typeof b.reason === 'string' ? b.reason : undefined); if (r) return r;
+    if (C().actingDelegate) return problem(403, 'delegate_forbidden', 'Only a System Admin acting without delegation may change this');
+    if (!stepUpValid()) return stepUp();
+    C().notificationsModule = { enabled: b.enabled, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: me().id }; save();
+    return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version));
   }),
 
   // ------------------------------------------------------------------ log retention
