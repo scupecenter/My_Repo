@@ -1,6 +1,7 @@
 import { GeoService } from '../media/geo.service';
+import { readMediaGeo } from '../media/geo';
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -85,7 +86,7 @@ const severitiesBody = z
   })
   .strict();
 const settingsBody = z
-  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional() })
+  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional(), geofence_radius_m: z.number().int().min(50).max(5000).optional(), require_in_app_camera: z.boolean().optional() })
   .strict()
   .refine((v) => Object.keys(v).length >= 2, 'send at least one setting besides the reason');
 
@@ -145,6 +146,7 @@ interface PhotoRow {
   captured_in_app: boolean;
   distance_m: string | null;
   geofence_result: string;
+  geofence_radius_m: number;
   uploaded_by: string;
   uploaded_at: Date;
   rejected_at: Date | null;
@@ -269,6 +271,8 @@ export class SnagsService {
     return {
       new_version_inherit: j.new_version_inherit,
       exif_tolerance_hours: j.exif_tolerance_hours,
+      geofence_radius_m: j.geofence_radius_m,
+      require_in_app_camera: j.require_in_app_camera,
       exif_time_zone: 'Africa/Tripoli',
       // Q195: what the virus scan covers (read only: MALWARE_SCAN and SCAN_FAILURE are set on the server by the installer)
       scan: {
@@ -342,7 +346,7 @@ export class SnagsService {
     const types = new Map((await this.typeRows(Prisma.sql`id = ANY(${[...new Set(rows.map((r) => r.snag_type_id))]}::uuid[])`)).map((t) => [t.id, t]));
     const photos = await this.db.tx.$queryRaw<PhotoRow[]>(Prisma.sql`
       SELECT p.id::text AS id, p.snag_id::text AS snag_id, p.shot_type, p.exif_date, p.unknown_capture_date, p.captured_in_app, p.distance_m::text AS distance_m,
-        p.geofence_result::text AS geofence_result, p.uploaded_by::text AS uploaded_by, p.uploaded_at, p.rejected_at, p.review_note, p.evidence_status, p.evidence_note
+        p.geofence_result::text AS geofence_result, p.geofence_radius_m, p.uploaded_by::text AS uploaded_by, p.uploaded_at, p.rejected_at, p.review_note, p.evidence_status, p.evidence_note
       FROM snag_photos p WHERE p.snag_id = ANY(${ids}::uuid[]) AND p.withdrawn_at IS NULL ORDER BY p.uploaded_at, p.id`);
     const people = rows.flatMap((r) => [r.raised_by, r.pinned, r.found_by, r.fixed_by, r.approved_by]).filter((x): x is string => !!x);
     const refs = await this.view.userRefs([...new Set([...people, ...photos.map((p) => p.uploaded_by)])]);
@@ -411,6 +415,7 @@ export class SnagsService {
             in_app_camera: p.captured_in_app,
             distance_m: p.distance_m === null ? null : Number(p.distance_m),
             geofence_ok: p.geofence_result === 'inside' ? true : p.geofence_result === 'outside' ? false : null,
+            geofence_radius_m: p.geofence_radius_m,
             ...(u ? { uploaded_by: u } : {}),
             uploaded_at: p.uploaded_at,
           };
@@ -498,6 +503,10 @@ export class SnagsService {
     const reject = (reason: string, msg: string, extra: Record<string, unknown> = {}): never => {
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason, ...extra }, errors: [{ path: '/file', code: reason, message: msg }] });
     };
+    // MB-04: with the switch qc.require_in_app_camera on (Settings > Documents > Media), a photo not marked as taken with the in-app camera is refused (default off)
+    if (!(body?.in_app_camera === 'true' || body?.in_app_camera === true) && (await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT qc_require_in_app_camera() AS r`)[0]?.r === true) {
+      reject('in_app_camera_required', 'A photo of this fix must be taken with the in-app camera (Settings > Documents > Media).');
+    }
     if (file.buffer.length > rules.max_size_mb * 1024 * 1024) {
       throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${rules.max_size_mb} MB at most.`, extra: { max_size_mb: rules.max_size_mb } });
     }
@@ -525,6 +534,11 @@ export class SnagsService {
         storage_key: key, mime_type: sn.mime, ext, size_bytes: file.buffer.length, sha256, shot_type: shot, exif_date: capture ? capture.toISOString() : null,
         in_app_camera: body?.in_app_camera === 'true' || body?.in_app_camera === true, device_lat: num(body?.device_lat), device_lon: num(body?.device_lon),
       };
+      // MB-03: the point of the photo is the device point of the in-app camera, else the GPS point inside the file; the database writes the distance to the site and the geofence result
+      if (sn.image && (meta.device_lat === null || meta.device_lon === null)) {
+        const g = readMediaGeo(file.buffer, sn.mime, { panorama: false, panorama_min_ratio: 2, panorama_min_width_px: 4000, drone_makes: [] });
+        if (g.lat !== null && g.lon !== null) { meta.device_lat = g.lat; meta.device_lon = g.lon; }
+      }
       const pid = await this.call<string>(auth, Prisma.sql`SELECT qc_attach_photo(${id}::uuid, ${JSON.stringify(meta)}::jsonb)::text AS r`);
       // Media geotag (0477): the point of the file, else the device point of the in-app camera (never fails the upload)
       if (sn.image) await this.geo.record('snag_photo', pid, file.buffer, sn.mime, { lat: meta.device_lat, lon: meta.device_lon });
