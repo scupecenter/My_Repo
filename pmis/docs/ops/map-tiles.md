@@ -12,3 +12,11 @@
 - Result: road, road-name, town and coast tiles for zoom 5 to 11 (11,084 tiles, about 100 MB) in `TILES_DIR` (default `/srv/tiles`). The temporary database and the download are removed afterwards. Names show in Arabic when the data has one.
 - Then set `TILES_DIR` for `install-ubuntu.sh`, and in Settings > Screens > Map: address `/tiles/{z}/{x}/{y}.png`, zoom 5 to 11, credit line "(c) OpenStreetMap contributors". Without tiles the outline map stays.
 - Needs 1.5 GB memory and about 1.5 GB of temporary disk while it runs (one to two hours for the render, once).
+
+## Google Maps provider (ops note, migration 8900, contract 0.15.8900)
+
+- A second provider beside the local tiles; the local tiles and the outline map are unchanged and both can be on. Setting: `ui.features`, section `map`, key `google` (switch off by default, features, tier, monthly caps, alert percent, hard stop, country bias). No table, no grant, no permission key.
+- The key is `GOOGLE_MAPS_API_KEY` in `/etc/.../pmis.env` (the installer keeps the line on every update). Never in the repo, the database, a log or a browser. After adding it: `sudo systemctl restart gsdn-pmis-api`. In Google Cloud restrict the key to this server's address and to: Geocoding API, Places API (New), Routes API, Map Tiles API.
+- All calls go from the API to fixed hosts (`maps.googleapis.com`, `places.googleapis.com`, `routes.googleapis.com`, `tile.googleapis.com`), no redirect, 8 s timeout, minimal field masks. The page security policy is unchanged: tiles reach the browser as pictures from this server (`/api/v1/maps/google/tiles/...`). The server needs outbound HTTPS to these four hosts only.
+- Usage per month and feature is counted in the API process (restarts at zero with it) and shown in Settings > Screens > Map. Caps with the hard stop answer 429. Set the same quotas in Google Cloud: that is the real ceiling.
+- Street View is a plain link (no key, no cost). Tiles are not stored on the server (the terms of the tiles).

@@ -23744,6 +23744,30 @@ export interface components {
             weather_note_ar: string;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
+            /** @description 0.15.8900. Google Maps as a second provider next to the local tiles (Settings > Screens > Map). Optional in a stored section. The API key is never stored here: the server reads it from its environment. */
+            google?: {
+                enabled: boolean;
+                /** @enum {string} */
+                default_provider: "osm" | "google";
+                geocoding: boolean;
+                places: boolean;
+                routing: boolean;
+                road_tiles: boolean;
+                satellite: boolean;
+                street_view: boolean;
+                click_pin: boolean;
+                /** @enum {string} */
+                tier: "free" | "paid";
+                /** @description Calls per month, 0 = no cap. */
+                cap_geocoding: number;
+                cap_places: number;
+                cap_routes: number;
+                cap_tiles: number;
+                alert_percent: number;
+                hard_stop: boolean;
+                /** @description Empty, or a two-letter country code used to bias results. */
+                region: string;
+            };
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {

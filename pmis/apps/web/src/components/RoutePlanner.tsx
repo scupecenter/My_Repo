@@ -2,10 +2,12 @@ import { ArrowDown, ArrowUp, Copy, ExternalLink, Route, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMapSettings } from '@/api/mapSettings';
 import { ROUTE_LINK_MAX, moveStop, nearestOrder, routeKm, routeLink, type Stop } from '@/lib/routePlan';
+import type { LatLon } from '@/lib/googleMaps';
+import { GoogleRoute } from './GoogleRoute';
 import { useToast } from './Toast';
 
 /** N-081: the stops picked on the map (from a site card or the list), in the order of the visit, with the distance and a map link (Settings > Screens > Map). Nothing is saved. */
-export function RoutePlanner({ stops, onChange, regionName }: { stops: Stop[]; onChange: (s: Stop[]) => void; regionName: (id: number) => string }) {
+export function RoutePlanner({ stops, onChange, regionName, onLine }: { stops: Stop[]; onChange: (s: Stop[]) => void; regionName: (id: number) => string; onLine?: (l: LatLon[]) => void }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const cfg = useMapSettings();
@@ -20,6 +22,7 @@ export function RoutePlanner({ stops, onChange, regionName }: { stops: Stop[]; o
         <h3 className="font-semibold"><Route size={14} className="me-1 inline" aria-hidden />{t('route.title')}</h3>
         <span className="text-mute" data-testid="route-summary">{t('route.summary', { n: stops.length, km: dist.toFixed(1) })}</span>
         <span className="ms-auto flex flex-wrap gap-1">
+          {onLine && <GoogleRoute stops={stops} onLine={onLine} />}
           <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="route-nearest" disabled={stops.length < 3} title={t('route.nearest_hint')} onClick={() => onChange(nearestOrder(stops))}>{t('route.nearest')}</button>
           {link
             ? <a className="btn btn-primary px-2 py-0.5 text-xs" data-testid="route-open" href={link} target="_blank" rel="noopener noreferrer" title={t('route.open_hint')}><ExternalLink size={12} />{t('route.open')}</a>

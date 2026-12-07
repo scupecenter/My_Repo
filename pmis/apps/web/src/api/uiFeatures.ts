@@ -7,6 +7,12 @@ export type UiFeaturesSetting = components['schemas']['UiFeaturesSetting'];
 export type UiFeatures = components['schemas']['UiFeatures'];
 export type UiFeaturesPatch = components['schemas']['UiFeaturesPatch'];
 
+/** MAPS-GOOGLE-PROVIDER (migration 8900): the Google Maps options of the map section. Off by default; the key is never here (the server reads it from its environment). */
+export const GOOGLE_SEED: NonNullable<UiFeatures['map']['google']> = {
+  enabled: false, default_provider: 'osm', geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: 'free',
+  cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: '',
+};
+
 /** The look before anything is saved (the seed of the migration), also used while the setting loads. */
 export const UI_FEATURES_SEED: UiFeatures = {
   avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true },
@@ -29,7 +35,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   derived_dates: { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false },
   acceptance: { fail_opens_snag: false, snag_type_id: '', snag_severity: '', snag_scope: 'TE', gate_requires_pass: false, gate_codes: [], pass_rate_in_report: false, pass_rate_amber: 90, pass_rate_red: 75 },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
-  map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' },
+  map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '', google: GOOGLE_SEED },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true },
   my_day: { enabled: true, change_days: 3 },
   field_first: { tab_bar: false, pull_refresh: false, one_hand: false },

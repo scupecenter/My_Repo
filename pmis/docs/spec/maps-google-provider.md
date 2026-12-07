@@ -1,0 +1,15 @@
+# Spec: Google Maps as a second map provider (MAPS-GOOGLE-PROVIDER)
+
+Status: built (migration 8900, contract 0.15.8900). Owner decision: Google Maps in addition to the local OpenStreetMap map, both live side by side, nothing deleted.
+
+## Design
+- **Setting**: `ui.features` section `map`, key `google` (Settings > Screens > Map > Google Maps). Same guarded save as the rest of the section: reason, If-Match, one audit row. The validator and seed are patched in place by the migration (no rebuild). Keys: `enabled` (off), `default_provider` (osm|google), seven feature switches, `tier` (free|paid), four monthly caps (0 = none), `alert_percent`, `hard_stop`, `region`.
+- **Key**: server environment `GOOGLE_MAPS_API_KEY` only (config.ts). Not in the repo, the database, a response or a log. The settings screen shows only "set" or "not set". The owner adds it through a private link and restarts the API.
+- **Server proxy**: `apps/api/src/maps`. The browser never contacts Google, so the page security policy (`img-src 'self'`) is unchanged. Routes: `GET /maps/google/status|usage|geocode|reverse|places/autocomplete|places/:id|route|tiles/:layer/:z/:x/:y`. Fixed hosts, no redirect, timeout, answers trimmed to the fields used, minimal field masks.
+- **APIs**: Geocoding (address and reverse), Places API (New) autocomplete and details with a session token per search, Routes API (no live traffic) for road routing, Map Tiles API 2D (roadmap, satellite) with a cached session. Street View is a link (no key).
+- **Limits**: per-feature monthly caps counted in the API process; hard stop = 429; alert flag at the percent; shown to admins at `GET /maps/google/usage`. Google Cloud quotas are the real ceiling (documented).
+- **Linked to the existing data**: the site map base picker (outline, local tiles, Google road, Google satellite) over the existing site pins and clusters; click-to-pin with reverse address and Street View; the route planner stops get a road route line, distance and time; the admin site edit gets place search that fills the site latitude and longitude (and the address when empty), saved only through the existing guarded site edit.
+- **Not done / notes**: usage counts are per process and reset on restart (a persisted counter would need a new database function: listed for the owner, not added). No Maps JavaScript SDK (it would need a key in the browser and a security-policy change).
+
+## Tests
+`apps/api/test/maps-google.test.ts`, `apps/web/src/components/googleMaps.test.tsx`, `siteMapGoogle.test.tsx`.

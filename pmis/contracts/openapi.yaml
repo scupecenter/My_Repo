@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.8603
+  version: 0.15.8900
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8900 (2026-12-07): MAPS-GOOGLE-PROVIDER (migration 8900, mirror `db/sql/8900_maps_google_provider.sql`). Additive. `UiMap` gains the optional `google` object; new routes `GET /maps/google/status`, `/geocode`, `/reverse`, `/places/autocomplete`, `/places/{place_id}`, `/route`, `/tiles/{layer}/{z}/{x}/{y}` (tag `maps`). The key stays on the server.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -17079,6 +17080,112 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/WeatherForecast'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /maps/google/status:
+    get:
+      tags: [settings]
+      operationId: getGoogleMapsStatus
+      summary: What the Google Maps provider offers (0.15.8900)
+      description: |
+        0.15.8900 (MAPS-GOOGLE-PROVIDER). Any signed-in person. `available` is true when the provider is switched on (Settings > Screens > Map, section google) and the server has a key; `features` says which ones the screens may offer. The key is never returned.
+      responses:
+        '200': {description: The status.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /maps/google/usage:
+    get:
+      tags: [settings]
+      operationId: getGoogleMapsUsage
+      summary: Usage and caps of the Google Maps provider (0.15.8900)
+      description: |
+        0.15.8900. `admin.settings` view. The calls counted since the server started this month, per feature (geocoding, places, routes, tiles), with the cap, the alert flag and the reached flag. `since` is `server_start`.
+      responses:
+        '200': {description: The usage.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /maps/google/geocode:
+    get:
+      tags: [settings]
+      operationId: googleGeocode
+      summary: Address to coordinates (0.15.8900)
+      description: 'Any signed-in person. Up to 5 results `{lat, lon, label, place_id}`. 404 when off, 429 at a cap with hard stop, 502 when Google does not answer.'
+      parameters:
+      - {name: q, in: query, required: true, schema: {type: string, maxLength: 200}}
+      responses:
+        '200': {description: The results.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /maps/google/reverse:
+    get:
+      tags: [settings]
+      operationId: googleReverseGeocode
+      summary: Coordinates to address (0.15.8900)
+      description: 'Any signed-in person. At most one result `{lat, lon, label, place_id}`.'
+      parameters:
+      - {name: lat, in: query, required: true, schema: {type: number}}
+      - {name: lon, in: query, required: true, schema: {type: number}}
+      responses:
+        '200': {description: The result.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /maps/google/places/autocomplete:
+    get:
+      tags: [settings]
+      operationId: googlePlacesAutocomplete
+      summary: Place suggestions while typing (0.15.8900)
+      description: 'Places API (New). `session` (a uuid made by the browser) groups the keystrokes and the one details call into one billed session. Results `{place_id, label}`.'
+      parameters:
+      - {name: q, in: query, required: true, schema: {type: string, maxLength: 200}}
+      - {name: session, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: lat, in: query, required: false, schema: {type: number}}
+      - {name: lon, in: query, required: false, schema: {type: number}}
+      responses:
+        '200': {description: The suggestions.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /maps/google/places/{place_id}:
+    get:
+      tags: [settings]
+      operationId: googlePlaceDetails
+      summary: One place (0.15.8900)
+      description: 'Minimal field mask: id, name, address, location. Returns `{lat, lon, label, name, address, place_id}`.'
+      parameters:
+      - {name: place_id, in: path, required: true, schema: {type: string}}
+      - {name: session, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The place.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /maps/google/route:
+    get:
+      tags: [settings]
+      operationId: googleRoute
+      summary: A road route through the points (0.15.8900)
+      description: 'Routes API (not the legacy Directions), no live traffic. `points` is `lat,lon;lat,lon;...` (2 to 27). Returns `{found, distance_m, duration_s, polyline}` (encoded polyline).'
+      parameters:
+      - {name: points, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The route.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /maps/google/tiles/{layer}/{z}/{x}/{y}:
+    get:
+      tags: [settings]
+      operationId: googleMapTile
+      summary: One map tile through the server (0.15.8900)
+      description: 'layer is roadmap or satellite. The picture (png or jpeg) is passed through; the browser never contacts Google and never sees the key.'
+      parameters:
+      - {name: layer, in: path, required: true, schema: {type: string, enum: [roadmap, satellite]}}
+      - {name: z, in: path, required: true, schema: {type: integer, minimum: 0, maximum: 22}}
+      - {name: x, in: path, required: true, schema: {type: integer, minimum: 0}}
+      - {name: y, in: path, required: true, schema: {type: integer, minimum: 0}}
+      responses:
+        '200': {description: The tile., content: {image/png: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /warranty-dlp/default-months:
     get:
       tags: [registers]
@@ -33049,6 +33156,29 @@ components:
         weather_mode: { type: string, enum: [off, manual, forecast], description: 'off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. forecast: the field screen shows the days of its site from the server forecast cache of the weather overlay (GET /weather/forecast, setting weather.config); the browser never contacts a weather host.' }
         weather_note_en: { type: string, maxLength: 500, description: 'The manual weather and access note in English (mode manual).' }
         weather_note_ar: { type: string, maxLength: 500, description: 'The manual weather and access note in Arabic (mode manual).' }
+        google:
+          type: object
+          description: '0.15.8900. Google Maps as a second provider next to the local tiles. Optional in a stored section. The API key is never stored here: the server reads it from its environment (GOOGLE_MAPS_API_KEY).'
+          required: [enabled, default_provider, geocoding, places, routing, road_tiles, satellite, street_view, click_pin, tier, cap_geocoding, cap_places, cap_routes, cap_tiles, alert_percent, hard_stop, region]
+          additionalProperties: false
+          properties:
+            enabled: { type: boolean }
+            default_provider: { type: string, enum: [osm, google] }
+            geocoding: { type: boolean }
+            places: { type: boolean }
+            routing: { type: boolean }
+            road_tiles: { type: boolean }
+            satellite: { type: boolean }
+            street_view: { type: boolean }
+            click_pin: { type: boolean }
+            tier: { type: string, enum: [free, paid] }
+            cap_geocoding: { type: integer, minimum: 0, maximum: 999999999 }
+            cap_places: { type: integer, minimum: 0, maximum: 999999999 }
+            cap_routes: { type: integer, minimum: 0, maximum: 999999999 }
+            cap_tiles: { type: integer, minimum: 0, maximum: 999999999 }
+            alert_percent: { type: integer, minimum: 1, maximum: 100 }
+            hard_stop: { type: boolean }
+            region: { type: string, pattern: '^([A-Za-z]{2})?$' }
         route_link_url: { type: string, maxLength: 200, description: '0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section.' }
     UiUnsavedGuard:
       type: object

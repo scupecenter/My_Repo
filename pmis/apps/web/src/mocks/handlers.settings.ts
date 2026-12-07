@@ -3,6 +3,7 @@ import { threadCfg } from './commentThreads';
 // MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
+import { googleMock } from './googleMaps';
 import { sblock } from './signinBlock';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
@@ -1122,6 +1123,32 @@ export const settingsHandlers = [
     const sites = Array.from({ length: SITE_COUNT }, (_, i) => ({ i, m: mapItem(i) })).filter((x) => x.m.overall_status !== 'cancelled' && x.m.has_coordinates)
       .map((x) => ({ site_id: x.m.id, provider: wxState.provider, fetched_at: new Date().toISOString(), days: wxDays(x.i) }));
     return HttpResponse.json({ ...head, sites });
+  }),
+  http.get(`${B}/maps/google/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(googleMock.status); }),
+  http.get(`${B}/maps/google/usage`, () => { const g = guard(); if (g) return g; return HttpResponse.json(googleMock.usage); }),
+  http.get(`${B}/maps/google/geocode`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    googleMock.calls.push(new URL(request.url).pathname);
+    return HttpResponse.json({ results: [{ lat: 32.8872, lon: 13.1913, label: 'Tripoli, Libya' }] });
+  }),
+  http.get(`${B}/maps/google/reverse`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    googleMock.calls.push(new URL(request.url).pathname);
+    return HttpResponse.json({ results: [{ lat: 32.8872, lon: 13.1913, label: 'Martyrs Square, Tripoli' }] });
+  }),
+  http.get(`${B}/maps/google/places/autocomplete`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    googleMock.calls.push(new URL(request.url).pathname);
+    return HttpResponse.json({ results: [{ place_id: 'ChIJmockplace1', label: 'Tripoli Tower, Tripoli' }] });
+  }),
+  http.get(`${B}/maps/google/places/:id`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    googleMock.calls.push(new URL(request.url).pathname);
+    return HttpResponse.json({ lat: 32.9, lon: 13.2, label: 'Tripoli Tower, Tripoli', name: 'Tripoli Tower', address: 'Tripoli', place_id: 'ChIJmockplace1' });
+  }),
+  http.get(`${B}/maps/google/route`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ found: true, distance_m: 12400, duration_s: 960, polyline: '_p~iF~ps|U_ulLnnqC' });
   }),
   http.get(`${B}/warranty-dlp/default-months`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -2557,7 +2584,7 @@ export const settingsHandlers = [
           if (typeof n !== 'number' || !Number.isInteger(n) || n < lo || n > hi) errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'map') {
-        for (const k of Object.keys(o)) if (!['enabled', 'tile_url', 'min_zoom', 'max_zoom', 'attribution', 'center_lat', 'center_lon', 'default_zoom', 'weather_mode', 'weather_note_en', 'weather_note_ar', 'route_link_url'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['enabled', 'tile_url', 'min_zoom', 'max_zoom', 'attribution', 'center_lat', 'center_lon', 'default_zoom', 'weather_mode', 'weather_note_en', 'weather_note_ar', 'route_link_url', 'google'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (typeof o.tile_url !== 'string' || !isSafeTileTemplate(o.tile_url)) errs.push({ path: `${path}/tile_url`, code: 'invalid' });
         if (o.route_link_url !== undefined && (typeof o.route_link_url !== 'string' || (o.route_link_url !== '' && (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~%/{}?=&,+:@!-]*)?$/.test(o.route_link_url) || !o.route_link_url.includes('{points}'))))) errs.push({ path: `${path}/route_link_url`, code: 'invalid' });

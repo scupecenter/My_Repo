@@ -12,6 +12,9 @@ import { EChart } from './EChart';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
 import { TileMap } from './TileMap';
 import { tilesOn, useMapSettings } from '@/api/mapSettings';
+import { useGoogleStatus } from '@/api/mapsGoogle';
+import { googleTileTemplate, type LatLon } from '@/lib/googleMaps';
+import { MapPinInfo } from './MapPinInfo';
 import { Holders } from './HolderChip';
 import { RoutePlanner } from './RoutePlanner';
 import { WeatherBadge, WeatherPanel, WeatherStrip } from './WeatherBadge';
@@ -104,8 +107,18 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const wx = useWeatherForecast();
   const [wxOn, setWxOn] = useState(false);
   const tiles = tilesOn(mapCfg);
-  const [outline, setOutline] = useState(false);
-  const onTiles = tiles && !outline;
+  // MAPS-GOOGLE-PROVIDER (migration 8900): Google road and satellite tiles beside the local tiles; both stay available, the person picks the base. Nothing of Google is offered while it is off.
+  const google = useGoogleStatus();
+  type Base = 'outline' | 'osm' | 'g_road' | 'g_sat';
+  const bases: Base[] = [...(tiles ? ['osm' as const] : []), ...(google.features.road_tiles ? ['g_road' as const] : []), ...(google.features.satellite ? ['g_sat' as const] : [])];
+  const firstGoogle = bases.find((b) => b !== 'osm');
+  const [pickBase, setPickBase] = useState<Base | null>(null);
+  const base: Base = pickBase && (pickBase === 'outline' || bases.includes(pickBase)) ? pickBase : bases.length === 0 ? 'outline' : google.default_provider === 'google' && firstGoogle ? firstGoogle : bases[0]!;
+  const onTiles = base !== 'outline';
+  const tileCfg = useMemo(() => base === 'osm' || base === 'outline' ? mapCfg : { ...mapCfg, tile_url: googleTileTemplate(base === 'g_sat' ? 'satellite' : 'roadmap'), min_zoom: 0, max_zoom: 20, attribution: t('googleMaps.attribution') }, [base, mapCfg, t]);
+  const [pin, setPin] = useState<LatLon | null>(null);
+  const [line, setLine] = useState<LatLon[]>([]);
+  const pinOn = google.features.click_pin && onTiles;
   const [viewKey, setViewKey] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   // N-081: the route picked for a visit day (this screen only, nothing is saved)
@@ -199,7 +212,13 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-layout" aria-pressed={layout === 'list'} onClick={() => setLayout(layout === 'map' ? 'list' : 'map')}>
             {layout === 'map' ? <><List size={14} />{t('siteMap.as_list')}</> : <><MapIcon size={14} />{t('siteMap.as_map')}</>}
           </button>
-          {layout === 'map' && tiles && <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-base" aria-pressed={onTiles} onClick={() => setOutline(!outline)}><MapIcon size={14} />{onTiles ? t('tileMap.show_outline') : t('tileMap.show_tiles')}</button>}
+          {layout === 'map' && (bases.length > 1 || (bases.length === 1 && bases[0] !== 'osm')) && (
+            <select className="input px-2 py-1 text-xs" data-testid="map-base-select" aria-label={t('googleMaps.base')} value={base} onChange={(e) => setPickBase(e.target.value as Base)}>
+              <option value="outline">{t('googleMaps.base_outline')}</option>
+              {bases.map((b) => <option key={b} value={b}>{t(`googleMaps.base_${b}`)}</option>)}
+            </select>
+          )}
+          {layout === 'map' && bases.length === 1 && bases[0] === 'osm' && <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-base" aria-pressed={onTiles} onClick={() => setPickBase(onTiles ? 'outline' : 'osm')}><MapIcon size={14} />{onTiles ? t('tileMap.show_outline') : t('tileMap.show_tiles')}</button>}
           {layout === 'map' && <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-reset-view" onClick={() => setViewKey((k) => k + 1)}><RotateCcw size={14} />{t('siteMap.reset_view')}</button>}
           <ScreenSettingsLink screen="site_map" />
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="map-full" aria-pressed={full} onClick={() => setFull(!full)}>
@@ -244,7 +263,8 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
         <span className="chip gap-1 border border-line text-xs" data-testid="map-legend-late"><span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-late" aria-hidden />{t('siteMap.late_ring')}</span>
       </div>
 
-      <RoutePlanner stops={route} onChange={setRoute} regionName={regionName} />
+      <RoutePlanner stops={route} onChange={setRoute} regionName={regionName} onLine={setLine} />
+      {pin && pinOn && layout === 'map' && <MapPinInfo pin={pin} onClose={() => setPin(null)} />}
 
       {q.isLoading ? <div className="animate-pulse rounded bg-lockBg" style={{ height }} data-testid="map-loading" /> : layout === 'map' ? (
         <div className="overflow-hidden rounded border border-line" style={{ background: 'var(--map-sea)' }}>
@@ -252,7 +272,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
             <p className="m-0 bg-bg p-3 text-sm text-mute" role="status" data-testid="map-empty">{shown.length === 0 ? t('siteMap.empty') : t('siteMap.map_empty')}</p>
           )}
           {onTiles
-            ? <TileMap marks={ms} cfg={mapCfg} height={full ? 'calc(100vh - 220px)' : height} label={summary} resetKey={viewKey} tip={(m) => tip(m.site)} onOpen={setOpen} legend={legendItems} />
+            ? <TileMap marks={ms} cfg={tileCfg} onPick={pinOn ? setPin : undefined} picked={pinOn ? pin : null} line={line} height={full ? 'calc(100vh - 220px)' : height} label={summary} resetKey={viewKey} tip={(m) => tip(m.site)} onOpen={setOpen} legend={legendItems} />
             : <EChart build={build} renderer="canvas" height={full ? 'calc(100vh - 220px)' : height} label={summary} testid="map-chart"
               onClick={(p) => { const id = (p.data as { site?: string } | undefined)?.site; if (id) setOpen(id); }} />}
         </div>

@@ -4,15 +4,17 @@ import { useTranslation } from 'react-i18next';
 import type { UiMap } from '@/api/mapSettings';
 import type { MapMark } from '@/lib/siteMap';
 import { CLUSTER_BELOW_ZOOM, place, type LegendItem } from '@/lib/tileMapCluster';
-import { fitView, pan, tileUrl, visibleTiles, zoomAt, type Size, type View } from '@/lib/tileMap';
+import { fitView, fromScreen, pan, tileUrl, toScreen, visibleTiles, zoomAt, type Size, type View } from '@/lib/tileMap';
 
 /**
  * The site map on real tiles (field mode phase 2, migration 0412): square tiles from the admin's same-origin template, the sites as pins on top. No library.
  * Drag to pan, wheel or the + / - buttons to zoom, arrow keys and + / - on the focused map. A pin opens the same site drawer as the outline map.
  * `resetKey` refits the view to the pins (the "Reset view" button of the toolbar).
+ * MAPS-GOOGLE-PROVIDER (migration 8900): `onPick` turns a click on the empty map into a point (click-to-pin, drawn as `picked`), `line` draws a road route on top of the tiles.
  */
-export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, legend = [], testid = 'tile-map' }: {
+export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, legend = [], testid = 'tile-map', onPick, picked = null, line = [] }: {
   marks: MapMark[]; cfg: UiMap; height: number | string; label: string; resetKey: number; tip: (m: MapMark) => string; onOpen: (siteId: string) => void; legend?: LegendItem[]; testid?: string;
+  onPick?: (p: { lat: number; lon: number }) => void; picked?: { lat: number; lon: number } | null; line?: { lat: number; lon: number }[];
 }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
@@ -65,12 +67,24 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, lege
         d.x = e.clientX; d.y = e.clientY;
         setView((v) => pan(v, dx, dy));
       }}
-      onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
+      onPointerUp={(e) => {
+        const d = drag.current; drag.current = null;
+        if (d && !d.moved && onPick) { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); onPick(fromScreen(e.clientX - r.left, e.clientY - r.top, view, size)); }
+      }} onPointerCancel={() => { drag.current = null; }}
       onWheel={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); zoom(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }}>
       {tiles.map((tl) => (
         <img key={`${tl.z}/${tl.x}/${tl.y}/${tl.left}`} src={tileUrl(cfg.tile_url, tl)} alt="" draggable={false} loading="lazy" width={256} height={256} data-testid="tile"
           onError={() => setFailed((n) => n + 1)} className="pointer-events-none absolute max-w-none" style={{ left: tl.left, top: tl.top }} />
       ))}
+      {line.length > 1 && (
+        <svg className="pointer-events-none absolute inset-0" width="100%" height="100%" aria-hidden="true" data-testid="tile-route-line">
+          <polyline fill="none" stroke="#1a73e8" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" opacity={0.85}
+            points={line.map((q) => { const s = toScreen(q.lat, q.lon, view, size); return `${s.x.toFixed(1)},${s.y.toFixed(1)}`; }).join(' ')} />
+        </svg>
+      )}
+      {picked && (() => { const s = toScreen(picked.lat, picked.lon, view, size); return (
+        <span data-testid="tile-picked" className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-full rounded-full rounded-bl-none border-2 border-white bg-[#ea4335] shadow" style={{ left: s.x, top: s.y, transform: 'translate(-50%, -100%) rotate(-45deg)' }} />
+      ); })()}
       {placed.map((p) => p.kind === 'cluster' ? (
         <button key={`c${p.cluster.key}`} type="button" data-testid="tile-cluster" title={t('tileMap.cluster_tip', { n: p.cluster.marks.length })} aria-label={t('tileMap.cluster_tip', { n: p.cluster.marks.length })}
           onClick={(e) => { e.stopPropagation(); zoom(2, p.cluster.x, p.cluster.y); }} onPointerDown={(e) => e.stopPropagation()}
