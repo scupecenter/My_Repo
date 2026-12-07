@@ -4,9 +4,11 @@ import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { MessageAttachmentDto, MessageContactsDto, MessageSearchHitDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
+import { ExportAction } from '../security/export-lock';
+import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageSearchHitDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 
 const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
+const chatUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 10, parts: 12 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;
 
 @Controller('messages')
@@ -16,6 +18,14 @@ export class MessagesController {
   @Get('contacts')
   contacts(@Auth() auth: AuthContext): Promise<MessageContactsDto> {
     return this.messages.contacts(auth);
+  }
+
+  /** FT-10: stage a file for the first message of a thread not yet started (no thread id yet). */
+  @Post('attachments')
+  @HttpCode(201)
+  @UseInterceptors(chatUpload())
+  uploadStaged(@Auth() auth: AuthContext, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
+    return this.messages.uploadAttachment(auth, null, file);
   }
 
   @Get('threads')
@@ -45,6 +55,7 @@ export class MessagesController {
   async read(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
     await this.messages.markRead(auth, id);
   }
+
 
   // ---------------------------------------------------------------- M1 (8056): open messaging
 
@@ -94,6 +105,23 @@ export class MessagesController {
   @HttpCode(204)
   async readMessage(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
     await this.messages.markMessageRead(auth, id);
+  }
+
+  /** FT-10: upload a file for this thread; the reply or the first message then links it with attachment_ids. */
+  @Post('threads/:id/attachments')
+  @HttpCode(201)
+  @UseInterceptors(chatUpload())
+  uploadAttachment(@Auth() auth: AuthContext, @Param('id') id: string, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
+    return this.messages.uploadAttachment(auth, id, file);
+  }
+
+  /** FT-10: download a linked attachment of this thread. */
+  @ExportAction({ category: 'uploaded_files' })
+  @Get('threads/:id/attachments/:attachmentId')
+  async downloadChatAttachment(@Auth() auth: AuthContext, @Param('id') id: string, @Param('attachmentId') attachmentId: string, @Res({ passthrough: true }) res: Response) {
+    const r = await this.messages.downloadAttachment(auth, id, attachmentId);
+    for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
+    return r.file;
   }
 
   // ---------------------------------------------------------------- M2 (8057): channels
