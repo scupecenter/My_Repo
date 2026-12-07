@@ -369,6 +369,8 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
       expect(u2.rows[0].status).toBe('disabled');
     } finally {
       await db.query(`UPDATE users SET employee_id = $1, status = 'active' WHERE id = $2`, [plain.user.employeeId, plain.user.id]);
+      // The deactivation ended the sessions of this shared actor; bring them back so the tests after this one still run as it.
+      await db.query('UPDATE user_sessions SET revoked_at = NULL, revoke_reason = NULL WHERE user_id = $1', [plain.user.id]);
     }
   });
 
