@@ -11,8 +11,8 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD)
 echo "==> Pulling $BRANCH"
 git pull --ff-only origin "$BRANCH"
 git log --oneline -1
-# S7: an installation made with the old names (user gsdn-pmis, /etc/gsdn-pmis, ...) is moved to the new ones before anything else reads a path. Nothing happens on
-# a new or already migrated server. The installer below runs it again (it may be the old copy of this file that got here).
+# An installation is brought to the current layout before anything else reads a path. Nothing happens on
+# a new server or one already at the current layout. The installer below runs it again.
 bash "$REPO/pmis/tools/install/migrate-layout.sh"
 # 0074 (CHANGELOG 106): raise proxy_read_timeout of GSDN Workspace site to at least 300 s, also when the installer below stops early. Only that directive, only
 # when it is lower; the file is put back when nginx -t refuses the result, and nginx is reloaded only after a good test. Running it again changes nothing.

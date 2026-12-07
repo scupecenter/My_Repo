@@ -37,7 +37,7 @@ SECRET=$DIR/conf.d/secret.conf
 INC=$DIR/conf.d
 ENV_FILE=$DIR/db-backup.env
 DUMP_PASS=$DIR/restic-db.password
-# A server migrated from the old names keeps the pgBackRest stanza it already has (renaming a stanza needs a new full backup); a new one gets sham.
+# An existing server keeps the pgBackRest stanza it already has (changing a stanza needs a new full backup); a new one gets sham.
 STANZA=$(sed -n 's/^DB_BACKUP_STANZA=//p' "$ENV_FILE" 2>/dev/null | head -n 1 | tr -d '"' || true)
 STANZA=${STANZA:-sham}
 PG_VER=16

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests migrate-layout.sh on a fake root (no root, no systemd, no nginx): an installation with the old names is moved to the new names, the old paths
-# stay as links, settings and units follow, the pgBackRest stanza is kept, a second run changes nothing, and a new installation is left alone.
+# Tests migrate-layout.sh on a fake root (no root, no systemd, no nginx): an installation is brought to the current layout, links are left,
+# settings and units follow, the pgBackRest stanza is kept, a second run changes nothing, and a new installation is left alone.
 # Run: tools/install/test-migrate-layout.sh
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -56,13 +56,13 @@ chmod +x "$T/systemctl" "$T/idcmd" "$T/usermod" "$T/groupmod" "$T/nginx"
 run() { LAYOUT_ROOT="$R" SYSTEMCTL="$T/systemctl" IDCMD="$T/idcmd" USERMOD="$T/usermod" GROUPMOD="$T/groupmod" NGINX="$T/nginx" bash "$HERE/migrate-layout.sh"; }
 
 run >"$T/out" 2>&1 || { cat "$T/out"; bad "migration failed"; }
-[[ -d $R/etc/sham && ! -L $R/etc/sham && -L $R/etc/gsdn-pmis && $(readlink "$R/etc/gsdn-pmis") == /etc/sham ]] && ok "/etc/sham holds the files, the old path is a link to it" || bad "etc move"
+[[ -d $R/etc/sham && ! -L $R/etc/sham && -L $R/etc/gsdn-pmis && $(readlink "$R/etc/gsdn-pmis") == /etc/sham ]] && ok "/etc/sham holds the files, a link is left at the relocated path" || bad "etc move"
 for d in var/lib var/backups usr/local/lib opt var/www etc/ssl; do
   [[ -d $R/$d/sham && ! -L $R/$d/sham && -L $R/$d/gsdn-pmis ]] || bad "$d move"
 done
 ok "every folder was moved (not copied) and left a link"
 [[ $(cat "$R/var/lib/sham/files/a.pdf") == doc ]] && ok "the stored files are intact" || bad "files lost"
-[[ -f $R/etc/sham/sham.env && ! -e $R/etc/sham/pmis.env ]] && ok "pmis.env became sham.env" || bad "env rename"
+[[ -f $R/etc/sham/sham.env && ! -e $R/etc/sham/pmis.env ]] && ok "settings file is sham.env" || bad "env rename"
 grep -q '^STORAGE_DIR=/var/lib/sham/files$' "$R/etc/sham/sham.env" && grep -q '^LOG_ANCHOR_DIR=/var/lib/sham/log-anchors$' "$R/etc/sham/sham.env" && ok "paths inside sham.env follow" || bad "env paths"
 grep -q '^PMIS_CONTEXT_KEY=abc$' "$R/etc/sham/sham.env" && grep -q 'pmis_app' "$R/etc/sham/sham.env" && ok "other settings, keys and the database role are untouched" || bad "env content"
 grep -q '^DB_NAME=pmis$' "$R/etc/sham/install.conf" && ok "the database name of the installation is kept" || bad "db name"
@@ -71,17 +71,17 @@ grep -q '^DB_BACKUP_STANZA=gsdn-pmis$' "$R/etc/pgbackrest/db-backup.env" && grep
 grep -q '^repo1-path=/var/backups/sham/pgbackrest$' "$R/etc/pgbackrest/pgbackrest.conf" && ok "the pgBackRest repository path follows" || bad "repo path"
 grep -q '^RESTIC_REPOSITORY=/mnt/b/gsdn-files$' "$R/etc/sham/backup.env" && ok "a path outside the moved folders is left alone" || bad "restic repo"
 U=$R/etc/systemd/system
-[[ -f $U/sham-api.service && -f $U/sham-minio.service && -f $U/sham-db-check.timer && -f $U/sham-db-check.service && ! -e $U/gsdn-pmis-api.service && ! -e $U/gsdn-pmis-minio.service && ! -e $U/gsdn-pmis-db-check.timer ]] && ok "units were written under the new names and the old ones removed" || bad "units"
+[[ -f $U/sham-api.service && -f $U/sham-minio.service && -f $U/sham-db-check.timer && -f $U/sham-db-check.service && ! -e $U/gsdn-pmis-api.service && ! -e $U/gsdn-pmis-minio.service && ! -e $U/gsdn-pmis-db-check.timer ]] && ok "units were written and the others removed" || bad "units"
 grep -q '^User=sham$' "$U/sham-api.service" && grep -q 'EnvironmentFile=/etc/sham/sham.env' "$U/sham-api.service" && grep -q 'ExecStart=/usr/bin/node /opt/sham/api/dist/main.js' "$U/sham-api.service" && ok "the API unit points at the new user and paths" || bad "api unit"
 grep -q '^User=sham-minio$' "$U/sham-minio.service" && grep -q '/var/lib/sham/minio' "$U/sham-minio.service" && ok "the MinIO unit points at the new user and path" || bad "minio unit"
 grep -q 'ReadWritePaths=/var/lib/sham' "$U/sham-api.service.d/10.conf" && [[ ! -e $U/gsdn-pmis-api.service.d ]] && ok "the unit drop-in moved with its unit" || bad "drop-in"
-grep -q '^daemon-reload$' "$T/calls" && grep -q '^enable -q sham-api.service$' "$T/calls" && grep -q '^disable gsdn-pmis-api.service$' "$T/calls" && ok "new units enabled, old units disabled, systemd reloaded" || bad "systemctl calls"
+grep -q '^daemon-reload$' "$T/calls" && grep -q '^enable -q sham-api.service$' "$T/calls" && grep -q '^disable gsdn-pmis-api.service$' "$T/calls" && ok "units enabled and disabled as expected, systemd reloaded" || bad "systemctl calls"
 grep -q '^start sham-api.service$' "$T/calls" && grep -q '^start sham-db-check.timer$' "$T/calls" && ! grep -q '^start sham-minio' "$T/calls" && ok "only what was running is started again" || bad "restart set"
-grep -q '^stop gsdn-pmis-api.service$' "$T/calls" && ok "the old services were stopped first" || bad "stop"
-[[ $(sed -n 1p "$T/users") == sham && $(sed -n 2p "$T/users") == sham-minio ]] && grep -q '^usermod -l sham gsdn-pmis$' "$T/calls" && grep -q '^usermod -d /opt/sham sham$' "$T/calls" && ok "the service users and their home folder were renamed" || bad "users"
-[[ -f $R/etc/nginx/sites-available/sham && -L $R/etc/nginx/sites-enabled/sham && ! -e $R/etc/nginx/sites-enabled/gsdn-pmis && -f $R/etc/nginx/conf.d/sham-limits.conf && ! -e $R/etc/nginx/sites-available/gsdn-pmis ]] && ok "the nginx site, its link and the limits file were renamed" || bad "nginx files"
+grep -q '^stop gsdn-pmis-api.service$' "$T/calls" && ok "the services were stopped first" || bad "stop"
+[[ $(sed -n 1p "$T/users") == sham && $(sed -n 2p "$T/users") == sham-minio ]] && grep -q '^usermod -l sham gsdn-pmis$' "$T/calls" && grep -q '^usermod -d /opt/sham sham$' "$T/calls" && ok "the service users and their home folder were updated" || bad "users"
+[[ -f $R/etc/nginx/sites-available/sham && -L $R/etc/nginx/sites-enabled/sham && ! -e $R/etc/nginx/sites-enabled/gsdn-pmis && -f $R/etc/nginx/conf.d/sham-limits.conf && ! -e $R/etc/nginx/sites-available/gsdn-pmis ]] && ok "the nginx site, its link and the limits file were updated" || bad "nginx files"
 grep -q 'ssl_certificate /etc/ssl/sham/cert.pem; root /var/www/sham;' "$R/etc/nginx/sites-available/sham" && grep -q '^reload nginx$' "$T/calls" && ok "the nginx site follows the new paths and nginx was reloaded" || bad "nginx content"
-[[ -e $R/etc/letsencrypt/renewal-hooks/deploy/reload-nginx-sham && ! -e $R/etc/letsencrypt/renewal-hooks/deploy/reload-nginx-gsdn-pmis ]] && ok "the certbot renewal hook was renamed" || bad "hook"
+[[ -e $R/etc/letsencrypt/renewal-hooks/deploy/reload-nginx-sham && ! -e $R/etc/letsencrypt/renewal-hooks/deploy/reload-nginx-gsdn-pmis ]] && ok "the certbot renewal hook was updated" || bad "hook"
 before=$(find "$R" | sort | tr '\n' ' '); calls=$(wc -l < "$T/calls")
 run >"$T/out2" 2>&1 || { cat "$T/out2"; bad "second run failed"; }
 [[ $before == "$(find "$R" | sort | tr '\n' ' ')" && $calls == "$(wc -l < "$T/calls")" ]] && ok "a second run changes nothing" || bad "not idempotent"
@@ -93,8 +93,8 @@ printf 'server { root /var/www/gsdn-pmis; }\n' > "$R4/etc/nginx/sites-available/
 printf 'gsdn-pmis\n' > "$T/users"; printf 'gsdn-pmis\n' > "$T/groups"; printf 'gsdn-pmis-api.service\n' > "$T/active"; : > "$T/calls"; : > "$T/nginxfail"
 run4() { LAYOUT_ROOT="$R4" SYSTEMCTL="$T/systemctl" IDCMD="$T/idcmd" USERMOD="$T/usermod" GROUPMOD="$T/groupmod" NGINX="$T/nginx" bash "$HERE/migrate-layout.sh"; }
 if run4 >"$T/out4" 2>&1; then bad "a refused nginx test was accepted"; fi
-grep -q 'nginx refused' "$T/out4" && [[ -f $R4/etc/nginx/sites-available/gsdn-pmis && -L $R4/etc/nginx/sites-enabled/gsdn-pmis && ! -e $R4/etc/nginx/sites-available/sham ]] && ok "a failing nginx test puts the old nginx files back and stops with a message" || bad "nginx rollback"
-grep -q '^stop gsdn-pmis-api.service$' "$T/calls" && grep -q '^start sham-api.service$' "$T/calls" && [[ ! -e $R4/etc/sham-layout.restart ]] && ok "the services stopped for the move are started again (under the new names) on that failure" || bad "services not restarted after nginx failure"
+grep -q 'nginx refused' "$T/out4" && [[ -f $R4/etc/nginx/sites-available/gsdn-pmis && -L $R4/etc/nginx/sites-enabled/gsdn-pmis && ! -e $R4/etc/nginx/sites-available/sham ]] && ok "a failing nginx test puts the nginx files back and stops with a message" || bad "nginx rollback"
+grep -q '^stop gsdn-pmis-api.service$' "$T/calls" && grep -q '^start sham-api.service$' "$T/calls" && [[ ! -e $R4/etc/sham-layout.restart ]] && ok "the services stopped for the update are started again on that failure" || bad "services not restarted after nginx failure"
 rm -f "$T/nginxfail"; : > "$T/calls"
 run4 >"$T/out5" 2>&1 || { cat "$T/out5"; bad "re-run after the nginx fix failed"; }
 [[ -f $R4/etc/nginx/sites-available/sham && ! -e $R4/etc/nginx/sites-available/gsdn-pmis ]] && ok "a re-run after the fix finishes the nginx move" || bad "re-run nginx"
@@ -103,7 +103,7 @@ printf 'gsdn-pmis-api.service sham-api.service\n' > "$R4/etc/sham-layout.restart
 run4 >/dev/null 2>&1
 grep -q '^start sham-api.service$' "$T/calls" && [[ ! -e $R4/etc/sham-layout.restart ]] && ok "a restart list left by an interrupted run is honoured and removed" || bad "restart list"
 
-# a new installation (no old names): nothing happens
+# a new installation: nothing happens
 R2=$T/new; mkdir -p "$R2/etc/sham" "$R2/etc/systemd/system"; : > "$T/calls"; printf 'sham\n' > "$T/users"
 LAYOUT_ROOT="$R2" SYSTEMCTL="$T/systemctl" IDCMD="$T/idcmd" USERMOD="$T/usermod" GROUPMOD="$T/groupmod" NGINX="$T/nginx" bash "$HERE/migrate-layout.sh" >/dev/null 2>&1
 [[ ! -s $T/calls && ! -e $R2/etc/gsdn-pmis ]] && ok "a new installation is left alone" || bad "new install touched"

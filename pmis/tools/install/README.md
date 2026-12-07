@@ -200,18 +200,14 @@ to these kinds, so a person with many waiting items gets the first 30 mails in a
 - `test-migration-glob.sh`: regression check that every loop of the installer takes every numeric migration folder, not only those that start with 0.
 - `test-nginx-headers.sh`: checks that the HTTPS server and every location of the generated nginx site carry the four security headers.
 
-## Old names (S7): the installation moves, it is not rebuilt
-From this release the names are: service user `sham`, services `sham-api` and `sham-minio`, timers `sham-db-*` and `sham-files-backup`, folders
+## Installation layout (S7)
+The installation uses: service user `sham`, services `sham-api` and `sham-minio`, timers `sham-db-*` and `sham-files-backup`, folders
 `/etc/sham`, `/var/lib/sham`, `/var/backups/sham`, `/usr/local/lib/sham`, `/opt/sham`, `/var/www/sham`, `/etc/ssl/sham`, settings file `/etc/sham/sham.env`,
 nginx site `sham`. The environment variables are `SHAM_DEMO`, `SHAM_SKIP_PRE_UPDATE_BACKUP`, `SHAM_UNATTENDED`, `SHAM_DB_PORT`, `SHAM_DB_NAME`.
-- `update.sh` and `install-ubuntu.sh` run `migrate-layout.sh` first. On a server that still has the old names (user `gsdn-pmis`, `/etc/gsdn-pmis`, ...)
-  it stops the old services, renames the users, moves (does not copy) every folder, renames `pmis.env` to `sham.env`, writes the units again under the new
-  names (the old ones are disabled and removed), moves the nginx site and the certbot hook, and starts again what was running. Each old folder path stays as
-  a link to the new one for this release only. A second run changes nothing; a server with both an old and a new real folder is refused before any change.
+- `update.sh` and `install-ubuntu.sh` run `migrate-layout.sh` first. It stops the services, updates the users, relocates (does not copy) every folder to its current path, updates the settings file to `sham.env`, writes the units again, moves the nginx site and the certbot hook, and restarts what was running. A link is left at each relocated path for this release only. A second run changes nothing; a server with two real folders for the same location is refused before any change.
 - The database name of an existing installation is kept (`install.conf`); only a new installation proposes `sham`.
-- The pgBackRest stanza of a migrated server keeps its name (renaming a stanza needs a new full backup). New installations use the stanza `sham`.
-- The old variable names `GSDN_DEMO`, `GSDN_SKIP_PRE_UPDATE_BACKUP`, `GSDN_UNATTENDED`, `PMIS_DB_PORT` and `PMIS_DB_NAME` are still read when the new one is
-  not set, with a deprecation warning. The installer writes only the new names.
-- Test of the move on a fake root (no root needed): `tools/install/test-migrate-layout.sh`.
+- The pgBackRest stanza of an existing server keeps its name (changing a stanza needs a new full backup). New installations use the stanza `sham`.
+- The variables `GSDN_DEMO`, `GSDN_SKIP_PRE_UPDATE_BACKUP`, `GSDN_UNATTENDED`, `PMIS_DB_PORT` and `PMIS_DB_NAME` are also accepted as fallback when the corresponding `SHAM_*` variable is not set, with a warning. The installer writes only `SHAM_*` names.
+- Test of the layout update on a fake root (no root needed): `tools/install/test-migrate-layout.sh`.
 - Before updating a live server: full backup first (the installer already takes the pre-update database copy), then run the update on a copy of the server
   (dry run), then `health-gate.sh` and a backup and restore drill after the real update.

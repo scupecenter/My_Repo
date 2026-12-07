@@ -175,7 +175,7 @@ le_renewal_hook() {
 
 # ---------------------------------------------------------------- preflight
 [[ $EUID -eq 0 ]] || die "Run as root: sudo bash $0"
-# An installation made with the old names (user gsdn-pmis, /etc/gsdn-pmis, ...) is moved to the new ones first (S7); nothing happens on a new or migrated server.
+# An installation is brought to the current layout first; nothing happens on a new server or one already at the current layout.
 bash "$SCRIPT_DIR/migrate-layout.sh"
 [[ -r /etc/os-release ]] && . /etc/os-release
 [[ ${ID:-} == ubuntu ]] || die "This script supports Ubuntu only (found: ${PRETTY_NAME:-unknown})."

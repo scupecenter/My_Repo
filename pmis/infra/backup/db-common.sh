@@ -22,7 +22,7 @@ DB_BACKUP_STANZA=${DB_BACKUP_STANZA:-sham}
 DB_BACKUP_REPOS=${DB_BACKUP_REPOS:-1}              # repositories that get a full backup every night
 DB_BACKUP_WEEKLY_REPO=${DB_BACKUP_WEEKLY_REPO:-}   # optional: weekly full copy (8 kept)
 DB_BACKUP_MONTHLY_REPO=${DB_BACKUP_MONTHLY_REPO:-} # optional: monthly full copy (12 kept)
-# The old names PMIS_DB_PORT and PMIS_DB_NAME are still read when the new ones are not set (deprecated: they go in a later release).
+# PMIS_DB_PORT and PMIS_DB_NAME are also accepted as fallback when the corresponding SHAM_* variable is not set.
 if [[ -z ${SHAM_DB_PORT:-} && -n ${PMIS_DB_PORT:-} ]]; then SHAM_DB_PORT=$PMIS_DB_PORT; echo "db-common: PMIS_DB_PORT is deprecated, use SHAM_DB_PORT" >&2; fi
 if [[ -z ${SHAM_DB_NAME:-} && -n ${PMIS_DB_NAME:-} ]]; then SHAM_DB_NAME=$PMIS_DB_NAME; echo "db-common: PMIS_DB_NAME is deprecated, use SHAM_DB_NAME" >&2; fi
 SHAM_DB_PORT=${SHAM_DB_PORT:-5432}
