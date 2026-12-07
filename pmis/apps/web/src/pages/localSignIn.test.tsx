@@ -272,9 +272,9 @@ describe('hybrid mode list', () => {
       // contract 0.12.8 (P3): the legacy Master import and its comparison report, the template mapping screen and the import aliases
       'GET /master-import/runs', 'POST /master-import/runs', 'GET /master-import/runs/:id', 'GET /master-import/runs/:id/diffs', 'GET /master-import/runs/:id/export',
       'GET /master-import/runs/:id/file', 'POST /master-import/runs/:id/apply', 'PATCH /master-import/diffs/:id', 'GET /template-mapping', 'POST /template-mapping',
-      'GET /import-aliases', 'PUT /import-aliases', 'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
+      'GET /import-aliases', 'PUT /import-aliases', 'GET /import-header-aliases', 'PUT /import-header-aliases', 'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
       // contract 0.4.10 and 0.7.1: phase 4b (inbox, follow, register comments, time in state, workload, blocked-by, status updates)
-      'GET /import-header-aliases', 'PUT /import-header-aliases', 'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
+      'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
       'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows', 'PUT /sites/:id/follow', 'DELETE /sites/:id/follow',
       // contract 0.15.247: a reaction and a resolved flag on any comment
       'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow', 'GET /registers/:key/records/:id/comments', 'POST /registers/:key/records/:id/comments', 'PUT /comments/:id/reactions',
