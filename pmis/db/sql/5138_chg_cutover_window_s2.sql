@@ -54,10 +54,19 @@ BEGIN
   END IF;
 END $$;
 
--- sla_s2_from_change is SECURITY DEFINER and is called only from sla_task_close (also definer): no PUBLIC execute, the app role keeps it.
-REVOKE ALL ON FUNCTION sla_s2_from_change(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION sla_s2_from_change(uuid) TO pmis_app;
-
--- The new sla_task_close wrapper is SECURITY DEFINER too: no PUBLIC execute, the app role keeps it.
-REVOKE ALL ON FUNCTION sla_task_close(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION sla_task_close(uuid) TO pmis_app;
+-- Ownership and grants (0166 pattern). The two definer functions are owned by pmis_definer and closed to PUBLIC; the app role may call the wrapper and the S-2 step.
+-- The renamed original (sla_task_close_pre_5138) is only called by the wrapper: PUBLIC and the app role lose it, pmis_definer keeps it.
+DO $$
+BEGIN
+  ALTER FUNCTION sla_s2_from_change(uuid) OWNER TO pmis_definer;
+  ALTER FUNCTION sla_task_close(uuid) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION sla_s2_from_change(uuid) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION sla_task_close(uuid) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION sla_task_close_pre_5138(uuid) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION sla_task_close_pre_5138(uuid) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON FUNCTION sla_task_close_pre_5138(uuid) FROM pmis_app;
+    GRANT EXECUTE ON FUNCTION sla_s2_from_change(uuid) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION sla_task_close(uuid) TO pmis_app;
+  END IF;
+END $$;
