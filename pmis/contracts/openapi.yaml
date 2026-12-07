@@ -4,6 +4,7 @@ info:
   version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9154 (2026-12-07, REP2-F2): the employee directory (migration 9154, mirror `db/sql/9154_staff_directory.sql`). Additive, read only. New `GET /staff-registry/directory` (`listStaffDirectory`): every signed-in employee lists and searches the staff registry (name EN/AR, employee ID, position; team, region, status filters; cursor paging) as card-shaped rows with the same field visibility as the card (a hidden email or phone comes back null and is named in `hidden_fields`); search never matches email or phone. The admin list (`GET /staff-registry`, #3410) stays the administrators' full rows. No table, permission key, role or grant change.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -9067,6 +9068,46 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /staff-registry/directory:
+    get:
+      tags: [staff-registry]
+      operationId: listStaffDirectory
+      summary: The employee directory (every signed-in employee, visibility applied)
+      description: Search and filters over the staff registry as card-shaped rows. Any signed-in employee; the database applies the field visibility of email and phone for the caller (a hidden field comes back null and is named in `hidden_fields`); a registry administrator sees both. Search matches the English or Arabic name, the employee ID or the position — never email or phone. `status` defaults to `active`; `all` lists inactive rows too.
+      x-db-path: people_staff_directory
+      parameters:
+      - name: q
+        in: query
+        schema: {type: string}
+        description: Name EN/AR, employee ID or position.
+      - name: team
+        in: query
+        schema: {$ref: '#/components/schemas/TeamKind'}
+      - name: region
+        in: query
+        schema: {$ref: '#/components/schemas/StaffRegion'}
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [active, inactive, all]
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Rows.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - {$ref: '#/components/schemas/PageEnvelope'}
+                - type: object
+                  properties:
+                    items:
+                      type: array
+                      items: {$ref: '#/components/schemas/StaffCard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /staff-registry/{employee_id}:
     parameters:

@@ -518,6 +518,7 @@
     "no_password": "You sign in with Microsoft 365. The password is managed there.",
     "open_inbox": "Open the inbox",
     "my_profile": "My profile",
+    "staff_directory": "Staff directory",
     "quick_create": "Quick create",
     "qc_site": "New site",
     "qc_status": "Status update",
@@ -9136,7 +9137,20 @@
     "c_pink": "Pink",
     "c_grey": "Grey"
   },
-  "availability": {
+  "staff_directory": {
+    "title": "Staff directory",
+    "search": "Search name, ID or position",
+    "team": "Team",
+    "region": "Region",
+    "status": "Status",
+    "all": "All",
+    "active": "Active",
+    "inactive": "Inactive",
+    "more": "Load more",
+    "empty": "No one matches.",
+    "hidden": "Hidden",
+    "inactive_badge": "Inactive"
+  },  "availability": {
     "title": "Away today",
     "away": "Away: {{kind}}",
     "label": "Show who is away on people chips",

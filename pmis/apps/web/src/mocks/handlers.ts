@@ -201,6 +201,43 @@ export const handlers = [
       return HttpResponse.json({ task: toDetail(t), step_ids: [] }, { headers: { ETag: `"${t.version}"` } });
     })),
 
+  // ---- employee directory (REP2-F2, 0.15.9154): every signed-in employee, visibility applied like the card.
+  // The cursor is the opaque base64url [employee_id] the real API returns; limit 1..100, default 50.
+  http.get(`${B}/staff-registry/directory`, ({ request }) => {
+    if (!viewer()) return problem(401, 'unauthenticated', 'Sign in required');
+    const u = new URL(request.url);
+    const q = (u.searchParams.get('q') ?? '').trim().toLowerCase();
+    const team = u.searchParams.get('team') ?? '';
+    const region = u.searchParams.get('region') ?? '';
+    const status = u.searchParams.get('status') ?? 'active';
+    const limit = Math.min(100, Math.max(1, Number(u.searchParams.get('limit') ?? 50) || 50));
+    let cursor = '';
+    const rawCursor = u.searchParams.get('cursor') ?? '';
+    if (rawCursor) {
+      try { const parts = JSON.parse(Buffer.from(rawCursor, 'base64url').toString('utf8')) as unknown; if (Array.isArray(parts) && typeof parts[0] === 'string') cursor = parts[0]; else return problem(400, 'validation_failed', 'The cursor is not valid'); }
+      catch { return problem(400, 'validation_failed', 'The cursor is not valid'); }
+    }
+    if (team && !['cw', 'te', 'both', 'none'].includes(team)) return problem(422, 'validation_failed', 'Validation failed');
+    if (region && !['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All'].includes(region)) return problem(422, 'validation_failed', 'Validation failed');
+    if (!['active', 'inactive', 'all'].includes(status)) return problem(422, 'validation_failed', 'Validation failed');
+    const vis = db().cfg.visibility.fields, admin = viewer()?.key === 'pm';
+    const rows = STAFF.filter((s) =>
+      (status === 'all' || s.status === status) && (!team || s.team === team) && (!region || s.region === region) &&
+      (!cursor || s.employee_id > cursor) &&
+      (!q || s.name_en.toLowerCase().includes(q) || s.name_ar.toLowerCase().includes(q) || s.employee_id.includes(q) || s.position.toLowerCase().includes(q)),
+    ).sort((a, b) => a.employee_id.localeCompare(b.employee_id));
+    const slice = rows.slice(0, limit + 1);
+    const items = slice.slice(0, limit).map((s) => {
+      const hidden = [...new Set([...(s.employee_id === '1104' ? ['phone'] : []), ...(db().cfg.hidden[s.employee_id] ?? []), ...(['email', 'phone'] as const).filter((f) => !vis[f].default_visible && !admin)])] as ('phone' | 'email')[];
+      return {
+        employee_id: s.employee_id, name_en: s.name_en, name_ar: s.name_ar, position: s.position, team: s.team, region: s.region,
+        status: s.status === 'active' ? 'active' : 'inactive', email: hidden.includes('email') ? null : s.email, phone: hidden.includes('phone') ? null : s.phone, hidden_fields: hidden, version: 1,
+      };
+    });
+    const next = slice.length > limit ? Buffer.from(JSON.stringify([items[items.length - 1]!.employee_id]), 'utf8').toString('base64url') : null;
+    return HttpResponse.json({ items, page: { limit, next_cursor: next } });
+  }),
+
   // ---- registry hover card (phone hidden for 1104 to exercise "Not visible to you")
   http.get(`${B}/staff-registry/:id`, ({ params }) => {
     if (!viewer()) return problem(401, 'unauthenticated', 'Sign in required');

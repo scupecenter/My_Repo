@@ -1019,6 +1019,7 @@ export const REAL_API_AUTH_USERS = [
   // and the edit of a registry row (also hiding a field for one employee). Moved from NOT_AVAILABLE.
   ['get', '/staff-registry/visibility'],
   ['put', '/staff-registry/visibility'],
+  ['get', '/staff-registry/directory'],
   ['get', '/staff-registry/:employeeId'],
   ['patch', '/staff-registry/:employeeId'],
   // Contract 0.15.60 (migration 0143): the MFA exemption, creating a group, the pending user's request to the System Admins, the employee-ID link.
