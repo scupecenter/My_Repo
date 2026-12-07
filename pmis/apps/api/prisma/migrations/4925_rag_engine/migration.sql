@@ -1,4 +1,4 @@
--- 2860_rag_engine (contract 0.15.2860): ENG-19, the unified RAG thresholds engine. Mirror: db/sql/2860_rag_engine.sql (kept byte-identical).
+-- 4925_rag_engine (contract 0.15.2860): ENG-19, the unified RAG thresholds engine. Mirror: db/sql/4925_rag_engine.sql (kept byte-identical).
 --
 -- WHAT. One shared colouring engine and one Settings home (Settings > RAG thresholds) for every red/amber/green threshold of the product:
 --   1. rag_colour(value, green, amber, direction): the one engine, 'green'|'amber'|'red'|'none'. 'higher' means a higher value is better
