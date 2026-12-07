@@ -1,4 +1,4 @@
-# PMIS Workspace installer (Ubuntu)
+# Sham PMIS installer (Ubuntu)
 
 `install-ubuntu.sh` installs or upgrades PMIS Workspace on an Ubuntu 22.04 or 24.04 server. `update.sh` pulls the code and
 runs the installer again with every answer taken from the last run. Answers are kept in `/etc/gsdn-pmis/install.conf`
@@ -136,7 +136,7 @@ never the body).
 | `SMTP_PORT` | 587 for STARTTLS, 465 for implicit TLS, 25 for a relay without TLS | `587` |
 | `SMTP_TLS` | `starttls` (required: a relay that does not offer it is refused, never downgraded), `tls` (port 465) or `none` | `starttls` |
 | `SMTP_USER`, `SMTP_PASS` | The account the relay wants, both or neither. Never logged, never shown on screen | `pmis-relay` |
-| `SMTP_FROM` | The sender, an address or `Name <address>` | `PMIS Workspace <pmis-noreply@aljeel.ly>` |
+| `SMTP_FROM` | The sender, an address or `Name <address>` | `Sham PMIS <pmis-noreply@aljeel.ly>` |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` (default) checks the relay certificate; `false` only for a test relay | `true` |
 | `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `/etc/gsdn-pmis/relay-ca.pem` |
 | `SMTP_ALLOW_PLAIN_AUTH` | `true` allows a password over `SMTP_TLS=none` (a relay on the same host only) | (empty) |

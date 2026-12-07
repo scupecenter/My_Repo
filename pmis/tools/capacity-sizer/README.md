@@ -1,4 +1,4 @@
-# PMIS Workspace — Infrastructure Sizing Tool v1.0 (2026-10-26)
+# Sham PMIS — Infrastructure Sizing Tool v1.0 (2026-10-26)
 
 ## English
 A standalone, offline calculator that estimates servers (vCPU, RAM, disk), storage growth, backups and restore time for the PMIS Workspace components (nginx, web, API, workers, PostgreSQL 16, Redis, MinIO) on an on-prem Docker Compose server.
