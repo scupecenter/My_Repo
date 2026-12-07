@@ -205,6 +205,22 @@ export class AuthService {
       throw problems.invalidCredentials();
     }
 
+    // 0904 (N-108, block part): the explicit sign-in block. Checked only after the password passed, so a wrong-password
+    // attempt learns nothing new; a System Admin is never refused. A paused sign-in writes no session and touches no
+    // lockout bookkeeping.
+    if (ok) {
+      const paused = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { ...ctx, userId: row.user_id });
+        const b = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
+        return b[0]?.b === true;
+      });
+      if (paused) {
+        await this.syslog.write('warn', 'local_sign_in_paused', { identifier_hmac: masked, ip }, row.user_id, requestId);
+        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'sign_in_paused' } });
+        throw problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
+      }
+    }
+
     // One transaction: the lockout bookkeeping and, on success, the session. The signed context (app_begin) names the user so the audit rows know them.
     const created = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, { ...ctx, userId: row.user_id });
