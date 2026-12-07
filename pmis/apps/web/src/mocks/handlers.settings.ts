@@ -2103,7 +2103,7 @@ export const settingsHandlers = [
   http.get(`${B}/settings/resolved`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url); const key = u.searchParams.get('key') ?? '';
-    const me = viewer()?.id ?? null;
+    const v = viewer(); const me = v ? uid(v.employee_id ?? '9999') : null; // the session user id (sessionBody)
     const pick = (scope: string, own: string | null) => scRows.find((r) => r.scope === scope && r.owner === own && r.key === key);
     const hit = (me && pick('user', me)) || pick('device', u.searchParams.get('device')) || pick('project', u.searchParams.get('project')) || pick('system', null);
     return HttpResponse.json(hit ? { key, found: true, value: hit.value, scope: hit.scope } : { key, found: false, value: null, scope: null });
