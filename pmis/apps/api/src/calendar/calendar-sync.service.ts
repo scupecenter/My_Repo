@@ -121,7 +121,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
         const id = prior?.id ?? randomUUID();
         const enc = (t: string): string => (t ? encryptSecret(this.key(), id, Buffer.from(t, 'utf8')) : '');
         const r = await this.db.tx.$queryRaw<{ j: { calendar_id: string; enabled: boolean } }[]>(Prisma.sql`SELECT calendar_connection_save(${JSON.stringify({
-          id, provider, calendar_id, display_name: calendarId, access_token_enc: enc(tokens.accessToken),
+          id, provider, calendar_id: calendarId, display_name: calendarId, access_token_enc: enc(tokens.accessToken),
           refresh_token_enc: enc(tokens.refreshToken), token_expires_at: expiresAt, enabled: true,
         })}::jsonb) AS j`);
         return r[0]!.j;
@@ -183,7 +183,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
         }
         await this.runs.finish(run, out.errors > 0 && out.connections === 0 ? 'failed' : 'ok', out.connections, out.errors > 0 ? `${out.errors} connection(s) failed` : null, { connections: out.connections, errors: out.errors });
       } catch (e) {
-        await this.runs.finish(run, 'failed', null, e instanceof Error ? e.message.split('\n')[0] : 'failed');
+        await this.runs.finish(run, 'failed', null, (e instanceof Error ? e.message.split('\n')[0] : 'failed') ?? 'failed');
         out.errors++;
       }
     } finally {
@@ -307,7 +307,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       await this.mark(conn.id, listed.nextSyncToken, errors.length ? errors.slice(0, 3).join('; ') : null);
       if (errors.length > 0) out.error = errors.slice(0, 3).join('; ');
     } catch (e) {
-      const msg = e instanceof Error ? e.message.split('\n')[0] : 'failed';
+      const msg = (e instanceof Error ? e.message.split('\n')[0] : 'failed') ?? 'failed';
       out.error = msg.slice(0, 500);
       await this.mark(conn.id, null, out.error).catch(() => undefined);
       this.log.warn(`calendar sync ${conn.id}: ${msg}`);

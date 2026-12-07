@@ -308,6 +308,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/calendar-feed'],
   ['delete', '/me/calendar-feed'],
   ['get', '/me/calendar-feed/:file'],
+  ['get', '/me/calendar-sync'],
+  ['delete', '/me/calendar-sync/:id'],
+  ['get', '/me/calendar-sync/callback'],
+  ['post', '/me/calendar-sync/:id/sync'],
+  ['post', '/me/calendar-sync/auth/:provider'],
   ['post', '/me/push/subscribe'],
   ['post', '/me/push/unsubscribe'],
   // Contract 0.15.531: personal notification settings (apps/api: notifications; migration 0583).

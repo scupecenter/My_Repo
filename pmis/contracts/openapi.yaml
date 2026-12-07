@@ -28239,6 +28239,8 @@ components:
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
+        - unauthorized
+        - calendar_not_configured
     PageEnvelope:
       type: object
       required: [items, page]
