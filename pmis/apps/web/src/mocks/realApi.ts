@@ -916,6 +916,11 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/entity-locks/columns/:x/:x'],
   ['post', '/entity-locks/:x/:x'],
   ['delete', '/entity-locks/:x/:x'],
+
+  // Contract 8024 baseline writer (apps/api: baselines controller; migration 8024): list, create a draft from the proposal, approve.
+  ['get', '/baselines'],
+  ['post', '/baselines'],
+  ['post', '/baselines/:x/approve'],
   ['get', '/warehouse/item-columns'],
   ['post', '/warehouse/item-columns'],
   ['patch', '/warehouse/item-columns/:code'],
