@@ -20,7 +20,7 @@ export function TaskSourceRules() {
   const [rows, setRows] = useState<TaskSourceRule[] | null>(null);
   const [open, setOpen] = useState(false);
   const [n, setN] = useState({ register_key: '', task_code: '', date_field: '', cond_field: '', cond_values: '' });
-  if (!q.data) return <section className="card p-4" data-testid="page-task-source-rules"><QueryFallback queries={[q]} testid="tsr-loading" /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="page-task-source-rules"><QueryFallback queries={[q]} testid="tsr-loading" variant="table" /></section>;
   const ar = i18n.language === 'ar';
   const list = rows ?? q.data.rows;
   const can = q.data.can_edit;
