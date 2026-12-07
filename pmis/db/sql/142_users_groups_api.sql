@@ -2,7 +2,7 @@
 -- Mirror: db/sql/142_users_groups_api.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS.
---   1. Per-user MFA exemption (project rules "Per-user MFA exemption (owner request 2026-10-25)", ADR 0002 item 3). A System Admin, or a delegate holding
+--   1. Per-user MFA exemption (CLAUDE.md "Per-user MFA exemption (owner request 2026-10-25)", ADR 0002 item 3). A System Admin, or a delegate holding
 --      users.administer for all regions (the delegable right users.two_factor, Q620), removes GSDN Workspace's own MFA requirement for one registered
 --      user, until revoked or until an end date. Table user_mfa_exemptions (one row per user, the current state; the audit log keeps the history), written
 --      only by idm_set_mfa_exempt (contract x-db-path), read through idm_mfa_exemption_state. The check itself is auth_mfa_required: the setting

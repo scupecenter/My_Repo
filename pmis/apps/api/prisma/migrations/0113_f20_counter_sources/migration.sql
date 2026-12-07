@@ -4,7 +4,7 @@
 -- The seven counters that had no source (vehicle ready, advances open after close, Dismantle pending, As-Built against TE PAC, time in state at the
 -- 85th percentile, stale tasks, On-Air against the monthly target) read the existing tables; their SQL is in dashboard-extras.service.ts. This
 -- migration adds only what they need that did not exist:
---   1. stale_idle_days: the idle limit of the stale-task counter (project rules B12b: a task idle N working days, default 2). It is a key of the
+--   1. stale_idle_days: the idle limit of the stale-task counter (CLAUDE.md B12b: a task idle N working days, default 2). It is a key of the
 --      dashboard setting (migration 0108), an integer from 1 to 30. A save without it keeps the stored value, so the screen of 0.15.24 is unchanged.
 --   2. cal_local_date(ts): the business date of a timestamp in calc.timezone (Africa/Tripoli by default), counted as cal_today() is.
 --

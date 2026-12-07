@@ -1,7 +1,7 @@
 -- 0090: the workflow editor (owner decision 4 of 2026-11-12): task definitions, predecessors, milestones, gates, versions, publishing and site migration, all from
 -- the system (Settings > Workflow), with a reason, a step-up (API), the audit and the structural freeze (B9).
 --
--- WHY. project rules "Task definitions are editable" and "Milestones and phase gates are configurable": the admin adds, renames, reorders and deactivates tasks inside a
+-- WHY. CLAUDE.md "Task definitions are editable" and "Milestones and phase gates are configurable": the admin adds, renames, reorders and deactivates tasks inside a
 -- stage, changes their predecessors, decides whether a task counts toward its stage milestone, edits the light data of milestones and gates, and publishes a new
 -- version for structural changes. Until now the tables and the guards existed (0001, 0007, 0008) but nothing could write them except the migration role.
 --

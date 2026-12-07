@@ -13,7 +13,7 @@
 --   3. Files: doc_attach_file / doc_withdraw_file / doc_add_slot (Data Entry L1 of the task, region checked, audited). Superseded versions are kept
 --      (document_files.is_current, superseded_by); a file row is never deleted and its content columns never change (trigger).
 --   4. Reads: audit of every download (doc_audit), the bulk zip job table (document_export_jobs) with doc_job_create / doc_job_update, blank forms.
---   5. Seed: stages 1 to 3 as listed in project rules ("Seed content of the library") are published; stages 4 to 10 come from docs/spec/task-catalogue.csv
+--   5. Seed: stages 1 to 3 as listed in CLAUDE.md ("Seed content of the library") are published; stages 4 to 10 come from docs/spec/task-catalogue.csv
 --      as drafts "to review by the product owner" (needs_review) and are not on any task until an admin publishes them.
 --   6. pmis_app is read-only on all of these tables; every write goes through the SECURITY DEFINER functions below (see also db/sql/app_grants.sql).
 --
@@ -727,7 +727,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 7. Seed (project rules "Seed content of the library"). Idempotent: a document that exists (by code) is never overwritten.
+-- 7. Seed (CLAUDE.md "Seed content of the library"). Idempotent: a document that exists (by code) is never overwritten.
 --    Stages 1 to 3: published, version 1. Stages 4 to 10 (docs/spec/task-catalogue.csv): drafts to review, not on any task until published.
 --    Arabic names are proposals for the product owner to review.
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -803,7 +803,7 @@ BEGIN
     VALUES (r.code, r.name_en, 'scanned_document', false, true, 0, NOT r.published, now()) RETURNING id INTO did;
     IF r.published THEN
       PERFORM doc_apply_spec(did, spec);
-      PERFORM doc_snapshot_version(did, 'new_only', DATE '2024-01-01', 'seed: project rules "Seed content of the library"', 0);
+      PERFORM doc_snapshot_version(did, 'new_only', DATE '2024-01-01', 'seed: CLAUDE.md "Seed content of the library"', 0);
     ELSE
       INSERT INTO document_type_drafts (doc_type_id, spec) VALUES (did, spec);
     END IF;

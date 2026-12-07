@@ -1,13 +1,13 @@
 -- 0015_workflow_engine: the approval engine (Entry -> Review -> Approve) in the database. Mirror: db/sql/014_workflow_engine.sql (kept identical).
 --
--- Why in the database: pmis_app is read-mostly (project rules, ADR 0003 item 7). Every write of the engine goes through the
+-- Why in the database: pmis_app is read-mostly (CLAUDE.md, ADR 0003 item 7). Every write of the engine goes through the
 -- wf_* SECURITY DEFINER functions below (owner pmis_definer, BYPASSRLS). Each function takes the actor from app_actor() (never
 -- from an argument), checks region and module scope itself (the definer bypasses RLS), locks the task row, checks the
 -- If-Match version, applies one transition, writes workflow_steps and audit_log (before and after values) in the same
 -- transaction and bumps the version. Errors are raised as P0001 with the message  wf:<code>:<json>  that the API maps to a
 -- problem (404 not_found, 412 precondition_failed, 409 already_claimed, 422 note_required ...).
 --
--- Rules implemented (project rules "Workflow rules", ADR 0004, gate report B5, B6, B7, B10):
+-- Rules implemented (CLAUDE.md "Workflow rules", ADR 0004, gate report B5, B6, B7, B10):
 --   * path snapshot (B7): levels_required and path_frozen_at are set at the FIRST submission and never change afterwards;
 --     before it the live level count of the task/stage is used.
 --   * holders: matrix cell (most specific: task+region > task > stage+region > stage) expanded to people (users; roles through

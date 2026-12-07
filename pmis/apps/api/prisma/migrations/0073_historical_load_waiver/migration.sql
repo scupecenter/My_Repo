@@ -2,7 +2,7 @@
 --
 -- WHY. The owner's Master carries the history of the project (tasks already done, with their dates) but no documents, and the submit of a task needs every mandatory
 -- document slot filled (wf_complete / wf_missing_slots). Q351 forbids an "accept without workflow" for the load, and the plan of 2026-11-04 (blocker 5, gap G5) left the
--- choice to the owner. The technical lead, with the owner's delegation, decided a time-boxed, admin-only override for this one load (project rules "Admin overrides are all
+-- choice to the owner. The technical lead, with the owner's delegation, decided a time-boxed, admin-only override for this one load (CLAUDE.md "Admin overrides are all
 -- allowed ... accept without document or workflow ... reason, step-up MFA, audit with before/after values, 'Admin override' badge, reversible, excluded from or flagged in KPIs").
 --
 -- WHAT THIS ADDS.

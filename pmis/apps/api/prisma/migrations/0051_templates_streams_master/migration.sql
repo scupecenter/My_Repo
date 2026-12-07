@@ -1,5 +1,5 @@
 -- 0051_templates_streams_master: the Site Register stream templates (TPL-SITE-DA, TPL-SITE-CW, TPL-SITE-TE, TPL-SITE-CL, Q73) and the full Master template
--- (TPL-MASTER). project rules "Approved templates only", "Two entry ways everywhere", "Site Register and streams", "Full project export to a Master file".
+-- (TPL-MASTER). CLAUDE.md "Approved templates only", "Two entry ways everywhere", "Site Register and streams", "Full project export to a Master file".
 -- Mirror: db/sql/050_templates_streams_master.sql (kept identical).
 --
 -- What it builds
