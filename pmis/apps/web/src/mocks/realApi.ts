@@ -202,6 +202,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
   ['get', '/sites/:siteId/stage-times'],
+  ['get', '/knowledge/lessons'],
   ['get', '/reports/stage-times'],
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
@@ -579,6 +580,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
   ['patch', '/settings/login-page/background/:slot'],
+  ['get', '/settings/signin-block'],
+  ['put', '/settings/signin-block'],
+  ['get', '/settings/signin-block/public'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],
