@@ -40,8 +40,8 @@ async function rule(taskCode: string, max: number): Promise<string> {
 async function openStep(siteId: string, code: string, ruleId: string, holder: string, openedDaysAgo: number, state = 'open'): Promise<string> {
   const td = await taskDef(db, code);
   const r = await db.query(
-    `INSERT INTO task_instances (site_id, region_id, task_def_id, state, current_level, levels_required, sla_rule_id, ball_in_court_user_id, level_opened_at, level_round, updated_at)
-     VALUES ($1, $2, $3, $7::"TaskState", 1, 3, $4, $5, now() - ($6::int * interval '1 day'), 1, now()) RETURNING id`,
+    `INSERT INTO task_instances (site_id, region_id, task_def_id, state, current_level, levels_required, sla_rule_id, ball_in_court_user_id, level_opened_at, level_round, updated_at, sla_start_date)
+     VALUES ($1, $2, $3, $7::"TaskState", 1, 3, $4, $5, now() - ($6::int * interval '1 day'), 1, now(), (now() - ($6::int * interval '1 day'))::date) RETURNING id`,
     [siteId, REGION, td.id, ruleId, holder, openedDaysAgo, state],
   );
   return r.rows[0].id as string;
