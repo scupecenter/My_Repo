@@ -493,7 +493,7 @@ describe('form builder (8610, FT2-10): help line, width, show when, required whe
     const refused = await post(t.entry.api, 'gecol', r.id, 'submit', r.version);
     expect(refused.status).toBe(422);
     expect(path(refused)).toContain('/data/c_fb_a');
-    const fixed = await patch(t.entry.api, 'gecol', r.id, r.version, { data: { c_fb_a: 'value' } });
+    const fixed = await patch(t.entry.api, 'gecol', r.id, r.version, { data: { c_fb_a: 'value', c_text: 'filled' } });
     expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
     const submitted = await post(t.entry.api, 'gecol', r.id, 'submit', fixed.body.version);
     expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
