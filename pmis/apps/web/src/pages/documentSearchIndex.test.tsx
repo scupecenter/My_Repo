@@ -60,7 +60,7 @@ describe('Settings > Documents > Search index', () => {
   });
 });
 
-/** Contract 0.15.8036: the OCR options (languages, pages, size, files per run) on main's OCR card. */
+/** Contract 0.15.8049: the OCR options (languages, pages, size, files per run) on main's OCR card. */
 describe('Settings > Documents > Search index > OCR options', () => {
   it('shows the options in force and saves a change with a reason and If-Match', async () => {
     let opts = { langs: 'eng+ara', max_pages: 20, max_mb: 15, batch: 20 };

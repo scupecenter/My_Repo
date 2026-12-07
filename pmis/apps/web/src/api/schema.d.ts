@@ -314,7 +314,7 @@ export interface paths {
         get?: never;
         /**
          * Save the OCR options (languages, pages per file, size cap, files per run) (System Admin)
-         * @description 0.15.8036 (migration 8036, `admin_save_document_ocr_options`): extras on the OCR switch of 0892. They live in the same setting `documents.ocr_enabled` as the switch, so `ocr_version` is the If-Match of both. System Admin only, a reason (3+ characters) and If-Match. Audited `document_ocr_update`. Send at least one option; nothing to change is 409 `invalid_transition`. Turning the switch on or off keeps the options.
+         * @description 0.15.8049 (migration 8049, `admin_save_document_ocr_options`): extras on the OCR switch of 0892. They live in the same setting `documents.ocr_enabled` as the switch, so `ocr_version` is the If-Match of both. System Admin only, a reason (3+ characters) and If-Match. Audited `document_ocr_update`. Send at least one option; nothing to change is 409 `invalid_transition`. Turning the switch on or off keeps the options.
          */
         put: operations["putDocumentSearchOcrOptions"];
         post?: never;
@@ -18424,7 +18424,7 @@ export interface components {
             ocr_done: number;
             /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). */
             ocr_pending: number;
-            /** @description 0.15.8036: the OCR options in force (defaults when never saved). */
+            /** @description 0.15.8049: the OCR options in force (defaults when never saved). */
             ocr_options?: components["schemas"]["DocumentSearchOcrOptions"];
         };
         DocumentSearchOcrSettings: {
