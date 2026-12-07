@@ -18135,6 +18135,8 @@ export interface components {
             allow_upload: boolean;
             pdf_available: boolean;
             max_attachment_kb: number;
+            /** @description The report codes allowed to go to contacts; null = every report (0.15.8408). */
+            reports?: string[] | null;
             contacts: {
                 /** Format: uuid */
                 id: string;
@@ -18168,6 +18170,8 @@ export interface components {
             allow_upload: boolean;
             allow_executables: boolean;
             max_attachment_kb: number;
+            /** @description The report codes a System Admin allows to go to contacts; null = every report (0.15.8408). */
+            reports?: string[] | null;
             file_types: {
                 [key: string]: string;
             };
@@ -65392,6 +65396,8 @@ export interface operations {
                     allow_upload?: boolean;
                     allow_executables?: boolean;
                     max_attachment_kb?: number;
+                    /** @description The report codes that may go to contacts (0.15.8408). null or not sent = every report. */
+                    reports?: string[] | null;
                 };
             };
         };

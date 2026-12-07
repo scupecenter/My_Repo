@@ -185,4 +185,28 @@ describe('report to company contacts', () => {
     const priv = await db.query(`SELECT has_table_privilege('pmis_app', 'mail_attachments', 'SELECT') AS s, has_table_privilege('pmis_app', 'mail_attachments', 'INSERT') AS i`);
     expect(priv.rows[0]).toEqual({ s: false, i: false });
   });
+
+  it('8408: the list of reports that may go to contacts: absent means all, a list refuses the others (API and database), it is validated, and null clears it', async () => {
+    await resetSetting({ enabled: true });
+    const a = await plainAdmin(app, db);
+    const sender = await actor(app, db, { grants: SENDER });
+    const c = await contact('notice-list@example.test');
+    await policy({ report_company_contact: { enabled: true, mode: 'internal_external' } });
+    const put = async (body: object) => {
+      const got = await a.api.call('get', '/settings/reports/company-contacts');
+      return a.api.call('put', '/settings/reports/company-contacts', { enabled: true, reason: 'Allowed reports', ...body }, { 'If-Match': `"${got.body.version}"` });
+    };
+    expect((await a.api.call('get', '/settings/reports/company-contacts')).body.reports ?? null).toBeNull();
+    expect((await put({ reports: ['Bad Code'] })).status).toBe(422);
+    expect((await put({ reports: ['issues_overview', 'issues_overview'] })).status).toBe(422);
+    const ok = await put({ reports: ['issues_overview'] });
+    expect(ok.status).toBe(200);
+    expect(ok.body.reports).toEqual(['issues_overview']);
+    expect((await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [c.id] })).status).toBe(422);
+    expect((await sender.api.call('post', '/reports/issues_overview/send-contacts', { contact_ids: [c.id] })).status).toBe(201);
+    const cleared = await put({ reports: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.reports ?? null).toBeNull();
+    expect((await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [c.id] })).status).toBe(201);
+  });
 });
