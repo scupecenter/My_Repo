@@ -257,7 +257,7 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
   AND c.relname NOT IN ('notifications', 'sites', 'user_sessions', 'users');
 -- @end
 
--- @case RL-INV-08
+-- @case RL-INV-10
 -- @title The what-if tables (N-134) have no grant at all for pmis_app (table or column level, every privilege): scenarios and adjustments move only through the definer doors
 -- @category grants-rls
 -- @expect output none
