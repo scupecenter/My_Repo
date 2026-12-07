@@ -27,6 +27,9 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 2682 (REP1-P-M5): the what-if run: runs per person per minute (0 = no limit) and the longest one run or save may take
+  'rate.what_if_run_per_minute': 10,
+  'what_if.run_timeout_seconds': 30,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
