@@ -53,6 +53,8 @@ import { LabelsController } from './labels/labels.controller';
 import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
 import { RecordTemplatesService } from './record-templates/record-templates.service';
+import { WikiController, WikiSettingsController } from './wiki/wiki.controller';
+import { WikiService } from './wiki/wiki.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
@@ -136,6 +138,8 @@ import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
+import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
+import { InboundService } from './integrations/inbound.service';
 import { CurveSourceController } from './dashboard/curve-source.controller';
 import { CurveSourceService } from './dashboard/curve-source.service';
 import { ProgressCurveController } from './dashboard/progress-curve.controller';
@@ -395,6 +399,8 @@ GuestAccessController,
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
+      InboundAdminController, // 0.15.4084 (own line)
+      InboundReceiveController, // 0.15.4084 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -421,6 +427,8 @@ GuestAccessController,
       SavedViewsController,
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
+      WikiController, // 0.15.4250 (FT-08 wiki)
+      WikiSettingsController, // 0.15.8066 (FT-08 wiki settings)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
@@ -468,6 +476,7 @@ GuestAccessService,
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      InboundService, // 0.15.4084 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
@@ -494,6 +503,7 @@ GuestAccessService,
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
+      WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
