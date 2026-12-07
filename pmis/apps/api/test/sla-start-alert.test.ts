@@ -123,6 +123,7 @@ describe('sla_missing_attachment_alerts (1561, S3)', () => {
       }
     } finally {
       await db.query('DELETE FROM document_type_placements WHERE id = $1', [place.rows[0].id]);
+      await db.query('DELETE FROM document_types WHERE id = $1', [dt.rows[0].id]);
     }
   });
 });
