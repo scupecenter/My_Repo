@@ -134,4 +134,21 @@ export class SettingsScreensService {
     const { reason, rest } = split(raw);
     return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notification_policy(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
+
+  // ------------------------------------------------------------------ unified notifications module (ENG-24, 3030)
+  /** GET /settings/notifications-module (view on admin.settings) */
+  notificationsModule(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT notifications_module_json() AS j`);
+  }
+
+  /** PUT /settings/notifications-module (If-Match; the database door is System Admin only and asks the step-up, validates the reason and audits) */
+  setNotificationsModule(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    const keys = Object.keys(rest);
+    if (keys.length !== 1 || typeof rest.enabled !== 'boolean') {
+      throw problems.validation([{ path: '/enabled', code: 'invalid', message: 'Only enabled (true or false) is accepted.' }]);
+    }
+    return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notifications_module(${rest.enabled}::boolean, ${reason}::text, ${version}::int) AS j`);
+  }
 }
