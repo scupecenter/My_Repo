@@ -194,10 +194,6 @@ import { MailKindsService } from './settings/mail-kinds.service';
 import { StructuralFreezeController } from './settings/structural-freeze.controller';
 import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
-import { UiProfileDefaultController, UiProfilesController } from './ui-profiles/ui-profiles.controller';
-import { UiProfilesService } from './ui-profiles/ui-profiles.service';
-import { ComfortDefaultsController } from './ops/comfort-defaults.controller';
-import { ComfortDefaultsService } from './ops/comfort-defaults.service';
 import { TrainingModeController } from './ops/training-mode.controller';
 import { TrainingModeService } from './ops/training-mode.service';
 import { FileLimitsController } from './file-limits/file-limits.controller';
@@ -353,11 +349,16 @@ import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { UiProfileDefaultController, UiProfilesController } from './ui-profiles/ui-profiles.controller';
+import { UiProfilesService } from './ui-profiles/ui-profiles.service';
+import { ComfortDefaultsController } from './ops/comfort-defaults.controller';
+import { ComfortDefaultsService } from './ops/comfort-defaults.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
+      ComfortDefaultsController, UiProfileDefaultController, UiProfilesController,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       WarehouseLotsController, // 3822 (own line)
@@ -373,7 +374,6 @@ StartChecklistController,
       JobRegistryController, LinkFillsController,
       WeeklyDraftController, 
 LinkTriggersController, 
-      ComfortDefaultsController, UiProfileDefaultController, UiProfilesController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
@@ -404,9 +404,9 @@ GuestAccessController,
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
-      CspReportController, // SEC-3,
+      CspReportController, // SEC-3
       DuplicateRowsSettingsController,
-      ScenarioSettingsController, SiteApplicabilityController, // P1 (0052),
+      ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       MailController, HealthController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
@@ -415,27 +415,28 @@ GuestAccessController,
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
-      LabelsController, // 0.15.620 (personal labels),
-      RecordTemplatesController, // 0.15.621 (personal record templates),
-      SearchController, SiteMergeController, // 0.15.17 (F4),
-      ExportsController, // 0.15.34: Master-format export,
-      AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b),
-      DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7),
-      StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit,
-      DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins,
-      LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive,
-      DataHubController, // 0.15.311 (0400): Data hub landing page,
-      FinanceHubController, // 0.15.361 (0406): Finance hub landing page,
-      FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking,
+      LabelsController, // 0.15.620 (personal labels)
+      RecordTemplatesController, // 0.15.621 (personal record templates)
+      SearchController, SiteMergeController, // 0.15.17 (F4)
+      ExportsController, // 0.15.34: Master-format export
+      AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
+      DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
+      StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
+      DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins
+      LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
+      DataHubController, // 0.15.311 (0400): Data hub landing page
+      FinanceHubController, // 0.15.361 (0406): Finance hub landing page
+      FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
       ...BI_PROVIDERS,
+      ComfortDefaultsService, UiProfilesService, // ui profiles (feat/ui-profiles)
       CustomWidgetsService, // 0.15.594 (own line)
       WarehouseLotsService, // 3822 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
-      InvitationsService, // 0091,
+      InvitationsService, // 0091
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
       DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
@@ -473,11 +474,11 @@ GuestAccessService,
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       PasskeyService, // S4
-      ComfortDefaultsService, UiProfilesService, // ui profiles (feat/ui-profiles)
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
-      ScenarioService, // P1 (0052),
+      ScenarioService, // P1 (0052)
       ListCataloguesService,
+      // P8 mails (MailPort) go through P9's mail outbox
       { provide: MailPort, useClass: OutboxMail },
       MasterImportService, MappingService,
       ContractorsService,
@@ -485,24 +486,24 @@ GuestAccessService,
       ContractorPerformanceService,
       CompanyScoreService,
       SavedViewsService, FilterCatalogService,
-      LabelsService, // 0.15.620,
-      RecordTemplatesService, // 0.15.621,
-      SearchService, // 0.15.17 (F4),
-      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34,
-      AbsencesService, ReassignmentService, // 0.15.54 (migration 0140),
-      DailyPlanService, // 0.15.67 (migration 0149),
-      StaffRegistryService, // 0.15.56 (0142),
-      DataResetService, DataResetArchiveService, MaintenanceService, // 0.15.62 (0146),
-      LibraryMenuService, // 0.15.70 (0151, W5),
-      DataHubService, // 0.15.311 (0400),
-      FinanceHubService, // 0.15.361 (0406),
-      FinanceControlsService, // 0.15.1065 (GR-7),
-      FinanceBudgetService, // 0.15.673 (0673),
-      DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed),
+      LabelsService, // 0.15.620
+      RecordTemplatesService, // 0.15.621
+      SearchService, // 0.15.17 (F4)
+      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
+      AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
+      DailyPlanService, // 0.15.67 (migration 0149)
+      StaffRegistryService, // 0.15.56 (0142)
+      DataResetService, DataResetArchiveService, MaintenanceService, // 0.15.62 (0146)
+      LibraryMenuService, // 0.15.70 (0151, W5)
+      DataHubService, // 0.15.311 (0400)
+      FinanceHubService, // 0.15.361 (0406)
+      FinanceControlsService, // 0.15.1065 (GR-7)
+      FinanceBudgetService, // 0.15.673 (0673)
+      DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
-      { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed,
+      { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
-      { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction,
+      { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
     ],
   })
