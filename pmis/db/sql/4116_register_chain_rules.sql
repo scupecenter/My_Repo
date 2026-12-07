@@ -7,7 +7,7 @@
 --   register_chain_rules: on approval of a record of `register_key`, open ONE DRAFT (state entry, never an approved record) in `target_register`,
 --     prefilled by `prefill` ({target field: source field}, values copied from the approved record). Config in Settings with reason, If-Match and audit.
 --   register_chain_log: one row per opened draft; the unique key (rule, source record) makes the chain idempotent (one draft per source record and rule)
---     and is the evidence of what the engine did. Rows go with their record on a data reset (ON DELETE CASCADE).
+--     and is the evidence of what the engine did. Rows go with their record on a data reset (ON DELETE CASCADE; MIXED row of data_reset_plan, cascaded list of data_reset_core).
 -- The action is folded into the existing approval trigger function reg_link_fills_apply (0772), as the trigger budget requires (no new record trigger).
 -- A failing rule never blocks the approval: the error is audited and the next rule runs. The draft is created through the same lower-level path the
 -- official create uses (reg_clean_data + reg_merge_data + reg_step + reg_audit), by the approver, without the interactive holder check: the engine acts
@@ -203,16 +203,40 @@ BEGIN
   RETURN public.register_chain_rules_json();
 END $$;
 
--- Data reset coverage (0152): the rules are configuration (KEEP), patched in place (0361 pattern); the log goes with its record (ON DELETE CASCADE).
+-- Data reset coverage (0152). data_reset_plan() and data_reset_core() are accumulating functions: the stored text is patched in place and idempotently
+-- (0361 / 0887 / 5067 pattern), never redefined from an old base, and every anchor must hit exactly once.
+--   register_chain_rules: configuration (KEEP), next to register_link_fills of 0772.
+--   register_chain_log: cascades from register_records (ON DELETE CASCADE), so it is a MIXED row that follows its target record's parts (like register_steps),
+--   and it is on the cascaded list of data_reset_core, so the reset never deletes it by itself and never leaves a decision missing.
 DO $$
-DECLARE def text;
+DECLARE def text; n integer; pat text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''register_chain_rules''' IN def) = 0 THEN
-    IF position('''register_link_fills''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: register_link_fills of 0772 was not found'; END IF;
+    n := (length(def) - length(replace(def, '''register_link_fills''', ''))) / length('''register_link_fills''');
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the register_link_fills anchor of 0772 matched % times, expected exactly 1', n; END IF;
     def := replace(def, '''register_link_fills''', '''register_link_fills'', ''register_chain_rules''');
   END IF;
+  IF position('''register_chain_log''' IN def) = 0 THEN
+    pat := '(\(''register_steps'',\s+''mixed'',\s+''\*'',\s+''\(SELECT r\.parts FROM pg_temp\.reset_rec r WHERE r\.id = t\.record_id\)''\),)';
+    SELECT count(*) INTO n FROM regexp_matches(def, pat, 'g');
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the register_steps row matched % times, expected exactly 1', n; END IF;
+    def := regexp_replace(def, pat,
+      '\1 (''register_chain_log'', ''mixed'', ''*'', ''(SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.target_record_id)''),');
+  END IF;
   EXECUTE def;
+END $$;
+
+DO $$
+DECLARE def text; n integer;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''register_chain_log''' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, '''team_scope_checks'', ''comment_mentions'', ', ''))) / length('''team_scope_checks'', ''comment_mentions'', ');
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor matched % times, expected exactly 1', n; END IF;
+    def := replace(def, '''team_scope_checks'', ''comment_mentions'', ', '''team_scope_checks'', ''comment_mentions'', ''register_chain_log'', ');
+    EXECUTE def;
+  END IF;
 END $$;
 
 DO $$
@@ -224,6 +248,7 @@ BEGIN
   REVOKE ALL ON FUNCTION register_chain_rules_json(), admin_save_register_chain_rules(jsonb, text, integer) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION register_chain_rules_json(), admin_save_register_chain_rules(jsonb, text, integer) TO pmis_definer;
   GRANT SELECT, UPDATE ON public.register_chain_rules TO pmis_reset_owner;
+  GRANT SELECT, DELETE ON public.register_chain_log TO pmis_reset_owner;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION register_chain_rules_json(), admin_save_register_chain_rules(jsonb, text, integer) TO pmis_app;
   END IF;
