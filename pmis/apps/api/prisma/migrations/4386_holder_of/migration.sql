@@ -12,31 +12,31 @@
 CREATE OR REPLACE FUNCTION holder_of(p_kind text, p_ref uuid) RETURNS TABLE (
   kind text, ref uuid, holder_id uuid, holder_name text, state text, available boolean, why text, cover_id uuid, cover_name text, cover_why text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE h uuid; st text := 'open'; ok boolean := true; w text; cv uuid; cw text; d date := public.cal_today(); reg integer; pinned uuid; found boolean := false;
+DECLARE h uuid; st text := 'open'; ok boolean := true; w text; cv uuid; cw text; d date := public.cal_today(); reg integer; pinned uuid; hit boolean := false;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_ref IS NULL OR p_kind IS NULL THEN RETURN; END IF;
 
   IF p_kind = 'task' THEN
     SELECT t.region_id, t.ball_in_court_user_id INTO reg, pinned FROM public.task_instances t WHERE t.id = p_ref;
-    found := FOUND;
-    IF found THEN
+    hit := FOUND;
+    IF hit THEN
       IF NOT public.app_region_check(reg) THEN RETURN; END IF;
       h := public.rsn_task_on(p_ref);
       st := CASE WHEN pinned IS NOT NULL THEN 'claimed' WHEN h IS NOT NULL THEN 'eligible' ELSE 'open' END;
     END IF;
   ELSIF p_kind = 'register_record' THEN
     SELECT r.region_id, r.ball_in_court_user_id INTO reg, pinned FROM public.register_records r WHERE r.id = p_ref;
-    found := FOUND;
-    IF found THEN
+    hit := FOUND;
+    IF hit THEN
       IF reg IS NOT NULL AND NOT public.app_region_check(reg) THEN RETURN; END IF;
       h := pinned;
       st := CASE WHEN pinned IS NOT NULL THEN 'claimed' ELSE 'open' END;
     END IF;
   ELSIF p_kind = 'daily_plan' THEN
     SELECT p.region_id, p.claimed_by INTO reg, pinned FROM public.daily_plans p WHERE p.id = p_ref;
-    found := FOUND;
-    IF found THEN
+    hit := FOUND;
+    IF hit THEN
       IF NOT public.app_region_check(reg) THEN RETURN; END IF;
       h := pinned;
       st := CASE WHEN pinned IS NOT NULL THEN 'claimed' ELSE 'open' END;
@@ -44,7 +44,7 @@ BEGIN
   ELSE
     RETURN;
   END IF;
-  IF NOT found THEN RETURN; END IF;
+  IF NOT hit THEN RETURN; END IF;
 
   IF h IS NOT NULL THEN
     IF EXISTS (SELECT 1 FROM public.users u WHERE u.id = h AND (u.status IN ('suspended', 'disabled') OR u.deleted_at IS NOT NULL)) THEN
