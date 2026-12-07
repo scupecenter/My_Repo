@@ -493,6 +493,7 @@
     "warranty_dlp": "Warranty / DLP Tracker",
     "tenders": "Bids & Tenders",
     "acceptance_tests": "Acceptance Tests & Commissioning",
+    "training_records": "Training & Competency",
     "incidents": "Incidents & Security"
   },
   "toast": {
@@ -1568,6 +1569,7 @@
     "decision_act_on_behalf": "Act on behalf",
     "do_keep": "Keep the person",
     "do_reassign": "Reassign",
+    "assign_anyway": "Assign anyway",
     "do_act_on_behalf": "Act on behalf",
     "scope": "Applies to",
     "scope_task": "This task",
@@ -1693,6 +1695,7 @@
     "section_workflow_freeze": "Structural freeze",
     "section_workflow_idle": "Idle-task alert",
     "section_workflow_board": "Board WIP limits",
+    "section_workflow_training-check": "Training check",
     "section_sla_rules": "SLA rules",
     "section_sla_dlp": "DLP months",
     "section_registers_columns": "Register columns",
@@ -7046,6 +7049,14 @@
     "remove_hint": "Remove this row.",
     "invalid": "Each row needs a contractor or a scope, months from 1 to 240, and no contractor and scope twice.",
     "prefilled": "Months prefilled from Settings"
+  },
+  "trainingAssignment": {
+    "title": "Training check when a task is handed to a person",
+    "note": "When a task is handed to a person who has no valid record of a required training type in the Training and Competency register, the person doing the hand-over sees a warning first. The record must be approved and not expired.",
+    "warn": "Show a warning first",
+    "block": "Refuse the hand-over (block)",
+    "block_note": "Off by default. When on, a hand-over to a person without valid training is refused instead of warned about.",
+    "types": "Required training types"
   },
   "forecastWindow": {
     "title": "Forecast window",
