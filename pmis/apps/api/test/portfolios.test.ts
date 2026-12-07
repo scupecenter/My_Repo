@@ -54,15 +54,15 @@ describe('portfolios unify projects (P-03)', () => {
   });
 
   it('keeps portfolios behind forced row-level security with every row still readable, and seeds ALL with every project', async () => {
-    for (const t of ['portfolios', 'portfolio_projects']) {
+    for (const t of ['project_portfolios', 'project_portfolio_projects']) {
       const c = (await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.${t}'::regclass`)).rows[0];
       expect(c).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
     }
-    const p = (await db.query(`SELECT code, name_en FROM portfolios WHERE code = 'ALL'`)).rows;
+    const p = (await db.query(`SELECT code, name_en FROM project_portfolios WHERE code = 'ALL'`)).rows;
     expect(p).toEqual([{ code: 'ALL', name_en: 'All projects' }]);
-    const members = (await db.query(`SELECT p.code FROM portfolio_projects pp JOIN projects p ON p.id = pp.project_id JOIN portfolios pf ON pf.id = pp.portfolio_id WHERE pf.code = 'ALL' ORDER BY p.code`)).rows.map((r) => r.code);
+    const members = (await db.query(`SELECT p.code FROM project_portfolio_projects pp JOIN projects p ON p.id = pp.project_id JOIN project_portfolios pf ON pf.id = pp.portfolio_id WHERE pf.code = 'ALL' ORDER BY p.code`)).rows.map((r) => r.code);
     expect(members).toEqual(['PMIS', 'SECOND']);
-    expect((await db.query(`SELECT count(*)::int AS n FROM portfolios WHERE code = 'program'`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM project_portfolios WHERE code = 'program'`)).rows[0].n).toBe(0);
   });
 
   it('lists every portfolio with the codes of its projects', async () => {

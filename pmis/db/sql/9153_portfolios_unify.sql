@@ -1,10 +1,10 @@
--- 9153_portfolios_unify (contract 0.15.9153): P-03, the portfolio layer that unifies projects and portfolios.
+-- 9153_portfolios_unify (contract 0.15.9153): P-03, the portfolio layer that unifies projects and portfolios (tables project_portfolios and project_portfolio_projects, named apart from the FT-02 portfolios table of #3096).
 -- Mirror: db/sql/9153_portfolios_unify.sql (kept byte-identical).
 --
 -- Stacks on #2488 (migration 2640, the projects table and the per-project portfolio_rollup; migration 7226, membership):
---   1. The table `portfolios`: a portfolio groups projects. One project belongs to one portfolio, so the rollup of a portfolio
---      is unambiguous; a project with no row in `portfolio_projects` is unassigned and rolls up under `unassigned`.
---   2. The table `portfolio_projects`: portfolio_id x project_id, UNIQUE on project_id.
+--   1. The table `project_portfolios`: a portfolio groups projects. One project belongs to one portfolio, so the rollup of a portfolio
+--      is unambiguous; a project with no row in `project_portfolio_projects` is unassigned and rolls up under `unassigned`.
+--   2. The table `project_portfolio_projects`: portfolio_id x project_id, UNIQUE on project_id.
 --   3. One seeded portfolio `ALL` that takes every existing project, so the rollup shows real figures from day one.
 --   4. portfolios_rollup(ref) / portfolios_rollup_run(ref, scope): the same weighted figures portfolio_rollup (2640) computes
 --      per project, rolled one layer up per portfolio. The project figures are reused verbatim, never recomputed, so the
@@ -17,7 +17,7 @@
 -- migration role only (`rls_seed_write`). The admin doors run as pmis_definer (BYPASSRLS), so they are unaffected.
 -- The screen and the hub tile stay hidden until an admin turns the setting `dashboard.portfolio` on; nothing changes on deploy.
 
-CREATE TABLE IF NOT EXISTS portfolios (
+CREATE TABLE IF NOT EXISTS project_portfolios (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL UNIQUE,
   name_en text NOT NULL,
@@ -25,62 +25,62 @@ CREATE TABLE IF NOT EXISTS portfolios (
   is_active boolean NOT NULL DEFAULT true
 );
 
-CREATE TABLE IF NOT EXISTS portfolio_projects (
-  portfolio_id uuid NOT NULL REFERENCES portfolios (id) ON DELETE CASCADE ON UPDATE CASCADE,
+CREATE TABLE IF NOT EXISTS project_portfolio_projects (
+  portfolio_id uuid NOT NULL REFERENCES project_portfolios (id) ON DELETE CASCADE ON UPDATE CASCADE,
   project_id uuid NOT NULL REFERENCES projects (id) ON DELETE CASCADE ON UPDATE CASCADE,
   PRIMARY KEY (portfolio_id, project_id),
   UNIQUE (project_id)
 );
 
-INSERT INTO portfolios (code, name_en, name_ar) VALUES ('ALL', 'All projects', 'كل المشاريع') ON CONFLICT (code) DO NOTHING;
-INSERT INTO portfolio_projects (portfolio_id, project_id)
-SELECT (SELECT id FROM portfolios WHERE code = 'ALL'), id FROM projects
+INSERT INTO project_portfolios (code, name_en, name_ar) VALUES ('ALL', 'All projects', 'كل المشاريع') ON CONFLICT (code) DO NOTHING;
+INSERT INTO project_portfolio_projects (portfolio_id, project_id)
+SELECT (SELECT id FROM project_portfolios WHERE code = 'ALL'), id FROM projects
 ON CONFLICT DO NOTHING;
 
 -- Row-level security (mirrors 2640): on and forced; read stays open to every role, writes only by the migration role.
-ALTER TABLE portfolios ENABLE ROW LEVEL SECURITY;
-ALTER TABLE portfolios FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS portfolios_read ON portfolios;
-CREATE POLICY portfolios_read ON portfolios FOR SELECT USING (true);
-DROP POLICY IF EXISTS rls_seed_write ON portfolios;
-CREATE POLICY rls_seed_write ON portfolios FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+ALTER TABLE project_portfolios ENABLE ROW LEVEL SECURITY;
+ALTER TABLE project_portfolios FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS portfolios_read ON project_portfolios;
+CREATE POLICY portfolios_read ON project_portfolios FOR SELECT USING (true);
+DROP POLICY IF EXISTS rls_seed_write ON project_portfolios;
+CREATE POLICY rls_seed_write ON project_portfolios FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
-ALTER TABLE portfolio_projects ENABLE ROW LEVEL SECURITY;
-ALTER TABLE portfolio_projects FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS portfolio_projects_read ON portfolio_projects;
-CREATE POLICY portfolio_projects_read ON portfolio_projects FOR SELECT USING (true);
-DROP POLICY IF EXISTS rls_seed_write ON portfolio_projects;
-CREATE POLICY rls_seed_write ON portfolio_projects FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+ALTER TABLE project_portfolio_projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE project_portfolio_projects FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS portfolio_projects_read ON project_portfolio_projects;
+CREATE POLICY portfolio_projects_read ON project_portfolio_projects FOR SELECT USING (true);
+DROP POLICY IF EXISTS rls_seed_write ON project_portfolio_projects;
+CREATE POLICY rls_seed_write ON project_portfolio_projects FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
--- data reset (0152): portfolios are configuration (KEEP). data_reset_plan() is patched in place and idempotently.
+-- data reset (0152): the project portfolios are configuration (KEEP). data_reset_plan() is patched in place and idempotently.
 DO $$
 DECLARE def text; n integer; a text := '''projects''';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''portfolios''' IN def) = 0 THEN
+  IF position('''project_portfolios''' IN def) = 0 THEN
     n := (length(def) - length(replace(def, a, ''))) / length(a);
     IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the projects keep anchor matched % times, expected exactly 1', n; END IF;
-    def := replace(def, '''projects''', '''projects'', ''portfolios'', ''portfolio_projects''');
+    def := replace(def, '''projects''', '''projects'', ''project_portfolios'', ''project_portfolio_projects''');
   END IF;
   EXECUTE def;
 END $$;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, UPDATE ON public.portfolios TO pmis_reset_owner;
-    GRANT SELECT, UPDATE ON public.portfolio_projects TO pmis_reset_owner;
+    GRANT SELECT, UPDATE ON public.project_portfolios TO pmis_reset_owner;
+    GRANT SELECT, UPDATE ON public.project_portfolio_projects TO pmis_reset_owner;
   END IF;
 END $$;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON portfolios TO pmis_app;
-    GRANT SELECT ON portfolio_projects TO pmis_app;
+    GRANT SELECT ON project_portfolios TO pmis_app;
+    GRANT SELECT ON project_portfolio_projects TO pmis_app;
   END IF;
 END $$;
 
 -- The rollup one layer up. p_ref: the reference date (default today). The project rows come from portfolio_rollup (2640)
 -- verbatim, so the math is done once; the portfolio figures are the site-weighted means of the project figures. Unassigned
--- projects (no portfolio_projects row, plus the null project of sites not yet assigned) roll up under `unassigned`.
+-- projects (no project_portfolio_projects row, plus the null project of sites not yet assigned) roll up under `unassigned`.
 CREATE OR REPLACE FUNCTION portfolios_rollup(p_ref date DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ref date := coalesce(p_ref, current_date); pr jsonb; out_ jsonb;
@@ -101,8 +101,8 @@ BEGIN
            CASE WHEN sum(pj.sites) FILTER (WHERE pj.planned IS NOT NULL) > 0
              THEN sum(pj.planned * pj.sites) FILTER (WHERE pj.planned IS NOT NULL)
                   / sum(pj.sites) FILTER (WHERE pj.planned IS NOT NULL) END AS planned
-    FROM public.portfolios pf
-    JOIN public.portfolio_projects pp ON pp.portfolio_id = pf.id
+    FROM public.project_portfolios pf
+    JOIN public.project_portfolio_projects pp ON pp.portfolio_id = pf.id
     JOIN pj ON pj.pid = pp.project_id
     WHERE pf.is_active
     GROUP BY pf.id, pf.code, pf.name_en, pf.name_ar
@@ -116,7 +116,7 @@ BEGIN
              THEN sum(pj.planned * pj.sites) FILTER (WHERE pj.planned IS NOT NULL)
                   / sum(pj.sites) FILTER (WHERE pj.planned IS NOT NULL) END AS planned
     FROM pj
-    WHERE pj.pid IS NULL OR NOT EXISTS (SELECT 1 FROM public.portfolio_projects pp WHERE pp.project_id = pj.pid)
+    WHERE pj.pid IS NULL OR NOT EXISTS (SELECT 1 FROM public.project_portfolio_projects pp WHERE pp.project_id = pj.pid)
   )
   SELECT jsonb_build_object(
     'ref_date', pr -> 'ref_date',
@@ -128,18 +128,18 @@ BEGIN
         'planned_pct', round(pf.planned, 3),
         'spi', CASE WHEN pf.planned > 0 THEN round(pf.progress / pf.planned, 3) END,
         'projects', coalesce((SELECT jsonb_agg(pj.row ORDER BY pj.row -> 'project' ->> 'code' NULLS LAST)
-                              FROM pj JOIN public.portfolio_projects pp ON pp.project_id = pj.pid
+                              FROM pj JOIN public.project_portfolio_projects pp ON pp.project_id = pj.pid
                               WHERE pp.portfolio_id = pf.id), '[]'::jsonb),
         'best_project', (SELECT jsonb_build_object('code', pj.row -> 'project' ->> 'code', 'progress_pct', round(pj.progress, 3))
-                        FROM pj JOIN public.portfolio_projects pp ON pp.project_id = pj.pid
+                        FROM pj JOIN public.project_portfolio_projects pp ON pp.project_id = pj.pid
                         WHERE pp.portfolio_id = pf.id AND pj.progress IS NOT NULL
                         ORDER BY pj.progress DESC, pj.row -> 'project' ->> 'code' LIMIT 1),
         'worst_project', (SELECT jsonb_build_object('code', pj.row -> 'project' ->> 'code', 'progress_pct', round(pj.progress, 3))
-                         FROM pj JOIN public.portfolio_projects pp ON pp.project_id = pj.pid
+                         FROM pj JOIN public.project_portfolio_projects pp ON pp.project_id = pj.pid
                          WHERE pp.portfolio_id = pf.id AND pj.progress IS NOT NULL
                          ORDER BY pj.progress ASC, pj.row -> 'project' ->> 'code' LIMIT 1)
       ) ORDER BY pf.code) FROM pf), '[]'::jsonb),
-    'unassigned', CASE WHEN (SELECT count(*) FROM pj WHERE pj.pid IS NULL OR NOT EXISTS (SELECT 1 FROM public.portfolio_projects pp WHERE pp.project_id = pj.pid)) = 0
+    'unassigned', CASE WHEN (SELECT count(*) FROM pj WHERE pj.pid IS NULL OR NOT EXISTS (SELECT 1 FROM public.project_portfolio_projects pp WHERE pp.project_id = pj.pid)) = 0
       THEN NULL
       ELSE (SELECT jsonb_build_object(
         'sites', un.sites,
@@ -147,7 +147,7 @@ BEGIN
         'planned_pct', round(un.planned, 3),
         'spi', CASE WHEN un.planned > 0 THEN round(un.progress / un.planned, 3) END,
         'projects', coalesce((SELECT jsonb_agg(pj.row ORDER BY pj.row -> 'project' ->> 'code' NULLS LAST)
-                              FROM pj WHERE pj.pid IS NULL OR NOT EXISTS (SELECT 1 FROM public.portfolio_projects pp WHERE pp.project_id = pj.pid)), '[]'::jsonb)
+                              FROM pj WHERE pj.pid IS NULL OR NOT EXISTS (SELECT 1 FROM public.project_portfolio_projects pp WHERE pp.project_id = pj.pid)), '[]'::jsonb)
       ) FROM un) END
   ) INTO out_;
   RETURN out_;
@@ -179,7 +179,7 @@ BEGIN
   IF name_en_ = '' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/name_en', 'required', 'name_en is required.')));
   END IF;
-  INSERT INTO public.portfolios (code, name_en, name_ar) VALUES (code_, name_en_, nullif(btrim(coalesce(p_name_ar, '')), '')) ON CONFLICT (code) DO NOTHING RETURNING id INTO id_;
+  INSERT INTO public.project_portfolios (code, name_en, name_ar) VALUES (code_, name_en_, nullif(btrim(coalesce(p_name_ar, '')), '')) ON CONFLICT (code) DO NOTHING RETURNING id INTO id_;
   IF id_ IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/code', 'conflict', 'a portfolio with this code already exists.')));
   END IF;
@@ -200,15 +200,15 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/project_id', 'not_found', 'no project with this id.')));
   END IF;
   IF code_ IS NOT NULL THEN
-    SELECT id INTO pf_id FROM public.portfolios WHERE code = code_;
+    SELECT id INTO pf_id FROM public.project_portfolios WHERE code = code_;
     IF pf_id IS NULL THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/portfolio_code', 'not_found', 'no portfolio with this code.')));
     END IF;
   END IF;
-  SELECT jsonb_build_object('portfolio_code', pf2.code) INTO before FROM public.portfolio_projects pp JOIN public.portfolios pf2 ON pf2.id = pp.portfolio_id WHERE pp.project_id = p_project_id;
-  DELETE FROM public.portfolio_projects WHERE project_id = p_project_id;
+  SELECT jsonb_build_object('portfolio_code', pf2.code) INTO before FROM public.project_portfolio_projects pp JOIN public.project_portfolios pf2 ON pf2.id = pp.portfolio_id WHERE pp.project_id = p_project_id;
+  DELETE FROM public.project_portfolio_projects WHERE project_id = p_project_id;
   IF pf_id IS NOT NULL THEN
-    INSERT INTO public.portfolio_projects (portfolio_id, project_id) VALUES (pf_id, p_project_id);
+    INSERT INTO public.project_portfolio_projects (portfolio_id, project_id) VALUES (pf_id, p_project_id);
   END IF;
   after := jsonb_build_object('portfolio_code', code_);
   PERFORM public.log_audit_write('portfolio_assign', 'project', p_project_id::text, coalesce(before, jsonb_build_object('portfolio_code', NULL)), after, btrim(p_reason));
