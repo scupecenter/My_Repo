@@ -24,6 +24,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'contract_boq', to: '/registers/contract_boq', icon: 'handover', group: 'registers' },
   { key: 'acceptance_tests', to: '/registers/acceptance_tests', icon: 'handover', group: 'registers' },
   { key: 'warranty_dlp', to: '/registers/warranty_dlp', icon: 'handover', group: 'registers' },
+  { key: 'tenders', to: '/registers/tenders', icon: 'handover', group: 'registers' },
   { key: 'rate_cards', to: '/registers/rate_cards', icon: 'handover', group: 'registers' },
   { key: 'warehouse', to: '/warehouse', icon: 'warehouse', group: 'registers' },
   { key: 'quality', to: '/registers/quality', icon: 'quality', group: 'registers' },
@@ -49,6 +50,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   // W5 (owner decision 2026-11-23): the main menu Library, between Data entry and Administration
   { key: 'library.forms', to: '/library/forms', icon: 'forms', group: 'library' },
   { key: 'library.archive', to: '/library/archive', icon: 'archive', group: 'library' },
+  { key: 'library.wiki', to: '/wiki', icon: 'document', group: 'library' },
+  { key: 'library.docs', to: '/docs', icon: 'document', group: 'library' },
   { key: 'admin.users', to: '/admin/users', icon: 'people', group: 'admin' },
   { key: 'admin.roles', to: '/admin/roles', icon: 'role', group: 'admin' },
   { key: 'admin.groups', to: '/admin/groups', icon: 'group', group: 'admin' },
@@ -86,7 +89,7 @@ export const ANY_OF: Record<string, string[]> = { contractors: ['procurement', '
  * Entries opened by `view` on a module that is not a screen of the server's module list (the rule of the API: a System Admin, or view on the module; a full
  * delegation holds view on every module). The System Log (owner request 2026-11-09): GET /system-log answers 403 to anyone else (log_can_read_ops).
  */
-export const BY_MODULE_VIEW: Record<string, string> = { 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents' };
+export const BY_MODULE_VIEW: Record<string, string> = { 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
 /** Entries only a System Admin sees (the server answers 403 to anyone else). */
 export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
 export type NavItem = (typeof NAV)[number];
