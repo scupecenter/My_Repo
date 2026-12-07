@@ -457,6 +457,8 @@ describe('hybrid mode list', () => {
       'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
       'PUT /companies/:id/onboarding/:item',
       'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed', 'PUT /settings/bi-feed',
+      // contract 0.15.3054 (FT-15): inbound mail addresses and the receive door
+      'GET /settings/integrations/mail-inbound', 'POST /settings/integrations/mail-inbound', 'PUT /settings/integrations/mail-inbound/:id', 'POST /settings/integrations/mail-inbound/:id/delete', 'GET /settings/integrations/mail-inbound/:id/messages', 'POST /mail/inbound/:localPart',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

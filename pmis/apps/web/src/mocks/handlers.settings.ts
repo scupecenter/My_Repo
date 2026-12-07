@@ -627,6 +627,21 @@ let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string 
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
+type MiRec = { id: string; register_key: string; local_part: string; title_column: string; body_column: string; site_id: string | null; allowed_senders: string[]; enabled: boolean; owner_id: string | null; created_at: string; updated_at: string };
+type MiBody = { register_key?: string; local_part?: string; title_column?: string; body_column?: string; site_id?: string | null; allowed_senders?: string[]; enabled?: boolean; rotate?: boolean; reason?: string };
+let miState: MiRec[] = [];
+let miMails: ({ address_id: string; id: string; message_id: string; from_address: string; subject: string; status: string; record_id: string | null; record_key: string | null; error: string | null; created_at: string; attachments: unknown[] })[] = [];
+const miView = (a: MiRec) => a;
+const miErrors = (b: MiBody) => {
+  const errs: { path: string; code: string }[] = [];
+  if (!b.register_key) errs.push({ path: '/register_key', code: 'required' });
+  if (!/^[a-z0-9][a-z0-9._-]{1,62}$/.test(b.local_part ?? '')) errs.push({ path: '/local_part', code: 'invalid' });
+  if (!b.title_column) errs.push({ path: '/title_column', code: 'required' });
+  if (!b.body_column || b.body_column === b.title_column) errs.push({ path: '/body_column', code: 'invalid' });
+  if ((b.allowed_senders ?? []).some((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))) errs.push({ path: '/allowed_senders', code: 'invalid' });
+  if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+  return errs;
+};
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 
@@ -992,6 +1007,48 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, active: false, archived_at: new Date().toISOString() } : d)) };
     return HttpResponse.json(obView());
+  }),
+  // ------------------------------------------------------------------ inbound mail addresses (contract 0.15.3054, FT-15): one per register; the token is shown once
+  http.get(`${B}/settings/integrations/mail-inbound`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: miState.map(miView) }); }),
+  http.post(`${B}/settings/integrations/mail-inbound`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<MiBody>(request);
+    const errs = miErrors(b);
+    if (miState.some((a) => a.local_part === b.local_part)) errs.push({ path: '/local_part', code: 'duplicate' });
+    if (errs.length) return fields(...errs);
+    const now = new Date().toISOString();
+    const a: MiRec = { id: `e0000000-0000-4000-8000-00000000000${miState.length + 1}`, register_key: b.register_key!, local_part: b.local_part!, title_column: b.title_column!, body_column: b.body_column!, site_id: b.site_id ?? null, allowed_senders: b.allowed_senders ?? [], enabled: b.enabled ?? true, owner_id: null, created_at: now, updated_at: now };
+    miState = [...miState, a];
+    return HttpResponse.json({ ...miView(a), token: `mock-${a.local_part}-token-0001` }, { status: 201 });
+  }),
+  http.put(`${B}/settings/integrations/mail-inbound/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = miState.find((a) => a.id === params.id);
+    if (!cur) return problem(404, 'not_found', 'No such address');
+    const b = await body<MiBody>(request);
+    const errs = miErrors(b);
+    if (errs.length) return fields(...errs);
+    const a: MiRec = { ...cur, register_key: b.register_key!, local_part: b.local_part!, title_column: b.title_column!, body_column: b.body_column!, site_id: b.site_id ?? null, allowed_senders: b.allowed_senders ?? cur.allowed_senders, enabled: b.enabled ?? cur.enabled, updated_at: new Date().toISOString() };
+    miState = miState.map((x) => (x.id === a.id ? a : x));
+    return HttpResponse.json(b.rotate ? { ...miView(a), token: `mock-${a.local_part}-token-${miState.length + 1}rot` } : miView(a));
+  }),
+  http.post(`${B}/settings/integrations/mail-inbound/:id/delete`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!miState.some((a) => a.id === params.id)) return problem(404, 'not_found', 'No such address');
+    miState = miState.filter((a) => a.id !== params.id);
+    return HttpResponse.json({ ok: true });
+  }),
+  http.get(`${B}/settings/integrations/mail-inbound/:id/messages`, ({ params }) => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: miMails.filter((m) => m.address_id === params.id).map(({ address_id: _a, ...m }) => m) }); }),
+  http.post(`${B}/mail/inbound/:localPart`, async ({ request, params }) => {
+    const a = miState.find((x) => x.local_part === params.localPart);
+    if (!a || !a.enabled || request.headers.get('X-Inbound-Token') !== `mock-${a.local_part}-token-0001`) return problem(401, 'unauthorized', 'Unknown address or token.');
+    const b = await body<{ from?: string; subject?: string; message_id?: string }>(request);
+    const from = (b.from ?? '').toLowerCase();
+    const status = a.allowed_senders.length && !a.allowed_senders.includes(from) ? 'rejected' : 'created';
+    miMails = [{ address_id: a.id, id: `f0000000-0000-4000-8000-00000000000${miMails.length + 1}`, message_id: b.message_id ?? `m${miMails.length}`, from_address: from, subject: b.subject ?? '', status, record_id: null, record_key: status === 'created' ? a.register_key : null, error: status === 'rejected' ? `Sender ${from} is not allowed for this address.` : null, created_at: new Date().toISOString(), attachments: [] }, ...miMails];
+    return HttpResponse.json({ status, message_id: b.message_id ?? '', record_id: null, attachments: 0 });
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)

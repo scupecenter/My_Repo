@@ -1077,6 +1077,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // Contract 0.15.3054 (FT-15; apps/api: mail): inbound mail addresses (Settings, Security, Email-in) and the public receive door.
+  ['get', '/settings/integrations/mail-inbound'],
+  ['post', '/settings/integrations/mail-inbound'],
+  ['put', '/settings/integrations/mail-inbound/:id'],
+  ['post', '/settings/integrations/mail-inbound/:id/delete'],
+  ['get', '/settings/integrations/mail-inbound/:id/messages'],
+  ['post', '/mail/inbound/:localPart'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

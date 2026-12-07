@@ -10951,6 +10951,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/mail-inbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The inbound mail addresses, one per register
+         * @description 0.15.3054 (FT-15). `admin.settings` view. Never returns the token hash or the sealed secret.
+         */
+        get: operations["listMailInboundAddresses"];
+        put?: never;
+        /**
+         * Add an inbound mail address for a register (reason, audited)
+         * @description 0.15.3054 (FT-15). `admin.settings` edit. The answer carries the one-time `token`; the server keeps only its SHA-256. Allowed senders are full addresses (no domain form); an empty list accepts any sender.
+         */
+        post: operations["createMailInboundAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/mail-inbound/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an inbound mail address (reason, audited)
+         * @description 0.15.3054 (FT-15). `admin.settings` edit. `rotate` set to true makes a new token, returned once; the old one stops working at once.
+         */
+        put: operations["updateMailInboundAddress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/mail-inbound/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete an inbound mail address (reason, audited)
+         * @description 0.15.3054 (FT-15). `admin.settings` edit. Records already made stay.
+         */
+        post: operations["deleteMailInboundAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/mail-inbound/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last 50 mails received on an address
+         * @description 0.15.3054 (FT-15). `admin.settings` view. Status is created, failed, rejected (sender not allowed) or duplicate.
+         */
+        get: operations["listMailInboundMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/inbound/{localPart}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The mail gateway door (public; the address token is the credential)
+         * @description 0.15.3054 (FT-15). Header `X-Inbound-Token`. A wrong token, an unknown or switched-off address answers 401. A mail from a sender that is not allowed is recorded as rejected and answered 200 so the gateway does not retry.
+         */
+        post: operations["receiveInboundMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/outbound": {
         parameters: {
             query?: never;
@@ -27366,6 +27470,56 @@ export interface components {
             updated_at: string;
             queued: number;
             dead: number;
+        };
+        MailInboundAddress: {
+            /** Format: uuid */
+            id: string;
+            register_key: string;
+            local_part: string;
+            title_column: string;
+            body_column: string;
+            /** Format: uuid */
+            site_id: string | null;
+            allowed_senders: string[];
+            enabled: boolean;
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MailInboundSaved: components["schemas"]["MailInboundAddress"] & {
+            /** @description Shown once, on create and on rotate. */
+            token?: string;
+        };
+        MailInboundInput: {
+            register_key: string;
+            local_part: string;
+            title_column: string;
+            body_column: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            allowed_senders?: string[];
+            enabled?: boolean;
+            rotate?: boolean;
+            reason: string;
+        };
+        MailInboundMessage: {
+            /** Format: uuid */
+            id: string;
+            message_id: string;
+            from_address: string;
+            subject: string;
+            /** @enum {string} */
+            status: "created" | "failed" | "rejected" | "duplicate";
+            /** Format: uuid */
+            record_id?: string | null;
+            record_key?: string | null;
+            error?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            attachments?: Record<string, never>[];
         };
         OutboundDestinationInput: {
             /** @enum {string} */
@@ -51430,6 +51584,192 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listMailInboundAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MailInboundAddress"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMailInboundAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailInboundInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailInboundSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateMailInboundAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailInboundInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailInboundSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteMailInboundAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMailInboundMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MailInboundMessage"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    receiveInboundMail: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Inbound-Token": string;
+            };
+            path: {
+                localPart: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    message_id?: string;
+                    from: string;
+                    subject?: string;
+                    text?: string;
+                    html?: string;
+                    attachments?: {
+                        filename: string;
+                        content_type?: string;
+                        content_base64: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Received. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "created" | "rejected" | "duplicate";
+                        message_id: string;
+                        /** Format: uuid */
+                        record_id: string | null;
+                        attachments: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getOutbound: {
