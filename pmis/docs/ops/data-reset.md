@@ -33,7 +33,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | Code | Part | Depends on (reset with) | Tables (rows that go) |
 |---|---|---|---|
 | `sites` | Sites, tasks, milestones, gates and baselines | none | sites, clusters, task_instances and their steps, level holders and votes, delay periods, cover decisions, admin overrides, gate state and events, site snapshots, workflow migrations, site drafts, baselines; follows of sites (watches); task comments, task drafts, two-level conversions of tasks; the site creation register. |
-| `documents` | Documents and generated forms (Library) | sites | document slots and files of tasks and sites, task and record snapshots, site overrides, Library generated documents; also the documents of project records (a record's documents go with its register too). Company and team documents stay. |
+| `documents` | Documents and generated forms (Library) | sites | document slots and files of tasks and sites, task and record snapshots, site overrides, Library generated documents, wiki pages with their history and site links; also the documents of project records (a record's documents go with its register too). Company and team documents stay. |
 | `imports` | Imports, upload batches and exports | sites | import batches no kept row points at, their rows and background runs, uploads, the legacy Master reconciliation, export jobs, transient markers. A batch that tasks, site drafts or register records point at goes only with them. |
 | `notifications` | Notifications, inbox and follows | none | notifications, watches. (`mail_outbox` is a log: KEEP.) |
 | `daily_plan` | Daily Plan | sites | daily_plans, daily_plan_rows. |
@@ -528,6 +528,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
+| site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | baseline_entries | Baseline dates per site. |
@@ -563,6 +564,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_task_snapshots | Snapshot of a task's documents. |
 | document_export_jobs | Export jobs, Master and log exports (files quarantined). |
 | library_generated_docs | Documents generated for sites in Library > Forms (W5, migration 0151; the file is kept in the row, nothing to quarantine). Their numbers stay issued in doc_number_issues (KEEP), so a number is never reused after a reset. |
+| wiki_pages | Wiki pages of the Library (FT-08, migrations 4250/8066): project knowledge, hidden pages included; they go with the documents part. |
+| wiki_page_versions | The saved history of the wiki pages (8066); they follow their page. |
+| wiki_page_sites | The site links of the wiki pages (8066); they follow their page. |
 | import_batch_jobs | Background runs of batches. |
 | import_uploads | Background uploads. |
 | master_reconciliation_runs | Legacy Master uploads (stored file quarantined). |
