@@ -2,7 +2,8 @@ import { CardToolsHost } from "@/components/CardTools";
 import { PeriodCompareSelect } from "./dashboardPeriod";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { savePref } from "@/lib/localPref";
-import { DashViewMenu } from "@/components/DashViewMenu";
+import { DASH_DENSITIES, type DashDensity } from "@/lib/dashPrefs";
+import { LayoutPanel } from "@/components/LayoutPanel";
 import { DefaultFilterBar } from "./dashboardDefaultFilter";
 import { type ReactNode, Fragment } from "react";
 import { Link } from "react-router-dom";
@@ -29,7 +30,7 @@ import { DASH_VIEW_EMPTY } from "./dashboardShared";
 
 export function Dashboard() {
   const ctx = useDashCtx();
-  const { gate, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, nav, sp, dashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedCodes, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, pd, dashPrint, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, byCode, ms, regionName, ps, spiTone, gapTone, fc, basis, basisNote, mileKpi, printFilter, errorView, loadingView, nodes, pipeSetting, pipeStyle, q, tab, shownTabs, tabRefs, onTabsKeyDown, isCollapsed, toggleBlock, setCollapsedSaved, blockLabel } = ctx;
+  const { gate, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, nav, sp, dashPrefs, setDashPrefs, resetDashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedCodes, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, pd, dashPrint, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, byCode, ms, regionName, ps, spiTone, gapTone, fc, basis, basisNote, mileKpi, printFilter, errorView, loadingView, nodes, pipeSetting, pipeStyle, q, tab, shownTabs, tabRefs, onTabsKeyDown, isCollapsed, toggleBlock, setCollapsedSaved, blockLabel } = ctx;
   if (ctx.loadingView) return ctx.loadingView;
   if (ctx.errorView) return ctx.errorView;
   return (
@@ -206,7 +207,20 @@ export function Dashboard() {
           />
         </label>
         <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
-        <DashViewMenu />
+        {/* the one Layout panel (decision of 2026-11-27): the dashboard's own look (density) lives here like on every other screen; still saved in this browser via useDashPrefs */}
+        <LayoutPanel
+          testid="dash-view"
+          display={{
+            density: { value: dashPrefs.density, options: DASH_DENSITIES, onChange: (v) => setDashPrefs({ density: v as DashDensity }) },
+            extra: (
+              <>
+                <p className="text-xs text-mute">{t("dashView.density_hint")}</p>
+                <p className="text-xs text-mute">{t("dashView.saved_here")}</p>
+              </>
+            ),
+            onReset: resetDashPrefs,
+          }}
+        />
         <button
           type="button"
           className="btn"
