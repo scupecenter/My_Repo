@@ -136,10 +136,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM pmis_app;  -- 1097:
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM pmis_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner pmis_definer, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM pmis_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner pmis_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when pmis_app writes the rules
 REVOKE ALL ON api_tokens FROM pmis_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner pmis_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
-<<<<<<< HEAD
 REVOKE ALL ON github_repos, github_links, github_events FROM pmis_app;  -- 4263: GitHub inbound only through github_* definer functions
-||||||| 6a381f13c0
-=======
 
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies pmis_app, so the grant was dead weight; defence in depth against a
@@ -160,4 +157,3 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dash_user_layouts, dash_user_template
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON data_reset_archives, entity_aliases, intake_staged, register_header_aliases, site_weather FROM pmis_app;  -- 370 / 930 / 1629 / 1621 / 2770: only through admin_data_reset_archive_*, imp_entity_alias_save, intake_stage / intake_decide, imp_header_alias_save and weather_store / weather_due_json (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_rows, record_edit_presence FROM pmis_app;  -- 476 / 620 / 344: only through media_geo_put, plan_freeze_create / plan_freeze_hide and edit_presence_ping / edit_presence_stop (all SECURITY DEFINER, checked)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner pmis_definer)
->>>>>>> 687baef45c
