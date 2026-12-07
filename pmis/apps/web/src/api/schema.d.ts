@@ -18955,7 +18955,7 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://sham.aljeel.internal/problems/note_required
+             * @example https://pmis.aljeel.internal/problems/note_required
              */
             type: string;
             title: string;

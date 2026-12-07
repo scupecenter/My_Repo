@@ -13,7 +13,7 @@ import { authenticator } from './webauthn-authenticator';
  * of the code; the code path, replay, counter rollback, revoke and the admin recovery all hold; turning the setting off changes nothing for the code path.
  */
 const BASE = 'https://sham.example.test';
-const rp = { rpId: 'sham.example.test', rpName: 'GSDN Workspace', origins: [BASE] };
+const rp = { rpId: 'sham.example.test', rpName: 'Sham PMIS', origins: [BASE] };
 const REASON = 'Owner decision for the test';
 let app: NestExpressApplication;
 let db: Pg;
