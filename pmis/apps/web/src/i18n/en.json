@@ -4911,7 +4911,11 @@
       "compare_level_none": "Not enough data",
       "compare_level_green": "OK",
       "scorecard_level_none": "Insufficient data",
-      "scorecard_level_green": "OK"
+      "scorecard_level_green": "OK",
+      "compare_level_insufficient": "Not enough data",
+      "compare_level_ok": "OK",
+      "scorecard_level_insufficient": "Insufficient data",
+      "scorecard_level_ok": "OK"
     },
     "scurve": {
       "title": "Progress curve",

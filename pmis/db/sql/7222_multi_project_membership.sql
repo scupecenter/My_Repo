@@ -38,11 +38,12 @@ END $$;
 
 -- Membership is configuration: data reset keeps it, like projects.
 DO $$
-DECLARE def text;
+DECLARE def text; n integer; a text := '''projects''';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''project_members''' IN def) = 0 THEN
-    IF position('''projects''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the projects keep anchor was not found'; END IF;
+    n := (length(def) - length(replace(def, a, ''))) / length(a);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the projects keep anchor matched % times, expected exactly 1', n; END IF;
     def := replace(def, '''projects''', '''projects'', ''project_members''');
   END IF;
   EXECUTE def;

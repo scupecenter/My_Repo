@@ -4927,7 +4927,11 @@
       "compare_level_none": "بيانات غير كافية",
       "compare_level_green": "جيد",
       "scorecard_level_none": "بيانات غير كافية",
-      "scorecard_level_green": "جيد"
+      "scorecard_level_green": "جيد",
+      "compare_level_insufficient": "بيانات غير كافية",
+      "compare_level_ok": "جيد",
+      "scorecard_level_insufficient": "بيانات غير كافية",
+      "scorecard_level_ok": "جيد"
     },
     "scurve": {
       "title": "منحنى التقدم",
