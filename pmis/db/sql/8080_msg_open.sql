@@ -145,6 +145,7 @@ ALTER TABLE public.messages
 CREATE TABLE public.message_attachments (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   message_id    UUID REFERENCES public.messages(id) ON DELETE CASCADE,   -- null while the upload waits to be sent
+  thread_id     UUID REFERENCES public.message_threads(id) ON DELETE CASCADE,   -- the thread of the message once sent (or the thread it was staged for); null for a first message
   uploader_id   UUID NOT NULL REFERENCES users(id),
   original_name TEXT NOT NULL CHECK (char_length(btrim(original_name)) BETWEEN 1 AND 300),
   ext           TEXT NOT NULL CHECK (ext ~ '^[a-z0-9]{1,10}$'),
@@ -155,6 +156,7 @@ CREATE TABLE public.message_attachments (
   created_at    TIMESTAMPTZ(6) NOT NULL DEFAULT now()
 );
 CREATE INDEX message_attachments_msg ON public.message_attachments (message_id) WHERE message_id IS NOT NULL;
+CREATE INDEX message_attachments_thread_idx ON public.message_attachments (thread_id, created_at) WHERE thread_id IS NOT NULL;
 CREATE INDEX message_attachments_pending ON public.message_attachments (uploader_id) WHERE message_id IS NULL;
 
 CREATE TABLE public.message_links (
@@ -208,6 +210,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.app_actor(); f jsonb := public.messaging_features(); aid uuid;
   p_name text := p_meta ->> 'original_name'; p_ext text := lower(p_meta ->> 'ext'); p_mime text := p_meta ->> 'mime_type';
   p_size bigint := (p_meta ->> 'size_bytes')::bigint; p_sha text := p_meta ->> 'sha256'; p_key text := p_meta ->> 'storage_key';
+  p_thread uuid := nullif(p_meta ->> 'thread_id', '')::uuid;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT (f ->> 'enabled')::boolean THEN RAISE EXCEPTION 'attachments are off' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -218,8 +221,9 @@ BEGIN
     RAISE EXCEPTION 'the file is too large for messages' USING ERRCODE = 'check_violation'; END IF;
   IF p_sha IS NULL OR NOT (p_sha ~ '^[0-9a-f]{64}$') OR p_key IS NULL OR NOT (p_key ~ '^[A-Za-z0-9/_-]{6,200}$') THEN
     RAISE EXCEPTION 'the stored file is not valid' USING ERRCODE = 'check_violation'; END IF;
-  INSERT INTO public.message_attachments (uploader_id, original_name, ext, mime_type, size_bytes, sha256, storage_key)
-  VALUES (a, btrim(p_name), p_ext, coalesce(p_mime, 'application/octet-stream'), p_size, p_sha, p_key) RETURNING id INTO aid;
+  IF p_thread IS NOT NULL AND NOT public.msg_is_participant(p_thread) THEN RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
+  INSERT INTO public.message_attachments (uploader_id, thread_id, original_name, ext, mime_type, size_bytes, sha256, storage_key)
+  VALUES (a, p_thread, btrim(p_name), p_ext, coalesce(p_mime, 'application/octet-stream'), p_size, p_sha, p_key) RETURNING id INTO aid;
   RETURN aid;
 END $$;
 
@@ -258,15 +262,16 @@ END $$;
 -- Claims the sender's pending uploads for one message.
 CREATE OR REPLACE FUNCTION msg_attachments_claim(p_message uuid, p_ids uuid[]) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a uuid := public.app_actor(); f jsonb := public.messaging_features();
+DECLARE a uuid := public.app_actor(); f jsonb := public.messaging_features(); tid uuid;
 BEGIN
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN; END IF;
   IF array_length(p_ids, 1) > (f ->> 'max_attachments_per_message')::int THEN
     RAISE EXCEPTION 'a message carries at most % files', (f ->> 'max_attachments_per_message') USING ERRCODE = 'check_violation'; END IF;
-  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploader_id = a AND message_id IS NULL)
+  SELECT thread_id INTO tid FROM public.messages WHERE id = p_message;
+  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploader_id = a AND message_id IS NULL AND (thread_id IS NULL OR thread_id = tid))
      <> array_length(p_ids, 1) THEN
     RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
-  UPDATE public.message_attachments SET message_id = p_message WHERE id = ANY (p_ids);
+  UPDATE public.message_attachments SET message_id = p_message, thread_id = tid WHERE id = ANY (p_ids);
 END $$;
 
 DROP FUNCTION public.msg_start(uuid, text, text);
