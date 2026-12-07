@@ -224,3 +224,18 @@ BEGIN
       due_summary_settings_get(), due_summary_settings_set(boolean, integer, text, text, integer), due_summary_due() TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): both tables are personal display and delivery preferences, kept by a reset (KEEP, like saved_views). data_reset_plan() is patched in
+-- place, once, and raises when the anchor is gone (the 1629 pattern). The reset owner role gets SELECT, UPDATE on both, the sibling grant.
+DO $$
+DECLARE def text; anchor text := '''ui_assets'''; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''notification_channel_presets''' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one ui_assets row to patch, found %', hits; END IF;
+    def := replace(def, anchor, anchor || ', ''notification_channel_presets'', ''due_summary_settings''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.notification_channel_presets, public.due_summary_settings TO pmis_reset_owner;

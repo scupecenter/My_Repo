@@ -456,6 +456,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_views | KEEP | Saved views (user preferences). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
 | saved_view_versions | KEEP | Saved view history (append-only). |
+| notification_channel_presets | KEEP | Each person's notification preset per channel (personal preference, migration 4269). |
+| due_summary_settings | KEEP | Each person's daily due-date summary e-mail choice (personal preference, migration 4269). |
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
