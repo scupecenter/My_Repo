@@ -87,7 +87,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
   async ocrBatch(limit?: number): Promise<{ done: number; failed: number }> {
     const on = await this.db.client.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`;
     if (!on[0]?.v) return { done: 0, failed: 0 };
-    // the OCR options of migration 8036 (languages, pages per file, size cap in MB, files per run); defaults are the values of 0892
+    // the OCR options of migration 8049 (languages, pages per file, size cap in MB, files per run); defaults are the values of 0892
     const opt = (await this.db.client.$queryRaw<{ o: { langs: string; max_pages: number; max_mb: number; batch: number } }[]>`SELECT public.document_ocr_options() AS o`)[0]?.o ?? { langs: 'eng+ara', max_pages: 20, max_mb: 15, batch: TEXT_INDEX_BATCH };
     const perRun = limit ?? opt.batch;
     const rows = await this.db.client.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${perRun}::int)`);
@@ -145,7 +145,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
   }
 
   /**
-   * The OCR options (migration 8036): languages, pages per file, size cap in MB, files per run. They live in the same setting as the
+   * The OCR options (migration 8049): languages, pages per file, size cap in MB, files per run. They live in the same setting as the
    * switch, so the version of the switch is the If-Match. The SQL door checks the right, validates, needs a reason, and audits.
    */
   async setOcrOptions(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {

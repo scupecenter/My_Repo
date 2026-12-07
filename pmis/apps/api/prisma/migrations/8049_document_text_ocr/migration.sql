@@ -1,4 +1,4 @@
--- Migration 8036 (ENG-14, folded onto the OCR of 0892): the OCR options of scanned documents. Additive, no new table, no new policy.
+-- Migration 8049 (ENG-14, folded onto the OCR of 0892): the OCR options of scanned documents. Additive, no new table, no new policy.
 -- Mirror: db/sql/8036_document_text_ocr.sql (kept identical to prisma/migrations/8036_document_text_ocr/migration.sql). Needs 0892.
 --
 -- Choice: main's OCR (0892: switch documents.ocr_enabled, document_ocr_pending, document_ocr_put, ocr_at) is the one OCR. This migration only adds the
@@ -55,7 +55,7 @@ BEGIN
   IF nxt = before THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Nothing changes.')); END IF;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('documents.ocr_enabled', jsonb_build_object('enabled', coalesce((cur ->> 'enabled')::boolean, false)) || nxt || jsonb_build_object('version', v + 1),
-          'OCR of scanned documents (migration 0892, options 8036): the background indexing pass reads clean-scan image files whose text row is unsupported or empty with OCR. Off by default.',
+          'OCR of scanned documents (migration 0892, options 8049): the background indexing pass reads clean-scan image files whose text row is unsupported or empty with OCR. Off by default.',
           public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('document_ocr_update', 'setting', 'documents.ocr_enabled', before, nxt, btrim(p_reason));

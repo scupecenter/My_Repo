@@ -23,7 +23,7 @@ export class DocumentTextController {
     return r;
   }
 
-  /** The OCR options (contract 0.15.8036): languages, pages per file, size cap, files per run. Same setting and If-Match as the switch; a reason, audited. */
+  /** The OCR options (contract 0.15.8049): languages, pages per file, size cap, files per run. Same setting and If-Match as the switch; a reason, audited. */
   @Put('ocr-options')
   async setOcrOptions(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.text.setOcrOptions(auth, ifMatch, body);

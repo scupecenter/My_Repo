@@ -19,7 +19,7 @@ export function useSetDocumentSearchOcr() {
   });
 }
 
-/** 0.15.8036: the OCR options (languages, pages per file, size cap, files per run); same If-Match as the switch, a reason, audited. */
+/** 0.15.8049: the OCR options (languages, pages per file, size cap, files per run); same If-Match as the switch, a reason, audited. */
 export function useSaveDocumentSearchOcrOptions() {
   const qc = useQueryClient();
   return useMutation<DocumentSearchOcrOptionsSaved, ApiError, { version: number; body: Partial<DocumentSearchOcrOptions> & { reason: string } }>({
