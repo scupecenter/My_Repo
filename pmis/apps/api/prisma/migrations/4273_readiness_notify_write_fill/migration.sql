@@ -59,6 +59,14 @@ BEGIN
   END IF;
 END $$;
 
+-- RLS hardening (audit review 2026-12-07; 0060 precedent): site_readiness is definer-only — the refresh/trigger
+-- functions run as pmis_definer (BYPASSRLS), so ENABLE+FORCE cannot block the write-time fill (verified locally:
+-- a pmis_migrator-owned SECURITY DEFINER writer is denied, a pmis_definer-owned one succeeds). pmis_app keeps
+-- SELECT only and sees no rows (no policy for it); every write goes through the definer doors.
+ALTER TABLE public.site_readiness ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_readiness FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_definer ON public.site_readiness FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+
 -- The recompute: the same predicates as dashboard-ops.service.ts gecolSection/hlcSection (sites LEFT JOIN gecol_records/hlc_records,
 -- PAC B13 approved for civil-ready-no-power, the linked Procurement pr_date for the HLC wait), plus the handover row.
 CREATE OR REPLACE FUNCTION public.refresh_site_readiness(p_site_id uuid) RETURNS void
