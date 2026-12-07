@@ -10,6 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { requestPinnedHttps, resolveWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 
@@ -21,6 +22,16 @@ const saveRepoBody = z.object({
   reason,
 }).strict();
 const deleteRepoBody = z.object({ reason }).strict();
+
+/** FT-14 (migration 4271): the read-only GitHub permissions a stored API token may declare. */
+const GITHUB_API_SCOPES = ['metadata:read', 'contents:read', 'pull_requests:read', 'checks:read'] as const;
+/** The GitHub API host for the token test call (GET /repos/{full_name}); reached only through the pinned-https helper. */
+const GITHUB_API_URL = 'https://api.github.com';
+const saveTokenBody = z.object({
+  api_token: z.string().min(20).max(255).refine((t) => !/\s/.test(t), { message: 'An API token has no spaces.' }),
+  scopes: z.array(z.enum(GITHUB_API_SCOPES)).min(1).refine((s) => s.includes('metadata:read'), { message: 'metadata:read is required.' }),
+  reason,
+}).strict();
 
 const TASK_REF = /task:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 const RECORD_REF = /record:([a-z][a-z_]{1,30}):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
@@ -38,6 +49,9 @@ const WEBHOOK_WINDOW_MS = 60_000;
  * reference and the first record reference win; a PR that names several tasks links only the first.
  * This is the GitHub adapter. It stands alone until the generic inbound webhook receiver (FT-06, #2101→#2139→#2142)
  * lands; when it does, this adapter plugs into it and the route below becomes its handler.
+ * FT-14 (migration 4271): the token scope on top of 4263 — a per-repository GitHub API token (read-only calls
+ * only), stored encrypted like the webhook secret, declared scopes from a closed read-only list, rotation by
+ * saving again, revocation, and a test call that proves the token against GitHub with one GET.
  */
 @Injectable()
 export class GithubService {
@@ -108,6 +122,86 @@ export class GithubService {
     const b = parse(deleteRepoBody, raw);
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
     return this.door(Prisma.sql`SELECT github_repo_delete(${id}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /** The registered repository row for an id; 404 when it is not registered. */
+  private async tokenRepo(id: string): Promise<Json> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const rows = ((await this.listRepos()).items ?? []) as Record<string, unknown>[];
+    const row = rows.find((r) => r.id === id);
+    if (!row) throw problems.notFound('The repository is not registered.');
+    return row as Json;
+  }
+
+  /** POST /settings/integrations/github/repos/:id/token: stores (or rotates, on a second save) the repository's API token. */
+  async saveToken(id: string, raw: unknown): Promise<Json> {
+    // Admin first, before validation: a non-admin gets 403 whatever the body holds (the door re-checks in the database).
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(saveTokenBody, raw);
+    const repo = await this.tokenRepo(id);
+    const enc = encryptSecret(this.encKey(), String(repo.full_name), Buffer.from(b.api_token, 'utf8'));
+    return this.door(Prisma.sql`SELECT github_token_save(${id}::uuid, ${enc}::text, ${b.scopes}::text[], ${b.reason}::text) AS r`);
+  }
+
+  /** DELETE /settings/integrations/github/repos/:id/token: clears the stored API token. */
+  async revokeToken(id: string, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(deleteRepoBody, raw);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    return this.door(Prisma.sql`SELECT github_token_revoke(${id}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /**
+   * POST /settings/integrations/github/repos/:id/token/test: proves the stored token against GitHub with one
+   * read-only GET (GET /repos/{full_name}) through the pinned-https helper, so the call can only reach the
+   * validated api.github.com addresses and never follows a redirect. The token is never returned or logged; the
+   * outcome is recorded on the repository row (status + time). A test is a check, not a failure of this API:
+   * every mapped outcome answers 200.
+   */
+  async testToken(id: string): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const repo = await this.tokenRepo(id);
+    if (!repo.has_api_token) throw problems.notFound('No API token is stored for this repository.');
+    const scopes = (repo.api_token_scopes ?? []) as string[];
+    if (!scopes.includes('metadata:read')) {
+      throw problems.validation([{ path: '/scopes', code: 'invalid', message: 'metadata:read is required: the test call reads the repository.' }]);
+    }
+    const fullName = String(repo.full_name);
+    const tokenRows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_token_for_repo(${id}::uuid) AS r`);
+    const tokenRow = tokenRows[0]?.r as { api_token_enc?: string } | null;
+    if (!tokenRow?.api_token_enc) throw problems.notFound('No API token is stored for this repository.');
+    let token: Buffer;
+    try {
+      token = decryptSecret(this.encKey(), fullName, tokenRow.api_token_enc);
+    } catch {
+      throw new ProblemException(500, 'internal_error', { detail: 'The stored API token cannot be read.' });
+    }
+    const resolved = await resolveWebhookUrl(`${GITHUB_API_URL}/repos/${fullName}`);
+    if ('error' in resolved) return this.markTokenTest(id, 'unknown', `GitHub could not be reached (${resolved.error}).`);
+    let status: number;
+    try {
+      status = await requestPinnedHttps(resolved.target, {
+        method: 'GET',
+        headers: { authorization: `Bearer ${token.toString('utf8')}`, accept: 'application/vnd.github+json' },
+        timeoutMs: 10_000,
+      });
+    } catch {
+      return this.markTokenTest(id, 'unknown', 'GitHub could not be reached.');
+    }
+    if (status === 200) return this.markTokenTest(id, 'valid', 'The token reads the repository.');
+    if (status === 401 || status === 403) return this.markTokenTest(id, 'invalid', 'GitHub refused the token.');
+    if (status === 404) return this.markTokenTest(id, 'invalid', 'The repository was not found or the token cannot see it.');
+    return this.markTokenTest(id, 'unknown', `GitHub answered ${status}.`);
+  }
+
+  /** Records a test outcome on the repository row (best-effort: a failed record never hides the outcome itself). */
+  private async markTokenTest(id: string, status: 'unknown' | 'valid' | 'invalid', note: string): Promise<Json> {
+    try {
+      await this.door(Prisma.sql`SELECT github_token_verify_mark(${id}::uuid, ${status}::text) AS r`);
+    } catch (e) {
+      this.log.warn(`github token test for ${id} was ${status} but the outcome was not recorded: ${e instanceof Error ? e.message : 'unknown error'}`);
+    }
+    return { ok: status === 'valid', status, note };
   }
 
   /** The task id, when the caller may see the task in the Site Register (404 otherwise). */
