@@ -6,11 +6,16 @@
 --      A rename keeps the role's OID, so every grant, every object owner and
 --      every RLS policy that names the role keeps working unchanged, and the
 --      login password of pmis_app is carried over to sham_app.
---   2. Re-create the five old names as NOLOGIN roles and grant the new role
---      to the old name (GRANT sham_app TO pmis_app, ...), so a surviving
+--   2. Re-create the five old names as NOLOGIN roles and grant the old name
+--      to the new role (GRANT pmis_app TO sham_app, ...), so a surviving
 --      script, monitor or GRANT ... TO pmis_app statement still resolves the
---      name while nothing can log in as the old role. The aliases are dropped
---      in a later release, after the deprecation window.
+--      name while nothing can log in as the old role, AND so privileges
+--      granted to the old name by later migrations flow to the login role
+--      (later migrations keep granting EXECUTE ... TO pmis_app, while
+--      app_grants.sql grants to sham_app directly). The other direction
+--      would strand those later grants on the NOLOGIN alias (audit 1370).
+--      The aliases are dropped in a later release, after the deprecation
+--      window.
 --   3. Redefine every function whose stored body (or argument default) still
 --      mentions an old role name. The body is taken from the live definition
 --      (pg_get_functiondef), the five quoted role names are replaced, and the
@@ -63,8 +68,10 @@ BEGIN
 END $$;
 
 -- Backward-compatible aliases (plan section 5.3): the old names resolve, but
--- nothing can log in as them. The membership grant keeps the direction of
--- the plan (GRANT sham_app TO pmis_app).
+-- nothing can log in as them. The membership is granted old -> new
+-- (GRANT pmis_app TO sham_app), so rights granted to the old name flow to
+-- the login role; the other direction would strand later grants on the
+-- NOLOGIN alias (audit 1370).
 DO $$
 DECLARE
   pair text[];
@@ -81,7 +88,7 @@ BEGIN
       RAISE NOTICE 'ren-sham-roles: created NOLOGIN alias role %', pair[1];
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[2]) THEN
-      EXECUTE format('GRANT %I TO %I', pair[2], pair[1]);
+      EXECUTE format('GRANT %I TO %I', pair[1], pair[2]);
     END IF;
   END LOOP;
 END $$;

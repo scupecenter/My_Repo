@@ -18,8 +18,7 @@
 --      sequences / views, functions, schemas, types and column privileges
 --      (read from the ACLs with aclexplode, re-issued with GRANT, WITH
 --      GRANT OPTION where pmis_app had it), plus pmis_app's role
---      memberships (except sham_app itself, which 8853 already granted
---      to pmis_app in the other direction).
+--      memberships (except sham_app itself, which would be a self-grant).
 --   2. REASSIGN OWNED BY pmis_app TO sham_app moves every object pmis_app
 --      owns to sham_app (ownership follows the rename, as in 8853 step 1).
 --   3. DROP OWNED BY pmis_app revokes every grant pmis_app still holds.
@@ -28,7 +27,7 @@
 --      to sham_app again.
 --   4. ALTER ROLE pmis_app NOLOGIN leaves the old name as the
 --      backward-compatible alias that 8853 creates on the normal path.
---   5. GRANT sham_app TO pmis_app keeps the membership direction of 8853.
+--   5. GRANT pmis_app TO sham_app keeps the membership direction of 8853.
 --
 -- No RLS policy in this database names a role (policies are generated with
 -- USING expressions only, no TO role), and no ALTER DEFAULT PRIVILEGES
@@ -124,8 +123,8 @@ BEGIN
   END LOOP;
 
   -- 1f. role memberships pmis_app holds, except sham_app itself (8853
-  -- grants sham_app TO pmis_app, the other direction; granting it back
-  -- would be a membership loop).
+  -- grants pmis_app TO sham_app, so pmis_app is not a member of sham_app;
+  -- the exclusion only guards against a self-grant if it ever were).
   FOR r IN
     SELECT m.roleid::regrole::text AS rolename, m.admin_option
     FROM pg_auth_members m
@@ -142,11 +141,14 @@ BEGIN
   EXECUTE 'DROP OWNED BY pmis_app';
   -- 4. the old name stays only as a NOLOGIN alias.
   EXECUTE 'ALTER ROLE pmis_app NOLOGIN';
-  -- 5. membership direction matches 8853.
+  -- 5. membership direction matches 8853 (old -> new, so later grants to
+  -- pmis_app flow to the login role sham_app). DROP OWNED BY pmis_app
+  -- above revokes grants TO pmis_app only, so this membership (a grant TO
+  -- sham_app) survives it; the re-grant is a safety net.
   IF NOT EXISTS (SELECT 1 FROM pg_auth_members
-                 WHERE roleid = 'sham_app'::regrole
-                   AND member = 'pmis_app'::regrole) THEN
-    EXECUTE 'GRANT sham_app TO pmis_app';
+                 WHERE roleid = 'pmis_app'::regrole
+                   AND member = 'sham_app'::regrole) THEN
+    EXECUTE 'GRANT pmis_app TO sham_app';
   END IF;
   RAISE NOTICE 'ren-sham-roles-both-exist: copied pmis_app privileges to sham_app';
 END $$;
