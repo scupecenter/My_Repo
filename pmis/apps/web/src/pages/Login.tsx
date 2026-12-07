@@ -11,6 +11,7 @@ import { CodeStep, DeviceCodeStep, EnrolFlow } from '@/components/TwoFactor';
 import { clearRememberedId, readRememberedId, writeRememberedId } from '@/lib/rememberId';
 
 import { safeNext } from '@/lib/nextPath';
+import { useProductNameText } from '@/lib/useProductName';
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 /** Microsoft 365 sign-in stays in the code but is hidden until IT registers the app (ADR 0012). */
@@ -33,6 +34,7 @@ export function ssoLoginUrl(identifier: string, returnTo = '/my-work') {
 
 export function Login() {
   const { t, i18n } = useTranslation();
+  const product = useProductNameText();
   // 0658: render-only card settings (Settings > Screens > Login page); until they load, and when they cannot be read, everything shows.
   const card = useLoginPagePublic().data;
   // 0904: the sign-in block (N-108, block part). While it is on, the sign-in page says so; a System Admin still signs in.
@@ -42,7 +44,7 @@ export function Login() {
   // 0.15.906: the SSO button shows when SSO is on; the label is the configured one or the default.
   const sso = useSsoPublic().data;
   const ssoLabel = ((arLang ? sso?.button_ar : sso?.button_en) || (arLang ? sso?.button_en : sso?.button_ar) || '').trim() || t('login.sso');
-  const welcomeTitle = (arLang ? card?.welcome_title_ar : card?.welcome_title_en)?.trim() || (arLang ? card?.welcome_title_en : card?.welcome_title_ar)?.trim() || t('login.title');
+  const welcomeTitle = (arLang ? card?.welcome_title_ar : card?.welcome_title_en)?.trim() || (arLang ? card?.welcome_title_en : card?.welcome_title_ar)?.trim() || t('login.title', { name: product });
   const welcomeSub = (arLang ? card?.welcome_subtitle_ar : card?.welcome_subtitle_en)?.trim() || (arLang ? card?.welcome_subtitle_en : card?.welcome_subtitle_ar)?.trim() || t('login.subtitle');
   const saved = readRememberedId();
   const [id, setId] = useState(saved);
