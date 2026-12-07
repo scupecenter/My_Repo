@@ -1,46 +1,22 @@
 # Weekly dependency update pull requests. Each one goes through the same CI and the
 # same review as any other change. Nothing is merged automatically.
-# Minor and patch updates come as one grouped pull request per folder; a major update
-# is its own pull request so it can be read alone. Security updates are never grouped away.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /pmis/apps/api
     schedule:
       interval: weekly
-      day: monday
     open-pull-requests-limit: 5
     labels: [dependencies]
-    groups:
-      api-minor-patch:
-        update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /pmis/apps/web
     schedule:
       interval: weekly
-      day: monday
     open-pull-requests-limit: 5
     labels: [dependencies]
-    groups:
-      web-minor-patch:
-        update-types: [minor, patch]
-  - package-ecosystem: npm
-    directory: /pmis/design/forms
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 3
-    labels: [dependencies]
-    groups:
-      forms-minor-patch:
-        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-      day: monday
     open-pull-requests-limit: 5
     labels: [dependencies]
-    groups:
-      actions:
-        update-types: [minor, patch]
