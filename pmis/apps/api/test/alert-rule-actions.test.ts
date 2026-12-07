@@ -69,12 +69,14 @@ describe('alert rule actions (8201)', () => {
     // defaults OFF: nothing queues until master + type are enabled
     await db.query(`SELECT alert_rules_run('2031-03-28'::date)`);
     expect(Number((await db.query(`SELECT count(*)::int AS n FROM outbound_deliveries WHERE destination_id = $1`, [destId])).rows[0].n)).toBe(0);
+    // the OFF run still journals its fires (the notification dedupe): only the fires of the run below queue deliveries
+    const firedBefore = Number((await db.query(`SELECT count(*)::int AS n FROM alert_rule_fires WHERE rule_id = $1`, [acted.rows[0].j.id])).rows[0].n);
     await db.query(`SELECT admin_set_automation_action_settings($1::jsonb, 'enable email and webhook for the test')`,
       [JSON.stringify({ enabled: true, assign: false, transition: false, create: false, fill: false, email: true, webhook: true })]);
     await db.query(`SELECT alert_rules_run('2031-04-04'::date)`);
     const mails = async () => Number((await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE kind = 'alert_rule.action' AND to_address = $1`, [`${PREFIX}@example.test`])).rows[0].n);
     const hooks = async () => Number((await db.query(`SELECT count(*)::int AS n FROM outbound_deliveries WHERE destination_id = $1 AND event = 'alert_rule'`, [destId])).rows[0].n);
-    const firedRows = Number((await db.query(`SELECT count(*)::int AS n FROM alert_rule_fires WHERE rule_id = $1`, [acted.rows[0].j.id])).rows[0].n);
+    const firedRows = Number((await db.query(`SELECT count(*)::int AS n FROM alert_rule_fires WHERE rule_id = $1`, [acted.rows[0].j.id])).rows[0].n) - firedBefore;
     expect(firedRows).toBeGreaterThan(0);
     expect(await hooks()).toBe(firedRows);
     const m1 = await mails();
