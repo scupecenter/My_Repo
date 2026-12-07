@@ -96,7 +96,7 @@ export function SettingsBundle() {
       let doc: Record<string, unknown>;
       try {
         doc = (await api.get(entry.get)) as Record<string, unknown>;
-      } catch (e) {
+      } catch {
         plan.readOnly.push(entry.key);
         continue;
       }
