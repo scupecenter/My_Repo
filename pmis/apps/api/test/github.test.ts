@@ -1,9 +1,26 @@
 import { createHmac } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+
+/** The fake GitHub answers for the token test call (4271): the suite never reaches api.github.com. */
+const fakeGithub = { status: 200, error: null as string | null, refused: false };
+vi.mock('../src/integrations/outbound.service', async (orig) => {
+  const real = await orig<typeof import('../src/integrations/outbound.service')>();
+  return {
+    ...real,
+    resolveWebhookUrl: async (raw: string) => {
+      if (fakeGithub.error) return { error: fakeGithub.error };
+      return { target: { url: new URL(raw), host: 'api.github.com', addresses: [{ address: '127.0.0.1', family: 4 as const }] } };
+    },
+    requestPinnedHttps: async () => {
+      if (fakeGithub.refused) throw new Error('connection refused');
+      return fakeGithub.status;
+    },
+  };
+});
 
 /** FT-14 (migration 4263): GitHub integration, inbound only — PR/CI webhooks linked to tasks and records by reference. */
 let app: NestExpressApplication;
@@ -173,5 +190,70 @@ describe('github inbound (4263)', () => {
     expect(other.status).toBe(201);
     const otherId = (other.body as Record<string, unknown>).id as string;
     expect((await api.call('delete', `/settings/integrations/github/repos/${otherId}`, { reason: 'no longer needed' })).status).toBe(200);
+  });
+});
+
+describe('github api token (4271)', () => {
+  const TOKEN = 'test-api-token-0123456789abcdef';
+  let repoId = '';
+  const repoRow = async (api: Api) =>
+    ((await api.call('get', '/settings/integrations/github/repos')).body.items as Record<string, unknown>[]).find((r) => r.full_name === REPO)!;
+
+  it('admin saves a token; the token never leaves the server; a viewer cannot; bad scopes are 422', async () => {
+    const { api } = await adminApi(app, db);
+    repoId = (await repoRow(api)).id as string;
+    const res = await api.call('post', `/settings/integrations/github/repos/${repoId}/token`, { api_token: TOKEN, scopes: ['metadata:read', 'pull_requests:read'], reason: 'github token test' });
+    expect(res.status).toBe(201);
+    expect(res.body.has_api_token).toBe(true);
+    expect(res.body.api_token_scopes).toContain('metadata:read');
+    expect(res.body.api_token_status).toBe('unknown');
+    expect(res.body.api_token).toBeUndefined();
+    expect(res.body.api_token_enc).toBeUndefined();
+    expect(JSON.stringify(res.body)).not.toContain(TOKEN);
+    expect((await repoRow(api)).has_api_token).toBe(true);
+    expect(JSON.stringify(await api.call('get', '/settings/integrations/github/repos').then((r) => r.body))).not.toContain(TOKEN);
+    const v = await viewer();
+    expect((await v.call('post', `/settings/integrations/github/repos/${repoId}/token`, { api_token: TOKEN, scopes: ['metadata:read'], reason: 'x' })).status).toBe(403);
+    expect((await v.call('post', `/settings/integrations/github/repos/${repoId}/token/test`, {})).status).toBe(403);
+    expect((await api.call('post', `/settings/integrations/github/repos/${repoId}/token`, { api_token: TOKEN, scopes: ['repo'], reason: 'github token test' })).status).toBe(422);
+    expect((await api.call('post', `/settings/integrations/github/repos/${repoId}/token`, { api_token: TOKEN, scopes: ['contents:read'], reason: 'github token test' })).status).toBe(422);
+    expect((await api.call('post', `/settings/integrations/github/repos/${repoId}/token`, { api_token: 'short', scopes: ['metadata:read'], reason: 'github token test' })).status).toBe(422);
+    expect((await api.call('post', '/settings/integrations/github/repos/00000000-0000-0000-0000-000000000000/token', { api_token: TOKEN, scopes: ['metadata:read'], reason: 'github token test' })).status).toBe(404);
+  });
+
+  it('test-connection maps GitHub answers and records them; revoke clears the token', async () => {
+    const { api } = await adminApi(app, db);
+    const test = () => api.call('post', `/settings/integrations/github/repos/${repoId}/token/test`, {});
+    fakeGithub.status = 200;
+    fakeGithub.error = null;
+    fakeGithub.refused = false;
+    const ok = await test();
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ ok: true, status: 'valid' });
+    expect((await repoRow(api)).api_token_status).toBe('valid');
+    expect((await repoRow(api)).api_token_last_verified_at).toBeTruthy();
+
+    fakeGithub.status = 401;
+    expect((await test()).body).toMatchObject({ ok: false, status: 'invalid' });
+    expect((await repoRow(api)).api_token_status).toBe('invalid');
+
+    fakeGithub.status = 404;
+    expect((await test()).body).toMatchObject({ ok: false, status: 'invalid' });
+
+    fakeGithub.error = 'host not found';
+    expect((await test()).body).toMatchObject({ ok: false, status: 'unknown' });
+    fakeGithub.error = null;
+
+    fakeGithub.refused = true;
+    expect((await test()).body).toMatchObject({ ok: false, status: 'unknown' });
+    fakeGithub.refused = false;
+
+    const revoked = await api.call('delete', `/settings/integrations/github/repos/${repoId}/token`, { reason: 'github token test' });
+    expect(revoked.status).toBe(200);
+    expect(revoked.body.has_api_token).toBe(false);
+    expect(revoked.body.api_token_scopes).toEqual([]);
+    expect((await test()).status).toBe(404);
+    // revoking again is a no-op success
+    expect((await api.call('delete', `/settings/integrations/github/repos/${repoId}/token`, { reason: 'github token test' })).status).toBe(200);
   });
 });
