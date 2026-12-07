@@ -46,7 +46,17 @@ export function parseCookie(header: string | undefined, name: string): string | 
   for (const part of header.split(';')) {
     const i = part.indexOf('=');
     if (i < 0) continue;
-    if (part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+    if (part.slice(0, i).trim() === name) {
+      const raw = part.slice(i + 1).trim();
+      // Express percent-encodes the value it sets (encodeURIComponent), so the encrypted session cookie is
+      // issued as v1%3A... and a browser sends it back exactly so. Decode it here, so load() sees the v1:
+      // envelope; a plain token carries no escapes, so decoding is a no-op for it. A malformed escape keeps the raw value.
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        return raw;
+      }
+    }
   }
   return undefined;
 }

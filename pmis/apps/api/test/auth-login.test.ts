@@ -54,7 +54,7 @@ describe('POST /auth/local/login', () => {
     expect(rows.rows[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(rows.rows[0].token_hash).not.toContain(api.token);
     expect(rows.rows[0].auth_method).toBe('local');
-    expect(rows.rows[0].span.hours).toBe(12);
+    expect(rows.rows[0].span.hours).toBe(8);
   });
 
   it('answers the same 401 body for an unknown identifier and a wrong password', async () => {
