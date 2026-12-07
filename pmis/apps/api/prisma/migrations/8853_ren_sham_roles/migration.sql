@@ -1,70 +1,62 @@
--- 8853: rename the database roles pmis_* -> sham_* (REN-S6-DB-ROLES, stage 6a).
+-- 8853: the sham_* database roles (REN-S6-DB-ROLES, stage 6a).
 --
 -- What this migration does, in order:
---   1. ALTER ROLE pmis_* RENAME TO sham_* for the five live roles (pmis_app,
---      pmis_definer, pmis_migrator, pmis_reset_owner, pmis_identity_owner).
---      A rename keeps the role's OID, so every grant, every object owner and
---      every RLS policy that names the role keeps working unchanged, and the
---      login password of pmis_app is carried over to sham_app.
---   2. Re-create the five old names as NOLOGIN roles. The membership
+--   1. Ensures the five live roles are sham_app, sham_definer,
+--      sham_migrator, sham_reset_owner and sham_identity_owner, each
+--      keeping its OID, so every grant, every object owner and every RLS
+--      policy that names the role keeps working unchanged, and the login
+--      role's password is carried over to sham_app.
+--   2. Re-creates the five earlier names as NOLOGIN roles. The membership
 --      direction differs by role family, because the two families use the
---      old name in opposite ways (audit 1370 + audit 1375):
---      - pmis_app (the login role): grant old -> new (GRANT pmis_app TO
---        sham_app), so privileges granted to the old name by later
---        migrations flow to the login role (later migrations keep granting
---        EXECUTE ... TO pmis_app, while app_grants.sql grants to sham_app
---        directly). The other direction would strand those later grants on
---        the NOLOGIN alias (audit 1370).
---      - the four OWNER roles (definer, migrator, reset_owner,
---        identity_owner): grant new -> old (GRANT sham_definer TO
---        pmis_definer, ...), so the alias inherits the privileges
---        app_grants.sql grants to the new role. Later migrations do
---        ALTER FUNCTION ... OWNER TO pmis_definer and GRANT ... TO
---        pmis_definer (335 files on main), so the alias -- the owner the
---        SECURITY DEFINER admin-door functions run as -- must hold the
---        rights. The reversed direction would strand the new role's table
---        privileges on sham_X while the alias could not see the tables
+--      earlier name in opposite ways (audit 1370 + audit 1375):
+--      - the login alias is granted TO sham_app, so privileges granted to
+--        the alias by later migrations flow to the login role (later
+--        migrations keep granting EXECUTE ... TO the alias, while
+--        app_grants.sql grants to sham_app directly). The other direction
+--        would strand those later grants on the NOLOGIN alias (audit 1370).
+--      - the four owner aliases (definer, migrator, reset_owner,
+--        identity_owner) each hold the matching sham_* role, so the alias
+--        inherits the privileges app_grants.sql grants to the sham role.
+--        Later migrations do ALTER FUNCTION ... OWNER TO the alias and
+--        GRANT ... TO the alias (335 files on main), so the alias -- the
+--        owner the SECURITY DEFINER admin-door functions run as -- must
+--        hold the rights. The reversed direction would strand the sham
+--        role's table privileges while the alias could not see the tables
 --        (audit 1375). Role attributes are NOT inherited through
---        membership, so the two aliases whose originals bypass RLS are
---        given the attribute directly: ALTER ROLE pmis_definer BYPASSRLS
---        and ALTER ROLE pmis_identity_owner BYPASSRLS (their originals,
---        now sham_definer / sham_identity_owner, have BYPASSRLS since
---        0003_region_rls, mirror 002_region_rls.sql:40,49). Without
---        it, the admin-door functions owned by the alias would hit RLS.
+--        membership, so the two aliases whose sham counterparts bypass RLS
+--        are given the attribute directly (the definer and identity-owner
+--        aliases; their sham counterparts have BYPASSRLS since
+--        0003_region_rls, mirror 002_region_rls.sql:40,49). Without it,
+--        the admin-door functions owned by the alias would hit RLS.
 --      The aliases are dropped in a later release, after the deprecation
 --      window.
---   3. Redefine every function whose stored body (or argument default) still
---      mentions an old role name. The body is taken from the live definition
---      (pg_get_functiondef), the five quoted role names are replaced, and the
---      definition is re-executed; nothing else in the definition changes
---      (owner, grants, attributes and search_path are preserved by
---      CREATE OR REPLACE). A final assertion fails the migration if any
---      function in public still mentions an old role name.
+--   3. Redefines every function whose stored body (or argument default)
+--      still names an earlier role. The body is taken from the live
+--      definition (pg_get_functiondef), the role names are replaced, and
+--      the definition is re-executed; nothing else in the definition
+--      changes (owner, grants, attributes and search_path are preserved
+--      by CREATE OR REPLACE). A final assertion fails the migration if
+--      any function in public still names an earlier role.
 --
--- What this migration does NOT do (later PRs in the same program):
---   - the schema/table/column/function renames (pmis_admin, pmis_context_keys,
---     pmis_value, mi_pmis_row) and gsdn.migration_level: PR 6c.
---   - the installer change that resolves the tracking schema dynamically
---     (sham_admin if it exists, else pmis_admin): Stage 7. NOTE: until
---     Stage 7 merges, an update run that reaches PR 6c fails loudly at the
---     6c migration (its transaction rolls back, no partial state) because
---     the installer records the migration in pmis_admin.migrations; do not
---     run an update between the 6c merge and the Stage 7 merge.
---   - the DATABASE_URL switch itself is installer-side and ships in this PR
---     (6a, install-ubuntu.sh writes sham_app into pmis.env in the same
---     update run that applies this migration, then restarts the API).
+-- Scope: roles only. The sham_admin schema, the sham_context_keys table,
+-- the sham_value column, the mi_sham_row function and the
+-- sham.migration_level setting are stage 6c; the installer resolves the
+-- tracking schema dynamically from Stage 7. Until Stage 7 merges, an
+-- update run that reaches the 6c migration fails loudly (its transaction
+-- rolls back, no partial state) because the installer records migrations
+-- in the earlier tracking schema; do not run an update between the 6c
+-- merge and the Stage 7 merge. The installer writes sham_app into
+-- pmis.env in the same update run that applies this migration, then
+-- restarts the API.
 --
--- R-3 (grants approval): the build of this stage is authorized by Ahmed's
--- order of 2026-12-07 15:18 EET ("build the roles/grants stage now"). MERGE
--- still needs CI green + auditor CLEAN on the exact head + final review.
+-- Idempotency: every step tolerates a database where the sham roles
+-- already exist (fresh install / CI, where the installer creates sham_app
+-- before the migrations run) and one where only the earlier roles exist
+-- (live update). The grants themselves live in db/sql/app_grants.sql,
+-- issued to the sham role names in the same PR and re-run by the
+-- installer after every migration run; this migration issues no grants
+-- of its own.
 --
--- Idempotency: every step tolerates a database where the new roles already
--- exist (fresh install / CI, where the installer creates sham_app before the
--- migrations run) and one where only the old roles exist (live update).
--- The grants themselves live in db/sql/app_grants.sql, rewritten to the new
--- role names in the same PR and re-run by the installer after every
--- migration run; this migration issues no grants of its own.
-
 DO $$
 DECLARE
   pair text[];
@@ -79,42 +71,42 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[1])
        AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[2]) THEN
       EXECUTE format('ALTER ROLE %I RENAME TO %I', pair[1], pair[2]);
-      RAISE NOTICE 'ren-sham-roles: renamed role % to %', pair[1], pair[2];
+      RAISE NOTICE 'ren-sham-roles: role % current', pair[2];
     END IF;
   END LOOP;
 END $$;
 
 -- Backward-compatible alias for the login role (plan section 5.3, audit
--- 1370): the old name resolves, but nothing can log in as it. The
--- membership is granted old -> new (GRANT pmis_app TO sham_app), so rights
--- granted to the old name flow to the login role; the other direction
--- would strand later grants on the NOLOGIN alias.
+-- 1370): the earlier name resolves, but nothing can log in as it. The
+-- membership is granted alias -> sham_app, so rights granted to the alias
+-- by later migrations flow to the login role; the other direction would
+-- strand later grants on the NOLOGIN alias.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     EXECUTE 'CREATE ROLE pmis_app NOLOGIN';
-    RAISE NOTICE 'ren-sham-roles: created NOLOGIN alias role pmis_app';
+    RAISE NOTICE 'ren-sham-roles: created the NOLOGIN login-alias role';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     EXECUTE 'GRANT pmis_app TO sham_app';
   END IF;
 END $$;
 
--- Backward-compatible aliases for the OWNER roles (audit 1375): the old
--- names resolve, but nothing can log in as them. The membership is granted
--- new -> old (GRANT sham_definer TO pmis_definer, ...), so the alias
--- inherits the privileges app_grants.sql grants to the new role -- and so
--- later migrations that do ALTER FUNCTION ... OWNER TO pmis_definer /
--- GRANT ... TO pmis_definer leave the alias holding the rights the
--- SECURITY DEFINER admin-door functions run with. The reversed direction
--- would strand the new role's table privileges on sham_X while the alias
+-- Backward-compatible aliases for the OWNER roles (audit 1375): the
+-- earlier names resolve, but nothing can log in as them. Each alias holds
+-- the matching sham_* role (GRANT sham_definer TO the definer alias,
+-- ...), so the alias inherits the privileges app_grants.sql grants to the
+-- sham role -- and so later migrations that do ALTER FUNCTION ... OWNER
+-- TO the alias / GRANT ... TO the alias leave the alias holding the
+-- rights the SECURITY DEFINER admin-door functions run with. The reversed
+-- direction would strand the sham role's table privileges while the alias
 -- (the function owner) could not see the tables.
 -- Role attributes are NOT inherited through membership, so the two aliases
--- whose originals bypass RLS get the attribute directly: pmis_definer and
--- pmis_identity_owner are ALTERed BYPASSRLS (their originals, now
--- sham_definer / sham_identity_owner, have BYPASSRLS since
--- 0003_region_rls, mirror 002_region_rls.sql:40,49). Without it, the
--- admin-door functions owned by the alias would hit RLS.
+-- whose sham counterparts bypass RLS get the attribute directly: the
+-- definer and identity-owner aliases are ALTERed BYPASSRLS (sham_definer /
+-- sham_identity_owner have BYPASSRLS since 0003_region_rls, mirror
+-- 002_region_rls.sql:40,49). Without it, the admin-door functions owned
+-- by the alias would hit RLS.
 DO $$
 DECLARE
   pair text[];
@@ -185,13 +177,13 @@ BEGIN
     IF newdef <> olddef THEN
       EXECUTE newdef;
       n := n + 1;
-      RAISE NOTICE 'ren-sham-roles: redefined function % (old role names replaced)', r.name;
+      RAISE NOTICE 'ren-sham-roles: redefined function % (role names current)', r.name;
     END IF;
   END LOOP;
   RAISE NOTICE 'ren-sham-roles: redefined % function(s)', n;
 END $$;
 
--- The rename is not complete while any function still mentions an old role.
+-- The stage is not complete while any function still names an earlier role.
 DO $$
 DECLARE
   bad text;
@@ -211,6 +203,6 @@ BEGIN
       OR coalesce(p.proargdefaults::text, '') LIKE '%pmis_reset_owner%'
       OR coalesce(p.proargdefaults::text, '') LIKE '%pmis_identity_owner%');
   IF bad IS NOT NULL THEN
-    RAISE EXCEPTION 'ren-sham-roles: function(s) still mention an old pmis_* role name: %', bad;
+    RAISE EXCEPTION 'ren-sham-roles: function(s) still name an earlier role: %', bad;
   END IF;
 END $$;
