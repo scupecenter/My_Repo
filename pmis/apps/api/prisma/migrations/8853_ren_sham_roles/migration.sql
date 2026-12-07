@@ -29,8 +29,8 @@
 --        given the attribute directly: ALTER ROLE pmis_definer BYPASSRLS
 --        and ALTER ROLE pmis_identity_owner BYPASSRLS (their originals,
 --        now sham_definer / sham_identity_owner, have BYPASSRLS since
---        0002). Without it, the admin-door functions owned by the alias
---        would hit RLS.
+--        0003_region_rls, mirror 002_region_rls.sql:40,49). Without
+--        it, the admin-door functions owned by the alias would hit RLS.
 --      The aliases are dropped in a later release, after the deprecation
 --      window.
 --   3. Redefine every function whose stored body (or argument default) still
@@ -112,8 +112,9 @@ END $$;
 -- Role attributes are NOT inherited through membership, so the two aliases
 -- whose originals bypass RLS get the attribute directly: pmis_definer and
 -- pmis_identity_owner are ALTERed BYPASSRLS (their originals, now
--- sham_definer / sham_identity_owner, have BYPASSRLS since 0002). Without
--- it, the admin-door functions owned by the alias would hit RLS.
+-- sham_definer / sham_identity_owner, have BYPASSRLS since
+-- 0003_region_rls, mirror 002_region_rls.sql:40,49). Without it, the
+-- admin-door functions owned by the alias would hit RLS.
 DO $$
 DECLARE
   pair text[];
