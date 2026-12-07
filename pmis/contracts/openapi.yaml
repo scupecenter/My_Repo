@@ -4,6 +4,7 @@ info:
   version: 0.15.7222
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9153 (2026-12-07): P-03, the portfolio layer that unifies projects and portfolios (migration 9153, mirror `db/sql/9153_portfolios_unify.sql`; stacks on #2488, migrations 2640 and 7222). Additive. New reference tables `portfolios` and `portfolio_projects` (same kind as `projects`: row-level security on and forced, every row readable, writes by the migration role only; one project belongs to one portfolio), one seeded portfolio `ALL` that takes every project. New `GET /portfolios/rollup` (`getPortfoliosRollup`, `dashboard.view`): the same weighted figures as `GET /portfolio/rollup`, rolled one layer up per portfolio — the project figures are reused verbatim, never recomputed, so the dashboard, the project rollup and the portfolio rollup can never disagree — with the portfolio's projects, its best and worst project, and `unassigned` for projects in no portfolio. New `GET /portfolios` (`listPortfolios`, `dashboard.view`), `POST /portfolios` (`createPortfolio`) and `POST /portfolios/assign` (`assignProjectPortfolio`, both `admin.settings` edit, reason, audited `portfolio_create` / `portfolio_assign`). The screen and the hub tile stay hidden until the setting `dashboard.portfolio` is on; nothing changes on deploy. No permission, role or grant change; the new tables, grants and functions are listed in the pull request for the owner.
     - 0.15.7222 (2026-12-06): Multi Project membership, picker and switcher preparation (migration 7222, mirror `db/sql/7222_multi_project_membership.sql`). Additive and off by default. New `project_members` behind forced RLS, full `multi_project.config` settings, `GET /projects` (`listProjects`, permission-filtered directory), `PUT /projects/default` (`setDefaultProject`, own membership only, audited), `GET`/`PUT /settings/multi-project` (`getMultiProjectSettings`/`setMultiProjectSettings`, admin.settings edit, reason, If-Match, audited). Default project PMIS. Project isolation in the signed RLS context remains a later slice.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -17067,6 +17068,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MultiProjectSettings'
+  /portfolios:
+    get:
+      tags: [dashboard]
+      operationId: listPortfolios
+      summary: Every portfolio with the codes of its projects (P-03, 0.15.9153)
+      description: |
+        0.15.9153. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
+        `code`. Reads need `dashboard.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
+        `dashboard.portfolio` is off (default). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The portfolios.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Portfolio'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [dashboard]
+      operationId: createPortfolio
+      summary: Make a portfolio (P-03, 0.15.9153)
+      description: |
+        0.15.9153. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+        `validation_failed`): `required` (`code`, `name_en`), `invalid` (`code` is 2 to 32 characters, letters, digits, spaces, `-` and `_`),
+        `conflict` (a portfolio with this code already exists). One audit row `portfolio_create` with the reason.
+      x-db-path: admin_create_portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortfolioCreateInput'}
+      responses:
+        '200':
+          description: The portfolio.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioCreateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /portfolios/assign:
+    post:
+      tags: [dashboard]
+      operationId: assignProjectPortfolio
+      summary: Put a project in a portfolio, or take it out (P-03, 0.15.9153)
+      description: |
+        0.15.9153. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `portfolio_code`
+        null takes the project out of its portfolio. Field errors (422 `validation_failed`): `not_found` (no project with this id, no portfolio
+        with this code). One audit row `portfolio_assign` with before and after values and the reason.
+      x-db-path: admin_assign_project_portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortfolioAssignInput'}
+      responses:
+        '200':
+          description: The assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioAssignResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /portfolios/rollup:
+    get:
+      tags: [dashboard]
+      operationId: getPortfoliosRollup
+      summary: Progress of every portfolio, its projects and standout projects (P-03, 0.15.9153)
+      description: |
+        0.15.9153. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
+        projects (the rows of `GET /portfolio/rollup`, reused verbatim) and its `best_project` and `worst_project` by progress, plus `unassigned`
+        for the projects in no portfolio (and the sites not yet assigned to a project). The figures are the weighted math of the dashboard's
+        region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view regions (403 `module_forbidden` without it).
+        `rag` (`green`, `amber`, `red`) comes from the unified RAG engine ENG-19, context `progress_spi`, and is null until an admin turns that
+        context on in Settings > RAG thresholds. 404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfoliosRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /portfolio/rollup:
     get:
       tags: [dashboard]
@@ -37159,6 +37248,98 @@ components:
               is_member: { type: boolean }
               is_default: { type: boolean }
               site_count: { type: integer }
+    Portfolio:
+      description: '0.15.9153 (P-03). A portfolio: a group of projects, with the codes of its projects.'
+      type: object
+      required: [id, code, name_en, name_ar, is_active, project_codes]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        is_active: { type: boolean }
+        project_codes:
+          type: array
+          items: { type: string }
+    PortfolioCreateInput:
+      type: object
+      required: [reason, code, name_en]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        code: { type: string, minLength: 2, maxLength: 32 }
+        name_en: { type: string, minLength: 1, maxLength: 200 }
+        name_ar: { type: string, maxLength: 200 }
+    PortfolioCreateResult:
+      type: object
+      required: [id, code, name_en, name_ar]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+    PortfolioAssignInput:
+      type: object
+      required: [reason, project_id, portfolio_code]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        project_id: { type: string, format: uuid }
+        portfolio_code: { type: [string, 'null'], minLength: 2, maxLength: 32 }
+    PortfolioAssignResult:
+      type: object
+      required: [project_id, portfolio_code]
+      properties:
+        project_id: { type: string, format: uuid }
+        portfolio_code: { type: [string, 'null'] }
+    PortfoliosRollup:
+      description: '0.15.9153 (P-03). The portfolio rollup: one entry per portfolio of the caller''s dashboard regions.'
+      type: object
+      required: [ref_date, portfolios, unassigned]
+      properties:
+        ref_date: { type: string, format: date }
+        weight_set_id: { type: [string, 'null'], format: uuid }
+        portfolios:
+          type: array
+          items: { $ref: '#/components/schemas/PortfolioEntry' }
+        unassigned: { anyOf: [{ $ref: '#/components/schemas/PortfolioUnassigned' }, { type: 'null' }] }
+    PortfolioEntry:
+      type: object
+      required: [portfolio, sites, progress_pct, planned_pct, spi, projects, best_project, worst_project, rag]
+      properties:
+        portfolio:
+          type: object
+          required: [id, code, name_en, name_ar]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name_en: { type: string }
+            name_ar: { type: [string, 'null'] }
+        sites: { type: integer, minimum: 0 }
+        progress_pct: { type: [number, 'null'] }
+        planned_pct: { type: [number, 'null'] }
+        spi: { type: [number, 'null'] }
+        rag: { type: [string, 'null'], enum: [green, amber, red, null] }
+        projects:
+          type: array
+          items: { $ref: '#/components/schemas/PortfolioProject' }
+        best_project: { anyOf: [{ $ref: '#/components/schemas/PortfolioProjectRef' }, { type: 'null' }] }
+        worst_project: { anyOf: [{ $ref: '#/components/schemas/PortfolioProjectRef' }, { type: 'null' }] }
+    PortfolioUnassigned:
+      type: object
+      required: [sites, progress_pct, planned_pct, spi, projects]
+      properties:
+        sites: { type: integer, minimum: 0 }
+        progress_pct: { type: [number, 'null'] }
+        planned_pct: { type: [number, 'null'] }
+        spi: { type: [number, 'null'] }
+        projects:
+          type: array
+          items: { $ref: '#/components/schemas/PortfolioProject' }
+    PortfolioProjectRef:
+      type: object
+      required: [code, progress_pct]
+      properties:
+        code: { type: [string, 'null'] }
+        progress_pct: { type: [number, 'null'] }
     PortfolioRollup:
       description: '0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller''s dashboard regions.'
       type: object

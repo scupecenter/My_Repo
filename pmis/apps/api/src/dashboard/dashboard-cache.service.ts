@@ -13,7 +13,7 @@ interface Entry { at: number; value: Json }
  * before the cache is asked.
  *
  * Staleness (stated in the docs): task and register data changes show within the TTL (30 s by default); a change to settings, goals, weights,
- * calendars, SLA rules, delay periods, imports or a data reset clears the cache at once (DashboardCacheInvalidator). DASHBOARD_CACHE_TTL_MS=0 turns it off.
+ * calendars, SLA rules, delay periods, imports, portfolios or a data reset clears the cache at once (DashboardCacheInvalidator). DASHBOARD_CACHE_TTL_MS=0 turns it off.
  */
 @Injectable()
 export class DashboardCacheService {
@@ -63,7 +63,7 @@ export class DashboardCacheService {
 }
 
 /** The requests whose success changes what the dashboard computes from configuration (not from task rows): they clear the cache once they have committed. */
-const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|master-import|import-batches|data-hub|templates|custom-fields|list-catalogues)(\/|\?|$)|^\/api\/v1\/tasks\/[^/]+\/delay-periods/;
+const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|master-import|import-batches|data-hub|templates|custom-fields|list-catalogues|portfolios)(\/|\?|$)|^\/api\/v1\/tasks\/[^/]+\/delay-periods/;
 
 /** Registered before TxInterceptor, so it runs after the request's transaction has committed. */
 @Injectable()

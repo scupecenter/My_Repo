@@ -1,0 +1,158 @@
+/**
+ * Migration 9153 / P-03 (Portfolios unify projects). This file runs in its own database (TEST_DATABASE_URL_PF2): the
+ * suite rolls every site of its database one layer up into portfolios and moves projects between portfolios, so it
+ * shares no database with the portfolio suite (PF).
+ *
+ * What it proves (the owner instruction of 2026-12-02, "the rollup respects each caller's region visibility"):
+ *   - the seeded portfolio ALL takes every project, and the portfolio rollup reuses the project figures verbatim: a
+ *     portfolio's progress is the site-weighted mean of its projects' progress, never a second computation;
+ *   - moving a project to another portfolio moves its figures with it, and taking it out leaves it under `unassigned`;
+ *   - a region-restricted caller sees only the sites of their own regions in the portfolio rollup;
+ *   - while the hub setting is off the portfolio list and rollup answer 404, and without the portfolio.view grant they
+ *     answer 403.
+ */
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildFixture } from './dash-fixture';
+import { startApp, superDbPf2 } from './helpers';
+import { actor, plainAdmin, type Actor } from './wf-helpers';
+
+interface ProjectRow { project: { code: string } | null; sites: number; progress_pct: number | null; planned_pct: number | null; spi: number | null }
+interface PortfolioRow { portfolio: { code: string }; sites: number; progress_pct: number | null; planned_pct: number | null; spi: number | null; rag: string | null; projects: ProjectRow[] }
+
+describe('portfolios unify projects (P-03)', () => {
+  let app: NestExpressApplication;
+  let db: PgClient;
+  let admin: Actor;
+  let viewer: Actor; // region 1 only
+  let reader: Actor; // every region, no portfolio grant
+  let secondId: string;
+
+  beforeAll(async () => {
+    app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_PF2 });
+    db = await superDbPf2();
+    admin = await plainAdmin(app, db);
+    viewer = await actor(app, db, { regions: [1], grants: [['portfolio', 'view']] });
+    reader = await actor(app, db, { grants: [['dashboard', 'view']] });
+    await buildFixture(db, admin.user.id, viewer.user.id);
+    // The fixture sites join the one seeded project; B1 and B2 join a second project, so the site-weighted mean can be checked.
+    await db.query(`UPDATE sites SET project_id = (SELECT id FROM projects WHERE code = 'PMIS')`);
+    const ins = await db.query(`INSERT INTO projects (code, name_en, name_ar) VALUES ('SECOND', 'Second', 'الثاني') RETURNING id`);
+    secondId = ins.rows[0].id as string;
+    await db.query(`UPDATE sites SET project_id = $1 WHERE site_code IN ('B1', 'B2')`, [secondId]);
+    // The hub setting is opened, so the screen and the rollup are on.
+    const settings = await admin.api.call('get', '/settings/dashboard/portfolio');
+    expect(settings.status).toBe(200);
+    const put = await admin.api.call('put', '/settings/dashboard/portfolio', { reason: 'P-03 fixture: open the hub setting', enabled: true }, { 'if-match': `"${settings.body.version}"` });
+    expect(put.status).toBe(200);
+  }, 300000);
+
+  afterAll(async () => {
+    await db.end();
+    await app.close();
+  });
+
+  it('keeps portfolios behind forced row-level security with every row still readable, and seeds ALL with every project', async () => {
+    for (const t of ['portfolios', 'portfolio_projects']) {
+      const c = (await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.${t}'::regclass`)).rows[0];
+      expect(c).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+    }
+    const p = (await db.query(`SELECT code, name_en FROM portfolios WHERE code = 'ALL'`)).rows;
+    expect(p).toEqual([{ code: 'ALL', name_en: 'All projects' }]);
+    const members = (await db.query(`SELECT p.code FROM portfolio_projects pp JOIN projects p ON p.id = pp.project_id JOIN portfolios pf ON pf.id = pp.portfolio_id WHERE pf.code = 'ALL' ORDER BY p.code`)).rows.map((r) => r.code);
+    expect(members).toEqual(['PMIS', 'SECOND']);
+    expect((await db.query(`SELECT count(*)::int AS n FROM portfolios WHERE code = 'program'`)).rows[0].n).toBe(0);
+  });
+
+  it('lists every portfolio with the codes of its projects', async () => {
+    const res = await admin.api.call('get', '/portfolios');
+    expect(res.status).toBe(200);
+    const all = (res.body as { code: string; project_codes: string[] }[]).find((p) => p.code === 'ALL');
+    expect(all).toBeTruthy();
+    expect(all!.project_codes).toEqual(['PMIS', 'SECOND']);
+  });
+
+  it('rolls the project figures one layer up as their site-weighted mean, and reuses the project rows verbatim', async () => {
+    const proj = await admin.api.call('get', '/portfolio/rollup');
+    expect(proj.status).toBe(200);
+    const pmis = (proj.body.projects as ProjectRow[]).find((p) => p.project?.code === 'PMIS');
+    const second = (proj.body.projects as ProjectRow[]).find((p) => p.project?.code === 'SECOND');
+    expect(pmis!.sites).toBe(6);
+    expect(second!.sites).toBe(2);
+    const res = await admin.api.call('get', '/portfolios/rollup');
+    expect(res.status).toBe(200);
+    const all = (res.body.portfolios as PortfolioRow[]).find((p) => p.portfolio.code === 'ALL');
+    expect(all).toBeTruthy();
+    expect(all!.sites).toBe(8);
+    expect(all!.projects).toHaveLength(2);
+    expect(all!.projects.map((p) => p.project?.code).sort()).toEqual(['PMIS', 'SECOND']);
+    // The portfolio figure is the site-weighted mean of the project figures, not a second computation.
+    const weighted = (pmis!.progress_pct! * 6 + second!.progress_pct! * 2) / 8;
+    expect(Math.abs(all!.progress_pct! - weighted)).toBeLessThan(0.01);
+    expect(res.body.unassigned).toBeNull();
+  });
+
+  it('shows a region-restricted caller only the sites of their own regions in the portfolio rollup', async () => {
+    const res = await viewer.api.call('get', '/portfolios/rollup');
+    expect(res.status).toBe(200);
+    const all = (res.body.portfolios as PortfolioRow[]).find((p) => p.portfolio.code === 'ALL');
+    expect(all).toBeTruthy();
+    // Region 1 only: T1..T4 and T6 (T5 cancelled), never the region-5 sites.
+    expect(all!.sites).toBe(5);
+    expect(all!.projects.map((p) => p.project?.code).sort()).toEqual(['PMIS']);
+  });
+
+  it('moves a project between portfolios, and taking it out leaves it under unassigned', async () => {
+    const created = await admin.api.call('post', '/portfolios', { reason: 'P-03 test: a north portfolio', code: 'NORTH', name_en: 'North' });
+    expect(created.status).toBe(200);
+    expect(created.body.code).toBe('NORTH');
+    const moved = await admin.api.call('post', '/portfolios/assign', { reason: 'P-03 test: PMIS goes north', project_id: (await db.query(`SELECT id FROM projects WHERE code = 'PMIS'`)).rows[0].id, portfolio_code: 'NORTH' });
+    expect(moved.status).toBe(200);
+    expect(moved.body.portfolio_code).toBe('NORTH');
+    const list = await admin.api.call('get', '/portfolios');
+    const north = (list.body as { code: string; project_codes: string[] }[]).find((p) => p.code === 'NORTH');
+    const all = (list.body as { code: string; project_codes: string[] }[]).find((p) => p.code === 'ALL');
+    expect(north!.project_codes).toEqual(['PMIS']);
+    expect(all!.project_codes).toEqual(['SECOND']);
+    const rollup = await admin.api.call('get', '/portfolios/rollup');
+    const northRow = (rollup.body.portfolios as PortfolioRow[]).find((p) => p.portfolio.code === 'NORTH');
+    expect(northRow!.sites).toBe(6);
+    expect(rollup.body.unassigned).toBeNull();
+    const out = await admin.api.call('post', '/portfolios/assign', { reason: 'P-03 test: PMIS leaves its portfolio', project_id: (await db.query(`SELECT id FROM projects WHERE code = 'PMIS'`)).rows[0].id, portfolio_code: null });
+    expect(out.status).toBe(200);
+    expect(out.body.portfolio_code).toBeNull();
+    const rollup2 = await admin.api.call('get', '/portfolios/rollup');
+    expect(rollup2.body.portfolios.map((p: PortfolioRow) => p.portfolio.code)).toEqual(['ALL']);
+    expect(rollup2.body.unassigned).not.toBeNull();
+    expect(rollup2.body.unassigned.projects.map((p: ProjectRow) => p.project?.code)).toEqual(['PMIS']);
+    expect(rollup2.body.unassigned.sites).toBe(6);
+  });
+
+  it('refuses a bad code, an unknown project and an unknown portfolio', async () => {
+    const badCode = await admin.api.call('post', '/portfolios', { reason: 'P-03 test: bad code', code: 'x', name_en: 'Bad' });
+    expect(badCode.status).toBe(422);
+    const dup = await admin.api.call('post', '/portfolios', { reason: 'P-03 test: duplicate code', code: 'ALL', name_en: 'Again' });
+    expect(dup.status).toBe(422);
+    const badProject = await admin.api.call('post', '/portfolios/assign', { reason: 'P-03 test: unknown project', project_id: '00000000-0000-0000-0000-000000000000', portfolio_code: 'ALL' });
+    expect(badProject.status).toBe(422);
+    const badPortfolio = await admin.api.call('post', '/portfolios/assign', { reason: 'P-03 test: unknown portfolio', project_id: secondId, portfolio_code: 'NOPE' });
+    expect(badPortfolio.status).toBe(422);
+  });
+
+  it('answers 404 while the hub setting is off, and 403 without the portfolio.view grant', async () => {
+    const denied = await reader.api.call('get', '/portfolios/rollup');
+    expect(denied.status).toBe(403);
+    const deniedList = await reader.api.call('get', '/portfolios');
+    expect(deniedList.status).toBe(403);
+    const settings = await admin.api.call('get', '/settings/dashboard/portfolio');
+    const off = await admin.api.call('put', '/settings/dashboard/portfolio', { reason: 'P-03 test: close the hub setting', enabled: false }, { 'if-match': `"${settings.body.version}"` });
+    expect(off.status).toBe(200);
+    const rollup = await admin.api.call('get', '/portfolios/rollup');
+    expect(rollup.status).toBe(404);
+    const list = await admin.api.call('get', '/portfolios');
+    expect(list.status).toBe(404);
+    const on = await admin.api.call('put', '/settings/dashboard/portfolio', { reason: 'P-03 test: open the hub setting again', enabled: true }, { 'if-match': `"${off.body.version}"` });
+    expect(on.status).toBe(200);
+  });
+});

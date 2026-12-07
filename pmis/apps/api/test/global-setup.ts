@@ -243,6 +243,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const pfDb = await buildDatabase(adminUrl, pf, appPassword);
   process.env.TEST_DATABASE_URL_PF = pfDb.appUrl;
   process.env.TEST_SUPER_URL_PF = pfDb.superUrl;
+  // The portfolios database (migration 9153, P-03): the suite rolls every site of its database one layer up into portfolios
+  // and moves projects between portfolios, so it shares no database.
+  const pf2 = `${dbName}_pf2`;
+  const pf2Db = await buildDatabase(adminUrl, pf2, appPassword);
+  process.env.TEST_DATABASE_URL_PF2 = pf2Db.appUrl;
+  process.env.TEST_SUPER_URL_PF2 = pf2Db.superUrl;
   // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
   // which every other suite reads, so it shares no database.
   const cale = `${dbName}_cale`;
