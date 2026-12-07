@@ -9775,7 +9775,8 @@
     "templates_title": "Templates",
     "templates_sub": "Create, edit, preview and approve the document templates. A new version is a draft until it is approved.",
     "templates_denied": "You do not have the right to manage templates.",
-    "tab_media": "Media"
+    "tab_media": "Media",
+    "tab_knowledge": "Knowledge"
   },
   "ft": {
     "pac_source": "CW PAC quantities",
@@ -11508,7 +11509,33 @@
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
   },
+  "knowledge": {
+    "title": "Knowledge base",
+    "site_title": "Lessons of this site",
+    "note": "The lessons of the project, from the Lessons Learned register. A card opens its record.",
+    "tab": "Lessons",
+    "search": "Search the lessons",
+    "categories": "Categories",
+    "all": "All",
+    "total": "{{count}} lessons",
+    "only_approved": "approved only",
+    "empty": "No lesson matches.",
+    "more": "Load more",
+    "add": "Add a lesson",
+    "open_all": "All lessons",
+    "recommendation": "Recommendation",
+    "what_happened": "What happened",
+    "applied_to": "Applied to",
+    "source": "Source",
+    "not_approved": "Not approved yet"
+  },
   "systemValues": {
+    "group_knowledge": "Knowledge base",
+    "group_knowledge_note": "The Library > Knowledge screen and the Lessons tab of a site. Nothing changes until you save.",
+    "key_knowledge_page_size": "Lessons per page",
+    "hint_knowledge_page_size": "From {{min}} to {{max}}. Default {{def}}.",
+    "key_knowledge_only_approved": "Show approved lessons only",
+    "hint_knowledge_only_approved": "On by default. Off also shows lessons still in entry or review, marked as not approved.",
     "group_timing": "Timing",
     "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
     "key_invitations_expiry_hours": "Invitation link validity (hours)",

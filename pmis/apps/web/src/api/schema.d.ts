@@ -15179,6 +15179,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The knowledge base, the lessons of the project (0.15.8603)
+         * @description 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
+         */
+        get: operations["listKnowledgeLessons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/stage-times": {
         parameters: {
             query?: never;
@@ -30454,6 +30474,43 @@ export interface components {
                 seconds: number;
                 working_days: number;
                 handled_by?: components["schemas"]["UserRef"];
+            }[];
+        };
+        KnowledgeLessons: {
+            only_approved: boolean;
+            page_size: number;
+            total: number;
+            truncated: boolean;
+            offset?: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                entity_id: string;
+                state: string;
+                title: string;
+                category?: string | null;
+                lesson_date?: string | null;
+                lesson?: string | null;
+                what_happened?: string | null;
+                recommendation?: string | null;
+                applied_to?: string | null;
+                source?: string | null;
+                closed_date?: string | null;
+                site?: {
+                    /** Format: uuid */
+                    id?: string;
+                    site_code?: string;
+                    name?: string;
+                } | null;
+                region_id?: number | null;
+                href: string;
+            }[];
+            categories: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                count: number;
             }[];
         };
         SiteStageTimes: {
@@ -59428,6 +59485,36 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listKnowledgeLessons: {
+        parameters: {
+            query?: {
+                q?: string;
+                /** @description A code of the list LessonCategory. */
+                category?: string;
+                site_id?: string;
+                offset?: number;
+                /** @description Default: the page size of Settings. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lessons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeLessons"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getStageTimesReport: {
