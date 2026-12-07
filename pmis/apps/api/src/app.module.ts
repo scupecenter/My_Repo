@@ -55,6 +55,8 @@ import { LabelsController } from './labels/labels.controller';
 import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
 import { RecordTemplatesService } from './record-templates/record-templates.service';
+import { WikiController, WikiSettingsController } from './wiki/wiki.controller';
+import { WikiService } from './wiki/wiki.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
@@ -426,6 +428,8 @@ GuestAccessController,
       SavedViewsController,
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
+      WikiController, // 0.15.4250 (FT-08 wiki)
+      WikiSettingsController, // 0.15.8066 (FT-08 wiki settings)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
@@ -501,6 +505,7 @@ GuestAccessService,
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
+      WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
