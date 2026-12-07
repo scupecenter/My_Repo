@@ -579,6 +579,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | watches | Follows. |
 | progress_snapshots | Project Status snapshots. |
 | company_score_history | Frozen monthly company scores (part kpi). |
+| maps_google_usage | Monthly Google API usage counters (migrations 8900, 8901), reset with the kpi part. |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |

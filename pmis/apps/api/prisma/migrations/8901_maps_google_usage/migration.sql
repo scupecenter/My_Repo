@@ -90,3 +90,36 @@ BEGIN
     EXECUTE replace(def, bool_marker, bool_add);
   END IF;
 END $$;
+
+-- Data reset coverage (0152 pattern, as in 5067_site_weather_reset): the monthly usage counters
+-- are operational counters, so they go with the kpi part (DELETE). data_reset_plan() and
+-- data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[]) are accumulating functions:
+-- the stored text is patched in place and idempotently (0887 pattern), never redefined from an
+-- old base. No policy or permission key change; one grant of SELECT, UPDATE, DELETE to the
+-- reset owner role (the counter is both read and zeroed on a reset).
+
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''maps_google_usage''' IN def) = 0 THEN
+    IF position('(''company_score_history'', ''delete'', ''kpi'', ''ARRAY[''''kpi'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the company_score_history row was not found'; END IF;
+    def := replace(def, '(''company_score_history'', ''delete'', ''kpi'', ''ARRAY[''''kpi'''']''),',
+      '(''company_score_history'', ''delete'', ''kpi'', ''ARRAY[''''kpi'''']''), (''maps_google_usage'', ''delete'', ''kpi'', ''ARRAY[''''kpi'''']''),');
+    EXECUTE def;
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''maps_google_usage''' IN def) = 0 THEN
+    IF position('''dash_snapshot_runs'', ''snag_photos'', ' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
+    def := replace(def, '''dash_snapshot_runs'', ''snag_photos'', ',
+      '''dash_snapshot_runs'', ''maps_google_usage'', ''snag_photos'', ');
+    EXECUTE def;
+  END IF;
+END $$;
+
+GRANT SELECT, UPDATE, DELETE ON public.maps_google_usage TO pmis_reset_owner;
