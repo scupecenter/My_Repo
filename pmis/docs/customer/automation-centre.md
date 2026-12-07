@@ -23,3 +23,4 @@ The rule kind "Late task reminder" reminds people about tasks that are past thei
 - It fires for every such task once the days late you set (default 1) have passed, and again every "repeat" days (default 7) until the task moves on (submitted, approved, N/A).
 - It notifies the rule audience (System Admins or a module) and, when "Also remind the person who holds the task" is on (default), the person the task is with, or else the people who may enter it in the Matrix cell of the task. Each person gets one notice per step.
 - The task is never changed. The rule can be previewed with "Preview now", locked, and run on the daily job like every rule. Use the template "Late task reminder" to start.
+- You can limit the rule to one task code ("Task code (optional)"; empty means every code), and the text can use {{site}} (site code and name) and {{date}} (the planned date) beside {{task}}, {{region}} and {{days}}.

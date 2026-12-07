@@ -6,7 +6,8 @@ import { addAssignment, makeSite, makeTask, setCell } from './wf-helpers';
 
 /**
  * Migration 8202 (GAP2-02): the alert rule kind task_overdue reminds the holders of a task that is past its planned date while it waits for its entry,
- * again every repeat_days, and stops when the task leaves the entry states. Notifications only.
+ * again every repeat_days, and stops when the task leaves the entry states. Migration 8203 (FR-10, PR #1249) adds the optional task_code filter
+ * and the {{site}} / {{date}} placeholders. Notifications only.
  */
 const REGION = 2;
 const PREFIX = `tod${randomBytes(3).toString('hex')}`;
@@ -94,6 +95,27 @@ describe('task_overdue alert rule (8202)', () => {
     await db.query(`UPDATE alert_rules SET params = '{}'::jsonb WHERE id = $1`, [r.rows[0].j.id]);
     await db.query(`SELECT alert_rules_run('2031-04-06'::date)`);
     expect(await notes(owner.id, t)).toHaveLength(1);
+    await db.query('ROLLBACK');
+  });
+
+  it('task_code filters to one task code and {{site}}/{{date}} render (8203, FR-10)', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await db.query('SAVEPOINT s');
+    await expect(save(rule(`${PREFIX}-bad-code`, { task_code: 'NOPE-CODE' }), 'bad task code')).rejects.toThrow(/task_code/);
+    await db.query('ROLLBACK TO s');
+    const site = await makeSite(db, REGION);
+    const wanted = await makeTask(db, site, 'A1', 'entry');
+    const other = await makeTask(db, site, 'A2', 'entry');
+    await db.query(`UPDATE task_instances SET planned_date = '2031-05-01' WHERE id IN ($1, $2)`, [wanted, other]);
+    await save(rule(`${PREFIX}-code`, { days_late: 1, task_code: 'A1', holders: false }, { title_en: 'Late at {{site}}', body_en: 'Planned {{date}}, {{days}} days late.' }), 'only A1');
+    await db.query(`UPDATE alert_rules SET enabled = false WHERE code <> $1`, [`${PREFIX}-code`]);
+    await db.query(`SELECT alert_rules_run('2031-05-03'::date)`);
+    const got = await notes(adminId, wanted);
+    expect(got).toHaveLength(1);
+    expect(got[0].title).toContain(site.code);
+    expect(got[0].body).toContain('2031-05-01');
+    expect(await notes(adminId, other)).toHaveLength(0);
     await db.query('ROLLBACK');
   });
 });
