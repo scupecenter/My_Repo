@@ -83,7 +83,9 @@ describe('relationships 9111', () => {
       // reciprocal proposal on write: declare a two-way link, write source, target untouched
       const link = (await db.query(
         `SELECT register_key, field_code, target_register FROM register_links
-          WHERE is_active AND register_key <> target_register ORDER BY sort_order LIMIT 1`)).rows[0];
+          WHERE is_active AND register_key <> target_register
+            AND register_key = 'issues' AND field_code = 'risk_entity_id'   -- a simple link: other sources carry their own required fields
+          ORDER BY sort_order LIMIT 1`)).rows[0];
       expect(link, 'a declared cross-register link').toBeTruthy();
       await one('SELECT admin_declare_reciprocal_link($1, $2, $3, $4) AS j',
         [link.register_key, link.field_code, 'r2_reciprocal_ref', 'declare reciprocal']);

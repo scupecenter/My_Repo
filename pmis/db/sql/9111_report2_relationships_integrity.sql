@@ -658,7 +658,9 @@ DECLARE def text; marker text := '''local_credentials'',';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('reciprocal_link_proposals' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no local_credentials row to patch'; END IF;
+    IF (length(def) - length(replace(def, marker, ''))) / length(marker) <> 1 THEN
+      RAISE EXCEPTION 'data_reset_plan(): the local_credentials anchor must occur exactly once, found %', (length(def) - length(replace(def, marker, ''))) / length(marker);
+    END IF;
     EXECUTE replace(def, marker, marker || ' ''reciprocal_link_proposals'',');
   END IF;
 END $$;
