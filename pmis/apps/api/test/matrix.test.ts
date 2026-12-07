@@ -306,6 +306,12 @@ describe('GET /matrix', () => {
         'financial_advances:1': 'FIN_OFFICER', 'financial_advances:3': 'FIN_OFFICER',
       };
       for (const [k, v] of Object.entries(expected)) expect(got[k], k).toBe(v);
+      // each of the 16 global L1/L3 cells (8 registers x 2 levels) exists and has at least one assignee
+      const perCell = await scratch.query(`SELECT c.register_key, c.level, count(a.cell_id)::int AS n FROM matrix_cells c LEFT JOIN matrix_cell_assignees a ON a.cell_id = c.id
+        WHERE c.register_key IN ('incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'car_dispatcher', 'financial_advances')
+          AND c.level IN (1, 3) AND c.region_id IS NULL AND c.task_def_id IS NULL AND c.retired_at IS NULL GROUP BY c.register_key, c.level`);
+      expect(perCell.rows).toHaveLength(16);
+      for (const r of perCell.rows) expect(r.n, `${r.register_key}:${r.level} assignees`).toBeGreaterThan(0);
       // every seeded cell is global, rule any_one, and no middle cell was seeded
       const cells = await scratch.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key IN ('incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'car_dispatcher', 'financial_advances') AND region_id IS NULL AND task_def_id IS NULL`);
       expect(cells.rows[0].n).toBe(16);
