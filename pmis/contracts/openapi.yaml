@@ -26957,19 +26957,20 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/ReportRunInput'}
+            schema: {$ref: '#/components/schemas/WithReason'}
       responses:
-        '201':
-          description: The link. `path` is relative to the API base; it is shown once.
+        '200':
+          description: Revoked.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ReportShareResult'}
+              schema: {$ref: '#/components/schemas/ApiToken'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/shares:
     get:
