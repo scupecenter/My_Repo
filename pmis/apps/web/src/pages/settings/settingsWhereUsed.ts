@@ -72,6 +72,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/passkeys': { en: 'Whether people may sign in with passkeys.', ar: 'هل يستطيع الناس تسجيل الدخول بمفاتيح المرور.' },
   'security/explain': { en: 'Who may ask why a person can see a record, and whether each look at a record is logged.', ar: 'من يستطيع أن يسأل لماذا يرى شخص ما سجلاً، وهل يُسجَّل كل اطلاع على سجل.' },
   'security/review': { en: 'Which people hold access that should be looked at again, and the record of each review.', ar: 'من يملك صلاحيات تحتاج إلى مراجعة جديدة، وسجل كل مراجعة.' },
+  'security/census': { en: 'The unified inventory of every identity: users, groups and roles, who is dormant, and what each one may do.', ar: 'الجرد الموحد لكل هوية: المستخدمون والمجموعات والأدوار، ومن خامل منها، وما يستطيع كل منها فعله.' },
   'security/viewlog': { en: 'Who looked at which record and when: the log behind "who viewed this".', ar: 'من اطلع على أي سجل ومتى: السجل الذي تقوم عليه خاصية "من اطلع على هذا".' },
   'security/pages': { en: 'Which people and roles may open the pages of the security settings.', ar: 'من هم الأشخاص والأدوار الذين يستطيعون فتح صفحات إعدادات الأمان.' },
   'security/tokens': { en: 'Whether people may make personal read-only API tokens, how long they last and how many each person may hold.', ar: 'هل يستطيع الناس إنشاء رموز API شخصية للقراءة فقط، ومدة صلاحيتها، وعدد الرموز المسموح لكل شخص.' },

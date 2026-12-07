@@ -617,6 +617,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/security-locks'],
   ['get', '/settings/access-explanation'],
   ['get', '/settings/access-review'],
+  // Identity census (apps/api: security): the unified inventory of users, groups and roles, dormancy and permissions, with export.
+  ['get', '/settings/identity-census'],
+  ['get', '/settings/identity-census-settings'],
+  ['put', '/settings/identity-census-settings'],
+  ['post', '/settings/identity-census/export'],
   ['get', '/settings/view-log-settings'],
   ['put', '/settings/view-log-settings'],
   ['get', '/settings/view-log'],
