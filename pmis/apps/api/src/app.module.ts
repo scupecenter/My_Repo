@@ -150,6 +150,8 @@ import { ForecastWindowController } from './dashboard/forecast-window.controller
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
+import { ScopedSettingsController } from './settings/scoped-settings.controller';
+import { ScopedSettingsService } from './settings/scoped-settings.service';
 import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
@@ -406,6 +408,7 @@ GuestAccessController,
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       SystemValuesController, // 0.15.2785 (own line)
+      ScopedSettingsController, // 0.15.9152 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
@@ -481,6 +484,7 @@ GuestAccessService,
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       SystemValuesService, // 0.15.2785 (own line)
+      ScopedSettingsService, // 0.15.9152 (own line)
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)

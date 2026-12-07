@@ -4,6 +4,7 @@ info:
   version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -16964,6 +16965,97 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/resolved:
+    get:
+      tags: [settings]
+      operationId: getResolvedSetting
+      summary: The effective value of one setting key (P-18, 0.15.9152)
+      description: |
+        0.15.9152. The effective value of one key for the caller, with the scope it won at: user (the caller), then device, then project,
+        then global (the `settings` table), then system. `project` and `device` are query parameters; the user is always the caller. Needs
+        `admin.settings` view (403 `action_forbidden`). 404 `not_found` when no layer holds the key. Read only; nothing is stored.
+      parameters:
+      - {name: key, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 128}}
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      - {name: device, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 128}}
+      responses:
+        '200':
+          description: The resolved value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResolvedSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /settings/scoped:
+    get:
+      tags: [settings]
+      operationId: listScopedSettings
+      summary: The rows of one settings list (P-18, 0.15.9152)
+      description: |
+        0.15.9152. The rows of one list: `system` (the platform defaults), `global` (the `settings` table), `project` (one project code),
+        `user` (one user id) or `device` (one device id). Needs `admin.settings` view (403 `action_forbidden`). Read only; nothing is stored.
+      parameters:
+      - {name: scope, in: query, required: true, schema: {type: string, enum: [system, global, project, user, device]}}
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      - {name: user, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: device, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 128}}
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopedSettingsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    put:
+      tags: [settings]
+      operationId: saveScopedSetting
+      summary: Save one scoped setting value (P-18, 0.15.9152)
+      description: |
+        0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A scope takes only
+        its own owner: system none, project a project code, user a user id, device a device id. Field errors (422 `validation_failed`): `invalid`
+        (bad key, scope or owner), `required` (no value), `not_found` (no user with this id). The global layer is not writable here — it stays owned
+        by the existing per-setting doors. One audit row `scoped_setting_update` with before and after values and the reason.
+      x-db-path: admin_save_scoped_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingSaveInput'}
+      responses:
+        '200':
+          description: The saved value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopedSettingSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [settings]
+      operationId: deleteScopedSetting
+      summary: Delete one scoped setting value (P-18, 0.15.9152)
+      description: |
+        0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A missing row is a
+        no-op that reports `deleted` false and writes no audit row. One audit row `scoped_setting_delete` with the reason when a row is deleted.
+      x-db-path: admin_delete_scoped_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingDeleteInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopedSettingDeleteResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
@@ -37703,6 +37795,72 @@ components:
               provider: { type: string, enum: [open_meteo, met_no] }
               fetched_at: { type: string, format: date-time }
               days: { type: array, items: { $ref: '#/components/schemas/WeatherDay' } }
+    ResolvedSetting:
+      description: '0.15.9152 (P-18). The effective value of one setting key, with the scope it won at.'
+      type: object
+      required: [key, found, value, scope]
+      properties:
+        key: {type: string}
+        found: {type: boolean}
+        value: {}
+        scope: {type: [string, 'null'], enum: [user, device, project, global, system, null]}
+    ScopedSettingsList:
+      description: '0.15.9152 (P-18). The rows of one settings list.'
+      type: object
+      required: [scope, items]
+      properties:
+        scope: {type: string, enum: [system, global, project, user, device]}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ScopedSettingItem'}
+    ScopedSettingItem:
+      type: object
+      required: [key, value]
+      properties:
+        key: {type: string}
+        value: {}
+        scope_project: {type: [string, 'null']}
+        scope_user: {type: [string, 'null'], format: uuid}
+        scope_device: {type: [string, 'null']}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    ScopedSettingSaveInput:
+      type: object
+      required: [reason, key, scope, value]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        key: {type: string, minLength: 1, maxLength: 128}
+        scope: {type: string, enum: [system, project, user, device]}
+        project: {type: string, minLength: 2, maxLength: 32}
+        user: {type: string, format: uuid}
+        device: {type: string, minLength: 1, maxLength: 128}
+        value: {}
+    ScopedSettingSaveResult:
+      type: object
+      required: [key, scope, value]
+      properties:
+        key: {type: string}
+        scope: {type: string, enum: [system, project, user, device]}
+        value: {}
+    ScopedSettingDeleteInput:
+      type: object
+      required: [reason, key, scope]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        key: {type: string, minLength: 1, maxLength: 128}
+        scope: {type: string, enum: [system, project, user, device]}
+        project: {type: string, minLength: 2, maxLength: 32}
+        user: {type: string, format: uuid}
+        device: {type: string, minLength: 1, maxLength: 128}
+    ScopedSettingDeleteResult:
+      type: object
+      required: [key, scope, deleted]
+      properties:
+        key: {type: string}
+        scope: {type: string, enum: [system, project, user, device]}
+        deleted: {type: boolean}
     SystemValuesInput:
       type: object
       required: [values]
