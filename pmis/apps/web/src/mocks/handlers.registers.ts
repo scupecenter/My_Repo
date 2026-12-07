@@ -239,6 +239,8 @@ export const registerHandlers = [
   // B2: how many other current records of the register hold the typed PR / PO number (warn only)
   http.get(`${B}/registers/:key/duplicate-check`, ({ params, request }) => {
     const g = guard(); if (g) return g;
+    const flagged = defOf(params.key as string)?.fields.some((f) => f.code === new URL(request.url).searchParams.get('field') && (f as { warn_duplicates?: boolean }).warn_duplicates);
+    if (!flagged) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/field', code: 'invalid' }] });
     const u = new URL(request.url).searchParams, field = u.get('field') ?? '', value = (u.get('value') ?? '').trim().toLowerCase(), self = u.get('entity_id');
     const hits = R().records.filter((r) => r.register_key === params.key && isLatest(r) && r.state !== 'voided' && r.entity_id !== self && String((r.data as Record<string, unknown>)[field] ?? '').trim().toLowerCase() === value);
     return HttpResponse.json({ field, count: hits.length, sites: [...new Set(hits.map((r) => (r.site_index === null ? undefined : siteMeta(r.site_index).code)).filter((c): c is string => !!c))].slice(0, 5) });
