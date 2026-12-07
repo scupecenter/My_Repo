@@ -139,7 +139,7 @@ export function normaliseRecoveryCode(raw: string): string | null {
 }
 
 /** Keyed hash of a recovery code (HMAC-SHA-256 with a key derived from TOTP_ENC_KEY): a leaked table cannot be brute-forced offline. */
-// NOTE (REN-S5): the 'pmis-…' HKDF labels below are key-derivation constants. Renaming one would change every derived
+// NOTE: the 'pmis-…' HKDF labels below are key-derivation constants. Changing one would change every derived
 // key and orphan the stored recovery/enrolment hashes, so they stay as they are.
 export function hashRecoveryCode(encKey: Buffer, code: string): string {
   const key = Buffer.from(hkdfSync('sha256', encKey, Buffer.alloc(0), 'pmis-recovery-codes', 32));

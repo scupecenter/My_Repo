@@ -50,7 +50,7 @@ export class SessionGuard implements CanActivate {
     const { session, user } = found;
     if (user.status === 'suspended' || user.status === 'disabled') throw problems.unauthenticated('The session has ended. Sign in again.');
 
-    // x-pmis-live and x-pmis-screen are accepted as fallbacks for one release.
+    // x-pmis-live and x-pmis-screen are also read when x-sham-live and x-sham-screen are unset.
     const live = (req.header('x-sham-live') ?? req.header('x-pmis-live')) === '1';
 
     if (!SAFE_METHODS.has(req.method) && !this.sessions.csrfOk(session, req)) {

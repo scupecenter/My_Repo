@@ -26,7 +26,7 @@ check_file() {
 check_hex_key() {
   local name=$1 value
   value=$(sed -n "s/^$name=//p" "$CONF_DIR/pmis.env" 2>/dev/null | head -1)
-  # REN-S5: PMIS_CONTEXT_KEY still works as a deprecated fallback.
+  # PMIS_CONTEXT_KEY is also read when SHAM_CONTEXT_KEY is unset.
   if [[ -z $value && $name == SHAM_CONTEXT_KEY ]]; then
     value=$(sed -n "s/^PMIS_CONTEXT_KEY=//p" "$CONF_DIR/pmis.env" 2>/dev/null | head -1)
     [[ -n $value ]] && echo "NOTE: PMIS_CONTEXT_KEY is deprecated; use SHAM_CONTEXT_KEY instead."
