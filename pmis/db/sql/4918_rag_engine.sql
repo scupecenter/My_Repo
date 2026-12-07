@@ -201,12 +201,7 @@ BEGIN
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'object' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/items', 'required', 'An object with one entry per context.')));
   END IF;
-  FOR e IN SELECT c FROM jsonb_array_elements(public.rag_catalogue()) c LOOP
-    IF NOT (p_items ? (e ->> 'code')) THEN
-      errs := errs || public.reg_err_item('/items/' || (e ->> 'code'), 'missing_key', 'Every context is required.');
-    END IF;
-  END LOOP;
-  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  -- a partial write is the feature: absent contexts keep their stored values (rag_thresholds_merge skips them).
   RETURN public.rag_thresholds_merge(p_items, p_reason, p_version, 'rag_thresholds_update');
 END
 $$;
