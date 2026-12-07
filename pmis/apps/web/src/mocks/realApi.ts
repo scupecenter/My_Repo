@@ -981,6 +981,13 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/reports/designs/:id'],
   ['get', '/reports/deliveries'],
   ['get', '/reports/deliveries/:id/snapshot'],
+  // Report Center public share (apps/api: reports/report-shares.controller.ts): share a report by link; the public token read needs no auth.
+  ['get', '/settings/reports/public-share'],
+  ['put', '/settings/reports/public-share'],
+  ['get', '/reports/shares'],
+  ['delete', '/reports/shares/:id'],
+  ['post', '/reports/:key/share'],
+  ['get', '/public/reports/:token'],
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],
