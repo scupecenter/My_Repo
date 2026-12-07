@@ -37,8 +37,8 @@ beforeAll(async () => {
   await db.query(
     `INSERT INTO register_records (entity_id, register_key, record_type, is_global, state, levels_required, data, created_at, updated_at)
      SELECT gen_random_uuid(), $1, NULL, true, 'entry', 3,
-       jsonb_build_object('title', $2 || '-' || g, $3, CASE WHEN g <= 10 THEN 'alpha' ELSE 'beta' END,
-                          $4, CASE WHEN g % 4 = 0 THEN NULL ELSE to_jsonb((100 - g % 13)::numeric) END),
+       jsonb_build_object('title', $2 || '-' || g, $3::text, CASE WHEN g <= 10 THEN 'alpha' ELSE 'beta' END,
+                          $4::text, CASE WHEN g % 4 = 0 THEN NULL ELSE to_jsonb((100 - g % 13)::numeric) END),
        now() - (g || ' seconds')::interval, now() FROM generate_series(1, 20) g`,
     [KEY, TAG, TEXT, COMP],
   );

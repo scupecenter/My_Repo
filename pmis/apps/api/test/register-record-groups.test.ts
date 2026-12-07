@@ -31,14 +31,14 @@ beforeAll(async () => {
   // global: A x1 (1,2,3 / sub p,p,q), B x1 (10 / q), blank category x2 (5, none)
   await db.query(
     `INSERT INTO register_records (entity_id, register_key, is_global, state, levels_required, data, created_at, updated_at)
-     SELECT gen_random_uuid(), $1, true, 'entry', 3, jsonb_build_object('title', $2 || '-' || g, $3, v, $4, c, $5, s), now(), now()
+     SELECT gen_random_uuid(), $1::text, true, 'entry', 3, jsonb_build_object('title', $2 || '-' || g, $3::text, v, $4::text, c, $5::text, s), now(), now()
      FROM (VALUES (1, 1, 'A', 'p'), (2, 2, 'A', 'p'), (3, 3, 'A', 'q'), (4, 10, 'B', 'q'), (5, 5, '', 'p'), (6, NULL, NULL, 'p')) x(g, v, c, s)`,
     [KEY, TAG, NUM, CAT, SUB],
   );
   // region 2 only: category A, value 100
   await db.query(
     `INSERT INTO register_records (entity_id, register_key, is_global, region_id, state, levels_required, data, created_at, updated_at)
-     VALUES (gen_random_uuid(), $1, false, 2, 'entry', 3, jsonb_build_object('title', $2 || '-r2', $3, 100, $4, 'A', $5, 'p'), now(), now())`,
+     VALUES (gen_random_uuid(), $1::text, false, 2, 'entry', 3, jsonb_build_object('title', $2 || '-r2', $3::text, 100, $4::text, 'A', $5::text, 'p'), now(), now())`,
     [KEY, TAG, NUM, CAT, SUB],
   );
   await db.query(`SET session_replication_role = DEFAULT`);
