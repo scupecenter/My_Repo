@@ -9,7 +9,7 @@ import { DbService } from '../db/db.service';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
 
 export const COOKIE_NAME = 'sham_session';
-/** Cookie name before the Sham rename. Read as a fallback for one release, never set. */
+/** Legacy cookie name. Read as a fallback for one release, never set. */
 export const LEGACY_COOKIE_NAME = 'pmis_session';
 
 interface LoadedRow {

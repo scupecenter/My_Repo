@@ -1,10 +1,10 @@
 /**
- * Renamed environment variables (REN-S5-PMIS-CODE): every `PMIS_*` variable is now
- * `SHAM_*`. The reading code takes the new name first and falls back to the old name
- * with a one-line deprecation warning, so an existing install keeps working until its
- * env file is rewritten. The old names are removed in a later release (after at least
- * one full update cycle) — never in the PR that introduces the new names. When that
- * removal lands, delete this helper and its call sites (grep `readRenamedEnv`).
+ * Environment variables with a legacy fallback: each `SHAM_*` variable is read
+ * first, falling back to the corresponding `PMIS_*` name with a one-line
+ * deprecation warning, so an existing install keeps working until its env file
+ * is rewritten. The legacy names are removed in a later release (after at least
+ * one full update cycle). When that removal lands, delete this helper and its
+ * call sites (grep `readRenamedEnv`).
  */
 const warned = new Set<string>();
 

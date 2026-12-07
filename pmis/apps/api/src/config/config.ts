@@ -17,7 +17,7 @@ const schema = z.object({
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
   // same key in pmis_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
-  // REN-S5: the new name is SHAM_CONTEXT_KEY; PMIS_CONTEXT_KEY is still accepted as a deprecated fallback (see loadConfig) and removed in a later release.
+  // REN-S5: SHAM_CONTEXT_KEY is read first; PMIS_CONTEXT_KEY is still accepted as a deprecated fallback (see loadConfig) and removed in a later release.
   SHAM_CONTEXT_KEY: z.string().refine((v) => parseContextKey(v) !== null, 'SHAM_CONTEXT_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)'),
   PMIS_CONTEXT_KEY: z.string().optional(),
   // Daily job (owner answer Q84). Absent = on, except when NODE_ENV=test.
