@@ -224,6 +224,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/calendar-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar sync with Google and Outlook, the switch and the settings (0.15.4259)
+         * @description 0.15.4259 (FT-17). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
+         */
+        get: operations["getCalendarSync"];
+        /**
+         * Change the calendar sync settings (reason, If-Match, audited)
+         * @description 0.15.4259 (FT-17). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Nothing is synced while the `disable_export` lock is on.
+         */
+        put: operations["setCalendarSync"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calendar-sync/apps/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the OAuth client of a provider (reason, audited)
+         * @description 0.15.4259 (FT-17). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
+         */
+        put: operations["setCalendarSyncApp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own provider events (read only overlay)
+         * @description 0.15.4259 (FT-17). Only the caller's own upcoming events (the next `pull_days` days), read live from the connected calendars and never stored; events of our own copies are left out. Empty while the sync or the pull switch is off.
+         */
+        get: operations["listMyCalendarSyncEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/calendar-sync/auth/{provider}": {
         parameters: {
             query?: never;
@@ -18621,6 +18685,33 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        CalendarSyncState: {
+            enabled: boolean;
+            /** @description The disable_export lock is on: nothing is synced. */
+            locked: boolean;
+            poll_minutes: number;
+            push: boolean;
+            pull: boolean;
+            pull_days: number;
+            version: number;
+            redirect_uri: string | null;
+            apps: {
+                /** @enum {string} */
+                provider: "google" | "outlook";
+                configured: boolean;
+                client_id?: string | null;
+            }[];
+        };
+        ExternalEvent: {
+            id: string;
+            title: string;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            /** @enum {string} */
+            provider: "google" | "outlook";
+        };
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -32906,7 +32997,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description False until an administrator turns the sync on (0.15.4259). */
+                        enabled: boolean;
+                        providers: {
+                            /** @enum {string} */
+                            provider: "google" | "outlook";
+                            configured: boolean;
+                        }[];
                         items: components["schemas"]["CalendarConnection"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getCalendarSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSyncState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCalendarSync: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                    poll_minutes: number;
+                    push: boolean;
+                    pull: boolean;
+                    pull_days: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSyncState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setCalendarSyncApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google" | "outlook";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    client_id: string;
+                    client_secret: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSyncState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMyCalendarSyncEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ExternalEvent"][];
                     };
                 };
             };

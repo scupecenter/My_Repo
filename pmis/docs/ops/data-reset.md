@@ -376,6 +376,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | work_calendars | KEEP | Calendar (weekend). |
 | calendar_connections | KEEP | A person's own Google or Outlook calendar connection (FT-17, migration 4252); tokens encrypted, never returned. |
+| calendar_sync_apps | KEEP | The OAuth client of each calendar provider, entered by an administrator (FT-17, migration 4259); the secret is encrypted and never returned. |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |
 | weight_sets | KEEP | Project Status weight sets. |

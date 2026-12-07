@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
+import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, type CalendarOAuthClient } from '../config/config';
@@ -16,9 +17,28 @@ import {
   type ExternalEvent, type ProviderClient, type SyncLink, type SyncTask,
 } from './calendar-providers';
 
-const EVERY_MS = 60 * 60 * 1000;
+const EVERY_MS = 5 * 60 * 1000; // the tick; each connection is synced when its last run is older than the poll interval of the setting
+const CALLBACK_PATH = '/api/v1/me/calendar-sync/callback';
 const PROVIDERS = ['google', 'outlook'] as const;
 type Provider = (typeof PROVIDERS)[number];
+
+const providerSchema = z.enum(PROVIDERS);
+const putSchema = z.object({
+  enabled: z.boolean(),
+  poll_minutes: z.number().int().min(5).max(1440),
+  push: z.boolean(),
+  pull: z.boolean(),
+  pull_days: z.number().int().min(1).max(365),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+const appSchema = z.object({
+  client_id: z.string().trim().min(3).max(300),
+  client_secret: z.string().min(3).max(500),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+
+interface PublicState { enabled: boolean; push: boolean; pull: boolean; pull_days: number; google: boolean; outlook: boolean }
+interface AdminState { version: number; [k: string]: unknown }
 
 const saveSchema = z.object({
   provider: z.enum(PROVIDERS),
@@ -68,30 +88,97 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     return k;
   }
 
-  private oauthCfg(provider: Provider): CalendarOAuthClient {
-    const cfg = this.config.calendar?.[provider];
-    if (!cfg) throw new ProblemException(409, 'calendar_not_configured', { detail: `Calendar sync for ${provider} is not configured on this server (the ${provider === 'google' ? 'GOOGLE_CALENDAR' : 'OUTLOOK_CALENDAR'} client id and secret, and CALENDAR_REDIRECT_URI, in the env file).` });
-    return cfg;
+  private redirectUri(): string | null {
+    const env = this.config.calendar?.google?.redirectUri ?? this.config.calendar?.outlook?.redirectUri;
+    if (env) return env;
+    return this.config.appBaseUrl ? `${this.config.appBaseUrl}${CALLBACK_PATH}` : null;
   }
 
-  private client(provider: Provider, calendarId: string): ProviderClient {
-    const cfg = this.oauthCfg(provider);
+  private notConfigured(provider: Provider, why: string): ProblemException {
+    return new ProblemException(409, 'calendar_not_configured', { detail: `Calendar sync for ${provider} is not available: ${why}.` });
+  }
+
+  /** Whether the sync is on (an administrator's switch, off by default and off under the export lock) and its push and pull switches. Needs a signed-in actor or a worker user context. */
+  private async publicState(): Promise<PublicState> {
+    const r = await this.db.tx.$queryRaw<{ j: PublicState }[]>(Prisma.sql`SELECT calendar_sync_public_state() AS j`);
+    return r[0]!.j;
+  }
+
+  /**
+   * The OAuth client of one provider: the one an administrator entered in Settings (secret decrypted here, authenticated data `app:<provider>`),
+   * else the environment client of 4252. Nothing without the administrator's switch.
+   */
+  private async appCfg(provider: Provider): Promise<CalendarOAuthClient> {
+    if (!(await this.publicState()).enabled) throw this.notConfigured(provider, 'it is turned off');
+    const r = await this.db.tx.$queryRaw<{ j: { client_id: string; client_secret_enc: string } | null }[]>(Prisma.sql`SELECT calendar_sync_app_get(${provider}::text) AS j`);
+    const stored = r[0]?.j;
+    if (stored) {
+      const redirectUri = this.redirectUri();
+      if (!redirectUri) throw this.notConfigured(provider, 'the public address of the workspace is not set');
+      return { clientId: stored.client_id, clientSecret: decryptSecret(this.key(), `app:${provider}`, stored.client_secret_enc).toString('utf8'), redirectUri };
+    }
+    const env = this.config.calendar?.[provider];
+    if (!env) throw this.notConfigured(provider, 'no client is set up');
+    return env;
+  }
+
+  private clientFrom(provider: Provider, calendarId: string, cfg: CalendarOAuthClient): ProviderClient {
     return provider === 'google' ? new GoogleCalendarClient(cfg, calendarId) : new OutlookCalendarClient(cfg, calendarId);
   }
 
+  private async client(provider: Provider, calendarId: string): Promise<ProviderClient> {
+    return this.clientFrom(provider, calendarId, await this.appCfg(provider));
+  }
+
+  // ------------------------------------------------------------------ admin (Settings, SLA and time, Calendar)
+  private adminView(j: AdminState) {
+    return { ...j, redirect_uri: this.redirectUri() };
+  }
+
+  /** GET /settings/calendar-sync (the database door checks admin.settings). */
+  async adminState() {
+    const r = await this.db.tx.$queryRaw<{ j: AdminState }[]>(Prisma.sql`SELECT admin_calendar_sync_state() AS j`);
+    return this.adminView(r[0]!.j);
+  }
+
+  /** PUT /settings/calendar-sync (If-Match, a reason, audited by the door). */
+  async adminSet(ifMatch: string | undefined, raw: unknown) {
+    const version = parseIfMatch(ifMatch);
+    const b = parse(putSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: AdminState }[]>(Prisma.sql`
+      SELECT admin_set_calendar_sync(${b.enabled}::boolean, ${b.poll_minutes}::int, ${b.push}::boolean, ${b.pull}::boolean, ${b.pull_days}::int, ${b.reason}::text, ${version}::int) AS j`);
+    return this.adminView(r[0]!.j);
+  }
+
+  /** PUT /settings/calendar-sync/apps/:provider: the client secret is encrypted here, never returned, never audited. */
+  async adminSetApp(providerRaw: string, raw: unknown) {
+    const provider = parse(providerSchema, providerRaw);
+    const b = parse(appSchema, raw);
+    const enc = encryptSecret(this.key(), `app:${provider}`, Buffer.from(b.client_secret, 'utf8'));
+    const r = await this.db.tx.$queryRaw<{ j: AdminState }[]>(Prisma.sql`SELECT admin_set_calendar_sync_app(${provider}::text, ${b.client_id}::text, ${enc}::text, ${b.reason}::text) AS j`);
+    return this.adminView(r[0]!.j);
+  }
+
   /** GET /me/calendar-sync: the caller's connections (tokens never returned). */
-  async list(auth: AuthContext): Promise<{ items: unknown[] }> {
+  async list(auth: AuthContext): Promise<{ items: unknown[]; enabled: boolean; providers: { provider: Provider; configured: boolean }[] }> {
     void auth;
     const r = await this.db.tx.$queryRaw<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT calendar_connections_json() AS j`);
-    return r[0]!.j;
+    const st = await this.publicState();
+    return {
+      ...r[0]!.j,
+      enabled: st.enabled,
+      providers: [
+        { provider: 'google', configured: st.google || !!this.config.calendar?.google },
+        { provider: 'outlook', configured: st.outlook || !!this.config.calendar?.outlook },
+      ],
+    };
   }
 
   /** POST /me/calendar-sync/auth/:provider: the provider authorization URL the browser is sent to. */
   async startAuth(auth: AuthContext, provider: string): Promise<{ url: string; provider: Provider }> {
     if (provider !== 'google' && provider !== 'outlook') throw problems.validation([{ path: '/provider', code: 'invalid', message: 'google or outlook.' }]);
-    this.oauthCfg(provider);
     const state = signState(this.config.contextKey, auth.user.id, provider, randomBytes(12).toString('hex'));
-    const client = this.client(provider, provider === 'google' ? 'primary' : 'default');
+    const client = await this.client(provider, provider === 'google' ? 'primary' : 'default');
     const url = provider === 'google'
       ? (client as GoogleCalendarClient).authUrl(state)
       : (client as OutlookCalendarClient).authUrl(state);
@@ -108,7 +195,12 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     if (!verified) throw new ProblemException(401, 'unauthorized', { detail: 'The OAuth state is not valid.' });
     const { userId, provider } = verified;
     const calendarId = provider === 'google' ? 'primary' : 'default';
-    const tokens = await this.client(provider, calendarId).exchangeCode(code);
+    // the callback runs without a session: read the client as the owner named by the signed state
+    const cfg = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, { ...jobContext('calendar_sync'), userId });
+      return this.db.runIn(tx, () => this.appCfg(provider));
+    }, { maxWait: 10_000, timeout: 30_000 });
+    const tokens = await this.clientFrom(provider, calendarId, cfg).exchangeCode(code);
     const expiresAt = new Date(Date.now() + tokens.expiresIn * 1000).toISOString();
     // the callback runs without a session: open the owner's context so the definer function sees the right actor
     const saved = await this.db.client.$transaction(async (tx) => {
@@ -144,8 +236,10 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     const tokens = await this.tokens(u);
     if (!tokens || tokens.user_id !== auth.user.id) throw problems.notFound('The connection does not exist.');
     if (!tokens.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'The connection is disabled.' });
+    const st = await this.publicState();
+    if (!st.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Calendar sync is turned off.' });
     const authCtx = { user: { id: auth.user.id } } as unknown as AuthContext;
-    return this.syncConnection(tokens, authCtx);
+    return this.syncConnection(tokens, authCtx, { push: st.push, pull: st.pull });
   }
 
   // ------------------------------------------------------------------ the worker
@@ -162,7 +256,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
           await applyContext(tx, jobContext('calendar_sync'));
           const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.calendar_sync')) AS ok`;
           if (!lock[0]?.ok) return [];
-          return (await tx.$queryRaw<{ j: { id: string; user_id: string }[] }[]>`SELECT calendar_enabled_connections() AS j`)[0]?.j ?? [];
+          return (await tx.$queryRaw<{ j: { id: string; user_id: string }[] }[]>`SELECT calendar_due_connections() AS j`)[0]?.j ?? [];
         }, { maxWait: 10_000, timeout: 30_000 });
         for (const c of enabled) {
           out.connections++;
@@ -170,10 +264,12 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
             await this.db.client.$transaction(async (tx) => {
               await applyContext(tx, { ...jobContext('calendar_sync'), userId: c.user_id });
               await this.db.runIn(tx, async () => {
+                const st = await this.publicState();
+                if (!st.enabled) return;
                 const tokens = await this.tokens(c.id);
                 if (!tokens || !tokens.enabled) return;
                 const authCtx = { user: { id: c.user_id } } as unknown as AuthContext;
-                await this.syncConnection(tokens, authCtx);
+                await this.syncConnection(tokens, authCtx, { push: st.push, pull: st.pull });
               });
             }, { maxWait: 10_000, timeout: 120_000 });
           } catch (e) {
@@ -239,30 +335,60 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       ${externalUpdatedAt}::timestamptz, ${task.updated_at}::timestamptz, NULL::text)`);
   }
 
+  /** A valid access token for one connection: the stored one, or a new one from the refresh token (saved back, encrypted). */
+  private async freshAccess(conn: ConnectionTokens, client: ProviderClient): Promise<string> {
+    let access = this.decrypt(conn.access_token_enc, conn.id);
+    let refresh = this.decrypt(conn.refresh_token_enc, conn.id);
+    const expiresAt = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
+    if (!access || expiresAt - Date.now() < 5 * 60_000) {
+      if (!refresh) throw new ProblemException(409, 'invalid_transition', { detail: 'The connection has no refresh token: reconnect it.' });
+      const t = await client.refreshTokens(refresh);
+      access = t.accessToken;
+      if (t.refreshToken) refresh = t.refreshToken;
+      await this.saveTokens(conn, access, refresh, new Date(Date.now() + t.expiresIn * 1000).toISOString(), conn.sync_token);
+    }
+    return access;
+  }
+
+  /**
+   * GET /me/calendar-sync/events: the caller's own upcoming events from each connected calendar, for the My Work calendar (read only). Fetched live with
+   * the caller's own tokens and never stored; empty while the sync or the pull switch is off. One calendar failing leaves the others.
+   */
+  async events(auth: AuthContext): Promise<{ items: { id: string; title: string; starts_on: string; ends_on: string; provider: Provider }[] }> {
+    const st = await this.publicState();
+    if (!st.enabled || !st.pull) return { items: [] };
+    const conns = (await this.db.tx.$queryRaw<{ j: { items: { id: string; enabled: boolean }[] } }[]>(Prisma.sql`SELECT calendar_connections_json() AS j`))[0]!.j.items;
+    const items: { id: string; title: string; starts_on: string; ends_on: string; provider: Provider }[] = [];
+    for (const c of conns) {
+      if (!c.enabled) continue;
+      try {
+        const tokens = await this.tokens(c.id);
+        if (!tokens || tokens.user_id !== auth.user.id) continue;
+        const client = await this.client(tokens.provider, tokens.calendar_id);
+        const access = await this.freshAccess(tokens, client);
+        for (const e of await client.listUpcoming(access, st.pull_days)) items.push({ ...e, provider: tokens.provider });
+      } catch (e) {
+        this.log.warn(`calendar events ${c.id}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+      }
+    }
+    return { items };
+  }
+
   /**
    * One full sync of one connection: pull first (external changes into the tasks), then push (local changes out). A failure of one
    * task or event is recorded and never stops the rest; the connection keeps its last error for the owner to see.
    */
-  private async syncConnection(conn: ConnectionTokens, auth: AuthContext): Promise<{ pushed: number; pulled: number; conflicts: number; error: string | null }> {
+  private async syncConnection(conn: ConnectionTokens, auth: AuthContext, flags: { push: boolean; pull: boolean }): Promise<{ pushed: number; pulled: number; conflicts: number; error: string | null }> {
     const out = { pushed: 0, pulled: 0, conflicts: 0, error: null as string | null };
     const errors: string[] = [];
     try {
-      const client = this.client(conn.provider, conn.calendar_id);
-      let access = this.decrypt(conn.access_token_enc, conn.id);
-      let refresh = this.decrypt(conn.refresh_token_enc, conn.id);
-      const expiresAt = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
-      if (!access || expiresAt - Date.now() < 5 * 60_000) {
-        if (!refresh) throw new ProblemException(409, 'invalid_transition', { detail: 'The connection has no refresh token: reconnect it.' });
-        const t = await client.refreshTokens(refresh);
-        access = t.accessToken;
-        if (t.refreshToken) refresh = t.refreshToken;
-        await this.saveTokens(conn, access, refresh, new Date(Date.now() + t.expiresIn * 1000).toISOString(), conn.sync_token);
-      }
+      const client = await this.client(conn.provider, conn.calendar_id);
+      const access = await this.freshAccess(conn, client);
       const listed = await client.listEvents(access, conn.sync_token);
       const links = await this.loadLinks(conn.id);
       const tasks = await this.loadTasks(conn.user_id);
       // pull: external changes into the tasks (through the normal entry patch, so the workflow rules apply)
-      const pull = planPull(listed.events, links, tasks);
+      const pull = flags.pull ? planPull(listed.events, links, tasks) : { apply: [], conflicts: [] };
       for (const a of pull.apply) {
         try {
           await this.workflow.saveEntry(auth, a.task_id, undefined, { planned_date: a.date });
@@ -276,7 +402,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       // push: re-read, because the pull just changed tasks (and their updated_at stamps)
       const freshTasks = await this.loadTasks(conn.user_id);
       const freshLinks = await this.loadLinks(conn.id);
-      const push = planPush(freshTasks, freshLinks);
+      const push = flags.push ? planPush(freshTasks, freshLinks) : { create: [], update: [], delete: [] };
       for (const t of push.create) {
         try {
           const created = await client.createEvent(access, t);

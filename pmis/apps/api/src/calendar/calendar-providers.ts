@@ -103,6 +103,45 @@ export function fromGoogleEvent(ev: Record<string, unknown>): ExternalEvent | nu
   return { external_id: id, task_id: taskId, date, updated_at: typeof ev.updated === 'string' ? ev.updated : null, deleted };
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}/;
+const prevDay = (iso: string): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const clip = (t: unknown): string => (typeof t === 'string' && t.trim() !== '' ? t.trim().slice(0, 200) : '(no title)');
+
+/** A Google event of the person's own, for the read only overlay. Our own copies (they carry the task marker) and cancelled events are left out. */
+export function upcomingFromGoogle(ev: Record<string, unknown>): UpcomingEvent | null {
+  if (typeof ev.id !== 'string' || ev.id === '' || ev.status === 'cancelled') return null;
+  const props = (ev.extendedProperties as { private?: Record<string, unknown> } | undefined)?.private;
+  if (typeof props?.pmis_task_id === 'string') return null;
+  const st = ev.start as { date?: unknown; dateTime?: unknown } | undefined;
+  const en = ev.end as { date?: unknown; dateTime?: unknown } | undefined;
+  const a = typeof st?.date === 'string' ? st.date : typeof st?.dateTime === 'string' ? st.dateTime : '';
+  if (!DAY.test(a)) return null;
+  const starts = a.slice(0, 10);
+  let ends = starts;
+  if (typeof en?.date === 'string' && DAY.test(en.date)) ends = prevDay(en.date.slice(0, 10)); // an all-day end is exclusive
+  else if (typeof en?.dateTime === 'string' && DAY.test(en.dateTime)) ends = en.dateTime.slice(0, 10);
+  if (ends < starts) ends = starts;
+  return { id: ev.id, title: clip(ev.summary), starts_on: starts, ends_on: ends };
+}
+
+/** An Outlook event of the person's own, for the read only overlay (times asked in UTC). Our own copies are left out. */
+export function upcomingFromOutlook(ev: Record<string, unknown>): UpcomingEvent | null {
+  if (typeof ev.id !== 'string' || ev.id === '' || ev.isCancelled === true) return null;
+  const props = ev.singleValueExtendedProperties as { id?: unknown; value?: unknown }[] | undefined;
+  if (Array.isArray(props) && props.some((p) => p.id === OUTLOOK_TASK_PROP && typeof p.value === 'string')) return null;
+  const st = ev.start as { dateTime?: unknown } | undefined;
+  const en = ev.end as { dateTime?: unknown } | undefined;
+  if (typeof st?.dateTime !== 'string' || !DAY.test(st.dateTime)) return null;
+  const starts = st.dateTime.slice(0, 10);
+  let ends = starts;
+  if (typeof en?.dateTime === 'string' && DAY.test(en.dateTime)) {
+    ends = en.dateTime.slice(0, 10);
+    if (ev.isAllDay === true || en.dateTime.slice(11, 19) === '00:00:00') ends = prevDay(ends); // an end at midnight is exclusive
+  }
+  if (ends < starts) ends = starts;
+  return { id: ev.id, title: clip(ev.subject), starts_on: starts, ends_on: ends };
+}
+
 const OUTLOOK_TASK_PROP = 'String {7b5e2c11-4252-4d17-8000-000000000001} Name pmis_task_id';
 
 /** The all-day event body for a task (Microsoft Graph). The task id rides in a single-value extended property. */
@@ -130,7 +169,16 @@ export function fromOutlookEvent(ev: Record<string, unknown>): ExternalEvent | n
   return { external_id: id, task_id: taskId, date, updated_at: typeof ev.lastModifiedDateTime === 'string' ? ev.lastModifiedDateTime : null, deleted };
 }
 
+/** One of the person's own events, shown read only in My Work (never written, never stored). */
+export interface UpcomingEvent {
+  id: string;
+  title: string;
+  starts_on: string; // YYYY-MM-DD
+  ends_on: string; // YYYY-MM-DD, inclusive
+}
+
 export interface ProviderClient {
+  listUpcoming(accessToken: string, days: number): Promise<UpcomingEvent[]>;
   exchangeCode(code: string): Promise<Tokens>;
   refreshTokens(refreshToken: string): Promise<Tokens>;
   listEvents(accessToken: string, syncToken: string | null): Promise<{ events: ExternalEvent[]; nextSyncToken: string | null }>;
@@ -201,6 +249,17 @@ export class GoogleCalendarClient implements ProviderClient {
       next = typeof r.nextSyncToken === 'string' ? r.nextSyncToken : next;
     } while (page);
     return { events: out, nextSyncToken: next };
+  }
+
+  async listUpcoming(accessToken: string, days: number): Promise<UpcomingEvent[]> {
+    const q = new URLSearchParams({ timeMin: new Date().toISOString(), timeMax: new Date(Date.now() + days * 86_400_000).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
+    const r = await callJson(this.fetchImpl, `${this.url('/events')}?${q.toString()}`, { headers: this.headers(accessToken) }, 'Google upcoming events');
+    const out: UpcomingEvent[] = [];
+    for (const item of (r.items as Record<string, unknown>[] | undefined) ?? []) {
+      const ev = upcomingFromGoogle(item);
+      if (ev) out.push(ev);
+    }
+    return out;
   }
 
   async createEvent(accessToken: string, task: SyncTask): Promise<{ id: string; updatedAt: string }> {
@@ -278,6 +337,18 @@ export class OutlookCalendarClient implements ProviderClient {
       break;
     }
     return { events: out, nextSyncToken: next };
+  }
+
+  async listUpcoming(accessToken: string, days: number): Promise<UpcomingEvent[]> {
+    const q = new URLSearchParams({ startDateTime: new Date().toISOString(), endDateTime: new Date(Date.now() + days * 86_400_000).toISOString(), $top: '250', $select: 'id,subject,start,end,isAllDay,isCancelled' });
+    q.set('$expand', `singleValueExtendedProperties($filter=id eq '${OUTLOOK_TASK_PROP}')`);
+    const r = await callJson(this.fetchImpl, `${this.base()}/calendarView?${q.toString()}`, { headers: { ...this.headers(accessToken), prefer: 'outlook.timezone="UTC"' } }, 'Outlook upcoming events');
+    const out: UpcomingEvent[] = [];
+    for (const item of (r.value as Record<string, unknown>[] | undefined) ?? []) {
+      const ev = upcomingFromOutlook(item);
+      if (ev) out.push(ev);
+    }
+    return out;
   }
 
   async createEvent(accessToken: string, task: SyncTask): Promise<{ id: string; updatedAt: string }> {

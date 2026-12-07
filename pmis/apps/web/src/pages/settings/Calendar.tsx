@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useCalendar, useCalendarConfirmation, useCalendarReminderDays, useCalendarEngine, useSetCalendarEngine, useSetReminderDays, useCreateHoliday, useDeleteHoliday, useHolidayChange, useHolidays, useImportHolidays, useSetCalendarConfirmation, useSetWeekend } from '@/api/settings';
 import type { Holiday } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { CalendarSyncSettings } from './CalendarSyncSettings';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { InlineCell } from '@/components/InlineCell';
 import { InlinePanel } from '@/components/InlinePanel';
@@ -183,6 +184,7 @@ export function Calendar() {
       {/* 0.12.0 (Q4, D4b): the official calendar is pending owner data; tentative dates count now and mark the due dates */}
       {sum?.official_calendar_pending && <div role="status" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="cal-banner-official"><AlertTriangle size={16} />{t('cal.banner_official')}</div>}
       <Confirmation />
+      <CalendarSyncSettings />
       <ReminderDays />
       <CalendarEngineSwitch />
       <section className="card p-4" data-testid="cal-weekend">

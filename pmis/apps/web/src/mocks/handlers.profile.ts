@@ -189,14 +189,40 @@ const npHandlers = [
 ];
 /** FT-17 (contract 0.15.4252): the mock calendar sync of the signed-in person. No provider is called; Google is "set up", Outlook answers not configured, like a server without that client. */
 const CAL_CONNS: { id: string; provider: 'google' | 'outlook'; calendar_id: string; display_name: string; enabled: boolean; last_sync_at: string | null; last_error: string | null; created_at: string }[] = [];
-const calList = () => ({ items: CAL_CONNS });
+const CAL_ADMIN = { enabled: true, locked: false, poll_minutes: 15, push: true, pull: true, pull_days: 60, version: 1, redirect_uri: 'https://pmis.example/api/v1/me/calendar-sync/callback' as string | null,
+  apps: [{ provider: 'google', configured: true, client_id: 'client-google' }, { provider: 'outlook', configured: false, client_id: null }] as { provider: 'google' | 'outlook'; configured: boolean; client_id: string | null }[] };
+const calList = () => ({ items: CAL_CONNS, enabled: CAL_ADMIN.enabled, providers: CAL_ADMIN.apps.map((a) => ({ provider: a.provider, configured: a.configured })) });
+const calAdminOut = () => HttpResponse.json(CAL_ADMIN, { headers: { ETag: `"${CAL_ADMIN.version}"` } });
 const calSyncHandlers = [
+  http.get(`${B}/settings/calendar-sync`, () => { const g = guard(); if (g) return g; return calAdminOut(); }),
+  http.put(`${B}/settings/calendar-sync`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${CAL_ADMIN.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as { enabled: boolean; poll_minutes: number; push: boolean; pull: boolean; pull_days: number; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is needed.');
+    Object.assign(CAL_ADMIN, { enabled: b.enabled, poll_minutes: b.poll_minutes, push: b.push, pull: b.pull, pull_days: b.pull_days, version: CAL_ADMIN.version + 1 });
+    return calAdminOut();
+  }),
+  http.put(`${B}/settings/calendar-sync/apps/:provider`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const a = CAL_ADMIN.apps.find((x) => x.provider === params.provider);
+    if (!a) return problem(422, 'validation_failed', 'google or outlook.');
+    const b = (await request.json()) as { client_id: string; client_secret: string; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3 || b.client_id.length < 3 || b.client_secret.length < 3) return problem(422, 'validation_failed', 'Client id, secret and a reason are needed.');
+    a.configured = true; a.client_id = b.client_id;
+    return calAdminOut();
+  }),
+  http.get(`${B}/me/calendar-sync/events`, () => {
+    const g = guard(); if (g) return g;
+    if (!CAL_ADMIN.enabled || !CAL_ADMIN.pull || CAL_CONNS.length === 0) return HttpResponse.json({ items: [] });
+    return HttpResponse.json({ items: [{ id: 'ev-1', title: 'Client visit', starts_on: new Date().toISOString().slice(0, 10), ends_on: new Date().toISOString().slice(0, 10), provider: 'google' }] });
+  }),
   http.get(`${B}/me/calendar-sync`, () => { const g = guard(); if (g) return g; return HttpResponse.json(calList()); }),
   http.post(`${B}/me/calendar-sync/auth/:provider`, ({ params }) => {
     const g = guard(); if (g) return g;
     const p = String(params.provider);
     if (p !== 'google' && p !== 'outlook') return problem(422, 'validation_failed', 'google or outlook.');
-    if (p === 'outlook') return problem(409, 'calendar_not_configured', 'Calendar sync for outlook is not configured on this server.');
+    if (!CAL_ADMIN.enabled || !CAL_ADMIN.apps.find((a) => a.provider === p)?.configured) return problem(409, 'calendar_not_configured', 'Calendar sync for outlook is not configured on this server.');
     if (!CAL_CONNS.some((c) => c.provider === p)) CAL_CONNS.push({ id: `5c000000-0000-4000-8000-00000000000${CAL_CONNS.length + 1}`, provider: p, calendar_id: 'primary', display_name: 'primary', enabled: true, last_sync_at: null, last_error: null, created_at: new Date().toISOString() });
     return HttpResponse.json({ url: 'about:blank', provider: p });
   }),
