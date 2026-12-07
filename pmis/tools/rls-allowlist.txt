@@ -86,4 +86,3 @@ gap2_report_subscriptions # report subscriptions; RLS enabled+forced, pmis_defin
 gap2_sandbox_drafts # settings sandbox drafts; RLS enabled+forced, pmis_definer policy only, REVOKE ALL from PUBLIC/pmis_app, reset owner SELECT/UPDATE (9121_gap2_ops_topups)
 gap2_retention_holds # retention legal holds; RLS enabled+forced, pmis_definer policy only, REVOKE ALL from PUBLIC/pmis_app, reset owner SELECT/UPDATE (9121_gap2_ops_topups)
 gap2_deletion_queue # retention deletion queue; RLS enabled+forced, pmis_definer policy only, REVOKE ALL from PUBLIC/pmis_app, reset owner SELECT/UPDATE (9121_gap2_ops_topups)
->>>>>>> 2a90908bf6 (fix(gap2): auditor FAIL — catalogue routes, reset/grants/docs/allowlist, sandbox setter allowlist, retention entity/site holds + all versions, drop duplicate client-error receiver (canonical #3422) (9121))
