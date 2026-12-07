@@ -13,19 +13,22 @@
 
 -- 1. the params check
 DO $$
-DECLARE def text; old1 text; new1 text; anchor text; ins text;
+DECLARE def text; old1 text; new1 text; anchor text; ins text; st int; rel int; cut int;
 BEGIN
   def := pg_get_functiondef('public.alert_rule_params_errs(text,jsonb)'::regprocedure);
   IF position('repeat_weekly' IN def) = 0 THEN
     old1 := 'IF p_params - ''type_code'' - ''days'' <> ''{}''::jsonb THEN';
-    IF position(old1 IN def) = 0 THEN RAISE EXCEPTION 'alert_rule_params_errs: the company_doc_expiry anchor was not found'; END IF;
-    new1 := 'IF p_params - ''type_code'' - ''days'' - ''repeat_weekly'' <> ''{}''::jsonb THEN';
-    def := replace(def, old1, new1);
-    def := replace(def, 'This kind takes only type_code and days.', 'This kind takes only type_code, days and repeat_weekly.');
+    st := position(old1 IN def);
+    IF st = 0 OR position(old1 IN substr(def, st + 1)) > 0 THEN RAISE EXCEPTION 'alert_rule_params_errs: the company_doc_expiry anchor was not found once'; END IF;
+    -- only the company_doc_expiry branch is touched: the days anchor is taken after its start (other kinds have the same days line)
     anchor := 'errs := errs || jsonb_build_object(''path'', ''/params/days'', ''code'', ''invalid'', ''message'', ''days is 0 to 365.'');';
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'alert_rule_params_errs: the days anchor was not found'; END IF;
-    ins := anchor || E'\n    END IF;\n    IF p_params ? ''repeat_weekly'' AND jsonb_typeof(p_params -> ''repeat_weekly'') <> ''boolean'' THEN\n      errs := errs || jsonb_build_object(''path'', ''/params/repeat_weekly'', ''code'', ''invalid'', ''message'', ''repeat_weekly is true or false.'');';
-    def := replace(def, anchor, ins);
+    rel := position(anchor IN substr(def, st));
+    IF rel = 0 THEN RAISE EXCEPTION 'alert_rule_params_errs: the days anchor was not found'; END IF;
+    cut := st + rel - 1 + length(anchor);
+    ins := E'\n    END IF;\n    IF p_params ? ''repeat_weekly'' AND jsonb_typeof(p_params -> ''repeat_weekly'') <> ''boolean'' THEN\n      errs := errs || jsonb_build_object(''path'', ''/params/repeat_weekly'', ''code'', ''invalid'', ''message'', ''repeat_weekly is true or false.'');';
+    new1 := 'IF p_params - ''type_code'' - ''days'' - ''repeat_weekly'' <> ''{}''::jsonb THEN';
+    def := substr(def, 1, st - 1) || new1 || substr(def, st + length(old1), cut - st - length(old1)) || ins || substr(def, cut);
+    def := replace(def, 'This kind takes only type_code and days.', 'This kind takes only type_code, days and repeat_weekly.');
     EXECUTE def;
   END IF;
 END $$;

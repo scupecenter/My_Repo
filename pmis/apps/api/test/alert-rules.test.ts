@@ -256,6 +256,13 @@ describe('alert rules (0342)', () => {
     const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
     await fails(() => save(rule(`${PREFIX}-cw1`, { kind: 'company_doc_expiry', params: { repeat_weekly: 'yes' } }), 'bad'), /repeat_weekly/);
     await fails(() => save(rule(`${PREFIX}-cw2`, { kind: 'company_doc_expiry', params: { repeat: true } }), 'bad'), /params/);
+    // 8855 patched only the company_doc_expiry branch: invoice_due_soon and advance_unsettled still take only days, and keep their own messages
+    const errs = async (kind: string, params: Record<string, unknown>) => (await db.query('SELECT alert_rule_params_errs($1, $2::jsonb) AS e', [kind, JSON.stringify(params)])).rows[0].e as Array<{ path: string; message: string }>;
+    expect(await errs('invoice_due_soon', { days: 5 })).toEqual([]);
+    expect((await errs('invoice_due_soon', { repeat_weekly: true })).map((e) => e.path)).toEqual(['/params']);
+    expect((await errs('invoice_due_soon', { repeat_weekly: true }))[0].message).toBe('This kind takes only days.');
+    expect((await errs('invoice_due_soon', { days: 366 })).map((e) => e.path)).toEqual(['/params/days']);
+    expect((await errs('company_doc_expiry', { repeat_weekly: true, days: 366 })).map((e) => e.path)).toEqual(['/params/days']);
     const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor'::"ExternalPartyType", true) RETURNING id`, [`CW ${PREFIX}`])).rows[0].id as string;
     const doc = async (type: string, exp: string) => (await db.query(`INSERT INTO company_documents (party_id, type_code, expires_on) VALUES ($1, $2, $3::date) RETURNING id`, [party, type, exp])).rows[0].id as string;
     const expired = await doc('safety', '2031-03-01');
