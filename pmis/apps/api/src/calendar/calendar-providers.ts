@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { CalendarOAuthClient } from '../config/config';
 
 /** Two-way calendar sync (FT-17, contract 0.15.4252): the Google Calendar and Outlook Calendar REST clients, and the pure planning. */
@@ -366,14 +366,12 @@ export function signState(secret: string, userId: string, provider: string, nonc
   return `${payload}.${sig}`;
 }
 
-export function verifyState(secret: string, state: string): { userId: string; provider: string } | null {
+export function verifyState(secret: string, state: string): { userId: string; provider: 'google' | 'outlook' } | null {
   const [payload, sig] = state.split('.');
   if (!payload || !sig) return null;
   const expect = createHmac('sha256', secret).update(payload).digest('base64url');
   if (sig.length !== expect.length) return null;
-  let ok = true;
-  for (let i = 0; i < sig.length; i++) if (sig[i] !== expect[i]) ok = false;
-  if (!ok) return null;
+  if (!timingSafeEqual(Buffer.from(sig, 'utf8'), Buffer.from(expect, 'utf8'))) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { u?: unknown; p?: unknown };
     if (typeof parsed.u !== 'string' || (parsed.p !== 'google' && parsed.p !== 'outlook')) return null;
