@@ -16,7 +16,8 @@
 --      stay owned by the existing per-setting doors, so no door can silently rewrite a setting another screen owns.
 -- Row-level security mirrors the reference tables: on and forced; every row stays readable by every role, writes are the
 -- migration role only (`rls_seed_write`). The doors run as pmis_definer (BYPASSRLS), so they are unaffected. No permission,
--- role or grant change; the new table has no right for pmis_app at all (the doors are the only way in).
+-- role or grant change; pmis_app has no right on the new table at all (the doors are the only way in). The definer role
+-- holds SELECT, INSERT, UPDATE, DELETE on the table so the doors (owned by pmis_definer) can read and write it.
 
 CREATE TABLE IF NOT EXISTS settings_scoped (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -80,6 +81,10 @@ DO $$ BEGIN
     REVOKE ALL ON settings_scoped FROM pmis_app;
   END IF;
 END $$;
+
+-- The doors run as pmis_definer, so the definer needs direct table rights (without it the API hits
+-- "permission denied for table settings_scoped"). pmis_app takes nothing.
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.settings_scoped TO pmis_definer;
 
 -- The resolver. p_project is a project code, p_user a user id, p_device a device id; any of them may be NULL, in which case
 -- that layer is skipped. Returns {found, value, scope}; scope is one of user, device, project, global, system, or null.
