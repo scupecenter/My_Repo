@@ -1,6 +1,6 @@
-# PMIS Workspace installer (Ubuntu)
+# Sham PMIS installer (Ubuntu)
 
-`install-ubuntu.sh` installs or upgrades PMIS Workspace on an Ubuntu 22.04 or 24.04 server. `update.sh` pulls the code and
+`install-ubuntu.sh` installs or upgrades Sham PMIS on an Ubuntu 22.04 or 24.04 server. `update.sh` pulls the code and
 runs the installer again with every answer taken from the last run. Answers are kept in `/etc/gsdn-pmis/install.conf`
 (no secrets).
 
@@ -19,8 +19,8 @@ The first question of the certificate step is the menu. Options 0 to 3 keep thei
 | 3 | Self-signed | `/etc/ssl/gsdn-pmis/` |
 | 4 | A Let's Encrypt certificate already on this server, used in place | `/etc/letsencrypt/live/<name>/` (read where certbot keeps it, not copied) |
 
-Use option 4 when another certificate on the server is renewed by certbot and PMIS Workspace must follow its renewals.
-Option 2 copies the files, so a renewal never reaches PMIS Workspace.
+Use option 4 when another certificate on the server is renewed by certbot and Sham PMIS must follow its renewals.
+Option 2 copies the files, so a renewal never reaches Sham PMIS.
 
 ### Option 4
 
@@ -125,7 +125,7 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 
 ## Outbound mail and the integrity anchors (migration 0055, Q167, Q171)
 
-PMIS Workspace mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
+Sham PMIS mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
 The SMTP settings live only in `/etc/gsdn-pmis/pmis.env`. A first install writes them empty; **every update keeps them as they are**. With
 `SMTP_HOST` empty, mail is off: nothing leaves the server and the System Log records what would have been sent (kind, masked address, subject;
 never the body).

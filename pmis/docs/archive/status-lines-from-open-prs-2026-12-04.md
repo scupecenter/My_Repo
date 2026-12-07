@@ -2043,7 +2043,7 @@ Lines that open pull requests add to the status and docs files and that are not 
 
 ## pmis/infra/docker/README.md (27 lines)
 
-- # PMIS Workspace with Docker Compose _(#874 #2393)_
+- # Sham PMIS with Docker Compose _(#874 #2393)_
 - A second way to run the same system on any server that has Docker with the Compose plugin. The Ubuntu installer _(#874 #2393)_
 - (`tools/install/install-ubuntu.sh`) stays the main path and is the one with backups, virus scan and certificates from Let's Encrypt. _(#874 #2393)_
 - Three containers: `db` (PostgreSQL 16), `api` (built from `apps/api`), `web` (the web app behind nginx, from the same template and security headers as the installer). _(#874 #2393)_

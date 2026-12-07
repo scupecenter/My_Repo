@@ -4,7 +4,7 @@
 -- decisions 2026-11-22; CHANGELOG 176; contract 0.15.43).
 -- Mirror: db/sql/133_gate_moved_past_no_microwave.sql (kept byte-identical).
 --
--- WHY (production, read-only diagnosis 2026-11-22): the Master counts 282 sites On-Air (task D10 approved with the On-Air date), PMIS Workspace 273 (milestone
+-- WHY (production, read-only diagnosis 2026-11-22): the Master counts 282 sites On-Air (task D10 approved with the On-Air date), Sham PMIS 273 (milestone
 -- MS6 approved); 51 sites have D10 approved but MS6 locked. MS6 waits for D7, D8, D9 and D10. On 58 sites the TE installation D6 is approved with an actual date
 -- through the normal approve step, yet TE Completion (MS5, calculated) is locked with lock_reason gate_closed:G5: the gate G5 (MS4 -> MS5, TE Installation
 -- Readiness) waits for the permits "Access - TE" and "PTW - TE", which were never recorded in Permits & HSE for these sites, although the site clearly moved past
