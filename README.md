@@ -58,6 +58,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
 - **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `pmis/docs/plans/2026-11-29-inbox-triage.md`.
 - **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.
+- **Loading polish (UX-14)**: KPI and dashboard totals count up once on first load, text, tables and lists show a skeleton with a shimmer sweep at the final size while data arrives, refreshes swap quietly, and the save dialogs spin inside their button; switched and leveled in Settings > Screens > Interface, reduced motion respected (EN/AR). Plan `pmis/docs/plans/2026-12-02-loading-polish.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
 ## Modules and Records

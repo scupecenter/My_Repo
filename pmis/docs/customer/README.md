@@ -53,6 +53,7 @@
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [row-quick.md](row-quick.md) | Quick actions on a hovered row, key C for a new row |
+| [loading-polish.md](loading-polish.md) | Count-up numbers and skeleton loading while data arrives |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
 | [table-kit-grids.md](table-kit-grids.md) | Wide table and Documents grid on the shared table kit |
