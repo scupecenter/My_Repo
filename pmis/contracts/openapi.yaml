@@ -27,7 +27,7 @@ info:
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
-    - **Auth**: session cookie `pmis_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
+    - **Auth**: session cookie `sham_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
       also need the header `X-CSRF-Token` with the value from `GET /auth/session`. A future mobile client will use `bearerAuth`.
     - **Errors**: RFC 9457 `application/problem+json` (schema `Problem`). `code` is machine-readable and stable; `errors[]` lists
       field problems. Every response carries `X-Request-Id`, which is also written to the System Log.
@@ -40,8 +40,8 @@ info:
     - **Step-up**: `x-step-up` is `true` (always) or a string naming the condition (for example when self-skip reaches final approval). Such operations need a re-authentication no older than the setting `stepup_max_age_seconds`
       (default 300). Otherwise 401 `step_up_required` with `step_up_url` (ADR 0002 §6). One step-up covers a whole bulk request.
     - **Idempotency**: bulk and job-starting POSTs accept `Idempotency-Key`; a replay within 24 h returns the first response.
-    - **Current screen (0.10.0)**: real (non-live) requests may carry `X-PMIS-Screen: /app/route`; it becomes the session's `current_screen` in Online now.
-    - **Live polling (0.2.5)**: requests sent by a timer (notification bell, online-now list) carry the header `X-PMIS-Live: 1`. The server must not extend the idle timeout for them; only real user activity does. They also do not update `last_activity_at`.
+    - **Current screen (0.10.0)**: real (non-live) requests may carry `X-Sham-Screen: /app/route`; it becomes the session's `current_screen` in Online now.
+    - **Live polling (0.2.5)**: requests sent by a timer (notification bell, online-now list) carry the header `X-Sham-Live: 1`. The server must not extend the idle timeout for them; only real user activity does. They also do not update `last_activity_at`.
     - **Long jobs** answer 202 with a `Job`; poll `GET /jobs/{job_id}`.
     - **Maintenance (0.15.62)**: while a project data reset started in Settings runs its database transaction, every route except `GET /settings/data-reset`, `GET /settings/data-reset/requests/{request_id}`, `GET /auth/session` and `GET /health` answers 503 `maintenance` (`Retry-After`).
     - **Database paths**: `x-db-path` names the SECURITY DEFINER function that performs the write (ADR 0003 §7). The API never writes
@@ -541,11 +541,11 @@ info:
     - Small additive changes to 0.1 shapes: `User.mfa_exempt`, `TaskSummary.holder_absent` and `idle_working_days`, `Matrix` stage `kind` and `register_key`, `Problem.reason`, new error codes `freeze_active`, `insufficient_stock`, `role_in_use`, new job kinds, `updateRole` also answers 409 and 422.
   license:
     name: Proprietary, Aljeel internal use
-    url: https://pmis.aljeel.internal/license
+    url: https://sham.aljeel.internal/license
   contact:
     name: GSDN Workspace tech-lead
 servers:
-  - url: https://pmis.aljeel.internal/api/v1
+  - url: https://sham.aljeel.internal/api/v1
     description: Internal server (TLS from the internal CA)
 security:
   - cookieAuth: []
@@ -1121,7 +1121,7 @@ paths:
         unauthenticated caller cannot learn anyone's email. Status, headers and timing are the same whether or not the identifier
         matches. The lookup is rate limited per IP and per identifier (429 `rate_limited`). On the callback, when the identifier
         resolved to a registry row, the token account must equal that row's email or sign-in is refused and logged (ADR 0002 §9b).
-        PMIS never stores passwords; local sign-in is deferred.
+        Sham never stores passwords; local sign-in is deferred.
       security: []
       parameters:
         - name: identifier
@@ -1161,7 +1161,7 @@ paths:
       tags: [auth]
       operationId: getSession
       summary: Current session state and CSRF token
-      description: 'A timer-driven call sends `X-PMIS-Live: 1`; it does not extend the idle timeout.'
+      description: 'A timer-driven call sends `X-Sham-Live: 1`; it does not extend the idle timeout.'
       security:
         - cookieAuth: []
       parameters:
@@ -1288,12 +1288,12 @@ paths:
         same 401 `invalid_credentials` with the same text and similar timing, whether the identifier is unknown, the password is
         wrong, the account is locked (5 failures lock it for 15 minutes) or local sign-in is off for it, so the response never
         tells who is registered. Rate limited per IP and per identifier (429 `rate_limited`). On success the session cookie
-        `pmis_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
+        `sham_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
         `must_change_password` is true and every call except `/auth/*` and `GET /me` answers 403 `password_change_required`
         until `POST /auth/local/password` succeeds. A suspended or disabled account gets 401 `invalid_credentials` too.
 
         **Two-factor (0.5.0).** When the user's two-factor is on, a right password does not create a session: the answer is 200 `PendingSignIn`
-        and the cookie `pmis_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
+        and the cookie `sham_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
         (call `POST /auth/local/2fa`) or `enrol` (the user has no authenticator yet: call the enrolment endpoints). Nothing else is reachable
         with that cookie. The database refuses to create the session until a code success is recorded after the password check.
       security: []
@@ -1310,7 +1310,7 @@ paths:
                 password: { type: string, format: password, minLength: 1, maxLength: 128 }
       responses:
         '200':
-          description: Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `pmis_2fa`).
+          description: Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `sham_2fa`).
           headers:
             Set-Cookie: { schema: { type: string } }
           content:
@@ -1405,9 +1405,9 @@ paths:
       operationId: localTwoFactor
       summary: Second step of sign-in - the code from the authenticator app (or one recovery code)
       description: |
-        Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
+        Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
         30 seconds, one step of tolerance either side) or `recovery_code` (one of the 10 codes, each works once), not both. On success the
-        pending sign-in is used up, the session cookie `pmis_session` is set and `Session.mfa` is true. A time step is accepted once: the
+        pending sign-in is used up, the session cookie `sham_session` is set and `Session.mfa` is true. A time step is accepted once: the
         code that signed in cannot be used again (401 `invalid_code`, the detail says it was already used). A wrong code is 401 `invalid_code`
         and counts toward the lock: 5 wrong codes in a row lock the account for 15 minutes, the same lock as passwords, and end every pending
         sign-in. The code counter is separate from the password counter. A missing, expired, used or wrong-kind pending cookie is 401
@@ -1436,9 +1436,9 @@ paths:
       operationId: localDeviceCode
       summary: Second step of a sign-in from a new browser - the 6-digit code mailed to the account (0.15.192)
       description: |
-        Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
+        Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
         new-device code on (it is off by default). The code works once and ends after `code_minutes`. A wrong code is 422 `invalid_code`; the fifth wrong code ends the
-        challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `pmis_dev` cookie), the session cookie
+        challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `sham_dev` cookie), the session cookie
         is set. Rate limited (429). Failures are written to the security log.
       x-db-path: auth_device_challenge_verify
       security: []
@@ -1469,7 +1469,7 @@ paths:
       operationId: localPasskeyOptions
       summary: The passkey challenge for the pending two-step sign-in (0.15.194)
       description: |
-        Needs the pending sign-in cookie `pmis_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
+        Needs the pending sign-in cookie `sham_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
       x-db-path: auth_passkey_challenge_create
       security: []
       requestBody:
@@ -2026,7 +2026,7 @@ paths:
       tags: [announcements, me]
       operationId: listMyPendingAnnouncements
       summary: Announcements I have not answered yet, oldest first (the web app shows them as a blocking pop-up)
-      description: 'Pending and must-change-password accounts may call it too. A timer-driven call sends `X-PMIS-Live: 1`.'
+      description: 'Pending and must-change-password accounts may call it too. A timer-driven call sends `X-Sham-Live: 1`.'
       parameters:
         - $ref: '#/components/parameters/LivePoll'
       responses:
@@ -7527,7 +7527,7 @@ paths:
       tags: [security]
       operationId: listAdminSessions
       summary: Online now, for the logs screens (device, sign-in method, MFA)
-      description: "Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-PMIS-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first."
+      description: "Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Sham-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first."
       parameters:
         - $ref: '#/components/parameters/LivePoll'
         - { name: status, in: query, schema: { type: string, enum: [online, idle] } }
@@ -7844,7 +7844,7 @@ paths:
       operationId: listActiveSessions
       summary: Who is online now
       description: |
-        Needs a System Admin or the grant `manage_users`. The screen polls this with `X-PMIS-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
+        Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Sham-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
       parameters:
         - $ref: '#/components/parameters/LivePoll'
         - { name: status, in: query, schema: { type: string, enum: [online, idle] } }
@@ -23427,7 +23427,7 @@ paths:
       tags: [notifications]
       operationId: listNotifications
       summary: My in-app notifications
-      description: 'The bell polls this with `X-PMIS-Live: 1`; such a call does not extend the idle timeout. Only the caller''s own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).'
+      description: 'The bell polls this with `X-Sham-Live: 1`; such a call does not extend the idle timeout. Only the caller''s own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).'
       parameters:
       - {$ref: '#/components/parameters/LivePoll'}
       - name: unread_only
@@ -26661,7 +26661,7 @@ components:
     cookieAuth:
       type: apiKey
       in: cookie
-      name: pmis_session
+      name: sham_session
       description: Server-side session created by the Entra OIDC flow (ADR 0002).
     csrfHeader:
       type: apiKey
@@ -26748,7 +26748,7 @@ components:
       in: header
       schema: { type: string, maxLength: 100 }
     LivePoll:
-      name: X-PMIS-Live
+      name: X-Sham-Live
       in: header
       description: 'Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does.'
       schema: { type: string, enum: ['1'] }
@@ -28412,7 +28412,7 @@ components:
       type: object
       required: [type, title, status, code]
       properties:
-        type: { type: string, format: uri-reference, examples: ['https://pmis.aljeel.internal/problems/note_required'] }
+        type: { type: string, format: uri-reference, examples: ['https://sham.aljeel.internal/problems/note_required'] }
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
@@ -28942,7 +28942,7 @@ components:
         expires_at: { type: string, format: date-time }
     PendingSignIn:
       type: object
-      description: '0.5.0. The password was right; no session exists yet. The cookie `pmis_2fa` (5 minutes, single use) says who is signing in.'
+      description: '0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in.'
       required: [authenticated, next, expires_at]
       properties:
         authenticated: { type: boolean, const: false }

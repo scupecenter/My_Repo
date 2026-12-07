@@ -159,14 +159,14 @@ export const logsHandlers = [
   http.get(`${B}/admin/job-runs`, () => {
     const g = needAdmin(); if (g) return g;
     return pageOf([
-      { id: '4a000000-0000-4000-8000-000000000003', name: 'security_alerts', started_at: '2026-11-02T09:40:00.000000Z', finished_at: '2026-11-02T09:40:00.210000Z', outcome: 'ok', rows: 0, error: null, detail: null, host: 'pmis-app' },
-      { id: '4a000000-0000-4000-8000-000000000002', name: 'daily', started_at: '2026-11-02T00:00:00.000000Z', finished_at: '2026-11-02T00:00:03.400000Z', outcome: 'ok', rows: 4, error: null, detail: { sla_applied: 4 }, host: 'pmis-app' },
-      { id: '4a000000-0000-4000-8000-000000000001', name: 'log_purge', started_at: '2026-11-01T00:01:00.000000Z', finished_at: '2026-11-01T00:01:00.900000Z', outcome: 'failed', rows: null, error: 'statement timeout', detail: null, host: 'pmis-app' },
+      { id: '4a000000-0000-4000-8000-000000000003', name: 'security_alerts', started_at: '2026-11-02T09:40:00.000000Z', finished_at: '2026-11-02T09:40:00.210000Z', outcome: 'ok', rows: 0, error: null, detail: null, host: 'sham-app' },
+      { id: '4a000000-0000-4000-8000-000000000002', name: 'daily', started_at: '2026-11-02T00:00:00.000000Z', finished_at: '2026-11-02T00:00:03.400000Z', outcome: 'ok', rows: 4, error: null, detail: { sla_applied: 4 }, host: 'sham-app' },
+      { id: '4a000000-0000-4000-8000-000000000001', name: 'log_purge', started_at: '2026-11-01T00:01:00.000000Z', finished_at: '2026-11-01T00:01:00.900000Z', outcome: 'failed', rows: null, error: 'statement timeout', detail: null, host: 'sham-app' },
     ]);
   }),
   http.get(`${B}/admin/deployments`, () => {
     const g = needAdmin(); if (g) return g;
-    return pageOf([{ id: '3', at: '2026-11-02T06:00:00Z', version: '0.10.0', git_sha: 'e173644fb4c6', migrations: ['0045_logs_core'], by: 'admin.ops', host: 'pmis-app' }]);
+    return pageOf([{ id: '3', at: '2026-11-02T06:00:00Z', version: '0.10.0', git_sha: 'e173644fb4c6', migrations: ['0045_logs_core'], by: 'admin.ops', host: 'sham-app' }]);
   }),
   http.get(`${B}/admin/security-alerts`, ({ request }) => {
     const g = needAdmin(); if (g) return g;

@@ -22,14 +22,15 @@ DB_BACKUP_STANZA=${DB_BACKUP_STANZA:-gsdn-pmis}
 DB_BACKUP_REPOS=${DB_BACKUP_REPOS:-1}              # repositories that get a full backup every night
 DB_BACKUP_WEEKLY_REPO=${DB_BACKUP_WEEKLY_REPO:-}   # optional: weekly full copy (8 kept)
 DB_BACKUP_MONTHLY_REPO=${DB_BACKUP_MONTHLY_REPO:-} # optional: monthly full copy (12 kept)
-PMIS_DB_PORT=${PMIS_DB_PORT:-5432}
-PMIS_DB_NAME=${PMIS_DB_NAME:-pmis}
+# REN-S5: SHAM_DB_* first, PMIS_DB_* as a deprecated fallback (warns are not possible here; the old names are removed in a later release).
+SHAM_DB_PORT=${SHAM_DB_PORT:-${PMIS_DB_PORT:-5432}}
+SHAM_DB_NAME=${SHAM_DB_NAME:-${PMIS_DB_NAME:-pmis}}
 DB_LIVE_PGDATA=${DB_LIVE_PGDATA:-/var/lib/postgresql/16/main}
 DB_CHECK_STATE=${DB_CHECK_STATE:-/var/lib/gsdn-pmis/db-backup/db-backup-check.state}
 PG_BIN=${PG_BIN:-/usr/lib/postgresql/16/bin}
 
 # psql as the current (postgres) user, to GSDN Workspace database, over the local socket.
-db_psql() { psql -X -q -At -v ON_ERROR_STOP=1 -p "$PMIS_DB_PORT" -d "$PMIS_DB_NAME" "$@"; }
+db_psql() { psql -X -q -At -v ON_ERROR_STOP=1 -p "$SHAM_DB_PORT" -d "$SHAM_DB_NAME" "$@"; }
 
 # pgBackRest for this stanza. Options go before the command.
 db_pgbackrest() { pgbackrest --config="$PGBACKREST_CONFIG" --config-include-path="$PGBACKREST_INCLUDE" --stanza="$DB_BACKUP_STANZA" --log-level-console=warn "$@"; }

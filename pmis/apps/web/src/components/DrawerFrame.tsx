@@ -71,7 +71,7 @@ export function DrawerFrame({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const key = `pmis.drawer.${name}`;
+  const key = `sham.drawer.${name}`;
   const [size, setSize] = useState<Size>(() => {
     const s = loadPref<Partial<Size>>(key, {});
     return { w: clampW(s.w ?? wide), full: !!s.full };

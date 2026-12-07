@@ -35,6 +35,8 @@ export const columnsApply = (v: { filters?: Record<string, unknown>; columns?: u
 const withoutStamp = (f: Record<string, unknown> | undefined) => { const { [COLUMNS_FOR]: _drop, [FOLDER_KEY]: _folder, ...rest } = f ?? {}; void _drop; void _folder; return rest; };
 
 /** The browser key of the old local views (before P10); they are imported to the server on first use and then removed. */
+// legacyKey KEEPS the old 'pmis.logviews.*' prefix: it imports views a user saved in this browser before P10.
+// Renaming it would strand those saved views, so it stays as it is.
 export const legacyKey = (screen: string) => `pmis.logviews.${screen}`;
 
 /**
@@ -64,7 +66,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const foldersOn = useExtra('filter_folders');
   const [newFolder, setNewFolder] = useState('');
   const [folder, setFolder] = useState('');
-  const recentKey = `pmis.recentfilters.${screen}`;
+  const recentKey = `sham.recentfilters.${screen}`;
   const [recent, setRecent] = useState<F[]>(() => loadPref<F[]>(recentKey, []));
   const [sharing, setSharing] = useState<SavedView | null>(null);
   const [handing, setHanding] = useState<SavedView | null>(null);

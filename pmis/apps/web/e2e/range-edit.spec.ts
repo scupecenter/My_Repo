@@ -5,7 +5,7 @@ import { login } from './helpers';
 // person's own choice is in the Layout panel of the grid. EN and AR.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`range editing option: Settings default and the grid Layout panel (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/settings/screens/tables');
     await expect(page.locator('html')).toHaveAttribute('dir', c.locale === 'ar' ? 'rtl' : 'ltr');

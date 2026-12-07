@@ -3,8 +3,8 @@ import { login, stepUp } from './helpers';
 
 async function signIn(page: Page, locale: 'en' | 'ar', theme: 'light' | 'dark') {
   await page.addInitScript(([l, t]) => {
-    if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l);
-    if (!localStorage.getItem('pmis.theme')) localStorage.setItem('pmis.theme', t);
+    if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l);
+    if (!localStorage.getItem('sham.theme')) localStorage.setItem('sham.theme', t);
   }, [locale, theme]);
   await login(page, 'pm');
   await expect(page.getByTestId('nav-group-logs')).toBeVisible();

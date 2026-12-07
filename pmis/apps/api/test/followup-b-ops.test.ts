@@ -17,7 +17,7 @@ import type { Api } from './helpers';
 let app: NestExpressApplication;
 let db: PgClient;
 let api: Api;
-const anchorDir = mkdtempSync(join(tmpdir(), 'pmis-fb-anchor-'));
+const anchorDir = mkdtempSync(join(tmpdir(), 'sham-fb-anchor-'));
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_FB as string, anchorDir });

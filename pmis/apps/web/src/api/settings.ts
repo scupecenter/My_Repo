@@ -539,12 +539,12 @@ export async function exportSecurityLog(f: SecFilter, onStart?: () => void) {
   throw new Error('export timeout');
 }
 
-/** Polls every 15 s with X-PMIS-Live so the poll never counts as activity (cannot extend the session). */
+/** Polls every 15 s with X-Sham-Live so the poll never counts as activity (cannot extend the session). */
 export const LIVE_POLL_MS = 15_000;
 export const useActiveSessions = (f: { q: string; status: string }) =>
   useQuery({
     queryKey: ['sessions', f], refetchInterval: LIVE_POLL_MS, refetchIntervalInBackground: false,
-    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-PMIS-Live': '1' } }).then((r) => r.items),
+    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-Sham-Live': '1' } }).then((r) => r.items),
   });
 export function useRevokeSessions() {
   const qc = useQueryClient();

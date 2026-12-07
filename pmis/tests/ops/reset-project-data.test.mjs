@@ -30,12 +30,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pmis = resolve(here, '..', '..');
-const migrationsDir = join(pmis, 'apps', 'api', 'prisma', 'migrations');
-const sqlFile = join(pmis, 'tools', 'data-reset', 'reset-project-data.sql');
-const shFile = join(pmis, 'tools', 'data-reset', 'reset-project-data.sh');
-const quarFile = join(pmis, 'tools', 'data-reset', 'reset-project-data-quarantine.sh');
-const signScript = join(pmis, 'tests', 'db-security', 'sign-context.mjs');
+const sham = resolve(here, '..', '..');
+const migrationsDir = join(sham, 'apps', 'api', 'prisma', 'migrations');
+const sqlFile = join(sham, 'tools', 'data-reset', 'reset-project-data.sql');
+const shFile = join(sham, 'tools', 'data-reset', 'reset-project-data.sh');
+const quarFile = join(sham, 'tools', 'data-reset', 'reset-project-data-quarantine.sh');
+const signScript = join(sham, 'tests', 'db-security', 'sign-context.mjs');
 
 const adminUrl = process.env.TEST_PG_ADMIN_URL ?? 'postgresql://postgres:ci-test-pw@127.0.0.1:5432/postgres';
 const appPassword = process.env.TEST_PG_APP_PASSWORD ?? 'ci-app-pw';
@@ -58,7 +58,7 @@ function psql(url, { input, file, vars = {}, check = true } = {}) {
   for (const [k, v] of Object.entries(vars)) a.push('-v', `${k}=${v}`);
   if (file) a.push('-f', file);
   const r = spawnSync('psql', a, { input: file ? undefined : input ?? '', encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000,
-    env: { ...process.env, PMIS_SECSUITE_CONTEXT_KEY: CONTEXT_KEY, PGOPTIONS: '-c client_min_messages=warning' } });
+    env: { ...process.env, SHAM_SECSUITE_CONTEXT_KEY: CONTEXT_KEY, PGOPTIONS: '-c client_min_messages=warning' } });
   if (r.error) throw new Error(`cannot run psql: ${r.error.message}`);
   if (check && r.status !== 0) throw new Error(`psql failed (${r.status}): ${(r.stderr || r.stdout).trim().split('\n').slice(0, 5).join(' / ')}`);
   return { status: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
@@ -83,7 +83,7 @@ function build() {
     const r = psql(superUrl, { file: join(migrationsDir, d, 'migration.sql'), check: false });
     if (r.status !== 0) throw new Error(`migration ${d} failed: ${r.err.trim().split('\n')[0]}`);
   }
-  psql(superUrl, { file: join(pmis, 'db', 'sql', 'app_grants.sql') });
+  psql(superUrl, { file: join(sham, 'db', 'sql', 'app_grants.sql') });
   q(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
      (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING;
      SELECT app_ctx_key_install('${CONTEXT_KEY}');
@@ -119,7 +119,7 @@ const digest = (sql) => q(`SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x),
 // The quarantine move (no database): a good key moves; a symlinked file, a symlinked directory on the path, "..", an absolute key, an empty
 // component and a directory are refused and left in place; nothing outside the store moves.
 function quarantineChecks() {
-  const root = mkdtempSync(join(tmpdir(), 'pmis-reset-quar-'));
+  const root = mkdtempSync(join(tmpdir(), 'sham-reset-quar-'));
   try {
     const store = join(root, 'files'), outside = join(root, 'outside'), qdir = join(root, 'files-pre-reset-test');
     for (const d of [join(store, 'docs', '2026', '11'), join(store, 'docs', 'dir-key'), outside]) mkdirSync(d, { recursive: true });
@@ -255,7 +255,7 @@ function main() {
   check('backup log: pmis_app (the API) is still refused the source backup', app.status !== 0 && /backup scripts only/.test(app.err), (app.err || app.out).trim());
 
   // ---- 1. dry run through the shell script: plan printed, nothing changed --------------------------------------------------------------
-  const conf = mkdtempSync(join(tmpdir(), 'pmis-reset-conf-'));
+  const conf = mkdtempSync(join(tmpdir(), 'sham-reset-conf-'));
   try {
     writeFileSync(join(conf, 'pmis.env'), `DATABASE_URL=${appUrl}\nSTORAGE_DIR=${join(conf, 'files')}\n`);
     const env = { ...process.env, CONF_DIR: conf, PSQL_CMD: `psql -d ${superUrl}`, PGOPTIONS: '-c client_min_messages=warning' };
@@ -301,7 +301,7 @@ function main() {
   // The contract page names the same decision for every table (migration 0146: the plan is data_reset_plan(), shared with Settings > Data reset).
   const docPlan = new Map();
   let sec = null;
-  for (const line of readFileSync(join(pmis, 'docs', 'ops', 'data-reset.md'), 'utf8').split('\n')) {
+  for (const line of readFileSync(join(sham, 'docs', 'ops', 'data-reset.md'), 'utf8').split('\n')) {
     const h = /^###\s+(.*)$/.exec(line);
     if (h) { sec = /\(DELETE\)/.test(h[1]) ? 'delete' : /^MIXED/.test(h[1]) ? 'mixed' : /^Logs/.test(h[1]) ? 'log' : /^Optional/.test(h[1]) ? 'optional' : /\(KEEP/.test(h[1]) ? 'keep' : null; continue; }
     if (/^##\s/.test(line)) { sec = null; continue; }

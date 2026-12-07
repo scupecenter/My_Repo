@@ -6,7 +6,7 @@ const MENTION = '30000000-0000-4000-8000-000000000003'; // seeded mention of the
 const SITE = '50000000-0000-4000-8000-000000000001';
 
 async function start(page: Page, locale: 'en' | 'ar', theme: 'light' | 'dark') {
-  await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+  await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
   await login(page, 'pm');
   await expect(page.getByTestId('page-my-work')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
@@ -101,7 +101,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
     });
 
     test('a person who is no lead reads the status updates but cannot write, and has no workload page', async ({ page }) => {
-      await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+      await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
       await login(page, 'engineer');
       await answerAnnouncements(page); // the seed gives this account one blocking notice
       await page.getByTestId('nav-status_updates').click();

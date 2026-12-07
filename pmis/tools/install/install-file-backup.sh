@@ -18,8 +18,8 @@ CONF=/etc/gsdn-pmis/pmis.env
 BACKUP_ENV=/etc/gsdn-pmis/backup.env
 PASS_FILE=/etc/gsdn-pmis/restic.password
 SERVICE_USER=gsdn-pmis
-PMIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SCRIPT="$PMIS_DIR/infra/backup/files-backup.sh"
+SHAM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPT="$SHAM_DIR/infra/backup/files-backup.sh"
 STAGING=/var/tmp/gsdn-pmis-files-staging
 
 [[ -r $CONF ]] || { echo "No installation found ($CONF missing). Run install-ubuntu.sh first." >&2; exit 1; }

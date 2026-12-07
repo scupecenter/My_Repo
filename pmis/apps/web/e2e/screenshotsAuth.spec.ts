@@ -12,7 +12,7 @@ for (const locale of ['en', 'ar'] as const) {
     for (const [size, viewport] of Object.entries(SIZES)) {
       test(`auth pages ${locale} ${theme} ${size}`, async ({ page }) => {
         await page.setViewportSize(viewport);
-        await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+        await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
         const shot = async (name: string) => { await page.waitForTimeout(350); await page.screenshot({ path: `${OUT}/${name}-${locale}-${theme}-${size}.png` }); };
         await page.goto('/login');
         await page.getByTestId('login-identifier').waitFor();

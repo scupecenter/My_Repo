@@ -8,7 +8,7 @@ test.skip(!process.env.SHOTS, 'screenshots are generated on demand');
 
 for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
   test(`phase 3a screens ${locale} ${theme}`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
     const shot = async (name: string) => { await page.waitForTimeout(500); await page.screenshot({ path: `${OUT}/${name}-${locale}-${theme}.png` }); };
     await page.goto('/login');
     await login(page, 'pm');

@@ -81,7 +81,7 @@ export class MaintenanceService {
         if (on) {
           res.status(503).setHeader('Retry-After', '30');
           res.type('application/problem+json').send(JSON.stringify({
-            type: 'https://pmis.aljeel.internal/problems/maintenance', title: 'A project data reset is running', status: 503, code: 'maintenance',
+            type: 'https://sham.aljeel.internal/problems/maintenance', title: 'A project data reset is running', status: 503, code: 'maintenance',
             detail: 'A System Admin is resetting the project data. Try again in a few minutes.', request_id: req.id ?? null,
           }));
           return;

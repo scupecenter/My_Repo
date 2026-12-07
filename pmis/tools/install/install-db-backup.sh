@@ -41,8 +41,8 @@ STANZA=gsdn-pmis
 PG_VER=16
 PG_CLUSTER=main
 LIB=/usr/local/lib/gsdn-pmis
-PMIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SRC="$PMIS_DIR/infra/backup"
+SHAM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SRC="$SHAM_DIR/infra/backup"
 PSQL_OPTS=(-X -v ON_ERROR_STOP=1 -qAt)
 
 [[ -r $CONF ]] || { echo "No installation found ($CONF missing). Run install-ubuntu.sh first." >&2; exit 1; }
@@ -53,11 +53,11 @@ done
 
 # Port and database name of GSDN Workspace, from DATABASE_URL.
 DB_URL=$(sed -n 's/^DATABASE_URL=//p' "$CONF")
-read -r PMIS_DB_PORT PMIS_DB_NAME < <(python3 -c '
+read -r SHAM_DB_PORT SHAM_DB_NAME < <(python3 -c '
 import sys, urllib.parse
 u = urllib.parse.urlparse(sys.argv[1])
 print(u.port or 5432, u.path.lstrip("/"))' "$DB_URL")
-[[ $PMIS_DB_NAME =~ ^[A-Za-z0-9_]+$ ]] || { echo "Unexpected database name in $CONF" >&2; exit 1; }
+[[ $SHAM_DB_NAME =~ ^[A-Za-z0-9_]+$ ]] || { echo "Unexpected database name in $CONF" >&2; exit 1; }
 
 prev() { sed -n "s/^$1=//p" "$ENV_FILE" 2>/dev/null | head -n 1 | tr -d '"'; }
 
@@ -199,7 +199,7 @@ EOF
 
 [$STANZA]
 pg1-path=/var/lib/postgresql/$PG_VER/$PG_CLUSTER
-pg1-port=$PMIS_DB_PORT
+pg1-port=$SHAM_DB_PORT
 EOF
 } >"$CFG.new"
 chown root:postgres "$CFG.new"
@@ -230,8 +230,8 @@ echo "==> Settings in $ENV_FILE (no secret)"
   echo "DB_BACKUP_REPOS=\"$DB_BACKUP_REPOS\""
   echo "DB_BACKUP_WEEKLY_REPO=${DB_BACKUP_WEEKLY_REPO:-}"
   echo "DB_BACKUP_MONTHLY_REPO=${DB_BACKUP_MONTHLY_REPO:-}"
-  echo "PMIS_DB_PORT=$PMIS_DB_PORT"
-  echo "PMIS_DB_NAME=$PMIS_DB_NAME"
+  echo "SHAM_DB_PORT=$SHAM_DB_PORT"
+  echo "SHAM_DB_NAME=$SHAM_DB_NAME"
   echo "DB_LIVE_PGDATA=/var/lib/postgresql/$PG_VER/$PG_CLUSTER"
   echo "DB_CHECK_STATE=/var/lib/gsdn-pmis/db-backup/db-backup-check.state"
   echo "DB_BACKUP_REPO1=$DB_BACKUP_REPO1"
@@ -250,7 +250,7 @@ for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh; 
 done
 
 echo "==> PostgreSQL: WAL archiving (archive_mode, wal_level, archive_timeout, archive_command)"
-psql_su() { sudo -u postgres psql -p "$PMIS_DB_PORT" "${PSQL_OPTS[@]}" -d postgres "$@"; }
+psql_su() { sudo -u postgres psql -p "$SHAM_DB_PORT" "${PSQL_OPTS[@]}" -d postgres "$@"; }
 psql_su <<SQL >/dev/null
 ALTER SYSTEM SET wal_level = 'replica';
 ALTER SYSTEM SET archive_mode = 'on';

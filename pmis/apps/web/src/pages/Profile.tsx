@@ -230,7 +230,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
       if (patch.theme) applyTheme(patch.theme);
       // the menu style applies in this browser too (the side menu keeps its own switch afterwards)
       const ms = patch.ui_prefs?.menu_style;
-      if (ms) { storePref('pmis.nav.icons', ms === 'rail'); storePref('pmis.nav.auto', ms === 'autohide'); }
+      if (ms) { storePref('sham.nav.icons', ms === 'rail'); storePref('sham.nav.auto', ms === 'autohide'); }
       toast(t('profile.saved'));
     } });
   };

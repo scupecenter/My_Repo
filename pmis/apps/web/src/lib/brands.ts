@@ -10,14 +10,14 @@ export const isBrand = (b: unknown): b is Brand => typeof b === 'string' && (BRA
 /** Sets data-brand on <html> (no attribute for `current`, so the base tokens apply exactly as before) and remembers it for the next load. */
 export function applyBrand(b: Brand | null | undefined): void {
   const v: Brand = isBrand(b) ? b : 'current';
-  try { localStorage.setItem('pmis.brand', v); } catch { /* storage blocked: the attribute still applies */ }
+  try { localStorage.setItem('sham.brand', v); } catch { /* storage blocked: the attribute still applies */ }
   if (v === 'current') document.documentElement.removeAttribute('data-brand');
   else document.documentElement.setAttribute('data-brand', v);
 }
 
 /** The design used before /me answers (the last one seen on this browser), so a reload does not flash the default. */
 export function savedBrand(): Brand {
-  try { const v = localStorage.getItem('pmis.brand'); return isBrand(v) ? v : 'current'; } catch { return 'current'; }
+  try { const v = localStorage.getItem('sham.brand'); return isBrand(v) ? v : 'current'; } catch { return 'current'; }
 }
 
 /**

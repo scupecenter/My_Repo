@@ -13,7 +13,7 @@ import { API, TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY, adminApi, loggedIn, makeUser
  * The outbound mail service (owner answer Q167, migration 0055, contract 0.12.3) against a fake SMTP server on the loopback interface. Runs on its own
  * database (TEST_DATABASE_URL_P9M). Nothing here depends on the weekday, the time zone or the collation.
  */
-const fake = new FakeSmtp({ user: 'pmis-relay', pass: 'relay-secret-Pass-1' });
+const fake = new FakeSmtp({ user: 'sham-relay', pass: 'relay-secret-Pass-1' });
 let app: NestExpressApplication;
 let db: PgClient;
 let mailCfg: MailConfig;
@@ -21,10 +21,10 @@ let mailCfg: MailConfig;
 beforeAll(async () => {
   await fake.listen();
   mailCfg = {
-    enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'pmis-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@aljeel.test',
-    fromHeader: 'GSDN Workspace <pmis@aljeel.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
+    enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'sham@aljeel.test',
+    fromHeader: 'GSDN Workspace <sham@aljeel.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'sham.test',
   };
-  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.aljeel.test' });
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://sham.aljeel.test' });
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_P9M });
   await db.connect();
 });
@@ -53,7 +53,7 @@ async function deliveredTo(address: string) {
 }
 
 const BASE_ENV = {
-  NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, PMIS_CONTEXT_KEY: TEST_CONTEXT_KEY,
+  NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
 };
 
 describe('SMTP settings from the environment', () => {
@@ -64,19 +64,19 @@ describe('SMTP settings from the environment', () => {
   });
 
   it('reads host, port, TLS mode, credentials and the sender with its display name', () => {
-    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.aljeel.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'GSDN Workspace <pmis@example.test>', APP_BASE_URL: 'https://pmis.aljeel.local/' });
-    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.aljeel.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@example.test',
-      fromHeader: 'GSDN Workspace <pmis@example.test>', rejectUnauthorized: true });
-    expect(c.appBaseUrl).toBe('https://pmis.aljeel.local');
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465', SMTP_FROM: 'pmis@example.test' }).mail).toMatchObject({ tls: 'tls', port: 465 });
+    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.aljeel.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'GSDN Workspace <sham@example.test>', APP_BASE_URL: 'https://sham.aljeel.local/' });
+    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.aljeel.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'sham@example.test',
+      fromHeader: 'GSDN Workspace <sham@example.test>', rejectUnauthorized: true });
+    expect(c.appBaseUrl).toBe('https://sham.aljeel.local');
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465', SMTP_FROM: 'sham@example.test' }).mail).toMatchObject({ tls: 'tls', port: 465 });
   });
 
   it('refuses a half or unsafe configuration with one readable error', () => {
     expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r' })).toThrow(/SMTP_FROM/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <pmis@example.test>' })).toThrow(/SMTP_FROM/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <sham@example.test>' })).toThrow(/SMTP_FROM/);
   });
 });
 
@@ -86,7 +86,7 @@ describe('the SMTP client', () => {
     expect(enc).toMatch(/^=\?UTF-8\?B\?/);
     expect(() => encodeHeader('a\r\nBcc: someone@example.test')).toThrow(SmtpError);
     const { data } = buildMessage(mailCfg, { to: 'a@example.test', subject: 'Hello', text: 'line 1\n.line 2' });
-    expect(data).toMatch(/^From: "GSDN Workspace" <pmis@aljeel\.test>\r\nTo: <a@example\.test>\r\nSubject: Hello\r\n/);
+    expect(data).toMatch(/^From: "GSDN Workspace" <sham@aljeel\.test>\r\nTo: <a@example\.test>\r\nSubject: Hello\r\n/);
     expect(data).toContain('Content-Transfer-Encoding: base64');
     expect(() => buildMessage(mailCfg, { to: 'a@example.test\r\nBcc: b@example.test', subject: 'x', text: 'y' })).toThrow(SmtpError);
   });
@@ -95,11 +95,11 @@ describe('the SMTP client', () => {
     const r = await smtpSend(mailCfg, { to: 'reader@example.test', subject: 'رسالة اختبار', text: 'سطر أول\n.dot line', kind: 'mail.test' });
     expect(r.messageId).toMatch(/@aljeel\.test$/);
     const got = fake.received.find((x) => x.to.includes('reader@example.test'))!;
-    expect(got.auth).toBe('PLAIN pmis-relay');
-    expect(got.from).toBe('pmis@aljeel.test');
+    expect(got.auth).toBe('PLAIN sham-relay');
+    expect(got.from).toBe('sham@aljeel.test');
     expect(got.subject).toBe('رسالة اختبار');
     expect(got.text).toBe('سطر أول\r\n.dot line');
-    expect(got.headers['x-pmis-kind']).toBe('mail.test');
+    expect(got.headers['x-sham-kind']).toBe('mail.test');
     expect(got.headers['auto-submitted']).toBe('auto-generated');
   });
 
@@ -136,7 +136,7 @@ describe('the SMTP client', () => {
     expect((err as SmtpError).code).toBe(535);
     expect((err as Error).message).toMatch(/^AUTH refused: 535/);
     expect((err as Error).message).not.toContain('wrong-Secret-9');
-    expect((err as Error).message).not.toContain(Buffer.from('\0pmis-relay\0wrong-Secret-9').toString('base64'));
+    expect((err as Error).message).not.toContain(Buffer.from('\0sham-relay\0wrong-Secret-9').toString('base64'));
   });
 });
 
@@ -149,7 +149,7 @@ describe('the queue: sendToUser, the worker, retry and the dead letter', () => {
     const runsBefore = Number((await db.query(`SELECT count(*) FROM job_runs WHERE name = 'mail_send'`)).rows[0].count);
     const got = await deliveredTo(u.email);
     expect(got).toHaveLength(1);
-    expect(got[0]!.text).toBe('Hello. Open https://pmis.aljeel.test/me/profile to see it.');
+    expect(got[0]!.text).toBe('Hello. Open https://sham.aljeel.test/me/profile to see it.');
     expect(got[0]!.headers['message-id']).toBe(`<${id}@aljeel.test>`);
     const row = await outbox(id!);
     expect(row.status).toBe('sent');
@@ -279,7 +279,7 @@ describe('security alerts and notifications by mail', () => {
     const got = (await deliveredTo(admin.email)).filter((m) => m.text.includes(alert.id));
     expect(got).toHaveLength(1);
     expect(got[0]!.subject).toBe('[PMIS] HIGH security alert: The System Admins changed');
-    expect(got[0]!.text).toContain(`https://pmis.aljeel.test/admin/logs/alerts?id=${alert.id}`);
+    expect(got[0]!.text).toContain(`https://sham.aljeel.test/admin/logs/alerts?id=${alert.id}`);
     expect(got[0]!.text).toContain('Rule: admin_set_changed');
     expect(got[0]!.text).not.toContain('do-not-mail');
     const rows = await db.query(`SELECT count(*) FROM mail_outbox WHERE kind = 'security_alert' AND source ->> 'alert_id' = $1`, [alert.id]);
@@ -317,7 +317,7 @@ describe('security alerts and notifications by mail', () => {
       const got = await deliveredTo(u.email);
       expect(got).toHaveLength(1);
       expect(got[0]!.subject).toBe('[PMIS] Task B5 is yours');
-      expect(got[0]!.text).toContain('Open: https://pmis.aljeel.test/tasks/2');
+      expect(got[0]!.text).toContain('Open: https://sham.aljeel.test/tasks/2');
     } finally {
       await setSetting('mail.notification_kinds', []);
     }
@@ -329,7 +329,7 @@ describe('the admin endpoints and the health check', () => {
     const { admin, api } = await adminApi(app, db);
     let st = await api.call('get', '/admin/mail/status');
     expect(st.status).toBe(200);
-    expect(st.body).toMatchObject({ enabled: true, settings: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'GSDN Workspace <pmis@aljeel.test>', auth: true } });
+    expect(st.body).toMatchObject({ enabled: true, settings: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'GSDN Workspace <sham@aljeel.test>', auth: true } });
     expect(JSON.stringify(st.body)).not.toContain('relay-secret');
     expect(['unverified', 'verified', 'failing']).toContain(st.body.state);
     const t = await api.call('post', '/admin/mail/test');

@@ -474,7 +474,7 @@ export class MasterExportService {
   private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string }): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
-    const tmp = join(tmpdir(), `pmis-master-${id}.${pack ? 'zip' : 'xlsx'}`);
+    const tmp = join(tmpdir(), `sham-master-${id}.${pack ? 'zip' : 'xlsx'}`);
     let key: string | null = null;
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
@@ -519,15 +519,15 @@ export class MasterExportService {
    * Exports (the file stays behind the owner's sign-in). Queued in the worker transaction, so a failed export does not claim success. Never throws.
    */
   private async notifyOwner(auth: AuthContext, id: string, name: string, ok: boolean, rows: number, error: string | null): Promise<void> {
-    await this.db.tx.$executeRaw`SAVEPOINT pmis_export_mail`;
+    await this.db.tx.$executeRaw`SAVEPOINT sham_export_mail`;
     try {
       const nm = name.replace(/[\r\n]+/g, ' ').slice(0, 80);
       const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/templates?tab=exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/templates?tab=exports`;
       const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
       await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject: ok ? `GSDN Workspace: export ready, ${nm}` : `GSDN Workspace: export failed, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `export_ready:${id}` });
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_export_mail`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_export_mail`;
     } catch {
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_export_mail`;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_export_mail`;
     }
   }
 
@@ -551,7 +551,7 @@ export class MasterExportService {
       const p = info.get(k) as PartInfo;
       const regs = regionsOf.get(k) ?? null;
       const columns = (await this.columnsOf(auth, p)).map((c) => c.code);
-      const tmp = join(tmpdir(), `pmis-pack-${id}-${k}.xlsx`);
+      const tmp = join(tmpdir(), `sham-pack-${id}-${k}.xlsx`);
       try {
         const wb = workbookWriter(tmp);
         const view: View = { source: k, filters: { site_id: siteId }, columns };

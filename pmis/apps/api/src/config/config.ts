@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { parseEncKey } from '../auth/totp';
 import { MasterKeys, parseMasterKeys } from '../documents/file-crypto';
 import { parseContextKey } from '../db/session-context';
+import { readRenamedEnv } from './deprecated-env';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -16,7 +17,9 @@ const schema = z.object({
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
   // same key in pmis_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
-  PMIS_CONTEXT_KEY: z.string().refine((v) => parseContextKey(v) !== null, 'PMIS_CONTEXT_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)'),
+  // REN-S5: the new name is SHAM_CONTEXT_KEY; PMIS_CONTEXT_KEY is still accepted as a deprecated fallback (see loadConfig) and removed in a later release.
+  SHAM_CONTEXT_KEY: z.string().refine((v) => parseContextKey(v) !== null, 'SHAM_CONTEXT_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)'),
+  PMIS_CONTEXT_KEY: z.string().optional(),
   // Daily job (owner answer Q84). Absent = on, except when NODE_ENV=test.
   JOBS_ENABLED: z.enum(['true', 'false']).optional(),
   // Document storage (ADR 0008). S3-compatible object storage (MinIO on-prem) when all of S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY are set;
@@ -55,7 +58,7 @@ const schema = z.object({
   SMTP_ALLOW_PLAIN_AUTH: z.enum(['true', 'false']).optional(),
   SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   SMTP_HELO_NAME: z.string().optional(),
-  // Base of the links in mails, for example https://pmis.aljeel.local (no trailing slash). Empty: the links stay relative.
+  // Base of the links in mails, for example https://sham.aljeel.local (no trailing slash). Empty: the links stay relative.
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -113,7 +116,7 @@ export interface AppConfig {
   logHmacKey: string;
   /** Raw text of TOTP_ENC_KEY (validated: 32 bytes). */
   totpEncKey: string;
-  /** PMIS_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
+  /** SHAM_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
   contextKey: string;
   /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. */
   jobsEnabled: boolean;
@@ -134,7 +137,7 @@ export interface AppConfig {
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
-/** "GSDN Workspace <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
+/** "GSDN Workspace <sham@example.ly>" or "sham@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
 export function parseFrom(v: string): { address: string; header: string } | null {
   const t = v.trim();
   const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
@@ -161,7 +164,7 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
   const tls = v.SMTP_TLS ?? (v.SMTP_PORT === 465 ? 'tls' : 'starttls');
   const base = {
     host: host ?? '', port: v.SMTP_PORT ?? (tls === 'tls' ? 465 : 587), tls, rejectUnauthorized: v.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
-    caFile: e(v.SMTP_CA_FILE), timeoutMs: v.SMTP_TIMEOUT_MS ?? 15_000, heloName: e(v.SMTP_HELO_NAME) ?? 'pmis.localdomain',
+    caFile: e(v.SMTP_CA_FILE), timeoutMs: v.SMTP_TIMEOUT_MS ?? 15_000, heloName: e(v.SMTP_HELO_NAME) ?? 'sham.localdomain',
   } as const;
   if (!host) return { ...base, enabled: false, fromAddress: '', fromHeader: '' };
   const problems: string[] = [];
@@ -212,7 +215,13 @@ function scanFrom(v: z.infer<typeof schema>): ScanConfig {
 
 /** Reads the settings from the environment only. Throws one readable error listing every problem. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const parsed = schema.safeParse(env);
+  // REN-S5: SHAM_CONTEXT_KEY first, PMIS_CONTEXT_KEY as a deprecated fallback (warns once).
+  const resolved = { ...env };
+  if (resolved.SHAM_CONTEXT_KEY === undefined || resolved.SHAM_CONTEXT_KEY === '') {
+    const old = readRenamedEnv('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY', env);
+    if (old !== undefined) resolved.SHAM_CONTEXT_KEY = old;
+  }
+  const parsed = schema.safeParse(resolved);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  ${i.path.join('.') || '(env)'}: ${i.message}`);
     throw new Error(`Invalid configuration:\n${lines.join('\n')}`);
@@ -227,7 +236,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     cookieSecure: v.COOKIE_SECURE,
     logHmacKey: v.LOG_HMAC_KEY,
     totpEncKey: v.TOTP_ENC_KEY,
-    contextKey: v.PMIS_CONTEXT_KEY.trim(),
+    contextKey: v.SHAM_CONTEXT_KEY.trim(),
     jobsEnabled: v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true',
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),

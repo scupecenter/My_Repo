@@ -2,12 +2,12 @@ import { expect, test } from '@playwright/test';
 import { login, stepUp, signOutViaMenu } from './helpers';
 
 // These specs drive the list grid; the site page opens on the Excel-like row by default (2026-11-08).
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('pmis.site.layout')) localStorage.setItem('pmis.site.layout', '"list"'); }); });
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('sham.site.layout')) localStorage.setItem('sham.site.layout', '"list"'); }); });
 
 
 for (const locale of ['en', 'ar'] as const) {
   test(`site -> edit date -> upload -> submit -> switch account -> approve (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, locale);
+    await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
     await login(page, 'reviewer');
     await page.getByTestId('nav-sites').click();
     await expect(page.getByTestId('page-sites')).toBeVisible();

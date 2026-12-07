@@ -8,7 +8,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
 
-export const COOKIE_NAME = 'pmis_session';
+export const COOKIE_NAME = 'sham_session';
 
 interface LoadedRow {
   id: string;
@@ -112,7 +112,7 @@ export class SessionService {
     return { id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone, status: r.user_status, locale: r.locale, theme: r.theme, uiBrand: r.ui_brand, brand: r.brand };
   }
 
-  /** Real user activity slides the idle window. Timer polling (X-PMIS-Live: 1) never calls this. */
+  /** Real user activity slides the idle window. Timer polling (X-Sham-Live: 1) never calls this. */
   async touch(id: string, screen?: string | null): Promise<void> {
     if (screen) {
       await this.db.client.$executeRaw`UPDATE user_sessions SET last_activity_at = now(), current_screen = ${screen} WHERE id = ${id}::uuid AND revoked_at IS NULL`;

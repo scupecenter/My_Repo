@@ -17,7 +17,7 @@ export interface OutgoingMail {
   to: string;
   subject: string;
   text: string;
-  /** X-PMIS-Kind header (the outbox kind). */
+  /** X-Sham-Kind header (the outbox kind). */
   kind?: string;
   /** Message-ID without the angle brackets; generated when absent. */
   messageId?: string;
@@ -72,7 +72,7 @@ export function buildMessage(cfg: Pick<MailConfig, 'fromHeader' | 'fromAddress'>
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64',
     'Auto-Submitted: auto-generated',
-    ...(m.kind ? [`X-PMIS-Kind: ${m.kind}`] : []),
+    ...(m.kind ? [`X-Sham-Kind: ${m.kind}`] : []),
   ];
   return { data: `${headers.join('\r\n')}\r\n\r\n${body}`, messageId };
 }

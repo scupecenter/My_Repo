@@ -124,7 +124,7 @@ class Template:
         self.path = path
         facts = package_facts(path)
         if facts['macros'] or facts['external_links']:
-            raise Refused(f'{path.name}: a template with macros or external links is not a PMIS template')
+            raise Refused(f'{path.name}: a template with macros or external links is not a Sham PMIS template')
         # not read-only: the file is written back. Links are never kept; no VBA.
         self.wb = openpyxl.load_workbook(path, data_only=False, keep_vba=False, keep_links=False)
         if TPL_SHEET not in self.wb.sheetnames:
@@ -554,7 +554,7 @@ def write_reports(out_dir: Path, base: str, tpl: Template, reg: dict, rep: Repor
 
 # ---------------------------------------------------------------------------------------------------------------------
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description='Fill PMIS-issued register templates from the owner Master workbook.')
+    ap = argparse.ArgumentParser(description='Fill Sham PMIS-issued register templates from the owner Master workbook.')
     ap.add_argument('templates', nargs='+', help='blank templates downloaded from GSDN Workspace (each with its _tpl sheet)')
     ap.add_argument('--master', required=True, help="the owner's Master workbook (.xlsx, values only)")
     ap.add_argument('--out', required=True, help='output folder (filled templates and reports)')

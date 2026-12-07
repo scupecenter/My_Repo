@@ -5808,7 +5808,7 @@
   "scope": {
     "tab": "Scope",
     "rfi_title": "Site RFI",
-    "rfi_pmis": "Workspace (scenario, then flags)",
+    "rfi_sham": "Workspace (scenario, then flags)",
     "rfi_master": "Master formula (comparison only)",
     "rfi_differs": "Differs from the Master",
     "applies": "Applies",

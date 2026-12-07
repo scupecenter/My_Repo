@@ -10,7 +10,7 @@ const CASES = [
 
 for (const c of CASES) {
   test(`my work bulk bar (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/my-work');
     await expect(page.getByTestId('page-my-work')).toBeVisible({ timeout: 20000 });

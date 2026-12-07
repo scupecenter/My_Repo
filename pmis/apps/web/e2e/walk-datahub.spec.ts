@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.skip(!process.env.WALK, 'real stack run only');
 
 async function login(page: Page, locale: 'en' | 'ar') {
-  await page.addInitScript((l) => localStorage.setItem('pmis.locale', l), locale);
+  await page.addInitScript((l) => localStorage.setItem('sham.locale', l), locale);
   await page.goto('/login');
   await page.getByTestId('login-identifier').fill('9001');
   await page.getByTestId('login-password').fill('Walk-Admin-Pass-2026');

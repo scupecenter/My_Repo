@@ -17,7 +17,7 @@ import { DbService } from '../db/db.service';
 import { MailService } from '../mail/mail.service';
 
 /** The cookie that names this browser (random, 32 bytes; only its SHA-256 is stored, next to the account). */
-export const DEVICE_COOKIE = 'pmis_dev';
+export const DEVICE_COOKIE = 'sham_dev';
 const DEVICE_COOKIE_PATH = '/api/v1/auth/local';
 const DEVICE_COOKIE_MS = 400 * 24 * 3_600_000;
 const BYPASS_PER_MINUTE = 10;
@@ -128,7 +128,7 @@ export class NewDeviceService {
     const until = made[0]!.until;
     if (!until) return { kind: 'limited' };
     const minutes = Math.max(1, Math.round((until.getTime() - Date.now()) / 60_000));
-    await this.db.tx.$executeRaw`SAVEPOINT pmis_device_mail`;
+    await this.db.tx.$executeRaw`SAVEPOINT sham_device_mail`;
     let queued = false;
     try {
       const id = await this.mail.sendToUser(userId, {
@@ -138,9 +138,9 @@ export class NewDeviceService {
         sensitive: true,
       });
       queued = id !== null;
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_device_mail`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_device_mail`;
     } catch {
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_device_mail`;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_device_mail`;
     }
     if (!queued) {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT auth_device_mail_failed(${userId}::uuid)`);
@@ -154,12 +154,12 @@ export class NewDeviceService {
    * System Admins. Inside the sign-in transaction, behind its own savepoint: a failure here is logged and never blocks the sign-in.
    */
   async alertMailFailed(userId: string): Promise<void> {
-    await this.db.tx.$executeRaw`SAVEPOINT pmis_device_alert`;
+    await this.db.tx.$executeRaw`SAVEPOINT sham_device_alert`;
     try {
       await this.db.tx.$queryRaw(Prisma.sql`SELECT auth_device_mail_alert(${userId}::uuid)`);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_device_alert`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_device_alert`;
     } catch (e) {
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_device_alert`;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_device_alert`;
       this.log.warn(`new-device mail alert failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
     }
   }

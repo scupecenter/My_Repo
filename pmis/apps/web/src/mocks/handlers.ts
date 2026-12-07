@@ -9,7 +9,7 @@ const B = API_BASE;
 const pending = new Map<string, string | null>(); // OIDC state -> matched registry email, kept server-side only
 
 export const problem = (status: number, code: string, title: string, extra: Partial<Problem> = {}) =>
-  new HttpResponse(JSON.stringify({ type: `https://pmis.aljeel.internal/problems/${code}`, title, status, code, request_id: 'mock', ...extra }), {
+  new HttpResponse(JSON.stringify({ type: `https://sham.aljeel.internal/problems/${code}`, title, status, code, request_id: 'mock', ...extra }), {
     status, headers: { 'Content-Type': 'application/problem+json' },
   });
 export const page = <T,>(items: T[]) => HttpResponse.json({ items, page: { limit: 50, next_cursor: null, total: items.length } });

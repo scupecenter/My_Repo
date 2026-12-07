@@ -4,7 +4,7 @@ import { login } from './helpers';
 // UX-2: Inbox triage and its options in Settings > Screens > Interface. EN and AR. Read only here: nothing is saved.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`inbox triage (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/inbox');
     await expect(page.getByTestId('inbox-select-all')).toBeVisible();

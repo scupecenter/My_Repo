@@ -1,3 +1,4 @@
+import { readRenamedEnv } from '../config/deprecated-env';
 import { inflateRawSync } from 'node:zlib';
 import { strFromU8, strToU8, zipSync } from 'fflate';
 
@@ -23,10 +24,11 @@ interface Entry {
 }
 
 const MAX_ENTRIES = 500;
-/** The default budget of the unzipped workbook; PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES (set by the installer from the server's env file) can raise it. */
+/** The default budget of the unzipped workbook; SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES (set by the installer from the server's env file) can raise it. */
 export const MAX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024;
 export const maxUncompressedBytes = (): number => {
-  const v = Number(process.env.PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES);
+  const raw = readRenamedEnv('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES');
+  const v = raw === undefined ? NaN : Number(raw);
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : MAX_UNCOMPRESSED_BYTES;
 };
 const MAX_RATIO = 200;

@@ -20,10 +20,10 @@ set -euo pipefail
 AUTO=0; [[ ${1-} == --update ]] && AUTO=1
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PMIS_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-MIGRATIONS_DIR="$PMIS_DIR/apps/api/prisma/migrations"
-API_SRC="$PMIS_DIR/apps/api"
-WEB_DIR="$PMIS_DIR/apps/web"
+SHAM_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+MIGRATIONS_DIR="$SHAM_DIR/apps/api/prisma/migrations"
+API_SRC="$SHAM_DIR/apps/api"
+WEB_DIR="$SHAM_DIR/apps/web"
 API_ROOT=/opt/gsdn-pmis/api
 WEB_ROOT=/var/www/gsdn-pmis
 CONF_DIR=/etc/gsdn-pmis
@@ -172,7 +172,7 @@ le_renewal_hook() {
 [[ $EUID -eq 0 ]] || die "Run as root: sudo bash $0"
 [[ -r /etc/os-release ]] && . /etc/os-release
 [[ ${ID:-} == ubuntu ]] || die "This script supports Ubuntu only (found: ${PRETTY_NAME:-unknown})."
-[[ -d $MIGRATIONS_DIR && -f $WEB_DIR/package.json ]] || die "Run it from inside the repository checkout ($PMIS_DIR looks wrong)."
+[[ -d $MIGRATIONS_DIR && -f $WEB_DIR/package.json ]] || die "Run it from inside the repository checkout ($SHAM_DIR looks wrong)."
 [[ -f $API_SRC/package.json ]] || die "The API code ($API_SRC) is not in this checkout yet. Nothing was changed; run git pull later and try again."
 command -v openssl >/dev/null || apt-get install -y -qq openssl
 
@@ -226,7 +226,7 @@ UPGRADE=0; [[ -n $PREV_DB_NAME ]] && UPGRADE=1
 cat <<EOF
 
 GSDN Workspace installer
-Repository: $PMIS_DIR
+Repository: $SHAM_DIR
 Ubuntu:     $PRETTY_NAME
 Mode:       $( (( UPGRADE )) && echo "upgrade of the existing installation (previous answers are the defaults)" || echo "new installation" )
 
@@ -236,7 +236,7 @@ EOF
 # ---------------------------------------------------------------- questions
 say "1/6 Server address"
 DEFAULT_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
-echo "Enter the domain name if you have one (for example pmis.example.ly), or the server IP."
+echo "Enter the domain name if you have one (for example sham.example.ly), or the server IP."
 ask SERVER_NAME "Domain or IP" "${PREV_SERVER_NAME:-$DEFAULT_IP}"
 if [[ $SERVER_NAME =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then IS_IP=1; else IS_IP=0; fi
 ask HTTPS_PORT "HTTPS port" "${PREV_HTTPS_PORT:-443}"
@@ -256,7 +256,7 @@ echo "  3) Self-signed    (you must then install the certificate as trusted on e
 echo "  4) A Let's Encrypt certificate already on this server, used in place (no copy: certbot renewals reach GSDN Workspace)"
 if (( HAVE_CERT )); then DEF_TLS=0; elif [[ $PREV_TLS_MODE == le-existing ]]; then DEF_TLS=4; elif (( IS_IP )); then DEF_TLS=3; else DEF_TLS=1; fi
 # Non-interactive: TLS_MODE=0..4 (or le-existing) skips this question. Option 4 also needs TLS_LE_NAME=<name>.
-# Example: sudo env TLS_MODE=le-existing TLS_LE_NAME=pmis.example.ly bash pmis/tools/install/install-ubuntu.sh
+# Example: sudo env TLS_MODE=le-existing TLS_LE_NAME=sham.example.ly bash pmis/tools/install/install-ubuntu.sh
 NONINT_TLS=0
 if [[ -n ${TLS_MODE:-} ]]; then
   NONINT_TLS=1
@@ -295,7 +295,7 @@ elif [[ $TLS_MODE == 0 && $PREV_TLS_MODE == le-existing ]]; then
 fi
 
 say "3/6 Database (PostgreSQL 16, listens on localhost only)"
-# Other PostgreSQL clusters on this server are left alone; PMIS gets its own 16/main cluster.
+# Other PostgreSQL clusters on this server are left alone; Sham gets its own 16/main cluster.
 PG16_PORT=$(awk '/^port *=/ {print $3}' /etc/postgresql/16/main/postgresql.conf 2>/dev/null || true)
 if command -v pg_lsclusters >/dev/null && pg_lsclusters -h 2>/dev/null | grep -q .; then
   echo "PostgreSQL clusters already on this server (only 16/main is used by GSDN Workspace):"
@@ -495,7 +495,7 @@ done
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
 LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
 printf 'ALTER DATABASE "%s" SET gsdn.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
-psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
+psql_su -d "$DB_NAME" < "$SHAM_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in pmis.env);
@@ -507,8 +507,8 @@ printf 'SELECT app_ctx_key_install(%s);\n' "$(sql_lit "$PMIS_CONTEXT_KEY")" | ps
 echo "   Session context key loaded into the database (kept in $CONF_DIR/pmis.env)."
 # Deployment log (migration 0045, GET /admin/deployments): version, git commit, the migrations of this run, who and where. update.sh runs this script too.
 if [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pg_proc WHERE proname = 'log_deployment'") == 1 ]]; then
-  DEPLOY_VERSION=$(sed -n 's/^  version: *//p' "$PMIS_DIR/contracts/openapi.yaml" | head -1)
-  DEPLOY_SHA=$(git -C "$PMIS_DIR" rev-parse HEAD 2>/dev/null || true)
+  DEPLOY_VERSION=$(sed -n 's/^  version: *//p' "$SHAM_DIR/contracts/openapi.yaml" | head -1)
+  DEPLOY_SHA=$(git -C "$SHAM_DIR" rev-parse HEAD 2>/dev/null || true)
   [[ $DEPLOY_SHA =~ ^[0-9a-f]{7,40}$ ]] || DEPLOY_SHA=""
   DEPLOY_MIGRATIONS="{$(IFS=,; echo "${APPLIED_NAMES[*]}")}"
   printf 'SELECT log_deployment(%s, nullif(%s, %s), %s::text[], %s, %s);\n' "$(sql_lit "${DEPLOY_VERSION:-unknown}")" "$(sql_lit "$DEPLOY_SHA")" "''" \
@@ -638,10 +638,10 @@ LOG_HMAC_KEY=${PREV_LOG_HMAC_KEY:-$(openssl rand -hex 32)}
 # Two-factor secrets are encrypted with this key (32 bytes). An update keeps the existing one and creates it for an installation that lacks it. Never regenerate a key that is in use: every enrolled user would have to enrol again.
 TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
 # Stored files are encrypted with this key (32 bytes, ADR 0008 amendment). Kept on update; never regenerate a key in use (the stored files
-# could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits (PMIS_IMPORT_*) are kept
+# could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits (SHAM_IMPORT_*, PMIS_IMPORT_* as a deprecated fallback) are kept
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
-KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/pmis.env" || true )
+KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/pmis.env" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
@@ -737,24 +737,24 @@ if (( NEED_ADMIN )); then
   unset ADMIN_PASSWORD ADMIN_HASH
   echo "Created. Sign in with $ADMIN_EMAIL${ADMIN_EMP:+ or $ADMIN_EMP} and the password you typed."
   echo "Two-factor (TOTP) is off for this account. Nobody turns it on or off for themselves: create a second System Admin, who can turn it on for you in Users & Roles."
-  echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $PMIS_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
+  echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $SHAM_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
 fi
 
 # ---------------------------------------------------------------- optional: virus scan and backup of the stored files (owner answer Q134)
 # Each step asks once; an update keeps the answer (the settings it wrote stay in pmis.env and backup.env).
 # Owner answer Q195 (2026-11-04): the virus scan is ON by default on a production install, without a question. It is skipped only when the owner
-# says so: PMIS_VIRUS_SCAN=off on the command line, or MALWARE_SCAN=off already in pmis.env (an earlier explicit choice, kept on every update).
+# says so: SHAM_VIRUS_SCAN=off on the command line (PMIS_VIRUS_SCAN=off still works as a deprecated fallback), or MALWARE_SCAN=off already in pmis.env (an earlier explicit choice, kept on every update).
 if grep -q '^MALWARE_SCAN=clamd' "$CONF_DIR/pmis.env"; then CLAM_ON=1
-elif [[ ${PMIS_VIRUS_SCAN-} == off ]] || grep -q '^MALWARE_SCAN=off' "$CONF_DIR/pmis.env"; then
+elif [[ ${SHAM_VIRUS_SCAN:-${PMIS_VIRUS_SCAN-}} == off ]] || grep -q '^MALWARE_SCAN=off' "$CONF_DIR/pmis.env"; then
   CLAM_ON=0
   grep -q '^MALWARE_SCAN=' "$CONF_DIR/pmis.env" || echo 'MALWARE_SCAN=off' >> "$CONF_DIR/pmis.env"
-  echo "Virus scan of uploads: OFF by the owner's choice (PMIS_VIRUS_SCAN=off). Not recommended for production."
+  echo "Virus scan of uploads: OFF by the owner's choice (SHAM_VIRUS_SCAN=off). Not recommended for production."
 else CLAM_ON=1; fi
-if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$PMIS_DIR/tools/install/install-clamav.sh"; fi
+if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$SHAM_DIR/tools/install/install-clamav.sh"; fi
 if [[ -r $CONF_DIR/backup.env ]]; then BACKUP_ON=1; elif (( AUTO )); then BACKUP_ON=0; elif ask_yes "Back up the stored files every night with restic (encrypted, 14 daily, 8 weekly, 12 monthly)?"; then BACKUP_ON=1; else BACKUP_ON=0; fi
-if (( BACKUP_ON )); then say "Setting up the nightly backup of the stored files"; bash "$PMIS_DIR/tools/install/install-file-backup.sh"; fi
+if (( BACKUP_ON )); then say "Setting up the nightly backup of the stored files"; bash "$SHAM_DIR/tools/install/install-file-backup.sh"; fi
 if [[ -r /etc/pgbackrest/db-backup.env ]]; then DBBACKUP_ON=1; elif (( AUTO )); then DBBACKUP_ON=0; elif ask_yes "Back up the database with pgBackRest (point-in-time restore, WAL every 5 minutes, encrypted, a copy in another building)?"; then DBBACKUP_ON=1; else DBBACKUP_ON=0; fi
-if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; bash "$PMIS_DIR/tools/install/install-db-backup.sh"; fi
+if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; bash "$SHAM_DIR/tools/install/install-db-backup.sh"; fi
 
 # ---------------------------------------------------------------- web app
 say "Building the web app"

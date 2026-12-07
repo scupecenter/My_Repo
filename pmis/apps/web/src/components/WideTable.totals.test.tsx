@@ -68,7 +68,7 @@ describe('wide table totals row (display extra totals_row)', () => {
     renderWide();
     fireEvent.change(screen.getByTestId('wide-totals-fn-qty'), { target: { value: 'avg' } });
     expect(screen.getByTestId('wide-totals-value-qty').textContent).toBe('3');
-    expect(localStorage.getItem('pmis.totals.test-wide.qty')).toBe('"avg"');
+    expect(localStorage.getItem('sham.totals.test-wide.qty')).toBe('"avg"');
     fireEvent.change(screen.getByTestId('wide-totals-fn-price'), { target: { value: 'count' } });
     expect(screen.getByTestId('wide-totals-value-price').textContent).toBe('1');
   });

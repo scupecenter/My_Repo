@@ -6,7 +6,7 @@ import { ProblemException, problemTitle, ErrorCode } from './problem';
 import { redactPathForLog, redactString } from './redact';
 import { SyslogService } from '../auth/syslog.service';
 
-const PROBLEM_BASE = 'https://pmis.aljeel.internal/problems/';
+const PROBLEM_BASE = 'https://sham.aljeel.internal/problems/';
 
 interface BodyParserError { status?: number; statusCode?: number; type?: string }
 

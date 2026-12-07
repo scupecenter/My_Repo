@@ -15,7 +15,7 @@ const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /><
 const DEFS: ColDef[] = [{ id: 'code', w: 80, pinned: true }, { id: 'a', w: 100 }, { id: 'b', w: 100 }, { id: 'c', w: 100, off: true }, { id: 'sec', w: 100, forbidden: true }];
 
 // The grid tests drive the list layout; the site page now opens on the Excel-like row by default (2026-11-08).
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('pmis.site.layout', '"list"'); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sham.site.layout', '"list"'); });
 
 describe('column prefs (pure)', () => {
   it('keeps the pinned column first, drops forbidden and unknown ids, and appends new columns', () => {
@@ -60,7 +60,7 @@ describe('Sites list: prefs, chips, selection', () => {
     await screen.findByTestId('sites-list');
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
     const heads = screen.getAllByRole('columnheader').map((h) => h.getAttribute('data-col')).filter(Boolean);
-    const stored = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('pmis.table.sites.'))!)!);
+    const stored = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('sham.table.sites.'))!)!);
     expect(stored.order.indexOf('region')).toBeGreaterThan(stored.order.indexOf('scenario')); // region moved past the hidden scenario and survived the reload
     expect(heads.indexOf('region')).toBeGreaterThan(heads.indexOf('code'));
     await u.click(screen.getByTestId('cols-menu'));

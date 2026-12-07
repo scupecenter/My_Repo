@@ -6,7 +6,7 @@ const TABS: Array<[string, string]> = [['documents', 'docs-table'], ['snags', 's
 
 for (const locale of ['en', 'ar'] as const) {
   test(`site lower tabs use the table standard (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, locale);
+    await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
     await login(page, 'reviewer');
     await page.getByTestId('nav-sites').click();
     await page.getByTestId('site-row-TR101').click();

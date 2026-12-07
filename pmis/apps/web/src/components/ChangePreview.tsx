@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { setChangePreviewHandler } from '@/api/client';
 import { showValue, type Change } from '@/lib/changeDiff';
 
-export const PREVIEW_KEY = 'pmis.settingsPreview';
+export const PREVIEW_KEY = 'sham.settingsPreview';
 /** Personal, per browser: on unless switched off in Settings. */
 export const previewOn = (): boolean => localStorage.getItem(PREVIEW_KEY) !== 'off';
 const MAX_ROWS = 40;

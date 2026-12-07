@@ -19,9 +19,9 @@ describe('dashboard screen settings (DB-P16)', () => {
   });
   it('clears only the dash.* keys of this browser', () => {
     localStorage.clear();
-    localStorage.setItem('dash.filtersSticky', 'true'); localStorage.setItem('dash.defaultFilter.u1', '{}'); localStorage.setItem('pmis.locale', 'en');
+    localStorage.setItem('dash.filtersSticky', 'true'); localStorage.setItem('dash.defaultFilter.u1', '{}'); localStorage.setItem('sham.locale', 'en');
     expect(dashBrowserKeys().sort()).toEqual(['dash.defaultFilter.u1', 'dash.filtersSticky']);
     expect(clearDashBrowserKeys()).toBe(2);
-    expect(localStorage.getItem('pmis.locale')).toBe('en');
+    expect(localStorage.getItem('sham.locale')).toBe('en');
   });
 });

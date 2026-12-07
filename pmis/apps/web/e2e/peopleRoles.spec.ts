@@ -4,7 +4,7 @@ import { login, withStepUp } from './helpers';
 // Users & Roles tabs for assignments and permission profiles, in both languages and both themes (RTL needs no special cases).
 for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
   test(`assignments and profiles tabs ${locale} ${theme}`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-admin.users').click();
     await page.getByTestId('people-tab-users').click();

@@ -481,12 +481,12 @@ export class UsersService {
    */
   private async mailMfa(email: string, granted: boolean, until: Date | null, notificationId: string | null, actor: string): Promise<void> {
     const m = MFA_MAIL(granted, until);
-    await this.db.tx.$executeRaw`SAVEPOINT pmis_mfa_mail`;
+    await this.db.tx.$executeRaw`SAVEPOINT sham_mfa_mail`;
     try {
       await this.mailer.sendToAddress(email, { kind: `identity.${m.category}`, subject: m.subject, text: m.text, dedupKey: notificationId ? `notification:${notificationId}` : undefined });
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_mfa_mail`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_mfa_mail`;
     } catch (e) {
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_mfa_mail`;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_mfa_mail`;
       await this.syslog.write('warn', 'mail_send_failed', { category: m.category, error: e instanceof Error ? e.message.split('\n')[0] : 'unknown' }, actor);
     }
   }

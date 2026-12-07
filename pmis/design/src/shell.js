@@ -7,11 +7,11 @@ function allowed(name,args){const u=me();if(!u)return false;
  if(ADMIN_ONLY.includes(name))return isAdmin(u);if(name==='audit')return isAdmin(u)||PERMS.indexOf(u.perm)>=3;
  if(name==='approvals')return PERMS.indexOf(u.perm)>=2||isAdmin(u);if(name==='upload')return PERMS.indexOf(u.perm)>=1||isAdmin(u);
  if(name==='register')return u.modules==='all'||u.modules.includes('Registers');return true}
-function setLang(l){S.lang=l;store.set('pmis.lang',l);applyLang();render();renderDrawer()}
+function setLang(l){S.lang=l;store.set('sham.lang',l);applyLang();render();renderDrawer()}
 function applyLang(){document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr'}
-function setTheme(th){S.theme=th;store.set('pmis.theme',th);document.documentElement.dataset.theme=th==='dark'?'dark':'light';render()}
-function signIn(id){S.uid=id;try{sessionStorage.setItem('pmis.uid',id)}catch(e){}const u=me();audit('Signed in','Session','Microsoft 365 + employee ID');go(u.status==='Pending'?'pending':'my-work')}
-function signOut(){S.uid=null;S.drawer=null;S.rg=null;renderRg();try{sessionStorage.removeItem('pmis.uid')}catch(e){}closeModal();location.hash='#/login';render()}
+function setTheme(th){S.theme=th;store.set('sham.theme',th);document.documentElement.dataset.theme=th==='dark'?'dark':'light';render()}
+function signIn(id){S.uid=id;try{sessionStorage.setItem('sham.uid',id)}catch(e){}const u=me();audit('Signed in','Session','Microsoft 365 + employee ID');go(u.status==='Pending'?'pending':'my-work')}
+function signOut(){S.uid=null;S.drawer=null;S.rg=null;renderRg();try{sessionStorage.removeItem('sham.uid')}catch(e){}closeModal();location.hash='#/login';render()}
 const brand=()=>`<div class="brand"><span class="mk" aria-hidden="true">G</span><span>GSDN Workspace</span></div>`;
 function navHtml(r){const u=me(),inb=PERMS.indexOf(u.perm)>=2||isAdmin(u)?inbox(u).length:0;
  const a=(k,href,icn,lbl,bdg)=>`<a href="#/${href}" class="${r.name===k||r.name+'/'+r.args[0]===href?'on':''}" ${r.name===k?'aria-current="page"':''}>${ic(icn)}<span class="lb">${t(lbl)}</span>${bdg?`<span class="bdg">${bdg}</span>`:''}</a>`;

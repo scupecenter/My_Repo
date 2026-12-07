@@ -76,7 +76,7 @@ describe('who may read and write', () => {
     expect((await outsider.api.call('post', SETS, { code: 'project_status', reason: 'try it' })).status).toBe(403);
     expect((await viewer.api.call('post', `${SETS}/${ps.id}/preview`)).status).toBe(403);
     expect((await viewer.api.call('post', `${SETS}/${ps.id}/publish`, { effective_date: await today(), reason: 'try it' }, { 'If-Match': '*' })).status).toBe(403);
-    expect((await admin.api.raw('get', SETS).set('Cookie', 'pmis_session=bad')).status).toBe(401);
+    expect((await admin.api.raw('get', SETS).set('Cookie', 'sham_session=bad')).status).toBe(401);
   });
 
   it('the application role cannot write the weight tables or the snapshot tables directly', async () => {

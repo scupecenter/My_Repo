@@ -39,7 +39,7 @@ export class DbService implements OnModuleDestroy {
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     const key = parseContextKey(config.contextKey);
-    if (!key) throw new Error('PMIS_CONTEXT_KEY is missing or not 64 hex characters');
+    if (!key) throw new Error('SHAM_CONTEXT_KEY is missing or not 64 hex characters');
     setContextKey(key);
     // Prisma 7: the connection goes through a driver adapter. The pool size is
     // the pg Pool `max` (withPoolSize still appends `connection_limit` to the

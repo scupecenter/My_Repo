@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>حاسبة سعة البنية التحتية — PMIS</title>
+<title>حاسبة سعة البنية التحتية — Sham PMIS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
 <style>
@@ -585,7 +585,7 @@ $('langBtn').onclick=function(){lang=lang==='ar'?'en':'ar';buildStatic();render(
 $('themeBtn').onclick=function(){var dark=theme?theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;theme=dark?'light':'dark';applyTheme();writeHash();};
 $('bCopy').onclick=function(){copyText(summaryText());};
 $('bCsv').onclick=function(){
- var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csvText()],{type:'text/csv;charset=utf-8'}));a.download='pmis-capacity-sizing.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+ var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csvText()],{type:'text/csv;charset=utf-8'}));a.download='sham-capacity-sizing.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
 };
 $('bScen').onclick=function(){
  var name=(HDR.scen||'').trim()||('Scenario '+(scen.length+1)),i=scen.map(function(x){return x.name;}).indexOf(name);

@@ -153,7 +153,7 @@ const mfaOn=id=>{const m=MFAX[id];return !!m&&(!m.until||m.until>=TODAY)};
 const mfaPill=id=>mfaOn(id)?`<span class="pill p-acc mfax">${ic('shield')}${t('MFA exempt')}</span>`:'';
 const canMfa=u=>!!u&&(isAdmin(u)||(delegateOf(u)&&delegateOf(u).rights.includes('MFA exemption')));
 function mfaBox(u){const m=MFAX[u.id],on=mfaOn(u.id),mine=canMfa(me()),self=u.id===S.uid;
- return`<div class="card" style="padding:10px;margin:12px 0;background:var(--card2)"><div class="row wrap"><b>${ic('shield')} ${t('PMIS MFA requirement')}</b>${on?mfaPill(u.id):`<span class="pill p-done">${t('Required')}</span>`}<div class="sp"></div>${on&&mine?`<button class="btn sm" data-act="mfaclear" data-a="${u.id}" ${self?'disabled':''}>${t('Clear exemption')}</button>`:''}${!on&&mine?`<button class="btn sm" data-act="mfaset" data-a="${u.id}" ${self?'disabled':''}>${t('Set exemption…')}</button>`:''}</div>
+ return`<div class="card" style="padding:10px;margin:12px 0;background:var(--card2)"><div class="row wrap"><b>${ic('shield')} ${t('Sham MFA requirement')}</b>${on?mfaPill(u.id):`<span class="pill p-done">${t('Required')}</span>`}<div class="sp"></div>${on&&mine?`<button class="btn sm" data-act="mfaclear" data-a="${u.id}" ${self?'disabled':''}>${t('Clear exemption')}</button>`:''}${!on&&mine?`<button class="btn sm" data-act="mfaset" data-a="${u.id}" ${self?'disabled':''}>${t('Set exemption…')}</button>`:''}</div>
  ${on?`<div class="hint" style="margin-top:6px">${m.until?t('Until {d}',{d:m.until}):t('Until revoked')} · ${esc(m.reason)} · ${esc((U2[m.by]||{}).name||'')} ${m.at}</div>`:m&&m.until&&!on?`<div class="hint" style="margin-top:6px">${t('Expired on {d}',{d:m.until})}</div>`:''}
  ${self&&mine?`<div class="hint" style="margin-top:6px">${t('Nobody can exempt themselves.')}</div>`:''}${mine?'':`<div class="hint" style="margin-top:6px">${t('Only a System Admin, or a delegate with this right, can change it.')}</div>`}</div>`}
 /* ================= workflow: freeze window (B9), added tasks (B8), idle alert ================= */
@@ -353,4 +353,4 @@ Object.assign(CH,{
  rgf:el=>{const{k,id}=S.rg||{};if(!k)return;const r=rgFind(k,id);rgCollect(k,r);const sc=$('#rgscore');if(sc)sc.textContent=t('Score')+' '+rgScore(r)},
  wacount:el=>{$('#wa-w').hidden=!el.checked;const c=$('#wa-cl');if(c)c.hidden=!el.checked}});
 document.addEventListener('submit',e=>{if(e.target.dataset.form==='absadd'){e.preventDefault();ACT.absadd()}});
-Object.assign(window.PMIS,{HOL,CAL,ABS,MFAX,FREEZE,DLP,FORMS,RGD,RG,REGI,ADDED,staffLookup,canSee,isOff,wd,absent,openRowsOf,renderRg,setIdle:v=>IDLE_DAYS=v,idle:()=>IDLE_DAYS});
+Object.assign(window.Sham,{HOL,CAL,ABS,MFAX,FREEZE,DLP,FORMS,RGD,RG,REGI,ADDED,staffLookup,canSee,isOff,wd,absent,openRowsOf,renderRg,setIdle:v=>IDLE_DAYS=v,idle:()=>IDLE_DAYS});

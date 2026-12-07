@@ -18,7 +18,7 @@ export interface RequestOptions {
   /** Resource version; sent as `If-Match: "<version>"`. */
   version?: number;
   idempotencyKey?: string;
-  /** Extra request headers, for example `X-PMIS-Live: 1` on timer-driven polling. */
+  /** Extra request headers, for example `X-Sham-Live: 1` on timer-driven polling. */
   headers?: Record<string, string>;
   signal?: AbortSignal;
   /** Called with the response headers of a successful call (for example to read the ETag). */

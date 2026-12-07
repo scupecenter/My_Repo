@@ -32,7 +32,7 @@ export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
 export type Prefs = { order: string[]; hidden: string[]; width: Record<string, number>; density?: Density; display?: Partial<DisplayOpts>; /** the person turned the frozen first columns off (Display menu): they scroll, move and hide like the others */ unpinned?: boolean; /** the person's own conditional formatting rules (decision 2026-11-28) */ rules?: FormatRule[] };
 
 export const EMPTY_PREFS: Prefs = { order: [], hidden: [], width: {} };
-export const prefsKey = (screen: string, user: string) => `pmis.table.${screen}.${user}`;
+export const prefsKey = (screen: string, user: string) => `sham.table.${screen}.${user}`;
 
 /** Merge stored prefs with the current column list: unknown ids are dropped, new ones appended, forbidden ones removed. */
 export function reconcile(p: Prefs, defs: ColDef[]): Prefs {
