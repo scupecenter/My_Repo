@@ -468,8 +468,8 @@ fi
 
 say "Applying migrations"
 # Applied migrations are recorded in <tracking schema>.migrations (outside the public schema, so the app role cannot see it).
-# The tracking schema is sham_admin once migration 8854 has renamed it, and pmis_admin before that (older installations, fresh databases).
-# It is looked up again for every migration, because 8854 renames the schema in the middle of a run. A schema is only created when neither exists.
+# The tracking schema is sham_admin when it exists, else pmis_admin.
+# It is looked up again for every migration, because the schema in use may differ after a migration runs. A schema is only created when neither exists.
 track_schema() {
   if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regclass('sham_admin.migrations') IS NOT NULL") == t ]]; then echo sham_admin; else echo pmis_admin; fi
 }
@@ -493,8 +493,8 @@ for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   n=$(basename "$d")
   [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM $(track_schema).migrations WHERE name = '$n'") == 1 ]] && continue
   echo "   $n"
-  # Each migration and its record commit together, or neither does. The record goes to whichever tracking schema exists after the migration ran
-  # (8854 renames pmis_admin to sham_admin), so the insert is built at run time instead of naming a schema that may just have been renamed.
+  # Each migration and its record commit together, or neither does. The record goes to whichever tracking schema exists after the migration ran,
+  # so the insert is built at run time instead of naming a fixed schema.
   { echo "BEGIN;"; cat "$d/migration.sql"; echo
     echo "DO \$rec\$ BEGIN EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END, '$n'); END \$rec\$;"
     echo "COMMIT;"; } \
