@@ -155,6 +155,22 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-contractor-watch">
+        <div>
+          <h2 className="font-bold">{t('ui.cw_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.cw_note')}</p>
+        </div>
+        {([['enabled', 'cw_enabled'], ['include_expiring', 'cw_expiring'], ['include_missing', 'cw_missing'], ['show_ok', 'cw_show_ok']] as const).map(([k, label]) => (
+          <label key={k} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid={`ui-cw-${k}`} checked={v.contractor_watch?.[k] !== false && (k !== 'show_ok' || v.contractor_watch?.show_ok === true)} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, [k]: e.target.checked })} />{t(`ui.${label}`)}</label>
+        ))}
+        <label className="block text-sm font-semibold">{t('ui.cw_min_score')}
+          <input type="number" min={0} max={100} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cw-min-score" value={v.contractor_watch?.min_score ?? 60} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, min_score: Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))) })} />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.cw_min_late')}
+          <input type="number" min={0} max={1000} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cw-min-late" value={v.contractor_watch?.min_late_tasks ?? 3} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, min_late_tasks: Math.min(1000, Math.max(0, Math.round(Number(e.target.value) || 0))) })} />
+        </label>
+        <FieldErr errs={errs} path="/sections/contractor_watch" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-triage">
         <div>
           <h2 className="font-bold">{t('ui.triage_title')}</h2>
