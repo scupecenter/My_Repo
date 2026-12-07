@@ -308,6 +308,8 @@ info:
     - 0.15.583 (2026-11-28): login card display settings (migration 0658). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields `show_remember`, `show_language_switch`, `show_theme_switch`, `show_help` and a welcome title and subtitle in English and Arabic; a PUT body without them keeps the stored values. No authentication, limit, session or permission change.
     - 0.15.824 (2026-11-28): site-complexity weighting of the Project Status figures (review item B9; migration 0593, mirror `db/sql/592_site_complexity_weighting.sql`). Additive. Each site carries a derived coefficient: its share of the weight in force (the weights of the items that have at least one applicable task on the site) against the project average, clamped to [0.25, 4]; a complex site counts more and a light one less in every cross-site figure (project, region, cluster, filter), while a site's own row is unchanged. `DashboardProjectStatus.site_complexity_weighting` says whether the weighting is on; the setting `dashboard.site_complexity_weighting` (default true) turns it off and restores the previous unweighted figures exactly. Saved snapshots keep the coefficients of their date. No new path, no manual entry: the coefficient is derived from the applicability and weights already in force.
     - 0.15.590 (2026-11-28): conditional formatting rules per view (decision 2026-11-28; migration 0670, mirror `db/sql/669_view_format_rules.sql`). Additive. `SavedViewColumns.rules` (at most 20) keeps the person's rules of a view: a condition on one column (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `contains`, `empty`, `notempty`, `days_past`, `days_ahead`) and a tone (`red`, `amber`, `green`, `blue`, `grey`) for the cell or the whole row. Display only. `sv_strip` removes a rule on a column the reader may not see (a hidden register field) and counts it in `stripped_columns`, like the hidden columns of `order`, `hidden` and `width`. No new table, path, permission, role or visibility change.
+    - 0.15.855 (2026-11-28): the link health panel (L3; migration 0855, mirror `db/sql/855_link_health.sql`). Additive, read only. New `GET /registers/links/health` (`getRegisterLinkHealth`, System Admin, the database refuses anyone else with 403): per active declared link the records (`rows`), those with a value (`with_value`), the dangling ids (`orphan_rows`, same rule as 0.15.512), the records with no value (`empty_rows`) and up to 20 example records of each kind (`orphans`, `empties`). Nothing is changed by the call; a record is fixed through its own form. No table, grant, role or permission change.
+    - 0.15.857 (2026-11-28): auto-fill of derived fields from a linked record (L1, the reverse direction of automation 9; migration 0857, mirror `db/sql/857_link_derive.sql`). Additive. (1) `GET /settings/register-link-derive` (`getLinkDerive`, any signed-in user) and `PUT /settings/register-link-derive` (`setLinkDerive`, `admin.settings` edit for all regions, reason, If-Match, audited as `link_derive_update` with before and after): the new setting `registers.link_derive`, rules `{register_key, field, from_field, to_field, enabled}`; each rule names an active declared link, a field of the linked register and a field of this register of the same type that is not the link (422 `invalid_link`, `invalid`, `type_mismatch`), at most 100; a rule is switched off, never removed. (2) `GET /registers/{key}/link-derive/{field}?entity_id=` (`getRegisterLinkDerive`): the values (`fills`) of the picked record for the enabled rules of the link, under the caller's own register rights. Nothing is saved by the call; the web form fills only fields that are still empty. No new table, grant, role or permission change.
     - 0.15.730 (2026-11-28): guest access, part of the security section (migration 0872, mirror `db/sql/872_guest_access.sql`). Additive and off by default: nothing changes until a System Admin turns it on. A guest is a local account that only views the regions and modules chosen for it, until an end date; it is an ordinary user with the role GUEST and the profile guest_view, kept that way by database guards. New paths `GET`/`PUT /settings/guest-access`, `GET`/`POST /guests`, `POST /guests/{user_id}/expiry`, `POST /guests/{user_id}/end`; new error code `guest_read_only` (403: a guest session called a route outside its read-only list). No existing permission, role or default changes.
     - 0.15.882 (2026-11-29): F5, a Quality inspection can only name a snag of its own site (migration 0882, mirror `db/sql/882_quality_snag_site.sql`). No endpoint or schema change. A save of a Quality inspection that names a snag of another site answers 422 `validation_failed` on `/snag_id` (`snag_other_site`); rows that already disagree are left as they are. No grant, role, permission or default change.
     - 0.15.859 (2026-11-29): the relations map of a site (L8; migration 0859, mirror `db/sql/859_site_relations_map.sql`). Additive, read only. New `GET /registers/site-relations/{site_id}` (`getSiteRelations`): `nodes` (the enabled site registers with records the caller can see, with the count and whether they take part in a declared link) and `edges` (each active declared link whose source register has records at the site, with exact counts `rows`, `resolved` and `broken` over all the records of the site). No table, no grant, role or permission change; the register view and the region rule apply as for the lists.
@@ -15392,6 +15394,39 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/links/health:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkHealth
+      summary: Health of the declared links, with example records to fix (0.15.855)
+      description: |
+        0.15.855 (L3, migration 0855). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+      responses:
+        '200':
+          description: One item per active link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, field_code, target_register, rows, with_value, orphan_rows, empty_rows, orphans, empties]
+                      properties:
+                        register_key: {type: string}
+                        field_code: {type: string}
+                        target_register: {type: string}
+                        rows: {type: integer}
+                        with_value: {type: integer}
+                        orphan_rows: {type: integer}
+                        empty_rows: {type: integer}
+                        orphans: {type: array, items: {type: object, additionalProperties: true}}
+                        empties: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /registers/site-linked/{site_id}:
     get:
       tags: [registers]
@@ -15596,6 +15631,80 @@ paths:
                         message: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-link-derive:
+    get:
+      tags: [settings]
+      operationId: getLinkDerive
+      summary: The auto-fill rules of the register links (0.15.857)
+      description: 0.15.857 (L1, migration 0857). Any signed-in user reads the rules; the record form needs them.
+      responses:
+        '200':
+          description: The rules and the version (ETag).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkDerive'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setLinkDerive
+      summary: Save the auto-fill rules of the register links (0.15.857)
+      description: |
+        0.15.857 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rules, reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                rules: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
+      responses:
+        '200':
+          description: The saved rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkDerive'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/{key}/link-derive/{field}:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkDerive
+      summary: The values to copy from the picked record into empty fields (0.15.857)
+      description: |
+        0.15.857 (L1, migration 0857). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: field, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The values to copy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fills]
+                properties:
+                  fills:
+                    type: array
+                    items:
+                      type: object
+                      required: [to_field, value]
+                      properties:
+                        to_field: {type: string}
+                        value: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{key}/link-options/{field}:
     get:
@@ -37168,6 +37277,25 @@ components:
           max: { type: number }
           default_green: { type: number, description: 'The suggested green (not stored).' }
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
+    LinkDerive:
+      description: '0.15.857. The setting registers.link_derive (default no rule).'
+      type: object
+      required: [version, rules]
+      properties:
+        version: {type: integer, minimum: 0}
+        rules: {type: array, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    LinkDeriveRule:
+      type: object
+      required: [register_key, field, from_field, to_field]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, description: 'The register that holds the link.'}
+        field: {type: string, description: 'The link field of that register.'}
+        from_field: {type: string, description: 'The field of the linked record that is copied.'}
+        to_field: {type: string, description: 'The field of the record that holds the link, filled when empty.'}
+        enabled: {type: boolean, description: 'Default true. A rule is switched off, never removed.'}
     WeatherConfigInput:
       type: object
       required: [enabled, provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c]
