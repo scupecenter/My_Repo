@@ -202,6 +202,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
   ['get', '/sites/:siteId/stage-times'],
+  ['get', '/knowledge/lessons'],
   ['get', '/reports/stage-times'],
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
@@ -576,6 +577,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
   ['patch', '/settings/login-page/background/:slot'],
+  ['get', '/settings/signin-block'],
+  ['put', '/settings/signin-block'],
+  ['get', '/settings/signin-block/public'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],
@@ -608,6 +612,11 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
+  // Contract 0.15.3822 (migration 3822; apps/api: warehouse): the warehouse lots option, the stock per lot and the first-expiry-first suggestion.
+  ['get', '/settings/warehouse-lots'],
+  ['put', '/settings/warehouse-lots'],
+  ['get', '/warehouse/stock/lots'],
+  ['get', '/warehouse/lots/suggest'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
   ['get', '/settings/access-explanation'],
@@ -656,6 +665,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/identity/logo'],
   ['patch', '/settings/identity/logo'],
   ['patch', '/settings/identity/logo/display'],
+  ['put', '/settings/identity/product-name'],
+  ['get', '/ui/public/product-name'],
+  ['get', '/ui/public/manifest'],
   ['get', '/ui/public/identity'],
   ['get', '/ui/public/logo/:purpose'],
   ['get', '/ui/assets/:key'],
@@ -716,6 +728,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/register-state/:key'],
   ['get', '/registers/issues/risk-options'],
   ['get', '/registers/risks/:entity_id/issues'],
+  ['post', '/registers/risks/:entity_id/create-issues'],
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
   ['get', '/entities/:kind/:id/related'],
@@ -966,6 +979,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/notification-policy/catalogue'],
   ['get', '/settings/notification-policy'],
   ['put', '/settings/notification-policy'],
+  ['get', '/settings/notifications-module'],
+  ['put', '/settings/notifications-module'],
   ['post', '/settings/holidays/import'],
   // Contract 0.15.54 (migration 0140; apps/api: reassignment): absence records and the lead decisions on tasks (B12b, B14).
   // Contract 0.15.67 (migration 0149): My Work > Daily Plan and its settings.
@@ -1074,6 +1089,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
+  ['get', '/bi/datasets'],
+  ['get', '/bi/datasets/:x'],
+  ['get', '/settings/bi-feed'],
+  ['put', '/settings/bi-feed'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
