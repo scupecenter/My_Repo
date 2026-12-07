@@ -631,10 +631,12 @@ let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string 
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
-type MiRec = { id: string; register_key: string; local_part: string; title_column: string; body_column: string; site_id: string | null; allowed_senders: string[]; enabled: boolean; owner_id: string | null; created_at: string; updated_at: string };
-type MiBody = { register_key?: string; local_part?: string; title_column?: string; body_column?: string; site_id?: string | null; allowed_senders?: string[]; enabled?: boolean; rotate?: boolean; reason?: string };
+type MiRec = { id: string; register_key: string; local_part: string; title_column: string; body_column: string; site_id: string | null; allowed_senders: string[]; enabled: boolean; require_auth: boolean; review_drafts: boolean; owner_id: string | null; created_at: string; updated_at: string };
+type MiBody = { register_key?: string; local_part?: string; title_column?: string; body_column?: string; site_id?: string | null; allowed_senders?: string[]; enabled?: boolean; require_auth?: boolean; review_drafts?: boolean; rotate?: boolean; reason?: string };
+type MiDraft = { id: string; address_id: string; local_part: string; register_key: string; message_id: string; from_address: string; subject: string; body: string; spf: string | null; dkim: string | null; status: 'pending' | 'converted' | 'discarded'; record_id: string | null; note: string | null; reviewed_at: string | null; created_at: string };
+let miDrafts: MiDraft[] = [];
 let miState: MiRec[] = [];
-let miMails: ({ address_id: string; id: string; message_id: string; from_address: string; subject: string; status: string; record_id: string | null; record_key: string | null; error: string | null; created_at: string; attachments: unknown[] })[] = [];
+let miMails: ({ address_id: string; id: string; message_id: string; from_address: string; subject: string; status: string; spf: string | null; dkim: string | null; record_id: string | null; record_key: string | null; error: string | null; created_at: string; attachments: unknown[] })[] = [];
 const miView = (a: MiRec) => a;
 const miErrors = (b: MiBody) => {
   const errs: { path: string; code: string }[] = [];
@@ -642,7 +644,7 @@ const miErrors = (b: MiBody) => {
   if (!/^[a-z0-9][a-z0-9._-]{1,62}$/.test(b.local_part ?? '')) errs.push({ path: '/local_part', code: 'invalid' });
   if (!b.title_column) errs.push({ path: '/title_column', code: 'required' });
   if (!b.body_column || b.body_column === b.title_column) errs.push({ path: '/body_column', code: 'invalid' });
-  if ((b.allowed_senders ?? []).some((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))) errs.push({ path: '/allowed_senders', code: 'invalid' });
+  if ((b.allowed_senders ?? []).some((x) => !/^([^\s@]+@[^\s@]+\.[^\s@]+|@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)$/.test(x))) errs.push({ path: '/allowed_senders', code: 'invalid' });
   if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
   return errs;
 };
@@ -1021,7 +1023,7 @@ export const settingsHandlers = [
     if (miState.some((a) => a.local_part === b.local_part)) errs.push({ path: '/local_part', code: 'duplicate' });
     if (errs.length) return fields(...errs);
     const now = new Date().toISOString();
-    const a: MiRec = { id: `e0000000-0000-4000-8000-00000000000${miState.length + 1}`, register_key: b.register_key!, local_part: b.local_part!, title_column: b.title_column!, body_column: b.body_column!, site_id: b.site_id ?? null, allowed_senders: b.allowed_senders ?? [], enabled: b.enabled ?? true, owner_id: null, created_at: now, updated_at: now };
+    const a: MiRec = { id: `e0000000-0000-4000-8000-00000000000${miState.length + 1}`, register_key: b.register_key!, local_part: b.local_part!, title_column: b.title_column!, body_column: b.body_column!, site_id: b.site_id ?? null, allowed_senders: b.allowed_senders ?? [], enabled: b.enabled ?? true, require_auth: b.require_auth ?? false, review_drafts: b.review_drafts ?? false, owner_id: null, created_at: now, updated_at: now };
     miState = [...miState, a];
     return HttpResponse.json({ ...miView(a), token: `mock-${a.local_part}-token-0001` }, { status: 201 });
   }),
@@ -1032,7 +1034,7 @@ export const settingsHandlers = [
     const b = await body<MiBody>(request);
     const errs = miErrors(b);
     if (errs.length) return fields(...errs);
-    const a: MiRec = { ...cur, register_key: b.register_key!, local_part: b.local_part!, title_column: b.title_column!, body_column: b.body_column!, site_id: b.site_id ?? null, allowed_senders: b.allowed_senders ?? cur.allowed_senders, enabled: b.enabled ?? cur.enabled, updated_at: new Date().toISOString() };
+    const a: MiRec = { ...cur, register_key: b.register_key!, local_part: b.local_part!, title_column: b.title_column!, body_column: b.body_column!, site_id: b.site_id ?? null, allowed_senders: b.allowed_senders ?? cur.allowed_senders, enabled: b.enabled ?? cur.enabled, require_auth: b.require_auth ?? cur.require_auth, review_drafts: b.review_drafts ?? cur.review_drafts, updated_at: new Date().toISOString() };
     miState = miState.map((x) => (x.id === a.id ? a : x));
     return HttpResponse.json(b.rotate ? { ...miView(a), token: `mock-${a.local_part}-token-${miState.length + 1}rot` } : miView(a));
   }),
@@ -1045,14 +1047,43 @@ export const settingsHandlers = [
     return HttpResponse.json({ ok: true });
   }),
   http.get(`${B}/settings/integrations/mail-inbound/:id/messages`, ({ params }) => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: miMails.filter((m) => m.address_id === params.id).map(({ address_id: _a, ...m }) => m) }); }),
+  http.get(`${B}/settings/integrations/mail-inbound/drafts`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const st = new URL(request.url).searchParams.get('status');
+    if (st && !['pending', 'converted', 'discarded'].includes(st)) return fields({ path: '/status', code: 'invalid' });
+    return HttpResponse.json({ items: miDrafts.filter((d) => !st || d.status === st) });
+  }),
+  http.post(`${B}/settings/integrations/mail-inbound/drafts/:id/review`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ action?: string; note?: string; record_id?: string | null }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (b.action !== 'converted' && b.action !== 'discarded') errs.push({ path: '/action', code: 'invalid' });
+    if ((b.note ?? '').trim().length < 3) errs.push({ path: '/note', code: 'required' });
+    if (b.action === 'discarded' && b.record_id) errs.push({ path: '/record_id', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const d = miDrafts.find((x) => x.id === params.id);
+    if (!d) return problem(404, 'not_found', 'No such draft');
+    if (d.status !== 'pending') return problem(409, 'invalid_transition', 'The draft was already reviewed.');
+    const rec = b.action === 'converted' ? (b.record_id ?? `c0000000-0000-4000-8000-0000000000${String(miDrafts.length).padStart(2, '0')}`) : null;
+    miDrafts = miDrafts.map((x) => (x.id === d.id ? { ...x, status: b.action as 'converted' | 'discarded', record_id: rec, note: b.note ?? null, reviewed_at: new Date().toISOString() } : x));
+    return HttpResponse.json({ id: d.id, status: b.action, record_id: rec });
+  }),
   http.post(`${B}/mail/inbound/:localPart`, async ({ request, params }) => {
     const a = miState.find((x) => x.local_part === params.localPart);
     if (!a || !a.enabled || request.headers.get('X-Inbound-Token') !== `mock-${a.local_part}-token-0001`) return problem(401, 'unauthorized', 'Unknown address or token.');
-    const b = await body<{ from?: string; subject?: string; message_id?: string }>(request);
+    const b = await body<{ from?: string; subject?: string; message_id?: string; text?: string; spf?: string; dkim?: string }>(request);
     const from = (b.from ?? '').toLowerCase();
-    const status = a.allowed_senders.length && !a.allowed_senders.includes(from) ? 'rejected' : 'created';
-    miMails = [{ address_id: a.id, id: `f0000000-0000-4000-8000-00000000000${miMails.length + 1}`, message_id: b.message_id ?? `m${miMails.length}`, from_address: from, subject: b.subject ?? '', status, record_id: null, record_key: status === 'created' ? a.register_key : null, error: status === 'rejected' ? `Sender ${from} is not allowed for this address.` : null, created_at: new Date().toISOString(), attachments: [] }, ...miMails];
-    return HttpResponse.json({ status, message_id: b.message_id ?? '', record_id: null, attachments: 0 });
+    const dom = from.slice(from.lastIndexOf('@'));
+    const listed = a.allowed_senders.length === 0 || a.allowed_senders.some((x) => x.toLowerCase() === from || (x.startsWith('@') && x.toLowerCase() === dom));
+    const authOk = !a.require_auth || (b.spf === 'pass' && b.dkim === 'pass');
+    const status = !authOk || !listed ? 'rejected' : a.review_drafts ? 'draft' : 'created';
+    const mid = b.message_id ?? `m${miMails.length}`;
+    const err = !authOk ? 'Sender authentication (SPF and DKIM) did not pass.' : !listed ? `Sender ${from} is not allowed for this address.` : null;
+    const now = new Date().toISOString();
+    const rowId = `f0000000-0000-4000-8000-00000000000${miMails.length + 1}`;
+    miMails = [{ address_id: a.id, id: rowId, message_id: mid, from_address: from, subject: b.subject ?? '', status, spf: b.spf ?? null, dkim: b.dkim ?? null, record_id: null, record_key: status === 'created' ? a.register_key : null, error: err, created_at: now, attachments: [] }, ...miMails];
+    if (status === 'draft') miDrafts = [{ id: `d1000000-0000-4000-8000-00000000000${miDrafts.length + 1}`, address_id: a.id, local_part: a.local_part, register_key: a.register_key, message_id: mid, from_address: from, subject: b.subject ?? '', body: b.text ?? '', spf: b.spf ?? null, dkim: b.dkim ?? null, status: 'pending', record_id: null, note: null, reviewed_at: null, created_at: now }, ...miDrafts];
+    return HttpResponse.json({ status, message_id: mid, record_id: null, attachments: 0 });
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)

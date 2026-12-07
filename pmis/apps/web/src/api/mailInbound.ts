@@ -11,6 +11,8 @@ export interface MailInboundAddress {
   site_id: string | null;
   allowed_senders: string[];
   enabled: boolean;
+  require_auth: boolean;
+  review_drafts: boolean;
   owner_id: string | null;
   created_at: string;
   updated_at: string;
@@ -22,7 +24,9 @@ export interface MailInboundMessage {
   message_id: string;
   from_address: string;
   subject: string;
-  status: 'created' | 'failed' | 'rejected' | 'duplicate';
+  status: 'created' | 'failed' | 'rejected' | 'duplicate' | 'draft';
+  spf: string | null;
+  dkim: string | null;
   record_id: string | null;
   record_key: string | null;
   error: string | null;
@@ -37,8 +41,29 @@ export interface MailInboundInput {
   site_id?: string | null;
   allowed_senders?: string[];
   enabled?: boolean;
+  require_auth?: boolean;
+  review_drafts?: boolean;
   rotate?: boolean;
   reason: string;
+}
+
+/** A mail held for review by an address with review_drafts on (migration 8083). */
+export interface MailInboundDraft {
+  id: string;
+  address_id: string;
+  local_part: string;
+  register_key: string;
+  message_id: string;
+  from_address: string;
+  subject: string;
+  body: string;
+  spf: string | null;
+  dkim: string | null;
+  status: 'pending' | 'converted' | 'discarded';
+  record_id: string | null;
+  note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
 }
 
 const KEY = ['mailInbound'];
@@ -61,5 +86,16 @@ export function useDeleteMailInbound() {
   return useMutation<unknown, ApiError, { id: string; reason: string }>({
     mutationFn: ({ id, reason }) => api.post(`${BASE}/${id}/delete`, { body: { reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export const useMailInboundDrafts = (status: string | null) =>
+  useQuery({ queryKey: ['mailInboundDrafts', status], queryFn: () => api.get<{ items: MailInboundDraft[] }>(`${BASE}/drafts`, { query: status ? { status } : {} }).then((r) => r.items) });
+
+export function useReviewMailInboundDraft() {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string; record_id: string | null }, ApiError, { id: string; action: 'converted' | 'discarded'; note: string; record_id?: string | null }>({
+    mutationFn: ({ id, ...body }) => api.post(`${BASE}/drafts/${id}/review`, { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['mailInboundDrafts'] }); void qc.invalidateQueries({ queryKey: ['mailInboundMessages'] }); },
   });
 }
