@@ -1763,6 +1763,7 @@
     "section_workflow_levels": "Approval levels",
     "section_alerts_expiry": "Expiry radar",
     "section_alerts_automation": "Automation centre",
+    "section_alerts_due-dates": "Due dates",
     "section_alerts_rules": "Alert rules",
     "section_alerts_triggers": "Link triggers",
     "section_documents_media": "Media",
