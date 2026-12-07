@@ -114,6 +114,24 @@ export class ExternalIntegrationsService {
   }
 
   private async door(sql: Prisma.Sql): Promise<Json> {
+    // Public endpoints (SCIM, webhooks) run without a request transaction
+    // (TxInterceptor only wraps authenticated requests), so a SAVEPOINT
+    // there is "SAVEPOINT can only be used in transaction blocks" (P2010).
+    // Run the statement in its own transaction instead; inside a request
+    // transaction keep the savepoint so a database error does not abort it.
+    if (!this.db.inRequestTx) {
+      try {
+        return await this.db.client.$transaction(async (tx) => {
+          const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
+          return rows[0]?.r ?? {};
+        });
+      } catch (e) {
+        if (e instanceof ProblemException) throw e;
+        const p = mapDbError(e);
+        if (!p) throw e;
+        throw p;
+      }
+    }
     await this.db.tx.$executeRaw`SAVEPOINT ext_int`;
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
