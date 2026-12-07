@@ -81,3 +81,4 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 mail_inbound_addresses # email-in; REVOKE ALL from PUBLIC, definer functions only, pmis_app execute-only (4267_mail_inbound)
 mail_inbound_messages # email-in; REVOKE ALL from PUBLIC, definer functions only, pmis_app execute-only (4267_mail_inbound)
 mail_inbound_attachments # email-in; REVOKE ALL from PUBLIC, definer functions only, pmis_app execute-only (4267_mail_inbound)
+mail_inbound_drafts # email-in review drafts; REVOKE ALL from PUBLIC, definer functions only, pmis_app execute-only (8083_mail_inbound_review)
