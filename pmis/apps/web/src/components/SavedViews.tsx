@@ -35,7 +35,7 @@ export const columnsApply = (v: { filters?: Record<string, unknown>; columns?: u
 const withoutStamp = (f: Record<string, unknown> | undefined) => { const { [COLUMNS_FOR]: _drop, [FOLDER_KEY]: _folder, ...rest } = f ?? {}; void _drop; void _folder; return rest; };
 
 /** The browser key of the old local views (before P10); they are imported to the server on first use and then removed. */
-// legacyKey KEEPS the old 'pmis.logviews.*' prefix: it imports views a user saved in this browser before P10.
+// legacyKey uses the 'pmis.logviews.*' prefix: it imports views a user saved in this browser before P10.
 // The key stays as it is.
 export const legacyKey = (screen: string) => `pmis.logviews.${screen}`;
 

@@ -98,7 +98,7 @@ describe('session lifetime (8 h idle sliding, 12 h absolute, revoke)', () => {
     expect((await sessionRow(api)).fresh).toBe(true);
   });
 
-  it('one-release fallback: the old cookie name pmis_session still signs in, and logout clears both names', async () => {
+  it('accepts the pmis_session cookie, and logout clears both cookie names', async () => {
     const api = await loggedIn(app, await makeUser(db, { assigned: true }));
     const legacy = await request(app.getHttpServer()).get(`${API}/auth/session`).set('Cookie', `pmis_session=${api.token}`);
     expect(legacy.status).toBe(200);
@@ -110,7 +110,7 @@ describe('session lifetime (8 h idle sliding, 12 h absolute, revoke)', () => {
     expect(cookies).toMatch(/pmis_session=;/);
   });
 
-  it('one-release fallback: X-Pmis-Live and X-Pmis-Screen act like the X-Sham headers', async () => {
+  it('accepts X-Pmis-Live and X-Pmis-Screen headers like the X-Sham headers', async () => {
     const api = await loggedIn(app, await makeUser(db, { assigned: true }));
     await db.query("UPDATE user_sessions SET last_activity_at = now() - interval '3 hours' WHERE token_hash = $1", [sha256Hex(api.token!)]);
     expect((await api.call('get', '/auth/session', undefined, { 'X-Pmis-Live': '1' })).status).toBe(200);

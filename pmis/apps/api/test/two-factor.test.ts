@@ -467,7 +467,7 @@ describe('sign-in with a code', () => {
   });
 });
 
-describe('one-release fallback: the old pending cookie name', () => {
+describe('the pmis_2fa pending cookie', () => {
   it('pmis_2fa still carries the pending sign-in', async () => {
     const { api: admin } = await adminApi(app, db);
     const e = await enrolledUser(admin);
