@@ -1,6 +1,8 @@
 -- 8108_outbound_catalog_complete: the last outbound webhook/email kinds and the default mail kinds.
 --   1. outbound_event_kinds() gains record_rejected, record_cancelled and gate_passed, completing the
---      catalog next to expiry_radar (1575) and snag_raised (1601) (A7: record_cancelled is in the API list). record_rejected is emitted by the existing
+--      catalog next to expiry_radar (1575) and snag_raised (1601) (A7: record_cancelled is in the API list). Because 5066_chat_webhook
+--      re-creates outbound_event_kinds() from its own list and 1575/1601 sort before it, this block also re-adds the 1575 and 1601
+--      kinds; every kind already present is skipped, so the order of the PRs does not matter. record_rejected is emitted by the existing
 --      outbound_on_register_record() trigger when a register record moves into the rejected state.
 --      gate_passed is emitted from a stored gate event (gate_passed_events): when a gate of a site
 --      first evaluates open (gate_eval) for a gate date, one event row is stored and one delivery is
@@ -15,7 +17,7 @@
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$
-DECLARE def text; kinds text := 'record_rejected,gate_passed,record_cancelled'; k text; extra text := '';
+DECLARE def text; kinds text := 'record_rejected,gate_passed,record_cancelled,sla_not_started,sla_missing_attachment,sla_escalation,sla_near_max,sla_exceeded,sla_record_breach,sla_record_warning,sla_record_overdue,sla_task_warning,sla_task_overdue,due_date,expiry_radar,team_safety_cert,alert_rule,snag_raised,snag_closed,risk_raised,risk_changed'; k text; extra text := '';
 BEGIN
   def := pg_get_functiondef('public.outbound_event_kinds()'::regprocedure);
   FOREACH k IN ARRAY string_to_array(kinds, ',') LOOP

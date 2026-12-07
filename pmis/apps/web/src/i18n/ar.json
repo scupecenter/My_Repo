@@ -6890,7 +6890,6 @@
     "event_record_deleted": "حذف سجل (إلغاء)",
     "event_sla_not_started": "خطوة لم تبدأ (اتفاقية الخدمة)",
     "event_sla_missing_attachment": "مرفق مطلوب ناقص (اتفاقية الخدمة)",
-    "event_sla_escalation": "تصعيد اتفاقية الخدمة",
     "event_sla_near_max": "خطوة قرب حد اتفاقية الخدمة",
     "event_sla_exceeded": "خطوة تجاوزت اتفاقية الخدمة",
     "event_sla_record_breach": "تجاوز اتفاقية الخدمة لسجل",
