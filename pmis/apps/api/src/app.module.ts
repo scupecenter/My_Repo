@@ -430,6 +430,7 @@ GuestAccessController,
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
       WarehouseLotsService, // 3822 (own line)
+
       CollaborationService, // 8060 collaboration lane (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
