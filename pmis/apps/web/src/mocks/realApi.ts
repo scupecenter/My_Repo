@@ -850,6 +850,13 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/integrations/outbound/destinations/:id'],
   ['post', '/settings/integrations/outbound/destinations/:id/archive'],
   ['get', '/settings/integrations/outbound/deliveries'],
+  // FT-15 (migration 4267): inbound email addresses and the public receive endpoint.
+  ['get', '/settings/integrations/mail-inbound'],
+  ['post', '/settings/integrations/mail-inbound'],
+  ['put', '/settings/integrations/mail-inbound/:id'],
+  ['post', '/settings/integrations/mail-inbound/:id/delete'],
+  ['get', '/settings/integrations/mail-inbound/:id/messages'],
+  ['post', '/mail/inbound/:localPart'],
   ['get', '/settings/dashboard/forecast-window'],
   ['put', '/settings/dashboard/forecast-window'],
   ['get', '/settings/warranty-default-months'],

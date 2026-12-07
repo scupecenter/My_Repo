@@ -1,14 +1,13 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext } from '../logs/context';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { RegistersService } from '../registers/registers.service';
@@ -17,6 +16,31 @@ const MAX_FILES = 10;
 const MAX_EACH_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
 const EMAIL_RE = /^[^\s<>@]+@[^\s<>@]+$/;
+
+/**
+ * Strips HTML tags in linear time. The /<[^>]*>/g form is quadratic on runs of '<' with no '>' (CodeQL ReDoS):
+ * each '<' rescans the rest of the string. A '<' with no closing '>' stays in the text, exactly as the regex leaves it.
+ */
+function stripTags(html: string): string {
+  let out = '';
+  let i = 0;
+  for (;;) {
+    const lt = html.indexOf('<', i);
+    if (lt === -1) {
+      out += html.slice(i);
+      break;
+    }
+    out += html.slice(i, lt);
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) {
+      out += html.slice(lt);
+      break;
+    }
+    out += ' ';
+    i = gt + 1;
+  }
+  return out;
+}
 
 const saveSchema = z.object({
   id: z.string().uuid().optional(),
@@ -50,7 +74,7 @@ const receiveSchema = z.object({
 
 interface AddressRow {
   id: string; register_key: string; local_part: string; title_column: string; body_column: string;
-  site_id: string | null; allowed_senders: string[]; secret_enc: string; enabled: boolean; owner_id: string;
+  site_id: string | null; allowed_senders: string[]; token_hash: string; enabled: boolean; owner_id: string;
 }
 
 /** Email-in (FT-15, contract 0.15.4267, migration 4267): a per-register inbound address turns a forwarded mail into a register record. */
@@ -63,14 +87,7 @@ export class MailInboundService {
     private readonly access: AccessService,
     private readonly registers: RegistersService,
     private readonly storage: StorageService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
-
-  private key(): Buffer {
-    const k = parseEncKey(this.config.totpEncKey);
-    if (!k) throw problems.badRequest('The encryption key is not configured.');
-    return k;
-  }
 
   /** GET /settings/integrations/mail-inbound (System Admin). The token is never returned. */
   async list(auth: AuthContext) {
@@ -89,13 +106,16 @@ export class MailInboundService {
     if (b.allowed_senders) for (const s of b.allowed_senders) if (!EMAIL_RE.test(s)) throw problems.validation([{ path: '/allowed_senders', code: 'invalid', message: 'A valid email address.' }]);
     const creating = !id && !b.id;
     const token = creating || b.rotate ? randomBytes(24).toString('base64url') : null;
-    const aid = (id ?? b.id ?? randomUUID()) as string;
-    const enc = token ? encryptSecret(this.key(), aid, Buffer.from(token, 'utf8')) : null;
+    const aid = id ?? b.id;
+    // D4 (the #838 inbound-email decision): only the SHA-256 of the token is stored, never the token itself.
+    const hash = token ? createHash('sha256').update(token, 'utf8').digest('hex') : null;
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_inbound_address_save(${JSON.stringify({
-      id: aid, register_key: b.register_key, local_part: b.local_part, title_column: b.title_column, body_column: b.body_column,
+      // A create omits the id (the database generates it); sending a fresh id would read as an edit of a missing row.
+      ...(!creating ? { id: aid } : {}),
+      register_key: b.register_key, local_part: b.local_part, title_column: b.title_column, body_column: b.body_column,
       ...(b.site_id !== undefined ? { site_id: b.site_id } : {}),
       ...(b.allowed_senders !== undefined ? { allowed_senders: b.allowed_senders } : {}),
-      ...(enc ? { secret_enc: enc } : {}),
+      ...(hash ? { token_hash: hash } : {}),
       ...(b.enabled !== undefined ? { enabled: b.enabled } : {}),
       reason: b.reason,
     })}::jsonb) AS j`);
@@ -133,20 +153,29 @@ export class MailInboundService {
     const b = parse(receiveSchema, raw);
     if (!EMAIL_RE.test(b.from)) throw problems.validation([{ path: '/from', code: 'invalid', message: 'A valid sender address.' }]);
     const messageId = b.message_id ?? `generated-${randomBytes(12).toString('hex')}`;
+    // The claim commits immediately, so a retried Message-ID is a duplicate even when the first attempt failed.
     const claimed = await this.db.tx.$queryRaw<{ j: { id: string; duplicate: boolean; status: string } }[]>(
       Prisma.sql`SELECT mail_inbound_claim(${addr.id}::uuid, ${messageId}::text, ${b.from}::text, ${b.subject ?? ''}::text) AS j`);
     const claim = claimed[0]!.j;
     if (claim.duplicate) return { status: 'duplicate', message_id: messageId, record_id: null, attachments: 0 };
     const mid = claim.id;
     try {
-      if (!(await this.senderAllowed(addr, b.from))) {
-        await this.mark(mid, 'rejected', null, `Sender ${b.from} is not allowed for this address.`);
-        return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
-      }
-      const files = await this.storeAttachments(mid, b.attachments ?? []);
-      const recordId = await this.createRecord(addr, b);
-      await this.mark(mid, 'created', recordId, null);
-      return { status: 'created', message_id: messageId, record_id: recordId, attachments: files };
+      // The endpoint is public, so there is no request transaction — and the register write path uses savepoints.
+      // The processing runs in its own transaction, in the address owner's context (the record is created as the owner),
+      // the same shape as the public password-reset flow. The failure mark stays outside it, so a failed mail keeps its row.
+      return await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { userId: addr.owner_id, via: 'api', ip: null, userAgent: null, requestId: null });
+        return this.db.runIn(tx, async () => {
+          if (!(await this.senderAllowed(addr, b.from))) {
+            await this.mark(mid, 'rejected', null, `Sender ${b.from} is not allowed for this address.`);
+            return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
+          }
+          const files = await this.storeAttachments(mid, b.attachments ?? []);
+          const recordId = await this.createRecord(addr, b);
+          await this.mark(mid, 'created', recordId, null);
+          return { status: 'created', message_id: messageId, record_id: recordId, attachments: files };
+        });
+      }, { maxWait: 10_000, timeout: 30_000 });
     } catch (e) {
       const msg = (e instanceof Error ? e.message.split('\n')[0] : undefined) ?? 'failed';
       await this.mark(mid, 'failed', null, msg.slice(0, 500)).catch(() => undefined);
@@ -164,8 +193,8 @@ export class MailInboundService {
   private tokenMatches(addr: AddressRow, token: string | undefined): boolean {
     if (!token) return false;
     try {
-      const expect = decryptSecret(this.key(), addr.id, addr.secret_enc);
-      const got = Buffer.from(token, 'utf8');
+      const expect = Buffer.from(addr.token_hash, 'hex');
+      const got = createHash('sha256').update(token, 'utf8').digest();
       return expect.length === got.length && timingSafeEqual(expect, got);
     } catch {
       return false;
@@ -197,15 +226,18 @@ export class MailInboundService {
     return files.length;
   }
 
-  /** The record is created as the address owner, through the normal register write path, so every grant, rule and audit of the register applies. */
+  /**
+   * The record is created as the address owner, through reg_save_record — the same database write registers.create calls — so every grant,
+   * rule and audit of the register applies. The read-back that registers.create adds is skipped: a public endpoint has no session to build
+   * a full auth for, and the mail flow only needs the created record id (the payment guard only fires for Paid invoices, which a mail
+   * carrying only a title and a body can never create).
+   */
   private async createRecord(addr: AddressRow, b: z.infer<typeof receiveSchema>): Promise<string> {
-    const body = (b.text ?? '').trim() || (b.html ? b.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : '');
+    const body = (b.text ?? '').trim() || (b.html ? stripTags(b.html).replace(/\s+/g, ' ').trim() : '');
     const auth = { user: { id: addr.owner_id } } as unknown as AuthContext;
-    const made = await this.registers.create(auth, addr.register_key, {
-      site_id: addr.site_id ?? undefined,
-      data: { [addr.title_column]: (b.subject ?? '(no subject)').slice(0, 500), [addr.body_column]: body.slice(0, 20000) },
-    });
-    const id = (made as { id?: unknown }).id;
+    const data = { [addr.title_column]: (b.subject ?? '(no subject)').slice(0, 500), [addr.body_column]: body.slice(0, 20000) };
+    const id = await this.registers.call<string>(auth, Prisma.sql`SELECT reg_save_record(${addr.register_key}::text, NULL::uuid, NULL::int,
+      ${addr.site_id ?? null}::uuid, NULL::text, ${JSON.stringify(data)}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
     if (typeof id !== 'string') throw new Error('The register did not return the created record.');
     return id;
   }

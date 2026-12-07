@@ -51,7 +51,7 @@ describe('mail inbound addresses', () => {
   it('creates a record from a mail, dedupes the Message-ID, and rejects a stranger', async () => {
     const { key, title, body } = await pickRegister();
     const site = await makeSite(db, 5);
-    const entry = await actor(app, db, { level: 'entry', regions: [5], modules: [key], grants: [[key, 'view'], [key, 'edit']] });
+    const entry = await actor(app, db, { level: 'entry', regions: [5], modules: [key], grants: [[key, 'view'], [key, 'create'], [key, 'edit']] });
     const { api } = await adminApi(app, db);
     const localPart = `ft15-${process.pid}-${Date.now().toString(36)}`;
     const created = await api.call('post', '/settings/integrations/mail-inbound', {
@@ -63,8 +63,17 @@ describe('mail inbound addresses', () => {
     const token = created.body.token as string;
     expect(typeof token).toBe('string');
     expect(created.body).not.toHaveProperty('secret_enc');
-    // the record is created as the address owner, who must hold entry on the register
+    expect(created.body).not.toHaveProperty('token_hash');
+    // the record is created as the address owner, who must hold create on the register (reg_save_record refuses a create without it)
     await db.query('UPDATE mail_inbound_addresses SET owner_id = $1 WHERE id = $2', [entry.user.id, addressId]);
+    // Q56: the owner must also be an entry holder of the register's Matrix row for the site's region.
+    await db.query('DELETE FROM matrix_cells WHERE register_key = $1 AND level = 1 AND region_id = $2', [key, 5]);
+    const cell = await db.query(
+      `INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at)
+       VALUES ($1, 1, 'any_one'::"MatrixRule", $2, false, now()) RETURNING id`,
+      [key, 5]);
+    await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user'::"AssigneeKind", $2)`,
+      [cell.rows[0].id, entry.user.id]);
 
     const mail = { message_id: `ft15-${process.pid}@test`, from: entry.user.email, subject: 'FT-15 test snag', text: 'Found on site.' };
     const anon = new Api(app);
