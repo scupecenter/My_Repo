@@ -358,10 +358,6 @@ import { EntityLocksService } from './entity-locks/entity-locks.service';
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 
-import { FileLimitsController } from './file-limits/file-limits.controller';
-import { FileLimitsService } from './file-limits/file-limits.service';
-import { SchedulesController } from './schedules/schedules.controller';
-import { SchedulesService } from './schedules/schedules.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
