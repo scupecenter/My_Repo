@@ -51,7 +51,7 @@ Only the certificate question is skipped. Every other question is still asked.
 ## Health gate
 
 After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
-migrations (the level the installer recorded in the database setting `gsdn.migration_level` against the newest migration folder shipped) or the document storage is
+migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
 not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
 
 ## Database backup (pgBackRest, optional, Q196)
@@ -78,7 +78,7 @@ update) and the renewal hook (created, idempotent, foreign hooks left alone). It
 ## Update safety: copy, rollback, restore drill
 
 When the database already exists, the installer (and so `update.sh`) first runs `pre-update-backup.sh`: a `pg_dump` in `/var/backups/gsdn-pmis/pre-update`
-(newest 3 kept, checked with `pg_restore -l`). If it fails the update stops before any change; `GSDN_SKIP_PRE_UPDATE_BACKUP=1` skips it on purpose.
+(newest 3 kept, checked with `pg_restore -l`). If it fails the update stops before any change; `SHAM_SKIP_PRE_UPDATE_BACKUP=1` skips it on purpose.
 The previous API (`/opt/gsdn-pmis/api.old`) and web app (`/var/www/gsdn-pmis.old`) are kept next to the new ones.
 
     sudo bash pmis/tools/install/rollback.sh             # API and web app back to the previous release

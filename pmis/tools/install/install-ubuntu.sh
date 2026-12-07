@@ -8,7 +8,7 @@
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
 #   - optional: ClamAV virus scan of uploads, and a nightly encrypted backup of the stored files (install-clamav.sh, install-file-backup.sh)
-#   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; GSDN_DEMO=1 builds a demo on purpose)
+#   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; SHAM_DEMO=1 builds a demo on purpose)
 #
 # Every value (address, ports, database name, passwords) is asked here, on the server, and nothing secret is written to
 # the repository. Answers are kept in /etc/gsdn-pmis/install.conf, so running it again (after git pull) only needs Enter.
@@ -459,10 +459,12 @@ if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 
   DB_EXISTED=0
 fi
 
-# P7: before anything in an existing database changes, keep a copy for rollback.sh. No copy, no update (GSDN_SKIP_PRE_UPDATE_BACKUP=1 skips it on purpose).
-if (( DB_EXISTED )) && [[ ${GSDN_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
+# P7: before anything in an existing database changes, keep a copy for rollback.sh. No copy, no update (SHAM_SKIP_PRE_UPDATE_BACKUP=1 skips it on purpose).
+# REN-S4: GSDN_SKIP_PRE_UPDATE_BACKUP is still honoured for one release (dual-read, new name first); it is removed in a follow-up PR.
+if [[ -n ${GSDN_SKIP_PRE_UPDATE_BACKUP-} && -z ${SHAM_SKIP_PRE_UPDATE_BACKUP-} ]]; then warn "GSDN_SKIP_PRE_UPDATE_BACKUP is retired; use SHAM_SKIP_PRE_UPDATE_BACKUP=1 instead."; fi
+if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-${GSDN_SKIP_PRE_UPDATE_BACKUP:-0}} != 1 ]]; then
   say "Saving the database before the update"
-  PRE_UPDATE_DUMP=$(bash "$SCRIPT_DIR/pre-update-backup.sh" "$DB_NAME" "$DB_PORT") || die "The pre-update database copy failed. Nothing was changed. Fix the cause (disk space?) or set GSDN_SKIP_PRE_UPDATE_BACKUP=1."
+  PRE_UPDATE_DUMP=$(bash "$SCRIPT_DIR/pre-update-backup.sh" "$DB_NAME" "$DB_PORT") || die "The pre-update database copy failed. Nothing was changed. Fix the cause (disk space?) or set SHAM_SKIP_PRE_UPDATE_BACKUP=1."
   echo "   Saved: $PRE_UPDATE_DUMP (go back with: sudo bash pmis/tools/install/rollback.sh --with-db)"
 fi
 
@@ -494,7 +496,7 @@ done
 (( APPLIED )) || echo "   Nothing new."
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
 LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
-printf 'ALTER DATABASE "%s" SET gsdn.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
+printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
 psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
@@ -761,9 +763,11 @@ say "Building the web app"
 cd "$WEB_DIR"
 npm ci --no-audit --no-fund
 # Real API only: every screen talks to /api/v1 and no sample data or mock worker is in the build. A demo build (sample data for the screens whose
-# API is not wired, sign-in and users real) is made only on purpose: GSDN_DEMO=1 on the command line.
-if [[ ${GSDN_DEMO-} == 1 ]]; then
-  warn "GSDN_DEMO=1: building the demo web app (sample data on most screens). Do not use it for production."
+# API is not wired, sign-in and users real) is made only on purpose: SHAM_DEMO=1 on the command line.
+# REN-S4: GSDN_DEMO is still honoured for one release (dual-read, new name first); it is removed in a follow-up PR.
+if [[ -n ${GSDN_DEMO-} && -z ${SHAM_DEMO-} ]]; then warn "GSDN_DEMO is retired; use SHAM_DEMO=1 instead."; fi
+if [[ ${SHAM_DEMO:-${GSDN_DEMO-}} == 1 ]]; then
+  warn "SHAM_DEMO=1: building the demo web app (sample data on most screens). Do not use it for production."
   VITE_USE_MOCKS=true VITE_REAL_API=auth-users VITE_API_BASE_URL=/api/v1 npm run build
 else
   VITE_USE_MOCKS=false VITE_API_BASE_URL=/api/v1 npm run build

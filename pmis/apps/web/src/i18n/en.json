@@ -3685,7 +3685,7 @@
     "codes_download": "Download as a file",
     "codes_saved": "I saved my recovery codes",
     "codes_continue": "Continue",
-    "codes_file": "gsdn-workspace-recovery-codes.txt",
+    "codes_file": "sham-pmis-recovery-codes.txt",
     "codes_file_header": "GSDN Workspace recovery codes. Each code works once. Keep this file private.",
     "card_title": "Two-factor authentication",
     "card_on": "On. A code from your authenticator app is asked at sign-in and at step-up.",

@@ -79,19 +79,21 @@ console.log('JSON save/load');
 await page.fill('#h-org', 'Aljeel IT'); await page.fill('#h-scen', 'Test A');
 const saved = await page.evaluate(() => JSON.stringify(window.exportScenario()));
 const sj = JSON.parse(saved);
-ok(sj.tool === 'gsdn-pmis-sizing' && sj.version === 1 && sj.inputs.S === 1500 && sj.header.org === 'Aljeel IT', 'exported JSON has tool, version, inputs, header');
-await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: 10 } })));
+ok(sj.tool === 'sham-sizing' && sj.version === 1 && sj.inputs.S === 1500 && sj.header.org === 'Aljeel IT', 'exported JSON has tool, version, inputs, header');
+await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: 10 } })));
 ok(await page.inputValue('#in-S') === '10', 'import changes state');
+await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: 20 } })));
+ok(await page.inputValue('#in-S') === '20', 'import of a file with the retired tool id still works');
 const good = await page.evaluate(t => window.importScenarioText(t), saved);
 ok(good && await page.inputValue('#in-S') === '1500' && await page.inputValue('#in-C') === '150' && await page.inputValue('#h-org') === 'Aljeel IT', 'JSON round-trip restores inputs and header');
 const rej = await page.evaluate(() => [
   'not json', '[]', '{}',
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 2, inputs: {} }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { bogus: 1 } }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: 'abc' } }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: -5 } }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { util: 500 } }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: {}, header: { evil: 'x' } })
+  JSON.stringify({ tool: 'sham-sizing', version: 2, inputs: {} }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { bogus: 1 } }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: 'abc' } }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: -5 } }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { util: 500 } }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: {}, header: { evil: 'x' } })
 ].map(t => window.importScenarioText(t)));
 ok(rej.every(x => x === false), `malformed/invalid files rejected (${rej.join(',')})`);
 ok(await page.inputValue('#in-S') === '1500', 'state unchanged after rejection');

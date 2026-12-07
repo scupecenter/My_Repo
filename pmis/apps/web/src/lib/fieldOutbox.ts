@@ -79,14 +79,53 @@ const SNAP = 'snapshots';
 
 /** IndexedDB store of one user: the database name carries the user id, so two people on one device never see each other's queue. */
 export function indexedDbStore(userId: string): FieldStore {
-  const name = `gsdn-field-${userId}`;
+  const name = `sham-field-${userId}`;
+  // REN-S4: the retired `gsdn-field-<userId>` database is moved once, below, so pending offline actions survive the rename.
+  const LEGACY_NAME = `gsdn-field-${userId}`;
   let opened: Promise<IDBDatabase> | null = null;
   const open = (): Promise<IDBDatabase> => (opened ??= new Promise((resolve, reject) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => { r.result.createObjectStore(STORE, { keyPath: 'id' }); r.result.createObjectStore(SNAP, { keyPath: 'key' }); };
-    r.onsuccess = () => resolve(r.result);
+    r.onsuccess = () => { void migrateLegacy(r.result).catch(() => undefined).finally(() => resolve(r.result)); };
     r.onerror = () => reject(r.error ?? new Error('indexeddb'));
   }));
+  /** Copies every record of the legacy database into the new one, then deletes the legacy database. Best-effort: on any
+   * failure the legacy database is left untouched and the next open retries, so nothing is ever dropped silently. */
+  const migrateLegacy = async (db: IDBDatabase): Promise<void> => {
+    const list = await (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases?.().catch(() => undefined);
+    if (!list || !list.some((d) => d.name === LEGACY_NAME)) return;
+    const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(LEGACY_NAME, 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error ?? new Error('indexeddb'));
+    });
+    try {
+      const readAll = <T>(store: string): Promise<T[]> => new Promise<T[]>((resolve, reject) => {
+        const tx = legacy.transaction(store, 'readonly');
+        const req = tx.objectStore(store).getAll();
+        req.onsuccess = () => resolve(req.result as T[]);
+        req.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+      });
+      const actions = await readAll<FieldAction>(STORE);
+      const snaps = await readAll<{ key: string } & FieldSnapshot>(SNAP);
+      if (actions.length > 0 || snaps.length > 0) {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction([STORE, SNAP], 'readwrite');
+          for (const a of actions) tx.objectStore(STORE).put(a);
+          for (const s of snaps) tx.objectStore(SNAP).put(s);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+          tx.onabort = () => reject(tx.error ?? new Error('indexeddb'));
+        });
+      }
+    } finally {
+      legacy.close();
+    }
+    await new Promise<void>((res) => {
+      const r = indexedDB.deleteDatabase(LEGACY_NAME);
+      r.onsuccess = r.onerror = r.onblocked = () => res();
+    });
+  };
   const run = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>, store: string = STORE): Promise<T> => {
     const db = await open();
     return new Promise<T>((resolve, reject) => {
@@ -114,7 +153,8 @@ export function indexedDbStore(userId: string): FieldStore {
 export async function wipeFieldDatabases(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   const dbs = (await (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases?.().catch(() => [])) ?? [];
-  await Promise.all(dbs.filter((d) => d.name?.startsWith('gsdn-field-')).map((d) => new Promise<void>((res) => {
+  // REN-S4: the retired `gsdn-field-` databases are wiped too, so sign-out still cleans a device that last ran the old build.
+  await Promise.all(dbs.filter((d) => d.name?.startsWith('sham-field-') || d.name?.startsWith('gsdn-field-')).map((d) => new Promise<void>((res) => {
     const r = indexedDB.deleteDatabase(d.name as string);
     r.onsuccess = r.onerror = r.onblocked = () => res();
   })));

@@ -10,5 +10,5 @@ paths = [
   '''pmis/apps/api/test/.*\.ts''',
 ]
 regexes = [
-  '''gsdn-pmis-sizing-scenarios-v1''',
+  '''sham-sizing-scenarios-v1''',
 ]

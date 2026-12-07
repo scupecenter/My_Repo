@@ -16,6 +16,8 @@ import { bodySha256, nonceOk, timestampFresh, verifyInbound } from "./inbound.si
 const RETRY_EVERY_MS = 60_000;
 /** Per caller address, before anything else is looked at: a guard against key guessing. */
 const PER_IP_PER_MINUTE = 300;
+/** Sender keys already warned about the retired `x-gsdn-*` headers (REN-S4 dual-read window; one log line per key). */
+const LEGACY_HEADER_WARNED = new Set<string>();
 
 interface SourceRow {
   id: string;
@@ -160,10 +162,14 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       const v = headers[n];
       return Array.isArray(v) ? v[0] : v;
     };
-    const keyId = h("x-gsdn-key");
-    const ts = h("x-gsdn-timestamp");
-    const nonce = h("x-gsdn-nonce");
-    const sig = h("x-gsdn-signature");
+    // REN-S4 (plan §5.2): the new `x-sham-*` headers are read first; the retired `x-gsdn-*` set is still accepted for one
+    // full release (dual-read) so senders that have not switched yet keep working. A request that arrives on the old set is
+    // logged once per sender key. The old set is removed in a follow-up PR after the window.
+    const keyId = h("x-sham-key") ?? h("x-gsdn-key");
+    const ts = h("x-sham-timestamp") ?? h("x-gsdn-timestamp");
+    const nonce = h("x-sham-nonce") ?? h("x-gsdn-nonce");
+    const sig = h("x-sham-signature") ?? h("x-gsdn-signature");
+    const usedLegacyHeaders = h("x-sham-key") === undefined && h("x-gsdn-key") !== undefined;
     const src = await this.lookup(code);
     if (!src || !src.enabled) return unauthorised;
     if (!(await this.ipAllowed(src.ip_allowlist, ip))) {
@@ -190,6 +196,10 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!nonceOk(nonce) || !verifyInbound(secret, ts!, nonce, text, sig)) {
       await this.reject(src.id, keyId, ip, "bad_signature");
       return unauthorised;
+    }
+    if (usedLegacyHeaders && !LEGACY_HEADER_WARNED.has(keyId)) {
+      LEGACY_HEADER_WARNED.add(keyId);
+      this.log.warn(`inbound source ${code}: sender key ${keyId} still signs with the retired x-gsdn-* headers; switch to x-sham-*`);
     }
     let body: unknown;
     try {

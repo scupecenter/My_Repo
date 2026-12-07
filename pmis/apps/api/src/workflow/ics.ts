@@ -45,7 +45,7 @@ export function buildIcs(tasks: IcsTask[], stamp: Date): string {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${t.id}@gsdn-workspace`,
+      `UID:${t.id}@sham-workspace`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(t.due)}`,
       `DTEND;VALUE=DATE:${compact(nextDay(t.due))}`,
@@ -77,7 +77,7 @@ export function buildFeedIcs(events: FeedEvent[], stamp: Date): string {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${e.uid}@gsdn-feed`,
+      `UID:${e.uid}@sham-feed`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(e.date)}`,
       `DTEND;VALUE=DATE:${compact(nextDay(e.date))}`,
