@@ -5,7 +5,7 @@ Status (checked against main 2026-12-04): historical decision log from the rebui
 ## المراجع
 - Master: ورقة Master في `GSDN_Master_Rebuilt.xlsx` (تنسخ حرفياً: الشكل، التقسيم، الألوان، الخط، الدمج، التجميد، الفلتر).
 - القواعد: `GSDN_Master_Specification.xlsx` (43 ورقة).
-- الشكل البصري للأوراق: `PMIS_Site_Master.xlsx` (الملف القديم).
+- الشكل البصري للأوراق: `GSDN_Site_Master.xlsx` (الملف القديم).
 
 ## القرارات المعتمدة
 | # | القرار | التاريخ |
