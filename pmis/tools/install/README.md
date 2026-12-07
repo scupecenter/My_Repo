@@ -1,7 +1,7 @@
 # GSDN Workspace installer (Ubuntu)
 
 `install-ubuntu.sh` installs or upgrades GSDN Workspace on an Ubuntu 22.04 or 24.04 server. `update.sh` pulls the code and
-runs the installer again with every answer taken from the last run. Answers are kept in `/etc/gsdn-pmis/install.conf`
+runs the installer again with every answer taken from the last run. Answers are kept in `/etc/sham/install.conf`
 (no secrets).
 
     sudo bash pmis/tools/install/install-ubuntu.sh   # first time, or to change an answer
@@ -15,8 +15,8 @@ The first question of the certificate step is the menu. Options 0 to 3 keep thei
 |---|---|---|
 | 0 | Keep the current certificate (only offered when one is already in use) | the files nginx uses now |
 | 1 | Let's Encrypt: issue a new certificate (needs a public domain, port 80 reachable) | `/etc/letsencrypt/live/<name>/` (certbot webroot) |
-| 2 | Your own certificate files (for example from your internal CA) | copied to `/etc/ssl/gsdn-pmis/` |
-| 3 | Self-signed | `/etc/ssl/gsdn-pmis/` |
+| 2 | Your own certificate files (for example from your internal CA) | copied to `/etc/ssl/sham/` |
+| 3 | Self-signed | `/etc/ssl/sham/` |
 | 4 | A Let's Encrypt certificate already on this server, used in place | `/etc/letsencrypt/live/<name>/` (read where certbot keeps it, not copied) |
 
 Use option 4 when another certificate on the server is renewed by certbot and GSDN Workspace must follow its renewals.
@@ -31,7 +31,7 @@ Option 2 copies the files, so a renewal never reaches GSDN Workspace.
 3. The server name (nginx `server_name`) defaults to the certificate name. Type another name only if the certificate covers it.
 4. The renewal hook is installed so certbot reloads nginx after each renewal: `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx`
    (content: `#!/bin/sh` and `systemctl reload nginx`). It is idempotent. If that name already holds another hook, the installer
-   writes `reload-nginx-gsdn-pmis` beside it and never overwrites a hook with other content. If both names are taken, it stops
+   writes `reload-nginx-sham` beside it and never overwrites a hook with other content. If both names are taken, it stops
    and asks you to add the reload line yourself.
 5. The new nginx site is tested with `nginx -t` before nginx is reloaded. If the test fails, the previous site file is put back
    and nginx is not reloaded.
@@ -58,7 +58,7 @@ not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The 
 
 - `install-db-backup.sh` (asked at the end of `install-ubuntu.sh`, or run on its own): installs pgbackrest, writes `/etc/pgbackrest/`
   (repositories, encrypted with one key per repository; the keys are created once and never regenerated), turns on WAL archiving
-  (`archive_timeout` 5 minutes) with a PostgreSQL restart, creates the stanza `gsdn-pmis`, and installs the timers: nightly full backup at 02:00,
+  (`archive_timeout` 5 minutes) with a PostgreSQL restart, creates the stanza `sham`, and installs the timers: nightly full backup at 02:00,
   a check every 15 minutes (System Log alert when a backup or the WAL archive is late), and, when configured, a pg_dump copy at 03:00,
   a weekly copy and a monthly copy.
 - Repository 2 in another building is an answer to the installer (`sftp:` or `s3:`). The owner's names, destinations and key custody are a
@@ -77,9 +77,9 @@ update) and the renewal hook (created, idempotent, foreign hooks left alone). It
 
 ## Update safety: copy, rollback, restore drill
 
-When the database already exists, the installer (and so `update.sh`) first runs `pre-update-backup.sh`: a `pg_dump` in `/var/backups/gsdn-pmis/pre-update`
-(newest 3 kept, checked with `pg_restore -l`). If it fails the update stops before any change; `GSDN_SKIP_PRE_UPDATE_BACKUP=1` skips it on purpose.
-The previous API (`/opt/gsdn-pmis/api.old`) and web app (`/var/www/gsdn-pmis.old`) are kept next to the new ones.
+When the database already exists, the installer (and so `update.sh`) first runs `pre-update-backup.sh`: a `pg_dump` in `/var/backups/sham/pre-update`
+(newest 3 kept, checked with `pg_restore -l`). If it fails the update stops before any change; `SHAM_SKIP_PRE_UPDATE_BACKUP=1` skips it on purpose.
+The previous API (`/opt/sham/api.old`) and web app (`/var/www/sham.old`) are kept next to the new ones.
 
     sudo bash pmis/tools/install/rollback.sh             # API and web app back to the previous release
     sudo bash pmis/tools/install/rollback.sh --with-db   # and the database from the newest pre-update dump (current one renamed, not dropped)
@@ -92,7 +92,7 @@ CI checks the scripts with `bash -n` and `shellcheck --severity=error` ("Install
 
 ## Secret files
 
-`pmis.env` holds the generated keys (mode 640, root and the service user only); `install.conf` holds no secrets (mode 600).
+`sham.env` holds the generated keys (mode 640, root and the service user only); `install.conf` holds no secrets (mode 600).
 `check-secrets.sh` verifies the modes, owners and key formats and fails when one drifted:
 
     sudo bash pmis/tools/install/check-secrets.sh
@@ -104,29 +104,29 @@ describes how to rotate them.
 
 - `FILE_ENC_KEY` (the master key of the encrypted stored files) is generated on the first run and kept on every update, like `TOTP_ENC_KEY`.
   Keep a copy offline: without it the stored files cannot be read.
-- **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `pmis.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
-  `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `pmis.env`, and makes the API start after clamd.
+- **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `sham.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
+  `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `sham.env`, and makes the API start after clamd.
 - **Backup of the stored files** (optional; `install-file-backup.sh`): installs restic, asks for the repository (another building: an absolute
-  path on another disk, or `sftp:`), creates the repository password file once, and installs the nightly timer `gsdn-pmis-files-backup` at 02:30
+  path on another disk, or `sftp:`), creates the repository password file once, and installs the nightly timer `sham-files-backup` at 02:30
   (retention 14 daily, 8 weekly, 12 monthly).
 
 The steps and the commands of the owner after an update are in `infra/RUNBOOK.md` (sections 2 to 6).
 
 ## Session context key (migration 0069, ADR 0003 section 6, P1-DB-03)
 
-- `PMIS_CONTEXT_KEY` (32 random bytes as 64 hex characters) is generated on the first run, written to `/etc/gsdn-pmis/pmis.env` (readable by root and the
+- `PMIS_CONTEXT_KEY` (32 random bytes as 64 hex characters) is generated on the first run, written to `/etc/sham/sham.env` (readable by root and the
   service user only) and **loaded into the database** (`pmis_context_keys`, readable only by `pmis_definer`) with `app_ctx_key_install`. The API signs the
   context of every transaction with it; the database verifies the signature, so SQL that runs as `pmis_app` without the key cannot name another user,
   widen its regions or claim a step-up.
 - **An update keeps the key** and loads it again (the call is idempotent, so a database restored from a backup gets it back). The installer never prints
   it and never writes it to a log; it reaches `psql` on standard input only.
-- Without the key in `pmis.env` the API refuses to start. If the table is empty (a restore from a backup that predates the key), run the installer again.
-- Rotation is in `infra/RUNBOOK.md` section 9. Keep an offline copy of `pmis.env` like the other keys.
+- Without the key in `sham.env` the API refuses to start. If the table is empty (a restore from a backup that predates the key), run the installer again.
+- Rotation is in `infra/RUNBOOK.md` section 9. Keep an offline copy of `sham.env` like the other keys.
 
 ## Outbound mail and the integrity anchors (migration 0055, Q167, Q171)
 
 GSDN Workspace mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
-The SMTP settings live only in `/etc/gsdn-pmis/pmis.env`. A first install writes them empty; **every update keeps them as they are**. With
+The SMTP settings live only in `/etc/sham/sham.env`. A first install writes them empty; **every update keeps them as they are**. With
 `SMTP_HOST` empty, mail is off: nothing leaves the server and the System Log records what would have been sent (kind, masked address, subject;
 never the body).
 
@@ -138,13 +138,13 @@ never the body).
 | `SMTP_USER`, `SMTP_PASS` | The account the relay wants, both or neither. Never logged, never shown on screen | `pmis-relay` |
 | `SMTP_FROM` | The sender, an address or `Name <address>` | `GSDN Workspace <pmis-noreply@aljeel.ly>` |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` (default) checks the relay certificate; `false` only for a test relay | `true` |
-| `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `/etc/gsdn-pmis/relay-ca.pem` |
+| `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `/etc/sham/relay-ca.pem` |
 | `SMTP_ALLOW_PLAIN_AUTH` | `true` allows a password over `SMTP_TLS=none` (a relay on the same host only) | (empty) |
 | `SMTP_TIMEOUT_MS`, `SMTP_HELO_NAME` | Optional: time-out per step (15000) and the EHLO name | `pmis.aljeel.local` |
 | `APP_BASE_URL` | Base of the links in mails; empty = `APP_URL` | `https://pmis.aljeel.local` |
-| `LOG_ANCHOR_DIR` | Where the nightly integrity check appends the chain heads (written by the installer: `/var/lib/gsdn-pmis/log-anchors`) | |
+| `LOG_ANCHOR_DIR` | Where the nightly integrity check appends the chain heads (written by the installer: `/var/lib/sham/log-anchors`) | |
 
-After filling them: `sudo systemctl restart gsdn-pmis-api`, then **Logs → Mail delivery → Send a test mail to me**. The channel reads
+After filling them: `sudo systemctl restart sham-api`, then **Logs → Mail delivery → Send a test mail to me**. The channel reads
 "Verified" only after a test mail went out with the current settings. A failed mail is retried after 1, 5, 15, 60 and 240 minutes (setting
 `mail.retry_minutes`), then given up; the System Admins are told in-app and `GET /api/v1/health` reports `mail: failing` for an external monitor.
 
@@ -152,7 +152,7 @@ The files in `LOG_ANCHOR_DIR` are the reference that shows a rewrite of the whol
 superuser rights (technical decision Q257, 2026-11-04). They are kept in two places the database cannot rewrite:
 
 - **The nightly file backup copies `LOG_ANCHOR_DIR`** in the same snapshot as the stored files (`infra/backup/files-backup.sh`, run by
-  `gsdn-pmis-files-backup.timer` after `install-file-backup.sh`). **Without the file backup nothing copies them off the server**: install it
+  `sham-files-backup.timer` after `install-file-backup.sh`). **Without the file backup nothing copies them off the server**: install it
   (it is optional at install time) or copy the directory yourself every night.
 - **Every finished integrity check mails the chain head hash** to the System Admins (the P9 mail outbox, a mandatory system mail, outbox kind
   `integrity_head`; two mails a night per admin, one per chain). Keep these mails: the hash in the mail is the last line of the anchor file for
@@ -200,3 +200,18 @@ to these kinds, so a person with many waiting items gets the first 30 mails in a
 - `test-migration-glob.sh`: regression check that every loop of the installer takes every numeric migration folder, not only those that start with 0.
 - `test-nginx-headers.sh`: checks that the HTTPS server and every location of the generated nginx site carry the four security headers.
 
+## Old names (S7): the installation moves, it is not rebuilt
+From this release the names are: service user `sham`, services `sham-api` and `sham-minio`, timers `sham-db-*` and `sham-files-backup`, folders
+`/etc/sham`, `/var/lib/sham`, `/var/backups/sham`, `/usr/local/lib/sham`, `/opt/sham`, `/var/www/sham`, `/etc/ssl/sham`, settings file `/etc/sham/sham.env`,
+nginx site `sham`. The environment variables are `SHAM_DEMO`, `SHAM_SKIP_PRE_UPDATE_BACKUP`, `SHAM_UNATTENDED`, `SHAM_DB_PORT`, `SHAM_DB_NAME`.
+- `update.sh` and `install-ubuntu.sh` run `migrate-layout.sh` first. On a server that still has the old names (user `gsdn-pmis`, `/etc/gsdn-pmis`, ...)
+  it stops the old services, renames the users, moves (does not copy) every folder, renames `pmis.env` to `sham.env`, writes the units again under the new
+  names (the old ones are disabled and removed), moves the nginx site and the certbot hook, and starts again what was running. Each old folder path stays as
+  a link to the new one for this release only. A second run changes nothing; a server with both an old and a new real folder is refused before any change.
+- The database name of an existing installation is kept (`install.conf`); only a new installation proposes `sham`.
+- The pgBackRest stanza of a migrated server keeps its name (renaming a stanza needs a new full backup). New installations use the stanza `sham`.
+- The old variable names `GSDN_DEMO`, `GSDN_SKIP_PRE_UPDATE_BACKUP`, `GSDN_UNATTENDED`, `PMIS_DB_PORT` and `PMIS_DB_NAME` are still read when the new one is
+  not set, with a deprecation warning. The installer writes only the new names.
+- Test of the move on a fake root (no root needed): `tools/install/test-migrate-layout.sh`.
+- Before updating a live server: full backup first (the installer already takes the pre-update database copy), then run the update on a copy of the server
+  (dry run), then `health-gate.sh` and a backup and restore drill after the real update.

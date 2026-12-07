@@ -47,7 +47,7 @@
 
 ## Consequences
 - Local sign-in gets a second factor without Entra; M365 sign-in is unchanged (Conditional Access still applies there).
-- A deployment needs `TOTP_ENC_KEY` in `pmis.env` before the API starts (the API refuses to start without it).
+- A deployment needs `TOTP_ENC_KEY` in `sham.env` before the API starts (the API refuses to start without it).
 - The admin must keep a second System Admin if the first uses two-factor.
 - Turning two-factor on or resetting it is a hand-over: the admin passes a code to the user. A user who loses it, or lets it expire, asks the admin for a new one.
 - (Amendment 2) A user may turn two-factor on without the admin; an admin who needs it to stay on enforces it.

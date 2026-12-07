@@ -3,15 +3,15 @@
 #
 # Installs what the repository can run today (see HANDOVER.md §2 and ADR 0012):
 #   - PostgreSQL 16 with GSDN Workspace database, the pmis_app role and every migration not applied yet
-#   - the API (apps/api, NestJS) as the systemd service gsdn-pmis-api: local sign-in, users and groups
+#   - the API (apps/api, NestJS) as the systemd service sham-api: local sign-in, users and groups
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
 #   - optional: ClamAV virus scan of uploads, and a nightly encrypted backup of the stored files (install-clamav.sh, install-file-backup.sh)
-#   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; GSDN_DEMO=1 builds a demo on purpose)
+#   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; SHAM_DEMO=1 builds a demo on purpose)
 #
 # Every value (address, ports, database name, passwords) is asked here, on the server, and nothing secret is written to
-# the repository. Answers are kept in /etc/gsdn-pmis/install.conf, so running it again (after git pull) only needs Enter.
+# the repository. Answers are kept in /etc/sham/install.conf, so running it again (after git pull) only needs Enter.
 #   sudo bash pmis/tools/install/install-ubuntu.sh          (first time, asks the questions)
 #   sudo bash pmis/tools/install/update.sh                  (later updates, no questions)
 set -euo pipefail
@@ -20,24 +20,29 @@ set -euo pipefail
 AUTO=0; [[ ${1-} == --update ]] && AUTO=1
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PMIS_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-MIGRATIONS_DIR="$PMIS_DIR/apps/api/prisma/migrations"
-API_SRC="$PMIS_DIR/apps/api"
-WEB_DIR="$PMIS_DIR/apps/web"
-API_ROOT=/opt/gsdn-pmis/api
-WEB_ROOT=/var/www/gsdn-pmis
-CONF_DIR=/etc/gsdn-pmis
-TLS_DIR=/etc/ssl/gsdn-pmis
+SHAM_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+MIGRATIONS_DIR="$SHAM_DIR/apps/api/prisma/migrations"
+API_SRC="$SHAM_DIR/apps/api"
+WEB_DIR="$SHAM_DIR/apps/web"
+API_ROOT=/opt/sham/api
+WEB_ROOT=/var/www/sham
+CONF_DIR=/etc/sham
+TLS_DIR=/etc/ssl/sham
 ACME_ROOT=/var/www/letsencrypt
 # Let's Encrypt's directory (certbot). Overridable only for tests on a copy of the tree; the server uses the default.
 LE_DIR=${LE_DIR:-/etc/letsencrypt}
-SITE=/etc/nginx/sites-available/gsdn-pmis
-SERVICE_USER=gsdn-pmis
+SITE=/etc/nginx/sites-available/sham
+SERVICE_USER=sham
 # Migrations the first installer applied without recording them (used only to adopt an older installation).
 LEGACY_LAST=0009_identity_writes
 
 say()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m!! %s\033[0m\n' "$*"; }
+# S7: the old environment variable names are still read when the new ones are not set (deprecated: they go in a later release).
+legacy_env() { local new=$1 old=$2; if [[ -z ${!new-} && -n ${!old-} ]]; then printf -v "$new" '%s' "${!old}"; warn "$old is deprecated, use $new"; fi; }
+legacy_env SHAM_DEMO GSDN_DEMO
+legacy_env SHAM_SKIP_PRE_UPDATE_BACKUP GSDN_SKIP_PRE_UPDATE_BACKUP
+legacy_env SHAM_UNATTENDED GSDN_UNATTENDED
 die()  { printf '\033[1;31mxx %s\033[0m\n' "$*" >&2; exit 1; }
 
 # ask VAR "Question" [default]
@@ -69,7 +74,7 @@ ask_secret() {
   if [[ -z $__a ]]; then
     (( __gen )) || die "A value is required."
     __a=$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-24)
-    echo "   Generated. It will be saved in $CONF_DIR/pmis.env (not readable by other users)."
+    echo "   Generated. It will be saved in $CONF_DIR/sham.env (not readable by other users)."
   else
     read -rsp "   Repeat: " __b; echo
     [[ $__a == "$__b" ]] || die "The two entries do not match."
@@ -153,7 +158,7 @@ le_renewal_hook() {
   local dir="$LE_DIR/renewal-hooks/deploy" body f
   body=$'#!/bin/sh\nsystemctl reload nginx'
   install -d "$dir"
-  for f in "$dir/reload-nginx" "$dir/reload-nginx-gsdn-pmis"; do
+  for f in "$dir/reload-nginx" "$dir/reload-nginx-sham"; do
     if [[ -e $f || -L $f ]]; then
       if [[ $(cat "$f" 2>/dev/null) == "$body" ]]; then
         chmod 755 "$f"; echo "   Renewal hook already in place: $f"; return 0
@@ -164,20 +169,22 @@ le_renewal_hook() {
     echo "   Renewal hook installed: $f (nginx is reloaded after each renewal)"
     return 0
   done
-  die "Both $dir/reload-nginx and $dir/reload-nginx-gsdn-pmis exist with other content. Add 'systemctl reload nginx' to one of them yourself, then run the installer again."
+  die "Both $dir/reload-nginx and $dir/reload-nginx-sham exist with other content. Add 'systemctl reload nginx' to one of them yourself, then run the installer again."
 }
 # END le-existing
 
 # ---------------------------------------------------------------- preflight
 [[ $EUID -eq 0 ]] || die "Run as root: sudo bash $0"
+# An installation made with the old names (user gsdn-pmis, /etc/gsdn-pmis, ...) is moved to the new ones first (S7); nothing happens on a new or migrated server.
+bash "$SCRIPT_DIR/migrate-layout.sh"
 [[ -r /etc/os-release ]] && . /etc/os-release
 [[ ${ID:-} == ubuntu ]] || die "This script supports Ubuntu only (found: ${PRETTY_NAME:-unknown})."
-[[ -d $MIGRATIONS_DIR && -f $WEB_DIR/package.json ]] || die "Run it from inside the repository checkout ($PMIS_DIR looks wrong)."
+[[ -d $MIGRATIONS_DIR && -f $WEB_DIR/package.json ]] || die "Run it from inside the repository checkout ($SHAM_DIR looks wrong)."
 [[ -f $API_SRC/package.json ]] || die "The API code ($API_SRC) is not in this checkout yet. Nothing was changed; run git pull later and try again."
 command -v openssl >/dev/null || apt-get install -y -qq openssl
 
 # ---------------------------------------------------------------- previous answers
-# Saved answers first; for an installation made before install.conf existed, read nginx and pmis.env.
+# Saved answers first; for an installation made before install.conf existed, read nginx and sham.env.
 PREV_SERVER_NAME='' PREV_HTTPS_PORT='' PREV_HTTP_PORT='' PREV_CERT_PATH='' PREV_KEY_PATH='' PREV_DB_NAME='' PREV_DB_PORT=''
 PREV_DB_PASSWORD='' PREV_API_PORT='' PREV_LOG_HMAC_KEY='' PREV_TOTP_ENC_KEY='' PREV_FILE_ENC_KEY='' PREV_PMIS_CONTEXT_KEY=''
 PREV_STORAGE_MODE='' PREV_STORAGE_DIR='' PREV_MINIO_PORT='' PREV_MINIO_DIR='' PREV_S3_ACCESS_KEY='' PREV_S3_SECRET_KEY='' PREV_MINIO_ROOT_PASSWORD=''
@@ -199,24 +206,24 @@ if [[ -r $SITE ]]; then
     PREV_LE_NAME=${PREV_CERT_PATH#"$LE_DIR/live/"}; PREV_LE_NAME=${PREV_LE_NAME%/fullchain.pem}
   fi
 fi
-if [[ -r $CONF_DIR/pmis.env ]]; then
-  _url=$(sed -n 's/^DATABASE_URL=//p' "$CONF_DIR/pmis.env")
+if [[ -r $CONF_DIR/sham.env ]]; then
+  _url=$(sed -n 's/^DATABASE_URL=//p' "$CONF_DIR/sham.env")
   if [[ -n $_url ]]; then
     # Secrets go through stdin, never argv (visible to every local user in ps).
     read -r PREV_DB_PORT PREV_DB_NAME PREV_DB_PASSWORD < <(python3 -c '
 import sys, urllib.parse as u
 p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/"), u.unquote(p.password or ""))' <<<"$_url")
   fi
-  PREV_LOG_HMAC_KEY=$(sed -n 's/^LOG_HMAC_KEY=//p' "$CONF_DIR/pmis.env")
-  PREV_TOTP_ENC_KEY=$(sed -n 's/^TOTP_ENC_KEY=//p' "$CONF_DIR/pmis.env")
-  PREV_PMIS_CONTEXT_KEY=$(sed -n 's/^PMIS_CONTEXT_KEY=//p' "$CONF_DIR/pmis.env")
-  PREV_FILE_ENC_KEY=$(sed -n 's/^FILE_ENC_KEY=//p' "$CONF_DIR/pmis.env")
-  PREV_API_PORT=${PREV_API_PORT:-$(sed -n 's/^PORT=//p' "$CONF_DIR/pmis.env")}
-  PREV_S3_ACCESS_KEY=$(sed -n 's/^S3_ACCESS_KEY=//p' "$CONF_DIR/pmis.env")
-  PREV_S3_SECRET_KEY=$(sed -n 's/^S3_SECRET_KEY=//p' "$CONF_DIR/pmis.env")
+  PREV_LOG_HMAC_KEY=$(sed -n 's/^LOG_HMAC_KEY=//p' "$CONF_DIR/sham.env")
+  PREV_TOTP_ENC_KEY=$(sed -n 's/^TOTP_ENC_KEY=//p' "$CONF_DIR/sham.env")
+  PREV_PMIS_CONTEXT_KEY=$(sed -n 's/^PMIS_CONTEXT_KEY=//p' "$CONF_DIR/sham.env")
+  PREV_FILE_ENC_KEY=$(sed -n 's/^FILE_ENC_KEY=//p' "$CONF_DIR/sham.env")
+  PREV_API_PORT=${PREV_API_PORT:-$(sed -n 's/^PORT=//p' "$CONF_DIR/sham.env")}
+  PREV_S3_ACCESS_KEY=$(sed -n 's/^S3_ACCESS_KEY=//p' "$CONF_DIR/sham.env")
+  PREV_S3_SECRET_KEY=$(sed -n 's/^S3_SECRET_KEY=//p' "$CONF_DIR/sham.env")
   # an installation made before document storage existed has neither STORAGE_DIR nor S3_*: it gets local disk
   if [[ -z $PREV_STORAGE_MODE && -n $PREV_S3_ACCESS_KEY ]]; then PREV_STORAGE_MODE=minio; fi
-  [[ -n $PREV_STORAGE_DIR ]] || PREV_STORAGE_DIR=$(sed -n 's/^STORAGE_DIR=//p' "$CONF_DIR/pmis.env")
+  [[ -n $PREV_STORAGE_DIR ]] || PREV_STORAGE_DIR=$(sed -n 's/^STORAGE_DIR=//p' "$CONF_DIR/sham.env")
 fi
 if [[ -r $CONF_DIR/minio.env ]]; then
   PREV_MINIO_ROOT_PASSWORD=$(sed -n 's/^MINIO_ROOT_PASSWORD=//p' "$CONF_DIR/minio.env")
@@ -226,7 +233,7 @@ UPGRADE=0; [[ -n $PREV_DB_NAME ]] && UPGRADE=1
 cat <<EOF
 
 GSDN Workspace installer
-Repository: $PMIS_DIR
+Repository: $SHAM_DIR
 Ubuntu:     $PRETTY_NAME
 Mode:       $( (( UPGRADE )) && echo "upgrade of the existing installation (previous answers are the defaults)" || echo "new installation" )
 
@@ -307,7 +314,7 @@ else
   DEFAULT_DB_PORT=5432
   while port_busy "$DEFAULT_DB_PORT"; do DEFAULT_DB_PORT=$((DEFAULT_DB_PORT + 1)); done
 fi
-ask DB_NAME "Database name" "${PREV_DB_NAME:-pmis}"
+ask DB_NAME "Database name" "${PREV_DB_NAME:-sham}"
 ask DB_PORT "PostgreSQL 16 port" "${PREV_DB_PORT:-$DEFAULT_DB_PORT}"
 is_port "$DB_PORT" || die "Invalid port."
 if [[ $DB_PORT != "${PG16_PORT:-}" ]] && port_busy "$DB_PORT"; then
@@ -339,16 +346,16 @@ case ${PREV_STORAGE_MODE:-} in minio) DEF_STORAGE=2 ;; *) DEF_STORAGE=1 ;; esac
 ask STORAGE_CHOICE "Choose" "$DEF_STORAGE"
 case $STORAGE_CHOICE in
   1) STORAGE_MODE=local
-     ask STORAGE_DIR "Directory for the documents" "${PREV_STORAGE_DIR:-/var/lib/gsdn-pmis/files}"
+     ask STORAGE_DIR "Directory for the documents" "${PREV_STORAGE_DIR:-/var/lib/sham/files}"
      [[ $STORAGE_DIR == /* ]] || die "Use an absolute path."
      [[ $STORAGE_DIR =~ ^[A-Za-z0-9_./-]+$ ]] || die "Use letters, digits and _ . / - only in the path." ;;
   2) STORAGE_MODE=minio
-     STORAGE_DIR=${PREV_STORAGE_DIR:-/var/lib/gsdn-pmis/files}   # kept, so documents saved earlier on disk can be copied into the bucket
+     STORAGE_DIR=${PREV_STORAGE_DIR:-/var/lib/sham/files}   # kept, so documents saved earlier on disk can be copied into the bucket
      ask MINIO_PORT "MinIO port (127.0.0.1)" "${PREV_MINIO_PORT:-9000}"
      is_port "$MINIO_PORT" || die "Invalid port."
      if [[ $MINIO_PORT != "${PREV_MINIO_PORT:-}" ]] && port_busy "$MINIO_PORT"; then die "Port $MINIO_PORT is already used. Choose a free port."; fi
      [[ $((MINIO_PORT + 1)) != "$API_PORT" ]] || die "MinIO also uses port $((MINIO_PORT + 1)) for its console: choose another port."
-     ask MINIO_DIR "Directory for the MinIO data" "${PREV_MINIO_DIR:-/var/lib/gsdn-pmis/minio}"
+     ask MINIO_DIR "Directory for the MinIO data" "${PREV_MINIO_DIR:-/var/lib/sham/minio}"
      [[ $MINIO_DIR == /* && $MINIO_DIR =~ ^[A-Za-z0-9_./-]+$ ]] || die "Use an absolute path with letters, digits and _ . / - only." ;;
   *) die "Unknown choice: $STORAGE_CHOICE" ;;
 esac
@@ -404,7 +411,7 @@ Summary
   HTTP port:      $HTTP_PORT (redirect)
   Certificate:    $( case $TLS_MODE in 0) echo "keep $PREV_CERT_PATH";; 1) echo "Let's Encrypt ($LE_EMAIL)";; 2) echo "$CERT_FILE";; 3) echo "self-signed";; 4) echo "existing Let's Encrypt $TLS_LE_NAME, in place ($LE_DIR/live/$TLS_LE_NAME)";; esac )
   Database:       $DB_NAME on 127.0.0.1:$DB_PORT, role pmis_app
-  API:            127.0.0.1:$API_PORT (service gsdn-pmis-api)
+  API:            127.0.0.1:$API_PORT (service sham-api)
   Documents:      $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MINIO_PORT, data in $MINIO_DIR, bucket pmis" || echo "local disk, $STORAGE_DIR" )
   First admin:    $( (( NEED_ADMIN )) && echo "$ADMIN_NAME <$ADMIN_EMAIL>" || echo "already exists" )
   Firewall:       $( (( USE_UFW )) && echo "ufw on, SSH port $SSH_PORT" || echo "not changed" )
@@ -459,10 +466,10 @@ if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 
   DB_EXISTED=0
 fi
 
-# P7: before anything in an existing database changes, keep a copy for rollback.sh. No copy, no update (GSDN_SKIP_PRE_UPDATE_BACKUP=1 skips it on purpose).
-if (( DB_EXISTED )) && [[ ${GSDN_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
+# P7: before anything in an existing database changes, keep a copy for rollback.sh. No copy, no update (SHAM_SKIP_PRE_UPDATE_BACKUP=1 skips it on purpose).
+if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
   say "Saving the database before the update"
-  PRE_UPDATE_DUMP=$(bash "$SCRIPT_DIR/pre-update-backup.sh" "$DB_NAME" "$DB_PORT") || die "The pre-update database copy failed. Nothing was changed. Fix the cause (disk space?) or set GSDN_SKIP_PRE_UPDATE_BACKUP=1."
+  PRE_UPDATE_DUMP=$(bash "$SCRIPT_DIR/pre-update-backup.sh" "$DB_NAME" "$DB_PORT") || die "The pre-update database copy failed. Nothing was changed. Fix the cause (disk space?) or set SHAM_SKIP_PRE_UPDATE_BACKUP=1."
   echo "   Saved: $PRE_UPDATE_DUMP (go back with: sudo bash pmis/tools/install/rollback.sh --with-db)"
 fi
 
@@ -495,20 +502,20 @@ done
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
 LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
 printf 'ALTER DATABASE "%s" SET gsdn.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
-psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
+psql_su -d "$DB_NAME" < "$SHAM_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
-# Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in pmis.env);
+# Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in sham.env);
 # the database keeps the same key in pmis_context_keys (readable only by pmis_definer) and verifies. Created once; an update keeps it, and loads it again
 # (the call is idempotent, so a database restored from a backup gets it back). Never printed, never logged: it travels by stdin only.
 PMIS_CONTEXT_KEY=${PREV_PMIS_CONTEXT_KEY:-$(openssl rand -hex 32)}
-[[ $PMIS_CONTEXT_KEY =~ ^[0-9a-fA-F]{64}$ ]] || { echo "PMIS_CONTEXT_KEY in $CONF_DIR/pmis.env is not 64 hex characters; fix or remove it and run again." >&2; exit 1; }
+[[ $PMIS_CONTEXT_KEY =~ ^[0-9a-fA-F]{64}$ ]] || { echo "PMIS_CONTEXT_KEY in $CONF_DIR/sham.env is not 64 hex characters; fix or remove it and run again." >&2; exit 1; }
 printf 'SELECT app_ctx_key_install(%s);\n' "$(sql_lit "$PMIS_CONTEXT_KEY")" | psql_su -d "$DB_NAME" >/dev/null
-echo "   Session context key loaded into the database (kept in $CONF_DIR/pmis.env)."
+echo "   Session context key loaded into the database (kept in $CONF_DIR/sham.env)."
 # Deployment log (migration 0045, GET /admin/deployments): version, git commit, the migrations of this run, who and where. update.sh runs this script too.
 if [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pg_proc WHERE proname = 'log_deployment'") == 1 ]]; then
-  DEPLOY_VERSION=$(sed -n 's/^  version: *//p' "$PMIS_DIR/contracts/openapi.yaml" | head -1)
-  DEPLOY_SHA=$(git -C "$PMIS_DIR" rev-parse HEAD 2>/dev/null || true)
+  DEPLOY_VERSION=$(sed -n 's/^  version: *//p' "$SHAM_DIR/contracts/openapi.yaml" | head -1)
+  DEPLOY_SHA=$(git -C "$SHAM_DIR" rev-parse HEAD 2>/dev/null || true)
   [[ $DEPLOY_SHA =~ ^[0-9a-f]{7,40}$ ]] || DEPLOY_SHA=""
   DEPLOY_MIGRATIONS="{$(IFS=,; echo "${APPLIED_NAMES[*]}")}"
   printf 'SELECT log_deployment(%s, nullif(%s, %s), %s::text[], %s, %s);\n' "$(sql_lit "${DEPLOY_VERSION:-unknown}")" "$(sql_lit "$DEPLOY_SHA")" "''" \
@@ -518,12 +525,12 @@ fi
 
 # ---------------------------------------------------------------- API
 say "Building the API"
-id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir /opt/gsdn-pmis --shell /usr/sbin/nologin "$SERVICE_USER"
+id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir /opt/sham --shell /usr/sbin/nologin "$SERVICE_USER"
 cd "$API_SRC"
 npm ci --no-audit --no-fund
 npx prisma generate >/dev/null
 npm run build
-# 2026-11-10 (owner report): with a strict root umask (077) "install -d" made /var/lib/gsdn-pmis 0700 root, so the API (the service user) could not
+# 2026-11-10 (owner report): with a strict root umask (077) "install -d" made /var/lib/sham 0700 root, so the API (the service user) could not
 # reach the document store below it (EACCES on mkdir). A service folder is created with umask 022, its own parent of the GSDN Workspace data root is
 # made traversable (0755: it only holds the service folders, each 0700/0750 and owned by the service user), and the service user must be able to
 # write it before the installer goes on.
@@ -531,11 +538,11 @@ service_dir() {
   local dir=$1 mode=$2 parent
   (umask 022; install -d -m "$mode" -o "$SERVICE_USER" -g "$SERVICE_USER" "$dir")
   parent=$(dirname "$dir")
-  if [[ $parent == /var/lib/gsdn-pmis && -d $parent && ! -L $parent ]]; then chown root:root "$parent"; chmod 755 "$parent"; fi
+  if [[ $parent == /var/lib/sham && -d $parent && ! -L $parent ]]; then chown root:root "$parent"; chmod 755 "$parent"; fi
   runuser -u "$SERVICE_USER" -- test -w "$dir" || die "The service user $SERVICE_USER cannot write $dir. A folder above it is closed to that user; check with: namei -l $dir"
 }
 
-install -d /opt/gsdn-pmis
+install -d /opt/sham
 rm -rf "$API_ROOT.new"
 install -d "$API_ROOT.new"
 cp -a dist node_modules package.json prisma "$API_ROOT.new/"
@@ -561,27 +568,27 @@ if [[ $STORAGE_MODE == minio ]]; then
     fi
   done
   MINIO_BIN=$(command -v minio); MC_BIN=$(command -v mc)
-  id -u gsdn-minio >/dev/null 2>&1 || useradd --system --home-dir "$MINIO_DIR" --shell /usr/sbin/nologin gsdn-minio
-  install -d -m 700 -o gsdn-minio -g gsdn-minio "$MINIO_DIR"
+  id -u sham-minio >/dev/null 2>&1 || useradd --system --home-dir "$MINIO_DIR" --shell /usr/sbin/nologin sham-minio
+  install -d -m 700 -o sham-minio -g sham-minio "$MINIO_DIR"
   MINIO_ROOT_PASSWORD=${PREV_MINIO_ROOT_PASSWORD:-$(openssl rand -hex 24)}
   umask 077
   cat > "$CONF_DIR/minio.env" <<EOF
-# MinIO settings written by install-ubuntu.sh on $(date -Is). Keep this file private (root and gsdn-minio only).
+# MinIO settings written by install-ubuntu.sh on $(date -Is). Keep this file private (root and sham-minio only).
 MINIO_ROOT_USER=pmis-root
 MINIO_ROOT_PASSWORD=$MINIO_ROOT_PASSWORD
 MINIO_VOLUMES=$MINIO_DIR
 MINIO_OPTS=--address 127.0.0.1:$MINIO_PORT --console-address 127.0.0.1:$((MINIO_PORT + 1))
 EOF
   umask 022
-  chown root:gsdn-minio "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
-  cat > /etc/systemd/system/gsdn-pmis-minio.service <<EOF
+  chown root:sham-minio "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
+  cat > /etc/systemd/system/sham-minio.service <<EOF
 [Unit]
 Description=GSDN Workspace MinIO object storage
 After=network.target
 
 [Service]
-User=gsdn-minio
-Group=gsdn-minio
+User=sham-minio
+Group=sham-minio
 EnvironmentFile=$CONF_DIR/minio.env
 ExecStart=$MINIO_BIN server \$MINIO_OPTS \$MINIO_VOLUMES
 Restart=on-failure
@@ -596,10 +603,10 @@ ReadWritePaths=$MINIO_DIR
 WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
-  systemctl enable -q gsdn-pmis-minio
-  systemctl restart gsdn-pmis-minio
+  systemctl enable -q sham-minio
+  systemctl restart sham-minio
   for i in $(seq 1 30); do curl -fs "http://127.0.0.1:$MINIO_PORT/minio/health/live" >/dev/null && break; sleep 1; done
-  curl -fs "http://127.0.0.1:$MINIO_PORT/minio/health/live" >/dev/null || { journalctl -u gsdn-pmis-minio -n 20 --no-pager; die "MinIO did not start (see the log above)."; }
+  curl -fs "http://127.0.0.1:$MINIO_PORT/minio/health/live" >/dev/null || { journalctl -u sham-minio -n 20 --no-pager; die "MinIO did not start (see the log above)."; }
   # the bucket is private; the API's user can use this one bucket only (it cannot administer MinIO or read other buckets)
   MC_DIR=$(mktemp -d); export MC_CONFIG_DIR=$MC_DIR
   "$MC_BIN" alias set pmislocal "http://127.0.0.1:$MINIO_PORT" pmis-root "$MINIO_ROOT_PASSWORD" >/dev/null
@@ -625,7 +632,7 @@ S3_BUCKET=pmis
 S3_ACCESS_KEY=$S3_ACCESS_KEY
 S3_SECRET_KEY=$S3_SECRET_KEY
 S3_REGION=us-east-1"
-  API_AFTER=" gsdn-pmis-minio.service"
+  API_AFTER=" sham-minio.service"
   echo "MinIO is up on 127.0.0.1:$MINIO_PORT; bucket pmis (private)."
 else
   API_AFTER=''
@@ -641,12 +648,12 @@ TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
 # could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits (PMIS_IMPORT_*) are kept
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
-KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/pmis.env" || true )
+KEEP_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/sham.env" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
 # they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
-MAIL_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$CONF_DIR/pmis.env" || true )
+MAIL_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$CONF_DIR/sham.env" || true )
 grep -q '^SMTP_HOST=' <<<"$MAIL_LINES" || MAIL_LINES="${MAIL_LINES:+$MAIL_LINES
 }SMTP_HOST=
 SMTP_PORT=587
@@ -654,11 +661,11 @@ SMTP_TLS=starttls
 SMTP_USER=
 SMTP_PASS=
 SMTP_FROM="
-ANCHOR_DIR=$( [[ -r $CONF_DIR/pmis.env ]] && sed -n 's/^LOG_ANCHOR_DIR=//p' "$CONF_DIR/pmis.env" || true )
-ANCHOR_DIR=${ANCHOR_DIR:-/var/lib/gsdn-pmis/log-anchors}
+ANCHOR_DIR=$( [[ -r $CONF_DIR/sham.env ]] && sed -n 's/^LOG_ANCHOR_DIR=//p' "$CONF_DIR/sham.env" || true )
+ANCHOR_DIR=${ANCHOR_DIR:-/var/lib/sham/log-anchors}
 service_dir "$ANCHOR_DIR" 750
 umask 027
-cat > "$CONF_DIR/pmis.env" <<EOF
+cat > "$CONF_DIR/sham.env" <<EOF
 # GSDN Workspace settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
 NODE_ENV=production
 APP_URL=$APP_URL
@@ -672,7 +679,7 @@ FILE_ENC_KEY=$FILE_ENC_KEY
 PMIS_CONTEXT_KEY=$PMIS_CONTEXT_KEY
 $KEEP_LINES
 $S3_LINES
-# Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart gsdn-pmis-api
+# Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart sham-api
 $MAIL_LINES
 LOG_ANCHOR_DIR=$ANCHOR_DIR
 EOF
@@ -691,9 +698,9 @@ PREV_LE_NAME='$SAVED_LE_NAME'
 PREV_CSP_MODE='$CSP_MODE'
 EOF
 umask 022
-chown root:"$SERVICE_USER" "$CONF_DIR/pmis.env"; chmod 640 "$CONF_DIR/pmis.env"; chmod 600 "$CONF_DIR/install.conf"
+chown root:"$SERVICE_USER" "$CONF_DIR/sham.env"; chmod 640 "$CONF_DIR/sham.env"; chmod 600 "$CONF_DIR/install.conf"
 
-cat > /etc/systemd/system/gsdn-pmis-api.service <<EOF
+cat > /etc/systemd/system/sham-api.service <<EOF
 [Unit]
 Description=GSDN Workspace API
 After=network.target postgresql@16-main.service$API_AFTER
@@ -703,7 +710,7 @@ Requires=postgresql@16-main.service
 User=$SERVICE_USER
 Group=$SERVICE_USER
 WorkingDirectory=$API_ROOT
-EnvironmentFile=$CONF_DIR/pmis.env
+EnvironmentFile=$CONF_DIR/sham.env
 ExecStart=/usr/bin/node $API_ROOT/dist/main.js
 Restart=on-failure
 RestartSec=5
@@ -717,16 +724,16 @@ ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
-systemctl enable -q gsdn-pmis-api
-systemctl restart gsdn-pmis-api
+systemctl enable -q sham-api
+systemctl restart sham-api
 for i in $(seq 1 30); do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$API_PORT/api/v1/auth/session" || true)
   [[ $code == 401 || $code == 200 ]] && break
   sleep 1
 done
-[[ ${code:-} == 401 || ${code:-} == 200 ]] || { journalctl -u gsdn-pmis-api -n 30 --no-pager; die "The API did not start (see the log above)."; }
+[[ ${code:-} == 401 || ${code:-} == 200 ]] || { journalctl -u sham-api -n 30 --no-pager; die "The API did not start (see the log above)."; }
 echo "API is up on 127.0.0.1:$API_PORT."
-bash "$SCRIPT_DIR/health-gate.sh" "$API_PORT" || { journalctl -u gsdn-pmis-api -n 30 --no-pager; die "The health check of the API failed (see above). The installation is not complete."; }
+bash "$SCRIPT_DIR/health-gate.sh" "$API_PORT" || { journalctl -u sham-api -n 30 --no-pager; die "The health check of the API failed (see above). The installation is not complete."; }
 
 if (( NEED_ADMIN )); then
   say "Creating the first System Admin"
@@ -737,33 +744,33 @@ if (( NEED_ADMIN )); then
   unset ADMIN_PASSWORD ADMIN_HASH
   echo "Created. Sign in with $ADMIN_EMAIL${ADMIN_EMP:+ or $ADMIN_EMP} and the password you typed."
   echo "Two-factor (TOTP) is off for this account. Nobody turns it on or off for themselves: create a second System Admin, who can turn it on for you in Users & Roles."
-  echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $PMIS_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
+  echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $SHAM_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
 fi
 
 # ---------------------------------------------------------------- optional: virus scan and backup of the stored files (owner answer Q134)
-# Each step asks once; an update keeps the answer (the settings it wrote stay in pmis.env and backup.env).
+# Each step asks once; an update keeps the answer (the settings it wrote stay in sham.env and backup.env).
 # Owner answer Q195 (2026-11-04): the virus scan is ON by default on a production install, without a question. It is skipped only when the owner
-# says so: PMIS_VIRUS_SCAN=off on the command line, or MALWARE_SCAN=off already in pmis.env (an earlier explicit choice, kept on every update).
-if grep -q '^MALWARE_SCAN=clamd' "$CONF_DIR/pmis.env"; then CLAM_ON=1
-elif [[ ${PMIS_VIRUS_SCAN-} == off ]] || grep -q '^MALWARE_SCAN=off' "$CONF_DIR/pmis.env"; then
+# says so: PMIS_VIRUS_SCAN=off on the command line, or MALWARE_SCAN=off already in sham.env (an earlier explicit choice, kept on every update).
+if grep -q '^MALWARE_SCAN=clamd' "$CONF_DIR/sham.env"; then CLAM_ON=1
+elif [[ ${PMIS_VIRUS_SCAN-} == off ]] || grep -q '^MALWARE_SCAN=off' "$CONF_DIR/sham.env"; then
   CLAM_ON=0
-  grep -q '^MALWARE_SCAN=' "$CONF_DIR/pmis.env" || echo 'MALWARE_SCAN=off' >> "$CONF_DIR/pmis.env"
+  grep -q '^MALWARE_SCAN=' "$CONF_DIR/sham.env" || echo 'MALWARE_SCAN=off' >> "$CONF_DIR/sham.env"
   echo "Virus scan of uploads: OFF by the owner's choice (PMIS_VIRUS_SCAN=off). Not recommended for production."
 else CLAM_ON=1; fi
-if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$PMIS_DIR/tools/install/install-clamav.sh"; fi
+if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$SHAM_DIR/tools/install/install-clamav.sh"; fi
 if [[ -r $CONF_DIR/backup.env ]]; then BACKUP_ON=1; elif (( AUTO )); then BACKUP_ON=0; elif ask_yes "Back up the stored files every night with restic (encrypted, 14 daily, 8 weekly, 12 monthly)?"; then BACKUP_ON=1; else BACKUP_ON=0; fi
-if (( BACKUP_ON )); then say "Setting up the nightly backup of the stored files"; bash "$PMIS_DIR/tools/install/install-file-backup.sh"; fi
+if (( BACKUP_ON )); then say "Setting up the nightly backup of the stored files"; bash "$SHAM_DIR/tools/install/install-file-backup.sh"; fi
 if [[ -r /etc/pgbackrest/db-backup.env ]]; then DBBACKUP_ON=1; elif (( AUTO )); then DBBACKUP_ON=0; elif ask_yes "Back up the database with pgBackRest (point-in-time restore, WAL every 5 minutes, encrypted, a copy in another building)?"; then DBBACKUP_ON=1; else DBBACKUP_ON=0; fi
-if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; bash "$PMIS_DIR/tools/install/install-db-backup.sh"; fi
+if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; bash "$SHAM_DIR/tools/install/install-db-backup.sh"; fi
 
 # ---------------------------------------------------------------- web app
 say "Building the web app"
 cd "$WEB_DIR"
 npm ci --no-audit --no-fund
 # Real API only: every screen talks to /api/v1 and no sample data or mock worker is in the build. A demo build (sample data for the screens whose
-# API is not wired, sign-in and users real) is made only on purpose: GSDN_DEMO=1 on the command line.
-if [[ ${GSDN_DEMO-} == 1 ]]; then
-  warn "GSDN_DEMO=1: building the demo web app (sample data on most screens). Do not use it for production."
+# API is not wired, sign-in and users real) is made only on purpose: SHAM_DEMO=1 on the command line.
+if [[ ${SHAM_DEMO-} == 1 ]]; then
+  warn "SHAM_DEMO=1: building the demo web app (sample data on most screens). Do not use it for production."
   VITE_USE_MOCKS=true VITE_REAL_API=auth-users VITE_API_BASE_URL=/api/v1 npm run build
 else
   VITE_USE_MOCKS=false VITE_API_BASE_URL=/api/v1 npm run build
@@ -791,7 +798,7 @@ server {
   location /.well-known/acme-challenge/ { root $ACME_ROOT; }
 }
 EOF
-     ln -sf "$SITE" /etc/nginx/sites-enabled/gsdn-pmis
+     ln -sf "$SITE" /etc/nginx/sites-enabled/sham
      rm -f /etc/nginx/sites-enabled/default
      nginx -t && systemctl reload nginx
      command -v certbot >/dev/null || apt-get install -y -qq certbot
@@ -985,12 +992,12 @@ EOF
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.
-cat > /etc/nginx/conf.d/gsdn-pmis-limits.conf <<EOF
+cat > /etc/nginx/conf.d/sham-limits.conf <<EOF
 limit_req_zone \$binary_remote_addr zone=gsdn_api:10m rate=30r/s;
 limit_req_zone \$binary_remote_addr zone=gsdn_auth:10m rate=10r/m;
 limit_conn_zone \$binary_remote_addr zone=gsdn_conn:10m;
 EOF
-ln -sf "$SITE" /etc/nginx/sites-enabled/gsdn-pmis
+ln -sf "$SITE" /etc/nginx/sites-enabled/sham
 rm -f /etc/nginx/sites-enabled/default
 # nginx before 1.25 does not know "http2 on;": fall back to the old syntax.
 if ! nginx -t 2>/dev/null; then
@@ -1069,17 +1076,17 @@ say "Done"
 cat <<EOF
 Open:            $APP_URL
 Sign in:         your local account (employee ID, email or phone, and password)
-API service:     systemctl status gsdn-pmis-api   |   journalctl -u gsdn-pmis-api -f
+API service:     systemctl status sham-api   |   journalctl -u sham-api -f
 Database:        sudo -u postgres psql -p $DB_PORT $DB_NAME
-Documents:       $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MINIO_PORT (systemctl status gsdn-pmis-minio), bucket pmis" || echo "local disk, $STORAGE_DIR" )
-Settings:        $CONF_DIR/pmis.env (secrets; readable by root and the API service only)
+Documents:       $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MINIO_PORT (systemctl status sham-minio), bucket pmis" || echo "local disk, $STORAGE_DIR" )
+Settings:        $CONF_DIR/sham.env (secrets; readable by root and the API service only)
 Upgrade later:   git pull, then run this script again and press Enter at each question
 Security:        $( [[ ${HARDENING:-on} != off ]] && echo "automatic security updates on, fail2ban watches SSH" || echo "host hardening skipped (HARDENING=off)" )
 EOF
 cat <<EOF
 
 Keep an offline copy (paper or a USB stick in a safe, NOT on this server). Without it a lost disk means lost
-data and every user signs up for two-factor again. The values are in $CONF_DIR/pmis.env and stay on the server:
+data and every user signs up for two-factor again. The values are in $CONF_DIR/sham.env and stay on the server:
   - DB_PASSWORD         the database password
   - FILE_ENC_KEY        encrypts the uploaded documents (keep FILE_ENC_KEY_ID and FILE_ENC_OLD_KEYS with it)
   - LOG_HMAC_KEY        masks identifiers in the security log

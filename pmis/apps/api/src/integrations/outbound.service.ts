@@ -239,7 +239,7 @@ export function requestPinnedHttps(
         lookup: pinnedLookup(addresses) as unknown as LookupFunction,
         signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
         headers: {
-          "user-agent": "gsdn-pmis-outbound/1.0",
+          "user-agent": "sham-outbound/1.0",
           ...opts.headers,
           host: hostHeader,
           "content-length": String(Buffer.byteLength(body)),
