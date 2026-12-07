@@ -14,11 +14,11 @@ const putSchema = z.object({
   reason,
   specializations: z.array(label).max(30),
   scopes: z.array(z.object({
-    scope: label, exempt: z.boolean().default(false), allowed: z.array(label).max(30), allowed_groups: z.array(group).max(2).optional(),
+    scope: label, exempt: z.boolean().default(false), allowed: z.array(label).max(30), allowed_groups: z.array(group).max(3).optional(),
   }).strict()).max(60),
   catalogue: z.array(z.object({
     code: z.string().trim().min(1).max(30), label_en: label, label_ar: z.string().trim().max(60).nullable().optional(), group: group.nullable().optional(),
-    groups: z.array(group).max(2).optional(),
+    groups: z.array(group).max(3).optional(),
     aliases: z.array(label).max(20).optional(),
   }).strict()).max(60).optional(),
 }).strict();

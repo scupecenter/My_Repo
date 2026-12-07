@@ -200,6 +200,20 @@ describe('Q292: team_specializations is the single source; the list TeamSpeciali
     });
   });
 
+  it('three groups (CW, TE and AN) are accepted for a scope and for a catalogue value', async () => {
+    await withMatch(async (m) => {
+      await admin.api.stepUp(admin.user.password);
+      const body = { ...bodyOf(m), scopes: bodyOf(m).scopes.map((s) => (s.scope === 'TE Installation' ? { ...s, allowed_groups: ['CW', 'TE', 'AN'] } : s)),
+        catalogue: [{ code: 'DISMANTLE', label_en: 'Dismantle works', groups: ['CW', 'TE', 'AN'] }] };
+      const res = await putMatch(admin, m.version, { reason: 'All three groups', ...body });
+      expect(res.status).toBe(200);
+      expect(res.body.scopes.find((s: { scope: string }) => s.scope === 'TE Installation').allowed_groups).toEqual(expect.arrayContaining(['CW', 'TE', 'AN']));
+      expect(res.body.catalogue.find((c: { code: string }) => c.code === 'DISMANTLE').groups).toEqual(expect.arrayContaining(['CW', 'TE', 'AN']));
+      const four = await putMatch(admin, res.body.version, { reason: 'Four groups', ...bodyOf(res.body), scopes: bodyOf(res.body).scopes.map((s) => (s.scope === 'TE Installation' ? { ...s, allowed_groups: ['CW', 'TE', 'AN', 'CW'] } : s)) });
+      expect(four.status).toBe(422);
+    });
+  });
+
   it('a group change through the catalogue (groups, or the older single group) is mirrored to the list, with the code of the value unchanged', async () => {
     await withMatch(async (m) => {
       await admin.api.stepUp(admin.user.password);
