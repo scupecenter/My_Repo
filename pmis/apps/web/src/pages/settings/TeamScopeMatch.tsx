@@ -35,7 +35,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
   } : null);
   const errs = fieldErrors(set.error);
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: !readOnly && !!q.data?.can_edit, dirty: !!draft, saving: set.isPending, saveTestId: 'tsm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ enabled: !readOnly && !!q.data?.can_edit, dirty: !!draft, saving: set.isPending, saveLabel: t('scopeMatch.save'), saveTestId: 'tsm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!cur) return <section className="card p-4" data-testid="page-team-scope"><QueryFallback queries={[q]} testid="tsm-loading" /></section>;
   const editable = !readOnly && !!q.data?.can_edit;
   const spec = (code: string) => cur.catalogue.find((c) => c.code === code);

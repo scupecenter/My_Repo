@@ -48,6 +48,12 @@ Only the certificate question is skipped. Every other question is still asked.
 
 `TLS_MODE` takes `0` to `4` or `le-existing`. `TLS_LE_NAME` is required for option 4. For `update.sh` the saved answers are used.
 
+## Health gate
+
+After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
+migrations (the level the installer recorded in the database setting `gsdn.migration_level` against the newest migration folder shipped) or the document storage is
+not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
+
 ## Database backup (pgBackRest, optional, Q196)
 
 - `install-db-backup.sh` (asked at the end of `install-ubuntu.sh`, or run on its own): installs pgbackrest, writes `/etc/pgbackrest/`
@@ -186,3 +192,11 @@ to these kinds, so a person with many waiting items gets the first 30 mails in a
 ## Map tiles (optional)
 
 `install-map-tiles.sh` builds the road map tiles of the site map on this server from free OpenStreetMap data (zoom 5 to 11, about 100 MB, run once). See `docs/ops/map-tiles.md`.
+
+## Other scripts in this folder
+
+- `reset-two-factor.sh <email>`: run as root on the server when the only System Admin lost the authenticator and no other admin can reset it in Users & Roles (ADR 0014). It resets the user's two-factor so the user enrols again, or switches it off.
+- `test-map-tiles.sh`: checks of `install-map-tiles.sh` that need no root and no network (tile counts and the dry run).
+- `test-migration-glob.sh`: regression check that every loop of the installer takes every numeric migration folder, not only those that start with 0.
+- `test-nginx-headers.sh`: checks that the HTTPS server and every location of the generated nginx site carry the four security headers.
+
