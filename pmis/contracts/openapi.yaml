@@ -4,6 +4,7 @@ info:
   version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -16,9 +17,11 @@ info:
     - 0.15.4086 (2026-12-03): inbound integrations, attachments (migration 4086, mirror `db/sql/4086_inbound_files.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source's system can send each file of an accepted push to `POST /inbound/{code}/files` (signed, raw bytes, 8 MB); the file is held and an administrator attaches it to a record's document slot (`GET .../sources/{id}/files`, `POST .../files/{id}/attach`, `POST .../files/{id}/discard`) or discards it. Held files not decided in 30 days are removed.
     - 0.15.4085 (2026-12-03): inbound integrations, extensions (migration 4085, mirror `db/sql/4085_inbound_extensions.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source can stage a change to an existing record found by a match field (`POST .../sources/{id}/mode`, `GET .../sources/{id}/proposals`, `POST .../proposals/{id}/decide`); a person applies or declines it. User (by e-mail) and external team (by name) fields can be mapped. Overview items gain mode, match_field and pending_proposals.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
+    - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
+    - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.5139 (2026-12-04): additive (migration 5139, mirror `db/sql/5139_risk_create_issues.sql`). `POST /registers/risks/{entity_id}/create-issues` (Create issue on a Materialized risk): one Issue draft per affected site that has none, made as the caller through the normal register save; the issue names the risk. Errors `risk_not_materialized`, `no_affected_site`. A second call creates nothing.
     - 0.15.4636 (2026-12-03): DAY1-1 step 2, documentation only: the description of `POST /exports/master` names the system (`master_columns`) as the reference of the Master layout, not a workbook file. No path, schema or behaviour change.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
@@ -69,6 +72,7 @@ info:
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
+    - 0.15.1876 (2026-12-03): DAY1-50 phase 1, the dependency report of a register column (migration 1876, mirror `db/sql/1876_column_delete_dependencies.sql`). Additive. `getRegisterColumnImpact` answers `dependencies`: the computed columns of the register whose formula names the column, the derive rules that read it (the target's link field or the named source value), the link triggers that watch it, and whether the current register template carries it. Shown in the delete dialog before the reason; a delete or a deactivation is unchanged.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -254,6 +258,7 @@ info:
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
     - 0.15.1631 (2026-11-29): the sign-in block (N-108, block part, part of the security section; migration 0904, mirror `db/sql/904_signin_block.sql`). Additive. New guarded setting `security.signin_block` (`enabled` false by default, with a message in English and Arabic), independent of the maintenance window of 0.15.894: an announcement never blocks, a block never announces. New `GET /settings/signin-block` (`getSigninBlock`, System Admin only), `PUT /settings/signin-block` (`setSigninBlock`, System Admin only; reason, step-up, If-Match, change-only, audited `signin_block_update`) and `GET /settings/signin-block/public` (`getSigninBlockPublic`, no session; only `enabled` and the two texts; cached 30 seconds, rate limited per address). While the block is on, `POST /auth/local/login` after a correct password answers 403 `sign_in_paused` for everyone except a System Admin; a wrong-password attempt still answers the same 401 `invalid_credentials`; active sessions are untouched. `ErrorCode` gains `sign_in_paused`. No new table, no permission change.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
+    - 0.15.920 (2026-11-29): the product name is one identity setting (migration 0920, mirror `db/sql/920_product_name.sql`). Settings > Identity edits it (`PUT /settings/identity/product-name`, reason, step-up, If-Match, audited); `GET /ui/public/product-name` and `GET /ui/public/manifest` read it without a session for the browser tab title (`<page> | <product name>`) and the installed-app manifest name and short_name. Default Telecom Site Delivery Workspace; nothing changes until an admin edits it.
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
     - 0.15.430 (2026-11-28): the weekday of the weekly dashboard snapshot is editable (Settings review gap 3; migration 0570, mirror `db/sql/569_snapshot_weekday.sql`). Additive. `GET /settings/dashboard/snapshot-schedule` (`getSnapshotSchedule`, needs `dashboard.view`) and `PUT /settings/dashboard/snapshot-schedule` (`setSnapshotSchedule`, `admin.settings` edit for all regions, reason, If-Match, audited as `snapshot_weekday_update` with before and after): the existing setting `dashboard.snapshot_weekday` (0 = Sunday to 6 = Saturday, Africa/Tripoli dates, default 4 = Thursday). The nightly job reads the same setting as before. `dashboard.snapshot_every_days` is NOT exposed: it has been unused since migration 0046 (only the weekday drives the weekly snapshot, and a month-end snapshot is taken on the last day of each month), so a field for it would change nothing. A change applies from the next snapshot; stored snapshots are never moved or rewritten. No new table.
     - 0.15.431 (2026-11-28): the number of weeks the dashboard forecast averages is editable (Settings review gap 4; migration 0572, mirror `db/sql/571_forecast_window.sql`). Additive. `GET /settings/dashboard/forecast-window` (`getForecastWindow`, needs `dashboard.view`) and `PUT /settings/dashboard/forecast-window` (`setForecastWindow`, `admin.settings` edit for all regions, reason, If-Match, audited as `forecast_window_update` with before and after): the new setting `dashboard.forecast_window_weeks` (a whole number 2 to 12, default 4, the value that was fixed in the web code). The progress curve card reads it when it is drawn: the forecast date uses the mean weekly gain over that many last weeks of the saved snapshots. No forecast and no snapshot is stored, so nothing already stored is recomputed or rewritten. No new table.
@@ -283,6 +288,8 @@ info:
     - 0.15.803 (2026-11-28): dashboard item 9, the activity heat calendar. Additive. `GET /dashboard/activity-calendar` (`getDashboardActivityCalendar`, schema `ActivityCalendar`): deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months, region and permission scoped, every count from a real record. No migration of tables (migration 0803 adds the card `activity_calendar` to the card catalogue, mirror `db/sql/802_dash_activity_calendar.sql`).
     - 0.15.436 (2026-11-28): an old published workflow version can be deleted after a full snapshot is archived (migration 0575, mirror `db/sql/574_workflow_version_delete.sql`). Additive. `POST /workflow/versions/{version}/delete` (`deleteWorkflowVersion`): `workflow_versions` administer for all regions (the publish right), a reason, `If-Match`, a password step-up and the typed confirmation `v<version>`; audited as `workflow_version_delete`. Allowed only for a published version that is not the one in force, has started, has no site, no site task and no site migration (409 `invalid_transition` with `reasons`: `current`, `not_started`, `sites`, `site_tasks`, `migrations`). The version and all its milestones, gates, tasks, links, matrix cells, SLA rules, placements, scenario rules, streams and views are written first as one snapshot (`workflow_version_archive`, kept on a data reset); the delete runs in the same transaction. `GET /workflow/version-archive` (`listWorkflowVersionArchive`, `administer`) lists the archived versions (no snapshot body); `POST /workflow/version-archive/{id}/restore` (`restoreWorkflowVersion`, `administer`, reason, step-up) puts one back as it was (published, same version number, same ids) in one transaction and answers 409 `invalid_transition` without changing anything when the version number or an id exists again, it was already restored, or a row it points to is gone. Drafts are still discarded with `/discard`; a published version stays immutable and tasks are still deactivated, not deleted.
     - 0.15.621 (2026-11-28): personal record templates (migration 0741, mirror `db/sql/740_personal_record_templates.sql`). Additive, personal. `GET /record-templates?register_key=` (the caller's own), `POST /record-templates` (save plain field values under a name for one register: text, number, list, yes/no, at most 200 values and 20 KB; 409 `duplicate` for a name in use, 422 `validation_failed`, at most 30 per register), `POST /record-templates/{id}/archive` (hidden, never deleted; another person's id answers 404). A template only fills the form; the normal create still checks every right and value. No grant, role or permission change.
+    - 0.15.4250 (2026-12-05): wiki / knowledge base (FT-08, migration 4250). Additive. `GET /wiki` (tree, Library view), `GET /wiki/stale` (re-verification due within 14 days), `GET /wiki/{id}`, `POST /wiki`, `PUT /wiki/{id}` (If-Match; owner or System Admin, 412 on a stale version), `POST /wiki/{id}/verify` (stamp verified, 30-365 day period). New alert-rules kind `wiki_verification_due` (params days_before 0-365; {{page}} {{due}} {{days}}). No grant change: the Library view gates the API, the menu entries library.wiki/library.docs open on it.
+    - 0.15.8066 (2026-12-06): wiki history, site links, search and the section switch (FT-08, migration 8066). Additive. `GET /wiki` takes `q` (title/body search) and `site_id` (pages linked to a site); a page carries `sites` (only the sites the caller may see) and, on `GET /wiki/{id}`, its `history` (each save keeps the earlier text); `POST /wiki/{id}/hide` hides a page, never deletes; `GET/PUT /settings/wiki-pages` is the section switch (`enabled`, `max_body`, System Admin with a reason, If-Match and audit, step-up). Writing needs `documents.edit` for all regions (a region-limited holder is 403); the hidden-site links a writer cannot see survive their save. No grant change.
     - 0.15.474 (2026-11-28): the method of the dashboard forecast is editable (phase 5, program progress curve and forecast; migration 0612, mirror `db/sql/611_forecast_method.sql`). Additive. `GET /settings/dashboard/forecast-method` (`getForecastMethod`, needs `dashboard.view`) and `PUT /settings/dashboard/forecast-method` (`setForecastMethod`, `admin.settings` edit for all regions, reason, If-Match, audited as `forecast_method_update` with before and after): the new setting `dashboard.forecast_method` (`mean`, the default and the former fixed behaviour, or `linear`, a straight line fitted through the actual points). The progress curve card reads it when it is drawn and now also draws the forecast as a dashed line to the forecast date. No forecast and no snapshot is stored, so nothing already stored is recomputed or rewritten. No new table.
     - 0.15.80 (2026-11-26): what a role sees of the Dashboard (migration 0163). `Role.dashboard_tabs` (any non-empty combination of `pmo`, `cw`, `te`; default all three) and `Role.hide_messages_inbox` (default false); `RolePatch` sets them (System Admin only, 403 `delegate_forbidden` for a delegate; reason, step-up; audited as `role_dashboard_access_set`). `EffectivePermissions.dashboard_tabs` is the union over the roles held now (a System Admin or a user with no active role: all three). `GET /dashboard`, `/dashboard/extras`, `/dashboard/export` and `/project-status*` answer 403 `action_forbidden` outside the caller's tabs (`pmo` includes the others; view CW needs `cw`, view TE needs `te`, any other view or none needs `pmo`). A role that hides Messages and Inbox removes only the two menu entries of its holders (`effective.nav`); the pages and the API are unchanged. No grant, role or default changes.
     - 0.15.500 (2026-11-27): the role code is editable (owner decision D51; migration 0500; no new route). `RolePatch.code` (`^[A-Z][A-Z0-9_]{1,40}$`; reason and step-up as for any role edit; audited as `role_code_changed` with the old and the new code). 422 `validation_failed` for a bad format or for a built-in role whose code the platform uses by name (PM, CW_TL, TE_TL and the other seeded roles, plus QC_GENERAL, FLEET_DISPATCHER, FIN_OFFICER), 409 `duplicate` when the code exists. History, saved filters and exports that quote the old code are not rewritten. `Role.description_ar` and `RoleInput.description_ar` were already in the contract; the Roles dialog now edits them.
@@ -11606,6 +11613,55 @@ paths:
               schema: {$ref: '#/components/schemas/GecolHlcCounts'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/notifications-module:
+    get:
+      tags: [settings]
+      operationId: getNotificationsModule
+      summary: The unified notifications switch (ENG-24, off by default)
+      description: Needs `view` on `admin.settings`. While OFF nothing changes anywhere; while ON every in-app notification is written by the shared engine.
+      responses:
+        '200':
+          description: The module state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setNotificationsModule
+      summary: Turn the unified notifications module on or off (System Admin only)
+      description: 'Off by default; while off every notification path behaves exactly as before. A reason, a step-up and If-Match; the database audits (`notifications_module_update`). Closed schema: only `enabled` (boolean) and `reason`.'
+      x-step-up: always
+      x-db-path: admin_set_notifications_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - type: object
+                required: [enabled]
+                properties:
+                  enabled: {type: boolean}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -13552,6 +13608,69 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/UiPublicIdentity'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/identity/product-name:
+    put:
+      tags: [settings]
+      operationId: setUiProductName
+      summary: Change the product name shown in the browser tab title and the app manifest (reason, step-up, If-Match, audited) (0.15.920)
+      description: |
+        System Admin or a delegate of `settings` edit for all regions. A name of 2 to 60 characters without control characters (422 `errors[0]` `{path: /name, code: invalid}`),
+        a reason of 3+ characters, a step-up and If-Match (412 `precondition_failed`). Saving the name in force is 409 `invalid_transition`. Audited `ui_product_name_update`
+        with before and after.
+      x-step-up: true
+      x-db-path: admin_set_ui_product_name
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UiProductNameInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProductName'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /ui/public/product-name:
+    get:
+      tags: [settings]
+      operationId: getUiPublicProductName
+      summary: The product name (no session) (0.15.920)
+      description: |
+        No session. The organization product name with its version; an organization label only, nothing about people. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+      x-db-path: ui_product_name_public
+      responses:
+        '200':
+          description: The product name.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProductName'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /ui/public/manifest:
+    get:
+      tags: [settings]
+      operationId: getUiPublicManifest
+      summary: The web app manifest with the product name (no session) (0.15.920)
+      description: |
+        No session. The installed-app manifest (`application/manifest+json`); `name` is the product name and `short_name` is the name itself when it has 12 characters or fewer,
+        else the initials of its words. The rest is the fixed field-mode manifest. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+      x-db-path: ui_product_name_public
+      responses:
+        '200':
+          description: The manifest.
+          content:
+            application/manifest+json:
+              schema: {type: object, additionalProperties: true}
         '429': {$ref: '#/components/responses/TooManyRequests'}
   /ui/public/logo/{purpose}:
     get:
@@ -18068,7 +18187,7 @@ paths:
     get:
       tags: [registers]
       operationId: getRegisterColumnImpact
-      summary: The preview of a change or a delete (nothing is written)
+      summary: The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
       x-db-path: admin_reg_field_impact
       parameters:
         - { name: field_type, in: query, required: false, schema: { $ref: '#/components/schemas/RegisterColumnType' } }
@@ -18153,6 +18272,44 @@ paths:
                   code: { type: string }
                   version: { type: integer }
                   prefill_from_last: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/{register_key}/fields/{code}/warn-duplicates:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldWarnDuplicates
+      summary: Switch the duplicate-number warning of a register text column
+      description: |
+        0.15.8005 (C3-19). System Admin or a delegate of `fields.edit` (403 otherwise). A flagged text column warns, on the form and on the saved record, when another current record of the register holds the same value (trimmed, case-insensitive). Warn only, nothing is refused; `enabled` true on a column that is not text answers 422. If-Match (the column version) is optional. Audited (`register_field_warn_duplicates`). Setting the flag never changes a record.
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version, warn_duplicates]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  warn_duplicates: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -25714,6 +25871,193 @@ paths:
               schema: {$ref: '#/components/schemas/RecordTemplate'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /wiki:
+    get:
+      tags: [wiki]
+      operationId: listWikiPages
+      summary: The wiki pages, by team (0.15.8066)
+      parameters:
+        - {name: q, in: query, required: false, description: 'Search the title and the text (0.15.8066; 100 characters at most).', schema: {type: string, maxLength: 100}}
+        - {name: site_id, in: query, required: false, description: 'Only the pages linked to this site (0.15.8066).', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: All pages with their computed verification state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [wiki]
+      operationId: createWikiPage
+      summary: Create a wiki page (0.15.8066)
+      description: Writing needs `documents.edit` for all regions; 409 while the section is switched off (0.15.8066).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageInput'}
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki/stale:
+    get:
+      tags: [wiki]
+      operationId: listStaleWikiPages
+      summary: Wiki pages whose re-verification falls due within 14 days (0.15.4250)
+      responses:
+        '200':
+          description: Due and overdue pages, soonest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /wiki/{id}:
+    get:
+      tags: [wiki]
+      operationId: getWikiPage
+      summary: One wiki page (0.15.4250)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [wiki]
+      operationId: saveWikiPage
+      summary: Save a wiki page (0.15.8066)
+      description: If-Match carries the version read; a stale version is 412. Writing needs `documents.edit` for all regions; 409 while the section is switched off; the site links the caller cannot see survive the save (0.15.8066).
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPageInput'}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /wiki/{id}/verify:
+    post:
+      tags: [wiki]
+      operationId: verifyWikiPage
+      summary: Stamp a wiki page verified (0.15.4250)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reverify_days: {type: integer, minimum: 30, maximum: 365}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /wiki/{id}/hide:
+    post:
+      tags: [wiki]
+      operationId: hideWikiPage
+      summary: Hide a wiki page, never delete it (0.15.8066)
+      description: Needs `documents.edit` for all regions. A hidden page is 404 on every read and keeps its row, its history and its site links.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page is hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, hidden]
+                properties:
+                  id: {type: string, format: uuid}
+                  hidden: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/wiki-pages:
+    get:
+      tags: [settings]
+      operationId: getWikiPagesSettings
+      summary: The wiki section switch (0.15.8066, migration 8066)
+      description: Anyone signed in reads it. The ETag is the settings version. `can_edit` says the caller is a System Admin, `can_write` that they may write pages.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPagesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setWikiPagesSettings
+      summary: Switch the wiki section (reason, If-Match, audited, step-up)
+      description: 0.15.8066. System Admin with a step-up. Audited as `wiki_pages_update` on `wiki.pages`. `enabled` false stops every write with 409; reading stays.
+      x-db-path: admin_set_wiki_pages
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiPagesSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WikiPagesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /labels:
     get:
       tags: [labels]
@@ -27020,6 +27364,89 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    WikiBlock:
+      type: object
+      description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
+      required: [type]
+      properties:
+        type: {type: string, enum: [h1, h2, p, quote, ul, ol, check]}
+        text: {type: string, maxLength: 5000}
+        items: {type: array, maxItems: 100, items: {type: string, maxLength: 5000}}
+        done: {type: array, maxItems: 100, items: {type: boolean}}
+    WikiPage:
+      type: object
+      required: [id, parent_id, team, title, slug, body, body_text, owner, last_verified_at, verified_by, reverify_days, verification_state, due_at, version, created_by, created_at, updated_at, sites]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        parent_id: {type: [string, 'null'], format: uuid}
+        team: {type: string, minLength: 1, maxLength: 60}
+        title: {type: string, minLength: 1, maxLength: 120}
+        slug: {type: string}
+        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+        body_text: {type: string}
+        owner: {type: ['null', object], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+        last_verified_at: {type: [string, 'null'], format: date-time}
+        verified_by: {type: [string, 'null'], format: uuid}
+        reverify_days: {type: integer, minimum: 30, maximum: 365}
+        verification_state: {type: string, enum: [verified, due_soon, overdue, unverified]}
+        due_at: {type: string, format: date-time}
+        version: {type: integer, description: The ETag value.}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        sites: {type: array, description: 'The linked sites the caller may see (0.15.8066).', items: {$ref: '#/components/schemas/WikiSiteRef'}}
+        history: {type: array, description: 'Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066).', items: {$ref: '#/components/schemas/WikiHistoryRow'}}
+    WikiSiteRef:
+      type: object
+      required: [id, site_code, name]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+    WikiHistoryRow:
+      type: object
+      required: [version, title, changed_by, changed_at]
+      additionalProperties: false
+      properties:
+        version: {type: integer}
+        title: {type: string}
+        changed_by: {type: [string, 'null'], format: uuid}
+        changed_at: {type: string, format: date-time}
+    WikiPagesSettings:
+      type: object
+      description: 'The setting `wiki.pages` (0.15.8066).'
+      required: [enabled, max_body, updated_at, updated_by, version, can_edit, can_write]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        max_body: {type: integer, minimum: 1000, maximum: 100000}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: ['null', object], properties: {id: {type: string, format: uuid}, display_name: {type: string}, employee_id: {type: [string, 'null']}}}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean}
+        can_write: {type: boolean}
+    WikiPagesSettingsInput:
+      type: object
+      required: [enabled, max_body, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        max_body: {type: integer, minimum: 1000, maximum: 100000}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    WikiPageInput:
+      type: object
+      required: [team, title, body]
+      additionalProperties: false
+      properties:
+        parent_id: {type: [string, 'null'], format: uuid}
+        team: {type: string, minLength: 1, maxLength: 60}
+        title: {type: string, minLength: 1, maxLength: 120}
+        slug: {type: [string, 'null'], pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'}
+        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+        owner_id: {type: [string, 'null'], format: uuid}
+        site_ids: {type: array, maxItems: 200, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
@@ -28496,7 +28923,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, tenders, sites, milestones, tasks, project_status, rf_design, acquisition]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -34080,6 +34507,7 @@ components:
         import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         default_value: { description: '0.15.154. Prefilled on a new record (null or absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server.' }
+        warn_duplicates: { type: boolean, description: '0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only.' }
         is_active: { type: boolean }
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
         system_reason: { type: [string, 'null'] }
@@ -34207,10 +34635,18 @@ components:
         delete_mode: { type: string, enum: [hard, deactivate, blocked] }
         conversion: { oneOf: [{ $ref: '#/components/schemas/RegisterColumnConversion' }, { type: 'null' }] }
         required_missing: { type: [integer, 'null'] }
+        dependencies:
+          description: '0.15.1876. What uses the column: computed columns of the register whose formula names it, derive rules that read it, link triggers that watch it, and whether the current register template carries it.'
+          type: object
+          properties:
+            computed_columns: { type: array, items: { type: string } }
+            derive_rules: { type: array, items: { type: string } }
+            link_triggers: { type: array, items: { type: string } }
+            in_template: { type: boolean }
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, tenders]
     RegisterField:
       type: object
       required: [code, label_en, type]
@@ -34231,6 +34667,7 @@ components:
         in_list: { type: boolean }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
+        warn_duplicates: { type: boolean, description: '0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only.' }
         is_custom: { type: boolean }
         section: { type: [string, 'null'], description: '0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields.' }
         section_ar: { type: [string, 'null'], description: '0.15.156. The Arabic name of the field section (register_sections.name_ar, migration 0422); the web falls back to `section`. Absent when the section has no Arabic name yet.' }
@@ -35351,6 +35788,20 @@ components:
           oneOf:
           - {$ref: '#/components/schemas/UiPublicLogo'}
           - {type: 'null'}
+    UiProductName:
+      type: object
+      required: [name, is_default, version]
+      properties:
+        name: {type: string, minLength: 2, maxLength: 60}
+        is_default: {type: boolean}
+        version: {type: integer}
+    UiProductNameInput:
+      type: object
+      additionalProperties: false
+      required: [name, reason]
+      properties:
+        name: {type: string, minLength: 2, maxLength: 60}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     UiPublicLogo:
       type: object
       required: [version, mime]
@@ -38953,6 +39404,14 @@ components:
         channels: { $ref: '#/components/schemas/NotificationChannels' }
         mandatory: { type: boolean, readOnly: true, description: 'From the catalogue; a mandatory type cannot be switched off.' }
         cells: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyCell' }, description: 'On or off per column. A column without a cell uses the catalogue default recipients.' }
+    NotificationsModule:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: { type: boolean, description: 'Off by default; while off nothing changes anywhere (ENG-24).' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
     NotificationPolicy:
       type: object
       required: [enabled, timezone, digest_hour, work_days_follow_calendar, work_days, thresholds, columns, matrix, version]
