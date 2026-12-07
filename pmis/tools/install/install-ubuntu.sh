@@ -460,8 +460,8 @@ if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 
 fi
 
 # P7: before anything in an existing database changes, keep a copy for rollback.sh. No copy, no update (SHAM_SKIP_PRE_UPDATE_BACKUP=1 skips it on purpose).
-# REN-S4: GSDN_SKIP_PRE_UPDATE_BACKUP is still honoured for one release (dual-read, new name first); it is removed in a follow-up PR.
-if [[ -n ${GSDN_SKIP_PRE_UPDATE_BACKUP-} && -z ${SHAM_SKIP_PRE_UPDATE_BACKUP-} ]]; then warn "GSDN_SKIP_PRE_UPDATE_BACKUP is retired; use SHAM_SKIP_PRE_UPDATE_BACKUP=1 instead."; fi
+# GSDN_SKIP_PRE_UPDATE_BACKUP is still honoured for one release (dual-read, SHAM_SKIP_PRE_UPDATE_BACKUP first); it is removed in a follow-up PR.
+if [[ -n ${GSDN_SKIP_PRE_UPDATE_BACKUP-} && -z ${SHAM_SKIP_PRE_UPDATE_BACKUP-} ]]; then warn "Use SHAM_SKIP_PRE_UPDATE_BACKUP=1 instead of GSDN_SKIP_PRE_UPDATE_BACKUP."; fi
 if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-${GSDN_SKIP_PRE_UPDATE_BACKUP:-0}} != 1 ]]; then
   say "Saving the database before the update"
   PRE_UPDATE_DUMP=$(bash "$SCRIPT_DIR/pre-update-backup.sh" "$DB_NAME" "$DB_PORT") || die "The pre-update database copy failed. Nothing was changed. Fix the cause (disk space?) or set SHAM_SKIP_PRE_UPDATE_BACKUP=1."
@@ -764,8 +764,8 @@ cd "$WEB_DIR"
 npm ci --no-audit --no-fund
 # Real API only: every screen talks to /api/v1 and no sample data or mock worker is in the build. A demo build (sample data for the screens whose
 # API is not wired, sign-in and users real) is made only on purpose: SHAM_DEMO=1 on the command line.
-# REN-S4: GSDN_DEMO is still honoured for one release (dual-read, new name first); it is removed in a follow-up PR.
-if [[ -n ${GSDN_DEMO-} && -z ${SHAM_DEMO-} ]]; then warn "GSDN_DEMO is retired; use SHAM_DEMO=1 instead."; fi
+# GSDN_DEMO is still honoured for one release (dual-read, SHAM_DEMO first); it is removed in a follow-up PR.
+if [[ -n ${GSDN_DEMO-} && -z ${SHAM_DEMO-} ]]; then warn "Use SHAM_DEMO=1 instead of GSDN_DEMO."; fi
 if [[ ${SHAM_DEMO:-${GSDN_DEMO-}} == 1 ]]; then
   warn "SHAM_DEMO=1: building the demo web app (sample data on most screens). Do not use it for production."
   VITE_USE_MOCKS=true VITE_REAL_API=auth-users VITE_API_BASE_URL=/api/v1 npm run build

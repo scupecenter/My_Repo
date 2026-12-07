@@ -83,7 +83,7 @@ ok(sj.tool === 'sham-sizing' && sj.version === 1 && sj.inputs.S === 1500 && sj.h
 await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: 10 } })));
 ok(await page.inputValue('#in-S') === '10', 'import changes state');
 await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: 20 } })));
-ok(await page.inputValue('#in-S') === '20', 'import of a file with the retired tool id still works');
+ok(await page.inputValue('#in-S') === '20', 'import of a file with the gsdn-pmis-sizing tool id still works');
 const good = await page.evaluate(t => window.importScenarioText(t), saved);
 ok(good && await page.inputValue('#in-S') === '1500' && await page.inputValue('#in-C') === '150' && await page.inputValue('#h-org') === 'Aljeel IT', 'JSON round-trip restores inputs and header');
 const rej = await page.evaluate(() => [

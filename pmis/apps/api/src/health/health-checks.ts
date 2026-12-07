@@ -74,8 +74,8 @@ export class HealthChecks {
   }
 
   /** The installer records the level it applied as a database setting (`sham.migration_level`); the app role reads it from the catalogue, no new right needed.
-   * REN-S4 (R-13): the retired `gsdn.migration_level` key is still honoured for one release (dual-read, new key first), so databases the installer has
-   * not re-recorded yet keep reporting their level. The old key is removed in a follow-up PR after the window. */
+   * The `gsdn.migration_level` key is still honoured for one release (dual-read, `sham.migration_level` first), so databases the installer has
+   * not re-recorded yet keep reporting their level. It is removed in a follow-up PR after the window. */
   async migrations(): Promise<MigrationsWord> {
     const rows = await this.db.client.$queryRaw<{ v: string }[]>(Prisma.sql`
       SELECT substr(s, length('sham.migration_level=') + 1) AS v
