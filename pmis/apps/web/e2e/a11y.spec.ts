@@ -44,7 +44,9 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     const found: string[] = [];
     for (const p of PAGES) {
       await page.goto(p.path);
-      await expect(page.getByTestId(p.testid)).toBeVisible();
+      // The dev server compiles each screen on first visit; on a busy runner that takes far longer than
+      // Playwright's 5 s default (the dashboard is the first screen of this walk), so wait up to 30 s.
+      await expect(page.getByTestId(p.testid)).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState('networkidle');
       await scan(page, `${p.name} ${c.locale}/${c.theme}`, found);
     }
