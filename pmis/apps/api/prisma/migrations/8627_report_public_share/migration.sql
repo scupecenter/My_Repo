@@ -1,5 +1,5 @@
--- 1872_report_public_share (R2-12): an expiring, read-only link to a saved report snapshot, behind a switch that is OFF by default.
--- Mirror: db/sql/1872_report_public_share.sql (byte-identical). Needs 1839, 1847, 1848 (Report Center).
+-- 8627_report_public_share (R2-12): an expiring, read-only link to a saved report snapshot, behind a switch that is OFF by default.
+-- Mirror: db/sql/8627_report_public_share.sql (byte-identical). Needs 8621, 8622, 8623 (Report Center).
 --
 -- A signed-in user who may run a report can turn that run into a link. The link opens the SAVED figures of that run (a snapshot, as of the time it was made) and
 -- nothing else: no live data, no other report, no sign-in, no edit. The link is a random secret shown once; only its hash is stored. It stops working at its expiry
@@ -14,7 +14,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('reports.public_share', '{"enabled": false, "days": 3}'::jsonb,
-        'Report Center (1872): an expiring read-only link to a saved report. OFF by default; days is the default life of a link (1 to 14). Changed in Settings > Data > Reports.', now())
+        'Report Center (8627): an expiring read-only link to a saved report. OFF by default; days is the default life of a link (1 to 14). Changed in Settings > Data > Reports.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION reports_public_share_json() RETURNS jsonb
@@ -42,7 +42,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/days', 'invalid', '1 to 14 days.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('reports.public_share', '{"enabled": false, "days": 3}'::jsonb, 'Report Center (1872).', now()) ON CONFLICT (key) DO NOTHING;
+  VALUES ('reports.public_share', '{"enabled": false, "days": 3}'::jsonb, 'Report Center (8627).', now()) ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'reports.public_share' FOR UPDATE;
   cur := public.reports_public_share_json();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS report_shares (
   last_opened_at timestamptz(6)
 );
 CREATE INDEX IF NOT EXISTS report_shares_by_creator ON report_shares (created_by, created_at DESC);
-COMMENT ON TABLE report_shares IS 'Report Center (1872): expiring read-only links to a saved report snapshot. Only the hash of the secret is stored. Door table.';
+COMMENT ON TABLE report_shares IS 'Report Center (8627): expiring read-only links to a saved report snapshot. Only the hash of the secret is stored. Door table.';
 ALTER TABLE report_shares ENABLE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_shares' AND policyname = 'report_shares_door') THEN
@@ -156,7 +156,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_shares''' IN def) = 0 THEN
-    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (1839 first)'; END IF;
+    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (8621 first)'; END IF;
     EXECUTE replace(def, '''report_deliveries''', '''report_deliveries'', ''report_shares''');
   END IF;
 END $$;

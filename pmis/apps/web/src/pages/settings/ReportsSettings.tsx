@@ -13,7 +13,7 @@ const from = (c: Cfg): Draft => ({ logo: c.logo, header_en: c.header_en, header_
 const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi;
 
 /**
- * The switch "send to company contacts" (contract 0.15.613, migration 1871). OFF by default. While OFF nothing leaves the system for a company contact; ON lets a report
+ * The switch "send to company contacts" (contract 0.15.613, migration 8626). OFF by default. While OFF nothing leaves the system for a company contact; ON lets a report
  * notice (text only, no figures) go to the saved contacts of a company, by hand or from a schedule. Only a System Admin (or an all-regions Settings delegate) changes it,
  * with a reason, and the change is audited.
  */
@@ -45,7 +45,7 @@ function CompanyContactsSwitch() {
 }
 
 /**
- * The switch "public report links" (contract 0.15.614, migration 1872). OFF by default. While OFF no link can be made and every link answers "not found". ON lets a person make
+ * The switch "public report links" (contract 0.15.614, migration 8627). OFF by default. While OFF no link can be made and every link answers "not found". ON lets a person make
  * an expiring read-only link to the saved figures of a report; `days` is how long a new link lives (1 to 14). Only a System Admin (or an all-regions Settings delegate)
  * changes it, with a reason, and the change is audited.
  */
@@ -86,7 +86,7 @@ function PublicShareSwitch() {
 }
 
 /**
- * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 1848): the logo and header of a report, the formats each role may use (a role not
+ * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 8623): the logo and header of a report, the formats each role may use (a role not
  * listed keeps all), the most rows in a run, the ready reports hidden from the library (hidden, never deleted) and how many days the delivery log shows. Everyone
  * signed in sees the values; a System Admin or an all-regions delegate of settings edit changes them with a reason (audited). The defaults are today's behaviour.
  */

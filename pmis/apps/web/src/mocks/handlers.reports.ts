@@ -27,7 +27,7 @@ const cfgBody = (): ReportsSettings => ({ ...CFG, roles: [{ code: 'PM', name_en:
 // 0.15.613: the switch "send to company contacts" is OFF until a System Admin turns it ON
 const SW = { enabled: false, version: 1, updated_at: null as string | null };
 const swBody = (): ReportsCompanyContacts => ({ enabled: SW.enabled, updated_at: SW.updated_at, updated_by: null, version: SW.version, can_edit: true });
-// 1872: public report links, OFF until a System Admin turns them ON
+// 8627: public report links, OFF until a System Admin turns them ON
 const PS = { enabled: false, days: 3, version: 1, updated_at: null as string | null };
 const psBody = () => ({ enabled: PS.enabled, days: PS.days, updated_at: PS.updated_at, updated_by: null, version: PS.version, can_edit: true });
 const SHARES: { id: string; report_key: string; as_of: string; row_count: number; created_by: string; created_by_name: string; created_at: string; expires_at: string; revoked_at: string | null; open_count: number; last_opened_at: string | null; state: 'live' | 'expired' | 'revoked' }[] = [];

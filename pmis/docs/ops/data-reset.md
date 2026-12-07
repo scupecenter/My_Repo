@@ -454,6 +454,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_recipients | KEEP | Announcement recipients. |
 | announcement_responses | KEEP | Answers (append-only). |
 | saved_views | KEEP | Saved views (user preferences). |
+| report_schedules | KEEP | Report Center schedules (8622): configuration of the user, like saved views. Removing a schedule only hides it; the runs stay in the delivery log. |
+| report_deliveries | KEEP | The Report Center delivery log (8621): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each report delivery (8621); part of the same evidence. |
+| report_delivery_contacts | KEEP | The company contacts of each report delivery (8626), with the address as it was when sent; part of the same evidence. |
+| report_designs | KEEP | Saved Report Center designs (8625): the options of one report, kept like saved views. |
+| report_shares | KEEP | Report Center public links (8627): the saved snapshot and the expiring link of a report; evidence of what was shared, never deleted by a reset. |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
 | saved_view_versions | KEEP | Saved view history (append-only). |
 | saved_view_targets | KEEP | Saved view sharing. |
