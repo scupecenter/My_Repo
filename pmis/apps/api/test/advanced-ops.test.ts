@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { makeSite } from './wf-helpers';
 
 /** GAP2-06..09 (migration 9120): quorum, vendor SLA, document review, incident investigation. Off by default. */
 let app: NestExpressApplication;
@@ -82,10 +83,12 @@ describe('advanced operations GAP2-06..09', () => {
       expect(card.body.grade).toBeDefined();
 
       // B9: investigation on an incidents record, CAPA verified, closure gate
+      const site = await makeSite(db);
       const rec = await db.query(
-        `INSERT INTO register_records (entity_id, register_key, is_current, state, data)
-         VALUES (gen_random_uuid(), 'incidents', true, 'approved',
-                 '{"incident_date":"2026-11-20","severity":"Major"}'::jsonb) RETURNING entity_id`);
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+         VALUES (gen_random_uuid(), 'incidents', $1, $2, false, true, 'approved',
+                 '{"incident_date":"2026-11-20","severity":"Major"}'::jsonb) RETURNING entity_id`,
+        [site.id, site.region]);
       const inv = await api.call('post', '/incident-investigations', {
         incident_entity_id: rec.rows[0].entity_id, method: 'five_whys',
         root_cause_category: 'process', root_cause: 'No permit check before work',
