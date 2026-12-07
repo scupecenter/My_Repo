@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.3150
+  version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.1560 (2026-12-01): SLA block, S1 (migration 1560, mirror `db/sql/1560_sla_start_alert.sql`). Additive, off by default. The interface features setting gains the section `sla_alerts` (`start_alert`, `start_after_pct`, `to_assignee`, `to_leads`, schema `UiSlaAlerts`). The hourly notification step sends the in-app notice `sla_not_started` for a step still not started after the set share of its SLA duration. No route, table, grant or permission change.
+    - 0.15.1560 (2026-12-01): SLA block, S1 (migration 1560, mirror `db/sql/1560_sla_start_alert.sql`). Additive, off by default. The interface features setting gains the section `sla_alerts` (`start_alert`, `start_after_pct`, `to_assignee`, `to_leads`, schema `UiSlaAlerts`). The hourly notification step sends the in-app notice `sla_not_started` for a step still not started after the set share of its SLA duration. No route, table, grant or permission change.,     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -23396,6 +23396,26 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /knowledge/lessons:
+    get:
+      tags: [insights]
+      operationId: listKnowledgeLessons
+      summary: The knowledge base, the lessons of the project (0.15.8603)
+      description: 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: category, in: query, required: false, description: 'A code of the list LessonCategory.', schema: { type: string, maxLength: 60 } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5000, default: 0 } }
+        - { name: limit, in: query, required: false, description: 'Default: the page size of Settings.', schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200':
+          description: One page of lessons.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgeLessons'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/stage-times:
     get:
       tags: [insights]
@@ -38148,6 +38168,7 @@ components:
         new_version_inherit: { type: boolean, description: 'Q229: a new version of an approved register record keeps the approval of its unchanged document slots (default false: every approved slot goes back to L2).' }
         exif_tolerance_hours: { type: integer, minimum: 0, maximum: 168, description: 'Q232: tolerance of the EXIF date of a fix photo (default 24).' }
         geofence_radius_m: { type: integer, minimum: 50, maximum: 5000, description: 'MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way.' }
+        require_in_app_camera: { type: boolean, description: 'MB-04: when true a snag photo not marked as taken with the in-app camera is refused (default false).' }
         exif_time_zone: { type: string, readOnly: true, description: 'The time zone the EXIF wall clock is read in.' }
         scan:
           type: object
@@ -38169,6 +38190,8 @@ components:
           properties:
             new_version_inherit: { type: boolean }
             exif_tolerance_hours: { type: integer, minimum: 0, maximum: 168 }
+            photo_geofence_m: { type: integer, minimum: 50, maximum: 100000 }
+            require_in_app_camera: { type: boolean }
     SnagPhoto:
       type: object
       required: [id, file_id, status]
@@ -39588,6 +39611,51 @@ components:
               seconds: {type: integer}
               working_days: {type: integer}
               handled_by: {$ref: '#/components/schemas/UserRef'}
+    KnowledgeLessons:
+      type: object
+      required: [only_approved, page_size, total, truncated, items, categories]
+      properties:
+        only_approved: { type: boolean }
+        page_size: { type: integer }
+        total: { type: integer }
+        truncated: { type: boolean }
+        offset: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, entity_id, state, title, href]
+            properties:
+              id: { type: string, format: uuid }
+              entity_id: { type: string, format: uuid }
+              state: { type: string }
+              title: { type: string }
+              category: { type: [string, 'null'] }
+              lesson_date: { type: [string, 'null'] }
+              lesson: { type: [string, 'null'] }
+              what_happened: { type: [string, 'null'] }
+              recommendation: { type: [string, 'null'] }
+              applied_to: { type: [string, 'null'] }
+              source: { type: [string, 'null'] }
+              closed_date: { type: [string, 'null'] }
+              site:
+                type: [object, 'null']
+                properties:
+                  id: { type: string, format: uuid }
+                  site_code: { type: string }
+                  name: { type: string }
+              region_id: { type: [integer, 'null'] }
+              href: { type: string }
+        categories:
+          type: array
+          items:
+            type: object
+            required: [code, label_en, count]
+            properties:
+              code: { type: string }
+              label_en: { type: string }
+              label_ar: { type: [string, 'null'] }
+              count: { type: integer }
     SiteStageTimes:
       type: object
       required: [site_id, site_code, as_of, stages]
