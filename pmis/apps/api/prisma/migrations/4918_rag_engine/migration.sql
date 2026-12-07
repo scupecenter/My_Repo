@@ -25,8 +25,9 @@
 --      amber = the medium edge; high up to 16 and critical from 20 stay structural to the 5x5 matrix).
 --   6. kpi_threshold alert rules point at the same thresholds: the rule's own `value` is now optional; a rule without it fires at the
 --      KPI's shared green edge.
--- No table, no grant, no permission change: one guarded settings key. Every new context (site health, milestone, warehouse) is off by
--- default, so nothing changes on deploy.
+-- No table, no permission-key or role change: one guarded settings key. The 15 functions of this migration get the standard 0113
+-- grants (pmis_definer owns, PUBLIC revoked, pmis_app EXECUTE) - execution rights on the doors the app calls, no table access.
+-- Every new context (site health, milestone, warehouse) is off by default, so nothing changes on deploy.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 1. The engine
@@ -452,6 +453,10 @@ DECLARE
   r public.alert_rules; k jsonb; v numeric; th numeric; vs text; ts text; hit boolean;
   n integer := 0; t_en text; t_ar text; b_en text; b_ar text;
 BEGIN
+  -- 4918: the daily alert-rules job (app.job_name set by the job context) or a System Admin; no other caller fires the rules
+  IF nullif(current_setting('app.job_name', true), '') IS NULL AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION 'alert_rules_kpi_run: the alert-rules job or a System Admin required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF p_values IS NULL OR jsonb_typeof(p_values) <> 'object' THEN RETURN 0; END IF;
   FOR r IN SELECT * FROM public.alert_rules x WHERE x.enabled AND x.kind = 'kpi_threshold' ORDER BY x.code LOOP
     SELECT e INTO k FROM jsonb_array_elements(cat) e WHERE e ->> 'code' = r.params ->> 'kpi';
