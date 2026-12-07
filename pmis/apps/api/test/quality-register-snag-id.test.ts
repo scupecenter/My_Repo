@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeAdmin, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 
-/** HELD-SNAG-1 (migration 8852): the Quality register carries an optional snag_id; a version in entry must name an existing, not cancelled snag of its own site. */
+/** HELD-SNAG-1 (migration 9201): the Quality register carries an optional snag_id; a version in entry must name an existing, not cancelled snag of its own site. */
 const REGION = 5;
 let db: PgClient;
 let adminId: string;
@@ -28,7 +28,7 @@ const insert = (data: Record<string, unknown>, state = 'entry') => db.query(
    VALUES (gen_random_uuid(), 'quality', 'snag', $1, $2, false, true, $3, 1, 3, 0, $4, $5::jsonb) RETURNING id`,
   [ids.a, REGION, state, adminId, JSON.stringify(data)]);
 
-describe('quality register snag_id (8852)', () => {
+describe('quality register snag_id (9201)', () => {
   it('is in the catalogue as an optional field', async () => {
     const r = await db.query(`SELECT required, field_type FROM register_fields WHERE register_key = 'quality' AND code = 'snag_id'`);
     expect(r.rows).toEqual([{ required: false, field_type: 'text' }]);

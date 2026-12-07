@@ -1,5 +1,5 @@
--- 8852_quality_register_snag_id: the Quality register carries a snag_id field, so a Quality record can name the snag it concerns (HELD-SNAG-1).
--- Mirror: db/sql/8852_quality_register_snag_id.sql (kept identical to prisma/migrations/8852_quality_register_snag_id/migration.sql).
+-- 9201_quality_register_snag_id: the Quality register carries a snag_id field, so a Quality record can name the snag it concerns (HELD-SNAG-1).
+-- Mirror: db/sql/9201_quality_register_snag_id.sql (kept identical to prisma/migrations/9201_quality_register_snag_id/migration.sql).
 --
 --   quality_inspections.snag_id has existed since the first data model (checked for site since 0882), but the Quality register catalogue (register_fields) had no snag field,
 --   so a Quality record could not name a snag from the screen. Owner principle (2026-11-26): registers feed each other, a value is typed once. The record now names the
