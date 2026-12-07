@@ -14,6 +14,7 @@ pmis/apps/web/playwright-report/
 .claude-flow/
 
 # Generated outputs (regenerate locally)
+pmis/apps/api/src/generated/
 pmis/design/src/ar.json
 pmis/design/forms/out/
 pmis/tools/capacity-sizer/screenshot-*.png
