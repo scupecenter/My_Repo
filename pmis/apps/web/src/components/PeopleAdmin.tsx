@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import type { Me } from '@/api/types';
 import { hasGrant, isAdmin } from '@/lib/perm';
@@ -83,21 +83,21 @@ export function PeopleAdminLayout() {
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('nav.admin.users')}</h1>{page && PEOPLE_GEAR[page.key] && <span className="ms-auto"><ScreenSettingsLink screen={PEOPLE_GEAR[page.key]} /></span>}</div>
       <nav aria-label={t('nav.admin.users')} className="mb-4 mt-3 flex flex-wrap gap-1 border-b border-line" data-testid="people-tabs">
         {tabs.map((p) => (
-          <NavLink key={p.key} to={p.to} aria-current={(p.key === 'admin.users' ? usersOn : here?.key === p.key) ? 'page' : false} data-testid={`people-tab-${p.key.slice(6)}`}
-            className={() => tabCls(p.key === 'admin.users' ? usersOn : here?.key === p.key)}>
+          <Link key={p.key} to={p.to} aria-current={(p.key === 'admin.users' ? usersOn : here?.key === p.key) ? 'page' : false} data-testid={`people-tab-${p.key.slice(6)}`}
+            className={tabCls(p.key === 'admin.users' ? usersOn : here?.key === p.key)}>
             {t(p.label)}
-          </NavLink>
+          </Link>
         ))}
         {assign && peopleTabAllowed(me.data, assign) && (
-          <NavLink to={assign.to} aria-current={(page?.key === 'admin.assignments') ? 'page' : false} data-testid="people-tab-assignments" className={() => tabCls(page?.key === 'admin.assignments')}>{t(assign.label)}</NavLink>
+          <Link to={assign.to} aria-current={(page?.key === 'admin.assignments') ? 'page' : false} data-testid="people-tab-assignments" className={tabCls(page?.key === 'admin.assignments')}>{t(assign.label)}</Link>
         )}
         {canList && (
-          <NavLink to="/admin/users?view=departments" aria-current={(view === 'departments') ? 'page' : false} data-testid="users-tab-departments" className={() => tabCls(view === 'departments')}>{t('dept.tab')}</NavLink>
+          <Link to="/admin/users?view=departments" aria-current={(view === 'departments') ? 'page' : false} data-testid="users-tab-departments" className={tabCls(view === 'departments')}>{t('dept.tab')}</Link>
         )}
         {canList && (
           <span className="relative inline-flex">
-            <NavLink to="/admin/users?view=invitations" aria-current={(view === 'invitations' || view === 'email_changes' || view === 'phone_changes') ? 'page' : false} data-testid="users-tab-invitations"
-              className={() => `${tabCls(view === 'invitations' || view === 'email_changes' || view === 'phone_changes')} pe-1`}>{t('users.tab_invitations')}</NavLink>
+            <Link to="/admin/users?view=invitations" aria-current={(view === 'invitations' || view === 'email_changes' || view === 'phone_changes') ? 'page' : false} data-testid="users-tab-invitations"
+              className={`${tabCls(view === 'invitations' || view === 'email_changes' || view === 'phone_changes')} pe-1`}>{t('users.tab_invitations')}</Link>
             {decide && (
               <>
                 <button type="button" className={`${tabCls(false)} ps-0`} aria-haspopup="menu" aria-expanded={more} aria-label={t('users.tab_more')} title={t('users.tab_more')} data-testid="users-tab-invitations-menu" onClick={() => setMore((v) => !v)}><ChevronDown size={14} /></button>
@@ -114,15 +114,15 @@ export function PeopleAdminLayout() {
           </span>
         )}
         {online && peopleTabAllowed(me.data, online) && (
-          <NavLink to={online.to} aria-current={(page?.key === 'admin.online') ? 'page' : false} data-testid="users-tab-online" className={() => tabCls(page?.key === 'admin.online')}>{t(online.label)}</NavLink>
+          <Link to={online.to} aria-current={(page?.key === 'admin.online') ? 'page' : false} data-testid="users-tab-online" className={tabCls(page?.key === 'admin.online')}>{t(online.label)}</Link>
         )}
       </nav>
       {subs.length > 1 && (
         <nav aria-label={t(here?.label ?? 'nav.admin.users')} className="mb-3 flex flex-wrap gap-1" data-testid="people-subtabs">
           {subs.map((p) => (
-            <NavLink key={p.key} to={p.to} aria-current={(page?.key === p.key) ? 'page' : false} data-testid={`people-sub-${p.key.slice(6)}`} className={() => `btn ${page?.key === p.key ? 'btn-accent' : ''}`}>
+            <Link key={p.key} to={p.to} aria-current={(page?.key === p.key) ? 'page' : false} data-testid={`people-sub-${p.key.slice(6)}`} className={`btn ${page?.key === p.key ? 'btn-accent' : ''}`}>
               {t(p.key === here?.key && p.key === 'admin.roles' ? 'nav.admin.roles' : p.label)}
-            </NavLink>
+            </Link>
           ))}
         </nav>
       )}
