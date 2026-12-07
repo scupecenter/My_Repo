@@ -9,7 +9,6 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
-  { key: 'unified_query', to: '/query', icon: 'search', group: 'home' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
   { key: 'dismantle', to: '/registers/dismantle', icon: 'dismantle', group: 'registers' },
@@ -62,6 +61,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   // 0411: Work > Field mode (the narrow offline screen of the site teams; the entry shows only while the setting is on)
   { key: 'timesheet', to: '/my-work/timesheet', icon: 'dailyPlan', group: 'work' },
   { key: 'field', to: '/field', icon: 'camera', group: 'work' },
+  { key: 'unified_query', to: '/query', icon: 'search', group: 'work' },
   { key: 'admin.matrix', to: '/admin/matrix', icon: 'matrix', group: 'admin' },
   { key: 'admin.settings', to: '/admin/settings', icon: 'settings', group: 'admin' },
   { key: 'admin.online', to: '/admin/online', icon: 'online', group: 'admin' },
