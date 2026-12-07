@@ -1,11 +1,7 @@
 /**
- * B2: the number fields that are warned about when another record already holds the same value (warn only, nothing is refused).
- * Procurement: PR No. and PO / WO No.; GECOL: its PR No. (HLC reads its PR No. from Procurement, so it is not checked again).
+ * B2: the number columns that are warned about when another record already holds the same value (warn only, nothing is refused) are the columns flagged
+ * register_fields.warn_duplicates (8005, Settings > Register columns). Only the comparison form lives here.
  */
-export const DUPLICATE_WARNED_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  procurement: ['pr_no', 'po_wo_no'],
-  gecol: ['pr_no'],
-};
 
 /** The comparison form of a typed number: trimmed, case-insensitive. Empty or non-text values are never compared. */
 export function normaliseNumber(v: unknown): string {
