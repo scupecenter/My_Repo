@@ -1,5 +1,5 @@
 # GSDN Workspace continuous integration.
-# Runs the checks a contributor runs locally (see pmis/infra/README.md to reproduce them).
+# Runs the checks a contributor runs locally (see sham/infra/README.md to reproduce them).
 #
 # Secrets: none. The PostgreSQL passwords below are CI-only test values for a throwaway
 # database service container that exists for the length of one job. They are not secrets.
@@ -50,7 +50,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: pmis/apps/api/package-lock.json
+          cache-dependency-path: sham/apps/api/package-lock.json
 
       - name: Create the pmis_app role (CI test password)
         env:
@@ -63,23 +63,23 @@ jobs:
           SQL
 
       - name: Install dependencies
-        working-directory: pmis/apps/api
+        working-directory: sham/apps/api
         run: npm ci
 
       - name: Typecheck
-        working-directory: pmis/apps/api
+        working-directory: sham/apps/api
         run: npm run typecheck
 
       - name: Lint
-        working-directory: pmis/apps/api
+        working-directory: sham/apps/api
         run: npm run lint
 
       - name: Build
-        working-directory: pmis/apps/api
+        working-directory: sham/apps/api
         run: npm run build
 
       # global-setup.ts creates the test databases, applies prisma/migrations and
-      # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as pmis_app.
+      # sham/db/sql/app_grants.sql as the superuser, then runs the suites as pmis_app.
       # dashboard-perf runs on its own after the suite: the parallel test files
       # of the full run load the runner enough to make its timing budgets flake.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
@@ -89,18 +89,18 @@ jobs:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS mig_probe' -c 'CREATE DATABASE mig_probe'
-          for d in $(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]' | LC_ALL=C sort); do
-            f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
+          for d in $(ls sham/apps/api/prisma/migrations | grep -E '^[0-9]' | LC_ALL=C sort); do
+            f="sham/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
       - name: Test (suite, dashboard-perf excluded)
-        working-directory: pmis/apps/api
+        working-directory: sham/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_PMIS_APP_PASSWORD }}
         run: npx vitest run --exclude test/dashboard-perf.test.ts
       - name: Test (dashboard perf, serial)
-        working-directory: pmis/apps/api
+        working-directory: sham/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_PMIS_APP_PASSWORD }}
@@ -117,32 +117,32 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: pmis/apps/web/package-lock.json
+          cache-dependency-path: sham/apps/web/package-lock.json
 
       - name: Install dependencies
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: npm ci
 
       - name: Typecheck
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: npm run typecheck
 
       - name: Lint
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: npm run lint
 
       - name: Unit tests
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: npm test
 
       - name: Build
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: npm run build
 
       # The browser download is cached per Playwright version; the system packages (--with-deps) are still installed on every run.
       - name: Read the Playwright version
         id: pw
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Playwright browser
@@ -152,13 +152,13 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
 
       - name: Install Chromium for Playwright
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: npx playwright install --with-deps chromium
 
       # playwright.config.ts uses PW_CHROMIUM_PATH when set, otherwise the local-only
       # /opt/pw-browsers path. Point it at the browser this job just downloaded.
       - name: Point Playwright at the downloaded Chromium
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         run: |
           CHROME="$(node --input-type=module -e "import { chromium } from '@playwright/test'; console.log(chromium.executablePath());")"
           test -x "$CHROME"
@@ -166,7 +166,7 @@ jobs:
           echo "Chromium: $CHROME"
 
       - name: End-to-end tests
-        working-directory: pmis/apps/web
+        working-directory: sham/apps/web
         env:
           PLAYWRIGHT_HTML_OPEN: never
         run: npm run e2e -- --reporter=list,html
@@ -177,8 +177,8 @@ jobs:
         with:
           name: playwright-report
           path: |
-            pmis/apps/web/playwright-report/
-            pmis/apps/web/test-results/
+            sham/apps/web/playwright-report/
+            sham/apps/web/test-results/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -195,7 +195,7 @@ jobs:
 
       # Fails on errors only. The current warnings are reported but do not fail the job.
       - name: Lint openapi.yaml
-        working-directory: pmis
+        working-directory: sham
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
 
   rls-coverage:
@@ -210,10 +210,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       # Fails when a migration adds a table without row-level security and no tools/rls-allowlist.txt entry (S-13).
       - name: Every table has RLS or an allow-list entry
-        working-directory: pmis
+        working-directory: sham
         run: node tools/check-rls.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
-        run: bash pmis/tools/checks/check-mirrors.sh
+        run: bash sham/tools/checks/check-mirrors.sh
 
   installer:
     name: Installer scripts (syntax and shellcheck)
@@ -226,39 +226,39 @@ jobs:
         run: command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
 
       - name: Bash syntax check
-        working-directory: pmis
+        working-directory: sham
         run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh
 
       - name: nginx site keeps the security headers (SEC-5)
-        working-directory: pmis
+        working-directory: sham
         run: tools/install/test-nginx-headers.sh
 
       - name: Rollback script (P7)
-        working-directory: pmis
+        working-directory: sham
         run: tools/install/test-rollback.sh
 
       - name: Shellcheck (errors only)
-        working-directory: pmis
+        working-directory: sham
         run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
 
       - name: Neutral names in live docs
-        working-directory: pmis
+        working-directory: sham
         run: bash tools/checks/check-neutral-docs.sh
 
       - name: Register read-visibility report (report only)
-        working-directory: pmis
+        working-directory: sham
         run: node tools/check-register-visibility.mjs
 
       - name: File backup copies the integrity anchors (fake restic)
-        working-directory: pmis
+        working-directory: sham
         run: bash infra/backup/test-files-backup.sh
 
       - name: TLS option 4 helpers (fake Let's Encrypt tree)
-        working-directory: pmis
+        working-directory: sham
         run: bash tools/install/test-le-existing.sh
 
       - name: Master register helper (fill-templates.py, synthetic workbooks)
-        working-directory: pmis
+        working-directory: sham
         run: |
           python3 -m pip install --quiet openpyxl
           python3 -m unittest discover -s tools/master-import/tests -v

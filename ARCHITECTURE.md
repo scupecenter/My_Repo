@@ -22,20 +22,20 @@ flowchart LR
   DB -. encrypted nightly copy .-> OB[(copy in another building)]
 ```
 
-Dotted lines are backup and replication. The deployment details are in [`pmis/docs/customer/03-architecture-and-data.md`](pmis/docs/customer/03-architecture-and-data.md) (Arabic and English) and the install and update steps in [`pmis/docs/ops/deploy-and-migrations.md`](pmis/docs/ops/deploy-and-migrations.md).
+Dotted lines are backup and replication. The deployment details are in [`sham/docs/customer/03-architecture-and-data.md`](sham/docs/customer/03-architecture-and-data.md) (Arabic and English) and the install and update steps in [`sham/docs/ops/deploy-and-migrations.md`](sham/docs/ops/deploy-and-migrations.md).
 
 ## 2. Layers and where each rule lives
 
 | Layer | Folder | What it does | What it must not do |
 |---|---|---|---|
-| Contract | `pmis/contracts/openapi.yaml` | The contract of record: every path, field and error code. It is written before the code that uses it. | Nothing exists in the API that the contract does not list. |
-| Web | `pmis/apps/web` | React, TypeScript, Vite, Tailwind. Types are generated from the contract (`npm run gen:api`). English and Arabic with right-to-left layout. | It never decides who may do what; it shows what the API allows. |
-| API | `pmis/apps/api` | NestJS and Prisma. One module per area (section 4). Validation, orchestration, files, jobs, mail. | It does not hold permission rules; it asks the database. |
-| Database | `pmis/db/sql`, `pmis/apps/api/prisma` | PostgreSQL 16. Row-level security by region and role, definer functions for writes, audit rows, the workflow and date calculations. | Nothing is deleted. Records are withdrawn, deactivated or superseded. |
-| Jobs | `pmis/apps/api/src/jobs` and per-module processors | Queues on Redis: mail, exports, thumbnails, scans, schedules. | A job never runs with more rights than the user that caused it. |
-| Operations | `pmis/infra`, `pmis/tools/install` | CI notes, backups, restore drills, installer and update scripts. | Nobody deploys without the owner's permission. |
+| Contract | `sham/contracts/openapi.yaml` | The contract of record: every path, field and error code. It is written before the code that uses it. | Nothing exists in the API that the contract does not list. |
+| Web | `sham/apps/web` | React, TypeScript, Vite, Tailwind. Types are generated from the contract (`npm run gen:api`). English and Arabic with right-to-left layout. | It never decides who may do what; it shows what the API allows. |
+| API | `sham/apps/api` | NestJS and Prisma. One module per area (section 4). Validation, orchestration, files, jobs, mail. | It does not hold permission rules; it asks the database. |
+| Database | `sham/db/sql`, `sham/apps/api/prisma` | PostgreSQL 16. Row-level security by region and role, definer functions for writes, audit rows, the workflow and date calculations. | Nothing is deleted. Records are withdrawn, deactivated or superseded. |
+| Jobs | `sham/apps/api/src/jobs` and per-module processors | Queues on Redis: mail, exports, thumbnails, scans, schedules. | A job never runs with more rights than the user that caused it. |
+| Operations | `sham/infra`, `sham/tools/install` | CI notes, backups, restore drills, installer and update scripts. | Nobody deploys without the owner's permission. |
 
-Design principles: contract first, authorization enforced in the database, immutable history, configuration over code, additive migrations only, nothing deleted. The binding rules are in [`pmis/docs/spec/owner-answers-2026-11-04.md`](pmis/docs/spec/owner-answers-2026-11-04.md); a decision there changes only through an ADR in [`pmis/docs/adr`](pmis/docs/adr).
+Design principles: contract first, authorization enforced in the database, immutable history, configuration over code, additive migrations only, nothing deleted. The binding rules are in [`sham/docs/spec/owner-answers-2026-11-04.md`](sham/docs/spec/owner-answers-2026-11-04.md); a decision there changes only through an ADR in [`sham/docs/adr`](sham/docs/adr).
 
 ## 3. How a request is handled
 
@@ -53,11 +53,11 @@ sequenceDiagram
   A-->>B: answer in the contract format (problem format on errors)
 ```
 
-Rights are not coded in the API. They come from the responsibility matrix (module, screen and action per role, with regions and delegations), resolved in the database by the permission functions. A pull request never widens a permission. See [`pmis/docs/adr/0003-authorization.md`](pmis/docs/adr/0003-authorization.md) and the matrix tables in [`pmis/db/erd.md`](pmis/db/erd.md).
+Rights are not coded in the API. They come from the responsibility matrix (module, screen and action per role, with regions and delegations), resolved in the database by the permission functions. A pull request never widens a permission. See [`sham/docs/adr/0003-authorization.md`](sham/docs/adr/0003-authorization.md) and the matrix tables in [`sham/db/erd.md`](sham/db/erd.md).
 
 ## 4. Modules of the API
 
-The API has 59 module folders under `pmis/apps/api/src`. They group like this:
+The API has 59 module folders under `sham/apps/api/src`. They group like this:
 
 | Group | Modules |
 |---|---|
@@ -69,16 +69,16 @@ The API has 59 module folders under `pmis/apps/api/src`. They group like this:
 | Dashboards and insight | `dashboard`, `insights`, `me` |
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
 
-Each module has its endpoints in the contract, its tests in `pmis/apps/api/test` and, where it has a screen, its page in `pmis/apps/web/src/pages`.
+Each module has its endpoints in the contract, its tests in `sham/apps/api/test` and, where it has a screen, its page in `sham/apps/web/src/pages`.
 
 ## 5. The data model
 
-- **Sites and the pipeline.** One record per site; a versioned workflow definition gives it stages (milestones), gates and tasks. A site never changes workflow version silently. See [`pmis/docs/adr/0004-workflow-engine.md`](pmis/docs/adr/0004-workflow-engine.md) and [`0010`](pmis/docs/adr/0010-versioned-workflow-definition.md).
-- **Registers.** A generic framework: `register_definitions` and `register_fields` describe a register; records live in `register_records` (one row per version) with their values in a JSON column. A link between registers is a field that holds the other record's id, kept by a database function. A register is added by configuration. See [`pmis/docs/spec/registers-and-streams.md`](pmis/docs/spec/registers-and-streams.md) and [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md).
-- **Links between registers.** The catalogue of register links is editable in Settings. See [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md) for the map and the open proposals.
-- **Documents.** Typed, versioned, immutable file history, withdrawn and never deleted, encrypted at rest and scanned for malware on upload. See [`pmis/docs/adr/0008-file-storage.md`](pmis/docs/adr/0008-file-storage.md) and the [runbook](pmis/infra/RUNBOOK.md).
-- **Audit.** Every data and configuration change writes an audit row. See [`pmis/docs/adr/0006-audit-and-system-logs.md`](pmis/docs/adr/0006-audit-and-system-logs.md).
-- **Entity diagrams.** [`pmis/db/erd.md`](pmis/db/erd.md).
+- **Sites and the pipeline.** One record per site; a versioned workflow definition gives it stages (milestones), gates and tasks. A site never changes workflow version silently. See [`sham/docs/adr/0004-workflow-engine.md`](sham/docs/adr/0004-workflow-engine.md) and [`0010`](sham/docs/adr/0010-versioned-workflow-definition.md).
+- **Registers.** A generic framework: `register_definitions` and `register_fields` describe a register; records live in `register_records` (one row per version) with their values in a JSON column. A link between registers is a field that holds the other record's id, kept by a database function. A register is added by configuration. See [`sham/docs/spec/registers-and-streams.md`](sham/docs/spec/registers-and-streams.md) and [`sham/docs/reference/relations-map.md`](sham/docs/reference/relations-map.md).
+- **Links between registers.** The catalogue of register links is editable in Settings. See [`sham/docs/reference/relations-map.md`](sham/docs/reference/relations-map.md) for the map and the open proposals.
+- **Documents.** Typed, versioned, immutable file history, withdrawn and never deleted, encrypted at rest and scanned for malware on upload. See [`sham/docs/adr/0008-file-storage.md`](sham/docs/adr/0008-file-storage.md) and the [runbook](sham/infra/RUNBOOK.md).
+- **Audit.** Every data and configuration change writes an audit row. See [`sham/docs/adr/0006-audit-and-system-logs.md`](sham/docs/adr/0006-audit-and-system-logs.md).
+- **Entity diagrams.** [`sham/db/erd.md`](sham/db/erd.md).
 
 ```mermaid
 flowchart TB
@@ -100,35 +100,35 @@ flowchart TB
 
 ## 6. Cross-cutting parts
 
-- **Sign-in and session.** Microsoft Entra ID (OIDC) and optional local sign-in, with optional two-factor. ADRs [0002](pmis/docs/adr/0002-authentication.md), [0012](pmis/docs/adr/0012-local-sign-in.md), [0014](pmis/docs/adr/0014-two-factor-totp.md).
+- **Sign-in and session.** Microsoft Entra ID (OIDC) and optional local sign-in, with optional two-factor. ADRs [0002](sham/docs/adr/0002-authentication.md), [0012](sham/docs/adr/0012-local-sign-in.md), [0014](sham/docs/adr/0014-two-factor-totp.md).
 - **Approvals.** Two levels: L1 Data Entry and L2 Data Reviewer and Approver (owner decision 2026-11-01).
-- **Dates and SLA.** Calendars, gates and suspension windows are calculated in the database. ADR [0015](pmis/docs/adr/0015-gate-date-conditions.md).
-- **Notifications.** A notification policy decides who is told what; each user has personal settings. See [`pmis/docs/ops/notification-policy.md`](pmis/docs/ops/notification-policy.md).
-- **Templates and import.** Governed Excel templates, batch import with reconciliation, export. ADR [0005](pmis/docs/adr/0005-template-versioning-and-import.md).
-- **Settings.** Every behaviour that a customer may tune has a Settings page; the settings are versioned. ADR [0007](pmis/docs/adr/0007-configuration-versioning.md).
-- **Reports and exports.** Dashboards and exports honour the `disable_export` lock and the user's rights. The Report Center decisions are in ADR [0016](pmis/docs/adr/0016-report-center.md).
-- **Languages.** Every text has an English and an Arabic key (`pmis/apps/web/src/i18n`). Arabic is written in standard formal Arabic.
+- **Dates and SLA.** Calendars, gates and suspension windows are calculated in the database. ADR [0015](sham/docs/adr/0015-gate-date-conditions.md).
+- **Notifications.** A notification policy decides who is told what; each user has personal settings. See [`sham/docs/ops/notification-policy.md`](sham/docs/ops/notification-policy.md).
+- **Templates and import.** Governed Excel templates, batch import with reconciliation, export. ADR [0005](sham/docs/adr/0005-template-versioning-and-import.md).
+- **Settings.** Every behaviour that a customer may tune has a Settings page; the settings are versioned. ADR [0007](sham/docs/adr/0007-configuration-versioning.md).
+- **Reports and exports.** Dashboards and exports honour the `disable_export` lock and the user's rights. The Report Center decisions are in ADR [0016](sham/docs/adr/0016-report-center.md).
+- **Languages.** Every text has an English and an Arabic key (`sham/apps/web/src/i18n`). Arabic is written in standard formal Arabic.
 
 ## 7. Quality gates
 
-Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; the row-level security coverage guard; installer script checks; and the security workflow (secret scan on the tree and on the full git history, code scan, dependency scan, infrastructure scan). A pull request is merged only when all nine checks pass. See [`pmis/infra/README.md`](pmis/infra/README.md) and ADR [0018](pmis/docs/adr/0018-delivery-process.md).
+Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; the row-level security coverage guard; installer script checks; and the security workflow (secret scan on the tree and on the full git history, code scan, dependency scan, infrastructure scan). A pull request is merged only when all nine checks pass. See [`sham/infra/README.md`](sham/infra/README.md) and ADR [0018](sham/docs/adr/0018-delivery-process.md).
 
 ## 8. Numbers and how to recount them
 
 | Fact | Value on 2026-12-04 | Recount |
 |---|---|---|
-| Prisma migrations | 462 folders, highest `2772` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 460 files, highest `2772` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
-| Prisma models and enums | 144 and 34 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` |
-| API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 69 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 304 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 349 | `ls pmis/apps/api/test \| grep -c 'test.ts'` |
-| Web test files | 439 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Prisma migrations | 462 folders, highest `2772` | `ls sham/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 460 files, highest `2772` | `ls sham/db/sql \| grep -c '^[0-9]'` |
+| Prisma models and enums | 144 and 34 | `grep -c '^model ' sham/apps/api/prisma/schema.prisma` |
+| API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' sham/contracts/openapi.yaml` |
+| API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' sham/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' sham/contracts/openapi.yaml` (operations) |
+| API module folders | 69 | `ls -d sham/apps/api/src/*/ \| wc -l` |
+| Web pages | 304 entries in `sham/apps/web/src/pages` | `ls sham/apps/web/src/pages \| wc -l` |
+| API test files | 349 | `ls sham/apps/api/test \| grep -c 'test.ts'` |
+| Web test files | 439 | `find sham/apps/web/src -name '*.test.ts*' \| wc -l` |
 
-The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
+The contract version is the `version:` line (line 4) of `sham/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
 ## 9. Where to read next
 
-[`pmis/docs/README.md`](pmis/docs/README.md) is the index of every document folder. New here: read [`pmis/README.md`](pmis/README.md), then [`pmis/HANDOVER.md`](pmis/HANDOVER.md).
+[`sham/docs/README.md`](sham/docs/README.md) is the index of every document folder. New here: read [`sham/README.md`](sham/README.md), then [`sham/HANDOVER.md`](sham/HANDOVER.md).

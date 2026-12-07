@@ -6,7 +6,7 @@ Do not open a public issue for a security problem.
 
 Use GitHub private vulnerability reporting: on the repository page open **Security**, then **Report a vulnerability**. If that button is not shown, contact the repository owner directly through GitHub and ask for a private channel before you share any detail.
 
-Please include what you found, the steps to reproduce it, and the version (the contract version in `pmis/contracts/openapi.yaml` and the newest migration number).
+Please include what you found, the steps to reproduce it, and the version (the contract version in `sham/contracts/openapi.yaml` and the newest migration number).
 
 ## What to expect
 
@@ -18,7 +18,7 @@ Only the latest commit on `main` is supported. Older checkouts, forks and deploy
 
 ## Scope
 
-In scope: the API (`pmis/apps/api`), the web app (`pmis/apps/web`), the database migrations and functions (`pmis/apps/api/prisma/migrations`, `pmis/db`), the installer and infrastructure scripts (`pmis/tools`, `pmis/infra`).
+In scope: the API (`sham/apps/api`), the web app (`sham/apps/web`), the database migrations and functions (`sham/apps/api/prisma/migrations`, `sham/db`), the installer and infrastructure scripts (`sham/tools`, `sham/infra`).
 
 Out of scope: findings that need a stolen or shared account, physical access to a server, or a change to the deployment that the runbook does not describe.
 

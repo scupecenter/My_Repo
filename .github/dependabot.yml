@@ -3,13 +3,13 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /pmis/apps/api
+    directory: /sham/apps/api
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     labels: [dependencies]
   - package-ecosystem: npm
-    directory: /pmis/apps/web
+    directory: /sham/apps/web
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

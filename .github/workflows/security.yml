@@ -48,7 +48,7 @@ jobs:
           semgrep scan --config p/default --disable-version-check --metrics off \
             --severity ERROR --error \
             --exclude node_modules --exclude dist \
-            pmis/apps
+            sham/apps
 
   dependencies:
     name: Dependencies (grype)
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
       - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v6, pinned by commit (S-5)
         with:
-          path: pmis
+          path: sham
           fail-build: true
           severity-cutoff: high
           output-format: table
@@ -67,14 +67,14 @@ jobs:
           node-version: '24'
       # S-5: audit the production dependency trees (high and above fails, same bar as grype).
       - name: npm audit (production dependencies)
-        working-directory: pmis
+        working-directory: sham
         run: |
           (cd apps/api && npm audit --omit=dev --audit-level=high)
           (cd apps/web && npm audit --omit=dev --audit-level=high)
       # S-5: an SBOM (SPDX, production dependencies) plus checksums, kept as a build artifact: the deploy unit is the git
       # checkout installed by npm ci on the server, so the lockfile tree is what a deployment runs.
       - name: SBOM + checksums
-        working-directory: pmis
+        working-directory: sham
         run: |
           mkdir -p sbom
           (cd apps/api && npm ci --ignore-scripts && npm sbom --sbom-format spdx --omit=dev > ../../sbom/api.spdx.json)
@@ -88,7 +88,7 @@ jobs:
           curl -sSfL https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS | grep linux_amd64 > /tmp/osv-sums
           (cd /tmp && sha256sum -c /tmp/osv-sums)
           install -m 0755 /tmp/osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
-          osv-scanner scan --format json --sbom=pmis/sbom/api.spdx.json --sbom=pmis/sbom/web.spdx.json > /tmp/osv.json || true
+          osv-scanner scan --format json --sbom=sham/sbom/api.spdx.json --sbom=sham/sbom/web.spdx.json > /tmp/osv.json || true
           hits=$(jq '[.results[].packages[]?.vulnerabilities[]? | (.database_specific.severity // "") | select(. == "HIGH" or . == "CRITICAL")] | length' /tmp/osv.json)
           echo "osv high/critical findings: $hits"
           jq -r '.results[].packages[]? | .package.name as $p | .vulnerabilities[]? | "\($p): \(.id) \(.database_specific.severity // "")"' /tmp/osv.json || true
@@ -98,11 +98,11 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
         with:
           name: sbom
-          path: pmis/sbom/
+          path: sham/sbom/
           if-no-files-found: error
           retention-days: 90
       - name: License allowlist (production dependencies)
-        working-directory: pmis
+        working-directory: sham
         run: |
           (cd apps/api && npm ci --ignore-scripts --omit=dev --no-audit --no-fund)
           (cd apps/web && npm ci --ignore-scripts --omit=dev --no-audit --no-fund)
