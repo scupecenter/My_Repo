@@ -17036,7 +17036,7 @@ paths:
       tags: [settings]
       operationId: createMailInboundAddress
       summary: Add an inbound mail address for a register (reason, audited)
-      description: 0.15.3054 (FT-15). `admin.settings` edit. The answer carries the one-time `token`; the server keeps only its SHA-256. Allowed senders are full addresses (no domain form); an empty list accepts any sender.
+      description: 0.15.3054 (FT-15). `admin.settings` edit. The answer carries the one-time `token`; the server keeps only its SHA-256. Allowed senders are full addresses (no domain form); an empty list accepts only the address of an active user of the system.
       requestBody:
         required: true
         content:

@@ -10,7 +10,7 @@ per-register address work of FT-15 (`apps/api/src/mail`); this page is its setti
 2. A mail gateway accepts mail for that address and posts each message to `POST /mail/inbound/{localPart}` with the token in the
    header `X-Inbound-Token`. The door is public: the token is the credential. A wrong token, an unknown address or a switched-off
    address answers 401.
-3. A mail from a sender that is not on the list is recorded as rejected. An empty list accepts any sender. Entries are full
+3. A mail from a sender that is not on the list is recorded as rejected. An empty list accepts only the address of an active user of the system. Entries are full
    addresses only. A repeat message id answers the first result (duplicate).
 4. An accepted mail creates the record of the register (subject into the title column, text into the body column) and its files
    go to the record. The page lists the last 50 mails of an address with their status: record created, failed, sender not allowed,
