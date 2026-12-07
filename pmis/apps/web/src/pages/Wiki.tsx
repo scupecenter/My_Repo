@@ -6,6 +6,7 @@ import { cleanBlocks, DocBlocksView, RichDocEditor, type DocBlock } from '@/comp
 import { SitePicker } from '@/components/RegisterFields';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { fmtDateTime } from '@/lib/time';
 import { useHideWikiPage, useSaveWikiPage, useVerifyWikiPage, useWikiPage, useWikiPages, useWikiSettings, useWikiStale, type WikiPage } from '@/api/wiki';
 
@@ -49,6 +50,7 @@ export function Wiki() {
   const [parentId, setParentId] = useState<string | null>(null);
   const [sites, setSites] = useState<SiteChip[]>([]);
   const [blocks, setBlocks] = useState<DocBlock[]>([{ type: 'p', text: '' }]);
+  useUnsavedGuard({ scope: 'pages', dirty: editing, label: t('wiki.title') });
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const canWrite = !!cfg.data?.can_write && cfg.data.enabled;
   const searching = q.trim().length > 0;

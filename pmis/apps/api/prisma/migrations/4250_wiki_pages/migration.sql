@@ -206,10 +206,10 @@ BEGIN
       errs := errs || jsonb_build_object('path', '/params/days_before', 'code', 'invalid', 'message', 'days_before is 0 to 365.');
     END IF;
 $ins$;
-    IF regexp_replace(def, 'ELSE(\\s+errs := errs \\|\\| jsonb_build_object\\(''path'', ''/kind'')', 'X\\1') = def THEN
+    IF regexp_replace(def, 'ELSE(\s+errs := errs \|\| jsonb_build_object\(''path'', ''/kind'')', 'X\1') = def THEN
       RAISE EXCEPTION 'alert_rule_params_errs: the unknown-kind anchor was not found';
     END IF;
-    EXECUTE regexp_replace(def, 'ELSE(\\s+errs := errs \\|\\| jsonb_build_object\\(''path'', ''/kind'')', ins || 'ELSE\\1');
+    EXECUTE regexp_replace(def, 'ELSE(\s+errs := errs \|\| jsonb_build_object\(''path'', ''/kind'')', ins || 'ELSE\1');
   END IF;
 END $$;
 
@@ -233,10 +233,10 @@ BEGIN
                   coalesce(r.link, '/wiki'), 'library');
       END LOOP;
     $ins$;
-    IF regexp_replace(def, '(END IF;\\s*END LOOP;\\s*RETURN n;)', 'X\\1') = def THEN
+    IF regexp_replace(def, '(END IF;\s*END LOOP;\s*RETURN n;)', 'X\1') = def THEN
       RAISE EXCEPTION 'alert_rules_run: the loop end anchor was not found';
     END IF;
-    EXECUTE regexp_replace(def, '(END IF;\\s*END LOOP;\\s*RETURN n;)', ins || '\\1');
+    EXECUTE regexp_replace(def, '(END IF;\s*END LOOP;\s*RETURN n;)', ins || '\1');
   END IF;
 END $$;
 
