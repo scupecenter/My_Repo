@@ -59,6 +59,38 @@ const PUBLIC_WINDOW_MS = 60_000;
 
 export const UI_LOGO_MAX_BYTES = 262144;
 
+/** 0920: the product name of the browser tab and the app manifest (setting ui.product_name). Public read: an organization label only. */
+export interface UiProductNameDto { name: string; is_default: boolean; version: number }
+const productNameBody = z.object({
+  name: z.string().trim().min(2).max(60),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+
+/** The short name of the installed app: the name itself when it fits 12 characters, else the initials of its words (at most 6), else its first 12 characters. */
+export function manifestShortName(name: string): string {
+  if (name.length <= 12) return name;
+  const initials = name.split(/\s+/).filter(Boolean).map((w) => Array.from(w)[0]!.toUpperCase()).join('');
+  return initials.length >= 2 && initials.length <= 6 ? initials : name.slice(0, 12).trim();
+}
+
+/** 0920: the web app manifest with the product name from Settings > Identity; the rest is the fixed field-mode manifest of the web app. */
+export function manifestOf(name: string): Record<string, unknown> {
+  return {
+    name,
+    short_name: manifestShortName(name),
+    description: 'Field mode: read your tasks, take snag photos and submit the fix, even without a connection.',
+    start_url: '/field',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#12545c',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    ],
+  };
+}
+
 export interface UiIdentityDto {
   default_brand: UiBrand;
   allow_user_choice: boolean;
@@ -139,6 +171,23 @@ export class UiIdentityService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     return this.asset(Prisma.sql`SELECT admin_set_ui_asset_display('logo', ${b.show_on_login}::boolean, ${b.use_as_favicon}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+  }
+
+  /** GET /ui/public/product-name (no session, 0920): the product name for the sign-in tab title and the manifest. */
+  async publicProductName(ip: string | null): Promise<UiProductNameDto> {
+    await this.hitPublic(ip);
+    const rows = await this.db.tx.$queryRaw<{ r: UiProductNameDto }[]>(Prisma.sql`SELECT ui_product_name_public() AS r`);
+    return rows[0]!.r;
+  }
+
+  /** PUT /settings/identity/product-name (0920): change the product name; System Admin or an all-regions delegate of settings edit, a reason, a step-up and If-Match. */
+  async setProductName(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<UiProductNameDto> {
+    const b = parse(productNameBody, raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    const rows = await this.db.tx.$queryRaw<{ r: UiProductNameDto }[]>(Prisma.sql`SELECT admin_set_ui_product_name(${b.name}::text, ${b.reason}::text, ${etag}::int) AS r`);
+    return rows[0]!.r;
   }
 
   private async hitPublic(ip: string | null): Promise<void> {
