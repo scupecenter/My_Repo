@@ -543,7 +543,7 @@ info:
     name: Proprietary, Aljeel internal use
     url: https://pmis.aljeel.internal/license
   contact:
-    name: GSDN Workspace tech-lead
+    name: PMIS Workspace tech-lead
 servers:
   - url: https://pmis.aljeel.internal/api/v1
     description: Internal server (TLS from the internal CA)
@@ -618,7 +618,7 @@ tags:
   - name: reassignment
     description: "Lead decisions on tasks of absent or idle people: reassign, act on behalf, keep (B12b)."
   - name: mfa-exemption
-    description: "Per-user removal of GSDN Workspace MFA requirement (ADR 0002)."
+    description: "Per-user removal of PMIS Workspace MFA requirement (ADR 0002)."
   - name: calendar
     description: "Work calendar: holidays and weekend days (B12)."
   - name: registers
