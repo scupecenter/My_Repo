@@ -36,4 +36,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ui_identity_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ui.product_name', 'default', 'Sham PMIS', 'read', 'ui_product_name_public', 'write', 'admin_set_ui_product_name', 'audit', jsonb_build_array('ui_product_name_update')),
-        'The product was renamed to Sham PMIS: the identity setting value and its default (migration 8623). A custom name an admin set is kept.');
+        'The product name is Sham PMIS: the identity setting value and its default (migration 8623). A custom name an admin set is kept.');
