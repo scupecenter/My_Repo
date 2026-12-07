@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G, PROC, createRec, post, team, withHolders, type Team } from './reg-helpers';
-import { actor, makeSite, plainAdmin, type Actor } from './wf-helpers';
+import { actor, makeSite, type Actor } from './wf-helpers';
 
 /**
  * FT-26 (contract 0.15.4270): the cross-register "my records" queue (GET /me/records) — one auto-organised view of everything assigned to /
@@ -16,12 +16,10 @@ let app: NestExpressApplication;
 let db: PgClient;
 const R = 6;
 const U = randomBytes(3).toString('hex');
-let admin: Actor;
 
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  admin = await plainAdmin(app, db);
 });
 afterAll(async () => {
   await db.end();
