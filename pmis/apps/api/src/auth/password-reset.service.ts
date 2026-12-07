@@ -79,7 +79,7 @@ export class PasswordResetService {
           try {
             await this.mail.sendToUser(row.user_id, {
               kind: 'identity.password_reset',
-              subject: 'PMIS Workspace: reset your password',
+              subject: 'Sham PMIS: reset your password',
               text: `Someone asked to reset the password of your PMIS Workspace account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
                 + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
               sensitive: true,
@@ -135,7 +135,7 @@ export class PasswordResetService {
         try {
           await this.mail.sendToUser(id, {
             kind: 'identity.password_reset_done',
-            subject: 'PMIS Workspace: your password was changed',
+            subject: 'Sham PMIS: your password was changed',
             text: 'The password of your PMIS Workspace account was just changed with a reset link, and every open session ended.\n\n'
               + 'If this was you, no action is needed. If it was not, tell a System Admin at once.',
           });

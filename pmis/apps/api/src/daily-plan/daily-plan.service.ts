@@ -268,7 +268,7 @@ const cellText = (row: J, key: string, n: number): string | number => {
 /** The workbook: the title row and the table of each day, one below the other, as in the owner's sheet. */
 export async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'PMIS Workspace';
+  wb.creator = 'Sham PMIS';
   const ws = wb.addWorksheet('Daily Plan', { views: [{ state: 'frozen', ySplit: 0 }] });
   const block = (title: string, cols: [string, string][], rows: J[]) => {
     const t = ws.addRow([title]);
