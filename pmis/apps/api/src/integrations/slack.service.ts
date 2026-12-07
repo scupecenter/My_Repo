@@ -91,6 +91,18 @@ export function buildUnfurlBlocks(task: TaskSummaryDto, appBaseUrl: string | und
   ];
 }
 
+/** A Slack interaction response URL: Slack answers shortcuts only through https://hooks.slack.com. Anything else is not a Slack response URL and is never fetched (SSRF: the URL comes from the interaction payload). Pure. */
+export function isSlackResponseUrl(raw: string | null): boolean {
+  if (!raw) return false;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  return u.protocol === 'https:' && u.hostname === 'hooks.slack.com';
+}
+
 /** Native Slack app (FT-18, contract 0.15.4268, migration 4268): task unfurl + create-from-message + channel posting. */
 @Injectable()
 export class SlackService {
@@ -189,15 +201,15 @@ export class SlackService {
     if (body.type === 'url_verification' && typeof body.challenge === 'string') {
       const ws = teamId ? await this.lookup(teamId) : null;
       if (ws && !verifySlackSignature(this.decrypt(ws.signing_secret_enc, ws.id), timestamp, signature, rawBody)) {
-        throw new ProblemException(401, 'unauthorized', { detail: 'The Slack signature is not valid.' });
+        throw new ProblemException(401, 'unauthenticated', { detail: 'The Slack signature is not valid.' });
       }
       return { challenge: body.challenge };
     }
     if (body.type !== 'event_callback' || typeof body.event !== 'object' || body.event === null) return { ok: true, ignored: true };
     const ws = await this.lookup(teamId);
-    if (!ws || !ws.enabled) throw new ProblemException(401, 'unauthorized', { detail: 'Unknown workspace.' });
+    if (!ws || !ws.enabled) throw new ProblemException(401, 'unauthenticated', { detail: 'Unknown workspace.' });
     if (!verifySlackSignature(this.decrypt(ws.signing_secret_enc, ws.id), timestamp, signature, rawBody)) {
-      throw new ProblemException(401, 'unauthorized', { detail: 'The Slack signature is not valid.' });
+      throw new ProblemException(401, 'unauthenticated', { detail: 'The Slack signature is not valid.' });
     }
     const event = body.event as Record<string, unknown>;
     if (event.type !== 'link_shared' || !Array.isArray(event.links)) return { ok: true, ignored: true };
@@ -239,9 +251,9 @@ export class SlackService {
     const team = payload.team as { id?: unknown } | undefined;
     const teamId = typeof team?.id === 'string' ? team.id : '';
     const ws = await this.lookup(teamId);
-    if (!ws || !ws.enabled) throw new ProblemException(401, 'unauthorized', { detail: 'Unknown workspace.' });
+    if (!ws || !ws.enabled) throw new ProblemException(401, 'unauthenticated', { detail: 'Unknown workspace.' });
     if (!verifySlackSignature(this.decrypt(ws.signing_secret_enc, ws.id), timestamp, signature, rawBody)) {
-      throw new ProblemException(401, 'unauthorized', { detail: 'The Slack signature is not valid.' });
+      throw new ProblemException(401, 'unauthenticated', { detail: 'The Slack signature is not valid.' });
     }
     const user = payload.user as { id?: unknown } | undefined;
     const slackUserId = typeof user?.id === 'string' ? user.id : '';
@@ -298,7 +310,7 @@ export class SlackService {
   }
 
   private async replyEphemeral(responseUrl: string | null, text: string): Promise<void> {
-    if (!responseUrl) return;
+    if (!isSlackResponseUrl(responseUrl)) return;
     try {
       await fetch(responseUrl, {
         method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS),
