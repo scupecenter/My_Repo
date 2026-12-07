@@ -484,13 +484,17 @@
     "daily_plan": "Daily Plan",
     "group_library": "Library",
     "library.forms": "Forms",
+    "library.wiki": "Wiki",
+    "library.pages": "Pages",
     "library.archive": "Archive",
+    "library.docs": "Docs",
     "lessons_learned": "Lessons Learned",
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
+    "tenders": "Bids & Tenders",
     "acceptance_tests": "Acceptance Tests & Commissioning",
     "incidents": "Incidents & Security"
   },
@@ -551,7 +555,7 @@
     "too_many": "Only the first {{max}} IDs are checked"
   },
   "login": {
-    "title": "Sign in to GSDN Workspace",
+    "title": "Sign in to {{name}}",
     "subtitle": "Enter your 4-digit employee ID, company email or registered phone, and your password.",
     "label": "Email, employee ID or phone",
     "placeholder": "name@company.com · 1234 · +218…",
@@ -568,7 +572,7 @@
     "forgot": "Forgot password?",
     "busy": "Please wait…",
     "need_access": "Need access? Ask your Project Manager or a System Admin to create your account.",
-    "session_ended": "You were signed out. Sign in again to continue."
+    "session_ended": "You were signed out. Sign in again to continue.", "paused": "Sign-ins are paused for maintenance. A System Admin can still sign in."
   },
   "mock": {
     "title": "Microsoft 365 (mock)",
@@ -1768,7 +1772,7 @@
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
-    "section_security_newdevice": "New-device code",
+    "section_security_newdevice": "New-device code", "section_security_signinblock": "Sign-in block",
     "section_security_tokens": "API tokens",
     "section_security_passkeys": "Passkeys",
     "section_security_pages": "Pages access",
@@ -1780,6 +1784,7 @@
     "section_alerts_rules": "Alert rules",
     "section_alerts_triggers": "Link triggers",
     "section_documents_media": "Media",
+    "section_documents_pages": "Pages",
     "section_security_limits": "Limits",
     "index_sla": "Rules, calendar and weights that set due dates and scoring.",
     "index_workflow": "The workflow editor, columns, freezes, idle alerts and board.",
@@ -2024,6 +2029,12 @@
     "weaker": "This lowers a protection: it needs a fresh sign-in check and raises a high alert."
   },
   "np": {
+    "module_title": "Unified notifications",
+    "module_note": "One shared engine writes every in-app notification: the kind check, the per-user gate, quiet hours and digests in one place. Off by default; while off nothing changes anywhere.",
+    "module_on": "The unified engine is ON.",
+    "module_off": "The unified engine is OFF; every path behaves as before.",
+    "module_enabled": "Use the unified notifications engine",
+    "module_help": "Changing this needs a reason and a step-up and is audited. Turn it off again at any time; no notification is lost either way.",
     "title": "Notification policy",
     "enabled": "Notifications on",
     "enabled_note": "Mandatory types are still sent when this is off.",
@@ -5113,7 +5124,23 @@
     "inherited_approval": "Approval kept from the previous version. Replacing the file sends it back for approval.",
     "shared_task": "Same document as task {{code}}: one file is enough",
     "shared_record": "Same document as the {{key}} record: one file is enough",
-    "shared_filled": "filled there"
+    "shared_filled": "filled there",
+    "block_type": "Block type",
+    "type_p": "Paragraph",
+    "type_h1": "Heading 1",
+    "type_h2": "Heading 2",
+    "type_quote": "Quote",
+    "type_ul": "Bullets",
+    "type_ol": "Numbered",
+    "type_check": "Checklist",
+    "move_up": "Move up",
+    "move_down": "Move down",
+    "delete_block": "Delete block",
+    "delete_item": "Delete item",
+    "add_item": "Add item",
+    "item_n": "Item {{n}}",
+    "block_text": "Text",
+    "done": "Done"
   },
   "regWarnings": {
     "duplicate_number": "Another record already has this number ({{count}}). Check it is not a duplicate.",
@@ -6199,6 +6226,11 @@
     "delete_hard": "No record ever held a value in this column: it is deleted for good.",
     "delete_deactivate_one": "{{count}} record holds a value: the column is deactivated (hidden, values kept) and can be reactivated.",
     "delete_deactivate_other": "{{count}} records hold a value: the column is deactivated (hidden, values kept) and can be reactivated.",
+    "dep_title": "Depends on this column",
+    "dep_computed": "Computed columns whose formula uses it: {{list}}",
+    "dep_derive": "Derive rules that read it: {{list}}",
+    "dep_triggers": "Link triggers that watch it: {{list}}",
+    "dep_template": "Carried by the current register template.",
     "deleted": "Deleted.",
     "deactivated": "Deactivated. The values are kept.",
     "added": "Column {{name}} added.",
@@ -6288,7 +6320,14 @@
     "prefill_title": "Prefill {{code}} from the latest record",
     "prefill_note": "On a new record with a chosen site, the form fills this column from the latest record of that site and shows it as prefilled; the person can change it. The server never fills it in by itself (imports and API calls are unchanged).",
     "prefill_turn_on": "Switch on",
-    "prefill_turn_off": "Switch off"
+    "prefill_turn_off": "Switch off",
+    "warn_duplicates": "Duplicate warning",
+    "warn_duplicates_on": "On",
+    "warn_duplicates_edit": "Warn when another record has the same {{code}}",
+    "warn_duplicates_title": "Duplicate warning for {{code}}",
+    "warn_duplicates_note": "When on, the record form and the saved record show a soft note if another current record of this register holds the same value (trimmed, case-insensitive). It only warns: nothing is blocked and no record changes. Only text columns can be switched on.",
+    "warn_duplicates_turn_on": "Switch on",
+    "warn_duplicates_turn_off": "Switch off"
   },
   "regions": {
     "sites_count_one": "{{count}} site",
@@ -8596,6 +8635,11 @@
     "confirm": "Allowed roles after saving: {{count}}. Your password is asked again and the change is written to the audit log."
   },
   "identity": {
+    "product_title": "Product name",
+    "product_note": "Shown in the browser tab title (page name, then this name) and in the installed app. Default: Telecom Site Delivery Workspace.",
+    "product_default": "Use the default name",
+    "product_invalid": "Use 2 to 60 characters.",
+    "product_confirm": "Change the product name to \"{{name}}\"? It shows in every browser tab and in the installed app.",
     "title": "Identity & themes",
     "note": "The design everyone sees, and whether each person may choose their own in My profile. Light or dark stays each person's own choice.",
     "default": "Organization default design",
@@ -8761,6 +8805,7 @@
     "milestone": "Milestone",
     "closes_milestone": "This task closes the milestone (replaces the current closing task of the milestone)",
     "counts_toward": "Counts toward the milestone",
+    "add_to_open_sites": "Add to the open sites of this version (the task is released where everything before it is done)",
     "claim_pool": "Can be picked from the pool",
     "save_general": "Save general",
     "move_to_ms": "Move to milestone",
@@ -9740,7 +9785,8 @@
     "templates_title": "Templates",
     "templates_sub": "Create, edit, preview and approve the document templates. A new version is a draft until it is approved.",
     "templates_denied": "You do not have the right to manage templates.",
-    "tab_media": "Media"
+    "tab_media": "Media",
+    "tab_knowledge": "Knowledge"
   },
   "ft": {
     "pac_source": "CW PAC quantities",
@@ -10718,6 +10764,22 @@
     "go": "Continue",
     "text": "{{what}} will be applied to {{count}} items. Continue?"
   },
+  "mywork_bulk": {
+    "bar": "Bulk actions on selected tasks",
+    "selected": "{{count}} selected",
+    "status": "Status",
+    "op_claim": "Claim",
+    "op_release": "Release",
+    "op_start": "Start",
+    "op_submit": "Submit",
+    "apply": "Apply",
+    "date": "Planned date",
+    "assignee": "Assignee",
+    "find": "Find a person (2 letters or more)",
+    "assignee_note": "The same rule as a single reassignment: it needs the reassign right and an eligible holder; tasks the server refuses are counted and left as they are.",
+    "result": "{{what}}: {{done}} done, {{failed}} not done.",
+    "select_group": "Select all in {{group}}"
+  },
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
     "draft_found": "A draft of what you typed here was kept.",
@@ -11321,6 +11383,13 @@
       "radius_invalid": "Enter a whole number from 50 to 5000.",
       "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
   },
+  "photoRules": {
+    "title": "Snag photo camera rule",
+    "note": "The in-app camera rule for the fix photos of a QC snag. Every change is audited with a reason.",
+    "in_app": "Require the in-app camera",
+    "in_app_note": "When on, a fix photo that is not marked as taken with the in-app camera is refused. Off by default, so the web upload stays allowed until the mobile app is live.",
+    "confirm": "Save this photo rule?"
+  },
   "mediaGeo": {
     "title": "Photo location and panoramas",
     "note": "Reads where a photo was taken from the file, flags a photo far from its site, and finds 360 degree panoramas and drone files. The file is never changed.",
@@ -11466,7 +11535,33 @@
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
   },
+  "knowledge": {
+    "title": "Knowledge base",
+    "site_title": "Lessons of this site",
+    "note": "The lessons of the project, from the Lessons Learned register. A card opens its record.",
+    "tab": "Lessons",
+    "search": "Search the lessons",
+    "categories": "Categories",
+    "all": "All",
+    "total": "{{count}} lessons",
+    "only_approved": "approved only",
+    "empty": "No lesson matches.",
+    "more": "Load more",
+    "add": "Add a lesson",
+    "open_all": "All lessons",
+    "recommendation": "Recommendation",
+    "what_happened": "What happened",
+    "applied_to": "Applied to",
+    "source": "Source",
+    "not_approved": "Not approved yet"
+  },
   "systemValues": {
+    "group_knowledge": "Knowledge base",
+    "group_knowledge_note": "The Library > Knowledge screen and the Lessons tab of a site. Nothing changes until you save.",
+    "key_knowledge_page_size": "Lessons per page",
+    "hint_knowledge_page_size": "From {{min}} to {{max}}. Default {{def}}.",
+    "key_knowledge_only_approved": "Show approved lessons only",
+    "hint_knowledge_only_approved": "On by default. Off also shows lessons still in entry or review, marked as not approved.",
     "group_timing": "Timing",
     "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
     "key_invitations_expiry_hours": "Invitation link validity (hours)",
@@ -11574,7 +11669,7 @@
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
     "in_force": "Changed"
   },
-  "presence": {
+  "sblock": {"title": "Sign-in block", "note": "Pause new sign-ins, for example while the database is moved. Only new sign-ins pause: everyone signed in keeps working, and a System Admin always signs in to switch this off. The sign-in page shows the message below. Independent of the maintenance window: an announcement never blocks, a block never announces. Only a System Admin changes this, with a reason; the change is audited.", "enabled": "Pause new sign-ins", "enabled_note": "Everyone except a System Admin sees the message instead of signing in.", "text_en": "Message on the sign-in page (English)", "text_ar": "Message on the sign-in page (Arabic)", "default": "Sign-ins are paused for maintenance", "never": "Never changed: sign-ins have never been paused.", "confirm_on": "This pauses new sign-ins for everyone except System Admins. Your password is asked again and the change is written to the audit log.", "confirm_off": "This lets everyone sign in again. Your password is asked again and the change is written to the audit log."}, "presence": {
     "editing_record_one": "{{names}} is editing this record",
     "editing_record_other": "{{names}} are editing this record",
     "editing_task_one": "{{names}} is editing this task",
@@ -12051,6 +12146,48 @@
     "day_mon": "Monday",
     "max_hours_per_day": "Most hours per person per day",
     "lock_days": "Days after approval until the week cannot be reopened"
+  },
+  "wiki": {
+    "title": "Wiki",
+    "new": "New page",
+    "stale_n": "{{n}} page(s) need re-verification",
+    "empty": "No pages yet. Write the first one.",
+    "pick": "Pick a page on the left, or write a new one.",
+    "team": "Team",
+    "parent": "Parent page",
+    "no_parent": "Top level",
+    "page_title": "Title",
+    "state_verified": "Verified",
+    "state_due_soon": "Due soon",
+    "state_overdue": "Overdue",
+    "state_unverified": "Not verified",
+    "team_name": "Team: {{team}}",
+    "owner_name": "Owner: {{name}}",
+    "verified_on": "Verified {{date}}",
+    "verify_now": "Mark verified",
+    "settings_title": "Pages",
+    "settings_note": "A wiki for SOPs, site rules and method statements, each linked to the sites it is about. Everyone reads; whoever may edit documents writes.",
+    "enabled": "Allow writing pages",
+    "enabled_note": "When off, pages cannot be written, changed or hidden. Reading stays.",
+    "max_body": "Most characters in one page",
+    "max_body_note": "From 1000 to 100000.",
+    "max_body_error": "Use a whole number from 1000 to 100000.",
+    "updated": "Last changed by {{name}} on {{when}}.",
+    "never": "Never changed. Pages are on.",
+    "readonly": "Only a System Admin can change this.",
+    "confirm": "Save the Pages settings?",
+    "off": "Pages is switched off. You can read pages but not write them.",
+    "search": "Search pages",
+    "hide_tip": "Hide page (it is kept, not deleted)",
+    "hide_confirm": "Hide this page? It is kept and can be shown again by an administrator.",
+    "hidden": "Page hidden",
+    "sites": "Sites:",
+    "history": "Earlier versions",
+    "history_row": "Version {{n}}: {{title}}, {{name}}, {{when}}",
+    "f_parent": "Under page",
+    "f_body": "Text",
+    "f_body_note": "A line starting with # is a heading and a line starting with - is a bullet.",
+    "f_sites": "Sites this page is about"
   },
   "noAccess": {
     "line": "No access"
