@@ -28,3 +28,8 @@ BEGIN
     EXECUTE replace(def, n, n || ', ''audit_log_archive''');
   END IF;
 END $$;
+
+-- The rights of the reset role for the classified table (0146: "classify it, then grant"): the plan guard requires
+-- SELECT on every plan table and UPDATE on the keep/log ones (LOCK TABLE ... IN SHARE MODE needs it). The archive is
+-- append-only and written by the purge as definer; the reset role reads and locks it but never writes it.
+GRANT SELECT, UPDATE ON public.audit_log_archive TO pmis_reset_owner;
