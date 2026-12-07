@@ -414,8 +414,7 @@ describe('hybrid mode list', () => {
       'GET /settings/passkeys', 'PUT /settings/passkeys', 'GET /me/passkeys', 'POST /me/passkeys/register/options', 'POST /me/passkeys/register/verify',
       'DELETE /me/passkeys/:id', 'POST /users/:id/passkeys/revoke',
       // contract 0.15.232 (migration 0243): the workspace logo and where it shows outside the app
-      'PUT /settings/identity/logo', 'PATCH /settings/identity/logo', 'PATCH /settings/identity/logo/display', 'GET /ui/public/identity', 'GET /ui/public/logo/:purpose',
-      'GET /ui/assets/:key',
+      'PUT /settings/identity/logo', 'PATCH /settings/identity/logo', 'PATCH /settings/identity/logo/display', 'PUT /settings/identity/product-name', 'GET /ui/public/product-name', 'GET /ui/public/manifest', 'GET /ui/public/identity', 'GET /ui/public/logo/:purpose', 'GET /ui/assets/:key',
       // contract 0.15.206: who sees the restricted financial summary of the dashboard
       'GET /settings/dashboard-finance-readers', 'PUT /settings/dashboard-finance-readers',
       // contract 0.15.4: the per-site workflow locks and the status of the sites of an import
