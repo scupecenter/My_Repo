@@ -1,7 +1,8 @@
 # Sham PMIS installer (Ubuntu)
 
 `install-ubuntu.sh` installs or upgrades Sham PMIS on an Ubuntu 22.04 or 24.04 server. `update.sh` pulls the code and
-runs the installer again with every answer taken from the last run. Answers are kept in `/etc/sham/install.conf`(no secrets).
+runs the installer again with every answer taken from the last run. Answers are kept in `/etc/sham/install.conf`
+(no secrets).
 
     sudo bash pmis/tools/install/install-ubuntu.sh   # first time, or to change an answer
     sudo bash pmis/tools/install/update.sh           # later updates, no questions
@@ -125,7 +126,8 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 ## Outbound mail and the integrity anchors (migration 0055, Q167, Q171)
 
 Sham PMIS mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
-The SMTP settings live only in `/etc/sham/sham.env`. A first install writes them empty; **every update keeps them as they are**. With`SMTP_HOST` empty, mail is off: nothing leaves the server and the System Log records what would have been sent (kind, masked address, subject;
+The SMTP settings live only in `/etc/sham/sham.env`. A first install writes them empty; **every update keeps them as they are**. With
+`SMTP_HOST` empty, mail is off: nothing leaves the server and the System Log records what would have been sent (kind, masked address, subject;
 never the body).
 
 | Setting | Meaning | Example |
@@ -141,6 +143,7 @@ never the body).
 | `SMTP_TIMEOUT_MS`, `SMTP_HELO_NAME` | Optional: time-out per step (15000) and the EHLO name | `pmis.sham.local` |
 | `APP_BASE_URL` | Base of the links in mails; empty = `APP_URL` | `https://pmis.sham.local` |
 | `LOG_ANCHOR_DIR` | Where the nightly integrity check appends the chain heads (written by the installer: `/var/lib/sham/log-anchors`) | |
+
 After filling them: `sudo systemctl restart sham-api`, then **Logs → Mail delivery → Send a test mail to me**. The channel reads
 "Verified" only after a test mail went out with the current settings. A failed mail is retried after 1, 5, 15, 60 and 240 minutes (setting
 `mail.retry_minutes`), then given up; the System Admins are told in-app and `GET /api/v1/health` reports `mail: failing` for an external monitor.
