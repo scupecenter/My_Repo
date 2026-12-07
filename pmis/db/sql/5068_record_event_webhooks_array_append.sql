@@ -1,5 +1,5 @@
--- 5069_record_event_webhooks_array_append (contract 0.15.5069): the record-event trigger builds its event list with array_append.
--- Mirror: db/sql/5069_record_event_webhooks_array_append.sql (kept byte-identical).
+-- 5068_record_event_webhooks_array_append (contract 0.15.5068): the record-event trigger builds its event list with array_append.
+-- Mirror: db/sql/5068_record_event_webhooks_array_append.sql (kept byte-identical).
 --
 -- 0860 wrote `ev := ev || 'record_created'`. For || with one array side and one untyped literal, PostgreSQL resolves the literal as an
 -- array, so the first register-record insert with the master switch on dies with malformed array literal. The path stayed hidden because
