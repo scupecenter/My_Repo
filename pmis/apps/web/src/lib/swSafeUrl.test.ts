@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const sw = readFileSync(fileURLToPath(new URL('../../public/sw.js', import.meta.url)), 'utf8');
+const sw = readFileSync(resolve(__dirname, '../../public/sw.js'), 'utf8');
 
 describe('service worker notification URL', () => {
   it('only opens same-origin paths, never a protocol-relative URL', () => {
