@@ -675,6 +675,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard-finance-readers'],
   // Contract 0.15.4 (migration 0085; apps/api: sites, master-import, templates): the per-site workflow locks (one site, many sites) and the status of the sites of
   // an import (missing data per site). The new site fields ride on the paths above.
+  ['get', '/registers/links/health'],
   ['post', '/sites/workflow-locks'],
   ['put', '/sites/:id/workflow-locks'],
   ['get', '/master-import/runs/:id/sites'],
@@ -707,10 +708,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/quality/order-options'],
   ['get', '/registers/financial_advances/advance-options'],
   ['get', '/registers/site-relations/:site_id'],
-  ['get', '/registers/links/health'],
-  ['get', '/registers/:key/link-derive/:field'],
-  ['get', '/settings/register-link-derive'],
-  ['put', '/settings/register-link-derive'],
   ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
@@ -833,6 +830,9 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/workflow/versions/:version/migration-preview'],
   ['get', '/workflow/site-migrations'],
   ['get', '/settings/task-definitions'],
+  ['get', '/registers/:key/link-derive/:field'],
+  ['get', '/settings/register-link-derive'],
+  ['put', '/settings/register-link-derive'],
   // Contract 0.15.32 (F5, migration 0118; apps/api: kanban): the sites board, the tasks board (read only) and the WIP limits of the sites board.
   ['get', '/boards/sites'],
   ['get', '/boards/tasks'],
