@@ -1,0 +1,5 @@
+## P-25: force row-level security on six tables
+
+The six tables that had row-level security enabled without `FORCE` — `access_requests`, `dashboard_share_links`, `entity_aliases`, `intake_staged`, `register_header_aliases` and `site_weather` — now have it forced (migration 9151, byte-identical `db/sql` mirror). The bulk `FORCE` passes predate all six tables, so the owner sat outside row security; the `FORCE` checker requires it on every table.
+
+Nothing a person can do changes: every role that touches these tables is already covered by a policy or bypasses row security outright (`pmis_definer` and `pmis_reset_owner` are `BYPASSRLS`; the application role keeps exactly its current rights). No policy, grant, role, function or default changes. Test: `force-rls-six-tables.test.ts` asserts the forced flag on all six tables, the unchanged policy counts, and that the application role still sees nothing directly from `access_requests` and still reads `entity_aliases` through its public select policy.
