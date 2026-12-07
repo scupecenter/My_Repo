@@ -73,7 +73,7 @@ export class HealthChecks {
     }
   }
 
-  /** The installer records the level it applied as a database setting (`sham.migration_level`); the app role reads it from the catalogue, no new right needed. Until the installer (Stage 7) writes the new key, the old key (`gsdn.migration_level`) is read as a fallback (R-13). */
+  /** The installer records the level it applied as a database setting (`sham.migration_level`); the app role reads it from the catalogue, no new right needed. A legacy key is read as a fallback until the installer (Stage 7) writes the setting. */
   async migrations(): Promise<MigrationsWord> {
     const rows = await this.db.client.$queryRaw<{ v: string }[]>(Prisma.sql`
       SELECT substr(s, length('sham.migration_level=') + 1) AS v
