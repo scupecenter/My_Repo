@@ -23,9 +23,9 @@ Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and dat
 
 ## MB-04 Proof tasks need the in-app camera
 - **Given** a proof slot (MOS proof on B8, B9 and D5, and QC fix photos)
-  **When** a file without the in-app camera signature is uploaded once the mobile app is live
+  **When** a file without the in-app camera signature is uploaded while the admin switch `qc.require_in_app_camera` is on (default false, meant to stay off until the mobile app is live)
   **Then** it is refused.
-  **And** before the mobile app is live, the web upload is allowed. The switch is an admin setting.
+  **And** while the switch is off, the web upload is allowed.
   - ASSUMPTION: this admin setting and the web upload until go-live.
 
 ## MB-05 Offline capture
