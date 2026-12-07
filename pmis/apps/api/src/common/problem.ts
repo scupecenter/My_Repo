@@ -9,7 +9,8 @@ export type ErrorCode =
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
   | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected'
   | 'file_too_large' | 'file_rejected' | 'malware_scan_unavailable' | 'export_expired' | 'team_scope_mismatch' | 'two_factor_enforced'
-  | 'scope_scenario_conflict' | 'override_not_revertible'
+  | 'scope_scenario_conflict' | 'override_not_revertible' | 'week_locked' | 'timer_running' | 'timer_not_running'
+  | 'scope_scenario_conflict' | 'override_not_revertible' | 'unknown_module'
   | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
@@ -21,6 +22,8 @@ export type ErrorCode =
   | 'list_parent_mismatch' | 'plan_locked' | 'freeze_active' | 'workflow_invalid' | 'master_impact_unconfirmed' | 'stale_preview' | 'invitation_invalid' | 'register_locked'
   // 0146 (0.15.62): the project data reset in Settings
   | 'single_admin' | 'backup_missing' | 'request_expired' | 'reset_running' | 'plan_incomplete' | 'storage_not_supported' | 'quarantine_unavailable' | 'maintenance'
+  // 0904 (N-108, block part): sign-ins paused by the explicit switch
+  | 'sign_in_paused'
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
@@ -55,6 +58,9 @@ const TITLES: Record<string, string> = {
   open_snags: 'Open snags block this approval',
   scope_scenario_conflict: 'The scenario and the scope flags disagree',
   override_not_revertible: 'This override can no longer be reverted',
+  week_locked: 'This week is submitted and locked.',
+  timer_running: 'A timer is already running',
+  timer_not_running: 'No timer is running',
   self_approval_forbidden: 'You may not approve this yourself',
   document_rule_pending: 'A document rule cannot be decided yet',
   procurement_pending: 'Procurement at this site is not approved yet',
@@ -115,6 +121,7 @@ const TITLES: Record<string, string> = {
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',
+  sign_in_paused: 'Sign-ins are paused',
 };
 
 export const problemTitle = (code: string): string => TITLES[code] ?? code;
