@@ -517,6 +517,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar-confirmation'],
   ['get', '/settings/calendar/reminder-days'],
   ['put', '/settings/calendar/reminder-days'],
+  ['get', '/settings/calendar/engine'],
+  ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
   // Contract 0.15.660: project start checklist
@@ -607,6 +609,11 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
+  // Contract 0.15.3822 (migration 3822; apps/api: warehouse): the warehouse lots option, the stock per lot and the first-expiry-first suggestion.
+  ['get', '/settings/warehouse-lots'],
+  ['put', '/settings/warehouse-lots'],
+  ['get', '/warehouse/stock/lots'],
+  ['get', '/warehouse/lots/suggest'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
   ['get', '/settings/access-explanation'],
@@ -715,6 +722,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/register-state/:key'],
   ['get', '/registers/issues/risk-options'],
   ['get', '/registers/risks/:entity_id/issues'],
+  ['post', '/registers/risks/:entity_id/create-issues'],
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
   ['get', '/entities/:kind/:id/related'],
@@ -1065,6 +1073,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
+  ['get', '/bi/datasets'],
+  ['get', '/bi/datasets/:x'],
+  ['get', '/settings/bi-feed'],
+  ['put', '/settings/bi-feed'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
