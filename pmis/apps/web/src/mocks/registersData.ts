@@ -257,6 +257,30 @@ export const contractBoq: RegisterDefinition = {
   ],
 };
 
+// FT2-06 (migration 8260): Bids & Tenders.
+export const tenders: RegisterDefinition = {
+  register_key: 'tenders', name_en: 'Bids & Tenders', name_ar: 'العطاءات والمناقصات', module_key: 'tenders', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('tender_no', 'Tender No.', 'رقم العطاء', 'text', 'Tender', { required: true, in_list: true }),
+    F('title', 'Title', 'العنوان', 'text', 'Tender', { required: true, in_list: true }),
+    F('tender_type', 'Tender Type', 'نوع العطاء', 'list', 'Tender', { required: true, in_list: true, options: ['Open', 'Limited', 'Direct', 'Framework'] }),
+    F('package', 'Package', 'الحزمة', 'list', 'Tender', { in_list: true }),
+    F('status', 'Status', 'الحالة', 'list', 'Tender', { required: true, in_list: true, options: ['Draft', 'Issued', 'Evaluating', 'Awarded', 'Cancelled'] }),
+    F('issue_date', 'Issue Date', 'تاريخ الإصدار', 'date', 'Dates', { in_list: true }),
+    F('closing_date', 'Closing Date', 'تاريخ الإغلاق', 'date', 'Dates', { required: true, in_list: true }),
+    F('evaluation_date', 'Evaluation Date', 'تاريخ التقييم', 'date', 'Dates'),
+    F('estimated_value', 'Estimated Value', 'القيمة التقديرية', 'number', 'Bids'),
+    F('invited_count', 'Bidders Invited', 'عدد المدعوين', 'number', 'Bids'),
+    F('bids_received', 'Bids Received', 'العطاءات المستلمة', 'number', 'Bids', { in_list: true }),
+    F('lowest_bid', 'Lowest Bid', 'أقل عطاء', 'number', 'Bids'),
+    F('awarded_contractor_record_id', 'Awarded Contractor', 'المقاول المرسى عليه', 'text', 'Award', { in_list: true }),
+    F('award_value', 'Award Value', 'قيمة الترسية', 'number', 'Award'),
+    F('award_date', 'Award Date', 'تاريخ الترسية', 'date', 'Award'),
+    F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', 'text', 'Award'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 // GR-4 (migration 1137): Warranty / DLP Tracker.
 export const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -357,7 +381,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, staffCompetencies, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, tenders, staffCompetencies, invoices, deliverables, toolsEquipment,
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
@@ -376,6 +400,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+  tenders: 'TPL-TENDERS',
   staff_competencies: 'TPL-STAFF-COMPETENCIES',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
