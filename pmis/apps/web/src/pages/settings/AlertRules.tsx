@@ -140,7 +140,7 @@ export function AlertRules() {
   const update = useUpdateAlertRule();
   const [f, setF] = useState<Form | null>(null);
   const [askReason, setAskReason] = useState(false);
-  if (!q.data) return <section className="card p-4" data-testid="page-alert-rules"><QueryFallback queries={[q]} testid="ar-loading" /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="page-alert-rules"><QueryFallback queries={[q]} testid="ar-loading" variant="table" /></section>;
 
   const { rules, catalogue } = q.data;
   // the runs endpoint returns the last 50 runs across all rules, newest first: the first row of a rule is its last run
