@@ -1,13 +1,11 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
@@ -16,6 +14,8 @@ import { RegistersService } from '../registers/registers.service';
 const MAX_FILES = 10;
 const MAX_EACH_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
+/** Only the SHA-256 of the token is stored (the token is random, 192 bits, so a bare hash is enough); the token itself is shown once. */
+function tokenHash(token: string): string { return createHash('sha256').update(token, 'utf8').digest('hex'); }
 const EMAIL_RE = /^[^\s<>@]+@[^\s<>@]+$/;
 
 const saveSchema = z.object({
@@ -50,7 +50,7 @@ const receiveSchema = z.object({
 
 interface AddressRow {
   id: string; register_key: string; local_part: string; title_column: string; body_column: string;
-  site_id: string | null; allowed_senders: string[]; secret_enc: string; enabled: boolean; owner_id: string;
+  site_id: string | null; allowed_senders: string[]; token_hash: string; enabled: boolean; owner_id: string;
 }
 
 /** Email-in (FT-15, contract 0.15.4267, migration 4267): a per-register inbound address turns a forwarded mail into a register record. */
@@ -63,14 +63,7 @@ export class MailInboundService {
     private readonly access: AccessService,
     private readonly registers: RegistersService,
     private readonly storage: StorageService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
-
-  private key(): Buffer {
-    const k = parseEncKey(this.config.totpEncKey);
-    if (!k) throw problems.badRequest('The encryption key is not configured.');
-    return k;
-  }
 
   /** GET /settings/integrations/mail-inbound (System Admin). The token is never returned. */
   async list(auth: AuthContext) {
@@ -90,12 +83,12 @@ export class MailInboundService {
     const creating = !id && !b.id;
     const token = creating || b.rotate ? randomBytes(24).toString('base64url') : null;
     const aid = (id ?? b.id ?? randomUUID()) as string;
-    const enc = token ? encryptSecret(this.key(), aid, Buffer.from(token, 'utf8')) : null;
+    const hash = token ? tokenHash(token) : null;
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_inbound_address_save(${JSON.stringify({
       id: aid, register_key: b.register_key, local_part: b.local_part, title_column: b.title_column, body_column: b.body_column,
       ...(b.site_id !== undefined ? { site_id: b.site_id } : {}),
       ...(b.allowed_senders !== undefined ? { allowed_senders: b.allowed_senders } : {}),
-      ...(enc ? { secret_enc: enc } : {}),
+      ...(hash ? { token_hash: hash } : {}),
       ...(b.enabled !== undefined ? { enabled: b.enabled } : {}),
       reason: b.reason,
     })}::jsonb) AS j`);
@@ -164,8 +157,8 @@ export class MailInboundService {
   private tokenMatches(addr: AddressRow, token: string | undefined): boolean {
     if (!token) return false;
     try {
-      const expect = decryptSecret(this.key(), addr.id, addr.secret_enc);
-      const got = Buffer.from(token, 'utf8');
+      const expect = Buffer.from(addr.token_hash, 'hex');
+      const got = Buffer.from(tokenHash(token), 'hex');
       return expect.length === got.length && timingSafeEqual(expect, got);
     } catch {
       return false;
