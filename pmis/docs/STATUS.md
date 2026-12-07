@@ -59,7 +59,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | AUDIT-1100-1199 | In progress | #1000 open, #1123 closed, #1164 closed, #1756 open, #1997 open |
 | AUDIT-1200-1299 | In progress | #988 merged, #1065 open, #1069 open, #1168 open, #1203 open, #1207 closed, #1214 open, #1224 open, #1229 open, #1238 open, #1242 open, #1245 closed, #1253 open, #1261 open, #1262 closed, #1263 closed, #1264 open, #1265 open, #1267 open, #1269 open, #1272 open, #1273 open, #1274 open, #1276 open, #1278 open, #1281 open, #1293 open, #1620 open |
 | AUDIT-1400-1499 | In progress | #1404 closed, #1409 merged, #1417 closed, #1418 open, #1423 open, #1426 open, #1427 open, #1437 open, #1443 open, #1452 open, #1455 open, #1473 closed, #1481 open, #1482 open, #1486 open, #1489 open, #1494 open, #1495 open, #1496 open, #1500 open, #1503 open, #1512 open, #1517 closed, #1695 open |
-| AUDIT-1500-1599 | In progress | #1500 open, #1505 closed, #1506 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1512 open, #1529 open, #1530 open, #1536 open, #1538 open, #1541 merged, #1543 open, #1560 open, #1569 merged, #1571 closed, #1579 open, #1582 open, #1585 merged, #1588 open, #1595 open, #1596 open, #1597 open, #1825 open, #1831 open |
+| AUDIT-1500-1599 | In progress | #1500 open, #1505 closed, #1506 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1512 open, #1529 open, #1530 open, #1536 open, #1538 open, #1541 merged, #1543 open, #1560 open, #1569 merged, #1571 closed, #1579 open, #1582 open, #1585 merged, #1588 open, #1595 open, #1596 open, #1597 open, #1825 closed, #1831 open |
 | AUDIT-1600-1699 | In progress | #900 open, #999 open, #1100 open, #1199 open, #1299 open, #1600 open, #1604 open, #1605 open, #1606 open, #1612 merged, #1617 open, #1619 open, #1624 open, #1627 open, #1644 open, #1665 closed, #1675 open, #1800 open |
 | AUDIT-2000-2099 | In progress | #2000 open, #2005 open, #2006 open, #2007 open, #2162 open |
 | AUDIT-800-899 | In progress | #803 closed, #828 closed, #842 closed, #852 closed, #854 closed, #860 closed, #878 closed, #1348 open, #1577 open, #1767 open, #1840 open |
@@ -297,7 +297,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | FR-3 | In progress | #876 open, #1222 open, #1767 open, #1815 open |
 | FR-4 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #1470 open, #1485 open, #1490 open, #1497 open, #1501 open, #1505 closed, #1506 open |
 | FR-5 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #886 open, #1778 open, #1782 open, #1780 merged, #1781 open |
-| FR-6 | In progress | #876 open, #919 open, #1141 open, #1479 merged, #1481 open, #1504 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1767 open, #1825 open, #1831 open, #1852 open |
+| FR-6 | In progress | #876 open, #919 open, #1141 open, #1479 merged, #1481 open, #1504 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1767 open, #1825 closed, #1831 open, #1852 open |
 | FR-8 | In progress | #1252 merged, #1676 open |
 | FR-9 | In progress | #1254 merged, #1683 open |
 | FU-117 | In progress | #877 open |
@@ -515,7 +515,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | MF-FR2-CHANGELOG-AR | In progress | #1767 open |
 | MF-GRANT-OUTBOUND-CHANNELS | In progress | #1459 closed, #1483 closed, #1491 closed, #2372 open |
 | MF-REPORTCENTER-I18N | In progress | #650 closed, #655 closed, #1684 open |
-| MF-UNLOCKNOTE-I18N | In progress | #1507 closed, #1509 closed, #1510 closed, #1825 open, #1831 open |
+| MF-UNLOCKNOTE-I18N | In progress | #1507 closed, #1509 closed, #1510 closed, #1825 closed, #1831 open |
 | MIG-COLLISIONS | In progress | none |
 | MIG-LEFT-1931 | In progress | #1931 open |
 | MIG-LEFT-2225 | In progress | #2225 open |
@@ -628,7 +628,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1000 | In progress |  |
 | P-1001 | In progress | #1001 open |
 | P-1002 | In progress | #1002 open |
-| P-1003 | In progress | #1003 open |
+| P-1003 | In progress | #1003 closed |
 | P-1004 | In progress |  |
 | P-1005 | In progress |  |
 | P-1006 | In progress |  |
@@ -2718,7 +2718,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | R3-40-FR12 | In progress | #2357 |
 | R3-5 | In progress | #1129 open, #1145 open |
 | R3-5A | In progress | #2607 open |
-| R3-6 | In progress | #1003 open, #1805 merged |
+| R3-6 | In progress | #1003 closed, #1805 merged |
 | R3-7 | In progress | #1127 open |
 | R3-8 | In progress | #1111 open |
 | R3-8A | In progress | #2585 open |
