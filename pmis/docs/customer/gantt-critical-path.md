@@ -6,3 +6,16 @@ The timeline of a site (read only) now shows which stages set the finish date.
 - The line above the bars gives the finish date, how many days it sits after (or before) the baseline finish, and which stage added the most delay on its own.
 - "Added delay" of a stage is its slip against its own baseline minus the slip of the stage before it.
 - Nothing is saved and no date changes. Dates change only through the usual task and gate workflow.
+
+## Float and settings (GAP2-03)
+
+- Each open stage now shows its **float**: the days it can slip before the finish date moves. Float 0 or less is critical (red); float up to the "near critical" limit is amber. Negative float means the stage is already past the date it needed to meet. The line above the bars counts both.
+- Float is measured against the finish the baselines give (plus an optional offset), or against the site's own finish (a plain chain then shows no float).
+- Settings > Screens > Interface > Critical path method (System Admin): switch it on or off, show or hide the float, the finish to measure against, the offset in days, the near critical limit and a shortest stage length.
+- Display only: no date changes and nothing is saved. Dates change through the usual task and gate workflow.
+
+### بالعربية
+- تعرض كل مرحلة مفتوحة **الفائض**: عدد الأيام التي يمكن أن تتأخرها قبل أن يتحرك تاريخ الانتهاء. الفائض صفر أو أقل يعني حرجة (أحمر)، وحتى حد "القريبة من الحرجة" برتقالي. الفائض السالب يعني أن المرحلة تجاوزت التاريخ المطلوب. يعدّ السطر أعلى الأشرطة النوعين.
+- يُقاس الفائض مقابل تاريخ الانتهاء الذي تعطيه الخطوط الأساس (مع إزاحة اختيارية) أو مقابل انتهاء الموقع نفسه (فلا تُظهر السلسلة العادية فائضًا).
+- الإعدادات > الشاشات > الواجهة > طريقة المسار الحرج (مدير النظام): التشغيل والإيقاف وإظهار الفائض والتاريخ المقاس عليه والإزاحة بالأيام وحد القريبة من الحرجة وأقصر طول للمرحلة.
+- عرض فقط: لا يتغير أي تاريخ ولا يُحفظ شيء.

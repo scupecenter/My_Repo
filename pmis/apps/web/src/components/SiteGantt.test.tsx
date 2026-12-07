@@ -51,4 +51,15 @@ describe('SiteGantt', () => {
     expect(screen.getByTestId('net-edge-C').getAttribute('data-conflict')).toBe('true');
     expect(screen.queryByTestId('gantt-row-A')).toBeNull();
   });
+  it('shows the float of each open stage, marks it near critical or critical, and hides it when switched off (GAP2-03)', () => {
+    const site = { pipeline: [{ ...node('A', undefined, '2026-02-10'), baseline_date: '2026-02-01' }, { ...node('B', '2026-03-20'), baseline_date: '2026-03-25' }, { ...node('C', '2026-04-01'), baseline_date: '2026-03-27' }] } as never;
+    const { unmount } = render(<SiteGantt site={site} today="2026-02-25" />);
+    expect(screen.queryByTestId('gantt-float-A')).toBeNull();
+    expect(screen.getByTestId('gantt-float-C').getAttribute('data-float-state')).toBe('critical');
+    expect(screen.getByTestId('gantt-cpm-summary')).toBeTruthy();
+    expect(screen.getByTestId('gantt-cpm-negative')).toBeTruthy();
+    unmount();
+    render(<SiteGantt site={site} today="2026-02-25" cpm={{ show_float: false }} />);
+    expect(screen.queryByTestId('gantt-float-C')).toBeNull();
+  });
 });
