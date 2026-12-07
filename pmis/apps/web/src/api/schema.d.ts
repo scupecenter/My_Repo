@@ -23987,6 +23987,7 @@ export interface components {
                 cap_tiles: number;
                 alert_percent: number;
                 hard_stop: boolean;
+                persist_usage: boolean;
                 /** @description Empty, or a two-letter country code used to bias results. */
                 region: string;
             };

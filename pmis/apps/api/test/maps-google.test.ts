@@ -15,7 +15,7 @@ let plain: Actor;
 const calls: { url: string; init: RequestInit | undefined }[] = [];
 
 const SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' };
-const GOOG = { enabled: true, default_provider: 'osm', geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: 'free', cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: 'LY' };
+const GOOG = { enabled: true, default_provider: 'osm', geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: 'free', cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: 'LY', persist_usage: false };
 const save = (google: unknown, reason = 'Maps test') => putUiFeatures(admin, { sections: { map: { ...SEED, google } }, reason });
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 
@@ -128,5 +128,29 @@ describe('Google Maps provider', () => {
     expect((await plain.api.call('get', '/maps/google/usage')).status).toBe(403);
     expect((await save({ ...GOOG, cap_geocoding: 0, hard_stop: false })).status).toBe(200);
     expect((await plain.api.call('get', `/maps/google/geocode?q=c`)).status).toBe(200);
+  });
+
+  it('persistent usage (8901): with persist_usage on the counts live in the definer-only table and a restart cannot reset them', async () => {
+    expect((await save({ ...GOOG, persist_usage: true, cap_geocoding: 0, hard_stop: false })).status).toBe(200);
+    expect((await plain.api.call('get', `/maps/google/geocode?q=persist-a`)).status).toBe(200);
+    expect((await plain.api.call('get', `/maps/google/geocode?q=persist-b`)).status).toBe(200);
+    const month = new Date().toISOString().slice(0, 7);
+    const u = await admin.api.call('get', '/maps/google/usage');
+    expect(u.body).toMatchObject({ since: 'month_start', persist: true });
+    const before = u.body.usage.geocoding.used as number;
+    expect(before).toBeGreaterThanOrEqual(2);
+    const rows = await db.query(`SELECT feature, used FROM maps_google_usage WHERE usage_month = $1`, [month]);
+    expect(rows.rows).toContainEqual({ feature: 'geocoding', used: before });
+    // deny by default: RLS on, the only policy is pmis_definer, and pmis_app holds no direct grant on the table
+    const rel = await db.query(`SELECT c.relrowsecurity FROM pg_class c WHERE c.oid = 'maps_google_usage'::regclass`);
+    expect(rel.rows[0]?.relrowsecurity).toBe(true);
+    const pol = await db.query(`SELECT p.polname FROM pg_policy p WHERE p.polrelid = 'maps_google_usage'::regclass`);
+    expect(pol.rows.map((r: { polname: string }) => r.polname)).toEqual(['maps_google_usage_definer']);
+    const grants = await db.query(`SELECT grantee FROM information_schema.role_table_grants WHERE table_name = 'maps_google_usage' AND grantee = 'pmis_app'`);
+    expect(grants.rows).toEqual([]);
+    // one more call adds to the same row (no reset, monotonic)
+    expect((await plain.api.call('get', `/maps/google/geocode?q=persist-c`)).status).toBe(200);
+    const after = (await admin.api.call('get', '/maps/google/usage')).body.usage.geocoding.used as number;
+    expect(after).toBe(before + 1);
   });
 });

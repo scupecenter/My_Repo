@@ -12,11 +12,11 @@ type Switch = "geocoding" | "places" | "routing" | "road_tiles" | "satellite";
 export interface GoogleCfg {
   enabled: boolean; default_provider: "osm" | "google";
   geocoding: boolean; places: boolean; routing: boolean; road_tiles: boolean; satellite: boolean; street_view: boolean; click_pin: boolean;
-  tier: "free" | "paid"; cap_geocoding: number; cap_places: number; cap_routes: number; cap_tiles: number; alert_percent: number; hard_stop: boolean; region: string;
+  tier: "free" | "paid"; cap_geocoding: number; cap_places: number; cap_routes: number; cap_tiles: number; alert_percent: number; hard_stop: boolean; region: string; persist_usage: boolean;
 }
 const DEFAULT: GoogleCfg = {
   enabled: false, default_provider: "osm", geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: "free",
-  cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: "",
+  cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: "", persist_usage: false,
 };
 const TIMEOUT_MS = 8000;
 const HOSTS = new Set(["maps.googleapis.com", "places.googleapis.com", "routes.googleapis.com", "tile.googleapis.com"]);
@@ -30,7 +30,8 @@ export interface Place { lat: number; lon: number; label: string; place_id?: str
  * MAPS-GOOGLE-PROVIDER (migration 8900): Google Maps as a second map provider beside the local OpenStreetMap tiles. Everything goes through THIS server: the browser never sees the key and never
  * contacts a Google host, so the page security policy is unchanged. The key is read from the server environment (GOOGLE_MAPS_API_KEY) only: not in the repo, not in the database, not in a response, not in a log.
  * Settings: ui.features section map, key google (switch, features, caps). Fixed hosts, no redirect, a timeout; an answer is trimmed to the few fields the screens use (minimal field masks).
- * Usage is counted per month and feature in this process (it restarts at zero when the server restarts); the caps stop calls when "hard stop" is on. Set Google Cloud quotas as the real ceiling.
+ * Usage is counted per month and feature. With `persist_usage` off (default) the counts live in this process (they restart at zero when the server restarts);
+ * with it on (8901) they live in the definer-only table maps_google_usage through maps_usage_add / maps_usage_month and survive a restart. The caps stop calls when "hard stop" is on. Set Google Cloud quotas as the real ceiling.
  */
 @Injectable()
 export class MapsGoogleService {
@@ -50,6 +51,20 @@ export class MapsGoogleService {
     return KEY_RE.test(k) ? k : null;
   }
   private month(): string { return new Date().toISOString().slice(0, 7); }
+
+  /** The count of one feature this month: the process map while persist_usage is off, the definer-only table while it is on (8901). */
+  private async usedGet(m: string, f: Feature, c: GoogleCfg): Promise<number> {
+    if (!c.persist_usage) return this.used.get(`${m}:${f}`) ?? 0;
+    const r = await this.db.tx.$queryRaw<{ used: number }[]>(Prisma.sql`SELECT used FROM maps_usage_month(${m}) WHERE feature = ${f}`);
+    return r[0]?.used ?? 0;
+  }
+
+  /** Add n calls to the count and answer the new count. The persistent path is one atomic upsert. */
+  private async usedAdd(m: string, f: Feature, n: number, c: GoogleCfg): Promise<number> {
+    if (!c.persist_usage) { const v = (this.used.get(`${m}:${f}`) ?? 0) + n; this.used.set(`${m}:${f}`, v); return v; }
+    const r = await this.db.tx.$queryRaw<{ maps_usage_add: number }[]>(Prisma.sql`SELECT maps_usage_add(${m}, ${f}, ${n}) AS maps_usage_add`);
+    return r[0]?.maps_usage_add ?? 0;
+  }
 
   async cfg(): Promise<GoogleCfg> {
     const r = await this.db.tx.$queryRaw<{ j: { sections?: { map?: { google?: Partial<GoogleCfg> } } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
@@ -76,10 +91,10 @@ export class MapsGoogleService {
     const m = this.month();
     const out = {} as Record<Feature, { used: number; cap: number; alert: boolean; reached: boolean }>;
     for (const f of ["geocoding", "places", "routes", "tiles"] as Feature[]) {
-      const used = this.used.get(`${m}:${f}`) ?? 0, cap = c[CAP_KEY[f]];
+      const used = await this.usedGet(m, f, c), cap = c[CAP_KEY[f]];
       out[f] = { used, cap, alert: cap > 0 && used * 100 >= cap * c.alert_percent, reached: cap > 0 && used >= cap };
     }
-    return { month: m, key_configured: this.key() !== null, tier: c.tier, since: "server_start", usage: out };
+    return { month: m, key_configured: this.key() !== null, tier: c.tier, since: c.persist_usage ? "month_start" : "server_start", persist: c.persist_usage, usage: out };
   }
 
   /** Gate and count one call. 404 when off or the feature is off, 503 when the key is missing, 429 at a cap with hard stop. */
@@ -88,9 +103,9 @@ export class MapsGoogleService {
     if (!c.enabled || !c[sw]) throw problems.notFound("Google Maps is not switched on for this feature (Settings > Screens > Map).");
     const key = this.key();
     if (!key) throw new ProblemException(503, "internal_error", { detail: "Google Maps has no key on the server (GOOGLE_MAPS_API_KEY)." });
-    const id = `${this.month()}:${f}`, used = this.used.get(id) ?? 0, cap = c[CAP_KEY[f]];
+    const id = `${this.month()}:${f}`, used = await this.usedGet(this.month(), f, c), cap = c[CAP_KEY[f]];
     if (cap > 0 && used + n > cap && c.hard_stop) throw new ProblemException(429, "rate_limited", { detail: "The monthly Google Maps cap for this feature is reached.", headers: { "Retry-After": "3600" } });
-    this.used.set(id, used + n);
+    await this.usedAdd(this.month(), f, n, c);
     if (cap > 0 && (used + n) * 100 >= cap * c.alert_percent && !this.alerted.has(id)) { this.alerted.add(id); this.log.warn(`Google Maps ${f} usage reached ${c.alert_percent}% of its monthly cap`); }
     return { cfg: c, key };
   }
