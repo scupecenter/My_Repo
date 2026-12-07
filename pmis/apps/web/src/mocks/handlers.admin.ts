@@ -162,6 +162,8 @@ export const adminHandlers = [
   }),
 
   // ------------------------------------------------------------------ assignments
+  // Gap 33: the demo data names only real modules, so the list is empty.
+  http.get(`${B}/assignments/unknown-modules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], total: 0 }); }),
   http.get(`${B}/assignments`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url).searchParams, role = u.get('role_id'), user = u.get('user_id'), ended = u.get('include_ended') === 'true';
@@ -464,10 +466,10 @@ export const adminHandlers = [
     const label = kind === 'user' ? to && byId(to.employee_id).name_en : kind === 'role' ? roleOf(tid!)?.name_en : A().groups.find((x) => x.id === tid)?.name;
     if (!label) return bad(b.target_kind ? '/target_id' : '/to_user_id', 'not_found');
     if (b.scope === 'partial' && !b.rights?.length) return bad('/rights', 'required');
-    // Real API: a delegation cannot be limited to modules yet (module_codes is always [] on read).
-    if (b.module_codes?.length) return bad('/module_codes', 'not_supported');
+    // Real API (gap 34): module_codes limits a full delegation to every action on those modules; a partial one lists rights instead.
+    if (b.module_codes?.length && b.scope !== 'full') return bad('/module_codes', 'invalid');
     if (b.valid_to && b.valid_to < b.valid_from) return bad('/valid_to', 'before_valid_from');
-    const d = { id: crypto.randomUUID(), from: viewer()!.employee_id!, to: to?.employee_id ?? null, target_kind: kind, target_id: tid!, label, scope: b.scope, rights: b.scope === 'partial' ? b.rights! : [], region_codes: b.region_codes ?? [], module_codes: [], allow_redelegate: !!b.allow_redelegate, valid_from: b.valid_from, valid_to: b.valid_to ?? null, revoked_at: null, reason: b.reason!.trim() };
+    const d = { id: crypto.randomUUID(), from: viewer()!.employee_id!, to: to?.employee_id ?? null, target_kind: kind, target_id: tid!, label, scope: b.scope, rights: b.scope === 'partial' ? b.rights! : [], region_codes: b.region_codes ?? [], module_codes: b.module_codes ?? [], allow_redelegate: !!b.allow_redelegate, valid_from: b.valid_from, valid_to: b.valid_to ?? null, revoked_at: null, reason: b.reason!.trim() };
     A().delegations.push(d); save();
     return HttpResponse.json(delegationBody(d), { status: 201 });
   }),
@@ -526,7 +528,7 @@ export const adminHandlers = [
     const b = (await request.json()) as { scope: 'task' | 'site' | 'person'; task_id?: string; site_id?: string; from_user_id?: string; decision: 'reassign' | 'act_on_behalf' | 'keep'; to_user_id?: string; reason?: string; dry_run?: boolean };
     const r = noReason(b); if (r) return r;
     const from = b.from_user_id ? eOf(b.from_user_id) : undefined;
-    let tasks: MockTask[] = [];
+    let tasks: MockTask[];
     if (b.scope === 'task') { const t = b.task_id ? find(b.task_id) : undefined; if (!t) return problem(404, 'not_found', 'Task not found'); tasks = [t]; }
     else if (!from) return bad('/from_user_id', 'required');
     else tasks = tasksAll().filter((t) => heldBy(t, from) && t.state !== 'approved' && (b.scope === 'person' || t.site_id === b.site_id));
@@ -658,11 +660,14 @@ const PARTS = ([
   ['as_built', 'As-Built', 'كما بُني', 'As-Built'], ['meetings', 'Meetings', 'الاجتماعات', 'Meetings'], ['contractors', 'Contractors', 'المقاولون', 'Contractors'],
   ['rf_design', 'RF & Design', 'التصميم الراديوي', 'RF & Design'], ['acquisition', 'Acquisition', 'الاستحواذ', 'Acquisition'], ['dismantle', 'Dismantle', 'الإزالة', 'Master'],
   ['car_dispatcher', 'Car Dispatcher', 'حجز وتوزيع السيارات', 'Car Dispatcher'], ['financial_advances', 'Financial Advances', 'السلف المالية', 'Financial Advances'], ['incidents', 'Incidents', 'الحوادث', 'Incidents'],
-  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'], ['tenders', 'Bids & Tenders', 'العطاءات والمناقصات', 'Bids & Tenders'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['acceptance_tests', 'Acceptance Tests & Commissioning', 'اختبارات القبول والتشغيل', 'Acceptance Tests & Commissioning'],
 ] as const).map(([key, label_en, label_ar, master_sheet]) => ({ key, label_en, label_ar, master_sheet }));
 const COLUMNS: Record<string, string[]> = {
   sites: ['site_code', 'site_name', 'region', 'scenario', 'overall_status', 'current_stage'],
   tasks: ['site_code', 'task_code', 'task_name', 'stage', 'task_state', 'holder', 'due_date', 'sla_status', 'approved_at'],
+  permits_hse: ['site_code', 'region', 'record_type', 'state', 'permit_type', 'status', 'valid_to'],
+  quality: ['site_code', 'region', 'record_type', 'state', 'inspection_date', 'result'],
 };
 // A reviewer lacks the export grant for the commercial and finance registers.
 const denied = (): string[] => (viewer()?.key === 'pm' ? [] : ['procurement', 'contractors', 'warehouse', 'financial_advances', 'invoices']);

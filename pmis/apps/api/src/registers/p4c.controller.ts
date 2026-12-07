@@ -110,6 +110,18 @@ export class P4cController {
     return this.p4c.registerLinkOptions(auth, key, field, q);
   }
 
+  /** L2: the closest records to propose for an empty link field (same rights as the picker). */
+  @Get(':key/link-suggest/:field')
+  registerLinkSuggest(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerLinkSuggest(auth, key, field, q);
+  }
+
+  /** L7: the conflicts a draft record would meet later (team and scope, contract, expired permit); a warning, never a block. */
+  @Get(':key/save-warnings')
+  registerSaveWarnings(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerSaveWarnings(auth, key, q);
+  }
+
   @Get('issues/risk-options')
   issueRiskOptions(@Auth() auth: AuthContext) {
     return this.p4c.issueRiskOptions(auth);
@@ -120,6 +132,13 @@ export class P4cController {
     return this.p4c.riskIssues(auth, entityId);
   }
 
+  /** AUD-RG-RSK-CREATE-ISSUE (5139): one Issue draft per affected site of a Materialized risk. */
+  @Post('risks/:entity_id/create-issues')
+  @HttpCode(201)
+  riskCreateIssues(@Auth() auth: AuthContext, @Param('entity_id') entityId: string) {
+    return this.p4c.riskCreateIssues(auth, entityId);
+  }
+
   @Get('procurement/:entity_id/receipts')
   orderReceipts(@Auth() auth: AuthContext, @Param('entity_id') entityId: string) {
     return this.p4c.orderReceipts(auth, entityId);
@@ -127,8 +146,8 @@ export class P4cController {
 
   /** 0324: the records linked to this record, in both directions. */
   @Get(':register_key/:entity_id/related')
-  related(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string) {
-    return this.p4c.relatedRecords(auth, key, entityId);
+  related(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.relatedRecords(auth, key, entityId, q);
   }
 
   @Post('hlc/legacy-migration')
