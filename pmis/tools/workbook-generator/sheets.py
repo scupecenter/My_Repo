@@ -125,7 +125,7 @@ PROCEDURES = [
 def build_guide(wb, names):
     ws = wb.create_sheet("Guide")
     ws.sheet_view.showGridLines = False
-    title(ws, "A1", "GSDN SITE DELIVERY MASTER · GUIDE", 13)
+    title(ws, "A1", "PMIS SITE DELIVERY MASTER · GUIDE", 13)
     ws.column_dimensions["A"].width = 14
     ws.column_dimensions["B"].width = 24
     ws.column_dimensions["C"].width = 60

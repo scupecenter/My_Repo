@@ -262,7 +262,7 @@ async function legacyFile(sites: string[]): Promise<Buffer> {
 const uploadLegacy = (api: Api, buf: Buffer) => {
   const t = api.raw('post', '/master-import/runs');
   if (api.csrf) t.set('X-CSRF-Token', api.csrf);
-  return t.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return t.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const runSnapshot = async (runId: string): Promise<unknown> => ({
   run: (await q(db, 'SELECT structure, summary, status FROM master_reconciliation_runs WHERE id = $1', [runId]))[0],

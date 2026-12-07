@@ -21,7 +21,7 @@ import { ReconciliationPage } from './Reconciliation';
 const stepUpDone = () => api.post('/__mock/step-up');
 const openIt = () => api.put<HistoricalWaiver>('/settings/historical-waiver', { body: { open: true, cutoff_date: '2026-02-28', reason: 'One-time load of the Master' } });
 const page = () => renderApp(<Routes><Route path="/templates/master-import" element={<ReconciliationPage />} /></Routes>, { route: '/templates/master-import' });
-const upload = () => { const fd = new FormData(); fd.append('file', new File(['Master sheet'], 'GSDN_Site_Master.xlsx')); return api.post<MasterImportRun>('/master-import/runs', { body: fd }); };
+const upload = () => { const fd = new FormData(); fd.append('file', new File(['Master sheet'], 'PMIS_Site_Master.xlsx')); return api.post<MasterImportRun>('/master-import/runs', { body: fd }); };
 
 /** A file applied by a first run, then uploaded again: the second run is the one to re-apply. */
 async function appliedTwice(): Promise<MasterImportRun> {

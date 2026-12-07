@@ -273,5 +273,5 @@ FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id
 -- @actor ALICE
 -- @region 1
 -- @expect error P0001 action_forbidden
-SELECT mi_stage_start('GSDN_Site_Master.xlsx', repeat('a', 64), 1, NULL, '["Master"]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, NULL);
+SELECT mi_stage_start('PMIS_Site_Master.xlsx', repeat('a', 64), 1, NULL, '["Master"]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, NULL);
 -- @end

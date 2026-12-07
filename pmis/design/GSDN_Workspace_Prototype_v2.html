@@ -1429,7 +1429,7 @@ function applyLang(){document.documentElement.lang=S.lang;document.documentEleme
 function setTheme(th){S.theme=th;store.set('pmis.theme',th);document.documentElement.dataset.theme=th==='dark'?'dark':'light';render()}
 function signIn(id){S.uid=id;try{sessionStorage.setItem('pmis.uid',id)}catch(e){}const u=me();audit('Signed in','Session','Microsoft 365 + employee ID');go(u.status==='Pending'?'pending':'my-work')}
 function signOut(){S.uid=null;S.drawer=null;S.rg=null;renderRg();try{sessionStorage.removeItem('pmis.uid')}catch(e){}closeModal();location.hash='#/login';render()}
-const brand=()=>`<div class="brand"><span class="mk" aria-hidden="true">G</span><span>GSDN Workspace</span></div>`;
+const brand=()=>`<div class="brand"><span class="mk" aria-hidden="true">G</span><span>PMIS Workspace</span></div>`;
 function navHtml(r){const u=me(),inb=PERMS.indexOf(u.perm)>=2||isAdmin(u)?inbox(u).length:0;
  const a=(k,href,icn,lbl,bdg)=>`<a href="#/${href}" class="${r.name===k||r.name+'/'+r.args[0]===href?'on':''}" ${r.name===k?'aria-current="page"':''}>${ic(icn)}<span class="lb">${t(lbl)}</span>${bdg?`<span class="bdg">${bdg}</span>`:''}</a>`;
  let h=`<div class="gh">${t('Work')}</div>`+a('my-work','my-work','home','My Work')+(allowed('approvals')?a('approvals','approvals','inbox','Approvals',inb||''):'')+a('sites','sites','grid','Sites')+a('absence','absence','clock','Absence & cover',absAlerts()||'')+a('dashboard','dashboard','chart','Dashboard');

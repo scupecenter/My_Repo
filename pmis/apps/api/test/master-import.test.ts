@@ -83,7 +83,7 @@ async function issueCells(siteId: string): Promise<Record<string, unknown>> {
   }
 }
 
-function uploadMaster(api: Api, buf: Buffer, name = 'GSDN_Site_Master.xlsx'): request.Test {
+function uploadMaster(api: Api, buf: Buffer, name = 'PMIS_Site_Master.xlsx'): request.Test {
   const t = api.raw('post', '/master-import/runs');
   if (api.csrf) t.set('X-CSRF-Token', api.csrf);
   return t.attach('file', buf, { filename: name, contentType: 'application/octet-stream' });
@@ -118,7 +118,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     const res = await uploadMaster(admin.api, buf);
     expect(res.status).toBe(201);
     const run = res.body;
-    expect(run).toMatchObject({ status: 'previewed', file_sha256: sha(buf), file_size: buf.length, has_file: true, file_name: 'GSDN_Site_Master.xlsx' });
+    expect(run).toMatchObject({ status: 'previewed', file_sha256: sha(buf), file_size: buf.length, has_file: true, file_name: 'PMIS_Site_Master.xlsx' });
     expect(run.structure).toMatchObject({ identified: true, columns_expected: 187, columns_found: 187, has_tpl: false });
     expect(run.structure.register_sheets_missing).toContain('GECOL');
     expect(run.summary).toMatchObject({ rows: 3, sites_matched: 2, sites_unknown: 1 });
@@ -145,7 +145,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect(await taskRow(db, f.b4)).toMatchObject({ state: 'open', actual_date: null });
     // the use is audited and in the System Log; the original is kept as uploaded
     const au = await q<{ after: Record<string, any> }>(db, `SELECT after FROM audit_log WHERE action = 'master_import.preview' AND entity_id = $1`, [run.id]);
-    expect(au[0]!.after).toMatchObject({ file_sha256: sha(buf), file_name: 'GSDN_Site_Master.xlsx' });
+    expect(au[0]!.after).toMatchObject({ file_sha256: sha(buf), file_name: 'PMIS_Site_Master.xlsx' });
     const sl = await q<{ context: Record<string, unknown> }>(db, `SELECT context FROM system_log WHERE source = 'master-import' AND context ->> 'run_id' = $1`, [run.id]);
     expect(sl).toHaveLength(1);
     const file = await getBinary(admin.api, `/master-import/runs/${run.id}/file`);
