@@ -44,6 +44,23 @@ export class WarehouseController {
     return this.cfg.dispatchList(q);
   }
 
+  // Migration 2912 (RG-ASB): where the CW PAC form takes its quantities.
+  @Get("pac-settings")
+  pacSettings(@Auth() auth: AuthContext) {
+    return this.cfg.getPacSettings(auth);
+  }
+
+  @Put("pac-settings")
+  async putPacSettings(
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.cfg.putPacSettings(ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
   @Get("dispatch-status/:siteId")
   dispatchSite(@Param("siteId") siteId: string) {
     return this.cfg.dispatchSite(siteId);

@@ -31,6 +31,7 @@ import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { MatrixPage } from '@/pages/Matrix';
 import { MyWork } from '@/pages/MyWork';
 import { DailyPlan } from '@/pages/DailyPlan';
+import { Timesheet } from '@/pages/Timesheet';
 import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
 import { Companies } from '@/pages/Companies';
 import { CompanyPage } from '@/pages/CompanyPage';
@@ -44,6 +45,7 @@ import { LibraryForms } from '@/pages/library/Forms';
 import { LibraryTemplates } from '@/pages/library/Templates';
 import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
 import { LibraryMedia } from '@/pages/library/Media';
+import { LibraryKnowledge } from '@/pages/library/Knowledge';
 import { ReconciliationPage } from '@/pages/Reconciliation';
 import { AsBuiltItems } from '@/pages/AsBuiltItems';
 import { MenuGroup } from './pages/MenuGroup';
@@ -149,6 +151,7 @@ function staffRoutes() {
         <Route path="guide" element={<Guide />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
+        <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
@@ -183,6 +186,7 @@ function staffRoutes() {
         <Route path="library/templates" element={<LibraryTemplates />} />
         <Route path="library/archive" element={<LibraryArchive />} />
         <Route path="library/media" element={<LibraryMedia />} />
+        <Route path="library/knowledge" element={<LibraryKnowledge />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
         <Route path="templates/master-import" element={<ReconciliationPage />} />

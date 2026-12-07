@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { MODULES } from '../permissions/catalogue';
@@ -109,6 +109,7 @@ export class AlertRulesService {
           { kind: 'stuck_site', params: ['days'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
           { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
+          { kind: 'company_doc_expiry', params: ['type_code', 'days'] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],

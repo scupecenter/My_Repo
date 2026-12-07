@@ -22,6 +22,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'deliverables', to: '/registers/deliverables', icon: 'handover', group: 'registers' },
   { key: 'tools_equipment', to: '/registers/tools_equipment', icon: 'handover', group: 'registers' },
   { key: 'contract_boq', to: '/registers/contract_boq', icon: 'handover', group: 'registers' },
+  { key: 'acceptance_tests', to: '/registers/acceptance_tests', icon: 'handover', group: 'registers' },
   { key: 'warranty_dlp', to: '/registers/warranty_dlp', icon: 'handover', group: 'registers' },
   { key: 'warehouse', to: '/warehouse', icon: 'warehouse', group: 'registers' },
   { key: 'quality', to: '/registers/quality', icon: 'quality', group: 'registers' },
@@ -55,6 +56,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'capacity', to: '/capacity', icon: 'capacity', group: 'work' },
   { key: 'absence', to: '/absence', icon: 'absence', group: 'work' },
   // 0411: Work > Field mode (the narrow offline screen of the site teams; the entry shows only while the setting is on)
+  { key: 'timesheet', to: '/my-work/timesheet', icon: 'dailyPlan', group: 'work' },
   { key: 'field', to: '/field', icon: 'camera', group: 'work' },
   { key: 'admin.matrix', to: '/admin/matrix', icon: 'matrix', group: 'admin' },
   { key: 'admin.settings', to: '/admin/settings', icon: 'settings', group: 'admin' },
