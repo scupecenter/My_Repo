@@ -1,4 +1,4 @@
--- 8036_dash_build_cal_inline: dash_build_cal() builds the working-day calendar of the call (one row per day, 2019-12-31 to 2036-01-01, with the
+-- 8044_dash_build_cal_inline: dash_build_cal() builds the working-day calendar of the call (one row per day, 2019-12-31 to 2036-01-01, with the
 -- running count of working days) on every dash_overview call. Since 3150 the day flag came from cal_is_workday() per day; each of the 5,846 calls
 -- re-reads the weekend days and probes the holidays, about 540 ms per calculation on the dashboard-perf data (a third of the whole overview), so
 -- GET /dashboard/export — three overviews at once (the view on screen, CW, TE) plus the workbook — ran over its 2 s budget (2,042 ms on #876,
@@ -6,7 +6,7 @@
 -- cal_is_workday() computes on the default calendar (3150's own note: the same weekend array, the same holidays), so every flag is unchanged; the
 -- holidays join is one scan, not one probe per day (holidays_calendar_id_date_key is unique on (calendar_id, date), so a day joins at most one
 -- holiday). No table, no permission, no API change.
--- Mirror: db/sql/8036_dash_build_cal_inline.sql (kept identical to prisma/migrations/8036_dash_build_cal_inline/migration.sql).
+-- Mirror: db/sql/8044_dash_build_cal_inline.sql (kept identical to prisma/migrations/8044_dash_build_cal_inline/migration.sql).
 
 CREATE OR REPLACE FUNCTION dash_build_cal() RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
