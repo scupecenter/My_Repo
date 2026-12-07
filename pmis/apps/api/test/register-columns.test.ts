@@ -495,7 +495,8 @@ describe('form builder (8610, FT2-10): help line, width, show when, required whe
     expect(path(refused)).toContain('/data/c_fb_a');
     const fixed = await patch(t.entry.api, 'gecol', r.id, r.version, { data: { c_fb_a: 'value' } });
     expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
-    expect((await post(t.entry.api, 'gecol', r.id, 'submit', fixed.body.version)).status).toBe(200);
+    const submitted = await post(t.entry.api, 'gecol', r.id, 'submit', fixed.body.version);
+    expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
     // hidden by show_when: B must be "go" to show A, so a record with B = "set" is not asked for A
     const cur = await field('c_fb_a');
     expect((await form({ c_fb_a: { show_when: [cond('c_fb_b', 'eq', 'go')], version: cur?.version } })).status).toBe(200);
