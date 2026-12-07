@@ -562,6 +562,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_task_snapshots | Snapshot of a task's documents. |
 | document_export_jobs | Export jobs, Master and log exports (files quarantined). |
 | library_generated_docs | Documents generated for sites in Library > Forms (W5, migration 0151; the file is kept in the row, nothing to quarantine). Their numbers stay issued in doc_number_issues (KEEP), so a number is never reused after a reset. |
+| media_annotations | Review pins on stored images and PDFs (FT-13, migration 4266); they go with the documents part. |
+| annotation_rounds | Approval rounds of a review pin (FT-13, migration 4266); they follow their pin. |
 | import_batch_jobs | Background runs of batches. |
 | import_uploads | Background uploads. |
 | master_reconciliation_runs | Legacy Master uploads (stored file quarantined). |
