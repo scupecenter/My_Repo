@@ -500,6 +500,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sso/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start an SSO sign-in (302 to the configured OpenID Connect issuer) (0.15.906)
+         * @description No session. Answers 302 to the issuer's authorize URL while SSO is on (Settings > Security > SSO), 404 `not_found` while it is off.
+         *     `identifier` (optional) is the same identifier as the sign-in box; only when it is email-shaped does it reach the provider as `login_hint`
+         *     (ADR 0002 section 9b: the resolution stays server-side). `return_to` (optional) is a path on this app the callback returns to
+         *     (default `/my-work`; anything else is ignored, so the flow is never an open redirect). The attempt lives server-side (state, nonce,
+         *     10 minutes, single use; migration 0906, table `oidc_states`). Rate limited per address (429 `rate_limited` with `Retry-After`).
+         */
+        get: operations["authSsoLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish an SSO sign-in (the issuer redirects here) (0.15.906)
+         * @description No session. The state is checked and consumed (a replay never gets a session), the code is exchanged (`client_secret_post`), and the
+         *     RS256 identity token is verified against the issuer's JWKS: signature, issuer, audience, expiry and the nonce of the attempt. When the
+         *     provider's account email is not the email the identifier on the sign-in form resolved to, the sign-in is refused and logged
+         *     (`callback_account_mismatch`). A first SSO sign-in provisions the account by email with status `pending_assignment` (a System Admin
+         *     assigns roles later; migration 0906, `oidc_user_upsert`). On success the session cookie `pmis_session` is set (`HttpOnly`, `Secure`,
+         *     `SameSite=Strict`, path `/api`, 12 hours, `auth_method` `oidc`) and the answer is 302 to the app (`return_to` of the attempt).
+         *     Failures answer 400 `validation_failed` (unknown, used or expired attempt) or 401 `invalid_credentials` (exchange or token check).
+         *     While the sign-in block (0.15.904) is on, the session create raises `sign_in_paused` for everyone except a System Admin, exactly as
+         *     the local sign-in. Rate limited per address (429 `rate_limited` with `Retry-After`).
+         */
+        get: operations["authSsoCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/local/password-reset/request": {
         parameters: {
             query?: never;
@@ -11531,6 +11583,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The SSO (OpenID Connect) settings (System Admin only) (0.15.906)
+         * @description System Admin only (403 `action_forbidden` otherwise). The client secret is never returned; `has_secret` says one is stored. N-065 (migration 0906).
+         */
+        get: operations["getSso"];
+        /**
+         * Change the SSO settings (System Admin, reason, step-up, If-Match, audited) (0.15.906)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. Turning SSO on needs an https issuer URL and a client id (422 `invalid` / `required`). An empty `client_secret` keeps the stored
+         *     secret; a new value is encrypted by the API (AES-256-GCM, `TOTP_ENC_KEY`) before it is stored, and is never returned. Saving the configuration
+         *     already in force is 409 `invalid_transition`. Audited `sso_update` with before and after (the secret as `has_secret`, never the envelope).
+         */
+        put: operations["setSso"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sso/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public SSO button config (no session) (0.15.906)
+         * @description No session: the little the sign-in page shows before anyone signs in - `enabled` and the button texts, nothing else. No version, no urls,
+         *     no audit data. Cached 30 seconds (`Cache-Control: public, max-age=30`) and rate limited per address (429 `rate_limited` with `Retry-After`).
+         */
+        get: operations["getSsoPublic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/time/week": {
         parameters: {
             query?: never;
@@ -11906,6 +12006,26 @@ export interface paths {
          * @description 0.15.731 (B3). System Admin or a delegate of `fields.edit` (403 otherwise). On a NEW record the register form fills a flagged column from the latest record of the chosen site and shows it as prefilled; the server never applies it by itself (a template import, an API call or a record saved without the column stay as sent). `enabled` false switches the flag off. If-Match (the column version) is optional. Audited (`register_field_prefill`). Setting the flag never changes a record.
          */
         put: operations["setRegisterFieldPrefill"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/fields/{code}/warn-duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the duplicate-number warning of a register text column
+         * @description 0.15.8005 (C3-19). System Admin or a delegate of `fields.edit` (403 otherwise). A flagged text column warns, on the form and on the saved record, when another current record of the register holds the same value (trimmed, case-insensitive). Warn only, nothing is refused; `enabled` true on a column that is not text answers 422. If-Match (the column version) is optional. Audited (`register_field_warn_duplicates`). Setting the flag never changes a record.
+         */
+        put: operations["setRegisterFieldWarnDuplicates"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24869,6 +24989,8 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
+            warn_duplicates?: boolean;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
@@ -25015,6 +25137,8 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
+            warn_duplicates?: boolean;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
             section?: string | null;
@@ -27188,6 +27312,46 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description The SSO (OpenID Connect) settings (0.15.906, migration 0906). The client secret is never returned; `has_secret` says one is stored. */
+        Sso: {
+            enabled: boolean;
+            /** @description The issuer base URL (https); its `/.well-known/openid-configuration` must answer. */
+            issuer_url: string;
+            client_id: string;
+            has_secret: boolean;
+            /** @description Space-separated; default `openid profile email`. */
+            scopes: string;
+            /** @description Sign-in button label in English; empty shows the default. */
+            button_en: string;
+            /** @description Sign-in button label in Arabic; empty shows the default. */
+            button_ar: string;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"];
+            /** @description ETag; send back as `If-Match`. */
+            version: number;
+            can_edit: boolean;
+        };
+        SsoInput: {
+            enabled: boolean;
+            issuer_url: string;
+            client_id: string;
+            /**
+             * Format: password
+             * @description Empty keeps the stored secret. A new value is encrypted by the API before it is stored and is never returned.
+             */
+            client_secret?: string;
+            scopes?: string;
+            button_en?: string;
+            button_ar?: string;
+            reason: string;
+        };
+        /** @description The little the sign-in page shows before anyone signs in (0.15.906). */
+        SsoPublic: {
+            enabled: boolean;
+            button_en: string;
+            button_ar: string;
         };
         /** @description 0.14.2 (Q441). The setting `mail.notification_kinds` and the kinds it may name. */
         MailNotificationKinds: {
@@ -33473,6 +33637,55 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    authSsoLogin: {
+        parameters: {
+            query?: {
+                identifier?: string;
+                return_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the issuer's authorize URL. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    authSsoCallback: {
+        parameters: {
+            query: {
+                code: string;
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed in; redirect to the app. */
+            302: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -52773,6 +52986,84 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sso"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSso: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sso"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSsoPublic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public SSO button config. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoPublic"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     getTimeWeek: {
         parameters: {
             query: {
@@ -53445,6 +53736,47 @@ export interface operations {
                         code: string;
                         version: number;
                         prefill_from_last: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setRegisterFieldWarnDuplicates: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                register_key: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        version: number;
+                        warn_duplicates: boolean;
                     };
                 };
             };

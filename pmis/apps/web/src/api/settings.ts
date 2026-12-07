@@ -6,7 +6,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic, Sso, SsoPublic } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -124,6 +124,16 @@ export const useSetSigninBlock = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/signin-block', { version, body }), onSettled: () => refresh(qc, 'signin-block', 'signin-block-public'),
   });
 };
+/** 0.15.906 (N-065, migration 0906): SSO sign-in with OpenID Connect (Settings > Security > SSO). */
+export const useSso = () => useQuery({ queryKey: ['sso'], queryFn: () => api.get<Sso>('/settings/sso'), staleTime: 60_000 });
+export const useSsoPublic = () => useQuery({ queryKey: ['sso-public'], queryFn: () => api.get<SsoPublic>('/settings/sso/public'), staleTime: 30_000, retry: 1 });
+export const useSetSso = () => {
+  const qc = useQueryClient();
+  return useMutation<Sso, ApiError, { version: number; enabled: boolean; issuer_url: string; client_id: string; client_secret: string; scopes: string; button_en: string; button_ar: string; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/sso', { version, body }), onSettled: () => refresh(qc, 'sso', 'sso-public'),
+  });
+};
+
 export const useSetLoginPage = () => {
   const qc = useQueryClient();
   return useMutation<LoginPage, ApiError, { version: number } & LoginPageInput>({

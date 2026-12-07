@@ -212,6 +212,10 @@ import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
+import { SsoController as SsoSigninController } from './auth/sso.controller';
+import { SsoSigninService } from './auth/sso-signin.service';
+import { SsoController } from './settings/sso.controller';
+import { SsoService } from './settings/sso.service';
 import { SecurityLocksController } from './security/security-locks.controller';
 import { SecurityPagesController } from './security/security-pages.controller';
 import { SecurityPagesService } from './security/security-pages.service';
@@ -385,6 +389,7 @@ GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
       SigninBlockController, // sign-in block (own line)
+      SsoController, SsoSigninController, // 0.15.906 (N-065): SSO sign-in with OpenID Connect (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -465,6 +470,7 @@ GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
       SigninBlockService, // sign-in block (own line)
+      SsoService, SsoSigninService, // 0.15.906 (N-065) (own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
