@@ -12,7 +12,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 const KINDS = ['person', 'guest', 'break_glass', 'service_token', 'support_grant'] as const;
 type Draft = Omit<IdentityCensusSettings, 'updated_at' | 'updated_by' | 'version' | 'can_edit'>;
 
-/** Settings > Security > Identity census (migration 8036): unified identities, dormancy, permissions, audited export. */
+/** Settings > Security > Identity census (migration 8051): unified identities, dormancy, permissions, audited export. */
 export function IdentityCensusSettingsPage() {
   const { t, i18n } = useTranslation();
   const toast = useToast();

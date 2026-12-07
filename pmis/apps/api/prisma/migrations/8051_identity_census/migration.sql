@@ -1,4 +1,4 @@
--- 8036: identity census. Extends access transparency (0899); no second access-review module.
+-- 8051: identity census. Extends access transparency (0899); no second access-review module.
 -- Unified read-only inventory of people in every status, guests, break-glass accounts, API service tokens and
 -- support grants, with dormancy and a permission summary. Guarded setting security.identity_census:
 -- census and export are off by default; System Admin only; setting changes and exports need a reason,
@@ -13,7 +13,7 @@ GRANT SELECT ON users, guest_accounts, api_tokens, delegations, delegation_grant
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('security.identity_census',
         '{"enabled": false, "export_enabled": false, "dormancy_days": 90, "include_guests": true, "include_service_identities": true, "include_support_grants": true, "max_rows": 500}'::jsonb,
-        'Identity census (8036): unified identity inventory, dormancy and audited export. Changed only through admin_set_identity_census.', now())
+        'Identity census (8051): unified identity inventory, dormancy and audited export. Changed only through admin_set_identity_census.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_identity_census ON settings;
@@ -99,7 +99,7 @@ BEGIN
     'max_rows', (p_cfg ->> 'max_rows')::integer);
   INSERT INTO settings (key, value, description, updated_at)
   VALUES ('security.identity_census', next_cfg,
-          'Identity census (8036): unified identity inventory, dormancy and audited export. Changed only through admin_set_identity_census.', now())
+          'Identity census (8051): unified identity inventory, dormancy and audited export. Changed only through admin_set_identity_census.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'security.identity_census' FOR UPDATE;
   cur := public.identity_census_settings_state();
@@ -252,4 +252,4 @@ VALUES ('identity_census_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'security.identity_census', 'enabled', false, 'export_enabled', false,
           'read', jsonb_build_array('identity_census', 'identity_census_settings_state'),
           'write', jsonb_build_array('admin_set_identity_census', 'identity_census_export')),
-        'migration 8036');
+        'migration 8051');

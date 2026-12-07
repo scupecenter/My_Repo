@@ -4,7 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.8036 (2026-12-06): identity census (migration 8036, mirror `db/sql/8036_identity_census.sql`). Additive. Guarded setting `security.identity_census` (census and export off by default) with `GET`/`PUT /settings/identity-census-settings`, unified all-status `GET /settings/identity-census`, and audited `POST /settings/identity-census/export`. System Admin only; reason, step-up and If-Match on writes. No table, permission key or role.
+    - 0.15.8051 (2026-12-06): identity census (migration 8051, mirror `db/sql/8051_identity_census.sql`). Additive. Guarded setting `security.identity_census` (census and export off by default) with `GET`/`PUT /settings/identity-census-settings`, unified all-status `GET /settings/identity-census`, and audited `POST /settings/identity-census/export`. System Admin only; reason, step-up and If-Match on writes. No table, permission key or role.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -13845,9 +13845,9 @@ paths:
     get:
       tags: [settings]
       operationId: getIdentityCensusSettings
-      summary: Identity census settings (System Admin only) (0.15.8036)
+      summary: Identity census settings (System Admin only) (0.15.8051)
       description: |
-        The guarded `security.identity_census` setting (migration 8036). Census and export are off by default.
+        The guarded `security.identity_census` setting (migration 8051). Census and export are off by default.
       x-db-path: identity_census_settings_state
       responses:
         '200':
@@ -13862,7 +13862,7 @@ paths:
     put:
       tags: [settings]
       operationId: setIdentityCensusSettings
-      summary: Change identity census settings (System Admin only) (0.15.8036)
+      summary: Change identity census settings (System Admin only) (0.15.8051)
       description: |
         Reason, step-up and If-Match required; audited `identity_census_update`.
       x-db-path: admin_set_identity_census
@@ -13890,7 +13890,7 @@ paths:
     get:
       tags: [settings]
       operationId: getIdentityCensus
-      summary: Unified identity census in every status (System Admin only) (0.15.8036)
+      summary: Unified identity census in every status (System Admin only) (0.15.8051)
       description: |
         People in every status, guests, break-glass accounts, API service tokens and support grants, with dormancy and permission summaries. Refused while the census is off in Settings. Read-only.
       x-db-path: identity_census
@@ -13912,7 +13912,7 @@ paths:
     post:
       tags: [settings]
       operationId: exportIdentityCensus
-      summary: Audited identity census export (System Admin only) (0.15.8036)
+      summary: Audited identity census export (System Admin only) (0.15.8051)
       description: |
         Reason and step-up required; refused unless census and export are both enabled. Audited `identity_census_export`.
       x-db-path: identity_census_export
@@ -35487,7 +35487,7 @@ components:
               actions: { type: array, items: { type: string } }
     IdentityCensusSettings:
       type: object
-      description: '0.15.8036. Identity census settings (setting `security.identity_census`, migration 8036). Census and export off by default.'
+      description: '0.15.8051. Identity census settings (setting `security.identity_census`, migration 8051). Census and export off by default.'
       required: [enabled, export_enabled, dormancy_days, include_guests, include_service_identities, include_support_grants, max_rows, version, can_edit]
       properties:
         enabled: { type: boolean }
@@ -35523,7 +35523,7 @@ components:
           format: { type: string, enum: [json, csv] }
     IdentityCensus:
       type: object
-      description: '0.15.8036. Unified identity inventory with dormancy and permission summaries (migration 8036).'
+      description: '0.15.8051. Unified identity inventory with dormancy and permission summaries (migration 8051).'
       required: [generated_at, dormancy_days, totals, identities]
       properties:
         generated_at: { type: string, format: date-time }

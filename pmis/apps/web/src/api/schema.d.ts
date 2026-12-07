@@ -26313,7 +26313,7 @@ export interface components {
                 actions: string[];
             }[];
         };
-        /** @description 0.15.8036. Identity census settings (setting `security.identity_census`, migration 8036). Census and export off by default. */
+        /** @description 0.15.8051. Identity census settings (setting `security.identity_census`, migration 8051). Census and export off by default. */
         IdentityCensusSettings: {
             enabled: boolean;
             export_enabled: boolean;
@@ -26343,7 +26343,7 @@ export interface components {
             /** @enum {string} */
             format: "json" | "csv";
         };
-        /** @description 0.15.8036. Unified identity inventory with dormancy and permission summaries (migration 8036). */
+        /** @description 0.15.8051. Unified identity inventory with dormancy and permission summaries (migration 8051). */
         IdentityCensus: {
             /** Format: date-time */
             generated_at: string;
