@@ -1,0 +1,1 @@
+- Matrix holders (migration 4159, R-G16 / G-C1): default L1/L2 holders for the 8 registers without any (incidents, lessons learned, invoices, tools & equipment, contract BOQ, warranty/DLP, car dispatcher, financial advances); editable in the Responsibility Matrix.

@@ -35,9 +35,9 @@ describe('invoices register', () => {
     expect(tpl.rowCount).toBe(1);
   });
 
-  it('seeds no matrix holder and no permission grant, and keeps the data reset part', async () => {
-    const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'invoices' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+  it('seeds the default matrix holders (migration 4159, R-G16) and no permission grant, and keeps the data reset part', async () => {
+    const holders = await db.query(`SELECT c.level, string_agg(r.code, ',' ORDER BY r.code COLLATE "C") AS roles FROM matrix_cells c JOIN matrix_cell_assignees a ON a.cell_id = c.id JOIN roles r ON r.id = a.ref_id WHERE c.register_key = 'invoices' AND c.region_id IS NULL AND c.task_def_id IS NULL GROUP BY c.level ORDER BY c.level`);
+    expect(holders.rows).toEqual([{ level: 1, roles: 'PROJ_SUPPORT' }, { level: 3, roles: 'PM' }]);
     const part = await db.query(`SELECT data_reset_register_part('invoices') AS p, (SELECT count(*)::int FROM data_reset_parts() WHERE code IN ('incidents', 'lessons_learned', 'invoices')) AS n`);
     expect(part.rows[0]).toEqual({ p: 'invoices', n: 3 });
   });

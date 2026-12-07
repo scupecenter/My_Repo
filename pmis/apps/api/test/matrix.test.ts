@@ -46,8 +46,8 @@ const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'cont
  *  permits_hse_acq, permits_hse_om: the Acquisition / RF & Design and O&M stream rows of Permits & HSE (migration 0054, Q220); O&M has no default holder.
  *  procurement_hlc: the Matrix row of the Procurement scope HLC (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
 const BUILT = ['procurement', 'procurement_hlc', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
-/** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). */
-const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders'];
+/** acceptance_tests (migration 1131) and tenders (migration 8260) were added after the 2026-12-05 review: built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). The other eight registers of this list had the same state until migration 4159 (R-G16) seeded their default holders. */
+const EMPTY_SEED = ['acceptance_tests', 'tenders'];
 const NOT_BUILT = [...REGISTER_CODES.filter((c) => !BUILT.includes(c) && !EMPTY_SEED.includes(c)), 'dismantle'];
 
 const getMatrix = (api: Api, qs = '') => api.call('get', `/matrix${qs}`);
@@ -109,9 +109,9 @@ describe('GET /matrix', () => {
         expect(c.rule).toBe('any_one');
         expect(c.assignees.length).toBeGreaterThan(0);
       }
-      // the Site creation row (0070) was never a 3-level row: it has no middle cell
-      // the Daily Plan row (0149) was seeded on two levels too
-      if (code !== 'site_creation' && code !== 'daily_plan') expect(cellOf(m, code, 2).used, `${code} middle cell`).toBe(false);
+      // a row that was never on three levels has no middle cell at all (migration 4159 rows, and the 0019 rows); one that was keeps it, unused
+      const mid = cellOf(m, code, 2);
+      if (mid) expect(mid.used, `${code} middle cell`).toBe(false);
     }
     // Q44: RF & Design and Acquisition take the stage-1 holders
     for (const code of ['rf_design', 'acquisition']) {
@@ -254,6 +254,81 @@ describe('GET /matrix', () => {
       await admin.end();
     }
   }, 120_000);
+
+  it('seeds the default holders of the eight registers without any (R-G16 / G-C1, migration 4159): L1 the owning team, L2 the Team Lead or the Project Manager; never overwrites an admin choice', async () => {
+    // Built on a scratch database of its own, as the 0035 test does: the shared one is rewritten by the warehouse and register suites while this file runs.
+    const adminUrl = process.env.TEST_PG_ADMIN_URL as string;
+    const name = `pmis_mx_rg16_${Date.now().toString(36)}`;
+    const admin = new PgClient({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`CREATE DATABASE ${name}`);
+    const u = new URL(adminUrl);
+    u.pathname = `/${name}`;
+    const scratch = new PgClient({ connectionString: u.toString() });
+    try {
+      await scratch.connect();
+      const dir = join(__dirname, '..', 'prisma', 'migrations');
+      const names = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && /^0/.test(d.name)).map((d) => d.name).sort();
+      expect(names).toContain('4159_matrix_holders_r_g16');
+      for (const n of names.filter((x) => x < '4159')) await scratch.query(readFileSync(join(dir, n, 'migration.sql'), 'utf8'));
+
+      // the state before 4159: no cell at all for the eight registers
+      const holdersOf = async (row: string, level: number) => (await scratch.query(`SELECT string_agg(r.code, ',' ORDER BY r.code COLLATE "C") AS s FROM matrix_cells c
+        JOIN matrix_cell_assignees a ON a.cell_id = c.id JOIN roles r ON r.id = a.ref_id WHERE c.register_key = $1 AND c.level = $2 AND c.region_id IS NULL AND c.task_def_id IS NULL`, [row, level])).rows[0].s as string | null;
+      for (const row of ['incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'car_dispatcher', 'financial_advances']) {
+        expect(await holdersOf(row, 1), `${row}:1`).toBeNull();
+        expect(await holdersOf(row, 3), `${row}:3`).toBeNull();
+      }
+      // three situations of an existing cell: edited in the Matrix (an audit row exists), a different holder, and no holder at all
+      await scratch.query(`SELECT set_config('app.region_ids', '*', true)`);
+      const mkCell = async (row: string, level: number) => (await scratch.query(`INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at) VALUES ($1, $2, 'any_one', NULL, true, now()) RETURNING id`, [row, level])).rows[0].id as string;
+      const cellIncidents1 = await mkCell('incidents', 1);
+      await scratch.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) SELECT $1, 'role', id FROM roles WHERE code = 'PROJ_SUPPORT'`, [cellIncidents1]);
+      await scratch.query(`INSERT INTO audit_log (action, entity_type, entity_id, reason) VALUES ('matrix_cell_update', 'matrix_cell', $1, 'edited by the admin')`, [cellIncidents1]);
+      const cellInvoices3 = await mkCell('invoices', 3);
+      await scratch.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) SELECT $1, 'role', id FROM roles WHERE code = 'CW_TL'`, [cellInvoices3]);
+      await mkCell('warranty_dlp', 1); // holderless: the seed fills it
+
+      await scratch.query(readFileSync(join(dir, '4159_matrix_holders_r_g16', 'migration.sql'), 'utf8'));
+      const rows = await scratch.query(`SELECT c.register_key, c.level, string_agg(r.code, ',' ORDER BY r.code COLLATE "C") AS roles
+        FROM matrix_cells c JOIN matrix_cell_assignees a ON a.cell_id = c.id JOIN roles r ON r.id = a.ref_id
+        WHERE c.region_id IS NULL AND c.task_def_id IS NULL AND c.register_key IS NOT NULL AND c.level IN (1, 3) GROUP BY c.register_key, c.level`);
+      const got = Object.fromEntries(rows.rows.map((r) => [`${r.register_key}:${r.level}`, r.roles as string]));
+      const expected: Record<string, string> = {
+        'incidents:1': 'PROJ_SUPPORT', // edited in the Matrix: never overwritten
+        'incidents:3': 'CW_TL,TE_TL',
+        'lessons_learned:1': 'PROJ_SUPPORT', 'lessons_learned:3': 'PM',
+        'invoices:1': 'PROJ_SUPPORT', 'invoices:3': 'CW_TL', // a different holder: never overwritten
+        'tools_equipment:1': 'INV_SUP', 'tools_equipment:3': 'PROJ_SUPPORT',
+        'contract_boq:1': 'PROJ_SUPPORT', 'contract_boq:3': 'CW_TL',
+        'warranty_dlp:1': 'HOTO_ENG,SITE_ENG_TE', 'warranty_dlp:3': 'TE_TL',
+        'car_dispatcher:1': 'FLEET_DISPATCHER', 'car_dispatcher:3': 'FLEET_DISPATCHER',
+        'financial_advances:1': 'FIN_OFFICER', 'financial_advances:3': 'FIN_OFFICER',
+      };
+      for (const [k, v] of Object.entries(expected)) expect(got[k], k).toBe(v);
+      // every seeded cell is global, rule any_one, and no middle cell was seeded
+      const cells = await scratch.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key IN ('incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'car_dispatcher', 'financial_advances') AND region_id IS NULL AND task_def_id IS NULL`);
+      expect(cells.rows[0].n).toBe(16);
+      const mid = await scratch.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key IN ('incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'car_dispatcher', 'financial_advances') AND level = 2`);
+      expect(mid.rows[0].n).toBe(0);
+      const summary = await scratch.query(`SELECT after FROM audit_log WHERE action = 'matrix_holders_r_g16_seeded'`);
+      expect(summary.rows).toHaveLength(1);
+      expect(summary.rows[0].after.cells_seeded).toBe(13); // 16 cells minus the 3 created above
+      expect(summary.rows[0].after.cells_filled).toBe(14); // the 13 new cells plus the holderless warranty cell
+
+      // a second run writes nothing
+      const before = (await scratch.query('SELECT count(*)::int AS n FROM matrix_cell_assignees')).rows[0].n as number;
+      const rev = (await scratch.query('SELECT revision FROM matrix_state')).rows[0].revision as number;
+      await scratch.query(readFileSync(join(dir, '4159_matrix_holders_r_g16', 'migration.sql'), 'utf8'));
+      expect((await scratch.query('SELECT count(*)::int AS n FROM matrix_cell_assignees')).rows[0].n).toBe(before);
+      expect((await scratch.query('SELECT revision FROM matrix_state')).rows[0].revision).toBe(rev);
+      expect((await scratch.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'matrix_holders_r_g16_seeded'`)).rows[0].n).toBe(1);
+    } finally {
+      await scratch.end().catch(() => undefined);
+      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await admin.end();
+    }
+  }, 180_000);
 
   it('names user holders with their employee ID and groups with their member count', async () => {
     const { api } = await adminApi(app, db);

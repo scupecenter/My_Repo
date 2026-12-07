@@ -16,6 +16,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **Outbound links (2026-12-05, migration 4146):** `permits_hse`, `procurement` and `contractors` gained outbound link fields (`register_links`, enforce off), and the five site-scoped procurement links are now same-site (G-B08, G-B22, G-B23, G-B24). Plan: `docs/plans/2026-12-05-p1-outbound-links.md`.
 
+> **Matrix holders for 8 registers (2026-12-07, migration 4159, R-G16 / G-C1):** incidents, lessons_learned, invoices, tools_equipment, contract_boq, warranty_dlp, car_dispatcher and financial_advances have default L1/L2 Matrix holders (entry by the owning team, approval by the stream Team Lead or the Project Manager; Finance L1/L2 by the Finance Officer per Q508/Q512, Car Dispatcher by the Fleet Dispatcher per 0824). The admin edits every cell in Settings. Plan: `docs/plans/2026-12-07-matrix-holders-r-g16.md`.
+
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
